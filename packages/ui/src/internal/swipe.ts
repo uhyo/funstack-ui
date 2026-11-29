@@ -106,7 +106,8 @@ function selectedSincePress(doc: Document, before: SelectionSnapshot | null): bo
  * (the pointer is captured on `element`) unless the press's `pointerdown` was
  * `defaultPrevented` (read then, so a handler that ran after the capture-phase listener
  * counts), another element took the pointer's capture, or a mouse press made a text selection.
- * A first move in another direction drops the press.
+ * A first move in another direction drops the press. While a press is recorded, the native drag
+ * of a link or an image (draggable by default, not by a `draggable` attribute) is prevented.
  */
 export function trackSwipe(element: HTMLElement, options: SwipeTrackerOptions): SwipeTracker {
   const doc = element.ownerDocument;
@@ -117,6 +118,7 @@ export function trackSwipe(element: HTMLElement, options: SwipeTrackerOptions): 
     doc.removeEventListener("pointerup", onUp, true);
     doc.removeEventListener("pointercancel", onCancel, true);
     doc.removeEventListener("gotpointercapture", onGotCapture, true);
+    doc.removeEventListener("dragstart", onDragStart, true);
     element.removeEventListener("lostpointercapture", onLostCapture);
   };
 
@@ -171,6 +173,21 @@ export function trackSwipe(element: HTMLElement, options: SwipeTrackerOptions): 
     doc.addEventListener("pointerup", onUp, true);
     doc.addEventListener("pointercancel", onCancel, true);
     doc.addEventListener("gotpointercapture", onGotCapture, true);
+    doc.addEventListener("dragstart", onDragStart, true);
+  };
+
+  /**
+   * A link or an image is draggable by default: a mouse press on one would become a native
+   * drag-and-drop (which ends the pointer stream with a `pointercancel`) before it moved the
+   * slop. A candidate press keeps its pointer instead; an element the author made `draggable`
+   * keeps its drag-and-drop (and the press never becomes a swipe).
+   */
+  const onDragStart = (event: DragEvent): void => {
+    if (press === null) return;
+    const target = event.target;
+    if (!(target instanceof HTMLElement) || !target.draggable) return;
+    if (target.hasAttribute("draggable")) return;
+    event.preventDefault();
   };
 
   const onGotCapture = (event: Event): void => {
@@ -253,6 +270,9 @@ export function trackSwipe(element: HTMLElement, options: SwipeTrackerOptions): 
 
   const onLostCapture = (event: PointerEvent): void => {
     if (press === null || event.pointerId !== press.event.pointerId) return;
+    // `lostpointercapture` bubbles: a touch press's implicit capture on the pressed descendant
+    // is lost when the drag takes the pointer, and that one is not ours.
+    if (event.target !== element) return;
     // The `pointerup` comes first (it releases the capture after its dispatch), so this is a
     // capture taken away mid-drag.
     finish("cancel", event);

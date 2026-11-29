@@ -222,6 +222,52 @@ describe("trackSwipe", () => {
     expect(end).toHaveBeenCalledTimes(3);
   });
 
+  it("a touch drag survives the implicit capture's loss on the pressed descendant (#232)", () => {
+    const { start, move, end } = setup();
+    fire("pointerdown", inner, 0, 0, { pointerType: "touch" });
+    inner.dispatchEvent(new PointerEvent("gotpointercapture", { pointerId: 1, bubbles: true }));
+    fire("pointermove", document, 0, 20, { pointerType: "touch" });
+    expect(start).toHaveBeenCalledTimes(1);
+    // The drag's capture on the element takes the pointer from `inner`: that loss bubbles.
+    inner.dispatchEvent(new PointerEvent("lostpointercapture", { pointerId: 1, bubbles: true }));
+    vi.advanceTimersByTime(10);
+    fire("pointermove", document, 0, 40, { pointerType: "touch" });
+    expect(end).not.toHaveBeenCalled();
+    expect(move).toHaveBeenLastCalledWith(40, 0.2, expect.any(PointerEvent));
+    // The element's own loss still cancels.
+    element.dispatchEvent(new PointerEvent("lostpointercapture", { pointerId: 1, bubbles: true }));
+    expect(end).toHaveBeenLastCalledWith(expect.objectContaining({ outcome: "cancel" }));
+  });
+
+  it("while a press is recorded, a link's default drag is prevented; an author's draggable is not (#232)", () => {
+    // Earlier rows leave presses recorded on their (detached) elements: release them.
+    for (const pointerId of [1, 2]) fire("pointerup", document, 0, 0, { pointerId });
+    setup();
+    const link = document.createElement("a");
+    link.href = "#x";
+    const author = document.createElement("div");
+    author.draggable = true;
+    const explicitLink = document.createElement("a");
+    explicitLink.href = "#y";
+    explicitLink.setAttribute("draggable", "true");
+    inner.append(link, author, explicitLink);
+    // jsdom has no default draggability: stand in for the engine's (a link with an href).
+    Object.defineProperty(link, "draggable", { value: true });
+    const dragStart = (target: Element) => {
+      const event = new Event("dragstart", { bubbles: true, cancelable: true });
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    // No press: untouched.
+    expect(dragStart(link)).toBe(false);
+    fire("pointerdown", link, 0, 0);
+    expect(dragStart(link)).toBe(true);
+    expect(dragStart(author)).toBe(false);
+    expect(dragStart(explicitLink)).toBe(false);
+    fire("pointerup", document, 0, 0);
+    expect(dragStart(link)).toBe(false);
+  });
+
   it("cancel() and dispose() end without calling end and release the capture", () => {
     const { tracker, end, start } = setup();
     drag([20]);

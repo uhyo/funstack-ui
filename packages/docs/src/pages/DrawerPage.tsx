@@ -135,6 +135,10 @@ export function DrawerPage() {
             "Your opt-out, read when the drag would start, so a React handler counts. It also stops a mouse press from focusing or selecting there: use it on non-focusable regions",
           ],
           ["Another element captured the pointer", "A slider thumb, a map, a canvas"],
+          [
+            'On an element you made `draggable="true"`',
+            "It keeps its drag-and-drop. Links and images, draggable by default, do drag the drawer: their native drag is prevented while the press is recorded",
+          ],
           ["While the drawer slides out after a release", "One gesture at a time"],
         ]}
       />

@@ -17990,3 +17990,49 @@ From the review of `dev/227` (`memo/reviewer/review-227.md`), findings 1 to 5; n
   view transition, the plain update inside one).
 - Docs: the Transitions page bullet reads "Only one place can make React skip one of your view
   transitions with `flushSync`: Enter on a closed Combobox".
+
+## 2026-11-29, #232: a Drawer swipe from links and buttons
+
+From dogfood run 4 (D2, D3 in `memo/product-owner/dogfood-4-friction.md`). Root causes,
+confirmed with browser rows that fail before the fix:
+
+- **Touch (Chromium, CDP `Input.dispatchTouchEvent`):** not `capturedElsewhere`, as the report
+  guessed. A touch press's implicit capture is on the pressed element; when the drag takes the
+  capture on the dialog, the engine fires `lostpointercapture` at that element, the event
+  bubbles, and the tracker's listener on the dialog took it for the drag's own loss and
+  cancelled the swipe one move after it started. It hit every press on a descendant of the
+  dialog (a link, its child span, `Drawer.Close`, a plain `<div>`); only a press on the dialog
+  itself (the report's "empty lower part") was immune. The tracker now ignores a
+  `lostpointercapture` whose target is not the dialog.
+- **Mouse (Firefox, and Chromium in the test harness too):** a press on a link starts the
+  link's native drag-and-drop (`dragstart`, then `pointercancel`) before it has moved the 6 px
+  slop. While a candidate press is recorded, the tracker now prevents the `dragstart` of an
+  element draggable by default (`HTMLElement.draggable` true with no `draggable` attribute: a
+  link with an `href`, an image). Chromium fires the link's `dragstart` even after the swipe
+  started, so the drag phase is covered too.
+
+Rules (drawer.md 4.1): the Press row says the default native drag is prevented while a
+candidate press is recorded; an element with a `draggable` attribute keeps its drag-and-drop
+(the press then never drags). The Abort row says a lost capture is the dialog's own; the "Not a
+start" row says the implicit touch / pen capture does not count (already the code). 4.1's
+paragraph on pointer types notes the Chromium touch rows and that a touch drag clicks nothing.
+
+Choice: the drag is suppressed from the candidate press, not from the move that starts the
+swipe. The engines fire `dragstart` before any `pointermove` past the press (none was
+delivered in Chromium or Firefox), so the direction is unknown then; waiting for it is not
+possible. The cost: a link drag inside a drawer, off the drawer's axis, is lost (it neither
+swipes nor drag-and-drops). Presses that are not candidates (in a scroller along the axis, a
+nested dialog, an open popover, a text-entry control) keep native drag. A tap or a click on a
+link or a button never fires `dragstart` and is untouched.
+
+- Docs: the Drawer page's "A press that never drags" table has a row for `draggable="true"`.
+- Tests: `internal/swipe.test.ts` (the bubbling implicit-capture loss does not cancel, the
+  dialog's own still does; `dragstart` prevented only during a press and only for default
+  draggability); `drawer.browser.test.tsx` "a mouse drag from a link or a child of one swipes"
+  (three engines), and a Chromium-only `touch (Chromium, CDP)` block: a touch drag from a link,
+  its badge and `Drawer.Close` swipes and clicks nothing, past the quarter it dismisses; a tap on
+  the link follows it and a tap on Close closes. `__tests__/browser-commands.ts` gains `touch`
+  (CDP, Chromium only, with `releaseHeld` for an afterEach).
+- Points to verify on a device: a touch drag from a link in iOS Safari and Android Chrome /
+  Firefox (WebKit and Gecko's implicit capture follow the same spec; no harness reaches them);
+  a long press on a link still opens the platform's link menu.
