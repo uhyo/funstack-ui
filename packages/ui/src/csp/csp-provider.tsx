@@ -45,13 +45,14 @@ export interface CSPProviderProps {
  */
 export function CSPProvider({ nonce, inlineStyles = "always", children }: CSPProviderProps) {
   const value = useMemo<CSPContextValue>(() => ({ nonce, inlineStyles }), [nonce, inlineStyles]);
+  // `children` alone in the default mode: an array child would change the `useId` path of the
+  // whole tree, and the default mode's HTML must stay byte-identical.
+  if (inlineStyles !== "after-hydration") return <CSPContext value={value}>{children}</CSPContext>;
   return (
     <CSPContext value={value}>
-      {inlineStyles === "after-hydration" ? (
-        <style href={INLINE_STYLES_HREF} precedence={FSUI_INLINE_PRECEDENCE} nonce={nonce}>
-          {INLINE_STYLES_RULES}
-        </style>
-      ) : null}
+      <style href={INLINE_STYLES_HREF} precedence={FSUI_INLINE_PRECEDENCE} nonce={nonce}>
+        {INLINE_STYLES_RULES}
+      </style>
       {children}
     </CSPContext>
   );

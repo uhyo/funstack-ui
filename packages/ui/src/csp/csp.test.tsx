@@ -196,7 +196,7 @@ describe('inlineStyles="after-hydration" on the server', () => {
   });
 
   it("each part's tokens and value rule declare exactly what it renders inline in the default mode", async () => {
-    // The same tree shape under both providers, so the `useId` values are the same.
+    // The default-mode provider, with the same nonce (the ids still differ, see below).
     const loose = parse(
       await documentOf(
         <CSPProvider nonce="abc">
@@ -219,7 +219,10 @@ describe('inlineStyles="after-hydration" on the server', () => {
         expect(rule, `token ${token}`).toBeDefined();
         Object.assign(declared, rule);
       }
-      expect(declared).toEqual(declarations(element.getAttribute("style")));
+      // The ids differ: the strict provider renders its stylesheet beside the tree.
+      const ids = (map: Record<string, string>) =>
+        JSON.stringify(Object.entries(map).sort()).replace(/_R_[0-9a-zA-Z]+_/g, "_ID_");
+      expect(ids(declared)).toBe(ids(declarations(element.getAttribute("style"))));
     });
   });
 
@@ -318,10 +321,24 @@ describe("the value serialiser (placement.md 12.1)", () => {
     },
   );
 
-  it("refuses an id that could leave the attribute selector", () => {
-    silenceErrors();
+  it.each(["/*", "*/"])(
+    "refuses a value containing %s (a comment would swallow the next instances' rules)",
+    (sequence) => {
+      resetWarnOnce();
+      const error = silenceErrors();
+      expect(valueRule("_R_1_", { "--x": `1 ${sequence} 2` } as CSSProperties)).toBeNull();
+      expect(error).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("refuses an id that could leave the attribute selector, and the warning names the id", () => {
+    resetWarnOnce();
+    const error = silenceErrors();
     expect(valueRule('a"]{}', { "--x": "1" } as CSSProperties)).toBeNull();
     expect(valueRule("a b", { "--x": "1" } as CSSProperties)).toBeNull();
+    expect(error).toHaveBeenCalledTimes(2);
+    expect(String(error.mock.calls[0]![0])).toContain('"a\\"]{}"');
+    expect(String(error.mock.calls[1]![0])).toContain('"a b"');
   });
 
   it("writes nothing for no entries", () => {

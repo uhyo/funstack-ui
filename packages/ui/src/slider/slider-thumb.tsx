@@ -245,6 +245,7 @@ export function SliderThumb({
   // Constant, so no value rule (placement.md 12.1 recipes `cover`, `cover-vertical`).
   const inputStyle = useInlineStyle(
     ctx.orientation === "vertical" ? COVER_VERTICAL_RECIPE : COVER_RECIPE,
+    inRange,
   );
   const styleId = useId();
   const input = inRange ? (

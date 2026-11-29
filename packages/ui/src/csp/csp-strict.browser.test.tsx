@@ -106,22 +106,26 @@ async function streamIntoFrame(ui: ReactNode): Promise<Frame> {
   const win = iframe.contentWindow!;
   doc.open();
   const violations: SecurityPolicyViolationEvent[] = [];
+  let html = "";
   doc.addEventListener("securitypolicyviolation", (event) => {
     violations.push(event);
     // TEMPORARY (#231 WebKit diagnosis).
     const target = event.target as Element | null;
+    const line = html.split("\n")[event.lineNumber - 1] ?? "";
     console.log(
       "[csp-diag]",
       JSON.stringify({
         directive: event.effectiveDirective,
-        blockedURI: event.blockedURI,
-        sample: event.sample,
-        sourceFile: event.sourceFile,
         lineNumber: event.lineNumber,
         columnNumber: event.columnNumber,
         target: target?.nodeName,
-        outer: (target as Element | null)?.outerHTML?.slice(0, 300),
-        disposition: event.disposition,
+        outer: target?.outerHTML?.slice(0, 200),
+        context: line.slice(Math.max(0, event.columnNumber - 120), event.columnNumber + 120),
+        styles: [...doc.querySelectorAll("style")].map(
+          (s) =>
+            `${s.getAttribute("data-precedence")}|${s.getAttribute("media")}|nonce=${s.nonce !== ""}|${s.parentNode?.nodeName}|${(s.textContent ?? "").slice(0, 40)}`,
+        ),
+        written: html.length,
       }),
     );
   });
@@ -131,7 +135,6 @@ async function streamIntoFrame(ui: ReactNode): Promise<Frame> {
   const stream = await renderToReadableStream(ui, { nonce: { style: NONCE } });
   const reader = stream.getReader();
   const decoder = new TextDecoder();
-  let html = "";
   let first = true;
   for (;;) {
     const { done, value } = await reader.read();
@@ -162,6 +165,40 @@ async function streamIntoFrame(ui: ReactNode): Promise<Frame> {
 const styleAttrViolations = (frame: Frame) =>
   frame.violations.filter((event) => event.effectiveDirective === "style-src-attr");
 
+const onSelect = (event: SecurityPolicyViolationEvent) =>
+  (event.target as Node | null)?.nodeName === "SELECT";
+
+/**
+ * The `style-src-attr` violations the engine itself reports for one `<select>` that has no
+ * `style` attribute, under the same policy in the same kind of iframe document. WebKit reports one
+ * per `<select>` (its own rendering of the control, not an attribute in the markup: #231 CI run
+ * 46271949796 logged it on a `<select data-fsui-style="visually-hidden">`); Chromium and
+ * Firefox report none. Measured rather than keyed on the engine name, so a WebKit that stops
+ * doing it makes the rows below exact again on their own.
+ */
+async function bareSelectViolations(): Promise<number> {
+  const iframe = document.createElement("iframe");
+  document.body.append(iframe);
+  frames.push(iframe);
+  const doc = iframe.contentDocument!;
+  doc.open();
+  const seen: SecurityPolicyViolationEvent[] = [];
+  doc.addEventListener("securitypolicyviolation", (event) => seen.push(event));
+  doc.write(
+    `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="${POLICY}">` +
+      "</head><body><select><option></option></select>" +
+      '<select required><option value=""></option></select></body></html>',
+  );
+  doc.close();
+  await tick(100);
+  console.log("[csp-diag] bare select", JSON.stringify(seen.map((e) => e.effectiveDirective)));
+  expect(
+    seen.every((event) => event.effectiveDirective === "style-src-attr" && onSelect(event)),
+  ).toBe(true);
+  expect(seen.length % 2).toBe(0);
+  return seen.length / 2;
+}
+
 describe('inlineStyles="after-hydration" under style-src without unsafe-inline (browser)', () => {
   it("the default mode: one style-src-attr violation per style attribute, nothing applied", async () => {
     const frame = await streamIntoFrame(
@@ -175,7 +212,13 @@ describe('inlineStyles="after-hydration" under style-src without unsafe-inline (
       .parseFromString(frame.html, "text/html")
       .body.querySelectorAll("[style]").length;
     expect(styled).toHaveLength(serverStyled);
-    expect(styleAttrViolations(frame)).toHaveLength(serverStyled);
+    // One per attribute; on a `<select>`, plus what the engine reports for any `<select>`.
+    const perSelect = await bareSelectViolations();
+    const selects = frame.doc.body.querySelectorAll("select").length;
+    const styledSelects = styled.filter((element) => element.nodeName === "SELECT").length;
+    const attr = styleAttrViolations(frame);
+    expect(attr.filter((event) => !onSelect(event))).toHaveLength(serverStyled - styledSelects);
+    expect(attr.filter(onSelect)).toHaveLength(styledSelects + perSelect * selects);
     const hidden = frame.doc.querySelector("input[type=number]")!;
     expect(frame.win.getComputedStyle(hidden).opacity).toBe("1");
     if (browserName === "firefox") {
@@ -197,7 +240,14 @@ describe('inlineStyles="after-hydration" under style-src without unsafe-inline (
     );
     // The boundary was streamed after the shell (a hidden segment and its reveal).
     expect(frame.html).toMatch(/<div hidden id="S:/);
-    expect(frame.violations.map((event) => event.effectiveDirective)).toEqual([]);
+    // None from the library: only what the engine reports for any `<select>` (WebKit).
+    const perSelect = await bareSelectViolations();
+    const selects = frame.doc.body.querySelectorAll("select").length;
+    // TEMPORARY soft (#231 WebKit diagnosis): see what else follows.
+    expect.soft(frame.violations.filter((event) => !onSelect(event))).toEqual([]);
+    expect(frame.violations.filter(onSelect).map((event) => event.effectiveDirective)).toEqual(
+      Array.from({ length: perSelect * selects }, () => "style-src-attr"),
+    );
     expect(frame.doc.body.querySelector("[style]")).toBeNull();
     const computed = (element: Element) => frame.win.getComputedStyle(element);
 
@@ -226,6 +276,9 @@ describe('inlineStyles="after-hydration" under style-src without unsafe-inline (
     expect(computed(slider).getPropertyValue("--slider-end").trim()).toBe("30%");
     const progress = frame.doc.querySelector("[data-testid=progress]")!;
     expect(computed(progress).getPropertyValue("--progress-value").trim()).toBe("60%");
+    // TEMPORARY (#231 WebKit diagnosis): anything reported after the checks above.
+    await tick(100);
+    expect.soft(frame.violations.filter((event) => !onSelect(event))).toEqual([]);
   });
 
   it("after hydrateRoot: no violation, no console error, the inline values applied", async () => {
@@ -237,6 +290,11 @@ describe('inlineStyles="after-hydration" under style-src without unsafe-inline (
     );
     const frame = await streamIntoFrame(ui);
     const before = frame.violations.length;
+    // Every part's server node, to check that applying the style is an update, never a remount.
+    const serverNodes = [
+      ...frame.doc.querySelectorAll("[data-sweep], [data-testid], [data-index], input, select"),
+    ];
+    expect(serverNodes.length).toBeGreaterThan(30);
     const error = vi.spyOn(console, "error");
     const recoverable: unknown[] = [];
     await act(async () => {
@@ -255,6 +313,9 @@ describe('inlineStyles="after-hydration" under style-src without unsafe-inline (
     expect(messages).toEqual([]);
     expect(frame.violations.slice(before)).toEqual([]);
     expect(frame.doc.querySelector("[data-fsui-style]")).toBeNull();
+    expect(serverNodes.filter((node) => !node.isConnected).map((node) => node.outerHTML)).toEqual(
+      [],
+    );
 
     const hidden = frame.doc.querySelector<HTMLElement>("input[type=number]")!;
     expect(hidden.style.opacity).toBe("0");

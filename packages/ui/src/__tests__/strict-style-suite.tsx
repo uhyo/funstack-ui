@@ -85,6 +85,11 @@ function find(root: ParentNode, test: StrictStyleCase): Element {
   return element;
 }
 
+/** A declaration map as text, independent of the declaration order. */
+function sorted(map: Record<string, string>): string {
+  return JSON.stringify(Object.entries(map).sort(([a], [b]) => (a < b ? -1 : 1)));
+}
+
 /**
  * `useId` values (server `_R_…_`, client `_r_…_`) replaced: the renders compared below differ in
  * tree shape or renderer, and so in ids, not in what the ids name.
@@ -143,23 +148,31 @@ export function describeStrictStyle(cases: readonly StrictStyleCase[]): void {
         for (const token of (element.getAttribute("data-fsui-style") ?? "").split(" ")) {
           Object.assign(declared, STAND_IN_RULES.get(token) ?? rules.get(token));
         }
-        expect(withoutIds(JSON.stringify(declared))).toBe(withoutIds(JSON.stringify(inline)));
+        expect(withoutIds(sorted(declared))).toBe(withoutIds(sorted(inline)));
       });
 
-      it(`${test.name}: hydration logs nothing, then the default mode's style and no tokens`, async () => {
-        const expected = defaultClientStyle(test);
-        const error = vi.spyOn(console, "error");
-        const result = await hydrateFromServer(strict(test.ui, "abc"), {
-          // The server render's nonce warnings are not the hydration's.
-          mutate: () => {
-            error.mockClear();
-          },
-        });
-        expect(error).not.toHaveBeenCalled();
-        const element = find(result.container, test);
-        expect(element.hasAttribute("data-fsui-style")).toBe(false);
-        expect(withoutIds(element.getAttribute("style") ?? "")).toBe(expected);
-      });
+      it.each([undefined, "abc"])(
+        `${test.name}: hydration (nonce %s) logs nothing, keeps the server's node, then the default mode's style and no tokens`,
+        async (nonce) => {
+          const expected = defaultClientStyle(test);
+          const error = vi.spyOn(console, "error");
+          let serverNode: Element | undefined;
+          const result = await hydrateFromServer(strict(test.ui, nonce), {
+            mutate: (container) => {
+              serverNode = find(container, test);
+              // The server render's nonce warnings are not the hydration's.
+              error.mockClear();
+            },
+          });
+          expect(error).not.toHaveBeenCalled();
+          const element = find(result.container, test);
+          // Applying the style is an update of the hydrated node, never a remount.
+          expect(element).toBe(serverNode);
+          expect(element.isConnected).toBe(true);
+          expect(element.hasAttribute("data-fsui-style")).toBe(false);
+          expect(withoutIds(element.getAttribute("style") ?? "")).toBe(expected);
+        },
+      );
 
       it(`${test.name}: a client mount has the style in its first commit and never the tokens`, () => {
         const expected = defaultClientStyle(test);

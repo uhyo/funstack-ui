@@ -34,6 +34,25 @@ export function useStyleWithheld(hasStyle: boolean): CSPContextValue | null {
   return withheld ? csp : null;
 }
 
+/**
+ * Whether a part can render a value rule in some render: the switch is on, there is a nonce and
+ * the part has an id. Constant across a part's hydration render and the render after it, so a
+ * part that returns `<>{rule}{element}</>` under it keeps that shape (with `null` for the rule)
+ * in every render and its element is never remounted. Outside it the part returns the element
+ * alone: an array would change the `useId` path below it in the default mode.
+ */
+export function mayRenderValueRule(
+  csp: CSPContextValue | null,
+  styleId: string | undefined,
+): boolean {
+  return (
+    csp !== null &&
+    csp.inlineStyles === "after-hydration" &&
+    csp.nonce !== undefined &&
+    styleId !== undefined
+  );
+}
+
 /** What a part renders in place of a withheld `style`. */
 export interface WithheldStyle {
   /** The `data-fsui-style` tokens (recipes, then the value rule's id), `undefined` for none. */
@@ -94,14 +113,17 @@ export interface InlineStyleProps {
 /**
  * The rule of 12.1 for an element a part renders itself (NumberField's hidden input,
  * MultiSelect's validity `<select>`, the Slider Thumb's range input): spread `props` onto the
- * element and render `rule` beside it.
+ * element and render `rule` beside it. `rendered: false` (the element is not rendered in this
+ * render: a MultiSelect without `required`, a Thumb out of range) has nothing to withhold, so it
+ * costs no render after hydration.
  */
 export function useInlineStyle(
   recipes: readonly StyleRecipe[],
+  rendered = true,
   values?: Readonly<CSSProperties>,
   styleId?: string,
 ): { readonly props: InlineStyleProps; readonly rule: ReactNode } {
-  const csp = useStyleWithheld(recipes.length > 0 || hasEntries(values));
+  const csp = useStyleWithheld(rendered && (recipes.length > 0 || hasEntries(values)));
   if (csp === null) {
     return {
       props: { style: { ...recipeStyle(recipes), ...values }, "data-fsui-style": undefined },

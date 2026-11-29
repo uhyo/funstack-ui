@@ -49,7 +49,8 @@ export interface RenderElementOptions<Props extends ElementLikeProps, State> {
   styleRecipe?: readonly StyleRecipe[] | undefined;
   /**
    * The part's library entries that no recipe covers (values: a slider's percentage, an anchor
-   * name), merged over the recipes' and under the consumer's `style` (conventions 1.3).
+   * name), merged with the recipes' (they never share a property) and under the consumer's
+   * `style` (conventions 1.3).
    */
   libraryStyle?: CSSProperties | undefined;
   /**
@@ -340,7 +341,10 @@ export function renderElement<Props extends ElementLikeProps, State>(
     ref,
     className: resolveStateValue(className, state),
     style: hasLibrary
-      ? { ...recipeStyle(styleRecipe ?? []), ...libraryStyle, ...consumerStyle }
+      ? // Values first: the order the parts rendered before the recipes existed (Slider.Thumb's
+        // `--slider-value` before its `touch-action`), so the default mode's HTML is unchanged.
+        // The two never share a property.
+        { ...libraryStyle, ...recipeStyle(styleRecipe ?? []), ...consumerStyle }
       : consumerStyle,
     children: resolveStateValue(children, state),
   } as Record<string, unknown>;

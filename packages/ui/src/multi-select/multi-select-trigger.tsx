@@ -281,7 +281,7 @@ export function MultiSelectTrigger({
     ref: mergedRef,
   });
 
-  const validityStyle = useInlineStyle(VALIDITY_RECIPE);
+  const validityStyle = useInlineStyle(VALIDITY_RECIPE, required);
   if (!required) return button;
   return (
     <>

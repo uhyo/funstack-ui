@@ -149,7 +149,12 @@ export function recipeStyle(recipes: readonly StyleRecipe[]): CSSProperties {
 
 // --- CSS text -----------------------------------------------------------------------------------
 
-/** The CSS properties that take a bare number, of those the library renders. */
+/**
+ * The CSS properties that take a bare number, of those the library renders. A subset of
+ * react-dom's list: every recipe and value today is a string or `0`. A future numeric entry of
+ * another unitless property would be serialised with `px` here and not by React; the
+ * recipe-equals-inline rows (csp.test.tsx, the per-part strict-style rows) would then fail.
+ */
 const UNITLESS = new Set(["opacity", "zIndex", "order", "flexGrow", "flexShrink"]);
 
 /** `WebkitTouchCallout` -> `-webkit-touch-callout`, `positionArea` -> `position-area`. */
@@ -197,6 +202,17 @@ const SAFE_ID = /^[\w-]+$/;
  * given library-built entries, never a consumer's `style`.
  */
 export function valueRule(id: string, entries: Readonly<CSSProperties>): string | null {
+  if (!SAFE_ID.test(id)) {
+    if (isDev) {
+      warnOnce(
+        `value-rule-id:${id}`,
+        `FUNSTACK UI: the inline-style value rule refused the id ${JSON.stringify(id)} (a ` +
+          "custom `identifierPrefix`?); the part's values are applied at hydration instead " +
+          "(placement.md 12.1).",
+      );
+    }
+    return null;
+  }
   const safe: Record<string, string | number> = {};
   let count = 0;
   for (const [name, value] of Object.entries(entries) as [string, unknown][]) {
@@ -205,8 +221,10 @@ export function valueRule(id: string, entries: Readonly<CSSProperties>): string 
     if (
       text === null ||
       !SAFE_VALUE.test(text) ||
-      !/^(--)?[\w-]+$/.test(name) ||
-      !SAFE_ID.test(id)
+      // A comment would swallow the rules of the following instances in the shared element.
+      text.includes("/*") ||
+      text.includes("*/") ||
+      !/^(--)?[\w-]+$/.test(name)
     ) {
       if (isDev) {
         warnOnce(

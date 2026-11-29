@@ -1,8 +1,14 @@
 "use client";
-import { isValidElement, useMemo } from "react";
+import { isValidElement, use, useMemo } from "react";
 import type { ReactNode, Ref } from "react";
 import { useCopyCheck } from "./use-copy-check.js";
-import { hasEntries, useStyleWithheld, withheldStyle } from "./use-inline-style.js";
+import { CSPContext } from "./csp-context.js";
+import {
+  hasEntries,
+  mayRenderValueRule,
+  useStyleWithheld,
+  withheldStyle,
+} from "./use-inline-style.js";
 import { mergeRefs } from "./merge-props.js";
 import { renderElement, resolveRender } from "./render-element.js";
 import type { ElementLikeProps, RenderElementOptions } from "./render-element.js";
@@ -70,12 +76,14 @@ export function useRender<Props extends ElementLikeProps, State>(
   );
 
   const element = renderElement<Props, State>({ ...options, render, ref: mergedRef, withheld });
-  if (withheld === undefined || withheld.rule === null) return element;
+  if (!mayRenderValueRule(use(CSPContext), styleId)) return element;
   // Beside the element, never in its children: a `render` element with children of its own wins
-  // over `children` (the tooltip skip-delay rule's placement). Hoisted into <head> by React.
+  // over `children` (the tooltip skip-delay rule's placement). Hoisted into <head> by React. The
+  // shape is the same whether or not this render has a rule, so the element is not remounted by
+  // the render right after hydration (a lone element reconciled against an array is a new one).
   return (
     <>
-      {withheld.rule}
+      {withheld?.rule ?? null}
       {element}
     </>
   );
