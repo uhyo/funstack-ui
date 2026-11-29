@@ -507,7 +507,11 @@ function, where it has its own list. Every comparison the library makes is set e
   has seen. For a value whose Option was never mounted (a default value before the listbox
   first opens, and always in the server HTML) `labels[i]` is `undefined` and the default
   content shows the raw value. So a component with preselected values and human names passes
-  function `children` with its own names, as the first example. This is the cost of a library
+  function `children` with its own names, as the first example. For the same reason the names
+  of a language switch come from the consumer: `labels[i]` is the last text an Option showed,
+  the old language until the listbox shows the option again (an Option that mounts, or gets a
+  new `label`, refreshes it and `Value` re-renders; combobox.md 2.3). The default content
+  needs `key={locale}` on the Root for that case. This is the cost of a library
   that keeps no item list; an `items` prop on the Root was rejected for the reason Combobox
   rejected it (the list is often asynchronous and is the consumer's render).
 - A function cannot cross from a Server Component. A Server Component tree uses the default

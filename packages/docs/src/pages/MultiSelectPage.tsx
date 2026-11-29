@@ -78,7 +78,9 @@ export function MultiSelectPage() {
           <code>placeholder</code> when you give one, whatever <code>children</code> is (a function
           is not called), so the function needs no empty branch: <code>children</code> describes the
           selection, <code>placeholder</code> its absence. Without children it shows the labels it
-          has seen joined with <code>", "</code> (the raw value for one it has not).
+          has seen joined with <code>", "</code> (the raw value for one it has not). After a
+          language switch those are the old names until the listbox shows the options again: render
+          your own names, or remount the Root with <code>key={"{locale}"}</code>.
         </li>
         <li>
           <strong>Popup and List are separate</strong> because a listbox may contain only options

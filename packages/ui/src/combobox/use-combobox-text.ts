@@ -28,6 +28,12 @@ export interface ComboboxText {
   readonly textRef: RefObject<string>;
   /** Writes the text and calls `onInputValueChange` (design 2.2). */
   readonly writeText: (next: string, reason: ChangeReason, event: Event | undefined) => void;
+  /**
+   * The number of `writeText` calls so far. The Root compares it across commits to tell a
+   * controlled `inputValue` that answers a library write from one the consumer changed on its
+   * own (design 2.3), and to forget a refreshed label's shown text at the next write.
+   */
+  readonly writeCountRef: RefObject<number>;
 }
 
 /**
@@ -55,6 +61,7 @@ export function useComboboxText({
   useInsertionEffect(() => {
     textRef.current = text;
   });
+  const writeCountRef = useRef(0);
 
   /**
    * Writes the text (urgent) and calls `onInputValueChange` synchronously (design 2.2), under the
@@ -66,6 +73,7 @@ export function useComboboxText({
       const props = latest.current;
       if (props.inputValue === undefined) setInternalText(next);
       textRef.current = next;
+      writeCountRef.current++;
       const handler = props.onInputValueChange;
       if (handler === undefined) return;
       callUrgentHandler(handler, next, createActionDetails(event, { reason }));
@@ -73,5 +81,5 @@ export function useComboboxText({
     [latest],
   );
 
-  return { text, query, stale, textRef, writeText };
+  return { text, query, stale, textRef, writeText, writeCountRef };
 }

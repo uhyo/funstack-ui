@@ -6,7 +6,7 @@ export function ReactRouterPage() {
   return (
     <DocPage
       title="React Router framework mode"
-      description="Using FUNSTACK UI with React Router 7 in framework mode (no Server Functions): useTransitions, actions that return a navigate() promise, Form.Root through useFetcher (its submission includes the revalidation), toasting a fetcher result, refetch timing and optimistic lists, what works before hydration, and a CSP nonce from middleware."
+      description="Using FUNSTACK UI with React Router 8 (and 7) in framework mode (no Server Functions): useTransitions, actions that return a navigate() promise, Form.Root through useFetcher (its submission includes the revalidation), toasting a fetcher result, refetch timing and optimistic lists, what works before hydration, and a CSP nonce from middleware."
     >
       <p className="page-intro">
         FUNSTACK UI needs no setup for React Router in framework mode. Framework mode without React
@@ -14,8 +14,15 @@ export function ReactRouterPage() {
         the server code that changes data is a route action, which the browser reaches through a
         form, a fetcher or <code>fetch</code>. This page covers how that meets the library&apos;s{" "}
         <a href="/concepts/action-props">action props</a>. The numbers below were measured in a test
-        app with React Router 7.18.7 (framework mode, <code>ssr: true</code>), React 19.3.1 and{" "}
-        <code>@funstack/ui</code> 0.1.0-beta.1, where every loader and action took 300 to 1000 ms.
+        app with React Router 8.5.3 (framework mode, <code>ssr: true</code>), React 19.3.1 and{" "}
+        <code>@funstack/ui</code> 0.1.0-beta.2, where every loader and action took 300 to 700 ms.
+      </p>
+      <p>
+        The page is written for React Router 8. Everything on it also works on React Router 7.15 and
+        later (it was first measured on 7.18.7, with the same behaviour). The differences are in
+        middleware: React Router 7 runs it only behind a future flag, and its default{" "}
+        <code>entry.server.tsx</code> gives <code>loadContext</code> a different type. The{" "}
+        <a href="#csp-nonce">CSP nonce</a> section says what to change.
       </p>
       <p>React Router terms used on this page:</p>
       <ul>
@@ -69,7 +76,8 @@ startTransition(() => {
   );
 });`}</CodeBlock>
       <p>
-        The prop is stable from React Router 7.15 (<code>unstable_useTransitions</code> from 7.10).{" "}
+        React Router 8 still leaves it off by default, as React Router 7 did. On React Router 7 the
+        prop is stable from 7.15 (<code>unstable_useTransitions</code> from 7.10).{" "}
         <a href="https://reactrouter.com/explanation/react-transitions">
           React Router&apos;s React Transitions page
         </a>{" "}
@@ -106,7 +114,9 @@ startTransition(() => {
           </a>
           ). With the flag, every <code>&lt;Link&gt;</code> and <code>&lt;Form&gt;</code> navigation
           is one of them, so while a slow navigation loads, every menu, tab and dialog the user
-          opens waits for it, and a pending action holds the navigation.
+          opens waits for it, and a pending action holds the navigation. In the test app, a tab
+          clicked 40 ms into a 700 ms <code>&lt;Link&gt;</code> navigation switched its panel at 799
+          ms with the flag, when the navigation ended, and at 133 ms without it.
         </li>
       </ul>
       <p>
@@ -129,9 +139,9 @@ startTransition(() => {
         <p>
           An &quot;Unread only&quot; filter. The loader reads <code>?unread=1</code>, and the Switch
           is controlled by the loader data. In the test app the Switch flipped at once, carried{" "}
-          <code>data-pending</code> from 54 ms to 928 ms, and the filtered list appeared at 928 ms,
+          <code>data-pending</code> from 44 ms to 760 ms, and the filtered list appeared at 760 ms,
           with no intermediate state. A Combobox <code>valueChangeAction</code> that navigates to{" "}
-          <code>?from=…</code> behaved the same.
+          <code>?from=…</code> behaved the same (measured on React Router 7.18.7).
         </p>
         <CodeBlock>{`import { useNavigate, useSearchParams } from "react-router";
 import { Switch } from "@funstack/ui/switch";
@@ -237,10 +247,11 @@ function GeneralForm({ displayName }: { displayName: string }) {
         <a href="/concepts/action-props#pending-actions-hold-transitions">
           Pending actions hold other transitions
         </a>
-        ). In the test app the settings form was pending for both waits in a row, each 300 to 1000
-        ms, and React holds every menu, tab and dialog opened in that time as long. How long such a
-        hold is, measured in the same app on a Switch whose autosave took 300 to 1000 ms: a tab
-        clicked 37 ms into the save switched its panel at 706 ms.
+        ). In the test app the settings form was pending from 57 ms to 984 ms: the route action
+        returned at 672 ms, and the revalidation took the rest. React holds every menu, tab and
+        dialog opened in that time as long. How long such a hold is, measured in the same app on a
+        Switch whose autosave took 700 ms: a tab clicked 40 ms into the save switched its panel at
+        727 ms, when the save ended.
       </p>
       <p>To shorten the wait:</p>
       <ul>
@@ -249,13 +260,15 @@ function GeneralForm({ displayName }: { displayName: string }) {
           <code>data(…, {"{ status: 400 }"})</code>. After an action with a status of 400 or more,
           React Router does not revalidate by default (
           <a href="https://reactrouter.com/how-to/form-validation">Form Validation</a>), so a
-          rejected submission holds the UI for the action alone.
+          rejected submission holds the UI for the action alone. In the test app a taken name sent
+          no revalidation request, and the form was pending from 42 ms to 363 ms.
         </li>
         <li>
           Pass <code>defaultShouldRevalidate: false</code> to <code>fetcher.submit</code> when one
-          submission changes nothing the page&apos;s loaders read (stable from React Router 7.15).
-          It replaces the default for that call; a route&apos;s own <code>shouldRevalidate</code>{" "}
-          receives it and still decides.
+          submission changes nothing the page&apos;s loaders read (on React Router 7, stable from
+          7.15). It replaces the default for that call, including the 4xx rule above; a route&apos;s
+          own <code>shouldRevalidate</code> receives it and still decides. In the test app a
+          successful save with it sent no revalidation request and was pending from 44 ms to 660 ms.
         </li>
         <li>
           Export <code>shouldRevalidate</code> from the routes whose data the action does not
@@ -468,9 +481,10 @@ function GeneralForm({ displayName }: { displayName: string }) {
 
       <h3 id="csp-nonce">A CSP nonce from middleware</h3>
       <p>
-        For a policy with a per-request nonce, create the nonce in React Router middleware (
-        <code>future.v8_middleware: true</code> in <code>react-router.config.ts</code>) and keep it
-        in a router context:
+        For a policy with a per-request nonce, create the nonce in React Router middleware and keep
+        it in a router context. React Router 8 always runs middleware. React Router 7 runs it only
+        with <code>future.v8_middleware: true</code> in <code>react-router.config.ts</code>. When
+        you upgrade to 8, remove the flag: React Router 8 rejects it with a config error.
       </p>
       <CodeBlock>{`// app/lib/nonce.server.ts
 import { randomBytes } from "node:crypto";
@@ -486,7 +500,9 @@ export const nonceMiddleware: MiddlewareFunction<Response> = async ({ context },
       <p>
         <code>entry.server.tsx</code> reads it from the load context, sends it in the header, and
         passes it to <code>&lt;ServerRouter&gt;</code> and to React for its scripts and hoisted
-        styles. Only the lines that change in React Router&apos;s default entry are shown:
+        styles. If the app has no <code>entry.server.tsx</code>,{" "}
+        <code>npx react-router reveal entry.server</code> writes React Router&apos;s default entry
+        into <code>app/</code>. Only the lines that change in it are shown:
       </p>
       <CodeBlock>{`// app/entry.server.tsx
 import type { EntryContext, RouterContextProvider } from "react-router";
@@ -500,24 +516,29 @@ export default function handleRequest(
   loadContext: RouterContextProvider,
 ) {
   const nonce = loadContext.get(nonceContext);
+  responseHeaders.set(
+    "Content-Security-Policy",
+    \`script-src 'self' 'nonce-\${nonce}'; style-src 'self' 'nonce-\${nonce}'\`,
+  );
+  // … the default entry's HEAD response
   return new Promise((resolve, reject) => {
+    // … the default entry's readyOption and timeout
     const { pipe, abort } = renderToPipeableStream(
       <ServerRouter context={routerContext} url={request.url} nonce={nonce} />,
       {
         // The same value for scripts and styles; CSPProvider gets it too.
         nonce: { script: nonce, style: nonce },
-        onShellReady() {
-          responseHeaders.set(
-            "Content-Security-Policy",
-            \`script-src 'self' 'nonce-\${nonce}'; style-src 'self' 'nonce-\${nonce}'\`,
-          );
-          // … the default entry's stream and resolve(new Response(...))
-        },
-        // … onShellError, onError
+        // … [readyOption](), onShellError and onError, unchanged
       },
     );
   });
 }`}</CodeBlock>
+      <p>
+        On React Router 7 the default entry types <code>loadContext</code> as{" "}
+        <code>AppLoadContext</code>; with the middleware flag on, change it to{" "}
+        <code>RouterContextProvider</code> as above. React Router 8&apos;s default entry already has
+        it.
+      </p>
       <p>
         The root loader hands the same value to <code>CSPProvider</code> (
         <a href="/concepts/content-security-policy">Content Security Policy</a>). The policy above
@@ -576,6 +597,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
 export default function App() {
   return <Outlet />;
 }`}</CodeBlock>
+      <p>
+        In the test app, the revalidation after a settings save asked only for the settings
+        route&apos;s data (<code>?_routes=routes/settings</code>), the page kept its first nonce,
+        and the browser reported no CSP violation.
+      </p>
       <p>
         The <code>csp-nonce</code> meta is Vite&apos;s, not the library&apos;s, and it is needed in
         production too.{" "}

@@ -59,8 +59,11 @@ export function useOptionRegistry(
   /** The namespace for the duplicate-value warning (`"Combobox"`). */
   component: string,
   labels: Map<string, string>,
-  /** Called with every label learnt from a registering Option (the chips, combobox.md 15.1). */
-  onLabel?: (value: string, label: string) => void,
+  /**
+   * Called with every label learnt from a registering Option (the chips, combobox.md 15.1), and
+   * the entry it replaced (`undefined`: none), for a refreshed label (combobox.md 2.3).
+   */
+  onLabel?: (value: string, label: string, previous: string | undefined) => void,
 ): OptionRegistry {
   const onLabelRef = useLatest(onLabel);
   const [registry] = useState(() => new Map<string, ListboxOptionEntry>());
@@ -91,8 +94,9 @@ export function useOptionRegistry(
       }
       registry.set(optionValue, entry);
       const label = optionLabel(entry);
+      const previous = labels.get(optionValue);
       labels.set(optionValue, label);
-      onLabelRef.current?.(optionValue, label);
+      onLabelRef.current?.(optionValue, label, previous);
       setOptionCount(registry.size);
       return () => {
         if (registry.get(optionValue) === entry) registry.delete(optionValue);

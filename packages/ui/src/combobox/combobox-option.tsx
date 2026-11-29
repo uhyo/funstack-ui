@@ -61,6 +61,10 @@ export interface ComboboxOptionProps extends Omit<
    * The text written into the input when this option is accepted. Not used for matching: the
    * library filters nothing.
    *
+   * Also the selection's stored name, which focus leaving reverts edited text to: the option
+   * stores it as it mounts and whenever `label` changes. Pass `label` when the text can change
+   * under a mounted option (a language switch); a change of the children alone is not seen.
+   *
    * @defaultValue the element's trimmed `textContent` at that moment
    */
   label?: string;

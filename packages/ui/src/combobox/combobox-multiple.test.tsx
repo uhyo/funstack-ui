@@ -1221,3 +1221,71 @@ describe("Combobox multiple (jsdom)", () => {
     });
   });
 });
+
+// #239 (design 2.3, 15.1): with `multiple` the text is a search, never a chip's name; a chip's
+// label is the last text an Option showed for its value.
+describe("Combobox multiple: the label cache after a language switch (#239)", () => {
+  const CITIES: Record<string, Record<string, string>> = {
+    en: { dxb: "Dubai", cai: "Cairo" },
+    ar: { dxb: "دبي", cai: "القاهرة" },
+  };
+
+  function CityBox({ locale, text }: { locale: string; text?: string }) {
+    return (
+      <Combobox.Root multiple defaultValue={["dxb"]} inputValue={text ?? ""}>
+        <Combobox.Label>Cities</Combobox.Label>
+        <Combobox.Chips>
+          {({ value }) =>
+            value.map((v) => (
+              <Combobox.Chip key={v} value={v} data-testid={`chip-${v}`}>
+                {({ label }) => <span>{label ?? v}</span>}
+              </Combobox.Chip>
+            ))
+          }
+        </Combobox.Chips>
+        <Combobox.Input data-testid="input" />
+        <Combobox.Popup data-testid="popup">
+          <Combobox.List>
+            {() =>
+              Object.entries(CITIES[locale]!).map(([v, name]) => (
+                <Combobox.Option key={v} value={v} label={name}>
+                  {name}
+                </Combobox.Option>
+              ))
+            }
+          </Combobox.List>
+        </Combobox.Popup>
+      </Combobox.Root>
+    );
+  }
+
+  async function openList(user: ReturnType<typeof setupUser>) {
+    act(() => input().focus());
+    await user.keyboard("{ArrowDown}");
+    await flushTasks(2);
+    expect(isOpen()).toBe(true);
+  }
+
+  it("a controlled inputValue change teaches nothing: the chip's label is unchanged", async () => {
+    const user = setupUser();
+    const { rerender } = render(<CityBox locale="en" />);
+    await openList(user);
+    act(() => popup().hidePopover());
+    await flushTasks(2);
+    expect(chip("dxb")).toHaveTextContent("Dubai");
+    rerender(<CityBox locale="en" text="دبي" />);
+    await flushTasks(2);
+    expect(input().value).toBe("دبي");
+    expect(chip("dxb")).toHaveTextContent("Dubai");
+  });
+
+  it("a mounted Chip re-renders when the Option for its value registers a new label", async () => {
+    const user = setupUser();
+    const { rerender } = render(<CityBox locale="en" />);
+    await openList(user);
+    expect(chip("dxb")).toHaveTextContent("Dubai");
+    rerender(<CityBox locale="ar" />);
+    await flushTasks(2);
+    expect(chip("dxb")).toHaveTextContent("دبي");
+  });
+});

@@ -156,7 +156,16 @@ export interface ComboboxMultipleRootState extends Omit<ComboboxRootState, "valu
 
 /** The props `Combobox.Root` has in both modes (design 15.2). */
 export interface ComboboxRootBaseProps {
-  /** Controlled input text. `undefined`: uncontrolled. */
+  /**
+   * Controlled input text. `undefined`: uncontrolled.
+   *
+   * Single selection: a change you make on your own (not in answer to `onInputValueChange`, and
+   * not to `""`) renames the selection, so focus leaving keeps it, as after a language switch.
+   * Transform typed text in `onInputValueChange`, not in an effect: a change in a later render is
+   * read as the selection's name. Set `value` and `inputValue` in the same update: a text that
+   * commits before its value (the value set in a transition, the text urgently) renames the old
+   * selection.
+   */
   inputValue?: string;
   /**
    * Initial input text. Single selection: pass the selected value's label when `defaultValue`
@@ -504,7 +513,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
 
   // --- Text: the urgent lane (design 4) ------------------------------------------------------
 
-  const { text, query, stale, textRef, writeText } = useComboboxText({
+  const { text, query, stale, textRef, writeText, writeCountRef } = useComboboxText({
     inputValue: inputValueProp,
     defaultInputValue,
     onInputValueChange: props.onInputValueChange,
@@ -522,6 +531,17 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     (v: string | null): string => (v === null ? "" : (labels.get(v) ?? "")),
     [labels],
   );
+  /**
+   * Single selection: the text in the input when an Option refreshed the selection's entry under
+   * it (design 2.3, "a refreshed label is not an edit"), with the write count of that moment.
+   * Any later write forgets it.
+   */
+  const shownText = useRef<{ readonly text: string; readonly writes: number } | null>(null);
+  /** The text is the unedited old label of the selection (design 2.3). Handlers only. */
+  const isShownText = (t: string): boolean => {
+    const shown = shownText.current;
+    return shown !== null && shown.writes === writeCountRef.current && shown.text === t;
+  };
 
   // `multiple`: the chips' labels as render state (design 15.1). The cache above is a mutable map
   // read by handlers; a chip renders from this snapshot of its entries for the selected values,
@@ -678,6 +698,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
   // Read by the registration below (an Option's layout effect, after this commit's insertion
   // effects).
   const selectedRef = useLatest(multi.optimistic);
+  const optimisticRef = useLatest(selection.optimistic);
   const {
     registry,
     optionCount,
@@ -688,10 +709,21 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     registerStatus,
     registerLabel,
     orderedOptions,
-  } = useOptionRegistry("Combobox", labels, (optionValue, label) => {
-    // A chip learns the text of an Option for its value as the Option mounts (design 15.1).
-    if (multiple && selectedRef.current.has(optionValue)) {
-      learnChipLabels([[optionValue, label]]);
+  } = useOptionRegistry("Combobox", labels, (optionValue, label, previous) => {
+    if (multiple) {
+      // A chip learns the text of an Option for its value as the Option registers (design 15.1).
+      if (selectedRef.current.has(optionValue)) learnChipLabels([[optionValue, label]]);
+      return;
+    }
+    // The Option refreshed the selection's label under the old one, still in the input: that
+    // text was not typed (design 2.3). Nothing is written now; a blur writes the new label.
+    if (
+      optionValue === optimisticRef.current &&
+      previous !== undefined &&
+      previous !== label &&
+      textRef.current === previous
+    ) {
+      shownText.current = { text: previous, writes: writeCountRef.current };
     }
   });
   // The List the Input's and Trigger's `aria-controls` name, only while it is mounted
@@ -721,9 +753,36 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
 
   // The selection did not land (a controlled parent refused it, or the caught-inside variant of
   // a controlled parent): the text goes back to the committed value's label (design 2.2).
-  // Labels for values set from outside are learnt from the text the consumer passed with them.
+  // Labels for values set from outside are learnt from the text the consumer passed with them,
+  // and a controlled text the consumer changed on its own names the selection (design 2.3).
   const prevCommitted = useRef(selection.committed);
+  const prevInputValue = useRef(inputValueProp);
+  /** `writeCountRef` at the previous commit (no write happens before the first one). */
+  const writesAtCommit = useRef(0);
   useLayoutEffect(() => {
+    // A library write since the previous commit: this commit's text answers it (typed text, a
+    // handler's transform of it). Writes later in this effect count for the next commit. The
+    // Root's layout effect runs after its Options', so the consumer's text wins over an Option
+    // that registers in the same commit. A write that causes no Root commit (a controlled parent
+    // that ignores it) stays counted until the next one, whose rename is then not learnt (2.3).
+    // The selection named is this commit's: a text committed before its value (the value in a
+    // parent's transition) renames the old selection, as 2.3 documents.
+    const answersWrite = writeCountRef.current !== writesAtCommit.current;
+    writesAtCommit.current = writeCountRef.current;
+    let consumerText = false;
+    if (inputValueProp !== undefined && inputValueProp !== prevInputValue.current) {
+      const named = selection.optimistic;
+      if (!answersWrite && !multiple && inputValueProp !== "" && named !== null) {
+        consumerText = true;
+        labels.set(named, inputValueProp);
+        shownText.current = null;
+        // A pending pick rolls back from the text the consumer renamed it to.
+        const pending = textRecord.current;
+        if (pending !== null) textRecord.current = { ...pending, text: inputValueProp };
+      }
+    }
+    prevInputValue.current = inputValueProp;
+
     const record = textRecord.current;
     if (
       record !== null &&
@@ -739,7 +798,11 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     if (prevCommitted.current !== selection.committed) {
       prevCommitted.current = selection.committed;
       const committed = selection.committed;
-      if (committed !== null && textRecord.current === null && !labels.has(committed)) {
+      if (
+        committed !== null &&
+        textRecord.current === null &&
+        (consumerText || !labels.has(committed))
+      ) {
         labels.set(committed, textRef.current);
       }
     }
@@ -1021,7 +1084,8 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     if (readOnly) return false;
     const current = selection.optimistic;
     const typed = textRef.current;
-    if (typed === labelFor(current)) return false;
+    // The selection's label, or its old label under an Option's refresh (design 2.3): not typed.
+    if (typed === labelFor(current) || isShownText(typed)) return false;
     const next = typed === "" ? null : typed;
     if (next === current) return false;
     if (next !== null) labels.set(next, typed);
@@ -1148,11 +1212,13 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
       else writeText("", "dismiss", event);
       return;
     }
-    if (allowCustomValue) {
+    const label = labelFor(selection.optimistic);
+    // The old label an Option refreshed under unedited text gives way to the new one, in both
+    // modes (design 2.2, fourth row; 2.3).
+    if (allowCustomValue && !isShownText(textRef.current)) {
       commitText(event, false);
       return;
     }
-    const label = labelFor(selection.optimistic);
     if (textRef.current !== label) writeText(label, "dismiss", event);
   };
   const { focusIn, focusOut } = useDeferredLeave({

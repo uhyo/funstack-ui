@@ -18615,3 +18615,127 @@ User decisions asked for:
    partial exception to 1.1.1.
 2. **The per-switch settling render** is accepted as the price (recommended). Option (b) avoids
    it at the cost of the uncovered cases listed above.
+
+## 2026-11-30, #239: the label cache learns the consumer's text
+
+Found while writing #238: after a language switch, a controlled `inputValue` rewritten to the
+new name (the value unchanged) was reverted to the old name when focus left, unless the
+listbox had been opened since. The cache learnt a value's text from the consumer once, at
+mount or when the value first appeared, and never again.
+
+- **Amended (combobox.md 2.3):** the cache is "the last text shown for the value", with its
+  writers listed, last writer wins. New writer: a controlled `inputValue` that changes in a
+  commit that does not answer a library write (no 2.2 write since the previous commit), is not
+  `""`, in single selection, is the text of the optimistic selection. A parent that changes
+  `value` and the text together overrides an older entry for that value (before: only when
+  the cache had none).
+- **Written down (2.3), no change:** an Option writes its entry at every registration: a
+  mount, or a new `label` / `value` / `disabled`. An Option without `label` whose content
+  changes while mounted does not register again; it passes `label`.
+- **Added (2.3, 2.2 fourth row, 5.3):** a label an Option refreshed under unedited text is not
+  an edit. With `allowCustomValue` the old text was committed as a custom value on blur or
+  Enter (text differed from the label); now nothing is dispatched and the blur writes the new
+  label. The library writes no text when the Option registers.
+- **Notes (15.1, multi-select.md B.7):** chips and `MultiSelect.Value` read the same cache,
+  where only Options and picks write; after a language switch they show the old name until an
+  Option for the value mounts again. The consumer renders its own names, or keys the Root.
+  `Select.Value` has no cache (the browser clones the live `<option>`).
+- **Fixed reference:** the state table of section 2 cited 2.2 for the cache; it is 2.3.
+
+Prior art, read from source (`@react-stately/combobox` 3.10, `downshift` 9.0.8,
+`@base-ui/react` 1.9.0). All three derive the label from the consumer's current data, so none
+can hold a stale one: React Aria reads `collection.getItem(selectedKey).textValue` on blur
+(`resetInputValue`), and with an uncontrolled text rewrites the input when the selected item's
+text changes while the field is not focused ("if inputValue is controlled, it is the user's
+responsibility"); Base UI calls `itemToStringLabel` or reads the item's `label`; Downshift
+calls `itemToString` and does not revert the text on blur at all. This library has no item
+list and no `itemToString` (2.2), so the consumer's own text is the one place the new name can
+come from when no Option is mounted.
+
+Rejected:
+
+- **Blur reverts only text the user typed** (a dirty flag, the cache left alone). It fixes the
+  reported case and not the next one: after the switch the user types and leaves, and the
+  revert goes to the old language, because the option for the selection is filtered out of the
+  results and never mounts.
+- **Learn only when the input was showing the label before the change.** It protects a
+  consumer that transforms typed text in an effect, and breaks the language switch that
+  happens while the user is editing. The transform has a correct place (the handler).
+- **`getLabel` / `itemToString` on the Root.** A third source of a value's text next to the
+  Option and `inputValue`, a function a Server Component cannot pass, and what 2.1 and 2.2
+  decided against. It would be the only way to make chips and `MultiSelect.Value` follow a
+  language switch without Options; own names in `children` already do that.
+- **Rewrite the input when an Option refreshes the selection's label** (React Aria, when not
+  focused). The Option registers while the listbox is open and the user is in the input; the
+  blur write covers it.
+
+Implementation tasks:
+
+1. `combobox-root.tsx`: a "library wrote since the last commit" flag set by `writeText`
+   (`use-combobox-text.ts`) and cleared in the Root's layout effect; in that effect, when the
+   controlled `inputValue` differs from the previous commit's, the flag is clear, the text is
+   not `""` and the Root is single: `labels.set(selection.optimistic, text)` (non-null), and
+   a pending text record takes the new text. Runs after the Options' layout effects (the
+   Root's effect is the parent's), so in a commit where both change the consumer's text wins.
+2. The committed-value effect (around line 736): drop `!labels.has(committed)` when the text
+   changed in the same commit under rule 1; keep it otherwise.
+3. `use-option-registry.ts`: `onLabel` also gets the previous entry. The Root: when the value
+   is the optimistic selection and the text equals the previous entry, remember that text as
+   the selection's shown text; any `writeText` forgets it. `commitText` returns `false` for
+   it; `leave` writes the label in both modes when the text is the shown text.
+4. Docs (`packages/docs`, on top of `docs/238`): "Switching the language" says a controlled
+   `inputValue` rewritten on the switch is enough; `key={locale}` stays for
+   `defaultInputValue`, for default chips and for `MultiSelect.Value`'s default content. JSDoc
+   of `inputValue` and of `Option`'s `label`. The knowledge skill if it repeats the advice.
+
+Tests (jsdom, `combobox.test.tsx` unless noted):
+
+- The #239 repro: controlled, value `dxb`, text `Dubai` → rerender with `دبي`, focus and leave:
+  the text stays `دبي`, `onInputValueChange` is not called.
+- The same, then type `x` and leave: reverts to `دبي`. The same with the results filtered so
+  the `dxb` Option never mounts.
+- The same switch made while the input holds typed text: leaving shows `دبي`.
+- A handler that upper-cases (`setText(t.toUpperCase())`): typed text still reverts to the
+  label on blur; the cache entry is unchanged.
+- Parent sets `value` and `inputValue` together for a value whose Option was mounted earlier
+  with another text: leaving keeps the new text. `value` alone: the cache's entry stands.
+- `inputValue` set to `""` with a selection: not learnt (type, leave: the label comes back).
+- A pick pending, the consumer rewrites the text, the action rejects: the text rolls back to
+  the previous value's label.
+- Option refresh: an Option re-rendered with a new `label` while mounted, then Escape and
+  leave: the text becomes the new label, `reason: "dismiss"`. Uncontrolled text, no `key`,
+  listbox opened after the switch: the same on blur.
+- `allowCustomValue`, uncontrolled text `Dubai`, the Option registers `دبي`, leave:
+  `valueChangeAction` is not called, the text becomes `دبي`; Enter with no active option
+  dispatches nothing. After one typed character the text is committed as before.
+- `multiple`: a controlled `inputValue` change teaches nothing (chip `label` unchanged); a
+  mounted Chip re-renders when the Option for its value registers a new label.
+- `multi-select.test.tsx`: `Value`'s `labels[i]` follows an Option that mounts again with a
+  new label.
+
+For the user to decide (recommendations in the first place):
+
+1. The controlled `inputValue` as a writer of the cache, detected by "no library write since
+   the previous commit", against an explicit `getLabel`. Recommended: the detection. The cost
+   is one rule a consumer can trip over: text changed from an effect is read as the
+   selection's name.
+2. Chips and `MultiSelect.Value` after a language switch: documented (own names, or `key`),
+   against a new Root prop that supplies names. Recommended: documented.
+
+## 2026-11-30, #239: review follow-up (`review/239`)
+
+- **Clarified (combobox.md 2.3, "A `value` the parent changes together with the text"):**
+  "together" is the same update. The rule names the selection of the commit in which the text
+  changes, so a text that commits before its value (`startTransition(() => setValue("cai"));
+  setText("Cairo")`, or two separate updates) renames the old selection (`dxb → "Cairo"`);
+  before #239 such a text was never learnt. The Root cannot see a parent's pending transition,
+  so this is documented (2.3, the `inputValue` JSDoc, the docs props row and `#locale-switch`)
+  and pinned by a jsdom row, not prevented. No cheap principled fix was found: the parent's
+  transition is invisible to the Root until it commits.
+- **Written down (2.3, "Does not answer a library write"):** a write that causes no Root commit
+  stays counted until the next Root commit, and a rename in that commit is not learnt.
+- **Corrections to the "2026-11-30, #239" entry above:** implementation task 1 was built as a
+  write **counter** (`writeCountRef` in `use-combobox-text.ts`, compared at each Root commit),
+  not a flag cleared in the layout effect; the counter also bounds the refreshed label's shown
+  text of task 3. The two `multiple` test rows are in `combobox-multiple.test.tsx`, not
+  `combobox.test.tsx`.

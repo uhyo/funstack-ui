@@ -113,7 +113,7 @@ Rendered HTML (closed, `value` is `"jp"`, text "Japan"; ids come from one `useId
 | `Clear` | `button` | button | | Optional. `tabindex="-1"`; click empties the text (urgent) and dispatches `valueChangeAction(null)`. Rendered only while there is text or a value? No: always rendered; consumers hide it with `:has(input[data-empty])` or `state`. |
 | `Popup` | `div` | none (a container) | committed open | `popover="auto"`, `id`, inline placement, `data-stale`, `data-open` never (`:popover-open`). The content region; children render from committed open. Must be a DOM sibling of the Input where possible (section 7). |
 | `List` | `div` | `listbox` | `query` (deferred) | `id`, `aria-labelledby` → Label while one is mounted (token-merged), `data-stale` while stale, `aria-busy="true"` while stale or loading, `data-empty`. Function `children` receive `{ query }`. Its accessibility children are `Option`s and `Group`s only (ARIA content model): `Empty` lives in the Popup, outside it, and a `Status` rendered inside it (the Suspense fallback) is role-less and marks the List as loading (6.3). |
-| `Option` | `div` | `option` | optimistic `value`, urgent active | `value` required; `label` optional (the text written into the input; default the element's `textContent` at the time of the pick); `disabled` → `aria-disabled`. `id` derived from `value`. `aria-selected`, `data-selected`, `data-active`, `data-pending`, `data-disabled`. `pointerdown` is `preventDefault()`ed so the input keeps focus. |
+| `Option` | `div` | `option` | optimistic `value`, urgent active | `value` required; `label` optional (the text written into the input; default the element's `textContent` at the time of the pick; a new `label` on a mounted Option refreshes the label cache, 2.3); `disabled` → `aria-disabled`. `id` derived from `value`. `aria-selected`, `data-selected`, `data-active`, `data-pending`, `data-disabled`. `pointerdown` is `preventDefault()`ed so the input keeps focus. |
 | `Group` / `GroupLabel` | `div[role=group]` / `div` | group | | `aria-labelledby` → the `GroupLabel` id while one is mounted (conventions 1.1.1), as Menu. |
 | `Empty` | `div` | none | mounted-option count, stale, loading | Renders its children only when the List has **no mounted options and the results are neither stale nor loading** (section 6.3); nothing otherwise. |
 | `Status` | `div` | `status` in the Popup; none inside the List | | In the Popup: a hint with `role="status"`. Inside the List: the Suspense fallback; it renders with `role="none"` (a listbox may own only options and groups) and its presence tells the Root the results are **loading** (6.3). Announcements are `ariaNotify` (6.4), never a live region. |
@@ -179,7 +179,7 @@ renders (owned keys, conventions 1.2).
 | `open` | Root (`usePopoverRoot`, library mode) | the listbox is shown | transition | Library-owned for opens and for the close after an accepted option; browser-owned for Escape and light dismiss (facts, `onOpenChange`); library-performed immediate close on focus loss (Menu's Tab rule; a fact too). 5.6. |
 | `pending` | Root | `value` transition or `open` transition in flight | | On the Input (owner surface), the Trigger (open only), the target Option (value only). |
 | `loading` | Root, derived from the Status registry | a `Status` is mounted inside the List (the Suspense fallback) | n/a | Internal, not in `state` in v1: drives `aria-busy` on the List, hides `Empty`, gates the announcement (6.3, 6.4). Read through a ref in effects, never through render state (6.4). |
-| mounted options, labels, Status parts | Root (refs) | registration from `Option` and `Status` layout effects | n/a | Internal: the active-option revalidation, `Empty`, `loading`, `ariaNotify`, and the value→label cache (2.2). |
+| mounted options, labels, Status parts | Root (refs) | registration from `Option` and `Status` layout effects | n/a | Internal: the active-option revalidation, `Empty`, `loading`, `ariaNotify`, and the value→label cache (2.3). |
 | focus, caret, selection in the input | DOM | | | Browser-owned. The library never calls `focus()` except from the Trigger and Clear clicks (which focus the input), and never touches the caret. |
 
 ### 2.1 Why two lanes, and why the two states are separate props
@@ -208,7 +208,7 @@ reason given) in exactly these cases, and nowhere else:
 | Typing, cut, paste, IME composition, browser autofill | the input's DOM value | `"activate"` | the `input` event |
 | An option is accepted (Enter, click) | the option's `label` prop, else its `textContent` trimmed, read **at that moment** from the DOM | `"activate"` | the `keydown` / `click` |
 | The accepted option's action rejects, or a controlled parent does not adopt the value | the text of the previous committed value (the label cache, 2.3) | `"dismiss"` | `undefined` |
-| Focus leaves with unmatched text and `allowCustomValue` is off | the committed value's label (cache), or `""` when `value` is `null` | `"dismiss"` | the `focusout` |
+| Focus leaves with text that is not the selection's label: unmatched text with `allowCustomValue` off, or, in either mode, the unedited text of a label an Option refreshed since (2.3) | the committed value's label (cache), or `""` when `value` is `null` | `"dismiss"` | the `focusout` |
 | Escape while the listbox is closed (no open on its way) and the text differs from the committed value's text (section 8) | single: the optimistic selection's label (cache), the committed custom value with `allowCustomValue`, or `""` when `value` is `null`; `multiple`: `""` | `"dismiss"` | the `keydown` |
 | `Clear` | `""` | `"activate"` | the `click` |
 | Form reset | the Input's `defaultValue` (the mirror of `defaultInputValue` / the mount-time `inputValue`, written into the attribute in the `reset` event itself, 11.1) | `"platform"` | the `reset` event |
@@ -234,13 +234,78 @@ could not pass anyway) at the cost of one extra prop at the call site for a pres
 
 ### 2.3 The label cache
 
-Every mounted `Option` registers `value → label` (its `label` prop, else `textContent`) in a Root
-ref map that is never cleared on unmount. Reverting the text to "the committed value's label"
-(2.2) reads the cache; when the committed value's option was never mounted (a preselected
-value whose popup never opened), the revert target is the **last text the library or the
-consumer set for that value**: at mount `defaultInputValue` / `inputValue`, afterwards the text
-written at the last settled selection. So a revert is always to a text the user has seen for
-the selection, never to the raw value.
+The Root keeps `value → label` in a ref map that is never cleared on unmount: the **last text
+shown for the value**. Every read of "the committed value's label" (2.2) is a read of this map.
+There is no `itemToString` / `getLabel` prop (2.1, 2.2); the two things that show a value's text
+are its `Option` and the consumer's text props, and both write the map. The last writer wins.
+
+| Writer | When | Entry |
+| --- | --- | --- |
+| An `Option` | it mounts, or re-renders with another `label`, `value` or `disabled` (its registration) | its `label` prop, else its trimmed `textContent` at that moment |
+| An accepted option, a committed custom value | the pick (2.2) | the text written into the input |
+| The consumer's text at mount | the Root mounts with a non-null `value` / `defaultValue` | `defaultInputValue` / `inputValue` |
+| **The consumer's text afterwards** (single selection only) | a controlled `inputValue` changes in a commit that does not answer a library write, and it is not `""` | the new `inputValue`, for the optimistic selection |
+
+**The consumer's text.** A controlled `inputValue` is the consumer's statement of what the
+input shows. When it changes and the library did not ask for the change, the consumer has
+renamed the selection, and the library must not undo that on the next blur:
+
+```tsx
+// A language switch: the value stays "dxb", the text is rewritten. No `key`, nothing else.
+const [text, setText] = useState(cityName(value, locale));
+if (shownLocale !== locale) {
+  setShownLocale(locale);
+  setText(value === null ? "" : cityName(value, locale));
+}
+<Combobox.Root value={value} valueChangeAction={setValue} inputValue={text} onInputValueChange={setText}>
+```
+
+- "Does not answer a library write": no write of 2.2 (a keystroke, an accept, a revert, Clear,
+  a reset) happened since the previous commit. A handler that transforms what was typed
+  (`onInputValueChange={(t) => setText(t.toUpperCase())}`) commits in answer to the write, so
+  its text is still typed text and reverts on blur. A transform belongs in the handler, not in
+  an effect: a later, separate commit is read as the consumer naming the selection. The Root
+  counts writes and compares the count at each of its commits, so a write that causes no Root
+  commit (a controlled parent that ignores it, nothing else re-rendering the Root) stays
+  counted until the next one, and a rename in that commit is not learnt. Rare and harmless: such
+  a parent never shows the write either.
+- The entry is written for the **optimistic** selection (the value the text stands for). While
+  a pick is pending this is the picked value, and the rollback of 2.2 (third row) compares
+  against the new text, so a rejection still rolls back.
+- A `value` the parent changes together with the text (`setValue("cai"); setText("Cairo")`)
+  takes the text passed with it, also when the map already has an older entry for that value.
+  A `value` changed alone keeps the map's entry; when it has none, the entry is the text in
+  the input at that commit (the mount rule, applied later). "Together" means **in the same
+  update** (one commit): a text committed before its value (`startTransition(() =>
+  setValue("cai")); setText("Cairo")`, or two separate updates) is read as the old selection's
+  new name, `dxb → "Cairo"`. The Root cannot see a parent's pending transition; the consumer
+  sets both in the same update (both urgent, or both in one transition).
+- `""` is never learnt: an empty text names no selection. With `value` null there is nothing to
+  name. With `multiple` the text is a search, not a label (15.3), so this row does not apply.
+- `defaultInputValue` is read at mount, as every `default*` prop (conventions 3.1). An
+  uncontrolled Root that must show another language remounts: `key={locale}`.
+
+**An Option's text.** An Option writes its entry each time it registers, so results that mount
+again in another language, and an Option whose `label` prop changes while mounted, refresh the
+map. An Option without `label` whose content changes while it stays mounted does not register
+again: pass `label` when the text can change under a mounted Option. (An accept reads the DOM at
+that moment, so the text written into the input is current either way.)
+
+**A refreshed label is not an edit.** When an Option rewrites the entry of the selection while
+the input still shows the old entry (uncontrolled text after a language switch, or a controlled
+text the consumer did not rewrite), the text was not typed by the user. The Root remembers it
+as the selection's shown text until the next write: with `allowCustomValue` it is not committed
+as a custom value (5.3), and focus leaving writes the new label (2.2, fourth row), with or
+without `allowCustomValue`. The library does not rewrite the text when the Option registers:
+the user is in the input then, and 2.2 has no such moment.
+
+When the committed value's option was never mounted (a preselected value whose popup never
+opened), the entry is the last text the library or the consumer set for the value. So a revert
+is always to a text the user has seen for the selection, never to the raw value.
+
+The chips of `multiple` (15.1) and `MultiSelect.Value` (multi-select.md B.7) read the same map,
+where only Options and picks write. `Select.Value` has no map: the browser clones the selected
+`<option>`, which is always in the document (select.md 6.3).
 
 ---
 
@@ -726,7 +791,8 @@ is still `preventDefault()`ed on `pointerdown` so focus stays).
 With `allowCustomValue`:
 
 - **Enter with no active option** and text different from the committed value's label (or from
-  `""` when `value` is `null`) dispatches `valueChangeAction(text, { reason: "activate", custom:
+  `""` when `value` is `null`; not the unedited text of a label an Option refreshed, 2.3:
+  that text is the selection's, and nothing is dispatched) dispatches `valueChangeAction(text, { reason: "activate", custom:
   true, event })`, then closes as 5.2. The `keydown` is **not** `preventDefault()`ed when the
   listbox is closed, so a single-field search form still submits. The hidden input must hold
   the optimistic text before the implicit submission, and engines differ (Chromium flushes
@@ -1487,7 +1553,11 @@ Why this shape:
   value (2.3; written at the pick, before the render that shows the chip), or `undefined` for
   a value no Option was ever mounted for (a preselected value before the popup first opens).
   With no `children` a Chip renders `label ?? value`. This is what makes an async search
-  usable without the consumer keeping its own map of picked items.
+  usable without the consumer keeping its own map of picked items. `label` is the last text an
+  Option showed for the value (2.3): after the names change (a language switch) it is the old
+  name until an Option for the value mounts again, and a mounted Chip then re-renders with the
+  new one. A consumer that has the names renders them (`countryNames[code] ?? label`); one
+  that has only the search results remounts the Root with `key={locale}`.
 - **`ChipRemove` is optional.** Every chip can be removed without it (15.6), and the selected
   option in the listbox can be toggled off.
 - **No `Value` part.** A single-line summary ("3 countries") is `children(state)` on the Root.
