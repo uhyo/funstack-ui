@@ -245,8 +245,9 @@ rule of its own, in a hoisted `<style>`:
   library entries that no recipe covers and nothing else: property names the library spells,
   values it formats from numbers and from identifiers it has already made safe (`useId`, the
   Tabs `slug`). The serialiser refuses a value outside
-  `[\w\s.,%()+*/#-]` (the entry then waits for hydration, with a development warning), which
-  is a guard against a future entry, not a path any current one takes. **The consumer's `style`
+  `[\w\s.,%()+*/#-]`, and one that contains `/*` or `*/` (in a shared element an unclosed
+  comment would swallow the rules of the instances after it); the entry then waits for
+  hydration, with a development warning. This is a guard against a future entry, not a path any current one takes. **The consumer's `style`
   is never serialised**: it waits for hydration.
 - **No nonce, no value rules.** The text differs per page, so there is no hash for
   `STYLE_SHA256`: under a hash-based policy (a statically generated site) the values arrive at
@@ -316,6 +317,13 @@ would itself be reported as a violation.
   one, and most have it already; the hook adds no `useId()` to the others), and renders the
   `<style>` beside the element as `Tooltip.Trigger` renders its skip-delay rule, never in its
   children. The shared client component of the directive-free Roots does the same.
+- **What the hook returns keeps its shape across the hydration flip.** The rule exists only
+  while withheld, but "rule beside the element" and "the element alone" are different trees: a
+  switch between them makes React unmount the part's element and mount a new one (focus, a
+  native input's state, an open popover lost). So whenever a rule could be rendered (the mode is
+  `"after-hydration"`, there is a nonce and the part passed an id; none of the three changes at
+  hydration) the hook returns the pair in the same positions, with `null` in the rule's place
+  once the style is applied. Otherwise it returns the element alone, as in the default mode.
 - A new library style is either a recipe or a value in the table above; the SSR sweep row
   (10.1 "Strict style attributes") fails on a `style` attribute that reaches the HTML.
 

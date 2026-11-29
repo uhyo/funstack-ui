@@ -18400,3 +18400,24 @@ deviations, no behaviour change against placement 12.1. Each checked against the
 - **7. `Dialog.Trigger`'s "no Popup" development check reads the Trigger's `ownerDocument`.
   Confirmed.** A fix outside #231's scope that the iframe browser row exposed: a root rendered
   into another document looked its Popup up in the wrong one. Development only.
+
+## 2026-11-29, #231: review follow-up
+
+From the review of `dev/231` (`memo/reviewer/review-231.md`), N1 and B1.
+
+- **N1, amended (placement 12.1, the value guard):** the allowed characters include `/` and
+  `*` (a `calc()` needs them), so a value could contain `/*`. All value rules of a flush share
+  one `<style>` element, so an unclosed comment would remove the rules of every later instance.
+  The serialiser now also refuses a value that contains `/*` or `*/`. Still a guard against a
+  future entry: no current value has either.
+- **B1, added (placement 12.1 "Implementers"):** the hook's return keeps its shape across the
+  hydration flip. The design said the rule is "rendered exactly while the `style` is withheld"
+  and "beside the element"; implemented literally that is a fragment at hydration and a bare
+  element afterwards, which React treats as another tree and remounts the part's element. The
+  rule: whenever a rule could be rendered (the mode, a nonce, an id from the part), the pair is
+  returned in the same positions, with `null` for the rule once the style is applied. The round
+  2 probe had this shape by accident (`run2.mjs` always returns the fragment), which is why it
+  did not show.
+- Tests (testing 10.1, "Strict style attributes"): the hydration clause asserts the same DOM
+  node before and after, for a part with a value rule under a nonce too; the serialiser clause
+  adds `/*` and `*/`.
