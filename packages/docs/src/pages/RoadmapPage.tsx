@@ -10,15 +10,36 @@ export function RoadmapPage() {
       description="Where FUNSTACK UI is heading, and where to follow changes."
     >
       <p className="page-intro">
-        FUNSTACK UI is experimental; alpha releases are on npm. Planning happens in{" "}
+        FUNSTACK UI is in beta; releases are on npm. Planning happens in{" "}
         <a href={ISSUES_URL}>GitHub issues</a>; this page is a short summary.
+      </p>
+
+      <h3 id="stability">Stability</h3>
+      <p>
+        The current releases are betas (<code>0.1.0-beta.N</code>). A beta means the API is believed
+        complete and has been tried by building apps with it, but nobody uses it in production yet.
+      </p>
+      <ul>
+        <li>
+          Breaking changes are still allowed during the beta. Each one is listed in the release
+          notes with a migration note.
+        </li>
+        <li>
+          There is no deprecation period: a breaking change takes effect in the release that
+          announces it. Read the release notes before you upgrade.
+        </li>
+      </ul>
+      <p>
+        An <code>experimental_*</code> prop is removed once its platform feature ships in every
+        engine (see <a href="/concepts/experimental">Experimental features</a>). That removal is a
+        breaking change too, and it is listed the same way.
       </p>
 
       <h3>Changelog</h3>
       <p>
-        Alpha releases (<code>0.1.0-alpha.N</code>) are published on npm under the{" "}
-        <code>alpha</code> dist-tag: <code>npm install @funstack/ui@alpha</code>. Until 1.0, each
-        release also moves the <code>latest</code> dist-tag. Each release is listed on{" "}
+        Betas are published on npm under the <code>beta</code> dist-tag. Until 1.0, each release
+        also moves the <code>latest</code> dist-tag, so <code>npm install @funstack/ui</code>{" "}
+        installs the newest release. Each release is listed on{" "}
         <a href={`${GITHUB_URL}/releases`}>GitHub Releases</a>; between releases, the{" "}
         <a href={`${GITHUB_URL}/commits/master`}>commit history</a> is the changelog.
       </p>

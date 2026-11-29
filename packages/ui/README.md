@@ -1,6 +1,8 @@
 # @funstack/ui
 
-> **Experimental.** APIs will change without notice.
+> **Beta.** The API is believed complete but not yet used in production. Breaking changes can still
+> ship, each with a migration note in the release notes. See
+> [Stability](https://ui.funstack.work/roadmap#stability).
 
 Headless UI library for React — the first **Async React-native** UI library. Part of the
 [FUNSTACK](https://github.com/uhyo/funstack-ui) family.
@@ -21,7 +23,7 @@ Documentation: https://ui.funstack.work
 ## Installation
 
 ```sh
-npm install @funstack/ui@alpha
+npm install @funstack/ui
 ```
 
 React 19.3 or later is required (`react` and `react-dom` are peer dependencies).
@@ -42,11 +44,11 @@ in `node_modules/@funstack/ui/dist/docs/` (start at `index.md`). Install the ski
 project for Claude Code, Cursor, Copilot, Codex and other agents:
 
 ```sh
-npx -p @funstack/ui@alpha funstack-ui-skill-installer
+npx -p @funstack/ui funstack-ui-skill-installer
 # or
-pnpm dlx --package @funstack/ui@alpha funstack-ui-skill-installer
+pnpm dlx --package @funstack/ui funstack-ui-skill-installer
 # or
-yarn dlx -p @funstack/ui@alpha funstack-ui-skill-installer
+yarn dlx -p @funstack/ui funstack-ui-skill-installer
 ```
 
 Set `SKILL_INSTALL_PATH` (for example `.claude/skills`) to skip the interactive prompt.

@@ -5,7 +5,7 @@ description: Use this skill when you write, review or debug code that uses `@fun
 
 # FUNSTACK UI Knowledge
 
-**FUNSTACK UI** (`@funstack/ui`) is a headless React component library built on actions, transitions, `useOptimistic`, Suspense and `<ViewTransition>`. It is experimental (alpha releases), so trust the bundled docs over your memory.
+**FUNSTACK UI** (`@funstack/ui`) is a headless React component library built on actions, transitions, `useOptimistic`, Suspense and `<ViewTransition>`. It is in beta and breaking changes can still ship between releases, so trust the bundled docs (they match the installed version) over your memory.
 
 Requirements: `react` and `react-dom` `>=19.3.0`. ESM only. Latest stable Chrome/Edge, Safari and Firefox; no fallbacks for older ones.
 

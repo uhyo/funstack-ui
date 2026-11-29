@@ -117,7 +117,7 @@ function llmsTxt(home: Page, sections: IndexSection[]): string {
       children: [{ type: "paragraph", children: [{ type: "text", value: home.description }] }],
     }),
     [
-      "Install with `npm install @funstack/ui@alpha`; React 19.3 or later is a peer dependency.",
+      "Install with `npm install @funstack/ui`; React 19.3 or later is a peer dependency.",
       'Each component is imported from its own subpath, for example `import { Dialog } from "@funstack/ui/dialog"`.',
       `Each page below is the Markdown version of the HTML page at the same URL without \`.md\`. [llms-full.txt](${url("llms-full.txt")}) contains every page in one file.`,
     ].join(" "),

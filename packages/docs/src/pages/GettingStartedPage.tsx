@@ -16,13 +16,12 @@ export function GettingStartedPage() {
       </p>
 
       <h3>Install</h3>
-      <CodeBlock language="bash">{`npm install @funstack/ui@alpha`}</CodeBlock>
-      <Callout kind="warning" title="Alpha">
+      <CodeBlock language="bash">{`npm install @funstack/ui`}</CodeBlock>
+      <Callout kind="warning" title="Beta">
         <p>
-          <code>@funstack/ui</code> is published as alpha releases under the <code>alpha</code>{" "}
-          dist-tag. Until 1.0, each release also moves <code>latest</code>, so{" "}
-          <code>npm install @funstack/ui</code> installs the same version. APIs change without
-          notice.
+          <code>@funstack/ui</code> is in beta. Breaking changes can still ship in any release, each
+          with a migration note in the release notes. <a href="/roadmap#stability">Stability</a> has
+          the details.
         </p>
       </Callout>
       <p>

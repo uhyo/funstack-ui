@@ -60,10 +60,12 @@ export function HomePage() {
         </div>
       </section>
 
-      <Callout kind="warning" title="Experimental">
+      <Callout kind="warning" title="Beta">
         <p>
-          APIs change without notice. Releases are on npm under the <code>alpha</code> dist-tag.
-          Feedback is welcome on <a href="https://github.com/uhyo/funstack-ui/issues">GitHub</a>.
+          The API is believed complete, but nobody uses it in production yet. Breaking changes can
+          still ship, each with a migration note in the release notes (see{" "}
+          <a href="/roadmap#stability">Stability</a>). Feedback is welcome on{" "}
+          <a href="https://github.com/uhyo/funstack-ui/issues">GitHub</a>.
         </p>
       </Callout>
 
@@ -91,7 +93,7 @@ export function HomePage() {
       </ul>
 
       <h2>Install</h2>
-      <CodeBlock language="bash">{`npm install @funstack/ui@alpha`}</CodeBlock>
+      <CodeBlock language="bash">{`npm install @funstack/ui`}</CodeBlock>
       <p>
         React 19.3 or later. Supported browsers:{" "}
         <strong>the latest stable Blink, WebKit and Gecko. No fallbacks.</strong> Platform features

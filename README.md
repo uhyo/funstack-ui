@@ -2,7 +2,9 @@
 
 ![FUNSTACK UI](https://raw.githubusercontent.com/uhyo/funstack-ui/master/docs/FUNSTACK_UI_Hero_small.png)
 
-> **Experimental.** APIs will change without notice.
+> **Beta.** The API is believed complete but not yet used in production. Breaking changes can still
+> ship, each with a migration note in the release notes. See
+> [Stability](https://ui.funstack.work/roadmap#stability).
 
 Headless UI library for React — the first Async React-native UI library. Part of the FUNSTACK family.
 
@@ -13,7 +15,7 @@ See [docs/vision.md](./docs/vision.md) for the principles behind the project.
 ## Installation
 
 ```sh
-npm install @funstack/ui@alpha
+npm install @funstack/ui
 ```
 
 React 19.3 or later is required (`react` and `react-dom` are peer dependencies).
@@ -21,7 +23,7 @@ React 19.3 or later is required (`react` and `react-dom` are peer dependencies).
 ## Using with AI agents
 
 `@funstack/ui` ships an agent skill and its documentation as Markdown. Install the skill with
-`npx -p @funstack/ui@alpha funstack-ui-skill-installer`. The site also serves
+`npx -p @funstack/ui funstack-ui-skill-installer`. The site also serves
 [llms.txt](https://ui.funstack.work/llms.txt), [llms-full.txt](https://ui.funstack.work/llms-full.txt)
 and a `.md` version of every page.
 

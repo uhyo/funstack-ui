@@ -68,8 +68,8 @@ jobs:
         run: pnpm --filter @funstack/ui publish --access public --tag ${{ steps.npm-tag.outputs.tag }} --no-git-checks
 
       # Moves `latest` to a pre-1.0 prerelease published above under its prerelease tag. The
-      # publish goes first so that, if this step fails, the tag the docs install (`@alpha`) is
-      # still current and only `latest` is stale. OIDC covers dist-tag operations only with the
+      # publish goes first so that, if this step fails, the prerelease tag (`@beta`) is still
+      # current and only `latest`, which the docs install, is stale. OIDC covers dist-tag operations only with the
       # "Allow npm dist-tag" option of the trusted publisher configuration and npm 11.21.0 or
       # later, hence npx. No continue-on-error: a failure must be visible.
       - name: Move latest dist-tag

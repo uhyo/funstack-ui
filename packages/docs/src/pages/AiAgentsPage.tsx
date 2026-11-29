@@ -23,11 +23,11 @@ export function AiAgentsPage() {
         <code>funstack-ui-knowledge</code>, and an installer that copies it into your project. Run
         it in your project's root, with <code>@funstack/ui</code> installed:
       </p>
-      <CodeBlock language="bash">{`npx -p @funstack/ui@alpha funstack-ui-skill-installer
+      <CodeBlock language="bash">{`npx -p @funstack/ui funstack-ui-skill-installer
 # or
-pnpm dlx --package @funstack/ui@alpha funstack-ui-skill-installer
+pnpm dlx --package @funstack/ui funstack-ui-skill-installer
 # or
-yarn dlx -p @funstack/ui@alpha funstack-ui-skill-installer`}</CodeBlock>
+yarn dlx -p @funstack/ui funstack-ui-skill-installer`}</CodeBlock>
       <p>
         The installer asks which agent you use (Claude Code, Codex, GitHub Copilot, Cursor and
         others, or a custom path) and copies the skill into that agent's skills directory, for
@@ -35,7 +35,7 @@ yarn dlx -p @funstack/ui@alpha funstack-ui-skill-installer`}</CodeBlock>
         is no terminal to ask in, it reads the target directory from <code>SKILL_INSTALL_PATH</code>{" "}
         instead:
       </p>
-      <CodeBlock language="bash">{`SKILL_INSTALL_PATH=./.claude/skills npx -p @funstack/ui@alpha funstack-ui-skill-installer`}</CodeBlock>
+      <CodeBlock language="bash">{`SKILL_INSTALL_PATH=./.claude/skills npx -p @funstack/ui funstack-ui-skill-installer`}</CodeBlock>
       <p>
         In an interactive terminal the variable is ignored and the prompt appears; add{" "}
         <code>&lt; /dev/null</code> to the command to use the variable there.
@@ -86,7 +86,7 @@ yarn dlx -p @funstack/ui@alpha funstack-ui-skill-installer`}</CodeBlock>
       />
       <Callout title="Which version?">
         <p>
-          The site documents the latest release. If your project pins an older alpha, prefer the
+          The site documents the latest release. If your project pins an older version, prefer the
           docs in <code>node_modules</code>.
         </p>
       </Callout>

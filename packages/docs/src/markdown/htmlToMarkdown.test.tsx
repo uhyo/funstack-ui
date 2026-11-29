@@ -149,7 +149,7 @@ describe("pageToMarkdown", () => {
           <Example file="ToggleFavorite.tsx" css="toggle.css">
             <button type="button">Live demo DOM</button>
           </Example>
-          <CodeBlock language="bash">{"npm install @funstack/ui@alpha"}</CodeBlock>
+          <CodeBlock language="bash">{"npm install @funstack/ui"}</CodeBlock>
         </>,
       ),
     ).markdown;
@@ -161,7 +161,7 @@ describe("pageToMarkdown", () => {
     expect(markdown).toContain(
       `\`\`\`css title="toggle.css"\n${exampleSource("toggle.css").trim()}\n\`\`\``,
     );
-    expect(markdown).toContain("```bash\nnpm install @funstack/ui@alpha\n```");
+    expect(markdown).toContain("```bash\nnpm install @funstack/ui\n```");
   });
 
   test("replaces a repeated stylesheet with a reference to the first", async () => {
