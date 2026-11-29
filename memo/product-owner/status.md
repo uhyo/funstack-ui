@@ -499,3 +499,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-11-29 0.1.0-beta.0 RELEASED (latest = beta = 0.1.0-beta.0; alpha stays 0.1.0-alpha.31). Beta policy on /roadmap#stability. Open: #206 (revisit later), #224 (plugin-rsc part), #178, #162, human checks.
 2026-11-29 Dogfood run 3 (Next.js 16.4.6) DONE, 16/16 Chromium+Firefox dev+prod. Filed #226 (render lazy element dropped in next dev, bug), #227 (flushSync cancels VT, bug), #228 (Slider next readonly -> fresh number[], PO alignment), #229 (Next.js guide), #230 (recipes). #206 new evidence (Next serial Server Functions).
 2026-11-29 Dogfood 3 fixes all MERGED: #229/#230 docs 14e30e66, #226 9a44c1b3, #227/#228 98201715. Pending user: #206 docs-only vs prototype (d). Candidate: 0.1.0-beta.1.
+2026-11-29 0.1.0-beta.1 RELEASED (latest = beta = 0.1.0-beta.1). #206 stays docs only (user). Open: human/upstream tasks, #178 (2027-01-05), #162 backlog.
