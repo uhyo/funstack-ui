@@ -15,7 +15,7 @@ import { registerTrigger } from "../internal/overlay/trigger-ref.js";
 import { useElementCheck } from "../internal/use-element-check.js";
 import { useFieldControl } from "../internal/form/use-field-control.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
-import { useRender } from "../internal/use-render.js";
+import { resolveRender, useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import { optionId, useComboboxContext } from "./combobox-context.js";
 
@@ -156,7 +156,9 @@ export function ComboboxInput({ className, style, render, ...rest }: ComboboxInp
   const fieldRef = field.ref;
   const mergedRef = useMergedRefs<HTMLElement>(ref, fieldRef);
 
-  const searchType = isValidElement<{ type?: unknown }>(render) && render.props.type === "search";
+  const resolvedRender = resolveRender(render);
+  const searchType =
+    isValidElement<{ type?: unknown }>(resolvedRender) && resolvedRender.props.type === "search";
 
   // `multiple` (design 15.8): `required` means "at least one value", a computed native attribute
   // (conventions 3.6) that follows the optimistic selection; `aria-required` says it throughout.

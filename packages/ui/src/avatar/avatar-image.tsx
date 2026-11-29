@@ -1,7 +1,7 @@
 "use client";
 import { isValidElement, useCallback, useLayoutEffect, useRef } from "react";
 import type { ComponentPropsWithRef, CSSProperties, Ref } from "react";
-import { renderElement } from "../internal/render-element.js";
+import { renderElement, resolveRender } from "../internal/render-element.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { sourceKey, useAvatarContext } from "./avatar-context.js";
@@ -133,6 +133,7 @@ export function AvatarImage({ className, style, render, ...rest }: AvatarImagePr
 AvatarImage.displayName = "AvatarImage";
 
 /** The `ref` of a `render` element, attached with the part's own (as `useRender` does). */
-function elementRefOf(render: AvatarImageProps["render"]): Ref<HTMLImageElement> | undefined {
+function elementRefOf(renderProp: AvatarImageProps["render"]): Ref<HTMLImageElement> | undefined {
+  const render = resolveRender(renderProp);
   return isValidElement<{ ref?: Ref<HTMLImageElement> }>(render) ? render.props.ref : undefined;
 }

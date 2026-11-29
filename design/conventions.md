@@ -216,6 +216,18 @@ Rules for the element passed to `render` (same as Base UI):
 
 - A custom component must accept `ref` as a prop (React 19; no `forwardRef`) and spread the
   received props onto its DOM node.
+- **A lazy element is the element it resolves to.** A Server Component's element prop can
+  reach a part as a lazy wrapper (`$$typeof` `react.lazy`: the dev Flight stream of `next dev`
+  sends one for a chunk that was blocked), which `isValidElement` rejects. Every reader of
+  `render` goes through `resolveRender` (`internal/render-element.ts`): `Children.forEach`
+  unwraps the lazy (React's own resolution of a lazy node, key kept), a pending one suspends the
+  part through `use()` on the thenable it throws, a rejected one throws its error. The parts that
+  read `render.type` / `render.props` themselves (`Button`, `Combobox.Input`,
+  `NumberField.Input`, `Avatar.Image`) resolve it first. `children` and other node props need
+  nothing: React renders a lazy node itself.
+- A `render` that is neither an element (after that resolution), a function nor `undefined`
+  (`null`, a string, a lazy that resolved to one) renders the default element and **warns once in
+  development** (`renderElement`).
 - A part whose default element is a **native input** (`Checkbox`, `Switch`, `RadioGroup.Item`)
   must stay an `<input>` of the same `type`, and a group Root that is a `<fieldset>`
   (`RadioGroup.Root`) must stay a `<fieldset>` (legend naming, `disabled` inheritance and

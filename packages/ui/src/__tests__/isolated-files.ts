@@ -7,4 +7,8 @@
 // - A streamed server render (`renderToReadableStream`): Fizz leaves its renderer mark on every
 //   context it provided, and the client then logs "multiple renderers" for each of them in every
 //   later file's rows.
-export const isolatedTestFiles = ["src/**/*-transition-types.test.tsx", "src/csp/csp.test.tsx"];
+export const isolatedTestFiles = [
+  "src/**/*-transition-types.test.tsx",
+  "src/csp/csp.test.tsx",
+  "src/internal/render-lazy-ssr.test.tsx",
+];
