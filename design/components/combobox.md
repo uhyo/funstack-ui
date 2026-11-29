@@ -89,9 +89,10 @@ Rendered HTML (closed, `value` is `"jp"`, text "Japan"; ids come from one `useId
 <input type="hidden" name="country" value="jp">
 <label for="_r_1_-input">Country</label>
 <input id="_r_1_-input" type="text" role="combobox" autocomplete="off" required
-       aria-autocomplete="list" aria-expanded="false" aria-controls="_r_1_-list"
+       aria-autocomplete="list" aria-expanded="false"
        value="Japan">
-<button type="button" tabindex="-1" aria-label="Show all countries" aria-expanded="false" aria-controls="_r_1_-list"></button>
+<!-- no aria-controls while closed: the List is not rendered (conventions 1.1.1, #236) -->
+<button type="button" tabindex="-1" aria-label="Show all countries"></button>
 <button type="button" tabindex="-1" aria-label="Clear"></button>
 <div id="_r_1_-popup" popover="auto"
      style="position-area: self-block-end span-self-inline-end; position-try-fallbacks: flip-block; min-width: anchor-size(width)">
@@ -129,7 +130,8 @@ Why this shape:
 - **`Popup` and `List` are separate.** The research's single `role="listbox" popover="auto"`
   element cannot hold a "No results" row: a listbox's accessibility children are options and
   groups only. Base UI draws the same line (Popup > Status, Empty, List). The popover is the
-  Popup; the listbox is the List; `aria-controls` points at the List. The "Loading…" row is the
+  Popup; the listbox is the List; `aria-controls` points at the List while it is mounted
+  (conventions 1.1.1). The "Loading…" row is the
   one exception: a Suspense fallback must sit where the suspending options mount, inside the
   List, so that the popup opens at once and the results land later; a `Status` there is
   role-less, and the busy listbox (`aria-busy="true"`, which also exempts it from the
@@ -467,7 +469,7 @@ export interface ComboboxInputProps
     ComponentPropsWithRef<"input">,
     | "value" | "defaultValue" | "onChange" | "onInput" | "onKeyDown" | "onFocus" | "onBlur" | "onClick"
     | "onPointerDown"
-    | "role" | "aria-autocomplete" | "aria-expanded" | "aria-controls" | "aria-activedescendant"
+    | "role" | "aria-autocomplete" | "aria-expanded" | "aria-activedescendant"
     | "autoComplete" | "disabled" | "readOnly" | "className" | "style" | "children"
   > {
   /** Native `required`: empty text is `valueMissing`. Pass-through, documented here because it is where validation lives. */
@@ -481,7 +483,7 @@ export interface ComboboxInputProps
 A void element: no `children`. Owned keys: `id`, `type` (`"text"` unless the `render` element
 says `"search"`), `role`, `value` (the urgent text), `autoComplete` (`"off"`: the browser's own
 suggestion list would sit over the listbox), `aria-autocomplete` (`"list"`), `aria-expanded`
-(optimistic open), `aria-controls` (the List id, token-merged), `aria-activedescendant`,
+(optimistic open), `aria-controls` (the List id while the List is mounted, token-merged, so the props type accepts it; conventions 1.1.1), `aria-activedescendant`,
 `disabled`, the handlers listed in the `Omit` (`onPointerDown`: a primary-button
 press while the listbox is shown captures the pointer to the Popup, so the release is not a light
 dismiss, 5.4; `onFocus`: it starts the press watch that `onBlur` relies on, so the
@@ -501,7 +503,7 @@ focus (select the text on focus, say) uses `onFocusCapture` or the function form
 ```ts
 export interface ComboboxTriggerState { readonly open: boolean; readonly pending: boolean; readonly disabled: boolean; }
 export interface ComboboxTriggerProps
-  extends Omit<ComponentPropsWithRef<"button">, "onClick" | "onPointerDown" | "onMouseDown" | "commandfor" | "command" | "popoverTarget" | "popoverTargetAction" | "tabIndex" | "aria-expanded" | "aria-controls" | "disabled" | "className" | "style" | "children"> {
+  extends Omit<ComponentPropsWithRef<"button">, "onClick" | "onPointerDown" | "onMouseDown" | "commandfor" | "command" | "popoverTarget" | "popoverTargetAction" | "tabIndex" | "aria-expanded" | "disabled" | "className" | "style" | "children"> {
   disabled?: boolean;
   className?: StateValue<string | undefined, ComboboxTriggerState>;
   style?: StateValue<CSSProperties | undefined, ComboboxTriggerState>;
@@ -521,7 +523,7 @@ prop or Root's). Both buttons sit outside the popup. A press on **Clear** while 
 open is a **light dismiss** that the browser runs before the `click`; a press on the **Trigger**
 is not, because after hydration the Trigger is an invoker of the popup (next paragraph).
 
-Trigger: `aria-controls`, `data-open`, `data-pending`, and **no `aria-expanded` on a `<button>`**
+Trigger: `aria-controls` (the List id while the List is mounted, conventions 1.1.1), `data-open`, `data-pending`, and **no `aria-expanded` on a `<button>`**
 (once `popovertarget` is written every engine exposes the listbox's shown state from the
 popover itself; before hydration the button has no state, and the Input, the widget's primary
 control, keeps its explicit `aria-expanded`; a non-button `render` renders `aria-expanded` from
@@ -1143,9 +1145,9 @@ Typeahead does not exist (the input *is* the typeahead).
 
 | Part | Attributes |
 | --- | --- |
-| Input | `role="combobox"`, `aria-autocomplete="list"`, `aria-expanded` (shown: the listbox is in the top layer), `aria-controls` → List id (also while closed, when the List is not rendered: the conventions 1.1.1 exception), `aria-activedescendant` → the active Option id or absent, `autocomplete="off"`, `id` (the Label's `for`), `required` / `aria-describedby` pass through |
+| Input | `role="combobox"`, `aria-autocomplete="list"`, `aria-expanded` (shown: the listbox is in the top layer), `aria-controls` → List id while the List is mounted, absent while closed (conventions 1.1.1, #236), `aria-activedescendant` → the active Option id or absent, `autocomplete="off"`, `id` (the Label's `for`), `required` / `aria-describedby` pass through |
 | Label | `for` → Input id, `id` |
-| Trigger | `tabindex="-1"`, `popovertarget` after hydration and **no `aria-expanded`** on a `<button>` (a non-button `render` renders it from `shown`), `aria-controls` → List id, `aria-label` from the consumer (dev warning without a name) |
+| Trigger | `tabindex="-1"`, `popovertarget` after hydration and **no `aria-expanded`** on a `<button>` (a non-button `render` renders it from `shown`), `aria-controls` → List id while the List is mounted, absent while closed (conventions 1.1.1, #236: a `button` gets no collapsed-combobox exemption), `aria-label` from the consumer (dev warning without a name) |
 | Clear | `tabindex="-1"`, `aria-label` from the consumer |
 | Popup | `popover="auto"`, `id`; no role |
 | List | `role="listbox"`, `id`, `aria-labelledby` → Label id while a `Label` is mounted (the Label registers with the Root; token-merged with the consumer's; never a dangling IDREF), otherwise the consumer's `aria-label` on the List names it (pass-through; dev warning when it has neither), `aria-busy="true"` while stale or loading; `aria-multiselectable="true"` with `multiple` (15.7), absent otherwise |
@@ -1510,14 +1512,13 @@ Rendered HTML (closed, the value is `["jp", "fr"]`, no text):
     aria-required="true"
     aria-autocomplete="list"
     aria-expanded="false"
-    aria-controls="_r_1_-list"
     value=""
   />
 </div>
 <div id="_r_1_-popup" popover="auto" style="…">
-  <div id="_r_1_-list" role="listbox" aria-multiselectable="true" aria-labelledby="_r_1_-label">
-    …
-  </div>
+  <!-- children render while open: then the List is
+       <div id="_r_1_-list" role="listbox" aria-multiselectable="true" aria-labelledby="_r_1_-label">
+       and the input gets aria-controls="_r_1_-list" (conventions 1.1.1) -->
 </div>
 ```
 

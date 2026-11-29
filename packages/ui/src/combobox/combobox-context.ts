@@ -53,6 +53,11 @@ export interface ComboboxContextValue {
   /** A `Combobox.Label` is mounted (the List's `aria-labelledby` names it only then). */
   readonly hasLabel: boolean;
   /**
+   * A `Combobox.List` is mounted (`usePartPresence`; `true` until the Root's first commit): the
+   * `aria-controls` that names it is emitted only then (conventions 1.1.1, #236).
+   */
+  readonly listPresent: boolean;
+  /**
    * The enclosing `Field.Label`'s id while one is mounted (field-form.md 4.2, #217): names the
    * List when no `Combobox.Label` is mounted.
    */
@@ -73,6 +78,8 @@ export interface ComboboxContextValue {
   readonly registerStatus: () => () => void;
   /** Registers a mounted `Combobox.Label`; returns the unregistration. */
   readonly registerLabel: () => () => void;
+  /** Registers a mounted `Combobox.List` (`useLayoutEffect(registerList, [registerList])`). */
+  readonly registerList: () => () => void;
   /** Make `value` the active option (urgent; never dispatches). */
   readonly setActive: (value: string | null) => void;
   /** Accept an option (design 5.2): urgent text write, dispatch, close when it settles. */

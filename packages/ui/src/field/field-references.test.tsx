@@ -25,9 +25,15 @@ import { Switch } from "../switch/index.js";
 import { TextField } from "../text-field/index.js";
 import { Field } from "./index.js";
 
-// `aria-controls` is left out: a combobox's points at its List, which is not rendered while the
-// popup is closed (combobox.md 1, multi-select.md 1: the attribute ARIA 1.2 requires on the role).
-const IDREF_ATTRIBUTES = ["aria-labelledby", "aria-describedby", "aria-errormessage"] as const;
+// `aria-controls` and `aria-activedescendant` are included: a combobox names its List only while
+// the List is mounted (conventions 1.1.1, #236).
+const IDREF_ATTRIBUTES = [
+  "aria-labelledby",
+  "aria-describedby",
+  "aria-errormessage",
+  "aria-controls",
+  "aria-activedescendant",
+] as const;
 
 /** Every idref token under `root` that names no element of the document. */
 function danglingRefs(root: ParentNode): string[] {

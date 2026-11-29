@@ -34,6 +34,7 @@ import type { PendingEdge } from "../internal/use-active-option.js";
 import { useDeferredLeave } from "../internal/use-deferred-leave.js";
 import { useLatest } from "../internal/use-latest.js";
 import { optionLabel, useOptionRegistry } from "../internal/use-option-registry.js";
+import { usePartPresence } from "../internal/use-part-presence.js";
 import { resolveStateValue } from "../internal/use-render.js";
 import { toSet } from "../internal/value-set.js";
 import { MultiSelectContext } from "./multi-select-context.js";
@@ -303,6 +304,11 @@ export function MultiSelectRoot(props: MultiSelectRootProps) {
   } = useOptionRegistry("MultiSelect", labels, (optionValue, label) => {
     if (selectedRef.current.has(optionValue)) learnLabels([[optionValue, label]]);
   });
+  // The List the Trigger's `aria-controls` names, only while it is mounted (conventions 1.1.1,
+  // #236): closed, the Popup renders no children.
+  // Seeded with the open state: a closed Popup renders no List, on the server too, so the server
+  // HTML of a closed Root has no dangling `aria-controls`; hydration reads the same state.
+  const { present: listPresent, register: registerList } = usePartPresence(popover.committed);
   // A value that joined the selection from outside (a controlled parent, a reset) takes the
   // cache's entry, if an Option for it was ever mounted.
   useLayoutEffect(() => {
@@ -459,6 +465,7 @@ export function MultiSelectRoot(props: MultiSelectRootProps) {
     empty,
     loading,
     hasLabel: labelCount > 0,
+    listPresent,
     fieldLabelId: field?.referencedIds.label,
     disabled,
     readOnly,
@@ -470,6 +477,7 @@ export function MultiSelectRoot(props: MultiSelectRootProps) {
     registerOption,
     registerStatus,
     registerLabel,
+    registerList,
     // Hover on an option: as the keys, it disarms an edge waiting for the options to load.
     setActive: (v) => {
       pendingEdgeRef.current = null;

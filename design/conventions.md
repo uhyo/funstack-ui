@@ -154,15 +154,35 @@ does the same, one per value (`design/components/multi-select.md` B.10).
 
 #### 1.1.1 Referenced only while mounted
 
-An owner references an optional part's id (`aria-labelledby`, `aria-describedby`) **only
-while that part is mounted**, so no IDREF names a missing element (#217, #218). The rule covers:
-the Popup of Dialog, AlertDialog, Drawer and Popover and the Toast Root → `Title` and
-`Description` (a Toast Description that renders nothing is not mounted); `Menu.Group`,
-`Menu.RadioGroup`, `Combobox.Group`, `MultiSelect.Group` → `GroupLabel`; a `Menu.Popup` → its
-`Menu.Trigger` or `Menu.SubmenuTrigger` (a menu opened only from a `Menu.ContextTrigger` has
-none); a Field's control → `Field.Label`, `Field.Description`, `Field.Error`
-(`design/components/field-form.md` 4.2).
+An owner references an optional part's id (`aria-labelledby`, `aria-describedby`,
+`aria-controls`) **only while that part is mounted**, so no IDREF names a missing element
+(#217, #218, #236). The rule covers: the Popup of Dialog, AlertDialog, Drawer and Popover and
+the Toast Root → `Title` and `Description` (a Toast Description that renders nothing is not
+mounted); `Menu.Group`, `Menu.RadioGroup`, `Combobox.Group`, `MultiSelect.Group` →
+`GroupLabel`; a `Menu.Popup` → its `Menu.Trigger` or `Menu.SubmenuTrigger` (a menu opened only
+from a `Menu.ContextTrigger` has none); a Field's control → `Field.Label`, `Field.Description`,
+`Field.Error` (`design/components/field-form.md` 4.2); `Combobox.Input`, `Combobox.Trigger` and
+`MultiSelect.Trigger` → the `List` through `aria-controls` (the List is not rendered while the
+popup is closed, 3.7).
 
+- **Combobox `aria-controls`.** Closed, the combobox elements carry no `aria-controls`; open,
+  they name the List. The APG combobox pattern asks exactly this ("`aria-controls` only needs
+  to be set when the popup is visible"), and the ARIA editor's draft lists `aria-controls` on
+  `combobox` as supported, no longer required (w3c/aria#1335). ARIA 1.2's unconditional "MUST"
+  cannot be met by a popup that is not rendered (a dangling id refers to nothing), and its
+  fallback table maps a missing combobox `aria-controls` to "no mapping". axe accepts both
+  shapes on a collapsed `role="combobox"` (`aria-expanded="false"` exempts it from
+  `aria-required-attr` and from the idref check of `aria-valid-attr-value`), but has no such
+  exemption for the Combobox Trigger, a `button` that renders no `aria-expanded` (a
+  `popovertarget` invoker, 7): its dangling id was a critical `aria-valid-attr-value`. **On
+  open** the List registers in the commit that mounts it, before the popup is shown, so the
+  reference is in place before `aria-expanded` becomes `"true"`. Two states still expose an
+  expanded combobox without it: the close commit of a `Combobox.Popup transition`, which
+  unmounts the List inside the view transition while `aria-expanded` stays `"true"` until the
+  `toggle` task (about one frame, the popup already hidden), and a List behind a Suspense
+  boundary of the Popup's own content that shows its fallback (axe `aria-required-attr`). Render
+  the List outside any Suspense boundary of the Popup's own (suspend inside the List, where
+  `Status` goes) for the reference to exist whenever the listbox is shown.
 - **Mechanism.** The part registers with its owner from a layout effect (`usePartPresence`,
   `internal/use-part-presence.ts`); the owner emits the token while one is registered. A key
   with nothing to reference is **omitted** from the owned layer, never set to `undefined`
@@ -173,7 +193,14 @@ none); a Field's control → `Field.Label`, `Field.Description`, `Field.Error`
   Title rendered with a JS-free Dialog keeps its token for no-JS pages); the owner's layout
   effect settles the real presence before the first paint, and the drop is a post-hydration
   render (no mismatch, no warning). A page without the part references a missing id until
-  hydration.
+  hydration. **Exception: the Combobox and MultiSelect List.** These components are
+  library-mode only, so a closed Popup renders no children (nothing, or a hidden `<Activity>`
+  that the server does not serialise), and the Root knows at render whether the List can
+  exist. Their Roots seed the List presence with the committed open state
+  (`usePartPresence(popover.committed)`): closed server HTML has no `aria-controls` (no
+  dangling id before hydration or on a page never hydrated), `open` / `defaultOpen` server
+  HTML renders the List and references it, and the hydration render reads the same state, so
+  it matches. A closed client mount skips the settling render too.
 - **Hidden content.** A part hidden by `<Activity mode="hidden">` or by a Suspense boundary
   that suspends again loses its token while hidden (its layout effects disconnect) and gets it
   back when shown. An owner that itself first mounts inside a hidden `<Activity>` (a group in a
@@ -185,13 +212,14 @@ none); a Field's control → `Field.Label`, `Field.Description`, `Field.Error`
   - Progress and Meter Root → `${id}-label` (`design/components/progress.md` 8): Server
     Components, which cannot register without becoming client modules; the dangling token is
     skipped by accname and falls through to `aria-label`.
-  - `aria-controls` of a combobox (Combobox Input and Trigger, MultiSelect Trigger) → the List,
-    which is not rendered while the popup is closed: ARIA 1.2 requires `aria-controls` on
-    `combobox`, and the reference names the popup the element controls whether or not it is
-    rendered.
-  - Tabs: a Tab's `aria-controls` → its Panel (`design/components/tabs.md`): the APG tab pattern
-    references the panel, and a lazily rendered panel is ignored by assistive technology until
-    it exists.
+  - Tabs: a Tab's `aria-controls` → its Panel (`design/components/tabs.md`), `role="tab"` only:
+    the APG tab pattern references the panel unconditionally, a lazily rendered panel is
+    ignored by assistive technology until it exists, and a tab whose panel is unmounted is
+    normally unselected (`aria-selected="false"`, which axe exempts). Except while a switch is
+    pending: `aria-selected` follows the optimistic value and the Panel renders from the
+    committed one, so during a pending `valueChangeAction` (or a panel that suspends) the
+    optimistic tab is `aria-selected="true"` and names the panel that is about to mount, which
+    is not rendered yet.
   - `aria-controls` of the NumberField step buttons names the Input, which is always rendered.
 
 ### 1.2 Element polymorphism: `render`

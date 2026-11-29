@@ -198,8 +198,9 @@ Rendered HTML (closed, the value is `["ham", "olive"]`; ids come from one `useId
 <input type="hidden" name="toppings" value="ham" />
 <input type="hidden" name="toppings" value="olive" />
 <label for="_r_1_-trigger" id="_r_1_-label">Toppings</label>
+<!-- no aria-controls while closed: the List is not rendered (conventions 1.1.1, #236) -->
 <button id="_r_1_-trigger" type="button" role="combobox" aria-expanded="false"
-        aria-controls="_r_1_-list" aria-required="true" class="select">
+        aria-required="true" class="select">
   <span>Ham, Olive</span>
 </button>
 <select tabindex="-1" aria-hidden="true"><option value=""></option></select>  <!-- validity element, only with `required` (B.10) -->
@@ -351,7 +352,7 @@ export interface MultiSelectTriggerProps
     ComponentPropsWithRef<"button">,
     | "type" | "role" | "onClick" | "onKeyDown" | "onFocus" | "onBlur"
     | "popoverTarget" | "popoverTargetAction" | "commandfor" | "command"
-    | "aria-expanded" | "aria-controls" | "aria-activedescendant" | "aria-required"
+    | "aria-expanded" | "aria-activedescendant" | "aria-required"
     | "form" | "disabled" | "className" | "style" | "children"
   > {
   disabled?: boolean;
@@ -574,7 +575,7 @@ optional multi-select keys.
 
 | Part | Attributes |
 | --- | --- |
-| Trigger | `role="combobox"`, `aria-expanded` (the Root's `shown` mirror: the popup is in the top layer), `aria-controls` → the List id, `aria-activedescendant` → the active Option id or absent, `aria-required="true"` with `required`, `id` (the Label's `for`). No `aria-haspopup`: `listbox` is the role's default. Named by the Label or the consumer's `aria-label` / `aria-labelledby` (dev warning without a name) |
+| Trigger | `role="combobox"`, `aria-expanded` (the Root's `shown` mirror: the popup is in the top layer), `aria-controls` → the List id while the List is mounted, absent while closed (conventions 1.1.1, #236), `aria-activedescendant` → the active Option id or absent, `aria-required="true"` with `required`, `id` (the Label's `for`). No `aria-haspopup`: `listbox` is the role's default. Named by the Label or the consumer's `aria-label` / `aria-labelledby` (dev warning without a name) |
 | Label | `for`, `id` |
 | Popup | `popover="auto"`, `id`; no role |
 | List | `role="listbox"`, `aria-multiselectable="true"`, `aria-labelledby` → the Label id while one is mounted (token-merged), `aria-busy="true"` while loading |

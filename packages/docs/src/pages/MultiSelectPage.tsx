@@ -305,7 +305,7 @@ export function MultiSelectPage() {
           "`MultiSelectTriggerState` is `{ value, open, pending, disabled, readOnly, invalid, required }`; `value` and `open` are optimistic, `pending` is the Root's; `invalid` is `true` while the enclosing `Field.Root` shows an error (`data-invalid`), `false` outside a Field; `required` is the Root's or the Field's (`data-required`: a button has no `:required`)."
         }
         owned={
-          '`id`, `type` (`"button"`), `role` (`"combobox"`), `disabled`, `aria-expanded` (the shown listbox), `aria-controls` (token-merged), `aria-activedescendant`, `aria-required`, `aria-readonly` (while read-only), `popovertarget` (written as an attribute after hydration), `form` (from the Root), `onClick`, `onKeyDown`, `onFocus`, `onBlur`, `data-open`, `data-pending`, `data-disabled`, `data-readonly`, `data-required`; inside a `Field.Root` also `aria-invalid`, `aria-describedby` (token-merged) and `data-invalid`. Owned and never written: `popoverTarget`, `popoverTargetAction`, `commandfor`, `command`.'
+          '`id`, `type` (`"button"`), `role` (`"combobox"`), `disabled`, `aria-expanded` (the shown listbox), `aria-controls` (token-merged; the List id only while the List is rendered), `aria-activedescendant`, `aria-required`, `aria-readonly` (while read-only), `popovertarget` (written as an attribute after hydration), `form` (from the Root), `onClick`, `onKeyDown`, `onFocus`, `onBlur`, `data-open`, `data-pending`, `data-disabled`, `data-readonly`, `data-required`; inside a `Field.Root` also `aria-invalid`, `aria-describedby` (token-merged) and `data-invalid`. Owned and never written: `popoverTarget`, `popoverTargetAction`, `commandfor`, `command`.'
         }
         note={
           "With `required` it renders the validity element right after itself: a visually hidden one-option `<select>` with no name. A `render` element must stay a `<button>` (development warns). `ref` goes to the button."
@@ -553,9 +553,10 @@ export function MultiSelectPage() {
       <ul>
         <li>
           The Trigger is <code>role="combobox"</code> with <code>aria-expanded</code>,{" "}
-          <code>aria-controls</code> (the List), <code>aria-activedescendant</code> and, with{" "}
-          <code>required</code>, <code>aria-required</code>. Its text content is the combobox's
-          value for assistive technology; give decorative icons <code>aria-hidden</code>.
+          <code>aria-controls</code> (the List, only while it is rendered: not while closed),{" "}
+          <code>aria-activedescendant</code> and, with <code>required</code>,{" "}
+          <code>aria-required</code>. Its text content is the combobox's value for assistive
+          technology; give decorative icons <code>aria-hidden</code>.
         </li>
         <li>
           The List is <code>aria-multiselectable</code>, every option carries{" "}
