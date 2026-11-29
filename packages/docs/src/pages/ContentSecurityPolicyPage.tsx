@@ -13,7 +13,7 @@ export function ContentSecurityPolicyPage() {
   return (
     <DocPage
       title="Content Security Policy"
-      description='What a strict style-src needs for FUNSTACK UI: the SHA-256 of the shipped stylesheets (STYLE_SHA256) or a nonce through CSPProvider, and for server-rendered inline styles either style-src-attr or CSPProvider inlineStyles="after-hydration".'
+      description='What a strict style-src needs for FUNSTACK UI: the SHA-256 of the shipped stylesheets (STYLE_SHA256) or a nonce through CSPProvider, and for server-rendered inline styles either style-src-attr or CSPProvider inlineStyles="after-hydration"; and the nonce form React Router, TanStack Start, Next.js and FUNSTACK Static give React.'
     >
       <p className="page-intro">
         FUNSTACK UI ships no visual CSS, but it does use inline styles for placement and a few tiny
@@ -416,7 +416,7 @@ export function Upload({ value }: { value: number }) {
         </li>
       </ul>
 
-      <h3>The shipped stylesheets and their hashes</h3>
+      <h3 id="shipped-stylesheets">The shipped stylesheets and their hashes</h3>
       <p>
         Each is a constant string rendered as a React hoisted <code>&lt;style&gt;</code> (one per
         page, deduplicated by its <code>href</code>), only by the part that needs it. Their base64
@@ -534,12 +534,20 @@ renderToReadableStream(<App nonce={nonce} />, { nonce: { script: nonce, style: n
       <p>
         The library does not read a <code>&lt;meta property="csp-nonce"&gt;</code> on its own: the
         server render needs the value in props anyway. <strong>Vite does read it</strong>: with Vite
-        (React Router framework mode, FUNSTACK Static), render{" "}
+        and a per-response nonce (React Router framework mode), render{" "}
         <code>{'<meta property="csp-nonce" nonce={nonce} />'}</code> in your{" "}
-        <code>&lt;head&gt;</code>. Vite puts that nonce on the <code>&lt;style&gt;</code> elements
-        its development server injects and, in a production build, on the <code>&lt;link&gt;</code>{" "}
-        elements it inserts to preload a dynamic <code>import()</code>, so it is needed in builds
-        too.
+        <code>&lt;head&gt;</code> (TanStack Start renders a meta of its own:{" "}
+        <a href="#tanstack-start">see below</a>). Vite puts that nonce on the{" "}
+        <code>&lt;style&gt;</code> elements its development server injects and, in a production
+        build, on the <code>&lt;link&gt;</code> elements it inserts to preload a dynamic{" "}
+        <code>import()</code>, so it is needed in builds too.
+      </p>
+      <p>
+        Vite reads the meta's <code>nonce</code> attribute, never its <code>content</code> (Vite
+        8.4): its development client reads the element's <code>nonce</code> property once, when it
+        loads, and the preload helper reads the property, then <code>getAttribute("nonce")</code>,
+        on every dynamic <code>import()</code> that preloads. Both take the first{" "}
+        <code>meta[property=csp-nonce]</code> in the document.
       </p>
       <p>
         <strong>The nonce must stay the document's for its whole life.</strong> The policy that
@@ -549,6 +557,156 @@ renderToReadableStream(<App nonce={nonce} />, { nonce: { script: nonce, style: n
         Produce it once per document and do not revalidate the loader that returns it:{" "}
         <a href="/concepts/react-router#csp-nonce">A CSP nonce from middleware</a> shows the React
         Router setup.
+      </p>
+
+      <h4 id="framework-nonce">What your framework passes to React</h4>
+      <p>
+        The library's server-rendered <code>&lt;style&gt;</code> elements get a nonce only if React
+        receives the object form, <code>{"nonce: { script, style }"}</code>. Your framework calls
+        React's server renderer, so it decides which form React gets. Check it before you rely on
+        the value rules or the stand-in stylesheet. Two signs that it passes a string or nothing:
+      </p>
+      <ul>
+        <li>
+          In the page source, a <code>{'<style data-precedence="fsui-…">'}</code> without a{" "}
+          <code>nonce</code> attribute.
+        </li>
+        <li>
+          On the server, React's development build logs "React encountered a style tag with{" "}
+          <code>precedence</code> … it will only include a nonce attributes if you also provide the
+          same style nonce value as a render option."
+        </li>
+      </ul>
+      <Table
+        head={["Framework", "What it passes as React's nonce", "What to do"]}
+        rows={[
+          [
+            "React Router framework mode (7.18, 8.5)",
+            "Nothing: the default `entry.server.tsx` of `@react-router/dev` passes no `nonce`.",
+            "Reveal the entry (`npx react-router reveal entry.server`) and pass `nonce: { script: nonce, style: nonce }`: [A CSP nonce from middleware](/concepts/react-router#csp-nonce).",
+          ],
+          [
+            "TanStack Start (1.170)",
+            "A string: `renderRouterToStream` passes `router.options.ssr.nonce` as `nonce`, which React uses for scripts only.",
+            "A custom server entry that renders with the object form ([below](#tanstack-start)).",
+          ],
+          [
+            "Next.js App Router (16.4)",
+            "A string: the nonce it reads from the request's `Content-Security-Policy` header (`script-src`, else `default-src`). There is no server entry to replace.",
+            "Allow the stylesheets by hash: every `STYLE_SHA256` entry in `style-src`. Render `CSPProvider` without `nonce`: there are no value rules then, and the values arrive at hydration. With a `nonce`, the value rules would be written without it and blocked.",
+          ],
+          [
+            "FUNSTACK Static (1.3)",
+            "Nothing: the build pre-renders static HTML, and its dev server passes no nonce either.",
+            "Hashes ([above](#shipped-stylesheets)). A static page has no per-response nonce.",
+          ],
+          [
+            "Your own `renderToReadableStream` / `renderToPipeableStream`",
+            "What you pass.",
+            "`nonce: { script: nonce, style: nonce }`, as above.",
+          ],
+        ]}
+      />
+
+      <h4 id="tanstack-start">Worked example: TanStack Start</h4>
+      <p>
+        TanStack Start's default stream handler passes the string, so the library's{" "}
+        <code>&lt;style&gt;</code> elements lose the nonce. Replace the handler in{" "}
+        <code>src/server.ts</code>, the file Start uses as its server entry when it exists. The
+        handler below is the default one with the object form, including its cleanup when the render
+        fails (<code>router.serverSsr?.cleanup()</code>). Among other things, it leaves out:
+      </p>
+      <ul>
+        <li>waiting for the whole page when the request comes from a bot;</li>
+        <li>
+          the <code>renderToPipeableStream</code> fallback for runtimes without web streams;
+        </li>
+        <li>tearing the renderer down when the request is aborted;</li>
+        <li>
+          the <code>onError</code> filter that ignores errors after an abort (React's default{" "}
+          <code>onError</code> logs them instead).
+        </li>
+      </ul>
+      <p>
+        Compare it with <code>renderRouterToStream</code> in{" "}
+        <code>@tanstack/react-router/ssr/server</code> before you use it in production.
+      </p>
+      <CodeBlock>{`// src/server.ts
+import {
+  createServerEntry,
+  createStartHandler,
+  defineHandlerCallback,
+  StartServer,
+} from "@tanstack/react-start/server";
+import {
+  createSsrStreamResponse,
+  getSsrStatus,
+  transformReadableStreamWithRouter,
+} from "@tanstack/react-router/ssr/server";
+import { renderToReadableStream } from "react-dom/server";
+import { createElement } from "react";
+import { buildCsp } from "./lib/csp"; // your policy, built around the nonce
+
+const handler = defineHandlerCallback(async ({ request, router, responseHeaders }) => {
+  const nonce = router.options.ssr?.nonce;
+  if (nonce) responseHeaders.set("Content-Security-Policy", buildCsp(nonce));
+  try {
+    const stream = await renderToReadableStream(createElement(StartServer, { router }), {
+      signal: request.signal,
+      nonce: nonce ? { script: nonce, style: nonce } : undefined,
+      progressiveChunkSize: Number.POSITIVE_INFINITY,
+    });
+    const body = transformReadableStreamWithRouter(router, stream, {
+      rendererSafePoint: "script-close",
+      signal: request.signal,
+    });
+    return createSsrStreamResponse(
+      router,
+      new Response(body, { status: getSsrStatus(router), headers: responseHeaders }),
+    );
+  } catch (error) {
+    router.serverSsr?.cleanup();
+    throw error;
+  }
+});
+
+export default createServerEntry({ fetch: createStartHandler(handler) });`}</CodeBlock>
+      <p>
+        The nonce itself is the router's <code>ssr.nonce</code>. Create it on the server, once per
+        request, where the router is created; the browser needs no code for it. When{" "}
+        <code>ssr.nonce</code> is set, TanStack's <code>HeadContent</code> renders{" "}
+        <code>{'<meta property="csp-nonce" content={nonce}>'}</code>, and Start's hydration sets the
+        browser router's <code>options.ssr</code> from that meta's <code>content</code>. So{" "}
+        <code>useRouter().options.ssr?.nonce</code> is the same value on both sides, and the
+        client's <code>CSPProvider</code> gets the server's nonce:
+      </p>
+      <CodeBlock>{`// src/router.tsx
+export function getRouter() {
+  return createRouter({
+    routeTree,
+    // Server only (a fresh random value per request); hydration restores it in the browser.
+    ssr: { nonce: typeof document === "undefined" ? createNonce() : undefined },
+  });
+}
+
+// src/routes/__root.tsx, in the shell component
+const nonce = useRouter().options.ssr?.nonce ?? "";
+<CSPProvider nonce={nonce} inlineStyles="after-hydration">{children}</CSPProvider>`}</CodeBlock>
+      <p>
+        That meta is TanStack's, not the one Vite reads. Vite reads <code>nonce</code>, and this
+        meta has only <code>content</code>, so the <code>&lt;style&gt;</code> and{" "}
+        <code>&lt;link&gt;</code> elements Vite inserts carry no nonce. A second meta of your own,{" "}
+        <code>{'<meta property="csp-nonce" nonce={nonce} />'}</code> before <code>HeadContent</code>
+        , does not reliably help: Vite takes the first one, and in TanStack Start 1.170 yours is
+        first in the server HTML but TanStack's is first after hydration. So let the policy allow
+        what Vite inserts without the nonce. Link your stylesheets (
+        <code>import css from "./styles.css?url"</code> in a route's <code>links</code>) and allow
+        them with <code>style-src 'self'</code>. The JavaScript modules Vite preloads are admitted
+        by <code>'strict-dynamic'</code> in <code>script-src</code>. This page's TanStack setup was
+        checked with{" "}
+        <code>{"script-src 'nonce-…' 'strict-dynamic'; style-src 'self' 'nonce-…'"}</code>, the{" "}
+        <code>STYLE_SHA256</code> hashes and <code>style-src-attr 'none'</code>: no violation in
+        Chromium or Firefox, in development or in a production build.
       </p>
 
       <h3>If a stylesheet is blocked</h3>

@@ -6,7 +6,7 @@ export function NextjsPage() {
   return (
     <DocPage
       title="Next.js App Router"
-      description="Using FUNSTACK UI with the Next.js App Router: the React canary it runs, Server Functions as action props (not in the server render, not for reads, dispatched one at a time, errors redacted in production), a toast and form errors in a dialog, and Cache Components."
+      description="Using FUNSTACK UI with the Next.js App Router: the React canary it runs, Server Functions as action props (not in the server render, not for reads, dispatched one at a time, errors redacted in production), a toast and form errors in a dialog, Cache Components, and its string CSP nonce."
     >
       <p className="page-intro">
         FUNSTACK UI needs no setup for the Next.js App Router: import the parts from their subpaths
@@ -396,6 +396,17 @@ export function InviteDialog() {
           answering with its build-time response until it awaited <code>connection()</code>.
         </li>
       </ul>
+
+      <h3 id="csp">Content Security Policy</h3>
+      <p>
+        Next.js gives React the nonce as a string, which leaves the library's server-rendered{" "}
+        <code>&lt;style&gt;</code> elements without it. Allow them by hash and render{" "}
+        <code>CSPProvider</code> without <code>nonce</code>: see{" "}
+        <a href="/concepts/content-security-policy#framework-nonce">
+          What your framework passes to React
+        </a>
+        .
+      </p>
     </DocPage>
   );
 }

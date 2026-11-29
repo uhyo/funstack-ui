@@ -80,6 +80,11 @@ export function DirectionLocalesPage() {
             "the Root",
           ],
           [
+            "[Menubar](/components/menubar)",
+            "ArrowLeft / ArrowRight between Triggers, and from an item of an open menu to the next or previous menu",
+            "the Menubar",
+          ],
+          [
             "[Slider](/components/slider)",
             "ArrowLeft / ArrowRight follow the mirrored track (Right decreases); the value under the pointer",
             "the thumb's input; the Track",

@@ -8,7 +8,7 @@ export function GettingStartedPage() {
   return (
     <DocPage
       title="Getting started"
-      description="Install @funstack/ui, import a component from its subpath, and style it with data attributes and CSS."
+      description="Install @funstack/ui, import a component from its subpath (and pre-bundle the subpaths under the Vite dev server), and style it with data attributes and CSS."
     >
       <p className="page-intro">
         Install the package, import a component from its subpath, and style it with CSS. There is no
@@ -28,13 +28,20 @@ export function GettingStartedPage() {
         React <strong>19.3 or later</strong> is a peer dependency (<code>react</code> and{" "}
         <code>react-dom</code> <code>&gt;=19.3.0</code>). The library relies on React 19.3 features
         such as <code>&lt;ViewTransition&gt;</code> and <code>addTransitionType</code>. The package
-        is ESM only and has no other runtime dependencies.
+        is ESM only and has no other runtime dependencies. A project template can still ask for an
+        older React: TanStack's <code>@tanstack/cli create</code> writes{" "}
+        <code>"react": "^19.2.0"</code>. A fresh install resolves that range to the latest 19.x, but
+        a lockfile made earlier may hold 19.2, so raise the range to <code>^19.3.0</code>.
       </p>
       <p>
         With the Next.js App Router, which runs its own React canary, see{" "}
         <a href="/concepts/nextjs">Next.js App Router</a>. With React Router in framework mode,
         which has no Server Functions, see{" "}
-        <a href="/concepts/react-router">React Router framework mode</a>.
+        <a href="/concepts/react-router">React Router framework mode</a>. With TanStack Start under
+        a Content Security Policy with nonces, the default server handler gives React the nonce in a
+        form that leaves the library's <code>&lt;style&gt;</code> elements without it, so it needs a
+        custom server entry (
+        <a href="/concepts/content-security-policy#tanstack-start">Content Security Policy</a>).
       </p>
 
       <h3>Imports</h3>
@@ -74,6 +81,30 @@ import type { ActionDetails, ChangeAction } from "@funstack/ui/types";`}</CodeBl
         parts through context; it is usually, not always, the outermost part. Other recurring words
         (trigger, content region, optimistic and committed value) are defined on{" "}
         <a href="/concepts/pending-and-optimistic#terms">Pending & optimistic state</a>.
+      </p>
+
+      <h4 id="vite-dev">With the Vite dev server</h4>
+      <p>
+        When the dev server starts, Vite scans your code (lazy <code>import()</code>s included) and
+        pre-bundles each dependency it finds; every subpath counts as one. When the dev server meets
+        a subpath for the first time after it has started (an import you added while it was
+        running), it pre-bundles again, logs "optimized dependencies changed. reloading" and reloads
+        the page. Until that reload the page can run two copies of React and fail with "Invalid hook
+        call" ("Cannot read properties of null (reading 'useState')"). After the reload it works. To
+        avoid it, list the subpaths you use in <code>optimizeDeps.include</code>, so they are
+        pre-bundled when the server starts:
+      </p>
+      <CodeBlock>{`// vite.config.ts
+export default defineConfig({
+  optimizeDeps: {
+    include: ["@funstack/ui/tabs", "@funstack/ui/drawer", "@funstack/ui/toast"],
+  },
+});`}</CodeBlock>
+      <p>
+        Excluding the package, <code>{'optimizeDeps: { exclude: ["@funstack/ui"] }'}</code>, avoids
+        it too, and is the setting a React Server Components setup needs anyway (
+        <a href="/concepts/server-components#vite-dev">With the Vite dev server</a>). Production
+        builds are not affected.
       </p>
 
       <h3>A first component</h3>
