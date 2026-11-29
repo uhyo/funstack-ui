@@ -11,7 +11,7 @@ import type {
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { rendersButton, useRender } from "../internal/use-render.js";
-import { TabsListContext, useTabsContext } from "./tabs-context.js";
+import { TabsListContext, TabsPanelPresenceContext, useTabsContext } from "./tabs-context.js";
 import type { TabsOrientation } from "./tabs-context.js";
 import { anchorName, panelId, tabId } from "./tabs-ids.js";
 
@@ -90,12 +90,14 @@ function movedWithinList(event: FocusEvent<HTMLElement>): boolean {
 
 /**
  * A `button[role=tab]`. Renders the optimistic selection (`aria-selected`, `data-selected`,
- * roving `tabindex`) and carries `anchor-name` for the Indicator. No `transition` prop: everything
+ * roving `tabindex`) and carries `anchor-name` for the Indicator. Names its Panel through
+ * `aria-controls` only while a `Tabs.Panel` with its `value` is mounted, whatever the selection:
+ * the target of a pending switch names it from the commit that mounts the Panel. No `transition` prop: everything
  * it renders is optimistic (conventions 5.1); animate the selection with a CSS `transition` on
  * `[data-selected]`, or wrap the content in your own `<ViewTransition>` keyed on `fsui-tabs`.
  *
  * Owned keys (conventions 1.5): `role`, `type` (on a `<button>`), `id`, `aria-selected`,
- * `aria-controls` (token-merged), `aria-disabled`, `tabIndex`, `focusgroupstart` (on the
+ * `aria-controls` (token-merged, while its Panel is mounted), `aria-disabled`, `tabIndex`, `focusgroupstart` (on the
  * selected Tab with `experimental_focusGroup`, removed otherwise), `data-selected`, `data-pending`, `data-disabled`,
  * `data-orientation`, `onClick`, `onKeyDown`, `onFocus`.
  *
@@ -112,6 +114,7 @@ export function TabsTab({
 }: TabsTabProps) {
   const ctx = useTabsContext("Tabs.Tab");
   const listCtx = use(TabsListContext);
+  const panelMounted = use(TabsPanelPresenceContext)(value);
   const selected = ctx.optimistic === value;
   const pending = ctx.pending && selected;
   const disabled = ctx.disabled || disabledProp;
@@ -141,7 +144,9 @@ export function TabsTab({
       role: "tab",
       id: tabId(ctx.rootId, value),
       "aria-selected": selected,
-      "aria-controls": panelId(ctx.rootId, value),
+      // Only while its Panel is mounted, whatever `aria-selected`; omitted otherwise, never
+      // `undefined`, so a consumer's own tokens stay (design 6, conventions 1.1.1 and 1.2).
+      ...(panelMounted ? { "aria-controls": panelId(ctx.rootId, value) } : {}),
       "aria-disabled": disabled ? true : undefined,
       // Roving tabindex, except on the native `focusgroup` path, where the browser owns the tab
       // stop and a negative tabindex would take the Tab out of the group (TabsListContextValue).

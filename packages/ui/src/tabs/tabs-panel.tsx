@@ -1,5 +1,5 @@
 "use client";
-import { Activity } from "react";
+import { Activity, useLayoutEffect } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode, ViewTransitionClass } from "react";
 import { useTransitionBoundary } from "../internal/transition-boundary.js";
 import { dataAttr } from "../internal/data-attr.js";
@@ -117,6 +117,12 @@ function PanelElement({
   render,
   ...rest
 }: PanelElementProps) {
+  // Every `keepMounted` mode renders through here, so its Tab references it (design 6). An
+  // unrendered default Panel never registers; a hidden `<Activity>` disconnects the effect
+  // (conventions 1.1.1 "Hidden content").
+  const { registerPanel } = ctx;
+  useLayoutEffect(() => registerPanel(value), [registerPanel, value]);
+
   const untilFoundRef = useUntilFound<HTMLDivElement>({
     // Not while this panel is the optimistic target: the browser has revealed it (or the user
     // selected its tab) and the action is pending; re-hiding it would undo the reveal. A

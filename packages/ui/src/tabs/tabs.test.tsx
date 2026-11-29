@@ -134,8 +134,11 @@ function Harness({
 
 const tab = (name: string) => screen.getByRole("tab", { name });
 const allTabs = () => screen.getAllByRole("tab");
-/** The panel a tab controls (via `aria-controls`), or null when it is not mounted. */
-const panelOf = (name: string) => document.getElementById(tab(name).getAttribute("aria-controls")!);
+/**
+ * The panel of a tab, found by the derived id (design 6), or null when it is not mounted. Not
+ * through `aria-controls`, which a tab carries only while its panel is mounted (#241).
+ */
+const panelOf = (name: string) => document.getElementById(tab(name).id.replace("-tab-", "-panel-"));
 const root = () => screen.getByRole("tablist").parentElement!;
 const list = () => screen.getByRole("tablist");
 const committed = () => screen.getByTestId("committed");
@@ -199,9 +202,9 @@ describe("Tabs", () => {
       expect(panel.getAttribute("aria-labelledby")).toBe(a.id);
       expect(document.getElementById(panel.getAttribute("aria-labelledby")!)).toBe(a);
 
-      // aria-controls is set on every tab even though its panel is not mounted.
-      expect(tab("B")).toHaveAttribute("aria-controls");
-      expect(document.getElementById(tab("B").getAttribute("aria-controls")!)).toBeNull();
+      // Settled, only the tab whose Panel is mounted names it (conventions 1.1.1, #241).
+      expect(tab("B")).not.toHaveAttribute("aria-controls");
+      expect(tab("C")).not.toHaveAttribute("aria-controls");
       // Unselected panels are absent by default.
       expect(screen.getAllByRole("tabpanel")).toHaveLength(1);
 

@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 
 export interface PartPresence {
@@ -48,4 +48,74 @@ export function usePartPresence(initial = true): PartPresence {
   // The owner's first commit: every part rendered with it has registered by now.
   useLayoutEffect(sync, [sync]);
   return { present, register, countRef };
+}
+
+export interface KeyedPartPresence {
+  /**
+   * A part with this key is mounted, as of this render. `true` for every key until the owner's
+   * first commit (the server HTML and the hydration render, as `usePartPresence`). Changes
+   * identity only when the set of present keys does, so it can be a context value of its own.
+   */
+  readonly has: (key: string) => boolean;
+  /**
+   * Stable. Call from the part's layout effect (`useLayoutEffect(() => register(key), [register,
+   * key])`); returns the unregistration.
+   */
+  readonly register: (key: string) => () => void;
+}
+
+/** The state before the owner's first commit: every key counts as present. */
+const EVERY_KEY = "every-key";
+type PresentKeys = ReadonlySet<string> | typeof EVERY_KEY;
+
+function sameKeys(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+  if (a.size !== b.size) return false;
+  for (const key of a) if (!b.has(key)) return false;
+  return true;
+}
+
+const hasEveryKey = (): boolean => true;
+
+/**
+ * `usePartPresence` with one part per key: the Tabs Panels by `value`, which their Tabs reference
+ * through `aria-controls` (conventions 1.1.1, #241). Registrations are counted per key, so two
+ * parts with one key (a consumer error, or StrictMode's double effects) keep the key present
+ * until both are gone. Every key is present until the owner's first commit, whose layout effect
+ * (after its children's) settles the real set before paint; after that only a change of the set
+ * of present keys schedules a render.
+ */
+export function useKeyedPartPresence(): KeyedPartPresence {
+  const countsRef = useRef(new Map<string, number>());
+  // The last set handed to `setPresent`, so an unchanged set schedules nothing.
+  const scheduledRef = useRef<PresentKeys>(EVERY_KEY);
+  const [present, setPresent] = useState<PresentKeys>(EVERY_KEY);
+  const sync = useCallback(() => {
+    const next = new Set<string>();
+    for (const [key, count] of countsRef.current) if (count > 0) next.add(key);
+    const scheduled = scheduledRef.current;
+    if (scheduled !== EVERY_KEY && sameKeys(scheduled, next)) return;
+    scheduledRef.current = next;
+    setPresent(next);
+  }, []);
+  const register = useCallback(
+    (key: string) => {
+      const counts = countsRef.current;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+      sync();
+      return () => {
+        const count = (counts.get(key) ?? 0) - 1;
+        if (count > 0) counts.set(key, count);
+        else counts.delete(key);
+        sync();
+      };
+    },
+    [sync],
+  );
+  // The owner's first commit: every part rendered with it has registered by now.
+  useLayoutEffect(sync, [sync]);
+  const has = useMemo(
+    () => (present === EVERY_KEY ? hasEveryKey : (key: string) => present.has(key)),
+    [present],
+  );
+  return { has, register };
 }

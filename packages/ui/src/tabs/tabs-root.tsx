@@ -14,8 +14,9 @@ import type {
 } from "../internal/types.js";
 import { useControllableAction } from "../internal/action/use-controllable-action.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
+import { useKeyedPartPresence } from "../internal/use-part-presence.js";
 import { useRender } from "../internal/use-render.js";
-import { TabsContext } from "./tabs-context.js";
+import { TabsContext, TabsPanelPresenceContext } from "./tabs-context.js";
 import type { TabsActivationMode, TabsContextValue, TabsOrientation } from "./tabs-context.js";
 import { tabId } from "./tabs-ids.js";
 
@@ -174,7 +175,12 @@ export function TabsRoot({
         "panel is shown. Pass `defaultValue`, or `defaultValue={null}` to start with no selection.",
   );
 
-  // Memoised: `dispatch` is stable, so this changes only with the state and the props below.
+  // Which Panels are mounted, for the Tabs' `aria-controls` (design 6, conventions 1.1.1).
+  const panels = useKeyedPartPresence();
+  const registerPanel = panels.register;
+
+  // Memoised: `dispatch` and `registerPanel` are stable, so this changes only with the state and
+  // the props below. The panel presence has a context of its own (`TabsPanelPresenceContext`).
   const context = useMemo<TabsContextValue>(
     () => ({
       rootId,
@@ -190,8 +196,20 @@ export function TabsRoot({
         if (next === optimistic) return;
         dispatch(next, createActionDetails(event, { reason }));
       },
+      registerPanel,
     }),
-    [rootId, committed, optimistic, pending, orientation, activationMode, loop, disabled, dispatch],
+    [
+      rootId,
+      committed,
+      optimistic,
+      pending,
+      orientation,
+      activationMode,
+      loop,
+      disabled,
+      dispatch,
+      registerPanel,
+    ],
   );
 
   const state: TabsRootState = { value: optimistic, pending, orientation, disabled };
@@ -212,7 +230,11 @@ export function TabsRoot({
     ref: rootRef,
   });
 
-  return <TabsContext value={context}>{element}</TabsContext>;
+  return (
+    <TabsContext value={context}>
+      <TabsPanelPresenceContext value={panels.has}>{element}</TabsPanelPresenceContext>
+    </TabsContext>
+  );
 }
 
 TabsRoot.displayName = "TabsRoot";

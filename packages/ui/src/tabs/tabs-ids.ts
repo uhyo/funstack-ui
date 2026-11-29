@@ -1,6 +1,7 @@
 /**
  * Id derivation for Tabs (design section 6). Every part derives its ids from the Root's `useId`
- * and the tab `value`, so there is no registration pass and no extra render.
+ * and the tab `value`, so the ids need no registration pass (whether a Tab emits `aria-controls`
+ * does: the Panels register their presence, `useKeyedPartPresence`).
  *
  * No `"use client"` directive: pure functions, importable from anywhere (conventions 7.1).
  */

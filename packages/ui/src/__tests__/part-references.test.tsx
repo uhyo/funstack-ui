@@ -1,10 +1,10 @@
-// #218, #236: an owner references the ids of its Title, Description, GroupLabel, Trigger or List
-// only while that part is mounted (conventions 1.1.1), with the SSR approach of
+// #218, #236, #241: an owner references the ids of its Title, Description, GroupLabel, Trigger,
+// List or Panel only while that part is mounted (conventions 1.1.1), with the SSR approach of
 // #217: until the owner's first commit every part counts as mounted, so the server HTML keeps the
 // references and hydration drops the ones without a part. The Field half is
 // field/field-references.test.tsx.
 import { act, render, screen } from "@testing-library/react";
-import { Activity, StrictMode, Suspense } from "react";
+import { Activity, Fragment, StrictMode, Suspense, useState } from "react";
 import type { ReactNode } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
@@ -18,7 +18,16 @@ import { MultiSelect } from "../multi-select/index.js";
 import { Popover } from "../popover/index.js";
 import { createToastManager, Toast } from "../toast/index.js";
 import type { ToastManager } from "../toast/index.js";
-import { createSuspender, deferred, flushMicrotasks, flushTasks } from "./helpers.js";
+import { Tabs } from "../tabs/index.js";
+import type { TabsRootProps } from "../tabs/index.js";
+import {
+  createSuspender,
+  deferred,
+  flushMicrotasks,
+  flushTasks,
+  sequencedDeferreds,
+  setupUser,
+} from "./helpers.js";
 
 const IDREF_ATTRIBUTES = [
   "aria-labelledby",
@@ -972,5 +981,296 @@ describe.each(LIST_CASES)("$name → List (conventions 1.1.1, #236)", (c) => {
     expect(listEl()).toBeNull();
     expect(owners()[0]).toHaveAttribute("aria-expanded", "false");
     expectNoList();
+  });
+});
+
+// --- Tabs Tab → Panel --------------------------------------------------------------------------
+
+interface TabsUiOptions {
+  readonly root?: Partial<TabsRootProps>;
+  readonly values?: readonly string[];
+  /** The values that get a Panel (default: every value). */
+  readonly panels?: readonly string[];
+  readonly keepMounted?: boolean | "until-found";
+  /** The consumer's own `aria-controls` on every Tab. */
+  readonly own?: string;
+  readonly panel?: (value: string) => ReactNode;
+  /** Wraps each Panel. */
+  readonly wrapPanel?: (value: string, panel: ReactNode) => ReactNode;
+}
+
+function tabsUi({
+  root = { defaultValue: "a" },
+  values = ["a", "b", "c"],
+  panels = values,
+  keepMounted,
+  own,
+  panel = (v) => `Panel ${v}`,
+  wrapPanel = (_v, p) => p,
+}: TabsUiOptions = {}): ReactNode {
+  return (
+    <Tabs.Root {...root}>
+      <Tabs.List aria-label="Sections">
+        {values.map((v) => (
+          <Tabs.Tab key={v} value={v} aria-controls={own}>
+            {v.toUpperCase()}
+          </Tabs.Tab>
+        ))}
+      </Tabs.List>
+      {panels.map((v) => (
+        <Fragment key={v}>
+          {wrapPanel(
+            v,
+            <Tabs.Panel value={v} keepMounted={keepMounted}>
+              {panel(v)}
+            </Tabs.Panel>,
+          )}
+        </Fragment>
+      ))}
+    </Tabs.Root>
+  );
+}
+
+const tabEl = (name: string, root: ParentNode = document) =>
+  [...root.querySelectorAll<HTMLElement>('[role="tab"]')].find((t) => t.textContent === name)!;
+const panelIdOf = (t: Element) => t.id.replace("-tab-", "-panel-");
+
+/**
+ * `aria-controls` of every Tab under `root`: its panel id where `controlled` lists the Tab's
+ * name, absent otherwise; and no IDREF under `root` dangles.
+ */
+function expectControls(controlled: readonly string[], root: ParentNode = document.body): void {
+  const found = [...root.querySelectorAll('[role="tab"]')];
+  expect(found.length).toBeGreaterThan(0);
+  for (const t of found) {
+    const name = t.textContent ?? "";
+    if (controlled.includes(name)) {
+      expect(t, name).toHaveAttribute("aria-controls", panelIdOf(t));
+    } else {
+      expect(t, name).not.toHaveAttribute("aria-controls");
+    }
+  }
+  expect(danglingRefs(root)).toEqual([]);
+}
+
+describe("Tabs Tab → Panel (conventions 1.1.1, tabs.md 6, #241)", () => {
+  it("default mount: only the selected tab, whose Panel is mounted, names it", async () => {
+    render(tabsUi());
+    await flushMicrotasks();
+    expectControls(["A"]);
+  });
+
+  it("a pending switch: the optimistic tab is selected and names nothing, the previous tab keeps its mounted panel; the commit swaps them", async () => {
+    const gate = deferred();
+    render(tabsUi({ root: { defaultValue: "a", valueChangeAction: () => gate.promise } }));
+    await flushMicrotasks();
+    await act(async () => tabEl("B").click());
+    await flushTasks(2);
+    expect(tabEl("B")).toHaveAttribute("aria-selected", "true");
+    expect(tabEl("B")).toHaveAttribute("data-pending");
+    expect(tabEl("A")).toHaveAttribute("aria-selected", "false");
+    expect(document.getElementById(panelIdOf(tabEl("A")))).not.toBeNull();
+    expectControls(["A"]);
+    await act(async () => gate.resolve());
+    await flushTasks(2);
+    expect(tabEl("B")).not.toHaveAttribute("data-pending");
+    expectControls(["B"]);
+  });
+
+  it("a rejected action changes no reference", async () => {
+    render(
+      tabsUi({
+        root: {
+          defaultValue: "a",
+          valueChangeAction: async (_next, details) => {
+            await Promise.resolve();
+            details.reject();
+          },
+        },
+      }),
+    );
+    await flushMicrotasks();
+    await act(async () => tabEl("B").click());
+    await flushTasks(3);
+    expect(tabEl("A")).toHaveAttribute("aria-selected", "true");
+    expectControls(["A"]);
+  });
+
+  it("a controlled parent that ignores the change: no reference changes", async () => {
+    const gate = deferred();
+    render(tabsUi({ root: { value: "a", valueChangeAction: () => gate.promise } }));
+    await flushMicrotasks();
+    await act(async () => tabEl("B").click());
+    await flushTasks(2);
+    expectControls(["A"]);
+    await act(async () => gate.resolve());
+    await flushTasks(2);
+    expect(tabEl("A")).toHaveAttribute("aria-selected", "true");
+    expectControls(["A"]);
+  });
+
+  it("a Panel that suspends in the transition: as pending until it commits", async () => {
+    const { Suspender, resolve } = createSuspender();
+    resolve("a");
+    await act(async () => {
+      render(
+        <Suspense fallback={<span data-testid="fallback" />}>
+          {tabsUi({ panel: (v) => <Suspender value={v} /> })}
+        </Suspense>,
+      );
+    });
+    await flushMicrotasks();
+    expectControls(["A"]);
+    await act(async () => tabEl("B").click());
+    await flushTasks(2);
+    expect(tabEl("B")).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByTestId("fallback")).toBeNull();
+    expectControls(["A"]);
+    await act(async () => resolve("b"));
+    await flushTasks(2);
+    expectControls(["B"]);
+  });
+
+  it("a Suspense boundary around the Panel showing its fallback: the selected tab names nothing, then its panel once revealed", async () => {
+    const { Suspender, resolve } = createSuspender();
+    await act(async () => {
+      render(
+        tabsUi({
+          panel: (v) => <Suspender value={v} />,
+          wrapPanel: (v, p) => (
+            <Suspense key={v} fallback={<span data-testid="fallback" />}>
+              {p}
+            </Suspense>
+          ),
+        }),
+      );
+    });
+    await flushTasks(2);
+    expect(screen.getByTestId("fallback")).toBeInTheDocument();
+    expect(tabEl("A")).toHaveAttribute("aria-selected", "true");
+    expectControls([]);
+    await act(async () => resolve("a"));
+    await flushTasks(2);
+    expect(screen.queryByTestId("fallback")).toBeNull();
+    expectControls(["A"]);
+  });
+
+  it("keepMounted: a hidden panel is not referenced; revealed, it is", async () => {
+    render(tabsUi({ keepMounted: true }));
+    await flushTasks(2);
+    // In the DOM, inside `<Activity mode="hidden">`, which disconnects its layout effects.
+    expect(document.getElementById(panelIdOf(tabEl("B")))).not.toBeNull();
+    expectControls(["A"]);
+    await act(async () => tabEl("B").click());
+    await flushTasks(2);
+    expectControls(["B"]);
+  });
+
+  it('keepMounted="until-found": every panel is mounted, so every tab names its panel', async () => {
+    render(tabsUi({ keepMounted: "until-found" }));
+    await flushMicrotasks();
+    expectControls(["A", "B", "C"]);
+    await act(async () => tabEl("C").click());
+    await flushTasks(2);
+    expectControls(["A", "B", "C"]);
+  });
+
+  it("a Tab with no Panel names nothing, selected or not", async () => {
+    render(tabsUi({ panels: ["a"], root: { defaultValue: "b" } }));
+    await flushMicrotasks();
+    expect(tabEl("B")).toHaveAttribute("aria-selected", "true");
+    expectControls([]);
+    await act(async () => tabEl("A").click());
+    await flushTasks(2);
+    expectControls(["A"]);
+  });
+
+  it("the consumer's own token is kept exactly without the library's and merged with it", async () => {
+    render(
+      <>
+        {tabsUi({ own: "mine" })}
+        <span id="mine">Mine</span>
+      </>,
+    );
+    await flushMicrotasks();
+    expect(tokens(tabEl("A"), "aria-controls")).toEqual(["mine", panelIdOf(tabEl("A"))]);
+    expect(tabEl("B")).toHaveAttribute("aria-controls", "mine");
+    expect(tabEl("C")).toHaveAttribute("aria-controls", "mine");
+    await act(async () => tabEl("B").click());
+    await flushTasks(2);
+    expect(tabEl("A")).toHaveAttribute("aria-controls", "mine");
+    expect(tokens(tabEl("B"), "aria-controls")).toEqual(["mine", panelIdOf(tabEl("B"))]);
+    expect(danglingRefs(document.body)).toEqual([]);
+  });
+
+  it("StrictMode: the double effects leave the Panels registered", async () => {
+    render(<StrictMode>{tabsUi()}</StrictMode>);
+    await flushMicrotasks();
+    expectControls(["A"]);
+    await act(async () => tabEl("B").click());
+    await flushTasks(2);
+    expectControls(["B"]);
+  });
+
+  it("two Panels sharing a value: the tab keeps its reference while one is still mounted", async () => {
+    let setSecond!: (on: boolean) => void;
+    function Twice() {
+      const [second, set] = useState(true);
+      setSecond = set;
+      return (
+        <Tabs.Root defaultValue="a">
+          <Tabs.List aria-label="Sections">
+            <Tabs.Tab value="a">A</Tabs.Tab>
+            <Tabs.Tab value="b">B</Tabs.Tab>
+          </Tabs.List>
+          <Tabs.Panel value="a">One</Tabs.Panel>
+          {second && <Tabs.Panel value="a">Two</Tabs.Panel>}
+        </Tabs.Root>
+      );
+    }
+    render(<Twice />);
+    await flushMicrotasks();
+    expectControls(["A"]);
+    await act(async () => setSecond(false));
+    await flushMicrotasks();
+    expectControls(["A"]);
+  });
+
+  it("server HTML names every tab's panel; hydration matches without a warning, then drops the unmounted ones", async () => {
+    const { container, server } = await hydrate(tabsUi());
+    for (const t of server.querySelectorAll('[role="tab"]')) {
+      expect(t).toHaveAttribute("aria-controls", panelIdOf(t));
+    }
+    // The selected tab's panel is in the server HTML; the other tabs are unselected.
+    expect(server.querySelector(`[id="${panelIdOf(tabEl("A", server))}"]`)).not.toBeNull();
+    expect(tabEl("B", server)).toHaveAttribute("aria-selected", "false");
+    expectControls(["A"], container);
+  });
+
+  it("rapid arrow keys with automatic activation never leave a dangling id (tabs.md 9.3)", async () => {
+    const ds = sequencedDeferreds(3);
+    render(
+      tabsUi({
+        values: ["a", "b", "c", "d"],
+        root: { defaultValue: "a", valueChangeAction: () => ds.next() },
+      }),
+    );
+    await flushMicrotasks();
+    const user = setupUser();
+    await user.tab();
+    for (let i = 0; i < 3; i++) {
+      await user.keyboard("{ArrowRight}");
+      expectControls(["A"]);
+    }
+    expect(tabEl("D")).toHaveAttribute("aria-selected", "true");
+    await act(async () => {
+      ds[0]!.resolve();
+      ds[1]!.resolve();
+    });
+    await flushTasks(2);
+    expect(danglingRefs(document.body)).toEqual([]);
+    await act(async () => ds[2]!.resolve());
+    await flushTasks(2);
+    expectControls(["D"]);
   });
 });

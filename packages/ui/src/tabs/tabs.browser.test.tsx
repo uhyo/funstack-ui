@@ -1,15 +1,21 @@
 // Tabs rows that need a real engine (design section 12): the Indicator is placed by CSS Anchor
 // Positioning against the optimistic Tab, with no measurement code in the library; a committed
 // switch reaches `document.startViewTransition` with the Tabs transition types; a real pointer
-// click (mousedown focus, then click) dispatches once.
+// click (mousedown focus, then click) dispatches once; axe finds no dangling `aria-controls`
+// during a pending switch, and the reference is in place by the view transition's `ready` (#241).
 import { act, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { axeViolations } from "../__tests__/axe.js";
 import { user } from "../__tests__/browser-user.js";
 import { supportsFocusgroup } from "../__tests__/engine.js";
 import { deferred } from "../__tests__/helpers.js";
 import { Tabs } from "./index.js";
 import type { TabsValueChangeDetails } from "./index.js";
-import { spyViewTransitions } from "../__tests__/browser-helpers.js";
+import {
+  leaveActEnvironment,
+  spyViewTransitions,
+  viewTransitionFinished,
+} from "../__tests__/browser-helpers.js";
 
 describe("Tabs.Indicator anchor positioning", () => {
   it("is placed under the optimistic tab and moves before the action resolves", async () => {
@@ -63,6 +69,9 @@ describe("Tabs.Indicator anchor positioning", () => {
 
 describe("Tabs view transitions", () => {
   it("a committed switch passes fsui-tabs and the direction type to startViewTransition", async () => {
+    // The switch commits in the view transition's callback, after the click's `act` scope, and
+    // the Panel presence settles in that commit (#241).
+    leaveActEnvironment();
     const types: string[][] = [];
     // Record what React passes, then let the real transition run.
     spyViewTransitions((arg) => {
@@ -100,6 +109,78 @@ describe("Tabs view transitions", () => {
     await expect.poll(() => types.length).toBeGreaterThan(0);
     expect(types.at(-1)).toEqual(expect.arrayContaining(["fsui-tabs", "fsui-tabs-prev"]));
     expect(types.at(-1)).not.toContain("fsui-tabs-next");
+  });
+});
+
+describe("Tabs aria-controls names a mounted Panel only (#241, conventions 1.1.1)", () => {
+  function Box({ action }: { action?: () => Promise<void> }) {
+    return (
+      <div data-testid="box">
+        <Tabs.Root defaultValue="general" valueChangeAction={action}>
+          <Tabs.List aria-label="Settings">
+            <Tabs.Tab value="general">General</Tabs.Tab>
+            <Tabs.Tab value="billing">Billing</Tabs.Tab>
+            <Tabs.Tab value="danger">Danger</Tabs.Tab>
+          </Tabs.List>
+          <Tabs.Panel value="general" transition="auto">
+            General settings
+          </Tabs.Panel>
+          <Tabs.Panel value="billing" transition="auto">
+            Billing settings
+          </Tabs.Panel>
+          <Tabs.Panel value="danger" transition="auto">
+            Danger zone
+          </Tabs.Panel>
+        </Tabs.Root>
+      </div>
+    );
+  }
+  const tab = (name: string) => screen.getByRole("tab", { name });
+  const panelIdOf = (t: Element) => t.id.replace("-tab-", "-panel-");
+
+  beforeEach(() => {
+    // The Panels' `transition` commits a switch in the view transition's callback, after any
+    // `act` scope, and the presence settles in that commit.
+    leaveActEnvironment();
+  });
+  afterEach(async () => {
+    await viewTransitionFinished();
+  });
+
+  it("axe: settled, during a pending switch, and after it, no violation", async () => {
+    const d = deferred();
+    render(<Box action={() => d.promise} />);
+    const box = screen.getByTestId("box");
+    await expect.poll(() => tab("Billing").hasAttribute("aria-controls")).toBe(false);
+    expect(await axeViolations(box)).toEqual([]);
+
+    tab("Billing").click();
+    await expect.poll(() => tab("Billing").getAttribute("aria-selected")).toBe("true");
+    expect(tab("Billing")).toHaveAttribute("data-pending");
+    // The optimistic tab is selected before its Panel exists: it names nothing yet (was a
+    // dangling id, `aria-valid-attr-value`).
+    expect(tab("Billing")).not.toHaveAttribute("aria-controls");
+    expect(tab("General")).toHaveAttribute("aria-controls", panelIdOf(tab("General")));
+    expect(await axeViolations(box)).toEqual([]);
+
+    d.resolve();
+    await expect.poll(() => screen.queryByText("Billing settings")).not.toBeNull();
+    expect(tab("Billing")).toHaveAttribute("aria-controls", panelIdOf(tab("Billing")));
+    expect(tab("General")).not.toHaveAttribute("aria-controls");
+    expect(await axeViolations(box)).toEqual([]);
+  });
+
+  it("Panel transition: the reference is in place when the view transition is ready", async () => {
+    const { transitions } = spyViewTransitions();
+    render(<Box />);
+    tab("Billing").click();
+    await expect.poll(() => transitions.length).toBeGreaterThan(0);
+    await transitions.at(-1)!.ready;
+    // The new state is captured: the Billing panel is mounted and its tab already names it.
+    expect(document.getElementById(panelIdOf(tab("Billing")))).not.toBeNull();
+    expect(tab("Billing")).toHaveAttribute("aria-controls", panelIdOf(tab("Billing")));
+    expect(tab("General")).not.toHaveAttribute("aria-controls");
+    await transitions.at(-1)!.finished;
   });
 });
 
