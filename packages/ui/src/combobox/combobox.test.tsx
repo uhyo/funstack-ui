@@ -4176,6 +4176,35 @@ describe("Combobox: the label cache learns the consumer's text (#239)", () => {
     expect(input().value).toBe("Cairo");
   });
 
+  // Review S1: "together" means the same update. The Root cannot see a parent's pending
+  // transition, so a text that commits before its value names the old selection.
+  it("a text committed before its value (the value in a transition) renames the old selection", async () => {
+    const apiRef: { current: ParentApi | null } = { current: null };
+    const user = setupUser();
+    render(<ControlledCity locale="en" apiRef={apiRef} filter root={{ name: "city" }} />);
+    await act(async () => {
+      startTransition(() => apiRef.current!.setValue("cai"));
+      apiRef.current!.setText("Cairo");
+    });
+    await flushTasks(2);
+    expect(hidden()!.value).toBe("cai");
+    // Back to "dxb" alone: its entry is now the text committed with it, "Cairo".
+    act(() => apiRef.current!.setValue("dxb"));
+    await typeText(user, "x");
+    await leave(user);
+    expect(input().value).toBe("Cairo");
+  });
+
+  it("a text filled in from outside with a selection renames it (review N5)", async () => {
+    const apiRef: { current: ParentApi | null } = { current: null };
+    const user = setupUser();
+    render(<ControlledCity locale="en" apiRef={apiRef} filter />);
+    act(() => apiRef.current!.setText("par"));
+    await typeText(user, "x");
+    await leave(user);
+    expect(input().value).toBe("par");
+  });
+
   it('an inputValue set to "" is not learnt: typed text reverts to the label', async () => {
     const apiRef: { current: ParentApi | null } = { current: null };
     const user = setupUser();

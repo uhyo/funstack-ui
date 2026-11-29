@@ -18612,3 +18612,21 @@ For the user to decide (recommendations in the first place):
    selection's name.
 2. Chips and `MultiSelect.Value` after a language switch: documented (own names, or `key`),
    against a new Root prop that supplies names. Recommended: documented.
+
+## 2026-11-30, #239: review follow-up (`review/239`)
+
+- **Clarified (combobox.md 2.3, "A `value` the parent changes together with the text"):**
+  "together" is the same update. The rule names the selection of the commit in which the text
+  changes, so a text that commits before its value (`startTransition(() => setValue("cai"));
+  setText("Cairo")`, or two separate updates) renames the old selection (`dxb → "Cairo"`);
+  before #239 such a text was never learnt. The Root cannot see a parent's pending transition,
+  so this is documented (2.3, the `inputValue` JSDoc, the docs props row and `#locale-switch`)
+  and pinned by a jsdom row, not prevented. No cheap principled fix was found: the parent's
+  transition is invisible to the Root until it commits.
+- **Written down (2.3, "Does not answer a library write"):** a write that causes no Root commit
+  stays counted until the next Root commit, and a rename in that commit is not learnt.
+- **Corrections to the "2026-11-30, #239" entry above:** implementation task 1 was built as a
+  write **counter** (`writeCountRef` in `use-combobox-text.ts`, compared at each Root commit),
+  not a flag cleared in the layout effect; the counter also bounds the refreshed label's shown
+  text of task 3. The two `multiple` test rows are in `combobox-multiple.test.tsx`, not
+  `combobox.test.tsx`.

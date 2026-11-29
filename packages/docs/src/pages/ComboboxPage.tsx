@@ -264,11 +264,11 @@ export function ComboboxPage() {
       <h4 id="locale-switch">Switching the language</h4>
       <p>
         The library never derives the text from <code>value</code>: it keeps the last text shown for
-        each value (an option's label, a pick, or the text you passed), and focus leaving reverts
-        edited text to it. With a controlled <code>inputValue</code>, rewriting the text on the
-        switch is enough. A text that changes when the library did not just write it (no keystroke,
-        pick or revert since the previous render) is read as the selection's new name, so the next
-        blur keeps it:
+        each value (an option's label, a pick, or the text you passed), and without{" "}
+        <code>allowCustomValue</code> focus leaving reverts edited text to it. With a controlled{" "}
+        <code>inputValue</code>, rewriting the text on the switch is enough. A text that changes
+        when the library did not just write it (no keystroke, pick, revert, Clear or form reset
+        since the previous render) is read as the selection's new name, so the next blur keeps it:
       </p>
       <CodeBlock>{`const [text, setText] = useState(cityName(city, locale));
 const [shownLocale, setShownLocale] = useState(locale);
@@ -286,7 +286,13 @@ if (shownLocale !== locale) {
       <p>
         For the same reason, transform typed text in <code>onInputValueChange</code> (
         <code>{`(t) => setText(t.toUpperCase())`}</code>), not in an effect: a change made in a
-        later render is taken as the selection's name. An empty text is never taken as a name.
+        later render is taken as the selection's name. An empty text is never taken as a name. Set{" "}
+        <code>value</code> and <code>inputValue</code> in the same update (both urgent, or both in
+        one transition): a text that commits before its value, as with{" "}
+        <code>{`startTransition(() => setValue("cai")); setText("Cairo")`}</code>, renames the old
+        selection. The same holds for any text you write from outside: filling the input with "par"
+        while Dubai is selected makes "par" Dubai's name, and the next blur keeps it. Set{" "}
+        <code>value</code> to <code>null</code> with it when the text is a search.
       </p>
       <p>
         Remount the Root with a <code>key</code> on the locale where the old name is not yours to
@@ -346,7 +352,7 @@ if (shownLocale !== locale) {
             name: "inputValue",
             type: "string",
             description:
-              'Controlled text. `undefined` means uncontrolled. Single selection: a change you make on your own (not in answer to `onInputValueChange`, and not to `""`) renames the selection, so focus leaving keeps it ([Switching the language](#locale-switch)).',
+              'Controlled text. `undefined` means uncontrolled. Single selection: a change you make on your own (not in answer to `onInputValueChange`, and not to `""`) renames the selection, so focus leaving keeps it. Set `value` in the same update as the text: a text committed before its value renames the old selection ([Switching the language](#locale-switch)).',
           },
           {
             name: "defaultInputValue",

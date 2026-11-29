@@ -37,6 +37,13 @@ nothing else re-renders the Root) leaves the count ahead until the next Root com
 commit is a genuine rename it is read as answering the write and not learnt. Rare; same as
 the design's flag.
 
+## Review (review/239)
+
+S1: a text committed before its value (value in a parent transition) renames the old
+selection. Documented (2.3, JSDoc, props row, #locale-switch) and pinned; no cheap fix, the
+parent's transition is invisible to the Root. N1-N5 done; N2 as an appended changelog
+correction (the #239 entry is the architect's).
+
 ## Tests
 
 - combobox.test.tsx: describe "Combobox: the label cache learns the consumer's text (#239)".

@@ -162,7 +162,9 @@ export interface ComboboxRootBaseProps {
    * Single selection: a change you make on your own (not in answer to `onInputValueChange`, and
    * not to `""`) renames the selection, so focus leaving keeps it, as after a language switch.
    * Transform typed text in `onInputValueChange`, not in an effect: a change in a later render is
-   * read as the selection's name.
+   * read as the selection's name. Set `value` and `inputValue` in the same update: a text that
+   * commits before its value (the value set in a transition, the text urgently) renames the old
+   * selection.
    */
   inputValue?: string;
   /**
@@ -761,7 +763,10 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     // A library write since the previous commit: this commit's text answers it (typed text, a
     // handler's transform of it). Writes later in this effect count for the next commit. The
     // Root's layout effect runs after its Options', so the consumer's text wins over an Option
-    // that registers in the same commit.
+    // that registers in the same commit. A write that causes no Root commit (a controlled parent
+    // that ignores it) stays counted until the next one, whose rename is then not learnt (2.3).
+    // The selection named is this commit's: a text committed before its value (the value in a
+    // parent's transition) renames the old selection, as 2.3 documents.
     const answersWrite = writeCountRef.current !== writesAtCommit.current;
     writesAtCommit.current = writeCountRef.current;
     let consumerText = false;

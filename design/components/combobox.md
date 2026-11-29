@@ -264,14 +264,22 @@ if (shownLocale !== locale) {
   a reset) happened since the previous commit. A handler that transforms what was typed
   (`onInputValueChange={(t) => setText(t.toUpperCase())}`) commits in answer to the write, so
   its text is still typed text and reverts on blur. A transform belongs in the handler, not in
-  an effect: a later, separate commit is read as the consumer naming the selection.
+  an effect: a later, separate commit is read as the consumer naming the selection. The Root
+  counts writes and compares the count at each of its commits, so a write that causes no Root
+  commit (a controlled parent that ignores it, nothing else re-rendering the Root) stays
+  counted until the next one, and a rename in that commit is not learnt. Rare and harmless: such
+  a parent never shows the write either.
 - The entry is written for the **optimistic** selection (the value the text stands for). While
   a pick is pending this is the picked value, and the rollback of 2.2 (third row) compares
   against the new text, so a rejection still rolls back.
 - A `value` the parent changes together with the text (`setValue("cai"); setText("Cairo")`)
   takes the text passed with it, also when the map already has an older entry for that value.
   A `value` changed alone keeps the map's entry; when it has none, the entry is the text in
-  the input at that commit (the mount rule, applied later).
+  the input at that commit (the mount rule, applied later). "Together" means **in the same
+  update** (one commit): a text committed before its value (`startTransition(() =>
+  setValue("cai")); setText("Cairo")`, or two separate updates) is read as the old selection's
+  new name, `dxb → "Cairo"`. The Root cannot see a parent's pending transition; the consumer
+  sets both in the same update (both urgent, or both in one transition).
 - `""` is never learnt: an empty text names no selection. With `value` null there is nothing to
   name. With `multiple` the text is a search, not a label (15.3), so this row does not apply.
 - `defaultInputValue` is read at mount, as every `default*` prop (conventions 3.1). An
