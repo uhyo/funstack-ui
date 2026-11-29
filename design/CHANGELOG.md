@@ -18421,3 +18421,13 @@ From the review of `dev/231` (`memo/reviewer/review-231.md`), N1 and B1.
 - Tests (testing 10.1, "Strict style attributes"): the hydration clause asserts the same DOM
   node before and after, for a part with a value rule under a nonce too; the serialiser clause
   adds `/*` and `*/`.
+
+## 2026-11-29, #231: review follow-up 2, the merge order as implemented
+
+From the second review of `dev/231`, S3.
+
+- **Corrected (placement 12.1 "Implementers"):** the hook merges `libraryStyle` (the values),
+  then the recipe entries, then the consumer's `style`, then a `render` element's own. The
+  section, and item 1 of the "#231 implemented" entry above, said recipes first. No behaviour
+  differs: a value and a recipe never set the same property, and the section now says that this
+  is why the order of the two is free.

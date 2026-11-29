@@ -293,8 +293,9 @@ would itself be reported as a violation.
   consumer's `style`: `styleRecipe`, the **recipe constants** that apply (each one carries its
   token and its entries, so the hook derives both the inline entries and the tokens from it and
   needs no token table), and `libraryStyle`, the entries **no recipe covers** (the values). The
-  hook merges recipe entries, then `libraryStyle`, then the consumer's `style`, then a `render`
-  element's own (which replaces the per-part
+  hook merges `libraryStyle` (the values), then the recipe entries, then the consumer's `style`,
+  then a `render` element's own; a value and a recipe never set the same property, so the order
+  of the first two decides nothing (which replaces the per-part
   `(s) => ({ ...library, ...resolveStateValue(style, s) })`). It reads the provider, decides
   "withheld" with
   `useSyncExternalStore(noop, () => false, () => mode === "after-hydration" && hasStyle)`
