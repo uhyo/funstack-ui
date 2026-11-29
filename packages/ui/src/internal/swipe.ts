@@ -5,6 +5,7 @@
 // swipe (toast.md 9.2) is meant to. No directive: DOM listeners only (conventions 7.1).
 import { capturePointer } from "./pointer-capture.js";
 import {
+  SWIPE_SLOP,
   classifyPress,
   releaseOutcome,
   releaseVelocity,
@@ -99,6 +100,105 @@ function selectedSincePress(doc: Document, before: SelectionSnapshot | null): bo
   );
 }
 
+const SVG_NS = "http://www.w3.org/2000/svg";
+const XLINK_NS = "http://www.w3.org/1999/xlink";
+
+/**
+ * Whether the engine drags `target` natively without the author asking: an HTML element whose
+ * `draggable` is true by default (a link with an `href`, an image), an SVG `<a>` with an `href`
+ * or an SVG `<image>`. `draggable="true"` is the author's drag-and-drop, `"false"` none at all.
+ */
+function draggableByDefault(target: EventTarget | null): target is Element {
+  if (!(target instanceof Element)) return false;
+  const attribute = target.getAttribute("draggable")?.trim().toLowerCase();
+  if (attribute === "true" || attribute === "false") return false;
+  if (target instanceof HTMLElement) return target.draggable;
+  if (target.namespaceURI !== SVG_NS) return false;
+  if (target.localName === "image") return true;
+  return (
+    target.localName === "a" &&
+    (target.hasAttribute("href") || target.hasAttributeNS(XLINK_NS, "href"))
+  );
+}
+
+/** The native-drag guard of one candidate press (`guardNativeDrag`). */
+interface DragGuard {
+  /** The press became a swipe. */
+  swiped: boolean;
+  readonly dispose: () => void;
+}
+
+/**
+ * The native-drag guard of one candidate press, from its `pointerdown` to its release
+ * (design/components/drawer.md 4.1, Press): the `dragstart` of an element draggable by default
+ * is prevented, whether the press is still recorded, dragging or already dropped (Firefox fires
+ * it before any `pointermove`, Chromium after the first one, so the direction is not known
+ * yet). A press whose native drag it prevented, that moved `SWIPE_SLOP` px and did not swipe,
+ * has its `click` on that element swallowed, as the native drag would have: a drag never
+ * follows a link. Only a pointer click (`detail` above 0) in the release's task: a keyboard
+ * activation, or a release elsewhere followed by Enter, is untouched. A shorter move still clicks, as it does on a button. Once a drag was prevented,
+ * a text selection the press makes is removed: the native drag would not have selected.
+ */
+function guardNativeDrag(doc: Document, down: PointerEvent): DragGuard {
+  let prevented: Element | null = null;
+  let moved = false;
+  const selection = selectionOf(doc);
+  const note = (event: PointerEvent): void => {
+    if (Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) >= SWIPE_SLOP) {
+      moved = true;
+    }
+    // Chromium turns a mouse drag whose link drag was prevented into a text selection: the
+    // drag would not have selected, and the next press on the selection would drag that.
+    if (prevented !== null && selectedSincePress(doc, selection)) {
+      doc.getSelection()?.removeAllRanges();
+    }
+  };
+  const onDragStart = (event: DragEvent): void => {
+    if (!draggableByDefault(event.target)) return;
+    event.preventDefault();
+    prevented = event.target;
+  };
+  const onMove = (event: PointerEvent): void => {
+    if (event.pointerId === down.pointerId) note(event);
+  };
+  const detach = (): void => {
+    doc.removeEventListener("dragstart", onDragStart, true);
+    doc.removeEventListener("pointermove", onMove, true);
+    doc.removeEventListener("pointerup", onEnd, true);
+    doc.removeEventListener("pointercancel", onEnd, true);
+  };
+  let cleanup = detach;
+  const onEnd = (event: PointerEvent): void => {
+    if (event.pointerId !== down.pointerId) return;
+    if (event.type === "pointerup") note(event);
+    detach();
+    const target = prevented;
+    if (event.type !== "pointerup" || target === null || !moved || guard.swiped) return;
+    // The `click` follows the `pointerup` in the same task.
+    const onClick = (click: MouseEvent): void => {
+      // `detail` 0: a keyboard or synthetic activation, not the pointer's click.
+      if (click.detail === 0) return;
+      if (!(click.target instanceof Node) || !target.contains(click.target)) return;
+      click.preventDefault();
+      click.stopImmediatePropagation();
+      stop();
+    };
+    const stop = (): void => {
+      clearTimeout(timer);
+      doc.removeEventListener("click", onClick, true);
+    };
+    doc.addEventListener("click", onClick, true);
+    const timer = setTimeout(stop, 0);
+    cleanup = stop;
+  };
+  doc.addEventListener("dragstart", onDragStart, true);
+  doc.addEventListener("pointermove", onMove, true);
+  doc.addEventListener("pointerup", onEnd, true);
+  doc.addEventListener("pointercancel", onEnd, true);
+  const guard: DragGuard = { swiped: false, dispose: () => cleanup() };
+  return guard;
+}
+
 /**
  * Tracks swipes on `element`. A primary press the caller accepts is only recorded: no capture,
  * no `preventDefault()`, so a tap, a click and a text selection are untouched. When it has
@@ -106,11 +206,13 @@ function selectedSincePress(doc: Document, before: SelectionSnapshot | null): bo
  * (the pointer is captured on `element`) unless the press's `pointerdown` was
  * `defaultPrevented` (read then, so a handler that ran after the capture-phase listener
  * counts), another element took the pointer's capture, or a mouse press made a text selection.
- * A first move in another direction drops the press.
+ * A first move in another direction drops the press. From a candidate press to its release, the
+ * native drag of a link or an image is prevented (`guardNativeDrag`).
  */
 export function trackSwipe(element: HTMLElement, options: SwipeTrackerOptions): SwipeTracker {
   const doc = element.ownerDocument;
   let press: Press | null = null;
+  let guard: DragGuard | null = null;
 
   const detachPress = (): void => {
     doc.removeEventListener("pointermove", onMove, true);
@@ -155,6 +257,8 @@ export function trackSwipe(element: HTMLElement, options: SwipeTrackerOptions): 
     if (!event.isPrimary || event.button !== 0) return;
     const direction = options.press(event);
     if (direction === null) return;
+    guard?.dispose();
+    guard = guardNativeDrag(doc, event);
     press = {
       event,
       direction,
@@ -192,6 +296,7 @@ export function trackSwipe(element: HTMLElement, options: SwipeTrackerOptions): 
     }
     if (!capturePointer(element, current.event.pointerId)) return false;
     current.dragging = true;
+    if (guard !== null) guard.swiped = true;
     current.extent = options.extent();
     element.addEventListener("lostpointercapture", onLostCapture);
     options.start(event);
@@ -253,6 +358,9 @@ export function trackSwipe(element: HTMLElement, options: SwipeTrackerOptions): 
 
   const onLostCapture = (event: PointerEvent): void => {
     if (press === null || event.pointerId !== press.event.pointerId) return;
+    // `lostpointercapture` bubbles: a touch press's implicit capture on the pressed descendant
+    // is lost when the drag takes the pointer, and that one is not ours.
+    if (event.target !== element) return;
     // The `pointerup` comes first (it releases the capture after its dispatch), so this is a
     // capture taken away mid-drag.
     finish("cancel", event);
@@ -265,6 +373,8 @@ export function trackSwipe(element: HTMLElement, options: SwipeTrackerOptions): 
     cancel: clear,
     dispose: () => {
       clear();
+      guard?.dispose();
+      guard = null;
       element.removeEventListener("pointerdown", onDown, true);
     },
   };

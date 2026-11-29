@@ -1,5 +1,5 @@
 // Custom browser commands registered in vitest.config.ts (browser tests only).
-import { commands } from "vitest/browser";
+import { cdp, commands } from "vitest/browser";
 import { sleep } from "./browser-helpers.js";
 
 declare module "vitest" {
@@ -181,6 +181,52 @@ export const mouse = {
     const handled = inputHandled("dblclick");
     await commands.mouse("dblclick", p.x, p.y, button);
     await handled;
+  },
+};
+
+type TouchPhase = "touchStart" | "touchMove" | "touchEnd";
+
+/** A `touch.start` with no `touch.end` yet. */
+let touching = false;
+
+function dispatchTouch(phase: TouchPhase, x: number, y: number): Promise<unknown> {
+  const p = toPagePoint(x, y);
+  return cdp().send("Input.dispatchTouchEvent", {
+    type: phase,
+    touchPoints: phase === "touchEnd" ? [] : [{ x: p.x, y: p.y, id: 1 }],
+  });
+}
+
+/**
+ * Real touch input, one finger, at client coordinates of this frame (see `toPagePoint`), through
+ * CDP's `Input.dispatchTouchEvent`: **Chromium only** (Playwright has no touch drag, and the
+ * other engines no protocol for one; branch on `browserName`). The engine turns it into Pointer
+ * Events with `pointerType: "touch"`, implicit pointer capture included. `start` and `end`
+ * resolve after the page handled the `pointerdown` / `pointerup`.
+ */
+export const touch = {
+  start: async (x: number, y: number) => {
+    const handled = inputHandled("pointerdown");
+    touching = true;
+    await dispatchTouch("touchStart", x, y);
+    await handled;
+  },
+  move: (x: number, y: number) => dispatchTouch("touchMove", x, y),
+  /** Lifts the finger (where the last move left it). */
+  end: async () => {
+    const handled = inputHandled("pointerup");
+    touching = false;
+    await dispatchTouch("touchEnd", 0, 0);
+    await handled;
+  },
+  /**
+   * Lifts a finger a row left down (an afterEach, so a failing row does not turn the next row's
+   * touch into a second finger). Bounded: no event wait.
+   */
+  releaseHeld: async () => {
+    if (!touching) return;
+    touching = false;
+    await dispatchTouch("touchEnd", 0, 0);
   },
 };
 

@@ -11,9 +11,9 @@
 import { act, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { describe, expect, inject, it, vi } from "vitest";
-import { mouse, withReducedMotion } from "../__tests__/browser-commands.js";
-import { addStyle, flushFor, settle, sleep } from "../__tests__/browser-helpers.js";
+import { afterEach, describe, expect, inject, it, vi } from "vitest";
+import { mouse, touch, withReducedMotion } from "../__tests__/browser-commands.js";
+import { addStyle, flushFor, onCleanup, settle, sleep } from "../__tests__/browser-helpers.js";
 import { user } from "../__tests__/browser-user.js";
 import { browserName } from "../__tests__/engine.js";
 import { classifyPress, releaseOutcome, releaseVelocity } from "../internal/swipe-arithmetic.js";
@@ -68,6 +68,26 @@ function Sheet({
         <Drawer.Close data-testid="close">Done</Drawer.Close>
       </Drawer.Popup>
     </Drawer.Root>
+  );
+}
+
+/**
+ * A navigation link with a count badge, as in a nav drawer (#232): natively draggable (an
+ * `href`), and `onFollow` hears its click (the navigation itself is prevented).
+ */
+function NavLink({ onFollow }: { onFollow: () => void }) {
+  return (
+    <a
+      href="#inbox"
+      data-testid="link"
+      style={{ display: "block", padding: 8 }}
+      onClick={(event) => {
+        event.preventDefault();
+        onFollow();
+      }}
+    >
+      Inbox <span data-testid="badge">3</span>
+    </a>
   );
 }
 
@@ -456,6 +476,174 @@ describe("Drawer (browser)", () => {
       // Nothing to wait for: closed in the release's task.
       expect(popup().open).toBe(false);
       await settle(() => expect(onOpenChange).toHaveBeenCalledTimes(1));
+    });
+  });
+
+  /**
+   * Records each `dragstart` (whether something prevented it, read once every listener ran) and
+   * each `pointercancel` in the document, until the end of the row.
+   */
+  function recordNativeDrag(): { dragStarts: boolean[]; cancels: number } {
+    const record = { dragStarts: [] as boolean[], cancels: 0 };
+    const onDragStart = (event: Event) => {
+      setTimeout(() => record.dragStarts.push(event.defaultPrevented), 0);
+    };
+    const onCancel = () => {
+      record.cancels++;
+    };
+    document.addEventListener("dragstart", onDragStart);
+    document.addEventListener("pointercancel", onCancel);
+    onCleanup(() => {
+      document.removeEventListener("dragstart", onDragStart);
+      document.removeEventListener("pointercancel", onCancel);
+    });
+    return record;
+  }
+
+  // Chromium and Firefox start a link's drag-and-drop from a real mouse drag in this harness;
+  // WebKit's Playwright build was not observed (it does not launch on the development machine),
+  // so its rows assert what follows from whether it fired a `dragstart`.
+  const linkDragsNatively = browserName !== "webkit";
+
+  it("a mouse drag from a link or a child of one swipes, not a link drag; a click still follows it (#232)", async () => {
+    addStyle(CSS);
+    const followed = vi.fn();
+    const record = recordNativeDrag();
+    render(
+      <Sheet root={{ defaultOpen: false }}>
+        <NavLink onFollow={followed} />
+      </Sheet>,
+    );
+    await openSheet();
+    for (const testId of ["link", "badge"]) {
+      await press(screen.getByTestId(testId));
+      await moveBy(0, 40);
+      expect(popup()).toHaveAttribute("data-swiping");
+      await release();
+      await flushFor(200);
+      expect(followed).not.toHaveBeenCalled();
+      expect(popup().open).toBe(true);
+    }
+    // The link's drag-and-drop started and was prevented: no `pointercancel` ended the press.
+    if (linkDragsNatively) expect(record.dragStarts.length).toBeGreaterThan(0);
+    expect(record.dragStarts.every(Boolean)).toBe(true);
+    expect(record.cancels).toBe(0);
+    await user.click(screen.getByTestId("link"));
+    expect(followed).toHaveBeenCalledTimes(1);
+  });
+
+  it("a mouse drag across the axis on a link neither drags it nor follows it; a 5 px wobble clicks (#232)", async () => {
+    addStyle(CSS);
+    const followed = vi.fn();
+    const record = recordNativeDrag();
+    render(
+      <Sheet root={{ defaultOpen: false }}>
+        <NavLink onFollow={followed} />
+      </Sheet>,
+    );
+    await openSheet();
+    // Sideways 40 px on the full-width link, released on it: the press is dropped.
+    await press(screen.getByTestId("link"), { x: 40, y: 10 });
+    await moveBy(40, 0);
+    expect(popup()).not.toHaveAttribute("data-swiping");
+    await release();
+    await flushFor(200);
+    expect(record.cancels).toBe(0);
+    expect(record.dragStarts.every(Boolean)).toBe(true);
+    if (linkDragsNatively) expect(record.dragStarts.length).toBeGreaterThan(0);
+    // The prevented drag swallows its click, as the native drag would have; an engine that
+    // started no drag clicks, as for a button.
+    expect(followed).toHaveBeenCalledTimes(record.dragStarts.length > 0 ? 0 : 1);
+    expect(popup().open).toBe(true);
+    // Chromium selects the link's text once its drag is prevented; the drag selects nothing.
+    expect(document.getSelection()?.toString() ?? "").toBe("");
+    followed.mockClear();
+
+    // 5 px toward the edge, within the slop: a click, however the engine treated the drag.
+    await press(screen.getByTestId("link"), { x: 40, y: 10 });
+    await moveBy(0, 5, { count: 5 });
+    await release();
+    await flushFor(100);
+    expect(followed).toHaveBeenCalledTimes(1);
+    expect(record.cancels).toBe(0);
+    expect(popup().open).toBe(true);
+  });
+
+  // Real touch input exists only through Chromium's DevTools protocol (browser-commands.ts
+  // `touch`): Playwright has no touch drag in Firefox or WebKit, so these rows run in Chromium.
+  describe.runIf(browserName === "chromium")("touch (Chromium, CDP)", () => {
+    afterEach(() => touch.releaseHeld());
+
+    /** A one-finger drag from the centre of `element` by `dy`, one move per frame. */
+    async function touchDrag(element: Element, dy: number, steps = 6): Promise<void> {
+      const from = pointIn(element);
+      await act(async () => {
+        await touch.start(from.x, from.y);
+        for (let i = 1; i <= steps; i++) {
+          await touch.move(from.x, from.y + (dy * i) / steps);
+          await sleep(16);
+        }
+      });
+    }
+
+    async function lift(): Promise<void> {
+      await act(async () => {
+        await touch.end();
+      });
+    }
+
+    it("a touch drag from a link, a child of one or Drawer.Close swipes; neither clicks (#232)", async () => {
+      addStyle(CSS);
+      const followed = vi.fn();
+      const onOpenChange = vi.fn<(next: boolean, details: DrawerOpenChangeDetails) => void>();
+      render(
+        <Sheet root={{ defaultOpen: false, onOpenChange }}>
+          <NavLink onFollow={followed} />
+        </Sheet>,
+      );
+      await openSheet();
+      for (const testId of ["link", "badge", "close"]) {
+        await touchDrag(screen.getByTestId(testId), 40);
+        expect(popup()).toHaveAttribute("data-swiping");
+        expect(swipeY()).toBe("40px");
+        await lift();
+        expect(popup()).not.toHaveAttribute("data-swiping");
+        await flushFor(200);
+        // A short drag returns; the press's element got no click (Close would have closed).
+        expect(followed).not.toHaveBeenCalled();
+        expect(popup().open).toBe(true);
+        expect(onOpenChange).not.toHaveBeenCalled();
+      }
+      // Past the quarter from the link: a swipe dismissal.
+      await touchDrag(screen.getByTestId("link"), 120);
+      await lift();
+      await settle(() => expect(popup().open).toBe(false));
+      await settle(() => expect(onOpenChange).toHaveBeenCalledTimes(1));
+      expect(onOpenChange.mock.calls[0]![1].reason).toBe("dismiss");
+      expect(followed).not.toHaveBeenCalled();
+    });
+
+    it("a tap on a link follows it; a tap on Drawer.Close closes (#232)", async () => {
+      addStyle(CSS);
+      const followed = vi.fn();
+      render(
+        <Sheet root={{ defaultOpen: false }}>
+          <NavLink onFollow={followed} />
+        </Sheet>,
+      );
+      await openSheet();
+      for (const testId of ["link", "close"]) {
+        const at = pointIn(screen.getByTestId(testId));
+        await act(async () => {
+          await touch.start(at.x, at.y);
+        });
+        await sleep(30);
+        await lift();
+        await flushFor(100);
+        expect(popup()).not.toHaveAttribute("data-swiping");
+      }
+      await settle(() => expect(followed).toHaveBeenCalledTimes(1));
+      await settle(() => expect(popup().open).toBe(false));
     });
   });
 

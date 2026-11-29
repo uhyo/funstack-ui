@@ -175,13 +175,13 @@ is `true`. Pointer Events only.
 
 | Step | Rule |
 | --- | --- |
-| Press | `pointerdown`, `isPrimary`, the primary button. Recorded, nothing else: no capture, no `preventDefault()`, so a tap, a click and a text selection are untouched. |
+| Press | `pointerdown`, `isPrimary`, the primary button. Recorded, nothing else: no capture, no `preventDefault()` of the press, so a tap, a click and a text selection are untouched. Native drag: from a candidate press to its release (whether it swipes, waits or was dropped), the `dragstart` of an element draggable by default is prevented: an HTML element whose `draggable` is true without `draggable="true"` (a link with an `href`, an image), an SVG `<a>` with an `href`, an SVG `<image>`. A mouse press on one would otherwise become a drag-and-drop, which ends the pointer stream with a `pointercancel`, often before the press has moved 6 px (Firefox fires `dragstart` before any `pointermove`, so the direction is not known yet). A press whose drag was prevented, that moved 6 px or more and did not swipe, gets its `click` on that element swallowed, as after a native drag: a drag never follows a link; a shorter move clicks, as on a button. Only a pointer click (`detail` above 0) in the release's task is swallowed: a keyboard activation goes through. A text selection it makes is removed (Chromium selects the link's text once its drag is prevented). `draggable="true"` keeps the author's drag-and-drop, and that press then never drags. |
 | Not a candidate | The press is on the `::backdrop`; inside a nested `<dialog>` or an open popover; on a text-entry or range control (`input`, `textarea`, `select`, `[contenteditable]`); inside a scroll container along the drawer's axis (section 5); or the drawer is closing. |
 | Start | The pointer has moved 6 px, more along the drawer's axis than across it, and toward the edge. The library then takes pointer capture on the dialog (`internal/pointer-capture.ts`) and sets `data-swiping`. A first move in another direction drops the press for good. |
-| Not a start | At that moment the press's `pointerdown` was `defaultPrevented` (a consumer's opt-out, read late so a React handler has run); another element holds the pointer's capture (a Slider thumb, a map); or a mouse press has produced a text selection by then. With real input this rarely applies: a mouse drag along the drawer's axis moves the drawer (pointer capture, and the Move row below, keep it from selecting), a drag across the axis drops the press and selects text as usual. |
+| Not a start | At that moment the press's `pointerdown` was `defaultPrevented` (a consumer's opt-out, read late so a React handler has run); another element holds the pointer's capture (a Slider thumb, a map; not the implicit capture a touch or pen press sets on the pressed element); or a mouse press has produced a text selection by then. With real input this rarely applies: a mouse drag along the drawer's axis moves the drawer (pointer capture, and the Move row below, keep it from selecting), a drag across the axis drops the press and selects text as usual. |
 | Move | offset = the distance moved toward the edge, never below 0 (no overdrag in v1). Written to the custom properties (4.3) on every `pointermove`. No React render. A text selection a mouse press has made since it went down is removed on each move: Firefox keeps extending it under pointer capture, and a drag moves, it does not select. |
 | Release | `pointerup`. **Dismiss** when the offset is at least 25% of the extent, or the velocity toward the edge over the last 100 ms is at least 0.5 px/ms; **but return** when the pointer was moving back (more than 0.1 px/ms away from the edge). Otherwise return. The press is the gesture's first sample (offset 0 at its time): an engine may coalesce a flick's moves into the one `pointermove` that starts the drag. |
-| Abort | `pointercancel`, a lost capture, a second primary press, the dialog closing for any other reason, the Popup unmounting: return (or just clean up when the dialog is gone). |
+| Abort | `pointercancel`, a lost capture (the dialog's own `lostpointercapture`: the event bubbles, and a touch or pen press's implicit capture on the pressed element is lost when the drag takes the pointer), a second primary press, the dialog closing for any other reason, the Popup unmounting: return (or just clean up when the dialog is gone). |
 
 The extent is the distance that takes the drawer fully off its edge, measured once at the
 start: for `bottom`, the viewport's height minus the dialog's top.
@@ -192,8 +192,10 @@ velocity over the last 80 ms and cancels on a reversal.
 
 Mouse and pen are included, not only touch. One code path serves all three, a desktop user can
 try the drawer, and the browser tests can drive the gesture with a real mouse in the three
-engines (Playwright has no touch drag outside Chromium). With capture taken, the `click` that
-follows a mouse drag lands on the dialog, so the button the drag started on is not activated.
+engines (Playwright has no touch drag outside Chromium; the Chromium rows drive real touch
+input through CDP's `Input.dispatchTouchEvent`). With capture taken, the `click` that follows a
+mouse drag lands on the dialog, so the button the drag started on is not activated; a touch
+drag gets no `click` on the element it started on either.
 
 ### 4.2 The release: the library finishes the motion, the browser closes
 
