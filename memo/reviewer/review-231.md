@@ -169,3 +169,99 @@ after the value. Recording it is enough.
 - **Developer deviations** (memo): all reasonable. `styleRecipe` as constants avoids a lookup
   table across layers. Avatar's `useWithheld` before the early return is the same decision. The
   `Dialog.Trigger` `ownerDocument` fix is correct.
+
+## Round 2
+
+Reviewed `git diff 6c8ee758 origin/dev/231` (head cd4cc61d) and the design amendments on
+`origin/design/231b` (dafccd2e).
+
+**Verdict: acceptable.** B1, S1, S2 and N1–N4 are fixed. There is nothing blocking. One should-fix
+is in the design text, where the code and the amended merge order disagree. Two nits remain.
+
+### What I ran
+
+- `csp-strict.browser.test.tsx` on Chromium and Firefox: 6/6 pass. WebKit is not installed here;
+  CI 46273648314 covers it.
+- **Identity rows against the old shape.** I restored `internal/use-render.tsx` and
+  `internal/inline-styled.tsx` from 6c8ee758 and ran the progress, meter, slider, tabs, tooltip
+  and hover-card files. 14 rows fail, every one of them "hydration (nonce abc) ... keeps the
+  server's node": Meter.Root, Progress.Root, HoverCard.Trigger, Tooltip.Trigger, Tabs.Tab,
+  Tabs.Indicator, and Slider Root, Track, Thumb and range input in both orientations. The
+  nonce-undefined rows pass, as they should. So the rows detect B1.
+- **Snapshot provenance.** I made a worktree at 330c299b and copied in the head's
+  `strict-style-sweep.tsx` (unchanged since 6c8ee758), `default-mode-html.test.tsx` and both
+  `__snapshots__/*.txt`. With `CI=1`, so a mismatch fails instead of writing, both rows pass at
+  the base and both pass at the head. The snapshots therefore are the base's output. They are not
+  trivial: 38 `style="` attributes, and the provider snapshot keeps `_R_1_` and equals the bare
+  one.
+
+### Question 1: is B1's condition stable?
+
+`mayRenderValueRule` checks three things: the mode is `"after-hydration"`, a nonce is set and
+`styleId` is set.
+
+- **Between the hydration render and the render after it:** stable. All three come from the
+  client's context and props; `useId` is stable and the `styleId` sources are props-derived.
+- **When a prop changes later** (Tooltip `disabled`, `experimental_interestFor` toggled): the
+  condition flips, but this does not remount. Probed with client mounts under strict mode with a
+  nonce. While no rule is rendered, `[null, element]` produces one fiber at index 1 with key
+  `null`, and a bare `element` reconciles onto it. Only a *present* rule makes the two shapes
+  differ, and a rule exists only while withheld, which is never after hydration.
+- **Server has a nonce, the client does not** (a misconfiguration): no remount, the node is the
+  same. But React logs "A tree hydrated but some attributes ... didn't match", because the
+  client's tokens lack the value rule's id. See N6.
+
+### Question 4: can the WebKit excusal hide a real violation?
+
+No. Both rows compare exact counts:
+
+- Default row: non-SELECT violations must equal `serverStyled - styledSelects`, and SELECT
+  violations must equal `styledSelects + perSelect * selects`.
+- Switched row: no non-SELECT violation (checked again at the end of the row), exactly
+  `perSelect * selects` on SELECT targets, and separately `querySelector("[style]") === null`.
+
+A library `style` on a `<select>` adds one violation and fails the count. The style check fails
+it independently in the switched mode. WebKit's reports also do not coalesce: the default sweep
+has a styled validity `<select>`, and the default row is green on WebKit in CI.
+
+### Should-fix
+
+- **S3. The amended merge order disagrees with the code.**
+  - placement 12.1 "Implementers" (design/231b) says "recipe entries, then `libraryStyle`, then
+    the consumer's `style`". The CHANGELOG "implemented" note item 1 says the same.
+  - The code, after S2, does `{ ...libraryStyle, ...recipeStyle(styleRecipe), ...consumerStyle }`
+    (`internal/render-element.ts`, the comment "Values first").
+  - Behaviour is the same, because the two never share a property. But the design states the
+    current rule.
+  - Fix: the architect amends 12.1 to "values, then recipes (disjoint; this order keeps the
+    default mode's HTML)" and adds a changelog entry. An existing entry is never edited.
+
+### Nits
+
+- **N5. The intermittent `style-src-elem` is unexplained.** `memo/developer/cross-engine.md`
+  records one `style-src-elem` on `#document` (line 5, column 30) in an early WebKit diagnostic
+  run, which did not recur. The switched row now fails on any non-SELECT violation and prints its
+  source, which is the right guard. If it recurs, a nonce-less library `<style>` is the first
+  suspect.
+- **N6. The docs do not say the client needs the same nonce.** Under `"after-hydration"`, the
+  client's `<CSPProvider>` must receive the server's nonce: the same value, not `undefined`.
+  Otherwise every value part logs a hydration attribute mismatch in development. The CSP page says
+  the nonce "must stay the document's for its whole life", but not that the hydrating render
+  needs it. In an SSR app without RSC that is easy to miss. One sentence in the props table or the
+  switch section would cover it.
+- **WebKit `<select>` violation.** Worth a GitHub issue in this repo, so a human can decide
+  whether to report it upstream (WebKit bugzilla). The memo and the docs paragraph record it, but
+  no issue exists.
+
+### Design amendments checked (design/231b)
+
+Everything except S3's merge order matches the code:
+
+- OTPField's owned style is unchanged.
+- The stylesheet is 3.4 kB.
+- Avatar calls the decision hook before its early return.
+- The guard refuses `/*` and `*/`.
+- The return shape is stable under the three conditions; the code's `mayRenderValueRule` is
+  exactly that rule.
+- Testing 10.1 asks for the identity clause for a value part under a nonce, and the `/*` and `*/`
+  rows. Both are there.
