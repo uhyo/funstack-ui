@@ -183,7 +183,7 @@ part withholds its `style` it names its recipes instead:
   entry of `STYLE_SHA256` and a hash-based policy needs no nonce (a provider with
   `inlineStyles` alone). Its own precedence bucket keeps Fizz from merging it with the tooltip
   rule (the constraint above). The provider renders it whether or not the page uses a part with
-  a recipe: 3.4 kB of text in `<head>` (30 rules, every declaration with `!important`), the
+  a recipe: 3.4 kB of text in `<head>` (one rule per recipe, every declaration with `!important`), the
   price of a hash that does not depend on the page.
 - **Every declaration is `!important`.** The stand-in takes the place of an inline style, which
   beats the consumer's stylesheet; so does the stand-in. A consumer's `style` override of the
