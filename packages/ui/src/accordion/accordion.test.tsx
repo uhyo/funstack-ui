@@ -38,6 +38,7 @@ import type { ControlMode } from "../__tests__/helpers.js";
 import { accordionDriver, accordionExclusiveDriver } from "../__tests__/drivers/accordion.js";
 import { describeValueAction } from "../__tests__/value-action-suite.js";
 import { Accordion } from "./index.js";
+import { describeStrictStyle } from "../__tests__/strict-style-suite.js";
 import type {
   AccordionItemState,
   AccordionPanelState,
@@ -1845,3 +1846,19 @@ describe("Accordion", () => {
     });
   });
 });
+
+describeStrictStyle([
+  {
+    name: "Accordion.Root with experimental_interpolateSize",
+    ui: (
+      <Accordion.Root data-testid="root" experimental_interpolateSize>
+        <Accordion.Item value="a">
+          <Accordion.Trigger>A</Accordion.Trigger>
+          <Accordion.Panel>Panel</Accordion.Panel>
+        </Accordion.Item>
+      </Accordion.Root>
+    ),
+    select: (r) => r.querySelector("[data-testid=root]"),
+    tokens: "interpolate-size",
+  },
+]);

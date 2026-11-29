@@ -51,6 +51,7 @@ import { Form } from "../form/index.js";
 import { isEscapeRequest } from "../internal/escape-key.js";
 import type { Rejectable } from "../internal/types.js";
 import { NumberField } from "./index.js";
+import { describeStrictStyle } from "../__tests__/strict-style-suite.js";
 import type {
   NumberFieldButtonState,
   NumberFieldRootProps,
@@ -2462,3 +2463,17 @@ describe("NumberField.Label data-invalid", () => {
     expect(screen.getByTestId("nf-label")).not.toHaveAttribute("data-invalid");
   });
 });
+
+describeStrictStyle([
+  {
+    name: "NumberField's hidden <input type=number>",
+    ui: (
+      <NumberField.Root defaultValue={3} name="count">
+        <NumberField.Label>Count</NumberField.Label>
+        <NumberField.Input />
+      </NumberField.Root>
+    ),
+    select: (r) => r.querySelector("input[type=number]"),
+    tokens: "visually-hidden",
+  },
+]);

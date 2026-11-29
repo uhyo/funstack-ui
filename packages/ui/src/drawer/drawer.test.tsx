@@ -37,6 +37,7 @@ import { describeOverlayClosePart } from "../__tests__/overlay-close-part-suite.
 import { describeOverlayOpenState } from "../__tests__/overlay-open-state-suite.js";
 import { Dialog } from "../dialog/index.js";
 import { Drawer } from "./index.js";
+import { describeStrictStyle } from "../__tests__/strict-style-suite.js";
 import type {
   DrawerOpenChangeDetails,
   DrawerPopupProps,
@@ -898,3 +899,19 @@ describe("Drawer", () => {
     });
   });
 });
+
+describeStrictStyle(
+  (["bottom", "inline-start"] as const).map((side) => ({
+    name: `Drawer.Popup swipeDismiss (side ${side})`,
+    ui: (
+      <Drawer.Root>
+        <Drawer.Trigger>Open</Drawer.Trigger>
+        <Drawer.Popup data-testid="popup" side={side} swipeDismiss keepMounted>
+          <Drawer.Title>Drawer</Drawer.Title>
+        </Drawer.Popup>
+      </Drawer.Root>
+    ),
+    select: (r: ParentNode) => r.querySelector("[data-testid=popup]"),
+    tokens: side === "bottom" ? "pan-x-zoom" : "pan-y-zoom",
+  })),
+);

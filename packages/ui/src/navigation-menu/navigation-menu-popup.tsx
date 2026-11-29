@@ -204,7 +204,8 @@ export function NavigationMenuPopup({
     state,
     className,
     // The consumer's style wins over the inline placement.
-    style: placement.style(style),
+    style,
+    styleRecipe: placement.styleRecipe,
     children: content,
     props: rest,
     libraryProps,

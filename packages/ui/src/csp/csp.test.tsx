@@ -3,7 +3,7 @@
 // nonce reaches a hoisted `<style>` on the server. The client-side nonce rows live with the parts
 // (menu-context-trigger.test.tsx, tooltip.test.tsx).
 import { createHash } from "node:crypto";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { renderToReadableStream } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { TOOLTIP_WARM_HREF, TOOLTIP_WARM_RULES } from "../tooltip/tooltip-warm.js";
@@ -12,7 +12,19 @@ import { MENU_POINT_HREF, MENU_POINT_RULES } from "../menu/menu-point.js";
 import { Tooltip } from "../tooltip/index.js";
 import * as root from "../index.js";
 import { CSPProvider, STYLE_SHA256 } from "./index.js";
+import { INLINE_STYLES_HREF, INLINE_STYLES_RULES } from "./inline-styles.js";
 import { silenceErrors } from "../__tests__/helpers.js";
+import { CONSTANT_RECIPES, valueRule } from "../internal/inline-style-recipes.js";
+import { placementRecipes } from "../internal/overlay/anchor-position.js";
+import { resetWarnOnce } from "../internal/dev-warn.js";
+import { Progress } from "../progress/index.js";
+import { SWEEP_NAMES, StrictStyleSweep } from "../__tests__/strict-style-sweep.js";
+import {
+  declarations,
+  STAND_IN_RULES,
+  tokenRules,
+  valueRulesText,
+} from "../__tests__/strict-style-suite.js";
 
 const sha256 = (text: string) => createHash("sha256").update(text, "utf8").digest("base64");
 
@@ -21,6 +33,7 @@ describe("STYLE_SHA256", () => {
     expect(STYLE_SHA256).toEqual({
       [MENU_POINT_HREF]: sha256(MENU_POINT_RULES),
       [TOOLTIP_WARM_HREF]: sha256(TOOLTIP_WARM_RULES),
+      [INLINE_STYLES_HREF]: sha256(INLINE_STYLES_RULES),
     });
   });
 
@@ -31,7 +44,7 @@ describe("STYLE_SHA256", () => {
 
   it("the shipped CSS contains nothing React escapes when it server-renders a <style>", () => {
     // Fizz rewrites `<style` / `</style` inside style text, which would change the hash.
-    for (const rules of [MENU_POINT_RULES, TOOLTIP_WARM_RULES]) {
+    for (const rules of [MENU_POINT_RULES, TOOLTIP_WARM_RULES, INLINE_STYLES_RULES]) {
       expect(rules).not.toMatch(/<\/?style/i);
     }
   });
@@ -130,5 +143,189 @@ describe("CSPProvider on the server", () => {
     expect(styles).toHaveLength(1);
     expect(styles[0]).toContain(`data-href="${TOOLTIP_WARM_HREF}"`);
     expect(sha256(warmText(head)!)).toBe(STYLE_SHA256[TOOLTIP_WARM_HREF]);
+  });
+});
+
+// design/placement.md 12.1, testing.md 10.1 "Strict style attributes": the library-wide rows.
+describe('inlineStyles="after-hydration" on the server', () => {
+  async function documentOf(ui: ReactNode, nonce: string | undefined) {
+    const stream = await renderToReadableStream(
+      <html>
+        <head />
+        <body>{ui}</body>
+      </html>,
+      nonce === undefined ? {} : { nonce: { script: nonce, style: nonce } },
+    );
+    return new Response(stream).text();
+  }
+  const parse = (html: string) => new DOMParser().parseFromString(html, "text/html");
+  const strict = (ui: ReactNode, nonce?: string) => (
+    <CSPProvider nonce={nonce} inlineStyles="after-hydration">
+      {ui}
+    </CSPProvider>
+  );
+  const bodyOf = (html: string) => html.slice(html.indexOf("<body"));
+  const warmText = (head: string) =>
+    /data-href="@funstack\/ui\/tooltip-warm"[^>]*>([\s\S]*?)<\/style>/.exec(head)?.[1];
+
+  it("sweep: no part renders a style attribute, with every prop that adds one", async () => {
+    const error = silenceErrors();
+    // The default mode renders one on every swept part (the sweep covers what it claims).
+    const loose = parse(await documentOf(<StrictStyleSweep />, undefined));
+    for (const name of SWEEP_NAMES) {
+      const marked = loose.querySelector(`[data-sweep="${name}"]`);
+      expect(marked, name).not.toBeNull();
+      const styled = marked!.hasAttribute("style") || marked!.querySelector("[style]") !== null;
+      expect(styled, `${name} has a style in the default mode`).toBe(true);
+    }
+    for (const nonce of [undefined, "abc"]) {
+      const html = await documentOf(strict(<StrictStyleSweep />, nonce), nonce);
+      expect(bodyOf(html)).not.toMatch(/\sstyle=/);
+      const doc = parse(html);
+      // With a nonce every swept part names a recipe or its value rule (without one, a part with
+      // only values has nothing to name).
+      for (const name of nonce === undefined ? [] : SWEEP_NAMES) {
+        const marked = doc.querySelector(`[data-sweep="${name}"]`)!;
+        const tokened =
+          marked.hasAttribute("data-fsui-style") ||
+          marked.querySelector("[data-fsui-style]") !== null;
+        expect(tokened, `${name} names its recipes`).toBe(true);
+      }
+    }
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it("each part's tokens and value rule declare exactly what it renders inline in the default mode", async () => {
+    // The same tree shape under both providers, so the `useId` values are the same.
+    const loose = parse(
+      await documentOf(
+        <CSPProvider nonce="abc">
+          <StrictStyleSweep />
+        </CSPProvider>,
+        "abc",
+      ),
+    );
+    const html = await documentOf(strict(<StrictStyleSweep />, "abc"), "abc");
+    const doc = parse(html);
+    const values = tokenRules(valueRulesText(html));
+    const looseStyled = [...loose.body.querySelectorAll("[style]")];
+    const strictTokened = [...doc.body.querySelectorAll("[data-fsui-style]")];
+    // The same elements, in document order.
+    expect(strictTokened).toHaveLength(looseStyled.length);
+    looseStyled.forEach((element, i) => {
+      const declared: Record<string, string> = {};
+      for (const token of strictTokened[i]!.getAttribute("data-fsui-style")!.split(" ")) {
+        const rule = STAND_IN_RULES.get(token) ?? values.get(token);
+        expect(rule, `token ${token}`).toBeDefined();
+        Object.assign(declared, rule);
+      }
+      expect(declared).toEqual(declarations(element.getAttribute("style")));
+    });
+  });
+
+  it("every recipe has one rule in the stand-in stylesheet, with exactly its declarations", () => {
+    const recipes = [...CONSTANT_RECIPES, ...placementRecipes()];
+    expect([...STAND_IN_RULES.keys()]).toEqual(recipes.map((recipe) => recipe.token));
+    for (const recipe of recipes) {
+      expect(Object.keys(STAND_IN_RULES.get(recipe.token)!)).toHaveLength(
+        Object.keys(recipe.style).length,
+      );
+    }
+    // Every declaration of the stand-in is `!important` (it takes the place of an inline style).
+    for (const match of INLINE_STYLES_RULES.matchAll(/\{([^}]*)\}/g)) {
+      for (const declaration of match[1]!.split(";")) {
+        expect(declaration).toMatch(/!important$/);
+      }
+    }
+  });
+
+  it("the stand-in is one <style> in its own bucket, hashing to its entry, next to the tooltip rule", async () => {
+    const html = await documentOf(strict(<StrictStyleSweep />, "abc"), "abc");
+    const head = html.slice(0, html.indexOf("</head>"));
+    const doc = parse(html);
+    const inline = doc.head.querySelectorAll('style[data-precedence="fsui-inline"]');
+    expect(inline).toHaveLength(1);
+    expect(inline[0]!.getAttribute("data-href")).toBe(INLINE_STYLES_HREF);
+    expect(inline[0]!.getAttribute("nonce")).toBe("abc");
+    expect(sha256(inline[0]!.textContent!)).toBe(STYLE_SHA256[INLINE_STYLES_HREF]);
+    const fsui = doc.head.querySelectorAll('style[data-precedence="fsui"]');
+    expect(fsui).toHaveLength(1);
+    expect(sha256(warmText(head)!)).toBe(STYLE_SHA256[TOOLTIP_WARM_HREF]);
+    // The value rules share one element of their own bucket, with the nonce.
+    const valueStyles = doc.head.querySelectorAll('style[data-precedence="fsui-values"]');
+    expect(valueStyles).toHaveLength(1);
+    expect(valueStyles[0]!.getAttribute("nonce")).toBe("abc");
+  });
+
+  it("no nonce: the stand-in still renders (a hash allows it), no value rule and no id token", async () => {
+    const html = await documentOf(strict(<StrictStyleSweep />), undefined);
+    const doc = parse(html);
+    expect(doc.head.querySelectorAll('style[data-precedence="fsui-inline"]')).toHaveLength(1);
+    expect(doc.querySelector('style[data-precedence="fsui-values"]')).toBeNull();
+    for (const element of doc.body.querySelectorAll("[data-fsui-style]")) {
+      for (const token of element.getAttribute("data-fsui-style")!.split(" ")) {
+        expect(STAND_IN_RULES.has(token), token).toBe(true);
+      }
+    }
+  });
+
+  it("the default mode renders neither the stand-in nor a token", async () => {
+    const html = await documentOf(
+      <CSPProvider nonce="abc">
+        <StrictStyleSweep />
+      </CSPProvider>,
+      "abc",
+    );
+    expect(html).not.toContain("fsui-inline");
+    expect(html).not.toContain("fsui-values");
+    expect(html).not.toContain("data-fsui-style");
+  });
+
+  it("the consumer's style is never serialised into a value rule", async () => {
+    const html = await documentOf(
+      strict(
+        <Progress.Root
+          value={60}
+          aria-label="Upload"
+          style={{ color: "red", "--progress-value": "1%" } as CSSProperties}
+        />,
+        "abc",
+      ),
+      "abc",
+    );
+    const text = valueRulesText(html);
+    expect(text).toContain("--progress-value:60%!important");
+    expect(text).not.toContain("red");
+    expect(text).not.toContain("1%");
+  });
+});
+
+describe("the value serialiser (placement.md 12.1)", () => {
+  it("hyphenates names, keeps custom properties, marks every entry !important", () => {
+    expect(valueRule("_R_1_", { interestDelayEnd: "300ms", "--x": "30%" } as CSSProperties)).toBe(
+      '[data-fsui-style~="_R_1_"]{interest-delay-end:300ms!important;--x:30%!important}',
+    );
+  });
+
+  it.each(["}", ";", "<", '"', "\\"])(
+    "refuses a value containing %s: no rule, a development warning",
+    (char) => {
+      resetWarnOnce();
+      const error = silenceErrors();
+      expect(valueRule("_R_1_", { "--x": `1${char}2` } as CSSProperties)).toBeNull();
+      expect(error).toHaveBeenCalledTimes(1);
+      expect(String(error.mock.calls[0]![0])).toContain("--x");
+    },
+  );
+
+  it("refuses an id that could leave the attribute selector", () => {
+    silenceErrors();
+    expect(valueRule('a"]{}', { "--x": "1" } as CSSProperties)).toBeNull();
+    expect(valueRule("a b", { "--x": "1" } as CSSProperties)).toBeNull();
+  });
+
+  it("writes nothing for no entries", () => {
+    expect(valueRule("_R_1_", {})).toBeNull();
+    expect(valueRule("_R_1_", { "--x": undefined } as CSSProperties)).toBeNull();
   });
 });

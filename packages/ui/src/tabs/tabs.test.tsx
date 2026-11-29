@@ -29,6 +29,7 @@ import type { ControlMode } from "../__tests__/helpers.js";
 import { tabsDriver } from "../__tests__/drivers/tabs.js";
 import { describeValueAction } from "../__tests__/value-action-suite.js";
 import { Tabs } from "./index.js";
+import { describeStrictStyle } from "../__tests__/strict-style-suite.js";
 import type {
   TabsIndicatorState,
   TabsListProps,
@@ -1532,3 +1533,35 @@ describe("Tabs", () => {
     });
   });
 });
+
+describeStrictStyle(
+  (() => {
+    const ui = (
+      <Tabs.Root defaultValue="one">
+        <Tabs.List aria-label="Sections">
+          <Tabs.Tab value="one">One</Tabs.Tab>
+          <Tabs.Tab value="two">Two</Tabs.Tab>
+          <Tabs.Indicator data-testid="indicator" />
+        </Tabs.List>
+        <Tabs.Panel value="one">One panel</Tabs.Panel>
+        <Tabs.Panel value="two">Two panel</Tabs.Panel>
+      </Tabs.Root>
+    );
+    return [
+      {
+        name: "Tabs.Tab",
+        ui,
+        select: (r: ParentNode) => r.querySelectorAll("[role=tab]")[1] ?? null,
+        tokens: "",
+        values: true,
+      },
+      {
+        name: "Tabs.Indicator",
+        ui,
+        select: (r: ParentNode) => r.querySelector("[data-testid=indicator]"),
+        tokens: "",
+        values: true,
+      },
+    ];
+  })(),
+);

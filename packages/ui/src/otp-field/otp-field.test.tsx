@@ -26,6 +26,7 @@ import type { ControlMode } from "../__tests__/helpers.js";
 import { Field } from "../field/index.js";
 import { Form } from "../form/index.js";
 import { OTPField } from "./index.js";
+import { describeStrictStyle } from "../__tests__/strict-style-suite.js";
 import type {
   OTPFieldCompleteDetails,
   OTPFieldInputProps,
@@ -1463,3 +1464,37 @@ describe("alignment rows", () => {
     },
   );
 });
+
+describeStrictStyle(
+  (() => {
+    const ui = (
+      <OTPField.Root data-testid="root" length={4}>
+        <OTPField.Input aria-label="Code" />
+        <OTPField.Slot data-testid="slot" index={0} />
+        <OTPField.Slot index={1} />
+        <OTPField.Slot index={2} />
+        <OTPField.Slot index={3} />
+      </OTPField.Root>
+    );
+    return [
+      {
+        name: "OTPField.Root",
+        ui,
+        select: (r: ParentNode) => r.querySelector("[data-testid=root]"),
+        tokens: "otp-root",
+      },
+      {
+        name: "OTPField.Input",
+        ui,
+        select: (r: ParentNode) => r.querySelector("input"),
+        tokens: "otp-input",
+      },
+      {
+        name: "OTPField.Slot",
+        ui,
+        select: (r: ParentNode) => r.querySelector("[data-testid=slot]"),
+        tokens: "otp-slot",
+      },
+    ];
+  })(),
+);

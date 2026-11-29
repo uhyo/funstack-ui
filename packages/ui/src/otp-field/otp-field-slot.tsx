@@ -3,6 +3,8 @@ import { useCallback, useMemo } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
+import { OTP_SLOT } from "../internal/inline-style-recipes.js";
+import type { StyleRecipe } from "../internal/inline-style-recipes.js";
 import { useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import { useOTPFieldContext } from "./otp-field-context.js";
@@ -49,7 +51,7 @@ export interface OTPFieldSlotProps extends Omit<
  * `position`, `transform`, an animation of those) would otherwise paint over the Input and take
  * the click. Owned; creates no stacking context of its own.
  */
-const SLOT_STYLE: CSSProperties = { pointerEvents: "none" };
+const SLOT_RECIPE: readonly StyleRecipe[] = [OTP_SLOT];
 
 function defaultChildren(state: OTPFieldSlotState): ReactNode {
   return state.char;
@@ -94,13 +96,14 @@ export function OTPFieldSlot({
     "data-index": String(index),
     "data-filled": dataAttr(char !== null),
     "data-active": dataAttr(isActive),
-    style: SLOT_STYLE,
+    style: OTP_SLOT.style,
   };
 
   return useRender<ComponentPropsWithRef<"span">, OTPFieldSlotState>({
     defaultElement: "span",
     render,
     state: slotState,
+    styleRecipe: SLOT_RECIPE,
     className,
     style,
     children: children ?? defaultChildren,

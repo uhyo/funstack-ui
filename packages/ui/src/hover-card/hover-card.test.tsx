@@ -31,6 +31,7 @@ import { gainInterest, dispatchLoseInterest } from "../__tests__/interest-shim.j
 import { isPopoverOpen, popoverSource } from "../__tests__/popover-shim.js";
 import { Tooltip } from "../tooltip/index.js";
 import { HoverCard } from "./index.js";
+import { describeStrictStyle } from "../__tests__/strict-style-suite.js";
 import type {
   HoverCardOpenChangeDetails,
   HoverCardPopupProps,
@@ -1440,3 +1441,33 @@ describe("keepMounted and server rendering", () => {
     expect(html).not.toContain("aria-");
   });
 });
+
+describeStrictStyle(
+  (() => {
+    const ui = (
+      <HoverCard.Root>
+        <HoverCard.Trigger data-testid="trigger" href="#profile" experimental_interestFor>
+          Profile
+        </HoverCard.Trigger>
+        <HoverCard.Popup data-testid="popup" side="left" align="start">
+          Card
+        </HoverCard.Popup>
+      </HoverCard.Root>
+    );
+    return [
+      {
+        name: "HoverCard.Popup",
+        ui,
+        select: (r: ParentNode) => r.querySelector("[data-testid=popup]"),
+        tokens: "area-left-start flip",
+      },
+      {
+        name: "HoverCard.Trigger with experimental_interestFor",
+        ui,
+        select: (r: ParentNode) => r.querySelector("[data-testid=trigger]"),
+        tokens: "",
+        values: true,
+      },
+    ];
+  })(),
+);

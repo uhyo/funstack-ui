@@ -34,6 +34,7 @@ import { Field } from "../field/index.js";
 import { Form } from "../form/index.js";
 import type { FormErrors } from "../form/index.js";
 import { Combobox } from "./index.js";
+import { describeStrictStyle } from "../__tests__/strict-style-suite.js";
 import type {
   ComboboxClearState,
   ComboboxInputProps,
@@ -3943,3 +3944,22 @@ describe("Combobox: Escape while an open is on its way", () => {
     expect(onText.mock.lastCall?.[1].reason).toBe("dismiss");
   });
 });
+
+describeStrictStyle([
+  {
+    name: "Combobox.Popup",
+    ui: (
+      <Combobox.Root>
+        <Combobox.Label>Country</Combobox.Label>
+        <Combobox.Input />
+        <Combobox.Popup data-testid="popup">
+          <Combobox.List>
+            <Combobox.Option value="jp">Japan</Combobox.Option>
+          </Combobox.List>
+        </Combobox.Popup>
+      </Combobox.Root>
+    ),
+    select: (r) => r.querySelector("[data-testid=popup]"),
+    tokens: "listbox",
+  },
+]);

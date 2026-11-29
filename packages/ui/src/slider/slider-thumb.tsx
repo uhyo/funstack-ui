@@ -1,5 +1,5 @@
 "use client";
-import { useEffectEvent, useLayoutEffect, useRef } from "react";
+import { useEffectEvent, useId, useLayoutEffect, useRef } from "react";
 import type {
   ChangeEvent,
   ComponentPropsWithRef,
@@ -15,6 +15,9 @@ import { useDevWarning } from "../internal/use-dev-warning.js";
 import type { ElementCheck } from "../internal/use-element-check.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
 import { CONTROL_NAME, useNameWarning } from "../internal/use-name-warning.js";
+import { COVER, COVER_VERTICAL, PAN_X, PAN_Y } from "../internal/inline-style-recipes.js";
+import type { StyleRecipe } from "../internal/inline-style-recipes.js";
+import { useInlineStyle } from "../internal/use-inline-style.js";
 import { resolveStateValue, useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import { percent, thumbBounds } from "./slider-arithmetic.js";
@@ -109,23 +112,16 @@ export interface SliderThumbProps extends Omit<
   render?: RenderProp<ComponentPropsWithRef<"span">, SliderThumbState>;
 }
 
-/** Visually hidden, sized to the thumb so an assistive-technology focus ring lands on it. */
-const HIDDEN_INPUT_STYLE: CSSProperties = {
-  position: "absolute",
-  inset: 0,
-  width: "100%",
-  height: "100%",
-  margin: 0,
-  opacity: 0,
-  pointerEvents: "none",
-};
-
-/** Chromium derives the accessibility orientation from `writing-mode`; `rtl` puts `min` at the bottom. */
-const VERTICAL_INPUT_STYLE: CSSProperties = {
-  ...HIDDEN_INPUT_STYLE,
-  writingMode: "vertical-lr",
-  direction: "rtl",
-};
+/**
+ * The input: visually hidden, sized to the thumb so an assistive-technology focus ring lands on
+ * it; vertical: `writing-mode` (Chromium derives the accessibility orientation from it) and
+ * `rtl`, which puts `min` at the bottom (placement.md 12.1 recipes `cover`, `cover-vertical`).
+ */
+const COVER_RECIPE: readonly StyleRecipe[] = [COVER];
+const COVER_VERTICAL_RECIPE: readonly StyleRecipe[] = [COVER_VERTICAL];
+/** The thumb's `touch-action` by orientation (recipes `pan-x`, `pan-y`). */
+const PAN_X_RECIPE: readonly StyleRecipe[] = [PAN_X];
+const PAN_Y_RECIPE: readonly StyleRecipe[] = [PAN_Y];
 
 /**
  * One value handle: a styled element (`span`) **containing** a visually hidden native
@@ -246,6 +242,11 @@ export function SliderThumb({
   };
 
   const { lower, upper } = thumbBounds(ctx.shown, index, ctx.min, ctx.max, ctx.gap);
+  // Constant, so no value rule (placement.md 12.1 recipes `cover`, `cover-vertical`).
+  const inputStyle = useInlineStyle(
+    ctx.orientation === "vertical" ? COVER_VERTICAL_RECIPE : COVER_RECIPE,
+  );
+  const styleId = useId();
   const input = inRange ? (
     <input
       ref={mergedInputRef}
@@ -269,7 +270,7 @@ export function SliderThumb({
       // The `slider` role has the read-only state (conventions 3.6.1 rule 9).
       aria-readonly={ctx.readOnly ? "true" : undefined}
       aria-valuetext={ctx.getAriaValueText?.(shownValue, index)}
-      style={ctx.orientation === "vertical" ? VERTICAL_INPUT_STYLE : HIDDEN_INPUT_STYLE}
+      {...inputStyle.props}
       onChange={(event: ChangeEvent<HTMLInputElement>) => {
         // Read-only (conventions 3.6.1 rule 6, the fallback): a native `input` that no cancelled
         // key preceded (an assistive technology's increment) steps nothing; react-dom writes the
@@ -280,18 +281,19 @@ export function SliderThumb({
     />
   ) : null;
 
-  const geometry = {
-    "--slider-value": `${percent(shownValue, ctx.min, ctx.max)}%`,
-    touchAction: ctx.orientation === "vertical" ? "pan-x" : "pan-y",
-  } as CSSProperties;
-
+  const vertical = ctx.orientation === "vertical";
   const element = useRender<ComponentPropsWithRef<"span">, SliderThumbState>({
     defaultElement: "span",
     render,
     state,
     className,
     // The library's entries lose to the consumer's own (design 3.2).
-    style: (s) => ({ ...geometry, ...resolveStateValue(style, s) }),
+    style,
+    styleRecipe: vertical ? PAN_X_RECIPE : PAN_Y_RECIPE,
+    libraryStyle: {
+      "--slider-value": `${percent(shownValue, ctx.min, ctx.max)}%`,
+    } as CSSProperties,
+    styleId,
     children: undefined,
     props: rest,
     libraryProps: {

@@ -27,7 +27,8 @@ import { useFormReset, useResetTarget } from "../internal/form/use-form-reset.js
 import { useNextValidity } from "../internal/form/use-next-validity.js";
 import { setEntries } from "../internal/form/validity.js";
 import type { FormAssociatedElement } from "../internal/form/use-form-owner-event.js";
-import { resolveStateValue } from "../internal/render-element.js";
+import { OTP_ROOT } from "../internal/inline-style-recipes.js";
+import type { StyleRecipe } from "../internal/inline-style-recipes.js";
 import { transitionTypes } from "../internal/transition-types.js";
 import type {
   Action,
@@ -48,6 +49,9 @@ import { activeRange, applyEdit, filterChars, normalizeCode } from "./otp-field-
 import type { EditBefore, OTPFieldCharset } from "./otp-field-filter.js";
 
 const isDev = process.env.NODE_ENV !== "production";
+
+/** The Input's containing block (placement.md 12.1 recipe `otp-root`). */
+const OTP_ROOT_RECIPE: readonly StyleRecipe[] = [OTP_ROOT];
 
 /** Details passed as the second argument of `onValueChange`. */
 export interface OTPFieldValueChangeDetails extends ActionDetails {
@@ -746,7 +750,8 @@ export function OTPFieldRoot(props: OTPFieldRootProps) {
     className,
     // `position: relative` is the Input's containing block (design 6), unless the consumer's
     // style places the Root itself.
-    style: (s) => ({ position: "relative", ...resolveStateValue(style, s) }),
+    style,
+    styleRecipe: OTP_ROOT_RECIPE,
     children,
     props: { ...rest, dir },
     libraryProps,

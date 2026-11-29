@@ -2,7 +2,7 @@
 import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
-import { resolveStateValue, useRender } from "../internal/use-render.js";
+import { useRender } from "../internal/use-render.js";
 import { useTabsContext } from "./tabs-context.js";
 import type { TabsOrientation } from "./tabs-context.js";
 import { anchorName } from "./tabs-ids.js";
@@ -71,7 +71,9 @@ export function TabsIndicator({ className, style, children, render, ...rest }: T
     state,
     className,
     // `position-anchor` sits under the consumer's style: the consumer wins.
-    style: (s) => ({ positionAnchor: anchor, ...resolveStateValue(style, s) }),
+    style,
+    libraryStyle: anchor === undefined ? undefined : ({ positionAnchor: anchor } as CSSProperties),
+    styleId: `${ctx.rootId}-indicator`,
     children,
     props: rest,
     libraryProps: {

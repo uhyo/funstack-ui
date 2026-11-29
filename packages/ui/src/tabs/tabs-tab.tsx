@@ -10,7 +10,7 @@ import type {
 } from "react";
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
-import { rendersButton, resolveStateValue, useRender } from "../internal/use-render.js";
+import { rendersButton, useRender } from "../internal/use-render.js";
 import { TabsListContext, useTabsContext } from "./tabs-context.js";
 import type { TabsOrientation } from "./tabs-context.js";
 import { anchorName, panelId, tabId } from "./tabs-ids.js";
@@ -131,7 +131,9 @@ export function TabsTab({
     state,
     className,
     // `anchor-name` sits under the consumer's style: the consumer wins (design 13.5).
-    style: (s) => ({ anchorName: anchor, ...resolveStateValue(style, s) }),
+    style,
+    libraryStyle: { anchorName: anchor } as CSSProperties,
+    styleId: tabId(ctx.rootId, value),
     children,
     // `type="button"` only on a real button (no form submission); an `<a>` must not get it.
     props: rendersButton(render) ? { ...rest, type: "button" } : rest,

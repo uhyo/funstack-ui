@@ -14,7 +14,9 @@ import type { ReactNode } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { deferred, silenceErrors } from "../__tests__/helpers.js";
+import { deferred, hydrateFromServer, silenceErrors } from "../__tests__/helpers.js";
+import { describeStrictStyle } from "../__tests__/strict-style-suite.js";
+import { CSPProvider } from "../csp/index.js";
 import type { Deferred } from "../__tests__/helpers.js";
 import { resetWarnOnce } from "../internal/dev-warn.js";
 import { Progress } from "./index.js";
@@ -562,5 +564,52 @@ describe("Progress", () => {
       expect(errorSpy).not.toHaveBeenCalled();
       host.remove();
     });
+  });
+});
+
+describeStrictStyle([
+  {
+    name: "Progress.Root",
+    ui: (
+      <Progress.Root value={60} aria-label="Upload">
+        <Progress.Track>
+          <Progress.Indicator />
+        </Progress.Track>
+      </Progress.Root>
+    ),
+    select: (r) => r.querySelector("[role=progressbar]"),
+    tokens: "",
+    values: true,
+  },
+]);
+
+describe("strict style attributes: a value that disappears after hydration (placement.md 12.1)", () => {
+  it("an indeterminate Progress unsets --progress-value although the value rule stays", async () => {
+    let setValue!: (value: number | null) => void;
+    function Upload() {
+      const [value, set] = useState<number | null>(60);
+      setValue = set;
+      return <Progress.Root value={value} aria-label="Upload" />;
+    }
+    const ui = (
+      <CSPProvider nonce="abc" inlineStyles="after-hydration">
+        <Upload />
+      </CSPProvider>
+    );
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const result = await hydrateFromServer(ui);
+    error.mockRestore();
+    const bar = result.getByRole("progressbar");
+    expect(bar.style.getPropertyValue("--progress-value")).toBe("60%");
+    const rule = () =>
+      [...document.querySelectorAll('style[data-precedence="fsui-values"]')]
+        .map((style) => style.textContent)
+        .join("");
+    expect(rule()).toContain("--progress-value:60%!important");
+    act(() => setValue(null));
+    expect(bar.style.getPropertyValue("--progress-value")).toBe("");
+    expect(bar.hasAttribute("data-fsui-style")).toBe(false);
+    // React never removes a hoisted style: the rule stays, and matches nothing.
+    expect(rule()).toContain("--progress-value:60%!important");
   });
 });

@@ -8,6 +8,8 @@ import type { RenderProp, StateValue } from "../internal/types.js";
 import { useElementCheck } from "../internal/use-element-check.js";
 import { useLatest } from "../internal/use-latest.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
+import { OTP_INPUT } from "../internal/inline-style-recipes.js";
+import type { StyleRecipe } from "../internal/inline-style-recipes.js";
 import { useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import { useOTPFieldContext } from "./otp-field-context.js";
@@ -51,22 +53,11 @@ export interface OTPFieldInputProps extends Omit<
 }
 
 /**
- * The Input covers the Root with transparent text and caret (design 6). Functional, owned; the
+ * The Input covers the Root with transparent text and caret (design 6; placement.md 12.1 recipe
+ * `otp-input`). Functional, owned (in `libraryProps`, so it wins over the consumer's style); the
  * outline is left to the consumer. Provisional until the device probes are done (changelog).
  */
-const INPUT_STYLE: CSSProperties = {
-  position: "absolute",
-  inset: 0,
-  inlineSize: "100%",
-  blockSize: "100%",
-  margin: 0,
-  padding: 0,
-  border: 0,
-  background: "transparent",
-  color: "transparent",
-  caretColor: "transparent",
-  forcedColorAdjust: "none",
-};
+const INPUT_RECIPE: readonly StyleRecipe[] = [OTP_INPUT];
 
 /** The WebOTP request (design 8); not in the DOM typings yet. */
 interface OTPCredentialRequest extends CredentialRequestOptions {
@@ -236,7 +227,7 @@ export function OTPFieldInput({ className, style, render, ...rest }: OTPFieldInp
     disabled: field.disabled,
     readOnly: state.readOnly,
     onChange: ctx.change,
-    style: INPUT_STYLE,
+    style: OTP_INPUT.style,
     "data-complete": dataAttr(state.complete),
     "data-pending": dataAttr(state.pending),
     "data-disabled": dataAttr(state.disabled),
@@ -250,6 +241,7 @@ export function OTPFieldInput({ className, style, render, ...rest }: OTPFieldInp
     state,
     className,
     style,
+    styleRecipe: INPUT_RECIPE,
     children: undefined,
     props: {
       autoComplete: "one-time-code",

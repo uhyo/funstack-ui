@@ -18,6 +18,7 @@ import { resetWarnOnce } from "../internal/dev-warn.js";
 import { Meter } from "./index.js";
 import type { MeterRootProps, MeterState } from "./index.js";
 import { silenceErrors } from "../__tests__/helpers.js";
+import { describeStrictStyle } from "../__tests__/strict-style-suite.js";
 
 function Storage(props: Partial<MeterRootProps>) {
   return (
@@ -276,3 +277,19 @@ describe("Meter", () => {
     });
   });
 });
+
+describeStrictStyle([
+  {
+    name: "Meter.Root",
+    ui: (
+      <Meter.Root value={40} low={30} high={80} optimum={90} aria-label="Battery">
+        <Meter.Track>
+          <Meter.Indicator />
+        </Meter.Track>
+      </Meter.Root>
+    ),
+    select: (r) => r.querySelector("[role=meter]"),
+    tokens: "",
+    values: true,
+  },
+]);

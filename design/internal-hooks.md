@@ -296,7 +296,10 @@ packages/ui/src/internal/
   details-summary.ts      # the <details> / <summary> pair of Accordion and Collapsible: interceptSummaryClick (the Trigger click rule, accordion.md 2.2), useDetailsCheck / useSummaryCheck (the element checks)
   use-native-focusgroup.ts  # useNativeFocusgroup(flag): the native `focusgroup` detection (section 8)
   announce.ts             # announce(target, message, priority?), canAnnounce(target) (section 8, number-field.md 8.3); directive-free
-  shipped-styles.ts       # FSUI_PRECEDENCE (section 12); directive-free
+  shipped-styles.ts       # FSUI_PRECEDENCE, FSUI_INLINE_PRECEDENCE, INLINE_STYLES_HREF, FSUI_VALUES_PRECEDENCE (section 12, placement.md 12.1); directive-free
+  inline-style-recipes.ts # StyleRecipe, the constant recipes, recipeStyle, the CSS serialiser and valueRule (the per-instance rule, its character guard) (placement.md 12.1); directive-free
+  use-inline-style.tsx    # useStyleWithheld (the after-hydration decision), withheldStyle (tokens and value rule), useInlineStyle (an element a part renders itself), useWithheld (placement.md 12.1)
+  inline-styled.tsx       # InlineStyled: the client component through which Progress.Root and Meter.Root apply or withhold their custom properties (placement.md 12.1, conventions 7.1)
   transition-boundary.tsx # the `<ViewTransition default={transition}>` wrapper, only when `transition` is given (5.1)
   pointer-capture.ts      # setPointerCapture that tolerates a pointer the engine no longer tracks; directive-free
   use-value-set.ts        # a set-valued `value` / `defaultValue` prop as a set
@@ -353,7 +356,7 @@ packages/ui/src/internal/
     open-layer.ts         # containsOpenLayer(container, event): a layer open inside that takes Escape first, the stand-down snapshot of conventions 15 rule 4 (HoverCard, Toast); reads the event's path; directive-free
     invokers.ts           # eventSource, closedByPopoverTarget, isPopoverInvoker, listenInvokerPresses (popover.md 2.3, menu.md 2.2); directive-free
     focus-visible.ts      # QuietFocusTarget, supportsFocusVisibleOption, resetFocusVisibleOption (popover.md 6.1); directive-free
-    anchor-position.ts    # positionArea, parsePositionArea, POSITION_TRY_FALLBACKS (section 13); directive-free
+    anchor-position.ts    # positionArea, parsePositionArea, POSITION_TRY_FALLBACKS (section 13); the placement recipes areaRecipe, FLIP, FLIP_INLINE, placementRecipes (placement.md 12.1); directive-free
     use-resolved-placement.ts # useResolvedPlacement, useAnchoredPlacement (13.2)
     css-transition-cut.ts # withCssTransitionCut (5.1); directive-free
     trigger-ref.ts        # the Root's triggerRef, with the second-Trigger dev warning

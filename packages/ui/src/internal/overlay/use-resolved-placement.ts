@@ -1,7 +1,8 @@
 "use client";
 import { useCallback, useLayoutEffect, useRef } from "react";
-import type { CSSProperties, RefCallback } from "react";
-import { parsePositionArea, POSITION_TRY_FALLBACKS, positionArea } from "./anchor-position.js";
+import type { RefCallback } from "react";
+import { areaRecipe, FLIP, parsePositionArea } from "./anchor-position.js";
+import type { StyleRecipe } from "../inline-style-recipes.js";
 import type {
   AnchorAlign,
   AnchorSide,
@@ -10,10 +11,8 @@ import type {
   ResolvedPlacement,
 } from "./anchor-position.js";
 import { isPopoverOpen } from "./popover-open.js";
-import { resolveStateValue } from "../render-element.js";
 import { useSyncLaneState } from "../use-sync-lane-state.js";
 import type { DataAttributes } from "../render-element.js";
-import type { StateValue } from "../types.js";
 
 export interface PlacementRequest<Side extends AnchorSide> {
   /** The requested side; `null` when the stylesheet owns placement (the hook is idle). */
@@ -203,20 +202,19 @@ export function useResolvedPlacement<Side extends AnchorSide>(
 }
 
 export interface AnchoredPlacementRequest<Side extends AnchorSide> extends PlacementRequest<Side> {
-  /** `position-try-fallbacks`. Default: flip on both axes. */
-  readonly fallbacks?: string;
+  /** `position-try-fallbacks`. Default: flip on both axes (`FLIP`); a submenu's `FLIP_INLINE`. */
+  readonly fallbacks?: StyleRecipe;
 }
 
 export interface AnchoredPlacement<Side extends AnchorSide> extends PlacementResult<Side> {
   /** `data-side` / `data-align` (resolved); no keys when the side is `null` (not owned then). */
   readonly dataAttributes: DataAttributes;
   /**
-   * The popup's `style`: the requested inline placement (the browser keeps choosing from it)
-   * under the consumer's style, so the consumer wins. The consumer's style alone for `side: null`.
+   * The popup's `styleRecipe` for `useRender`: the requested inline placement (the browser keeps
+   * choosing from it), which sits under the consumer's style, so the consumer wins. `undefined`
+   * for `side: null` (placement.md 12.1: the area and flip recipes).
    */
-  readonly style: <State>(
-    consumer: StateValue<CSSProperties | undefined, State>,
-  ) => StateValue<CSSProperties | undefined, State>;
+  readonly styleRecipe: readonly StyleRecipe[] | undefined;
 }
 
 /**
@@ -226,24 +224,12 @@ export interface AnchoredPlacement<Side extends AnchorSide> extends PlacementRes
 export function useAnchoredPlacement<Side extends AnchorSide>(
   request: AnchoredPlacementRequest<Side>,
 ): AnchoredPlacement<Side> {
-  const {
-    side: requestedSide,
-    align: requestedAlign,
-    fallbacks = POSITION_TRY_FALLBACKS,
-  } = request;
+  const { side: requestedSide, align: requestedAlign, fallbacks = FLIP } = request;
   const placement = useResolvedPlacement({ side: requestedSide, align: requestedAlign });
   const { side, align } = placement;
   const dataAttributes: DataAttributes =
     side !== null ? { "data-side": side, "data-align": align } : {};
-  const style = <State>(
-    consumer: StateValue<CSSProperties | undefined, State>,
-  ): StateValue<CSSProperties | undefined, State> =>
-    requestedSide === null
-      ? consumer
-      : (s: State) => ({
-          positionArea: positionArea(requestedSide, requestedAlign),
-          positionTryFallbacks: fallbacks,
-          ...resolveStateValue(consumer, s),
-        });
-  return { ...placement, dataAttributes, style };
+  const styleRecipe =
+    requestedSide === null ? undefined : [areaRecipe(requestedSide, requestedAlign), fallbacks];
+  return { ...placement, dataAttributes, styleRecipe };
 }

@@ -21,7 +21,7 @@ import { useResetTarget } from "../internal/form/use-form-reset.js";
 import { useNextValidity } from "../internal/form/use-next-validity.js";
 import { sortByDocumentOrder } from "../internal/dom-order.js";
 import { useRegisterCount } from "../internal/use-register-count.js";
-import { resolveStateValue, useRender } from "../internal/use-render.js";
+import { useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import { useStepCommit } from "../internal/action/use-step-commit.js";
 import {
@@ -915,7 +915,9 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
     state,
     className,
     // The geometry properties lose to the consumer's own entries (design 3.1).
-    style: (s) => ({ ...(geometry as CSSProperties), ...resolveStateValue(style, s) }),
+    style,
+    libraryStyle: geometry as CSSProperties,
+    styleId: id,
     children,
     props: rest,
     libraryProps,

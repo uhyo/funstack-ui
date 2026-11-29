@@ -211,7 +211,8 @@ export function PopoverPopup({
     state,
     className,
     // The consumer's style wins over the inline placement (design 8).
-    style: placement.style(style),
+    style,
+    styleRecipe: placement.styleRecipe,
     children: content,
     // `role` is a default the consumer's `rest` overrides (design 3.3): WebKit implements no
     // minimum role for `[popover]`, and a `<div>` popup needs it.

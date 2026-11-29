@@ -25,6 +25,7 @@ import {
 import { stubComputedPlacement } from "../__tests__/placement-stub.js";
 import { CSPProvider } from "../csp/index.js";
 import { Menu } from "./index.js";
+import { describeStrictStyle } from "../__tests__/strict-style-suite.js";
 import type {
   MenuContextTriggerProps,
   MenuContextTriggerState,
@@ -2410,3 +2411,19 @@ describe("Menu.ContextTrigger", () => {
     });
   });
 });
+
+describeStrictStyle([
+  {
+    name: "Menu.ContextTrigger",
+    ui: (
+      <Menu.Root>
+        <Menu.ContextTrigger data-testid="region">Row</Menu.ContextTrigger>
+        <Menu.Popup aria-label="Row">
+          <Menu.Item>Rename</Menu.Item>
+        </Menu.Popup>
+      </Menu.Root>
+    ),
+    select: (r) => r.querySelector("[data-testid=region]"),
+    tokens: "no-callout",
+  },
+]);

@@ -13,11 +13,16 @@ import { useTransitionBoundary } from "../internal/transition-boundary.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useElementCheck } from "../internal/use-element-check.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
+import { LISTBOX } from "../internal/inline-style-recipes.js";
+import type { StyleRecipe } from "../internal/inline-style-recipes.js";
 import { resolveStateValue, useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import { MultiSelectPopupContext, useMultiSelectContext } from "./multi-select-context.js";
 
 const isDev = process.env.NODE_ENV !== "production";
+
+/** The listbox placement (placement.md 12.1 recipe `listbox`). */
+const LISTBOX_RECIPE: readonly StyleRecipe[] = [LISTBOX];
 
 /**
  * State of `MultiSelect.Popup`, passed to the function forms of `className`, `style`, `children`
@@ -146,12 +151,8 @@ export function MultiSelectPopup({
     className,
     // `self-*` keywords resolve against the popup's own inherited direction (conventions 13.1;
     // combobox.md 7.2). The consumer wins.
-    style: (s) => ({
-      positionArea: "self-block-end span-self-inline-end",
-      positionTryFallbacks: "flip-block",
-      minWidth: "anchor-size(width)",
-      ...resolveStateValue(style, s),
-    }),
+    style,
+    styleRecipe: LISTBOX_RECIPE,
     children: content,
     props: rest,
     libraryProps,

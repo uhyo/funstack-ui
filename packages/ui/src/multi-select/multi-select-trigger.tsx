@@ -18,6 +18,9 @@ import type { RenderProp, StateValue } from "../internal/types.js";
 import { useElementCheck } from "../internal/use-element-check.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
 import { optionId } from "../internal/use-option-registry.js";
+import { VISUALLY_HIDDEN } from "../internal/inline-style-recipes.js";
+import type { StyleRecipe } from "../internal/inline-style-recipes.js";
+import { useInlineStyle } from "../internal/use-inline-style.js";
 import { useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import { useMultiSelectContext } from "./multi-select-context.js";
@@ -90,18 +93,7 @@ export interface MultiSelectTriggerProps extends Omit<
 }
 
 /** Visually hidden, out of the user's reach and out of the accessibility tree (B.10). */
-const VALIDITY_STYLE: CSSProperties = {
-  position: "absolute",
-  width: "1px",
-  height: "1px",
-  margin: "-1px",
-  padding: 0,
-  border: 0,
-  opacity: 0,
-  overflow: "hidden",
-  clipPath: "inset(50%)",
-  pointerEvents: "none",
-};
+const VALIDITY_RECIPE: readonly StyleRecipe[] = [VISUALLY_HIDDEN];
 
 const preventDefault = (event: { preventDefault(): void }) => event.preventDefault();
 
@@ -289,6 +281,7 @@ export function MultiSelectTrigger({
     ref: mergedRef,
   });
 
+  const validityStyle = useInlineStyle(VALIDITY_RECIPE);
   if (!required) return button;
   return (
     <>
@@ -304,7 +297,7 @@ export function MultiSelectTrigger({
         disabled={disabled}
         // Read-only bars the control from validation (conventions 3.6.1 rule 5).
         required={!ctx.readOnly && ctx.values.length === 0}
-        style={VALIDITY_STYLE}
+        {...validityStyle.props}
         onFocus={() => triggerRef.current?.focus()}
         onPointerDown={preventDefault}
         onMouseDown={preventDefault}
