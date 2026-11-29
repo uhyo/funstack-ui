@@ -18255,3 +18255,19 @@ Progress, Meter, the Tabs Indicator). Probes: `memo/architect/probes-231/run2.mj
 13. Docs: the CSP page's switch section says what a nonce adds (values in the first paint),
     what a hash-based policy does not get, and shows the consumer `use(browser())` pattern with
     its costs.
+
+## 2026-11-29, #231 addendum 2: the Combobox widening recipe is CSS
+
+From the review of `docs/233` (L5 of dogfood run 4).
+
+- **Amended (combobox.md 7.2, and the `Chips` rationale):** to place the listbox under an
+  input-plus-trigger group or a chips box and make it as wide, the consumer sets `anchor-name`
+  on the box and `position-anchor` on the Popup **in their stylesheet**. Before, both places
+  prescribed `style={{ positionAnchor, minWidth: "anchor-size(--name width)" }}` on the Popup.
+  The explicit `min-width` was never needed: the library's `min-width: anchor-size(width)`
+  measures the default anchor, which `position-anchor` changes. The inline form is blocked in
+  server HTML under a strict CSP (and withheld until hydration under
+  `inlineStyles="after-hydration"`); the CSS form is neither.
+- Added: one anchor name per combobox (a shared name anchors every Popup to the last box).
+- No library change. The docs examples already do this (`combobox.css` on `docs/233`), which
+  covers docs task 3 of the first #231 entry.
