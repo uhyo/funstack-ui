@@ -163,7 +163,9 @@ mounted); `Menu.Group`, `Menu.RadioGroup`, `Combobox.Group`, `MultiSelect.Group`
 from a `Menu.ContextTrigger` has none); a Field's control → `Field.Label`, `Field.Description`,
 `Field.Error` (`design/components/field-form.md` 4.2); `Combobox.Input`, `Combobox.Trigger` and
 `MultiSelect.Trigger` → the `List` through `aria-controls` (the List is not rendered while the
-popup is closed, 3.7).
+popup is closed, 3.7); a `Tabs.Tab` → the `Tabs.Panel` of the same `value` through
+`aria-controls` (an unselected panel is not rendered by default, and the newly selected one is
+not rendered while the switch is pending).
 
 - **Combobox `aria-controls`.** Closed, the combobox elements carry no `aria-controls`; open,
   they name the List. The APG combobox pattern asks exactly this ("`aria-controls` only needs
@@ -183,8 +185,23 @@ popup is closed, 3.7).
   boundary of the Popup's own content that shows its fallback (axe `aria-required-attr`). Render
   the List outside any Suspense boundary of the Popup's own (suspend inside the List, where
   `Status` goes) for the reference to exist whenever the listbox is shown.
+- **Tabs `aria-controls`.** A Tab names its Panel while that Panel is mounted, whatever the
+  Tab's `aria-selected` (#241). The state this exists for is a pending switch: `aria-selected`
+  is optimistic and the Panel is committed (2.3), so the optimistic tab is selected before its
+  panel exists. Selection is the feedback and is announced at once; the reference is a fact
+  about the document and waits for the commit that mounts the panel, the same split as the
+  combobox, whose `aria-expanded` and `aria-controls` both wait for the List. Meanwhile the
+  previous tab, unselected, still names the previous panel, which is still on screen, and the
+  optimistic tab names nothing: it never borrows the previous panel, which is labelled by the
+  other tab. The reference arrives in the commit that mounts the panel, before paint. A
+  rejected or vetoed switch never mounted the panel and changes no reference. `role="tab"`
+  does not require `aria-controls` (ARIA 1.2), the APG tabs pattern sets it on a tab for a
+  panel that is in the document (its examples never unmount one), and axe checks the id of a
+  selected tab only (`aria-selected="false"` is exempt), which is exactly the pending state.
+  Details: `design/components/tabs.md` 6.
 - **Mechanism.** The part registers with its owner from a layout effect (`usePartPresence`,
-  `internal/use-part-presence.ts`); the owner emits the token while one is registered. A key
+  `internal/use-part-presence.ts`; `useKeyedPartPresence` where the owner has one part per key,
+  the Tabs Panels by `value`); the owner emits the token while one is registered. A key
   with nothing to reference is **omitted** from the owned layer, never set to `undefined`
   (which would remove the consumer's own tokens, 1.2).
 - **Server HTML and hydration.** Until the owner's first commit every part counts as mounted:
@@ -193,7 +210,9 @@ popup is closed, 3.7).
   Title rendered with a JS-free Dialog keeps its token for no-JS pages); the owner's layout
   effect settles the real presence before the first paint, and the drop is a post-hydration
   render (no mismatch, no warning). A page without the part references a missing id until
-  hydration. **Exception: the Combobox and MultiSelect List.** These components are
+  hydration. Tabs follows the general rule: its server HTML names every tab's panel, the
+  selected one present and the others exempt as unselected. **Exception: the Combobox and
+  MultiSelect List.** These components are
   library-mode only, so a closed Popup renders no children (nothing, or a hidden `<Activity>`
   that the server does not serialise), and the Root knows at render whether the List can
   exist. Their Roots seed the List presence with the committed open state
@@ -212,14 +231,6 @@ popup is closed, 3.7).
   - Progress and Meter Root → `${id}-label` (`design/components/progress.md` 8): Server
     Components, which cannot register without becoming client modules; the dangling token is
     skipped by accname and falls through to `aria-label`.
-  - Tabs: a Tab's `aria-controls` → its Panel (`design/components/tabs.md`), `role="tab"` only:
-    the APG tab pattern references the panel unconditionally, a lazily rendered panel is
-    ignored by assistive technology until it exists, and a tab whose panel is unmounted is
-    normally unselected (`aria-selected="false"`, which axe exempts). Except while a switch is
-    pending: `aria-selected` follows the optimistic value and the Panel renders from the
-    committed one, so during a pending `valueChangeAction` (or a panel that suspends) the
-    optimistic tab is `aria-selected="true"` and names the panel that is about to mount, which
-    is not rendered yet.
   - `aria-controls` of the NumberField step buttons names the Input, which is always rendered.
 
 ### 1.2 Element polymorphism: `render`

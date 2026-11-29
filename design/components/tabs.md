@@ -18,7 +18,7 @@ conventions' state model rather than being special-cased.
 
 | # | Topic | Decision |
 | --- | --- | --- |
-| 1 | Anatomy | `Tabs.Root` (`div`), `Tabs.List` (`div[role=tablist]`), `Tabs.Tab` (`button[role=tab]`), `Tabs.Panel` (`div[role=tabpanel]`), `Tabs.Indicator` (`span`, optional). No `Portal`, no registry. |
+| 1 | Anatomy | `Tabs.Root` (`div`), `Tabs.List` (`div[role=tablist]`), `Tabs.Tab` (`button[role=tab]`), `Tabs.Panel` (`div[role=tabpanel]`), `Tabs.Indicator` (`span`, optional). No `Portal`, no tab registry; Panels register their presence for `aria-controls` only (section 6). |
 | 2 | State | One library-owned state, `value: string \| null`, as `value` / `defaultValue` / `valueChangeAction(next: string, details)`. `null` means no tab selected; `defaultValue` defaults to `null`; a dev-mode warning fires once when neither `value` nor `defaultValue` is given (product-owner decision). |
 | 3 | Who renders what | `Tab` and `Indicator` render **optimistic** selection; `Panel` renders **committed** selection. `data-pending` on `Root` and on the Tab whose value is the optimistic one. |
 | 4 | Activation | `activationMode="automatic"` by default (selection follows focus), `"manual"` on Enter/Space/click. Automatic is safe here because focus moves synchronously and the panel swap is a transition; choose manual when `valueChangeAction` is an awaited round trip. |
@@ -56,14 +56,14 @@ Rendered DOM for the example (ids come from `useId` on the Root; see section 8):
   <div role="tablist" aria-orientation="horizontal" aria-label="Settings" data-orientation="horizontal">
     <button type="button" role="tab" id="_r_1_-tab-general" aria-selected="true" aria-controls="_r_1_-panel-general"
             tabindex="0" data-selected="" data-orientation="horizontal" style="anchor-name: --fsui-tab-_r_1_-tab-general">General</button>
-    <button type="button" role="tab" id="_r_1_-tab-billing" aria-selected="false" aria-controls="_r_1_-panel-billing"
+    <button type="button" role="tab" id="_r_1_-tab-billing" aria-selected="false"
             tabindex="-1" data-orientation="horizontal" style="anchor-name: --fsui-tab-_r_1_-tab-billing">Billing</button>
-    <button type="button" role="tab" id="_r_1_-tab-danger" aria-selected="false" aria-controls="_r_1_-panel-danger"
+    <button type="button" role="tab" id="_r_1_-tab-danger" aria-selected="false"
             aria-disabled="true" tabindex="-1" data-disabled="" data-orientation="horizontal" style="anchor-name: …">Danger zone</button>
     <span aria-hidden="true" data-selected="" style="position-anchor: --fsui-tab-_r_1_-tab-general"></span>
   </div>
   <div role="tabpanel" id="_r_1_-panel-general" aria-labelledby="_r_1_-tab-general" tabindex="0" data-selected="">…</div>
-  <!-- billing and danger panels are not rendered -->
+  <!-- billing and danger panels are not rendered, so their tabs have no aria-controls (section 6) -->
 </div>
 ```
 
@@ -419,7 +419,7 @@ Per APG Tabs pattern.
 | --- | --- |
 | `Root` | `data-pending`, `data-orientation`, `data-disabled` |
 | `List` | `role="tablist"`, `aria-orientation` (always set), `data-orientation`, `data-disabled`, `tabindex="0"` only while the List is the tab stop: `value` is `null`, or a controlled `value` matches no `Tabs.Tab` (section 8); with `experimental_focusGroup`: `focusgroup="tablist inline wrap nomemory"` (`block` for vertical, `nowrap` when `loop={false}`; `nomemory` so that Tab re-enters on the selected tab, not the last focused one) |
-| `Tab` | `type="button"` (only when the rendered element is a `<button>`; `render={<a />}` gets no `type`, conventions 1.2), `role="tab"`, `id`, `aria-selected` (optimistic), `aria-controls` (always set, see below), `aria-disabled="true"` when disabled, `tabindex` (`0` on the optimistic tab, else `-1`; on the native `focusgroup` path unselected tabs render **no** `tabindex`, because Chromium leaves `tabindex="-1"` elements out of the group), `focusgroupstart` on the selected tab with `experimental_focusGroup` (rendered with the flag in every engine, inert where unsupported), `data-selected`, `data-pending`, `data-disabled`, `data-orientation`, `style="anchor-name: …"` |
+| `Tab` | `type="button"` (only when the rendered element is a `<button>`; `render={<a />}` gets no `type`, conventions 1.2), `role="tab"`, `id`, `aria-selected` (optimistic), `aria-controls` (only while its Panel is mounted, see below), `aria-disabled="true"` when disabled, `tabindex` (`0` on the optimistic tab, else `-1`; on the native `focusgroup` path unselected tabs render **no** `tabindex`, because Chromium leaves `tabindex="-1"` elements out of the group), `focusgroupstart` on the selected tab with `experimental_focusGroup` (rendered with the flag in every engine, inert where unsupported), `data-selected`, `data-pending`, `data-disabled`, `data-orientation`, `style="anchor-name: …"` |
 | `Panel` | `role="tabpanel"`, `id`, `aria-labelledby`, `tabindex="0"` (overridable), `data-selected` (committed), `data-orientation`, `data-disabled`; `hidden` in `"until-found"` mode |
 | `Indicator` | `aria-hidden="true"`, `hidden` when no optimistic selection, `data-selected` when there is one, `data-pending`, `data-orientation`, `style="position-anchor: …"` |
 
@@ -430,13 +430,48 @@ Per APG Tabs pattern.
   suffix (anchor names reuse it). The root id from `useId` is used as-is in element ids; the
   anchor name escapes it the same way, so with React 19.3 ids (`_r_1_`) an anchor name is exactly
   `--fsui-tab-<tab id>`. Both parts derive ids from context plus `value`, so
-  no registration pass and no extra render.
-- **`aria-controls` is set on every tab**, including tabs whose panel is currently unmounted.
-  A dangling `aria-controls` is ignored by assistive technology; the alternative (a mounted-panel
-  registry) costs a second render and a context write per panel. APG's own examples keep all
-  panels in the DOM, so there is no APG guidance on the unmounted case; Radix made the same choice.
-  This is the exception conventions 1.1.1 lists ("Referenced only while mounted" does not apply):
-  the tab controls its panel whether or not the panel is rendered yet.
+  the ids need no registration pass.
+- **`aria-controls` only while the Panel is mounted** (conventions 1.1.1). A Tab carries
+  `aria-controls` while a `Tabs.Panel` with its `value` is mounted, and omits the key otherwise
+  (a consumer's own tokens stay, conventions 1.2). The rule does not read `aria-selected`:
+
+  | Tab | Its Panel | `aria-selected` | `aria-controls` |
+  | --- | --- | --- | --- |
+  | Committed selection, settled | mounted | `true` | panel id |
+  | Unselected, default `keepMounted={false}` | not rendered | `false` | none |
+  | Unselected, `keepMounted="until-found"` | mounted, `hidden` | `false` | panel id |
+  | Unselected, `keepMounted` (hidden `<Activity>`) | hidden, effects stopped | `false` | none (conventions 1.1.1 "Hidden content") |
+  | Optimistic target of a pending switch | not rendered yet (or one of the two rows above) | `true` | none (or as that row) |
+  | Previous tab during a pending switch | still mounted and on screen | `false` | panel id |
+  | Selected, Panel behind a Suspense boundary showing its fallback | not mounted | `true` | none |
+  | Selected, no `Tabs.Panel` with that `value` | none | `true` | none |
+
+  **Pending switch.** `aria-selected` is optimistic and the Panel is committed (section 2), so
+  the optimistic tab is selected before its panel exists. It is announced as selected at once
+  (that is the feedback, and `tabindex` and focus agree with it); it names its panel from the
+  commit that mounts it. The previous tab keeps naming the previous panel for as long as that
+  panel is on screen. The optimistic tab does not point at the previous panel in the meantime:
+  that panel is `aria-labelledby` the other tab. A rejection or a veto (9.2, 9.5) never mounted
+  the panel, so no reference changes.
+
+  **Mechanism.** The Root holds a keyed presence (`useKeyedPartPresence`,
+  `internal/use-part-presence.ts`); the Panel's element registers its `value` from a layout
+  effect; the Tab reads it through a context of its own, so a presence change re-renders Tabs
+  and no Panel. On a switch the unmount and the mount happen in one commit and settle in one
+  synchronous render before paint (inside the view transition's update when a Panel has
+  `transition`).
+
+  **Server HTML and hydration.** Until the Root's first commit every Panel counts as mounted,
+  so server HTML and the hydration render give every tab `aria-controls`; the settling render
+  after the first commit drops the ones without a panel. In server HTML the selected tab's
+  panel is present and the others' tabs are unselected.
+
+  **Why not the alternatives.** Dropping the reference only on the optimistic tab, derived from
+  `optimistic !== committed`, needs no registration but is wrong whenever the committed panel
+  is not mounted (a boundary around the Panel showing its fallback, a missing Panel) and keeps
+  Tabs outside 1.1.1. Making `aria-selected` follow the committed value silences the optimistic
+  feedback for assistive technology only, and puts focus and the tab stop on a tab announced as
+  not selected for as long as the action takes.
 - **`aria-orientation` is always emitted** on the list, even for the default horizontal, so the
   attribute agrees with `data-orientation`.
 - **Panel `tabindex="0"`.** APG wants the panel in the tab sequence when it contains no focusable
@@ -538,7 +573,8 @@ the nearest `<Suspense>` is above `Tabs.Root` and already revealed.
    and `"fsui-tabs-next"`, `setOptimistic("billing")`, `await undefined`.
 2. Sync render: `O="billing"`, `C="general"`, `P=true`. "Billing" Tab gets `aria-selected`,
    `data-selected`, `data-pending`, `tabindex="0"`; "General" loses them. Root gets `data-pending`.
-   Indicator moves to "Billing". The **general panel is still rendered** (committed).
+   Indicator moves to "Billing". The **general panel is still rendered** (committed), and
+   "General" still names it with `aria-controls`; "Billing" has no `aria-controls` yet (section 6).
 3. The action resolves at once; the post-await `setInternal("billing")` is a transition update.
    React renders the billing panel in the transition lane; it suspends. Because the boundary above
    is already revealed and the update is a transition, React keeps the current DOM: the general
@@ -546,7 +582,8 @@ the nearest `<Suspense>` is above `Tabs.Root` and already revealed.
    `.root[data-pending] .panel` dims the general panel.
 4. `billingPromise` resolves. The transition commits: `C="billing"`, `P=false`, `O` converges.
    General panel unmounts, billing panel mounts; with `transition="fade"` on both panels the
-   commit runs an exit and an enter in one view transition.
+   commit runs an exit and an enter in one view transition. In the same commit "Billing" gains
+   `aria-controls` and "General" loses it.
 
 If the consumer wants a skeleton instead of a wait, they key a boundary inside the panel
 (`<Suspense key="billing" fallback={<Skeleton />}>`); a newly mounted boundary shows its fallback
