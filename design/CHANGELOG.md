@@ -18506,3 +18506,112 @@ From the review of `dev/236` (`memo/reviewer/review-236.md`), S1 to S3, N1 to N3
   runs axe over the closed server HTML of both components, never hydrated. The default-mode
   server HTML snapshots of #231 (`src/csp/__snapshots__/`) are updated for this deliberate
   change: the closed Combobox Input and MultiSelect Trigger lose `aria-controls`, nothing else.
+
+## 2026-11-30, #241: a Tab names its Panel only while the Panel is mounted
+
+From the #236 review (S2, entry above): while a Tabs switch is pending the optimistic tab is
+`aria-selected="true"` (optimistic) and its `aria-controls` names a Panel that renders from the
+committed value and is not mounted yet. axe exempts an unselected tab's dangling id, not a
+selected one's (`aria-valid-attr-value`). Decided by the architect; the user decisions asked
+for are at the end.
+
+- **Amended (conventions 1.1.1):** the Tabs entry leaves "Kept as they are" and joins the rule:
+  `Tabs.Tab` → the `Tabs.Panel` of the same `value`, through `aria-controls`, only while that
+  Panel is mounted. New bullet "Tabs `aria-controls`"; "Mechanism" names
+  `useKeyedPartPresence`; "Server HTML and hydration" says Tabs follows the general rule.
+- **Amended (tabs.md):** decision 1 (Panels register their presence), the anatomy DOM (the
+  unselected tabs have no `aria-controls`), section 6 (the Tab row, the `aria-controls` bullet
+  rewritten with a state table, the pending switch, the mechanism, server HTML, the rejected
+  alternatives; the "Ids" bullet no longer claims "no extra render"), 9.1 steps 2 and 4.
+  `internal-hooks.md` lists `useKeyedPartPresence`.
+- **Reasoning.** The pending-state model stays whole: `aria-selected`, `tabindex`, the
+  Indicator and `data-selected` are the optimistic feedback and reach assistive technology at
+  once (vision: feedback through `useOptimistic`); the Panel is the committed result. A
+  reference is a fact about the document, not feedback, so it follows the document: it
+  arrives in the commit that mounts the panel. This is the #236 Combobox treatment
+  (`aria-controls` waits for the List) applied to Tabs. APG Tabs sets `aria-controls` on a tab
+  "referring to its associated tabpanel" and its examples keep every panel in the DOM, so it
+  says nothing for a panel that does not exist; `role="tab"` has no required properties in
+  ARIA 1.2. Nothing an assistive technology does with `aria-controls` (JAWS' jump to the
+  controlled element) works on a missing target.
+- **Why keyed on mounted, not on selected.** The rule ignores `aria-selected`, so it also
+  covers a selected tab whose Panel is behind a Suspense boundary showing its fallback (a
+  boundary keyed around the Panel, an initial load) and a selected tab with no Panel, both
+  flagged by axe today and neither a pending state. An unselected tab loses a reference axe
+  never checked and assistive technology could not follow.
+- **Rejected: (b) drop `aria-controls` on the optimistic tab only**, derived from
+  `optimistic !== committed`. No registration and no extra render, and it fixes the reported
+  state, but it guesses: wrong for the two cases above, and it keeps Tabs as an exception to
+  1.1.1 with a second, Tabs-only rule.
+- **Rejected: (c) `aria-selected` from the committed value**, the optimistic tab shown through
+  `data-selected` only. With automatic activation focus is on the new tab at once, so a screen
+  reader would say "Billing, tab, not selected" for as long as the action takes, and the tab
+  stop (`tabindex="0"`) would sit on a tab exposed as unselected. It gives sighted users
+  optimistic feedback and withholds it from everyone else, against the vision.
+- **Rejected: the optimistic tab names the previous panel while pending** (the issue's "the old
+  panel stays referenced"). The old panel does stay referenced, by its own tab, which is still
+  mounted. Pointing the new tab at it too would contradict that panel's `aria-labelledby`.
+- **Rejected: seeding the presence at render with "the committed tab's panel exists"** (the
+  Combobox `initial` exception), to save the settling render. The Root cannot know a Panel's
+  `keepMounted`, an `"until-found"` panel is in server HTML and deserves its reference on a
+  page never hydrated, and the general rule leaves server HTML byte-identical to today's.
+- **Audit of "an item references its pane":** Accordion and Collapsible render no
+  `aria-controls` (native `<details>` / `<summary>`; verified in `src/accordion` and
+  `src/collapsible`); NavigationMenu, Select, Menu and ToggleGroup render none; `Popover.Trigger`
+  passes a consumer's through and writes none; the NumberField step buttons name the
+  always-rendered Input; Combobox and MultiSelect are #236. Tabs was the last part writing a
+  reference to an element that may be missing. Not changed: a Panel's `aria-labelledby` names
+  its Tab unconditionally (a Panel without a Tab is a consumer error and accname skips the
+  missing id).
+- **Cost.** A Tabs mounted on the client renders its Tabs once more in the mount commit when
+  any Panel is unmounted (the default), and once more in each switch commit; both synchronous,
+  before paint, and limited to the Tabs by a context of their own.
+
+Implementation tasks:
+
+1. `internal/use-part-presence.ts`: add `useKeyedPartPresence()`, returning
+   `{ has(key): boolean, register(key): () => void }`; counts per key (two Panels with one
+   `value`, StrictMode), every key present until the owner's first commit, a render only when
+   the set of present keys changes. Unit tests next to it.
+2. `tabs-root.tsx`: hold the presence; provide `has` through a new context read by `Tabs.Tab`
+   only and `register` through a stable one (or the existing context if it stays referentially
+   stable), so a presence change re-renders no Panel.
+3. `tabs-panel.tsx`: `PanelElement` registers `value` from a layout effect (all three
+   `keepMounted` modes go through it; an unrendered default panel does not).
+4. `tabs-tab.tsx`: `aria-controls` only when `has(value)`; the key is **omitted** from
+   `libraryProps` otherwise (conventions 1.2), so `<Tabs.Tab aria-controls="x">` keeps `x`.
+   Update the JSDoc.
+5. Docs: `TabsPage.tsx` (the wiring sentence near the top and the Tab's owned-keys row), the
+   Markdown skill copy if it repeats them.
+
+Tests:
+
+- `tabs.test.tsx`: replace the "aria-controls is set on every tab" row with: settled, only the
+  tab whose Panel is mounted has it; the `panelOf` helper tolerates a missing attribute.
+- `src/__tests__/part-references.test.tsx`, Tabs rows, each ending with the file's
+  dangling-reference check: default mount; a pending `valueChangeAction` (optimistic tab
+  `aria-selected="true"` and no `aria-controls`, previous tab still names its mounted panel);
+  after the commit (swapped); a rejected action and a controlled parent that ignores the change
+  (references unchanged); a panel that suspends in the transition (as pending); a Suspense
+  boundary keyed around the Panel showing its fallback (selected tab, no reference, then the
+  reference when it resolves); `keepMounted` (hidden: none; revealed: present in that commit);
+  `keepMounted="until-found"` (every tab references); a Tab with no Panel; consumer tokens kept
+  with and without the library's; StrictMode; two Panels sharing a `value`, one unmounting;
+  server HTML (every tab has `aria-controls`) and hydration without a mismatch warning, then the
+  drop; rapid arrow keys with automatic activation (9.3) never leave a dangling id.
+- Browser: an axe row (`src/__tests__/axe.ts`) over Tabs settled, **during a pending switch**
+  (fails today with `aria-valid-attr-value`) and after it, on every engine; one row with
+  `Tabs.Panel transition` asserting the reference is in place when the view transition's
+  `ready` resolves.
+- Snapshots: server HTML is unchanged, so `src/csp/__snapshots__/` must not move; a moved
+  snapshot is a bug in the seeding.
+
+User decisions asked for:
+
+1. **Unselected tabs lose `aria-controls` too** (recommended, as written above): one rule, no
+   Tabs exception, and it differs from Radix and Base UI, which set it on every tab. The
+   narrower alternative keeps it on unselected tabs and drops it only where axe complains (a
+   selected tab without its panel); same mechanism, one more condition, and Tabs stays a
+   partial exception to 1.1.1.
+2. **The per-switch settling render** is accepted as the price (recommended). Option (b) avoids
+   it at the cost of the uncovered cases listed above.
