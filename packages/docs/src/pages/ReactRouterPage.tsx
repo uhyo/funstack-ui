@@ -19,8 +19,9 @@ export function ReactRouterPage() {
       </p>
       <p>
         The page is written for React Router 8. Everything on it also works on React Router 7.15 and
-        later (it was first measured on 7.18.7, with the same behaviour). The one difference is
-        middleware, which React Router 7 runs only behind a future flag; the{" "}
+        later (it was first measured on 7.18.7, with the same behaviour). The differences are in
+        middleware: React Router 7 runs it only behind a future flag, and its default{" "}
+        <code>entry.server.tsx</code> gives <code>loadContext</code> a different type. The{" "}
         <a href="#csp-nonce">CSP nonce</a> section says what to change.
       </p>
       <p>React Router terms used on this page:</p>
@@ -482,8 +483,8 @@ function GeneralForm({ displayName }: { displayName: string }) {
       <p>
         For a policy with a per-request nonce, create the nonce in React Router middleware and keep
         it in a router context. React Router 8 always runs middleware. React Router 7 runs it only
-        with <code>future.v8_middleware: true</code> in <code>react-router.config.ts</code> (the
-        flag is removed in 8).
+        with <code>future.v8_middleware: true</code> in <code>react-router.config.ts</code>. When
+        you upgrade to 8, remove the flag: React Router 8 rejects it with a config error.
       </p>
       <CodeBlock>{`// app/lib/nonce.server.ts
 import { randomBytes } from "node:crypto";
