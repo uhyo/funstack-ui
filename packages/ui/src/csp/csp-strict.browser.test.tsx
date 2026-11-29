@@ -84,6 +84,11 @@ interface Frame {
   readonly html: string;
 }
 
+/** A readable form of each violation, recorded when it is reported (for assertion output). */
+const described = new WeakMap<SecurityPolicyViolationEvent, string>();
+const describeViolation = (event: SecurityPolicyViolationEvent) =>
+  described.get(event) ?? event.effectiveDirective;
+
 const frames: HTMLIFrameElement[] = [];
 const roots: Root[] = [];
 afterEach(() => {
@@ -109,24 +114,14 @@ async function streamIntoFrame(ui: ReactNode): Promise<Frame> {
   let html = "";
   doc.addEventListener("securitypolicyviolation", (event) => {
     violations.push(event);
-    // TEMPORARY (#231 WebKit diagnosis).
+    // What a failing assertion prints: the element, or the written HTML around the position.
     const target = event.target as Element | null;
     const line = html.split("\n")[event.lineNumber - 1] ?? "";
-    console.log(
-      "[csp-diag]",
-      JSON.stringify({
-        directive: event.effectiveDirective,
-        lineNumber: event.lineNumber,
-        columnNumber: event.columnNumber,
-        target: target?.nodeName,
-        outer: target?.outerHTML?.slice(0, 200),
-        context: line.slice(Math.max(0, event.columnNumber - 120), event.columnNumber + 120),
-        styles: [...doc.querySelectorAll("style")].map(
-          (s) =>
-            `${s.getAttribute("data-precedence")}|${s.getAttribute("media")}|nonce=${s.nonce !== ""}|${s.parentNode?.nodeName}|${(s.textContent ?? "").slice(0, 40)}`,
-        ),
-        written: html.length,
-      }),
+    described.set(
+      event,
+      `${event.effectiveDirective} on ${target?.nodeName} at ${event.lineNumber}:${event.columnNumber}: ` +
+        (target?.outerHTML?.slice(0, 160) ??
+          line.slice(Math.max(0, event.columnNumber - 80), event.columnNumber + 80)),
     );
   });
 
@@ -191,7 +186,6 @@ async function bareSelectViolations(): Promise<number> {
   );
   doc.close();
   await tick(100);
-  console.log("[csp-diag] bare select", JSON.stringify(seen.map((e) => e.effectiveDirective)));
   expect(
     seen.every((event) => event.effectiveDirective === "style-src-attr" && onSelect(event)),
   ).toBe(true);
@@ -243,8 +237,8 @@ describe('inlineStyles="after-hydration" under style-src without unsafe-inline (
     // None from the library: only what the engine reports for any `<select>` (WebKit).
     const perSelect = await bareSelectViolations();
     const selects = frame.doc.body.querySelectorAll("select").length;
-    // TEMPORARY soft (#231 WebKit diagnosis): see what else follows.
-    expect.soft(frame.violations.filter((event) => !onSelect(event))).toEqual([]);
+
+    expect(frame.violations.filter((event) => !onSelect(event)).map(describeViolation)).toEqual([]);
     expect(frame.violations.filter(onSelect).map((event) => event.effectiveDirective)).toEqual(
       Array.from({ length: perSelect * selects }, () => "style-src-attr"),
     );
@@ -276,9 +270,9 @@ describe('inlineStyles="after-hydration" under style-src without unsafe-inline (
     expect(computed(slider).getPropertyValue("--slider-end").trim()).toBe("30%");
     const progress = frame.doc.querySelector("[data-testid=progress]")!;
     expect(computed(progress).getPropertyValue("--progress-value").trim()).toBe("60%");
-    // TEMPORARY (#231 WebKit diagnosis): anything reported after the checks above.
+    // Nor afterwards: showing the popover and the style reads report nothing either.
     await tick(100);
-    expect.soft(frame.violations.filter((event) => !onSelect(event))).toEqual([]);
+    expect(frame.violations.filter((event) => !onSelect(event)).map(describeViolation)).toEqual([]);
   });
 
   it("after hydrateRoot: no violation, no console error, the inline values applied", async () => {
@@ -311,7 +305,7 @@ describe('inlineStyles="after-hydration" under style-src without unsafe-inline (
       .map((call) => String(call[0]))
       .filter((message) => !message.startsWith("Detected multiple renderers"));
     expect(messages).toEqual([]);
-    expect(frame.violations.slice(before)).toEqual([]);
+    expect(frame.violations.slice(before).map(describeViolation)).toEqual([]);
     expect(frame.doc.querySelector("[data-fsui-style]")).toBeNull();
     expect(serverNodes.filter((node) => !node.isConnected).map((node) => node.outerHTML)).toEqual(
       [],

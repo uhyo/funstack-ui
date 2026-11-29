@@ -79,6 +79,12 @@ export function ContentSecurityPolicyPage() {
         on; only that property, not the rest of the attribute. Parts that first render on the client
         are not affected.
       </p>
+      <p>
+        When you count violations: WebKit also reports one <code>style-src-attr</code> violation for
+        every <code>&lt;select&gt;</code> in such a page, one with no <code>style</code> attribute
+        included. That one is the engine's, with or without FUNSTACK UI, and neither way below
+        removes it.
+      </p>
       <p>Two ways out:</p>
       <ul>
         <li>
