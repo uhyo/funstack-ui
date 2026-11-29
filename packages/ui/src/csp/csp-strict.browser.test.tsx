@@ -106,7 +106,25 @@ async function streamIntoFrame(ui: ReactNode): Promise<Frame> {
   const win = iframe.contentWindow!;
   doc.open();
   const violations: SecurityPolicyViolationEvent[] = [];
-  doc.addEventListener("securitypolicyviolation", (event) => violations.push(event));
+  doc.addEventListener("securitypolicyviolation", (event) => {
+    violations.push(event);
+    // TEMPORARY (#231 WebKit diagnosis).
+    const target = event.target as Element | null;
+    console.log(
+      "[csp-diag]",
+      JSON.stringify({
+        directive: event.effectiveDirective,
+        blockedURI: event.blockedURI,
+        sample: event.sample,
+        sourceFile: event.sourceFile,
+        lineNumber: event.lineNumber,
+        columnNumber: event.columnNumber,
+        target: target?.nodeName,
+        outer: (target as Element | null)?.outerHTML?.slice(0, 300),
+        disposition: event.disposition,
+      }),
+    );
+  });
 
   const late = deferred();
   serverGate = late.promise;
