@@ -482,11 +482,20 @@ export function DrawerPage() {
 }
 .drawer:where([data-side="inline-end"]:dir(ltr)) { translate: 100% 0; }
 .drawer:where([data-side="inline-end"]:dir(rtl)) { translate: -100% 0; }
+.drawer:where([data-side="inline-start"]) {
+  inset-block: 0; inset-inline: 0 auto; block-size: 100dvh; inline-size: min(20rem, 85vw);
+}
+.drawer:where([data-side="inline-start"]:dir(ltr)) { translate: -100% 0; }
+.drawer:where([data-side="inline-start"]:dir(rtl)) { translate: 100% 0; }
 
 /* Open: at the edge, moved by the swipe. */
 .drawer:open { translate: var(--drawer-swipe-x, 0px) var(--drawer-swipe-y, 0px); }
 @starting-style {
   .drawer[data-side="bottom"]:open { translate: 0 100%; }
+  .drawer[data-side="inline-end"]:dir(ltr):open { translate: 100% 0; }
+  .drawer[data-side="inline-end"]:dir(rtl):open { translate: -100% 0; }
+  .drawer[data-side="inline-start"]:dir(ltr):open { translate: -100% 0; }
+  .drawer[data-side="inline-start"]:dir(rtl):open { translate: 100% 0; }
   /* … one line per side you use */
 }
 
@@ -571,6 +580,41 @@ html:has(.drawer:modal) .app { scale: .96; border-radius: 12px; }
     <Drawer.Close>Close</Drawer.Close>
   </Drawer.Popup>
 </Drawer.Root>`}</CodeBlock>
+      <h4 id="navigation-drawer">A navigation drawer that closes on client navigation</h4>
+      <p>
+        A site's navigation should work before hydration, so its drawer is in JS-free mode: no
+        open-state props on the Root (see <a href="#before-hydration">Before hydration</a>). In that
+        mode the drawer has no <code>transition</code> and no callback, and nothing closes it when a
+        client-side router changes the page without loading a new document: the drawer stays open
+        over the new page. Close it from the link's click. The Popup is the{" "}
+        <code>{"<dialog>"}</code>, and in JS-free mode the browser owns its state, so{" "}
+        <code>close()</code> is all it takes (<code>data-open</code> on the Trigger follows the
+        dialog's <code>toggle</code> event). Before hydration the handler is not attached, and a
+        click loads a new document, which has no open drawer.
+      </p>
+      <CodeBlock>{`import { NavLink } from "react-router"; // any router's link
+import { Drawer } from "@funstack/ui/drawer";
+
+function closeDrawer(event: React.MouseEvent<HTMLAnchorElement>) {
+  event.currentTarget.closest("dialog")?.close();
+}
+
+<Drawer.Root>
+  <Drawer.Trigger aria-label="Open navigation">☰</Drawer.Trigger>
+  <Drawer.Popup side="inline-start">
+    <Drawer.Title>Inbox</Drawer.Title>
+    <nav aria-label="Folders">
+      <NavLink to="/folder/inbox" onClick={closeDrawer}>Inbox</NavLink>
+      <NavLink to="/folder/archive" onClick={closeDrawer}>Archive</NavLink>
+    </nav>
+    <Drawer.Close>Close</Drawer.Close>
+  </Drawer.Popup>
+</Drawer.Root>`}</CodeBlock>
+      <p>
+        The close runs the CSS exit of the starter stylesheet, as Escape does. A drawer in library
+        mode would close with <code>setOpen(false)</code> in the same handler instead, but before
+        hydration its content is not in the HTML: its Trigger opens an empty drawer.
+      </p>
       <h4>Opt a region out of the swipe</h4>
       <CodeBlock>{`{/* A map or a canvas with its own drag: prevent the press. */}
 <div className="map" onPointerDown={(event) => event.preventDefault()} />`}</CodeBlock>

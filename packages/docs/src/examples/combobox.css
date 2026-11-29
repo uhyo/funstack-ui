@@ -36,12 +36,16 @@
   font: inherit;
   cursor: pointer;
 }
-/* The Country example's field (input, Clear, Trigger) is named as an anchor, so the listbox can
-   be as wide as the whole field rather than the input alone (the Popup's `style` in the example).
-   Each example on the page uses its own anchor name: with a shared name, every Popup would anchor
-   to the last field. */
+/* The Country example's field (input, Clear, Trigger) is named as an anchor and made the Popup's
+   default anchor (`position-anchor`), so the listbox is placed under the whole field and is as
+   wide as it, rather than the input alone: the library's inline `position-area` and
+   `min-width: anchor-size(width)` follow the default anchor. Each example on the page uses its
+   own anchor name: with a shared name, every Popup would anchor to the last field. */
 .demo-combobox-country {
   anchor-name: --demo-country;
+}
+.demo-combobox-country .demo-combobox-popup {
+  position-anchor: --demo-country;
 }
 /* Nothing to clear: hide Clear (the input shows its placeholder when empty). */
 .demo-combobox-field:has(.demo-combobox-input:placeholder-shown) .demo-combobox-clear {
@@ -135,13 +139,16 @@
 /* Combobox `multiple`: the field box holds the chips and the input; Chips is the list of selected
    values, each Chip a focusable list item (the inline-start arrow at the input's start moves into
    them). A chip whose addition is still being saved carries `data-pending`. The box is named as
-   an anchor so the listbox can be as wide as it (the Popup's `style` in the example). */
+   an anchor and made the Popup's default anchor, so the listbox is as wide as it. */
 .demo-combobox-tags {
   display: flex;
   flex-wrap: wrap;
   max-inline-size: 30rem;
   padding: 2px 4px;
   anchor-name: --demo-tags;
+}
+.demo-combobox-tags .demo-combobox-popup {
+  position-anchor: --demo-tags;
 }
 .demo-combobox-tags .demo-combobox-input {
   flex: 1;

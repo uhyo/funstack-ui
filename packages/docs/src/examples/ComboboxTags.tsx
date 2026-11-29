@@ -68,11 +68,9 @@ export function ComboboxTags() {
               }
             </Combobox.Chips>
             <Combobox.Input className="demo-combobox-input" placeholder="Add a language" />
-            {/* As wide as the field box: the box is the anchor (the Root anchors to the Input). */}
-            <Combobox.Popup
-              className="demo-combobox-popup"
-              style={{ positionAnchor: "--demo-tags", minWidth: "anchor-size(--demo-tags width)" }}
-            >
+            {/* As wide as the field box: combobox.css makes the box the Popup's anchor (the Root
+                anchors to the Input). */}
+            <Combobox.Popup className="demo-combobox-popup">
               <Combobox.List>
                 {({ query }) =>
                   LANGUAGES.filter((l) => l.toLowerCase().includes(query.toLowerCase())).map(

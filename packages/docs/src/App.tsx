@@ -57,6 +57,7 @@ export const routes = [
               page("/concepts/direction-and-locales", "DirectionLocalesPage"),
               page("/concepts/experimental", "ExperimentalPage"),
               page("/concepts/nextjs", "NextjsPage"),
+              page("/concepts/react-router", "ReactRouterPage"),
               page("/concepts/content-security-policy", "ContentSecurityPolicyPage"),
               page("/concepts/ai-agents", "AiAgentsPage"),
               page("/components/button", "ButtonPage"),

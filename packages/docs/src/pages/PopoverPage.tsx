@@ -495,7 +495,12 @@ export function PopoverPage() {
       <Table
         head={["Key", "Where", "Behaviour", "Who"]}
         rows={[
-          ["Enter / Space", "Trigger", "Toggles.", "the browser (JS-free) or the Trigger"],
+          [
+            "Enter / Space",
+            "Trigger",
+            "Toggles. Opening moves focus into the popup, as a `<dialog>` does: to the first focusable element (see Initial focus below).",
+            "the browser (JS-free) or the Trigger",
+          ],
           [
             "Tab / Shift+Tab",
             "Popup",

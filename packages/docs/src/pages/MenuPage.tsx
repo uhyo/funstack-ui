@@ -816,7 +816,19 @@ export function MenuPage() {
         summary={
           'The Trigger carries `popovertarget`: a click before hydration opens the (still empty) menu natively, and the items fill in on hydration (`reason: "platform"`).'
         }
-      />
+      >
+        <p>
+          The empty popup still has your border, padding and shadow, so on a slow page it looks
+          broken. Hide a menu popup that has no item yet:
+        </p>
+        <CodeBlock language="css">{`.menu:not(:has([role^="menuitem"])) { display: none; }`}</CodeBlock>
+        <p>
+          The menu is still open, only not drawn: it appears with its items when the page hydrates,
+          and a click outside or Escape closes it before that. <code>.menu</code> is your
+          Popup&apos;s class; the same rule covers the menus of a{" "}
+          <a href="/components/menubar">Menubar</a>.
+        </p>
+      </BehaviourSection>
 
       <h3 id="styling">Styling</h3>
       <p>

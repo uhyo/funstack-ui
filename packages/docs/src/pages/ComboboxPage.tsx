@@ -1083,10 +1083,14 @@ export function ComboboxPage() {
         </li>
         <li>
           Want the listbox as wide as an input-plus-buttons group? Give the group an{" "}
-          <code>anchor-name</code> and pass <code>positionAnchor</code> and{" "}
-          <code>minWidth: "anchor-size(--group width)"</code> through <code>style</code>, as the
-          first example does. Give each group on a page its own name: with a shared one, every
-          listbox anchors to the last group.
+          <code>anchor-name</code> and make it the Popup&apos;s default anchor in your stylesheet (
+          <code>.group .popup {"{ position-anchor: --group; }"}</code>), as the first example does.
+          The inline <code>position-area</code> and <code>min-width: anchor-size(width)</code>{" "}
+          follow the default anchor, so the listbox is placed under the group and is at least as
+          wide. CSS rather than <code>style</code> keeps the rule out of the server HTML, where a
+          strict CSP blocks inline styles (
+          <a href="/concepts/content-security-policy">Content Security Policy</a>). Give each group
+          on a page its own name: with a shared one, every listbox anchors to the last group.
         </li>
       </ul>
     </DocPage>

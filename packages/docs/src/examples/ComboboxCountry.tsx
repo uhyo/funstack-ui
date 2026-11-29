@@ -78,14 +78,10 @@ export function ComboboxCountry() {
             <Combobox.Trigger className="demo-combobox-icon" aria-label="Show countries">
               ▾
             </Combobox.Trigger>
-            {/* As wide as the field with its buttons: the field is the anchor (the Root anchors to
-                the Input, and the inline min-width would match the Input alone). */}
+            {/* As wide as the field with its buttons: combobox.css makes the field the Popup's
+                anchor (the Root anchors to the Input alone). */}
             <Combobox.Popup
               className="demo-combobox-popup"
-              style={{
-                positionAnchor: "--demo-country",
-                minWidth: "anchor-size(--demo-country width)",
-              }}
               transition={{
                 "fsui-combobox-open": "demo-combobox-pop",
                 "fsui-combobox-close": "demo-combobox-pop",

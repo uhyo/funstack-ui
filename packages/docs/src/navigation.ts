@@ -30,6 +30,7 @@ export const guideNavItems: NavItem[] = [
   { path: "/concepts/direction-and-locales", label: "Direction and locales" },
   { path: "/concepts/experimental", label: "Experimental features" },
   { path: "/concepts/nextjs", label: "Next.js App Router" },
+  { path: "/concepts/react-router", label: "React Router framework mode" },
   { path: "/concepts/content-security-policy", label: "Content Security Policy" },
   { path: "/concepts/ai-agents", label: "Using with AI agents" },
 ];
