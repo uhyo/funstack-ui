@@ -90,7 +90,8 @@ export interface ComboboxTriggerProps extends Omit<
  * anchored to the input (design 1).
  *
  * Owned keys: `type` (on a `<button>`), `tabIndex`, `disabled`, `aria-disabled` (link or
- * component `render`), `aria-expanded`, `aria-controls` (token-merged), `popovertarget` (while an
+ * component `render`), `aria-expanded`, `aria-controls` (token-merged; the List's id only while the
+ * List is mounted, conventions 1.1.1), `popovertarget` (while an
  * invoker), `onClick`, `onPointerDown`, `onMouseDown`, `data-open`, `data-pending`,
  * `data-disabled`; `popoverTarget`, `popoverTargetAction`, `commandfor` and `command` (never
  * written as props; omitted from the props type).
@@ -156,7 +157,9 @@ export function ComboboxTrigger({
     // An invoker `<button>`: the browser exposes the listbox's state on it after hydration.
     // Otherwise: shown (the listbox is in the top layer); `data-open` is the optimistic one.
     "aria-expanded": invoker && rendersButton(render) ? undefined : popover.shown,
-    "aria-controls": ctx.ids.list,
+    // Only while the List is mounted (conventions 1.1.1, #236). A `button` has no collapsed-state
+    // exemption: a dangling id here is an invalid reference (axe `aria-valid-attr-value`).
+    ...(ctx.listPresent && { "aria-controls": ctx.ids.list }),
     // Owned: the ref writes `popovertarget` after hydration; a render element sets none of these.
     popoverTarget: undefined,
     ...RESERVED_INVOKER_KEYS,

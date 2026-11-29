@@ -1,5 +1,5 @@
-// #218: an owner references the ids of its Title, Description, GroupLabel or Trigger only while
-// that part is mounted (conventions 1.1.1), with the SSR approach of
+// #218, #236: an owner references the ids of its Title, Description, GroupLabel, Trigger or List
+// only while that part is mounted (conventions 1.1.1), with the SSR approach of
 // #217: until the owner's first commit every part counts as mounted, so the server HTML keeps the
 // references and hydration drops the ones without a part. The Field half is
 // field/field-references.test.tsx.
@@ -18,9 +18,16 @@ import { MultiSelect } from "../multi-select/index.js";
 import { Popover } from "../popover/index.js";
 import { createToastManager, Toast } from "../toast/index.js";
 import type { ToastManager } from "../toast/index.js";
-import { createSuspender, flushMicrotasks, flushTasks } from "./helpers.js";
+import { createSuspender, deferred, flushMicrotasks, flushTasks } from "./helpers.js";
 
-const IDREF_ATTRIBUTES = ["aria-labelledby", "aria-describedby", "aria-errormessage"] as const;
+const IDREF_ATTRIBUTES = [
+  "aria-labelledby",
+  "aria-describedby",
+  "aria-errormessage",
+  "aria-controls",
+  "aria-activedescendant",
+  "aria-owns",
+] as const;
 
 /** Every idref token under `root` that names no element of the document. */
 function danglingRefs(root: ParentNode): string[] {
@@ -693,5 +700,255 @@ describe("Menu Popup → Trigger (context-menu.md 10, #218)", () => {
     const without = await hydrate(<App trigger={false} />);
     expect(without.server.querySelector("[role=menu]")).toHaveAttribute("aria-labelledby");
     expect(without.container.querySelector("[role=menu]")).not.toHaveAttribute("aria-labelledby");
+  });
+});
+
+// --- Combobox and MultiSelect → List (#236) -----------------------------------------------------
+
+type OpenAction = (next: boolean, details: { readonly reject: () => void }) => unknown;
+
+interface ListProps {
+  readonly open: boolean;
+  readonly keepMounted?: boolean;
+  /** The consumer's own `aria-controls` on every owner. */
+  readonly own?: string;
+  /** Wraps the List inside the Popup. */
+  readonly wrap?: Wrap;
+  /** The List's children (default: one option). */
+  readonly results?: ReactNode;
+}
+
+interface ListCase {
+  readonly name: string;
+  /** Controlled; every element whose `aria-controls` names the List has `data-testid="owner"`. */
+  readonly ui: (props: ListProps) => ReactNode;
+  /** Uncontrolled, with an `openChangeAction`. */
+  readonly uncontrolled: (action: OpenAction) => ReactNode;
+  /** The owner a click opens the listbox from. */
+  readonly opener: () => HTMLElement;
+  readonly Option: (p: { value: string; children: ReactNode }) => ReactNode;
+}
+
+const owners = () => screen.getAllByTestId("owner");
+const listEl = () => document.querySelector<HTMLElement>("[role=listbox]");
+const popupEl = () => screen.getByTestId("popup");
+
+const LIST_CASES: readonly ListCase[] = [
+  {
+    name: "Combobox Input and Trigger",
+    Option: Combobox.Option,
+    opener: () => owners()[1]!,
+    ui: ({ open, keepMounted, own, wrap = (p) => p, results }) => (
+      <Combobox.Root open={open} onOpenChange={() => {}}>
+        <Combobox.Input data-testid="owner" aria-label="Fruit" aria-controls={own} />
+        <Combobox.Trigger data-testid="owner" aria-label="Show fruits" aria-controls={own} />
+        <Combobox.Popup data-testid="popup" keepMounted={keepMounted}>
+          {wrap(
+            <Combobox.List aria-label="Fruits">
+              {results ?? <Combobox.Option value="a">A</Combobox.Option>}
+            </Combobox.List>,
+          )}
+        </Combobox.Popup>
+      </Combobox.Root>
+    ),
+    uncontrolled: (action) => (
+      <Combobox.Root openChangeAction={action}>
+        <Combobox.Input data-testid="owner" aria-label="Fruit" />
+        <Combobox.Trigger data-testid="owner" aria-label="Show fruits" />
+        <Combobox.Popup data-testid="popup">
+          <Combobox.List aria-label="Fruits">
+            <Combobox.Option value="a">A</Combobox.Option>
+          </Combobox.List>
+        </Combobox.Popup>
+      </Combobox.Root>
+    ),
+  },
+  {
+    name: "MultiSelect Trigger",
+    Option: MultiSelect.Option,
+    opener: () => owners()[0]!,
+    ui: ({ open, keepMounted, own, wrap = (p) => p, results }) => (
+      <MultiSelect.Root open={open} onOpenChange={() => {}}>
+        <MultiSelect.Trigger data-testid="owner" aria-label="Fruit" aria-controls={own}>
+          <MultiSelect.Value />
+        </MultiSelect.Trigger>
+        <MultiSelect.Popup data-testid="popup" keepMounted={keepMounted}>
+          {wrap(
+            <MultiSelect.List aria-label="Fruits">
+              {results ?? <MultiSelect.Option value="a">A</MultiSelect.Option>}
+            </MultiSelect.List>,
+          )}
+        </MultiSelect.Popup>
+      </MultiSelect.Root>
+    ),
+    uncontrolled: (action) => (
+      <MultiSelect.Root openChangeAction={action}>
+        <MultiSelect.Trigger data-testid="owner" aria-label="Fruit">
+          <MultiSelect.Value />
+        </MultiSelect.Trigger>
+        <MultiSelect.Popup data-testid="popup">
+          <MultiSelect.List aria-label="Fruits">
+            <MultiSelect.Option value="a">A</MultiSelect.Option>
+          </MultiSelect.List>
+        </MultiSelect.Popup>
+      </MultiSelect.Root>
+    ),
+  },
+];
+
+function expectNoList() {
+  for (const el of owners()) expect(el).not.toHaveAttribute("aria-controls");
+  expect(danglingRefs(document.body)).toEqual([]);
+}
+function expectList() {
+  const list = listEl();
+  expect(list).not.toBeNull();
+  for (const el of owners()) expect(tokens(el, "aria-controls")).toEqual([list!.id]);
+  expect(danglingRefs(document.body)).toEqual([]);
+}
+
+describe.each(LIST_CASES)("$name → List (conventions 1.1.1, #236)", (c) => {
+  it("closed: no aria-controls (the List is not rendered); open: the List; closed again: none", async () => {
+    const { rerender } = render(c.ui({ open: false }));
+    await flushMicrotasks();
+    expect(listEl()).toBeNull();
+    expect(owners()[0]).toHaveAttribute("aria-expanded", "false");
+    expectNoList();
+    await act(async () => rerender(c.ui({ open: true })));
+    await flushTasks(2);
+    expect(popupEl().matches(":popover-open")).toBe(true);
+    // The combobox element is expanded only with its reference in place.
+    expect(owners()[0]).toHaveAttribute("aria-expanded", "true");
+    expectList();
+    await act(async () => rerender(c.ui({ open: false })));
+    await flushTasks(2);
+    expect(listEl()).toBeNull();
+    expectNoList();
+  });
+
+  it("the consumer's own token is kept exactly while closed and merged while open", async () => {
+    const ui = (open: boolean) => (
+      <>
+        {c.ui({ open, own: "mine" })}
+        <span id="mine">Mine</span>
+      </>
+    );
+    const { rerender } = render(ui(false));
+    await flushMicrotasks();
+    for (const el of owners()) expect(el).toHaveAttribute("aria-controls", "mine");
+    await act(async () => rerender(ui(true)));
+    await flushTasks(2);
+    for (const el of owners()) {
+      expect(tokens(el, "aria-controls")).toEqual(["mine", listEl()!.id]);
+    }
+    expect(danglingRefs(document.body)).toEqual([]);
+  });
+
+  it("StrictMode: the double effects leave the List registered", async () => {
+    const { rerender } = render(<StrictMode>{c.ui({ open: true })}</StrictMode>);
+    await flushTasks(2);
+    expectList();
+    await act(async () => rerender(<StrictMode>{c.ui({ open: false })}</StrictMode>));
+    await flushTasks(2);
+    expectNoList();
+  });
+
+  it("keepMounted: the hidden List is not referenced while closed, and is once shown", async () => {
+    const { rerender } = render(c.ui({ open: false, keepMounted: true }));
+    await flushMicrotasks();
+    // In the DOM, inside `<Activity mode="hidden">`, which disconnects its layout effects.
+    expect(document.querySelector("[id$='-list']")).not.toBeNull();
+    expectNoList();
+    await act(async () => rerender(c.ui({ open: true, keepMounted: true })));
+    await flushTasks(2);
+    expectList();
+    await act(async () => rerender(c.ui({ open: false, keepMounted: true })));
+    await flushTasks(2);
+    expect(document.querySelector("[id$='-list']")).not.toBeNull();
+    expectNoList();
+  });
+
+  it("suspending results inside the List: the List is mounted, so it is referenced while they load", async () => {
+    const { Suspender, resolve } = createSuspender();
+    const results = (
+      <Suspense fallback={<span data-testid="loading">Loading</span>}>
+        <Suspender value="r" />
+        <c.Option value="a">A</c.Option>
+      </Suspense>
+    );
+    // In an async act: a render that suspends in a sync act never retries in jsdom.
+    await act(async () => {
+      render(c.ui({ open: true, results }));
+    });
+    await flushTasks(2);
+    expect(screen.getByTestId("loading")).toBeInTheDocument();
+    expectList();
+    await act(async () => resolve("r"));
+    await flushTasks(2);
+    expect(screen.queryByTestId("loading")).toBeNull();
+    expectList();
+  });
+
+  it("a List behind a suspending boundary: not referenced during the fallback, referenced once revealed", async () => {
+    const { Suspender, resolve } = createSuspender();
+    const wrap: Wrap = (list) => (
+      <Suspense fallback={<span data-testid="fallback" />}>
+        <Suspender value="l" />
+        {list}
+      </Suspense>
+    );
+    await act(async () => {
+      render(c.ui({ open: true, wrap }));
+    });
+    await flushTasks(2);
+    expect(screen.getByTestId("fallback")).toBeInTheDocument();
+    expect(listEl()).toBeNull();
+    expectNoList();
+    await act(async () => resolve("l"));
+    await flushTasks(2);
+    expectList();
+  });
+
+  it("server HTML keeps the reference (every part counts as mounted); hydration drops it without a warning", async () => {
+    const { container, server } = await hydrate(c.ui({ open: false }));
+    const serverOwners = [...server.querySelectorAll('[data-testid="owner"]')];
+    expect(serverOwners.length).toBeGreaterThan(0);
+    for (const el of serverOwners) expect(el.getAttribute("aria-controls")).toMatch(/-list$/);
+    for (const el of container.querySelectorAll('[data-testid="owner"]')) {
+      expect(el).not.toHaveAttribute("aria-controls");
+    }
+    expect(danglingRefs(container)).toEqual([]);
+  });
+
+  it("an async open: nothing dangles while it is pending; the List is named once it settles", async () => {
+    const gate = deferred();
+    render(c.uncontrolled(() => gate.promise));
+    await flushMicrotasks();
+    await act(async () => c.opener().click());
+    await flushTasks(2);
+    expect(owners()[0]).toHaveAttribute("data-pending");
+    // Whatever the pending open has rendered, nothing names a missing element.
+    expect(danglingRefs(document.body)).toEqual([]);
+    if (listEl() === null) expectNoList();
+    await act(async () => gate.resolve());
+    await flushTasks(2);
+    expect(owners()[0]).not.toHaveAttribute("data-pending");
+    expect(owners()[0]).toHaveAttribute("aria-expanded", "true");
+    expectList();
+  });
+
+  it("a rejected open leaves no reference behind", async () => {
+    render(
+      c.uncontrolled(async (_next, details) => {
+        await Promise.resolve();
+        details.reject();
+      }),
+    );
+    await flushMicrotasks();
+    await act(async () => c.opener().click());
+    await flushTasks(3);
+    expect(listEl()).toBeNull();
+    expect(owners()[0]).toHaveAttribute("aria-expanded", "false");
+    expectNoList();
   });
 });

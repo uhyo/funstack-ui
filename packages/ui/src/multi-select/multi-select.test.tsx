@@ -137,7 +137,8 @@ describe("MultiSelect (jsdom)", () => {
       expect(t).toHaveAttribute("type", "button");
       expect(t).toHaveAttribute("role", "combobox");
       expect(t).toHaveAttribute("aria-expanded", "false");
-      expect(t).toHaveAttribute("aria-controls", expect.stringMatching(/-list$/));
+      // The List is not rendered while closed, so nothing names it (conventions 1.1.1, #236).
+      expect(t).not.toHaveAttribute("aria-controls");
       expect(t).not.toHaveAttribute("aria-activedescendant");
       expect(t).not.toHaveAttribute("aria-required");
       expect(t).not.toHaveAttribute("aria-haspopup");

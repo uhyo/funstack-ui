@@ -112,7 +112,8 @@ const preventDefault = (event: { preventDefault(): void }) => event.preventDefau
  * `Field.Error`'s. Focus it receives passes to the button.
  *
  * Owned keys (conventions 1.2): `id`, `type`, `role`, `disabled`, `aria-expanded`,
- * `aria-controls` (token-merged), `aria-activedescendant`, `aria-required`, `popovertarget`
+ * `aria-controls` (token-merged; the List's id only while the List is mounted, conventions
+ * 1.1.1), `aria-activedescendant`, `aria-required`, `popovertarget`
  * (written after hydration), `form`, `onClick`, `onKeyDown`, `onFocus`, `onBlur`,
  * `data-open`, `data-pending`, `data-disabled`, `data-required`; inside a `Field.Root` also
  * `aria-describedby` (token-merged), `aria-invalid` and `data-invalid`.
@@ -240,7 +241,8 @@ export function MultiSelectTrigger({
     disabled,
     // Shown (the listbox is in the top layer); `data-open` is the optimistic one (B.9).
     "aria-expanded": popover.shown,
-    "aria-controls": ids.list,
+    // Only while the List is mounted (conventions 1.1.1, #236): closed, the Popup renders none.
+    ...(ctx.listPresent && { "aria-controls": ids.list }),
     "aria-activedescendant":
       ctx.activeValue === null ? undefined : optionId(ids.optionPrefix, ctx.activeValue),
     "aria-required": required || undefined,

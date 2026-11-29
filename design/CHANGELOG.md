@@ -18431,3 +18431,47 @@ From the second review of `dev/231`, S3.
   section, and item 1 of the "#231 implemented" entry above, said recipes first. No behaviour
   differs: a value and a recipe never set the same property, and the section now says that this
   is why the order of the two is free.
+
+## 2026-11-30, #236: combobox `aria-controls` only while the List is mounted
+
+Dogfood run 5, finding 3: axe-core 4.14.1 reported a critical `aria-valid-attr-value` on
+`Combobox.Trigger`, a `<button aria-controls="…-list">` while the List was not rendered.
+
+- **Amended (conventions 1.1.1):** the "combobox `aria-controls`" exception is removed.
+  `Combobox.Input`, `Combobox.Trigger` and `MultiSelect.Trigger` reference the List through
+  `aria-controls` only while it is mounted, through the same `usePartPresence` as the other
+  owners (the List registers from a layout effect; the server HTML keeps the reference until
+  hydration). The key is omitted while absent, so a consumer's own tokens stay.
+- **Why narrowed rather than reworded:** the exception rested on ARIA 1.2 requiring
+  `aria-controls` on `combobox`. The APG combobox pattern says "`aria-controls` only needs to be
+  set when the popup is visible"; the ARIA editor's draft moved it from required to supported
+  (w3c/aria#1335, merged 2020-12-16, for 1.3); ARIA 1.2's own fallback table maps a missing
+  combobox `aria-controls` to "no mapping", and a dangling id meets the 1.2 "MUST" no better.
+  axe exempts a collapsed `role="combobox"` (`aria-expanded="false"`) from both
+  `aria-required-attr` and the idref check, so dropping the attribute costs nothing there, and
+  the Trigger (`button`, no `aria-expanded` as an invoker) gets no exemption at all. No
+  assistive technology behaviour depends on a reference to a missing element: there is
+  nothing to move to or read; the reference arrives in the commit that mounts the List, before
+  the popup is shown and `aria-expanded` becomes `"true"`.
+- **Rejected alternative:** pointing the Trigger's `aria-controls` at the always-rendered
+  Popup. The Popup has no role (a plain container of List, Empty and Status), the controlled
+  widget is the listbox, the Trigger already names the Popup through `popovertarget`, and the
+  Input and the Trigger would then name different elements.
+- **Kept (conventions 1.1.1, reworded):** Tabs, `role="tab"` only: the tab whose panel is not
+  rendered is unselected (`aria-selected="false"`, which axe exempts).
+- **Audit:** every other part that renders `aria-controls`, `aria-owns`, `aria-describedby`,
+  `aria-labelledby` or `aria-activedescendant` either references an element that is always
+  rendered (the NumberField step buttons → the Input; the Tooltip Trigger → its Popup, whose
+  element always renders), goes through `usePartPresence` or a registration count (Title,
+  Description, GroupLabel, Menu Trigger, Field parts, the Combobox and MultiSelect Label, the
+  Slider and NumberField labels), or is one of the kept exceptions (Progress and Meter, Tabs).
+  `aria-activedescendant` names a mounted Option only (revalidated after every commit). No part
+  renders `aria-owns`.
+- Tests: `src/__tests__/part-references.test.tsx` gains the List rows (closed, open, closed
+  again; consumer tokens; StrictMode; `keepMounted`; suspending results; a List behind a
+  suspending boundary; server HTML and hydration; a pending and a rejected `openChangeAction`),
+  and its and `field-references.test.tsx`'s dangling-reference check now covers `aria-controls`
+  and `aria-activedescendant`. `src/__tests__/listbox-axe.browser.test.tsx` runs axe over a
+  Combobox and a MultiSelect closed, open and closed again on every engine (with the old
+  Trigger it fails with `aria-valid-attr-value`). The Menubar row's axe helper moved to
+  `src/__tests__/axe.ts`.

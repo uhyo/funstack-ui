@@ -1,5 +1,5 @@
 "use client";
-import { use, useCallback } from "react";
+import { use, useCallback, useLayoutEffect } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
@@ -73,7 +73,9 @@ export function MultiSelectList({
       "MultiSelect.List: rendered outside a MultiSelect.Popup. The listbox must be inside the " +
         "Popup, which is the element the library shows and hides.",
   );
-  const { listRef } = ctx;
+  const { listRef, registerList } = ctx;
+  // The owner's `aria-controls` names this element only while it is mounted (#236).
+  useLayoutEffect(registerList, [registerList]);
   const checkName = useNameWarning(
     isDev &&
       "MultiSelect.List: the listbox has no accessible name. Render a MultiSelect.Label, or give " +

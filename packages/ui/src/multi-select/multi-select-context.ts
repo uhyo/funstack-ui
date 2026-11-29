@@ -35,6 +35,11 @@ export interface MultiSelectContextValue {
   /** A `MultiSelect.Label` is mounted (the List's `aria-labelledby` names it only then). */
   readonly hasLabel: boolean;
   /**
+   * A `MultiSelect.List` is mounted (`usePartPresence`; `true` until the Root's first commit): the
+   * `aria-controls` that names it is emitted only then (conventions 1.1.1, #236).
+   */
+  readonly listPresent: boolean;
+  /**
    * The enclosing `Field.Label`'s id while one is mounted (field-form.md 4.2, #217): names the
    * List when no `MultiSelect.Label` is mounted.
    */
@@ -56,6 +61,8 @@ export interface MultiSelectContextValue {
   readonly registerStatus: () => () => void;
   /** Registers a mounted `MultiSelect.Label`; returns the unregistration. */
   readonly registerLabel: () => () => void;
+  /** Registers a mounted `MultiSelect.List` (`useLayoutEffect(registerList, [registerList])`). */
+  readonly registerList: () => () => void;
   /** Make `value` the active option (urgent; never dispatches). */
   readonly setActive: (value: string | null) => void;
   /** A pick (B.5): toggles the option; the listbox stays open. */

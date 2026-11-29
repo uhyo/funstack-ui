@@ -50,6 +50,7 @@ import { useComboboxText } from "./use-combobox-text.js";
 import { useDeferredLeave } from "../internal/use-deferred-leave.js";
 import { useMultipleSelection } from "../internal/action/use-multiple-selection.js";
 import { useOptionRegistry } from "../internal/use-option-registry.js";
+import { usePartPresence } from "../internal/use-part-presence.js";
 import type {
   ComboboxChipEntry,
   ComboboxChipsValue,
@@ -693,6 +694,9 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
       learnChipLabels([[optionValue, label]]);
     }
   });
+  // The List the Input's and Trigger's `aria-controls` name, only while it is mounted
+  // (conventions 1.1.1, #236): closed, the Popup renders no children.
+  const { present: listPresent, register: registerList } = usePartPresence();
   // A value that joined the selection from outside (a controlled parent, a reset) takes the
   // cache's entry, if an Option for it was ever mounted.
   useLayoutEffect(() => {
@@ -1284,6 +1288,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     empty,
     loading,
     hasLabel: labelCount > 0,
+    listPresent,
     fieldLabelId: field?.referencedIds.label,
     disabled,
     readOnly,
@@ -1293,6 +1298,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     registerOption,
     registerStatus,
     registerLabel,
+    registerList,
     setActive,
     accept,
     clear,

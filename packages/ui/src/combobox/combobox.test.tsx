@@ -312,13 +312,14 @@ describe("Combobox", () => {
       expect(label.tagName).toBe("LABEL");
       expect(label).toHaveAttribute("for", i.id);
       expect(label.id).not.toBe("");
-      expect(i.getAttribute("aria-controls")).toMatch(/-list$/);
+      // The List is not rendered while closed, so nothing names it (conventions 1.1.1, #236).
+      expect(i).not.toHaveAttribute("aria-controls");
       const t = trigger();
       expect(t).toHaveAttribute("type", "button");
       expect(t).toHaveAttribute("tabindex", "-1");
       // The browser exposes the listbox's state on the invoker: no `aria-expanded` (#121).
       expect(t).not.toHaveAttribute("aria-expanded");
-      expect(t).toHaveAttribute("aria-controls", i.getAttribute("aria-controls"));
+      expect(t).not.toHaveAttribute("aria-controls");
       // Written after hydration (#112, #121); absent from the server HTML (the "Trigger close"
       // rows).
       expect(t).toHaveAttribute("popovertarget", popup().id);
@@ -351,6 +352,7 @@ describe("Combobox", () => {
       const l = list();
       expect(l).toHaveAttribute("role", "listbox");
       expect(input()).toHaveAttribute("aria-controls", l.id);
+      expect(trigger()).toHaveAttribute("aria-controls", l.id);
       expect(l).toHaveAttribute("aria-labelledby", screen.getByTestId("label").id);
       expect(input()).toHaveAttribute("aria-expanded", "true");
       expect(screen.getByRole("listbox", { name: "Country" })).toBe(l);
