@@ -261,13 +261,13 @@ describe("trackSwipe", () => {
     }
 
     /** A click on `target` after the release; whether something swallowed it. */
-    function click(target: Element): { prevented: boolean; heard: boolean } {
+    function click(target: Element, detail = 1): { prevented: boolean; heard: boolean } {
       let heard = false;
       const listener = () => {
         heard = true;
       };
       target.addEventListener("click", listener);
-      const event = new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 });
+      const event = new MouseEvent("click", { bubbles: true, cancelable: true, detail });
       target.dispatchEvent(event);
       target.removeEventListener("click", listener);
       return { prevented: event.defaultPrevented, heard };
@@ -357,6 +357,25 @@ describe("trackSwipe", () => {
       fire("pointermove", document, 0, 20);
       fire("pointerup", document, 0, 20);
       expect(end).toHaveBeenCalledTimes(1);
+      expect(click(link)).toEqual({ prevented: false, heard: true });
+    });
+
+    it("the click guard lasts one task and lets a keyboard activation through", () => {
+      vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+      setup();
+      const link = makeLink();
+      const other = document.createElement("span");
+      inner.append(other);
+      // Dragged 40 px across the axis and released off the link: its click goes elsewhere, so
+      // nothing consumes the guard.
+      fire("pointerdown", link, 0, 0);
+      dragStart(link);
+      fire("pointermove", document, 40, 0);
+      fire("pointerup", other, 40, 0);
+      // Within the task: Enter on the link (`detail` 0) is not the pointer's click.
+      expect(click(link, 0)).toEqual({ prevented: false, heard: true });
+      vi.advanceTimersByTime(0);
+      // A task later the guard is gone: even a pointer click goes through.
       expect(click(link)).toEqual({ prevented: false, heard: true });
     });
 

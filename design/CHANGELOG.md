@@ -18070,3 +18070,20 @@ From the review of `dev/232` (`memo/reviewer/review-232.md`).
   assert what follows from whether it fired a `dragstart` (not observed locally).
 - Docs: the Drawer page's `draggable="true"` row says a link dragged 6 px or more without moving
   the drawer is not followed. CLAUDE.md's Browser tests section names the CDP `touch` helper.
+
+## 2026-11-29, #232: review follow-up, round 2
+
+From the round-2 review of `dev/232` (`memo/reviewer/review-232.md`, findings 8 to 10).
+
+- **Rule (drawer.md 4.1, Press):** the click guard swallows only a pointer click (`detail`
+  above 0). A keyboard or synthetic activation (`detail` 0) goes through, even inside the
+  guard's one-task window.
+- Tests: `swipe.test.ts` "the click guard lasts one task and lets a keyboard activation
+  through": a sideways drag on the link with its drag prevented, released on another element (no
+  click on the link); a `detail: 0` click on the link goes through, then after
+  `vi.advanceTimersByTime(0)` a `detail: 1` click does too. The row fails when the expiry timer is
+  a no-op and when the `detail` check is removed. (The `detail: 0` click cannot pin the expiry on
+  its own once the `detail` check exists, hence the second click.)
+- Not done: pinning WebKit's outcome in the link rows (`linkDragsNatively`). CI passed on
+  1f6c3753 with WebKit, but the rows do not log whether WebKit fired a `dragstart`; it stays a
+  follow-up (`memo/developer/issue-232.md`).

@@ -135,7 +135,8 @@ interface DragGuard {
  * it before any `pointermove`, Chromium after the first one, so the direction is not known
  * yet). A press whose native drag it prevented, that moved `SWIPE_SLOP` px and did not swipe,
  * has its `click` on that element swallowed, as the native drag would have: a drag never
- * follows a link. A shorter move still clicks, as it does on a button. Once a drag was prevented,
+ * follows a link. Only a pointer click (`detail` above 0) in the release's task: a keyboard
+ * activation, or a release elsewhere followed by Enter, is untouched. A shorter move still clicks, as it does on a button. Once a drag was prevented,
  * a text selection the press makes is removed: the native drag would not have selected.
  */
 function guardNativeDrag(doc: Document, down: PointerEvent): DragGuard {
@@ -175,6 +176,8 @@ function guardNativeDrag(doc: Document, down: PointerEvent): DragGuard {
     if (event.type !== "pointerup" || target === null || !moved || guard.swiped) return;
     // The `click` follows the `pointerup` in the same task.
     const onClick = (click: MouseEvent): void => {
+      // `detail` 0: a keyboard or synthetic activation, not the pointer's click.
+      if (click.detail === 0) return;
       if (!(click.target instanceof Node) || !target.contains(click.target)) return;
       click.preventDefault();
       click.stopImmediatePropagation();

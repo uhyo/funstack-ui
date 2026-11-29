@@ -10,3 +10,10 @@
   (`toPagePoint`). No `hasTouch` context needed; pointerType is "touch" and implicit capture works.
 - Debug trick: browser test console output is swallowed in this setup; fail an `expect(log).toBe("")`
   to read a trace.
+
+## Follow-ups
+
+- WebKit outcome of the link rows in `drawer.browser.test.tsx` (`linkDragsNatively`): learn
+  whether Playwright's WebKit fires a link `dragstart` under a real mouse drag (needs a CI run
+  or a machine where WebKit launches), then pin it (a `dragstart` required, or the
+  no-drag click branch) instead of accepting either. Review round 2, nit 10.
