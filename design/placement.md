@@ -142,7 +142,9 @@ hydration on the page is exactly the default mode's page, with no consumer CSS r
   entries under the consumer's `style` prop (function form resolved; a `render` element's own
   `style` merged). A consumer's `style` on a server-rendered element is blocked by the same
   policy, so nothing is lost before hydration, and after it the override order is the default
-  mode's ("the consumer's entry wins"). A function-form `render` receives `props.style`
+  mode's ("the consumer's entry wins"; `OTPField.Input` and `OTPField.Slot` are the exception in
+  both modes: their style is owned and wins over the consumer's, as before). A function-form
+  `render` receives `props.style`
   `undefined` while withheld; a style it adds itself is its own.
 - **After hydration** the part renders again once (a sync-lane render, so no view transition
   starts) and React writes the style through the CSSOM. A consumer's CSS `transition` on a
@@ -181,7 +183,8 @@ part withholds its `style` it names its recipes instead:
   entry of `STYLE_SHA256` and a hash-based policy needs no nonce (a provider with
   `inlineStyles` alone). Its own precedence bucket keeps Fizz from merging it with the tooltip
   rule (the constraint above). The provider renders it whether or not the page uses a part with
-  a recipe: about 1.5 kB in `<head>`, the price of a hash that does not depend on the page.
+  a recipe: 3.4 kB of text in `<head>` (30 rules, every declaration with `!important`), the
+  price of a hash that does not depend on the page.
 - **Every declaration is `!important`.** The stand-in takes the place of an inline style, which
   beats the consumer's stylesheet; so does the stand-in. A consumer's `style` override of the
   same property therefore takes effect at hydration, not before.
@@ -286,14 +289,21 @@ would itself be reported as a violation.
 **Implementers.**
 
 - A part passes its library style to the shared render hook as two options beside the
-  consumer's `style`: the entries (merged under the consumer's there, which replaces the
-  per-part `(s) => ({ ...library, ...resolveStateValue(style, s) })`) and the recipe tokens that
-  cover the constant ones. The hook reads the provider, decides "withheld" with
+  consumer's `style`: `styleRecipe`, the **recipe constants** that apply (each one carries its
+  token and its entries, so the hook derives both the inline entries and the tokens from it and
+  needs no token table), and `libraryStyle`, the entries **no recipe covers** (the values). The
+  hook merges recipe entries, then `libraryStyle`, then the consumer's `style`, then a `render`
+  element's own (which replaces the per-part
+  `(s) => ({ ...library, ...resolveStateValue(style, s) })`). It reads the provider, decides
+  "withheld" with
   `useSyncExternalStore(noop, () => false, () => mode === "after-hydration" && hasStyle)`
   (`hasStyle`: the part has library entries or a `style` prop or a `render` element, so a part
   with nothing to apply does not render twice), and renders either the `style` or the
-  `data-fsui-style` tokens. Every client part renders through the hook; none calls
-  `renderElement` directly any more.
+  `data-fsui-style` tokens.
+- **Every client part takes the decision from that one hook.** A part that returns `null`
+  before it renders (`Avatar.Image`, `Avatar.Fallback`: a function `render` must not run then)
+  cannot go through the render hook; it calls the decision hook itself, before the early
+  return, and hands the result to `renderElement`. No part decides any other way.
 - An element a part renders itself (the hidden controls, the Slider's range input) takes its
   two props from the same decision through one shared hook.
 - A directive-free Root with library entries (`Progress.Root`, `Meter.Root`) cannot read the

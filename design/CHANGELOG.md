@@ -18368,3 +18368,35 @@ From the round-2 review of `dev/232` (`memo/reviewer/review-232.md`, findings 8 
 - Not done: pinning WebKit's outcome in the link rows (`linkDragsNatively`). CI passed on
   1f6c3753 with WebKit, but the rows do not log whether WebKit fired a `dragstart`; it stays a
   follow-up (`memo/developer/issue-232.md`).
+
+## 2026-11-29, #231 implemented: implementation notes
+
+From the developer's notes on `dev/231` (`memo/developer/issue-231.md`): seven internal
+deviations, no behaviour change against placement 12.1. Each checked against the design.
+
+- **1. `styleRecipe` takes recipe constants, `libraryStyle` only the entries no recipe covers.
+  Confirmed, 12.1 "Implementers" amended.** The design had "the entries and the recipe tokens
+  that cover the constant ones". A constant that carries its token and its entries is the "one
+  source for both forms" rule applied to the hook's input too, and the hook needs no token
+  table. Merge order: recipes, `libraryStyle`, the consumer's `style`, a `render` element's.
+- **2. `Avatar.Image` and `Avatar.Fallback` still call `renderElement`. Confirmed, 12.1
+  amended.** They return `null` before rendering, so a function `render` does not run, which
+  the render hook cannot follow. They call the same decision hook before the early return. The
+  rule that mattered ("one decision for every part") holds; the sentence "none calls
+  `renderElement` directly any more" was a means and is replaced.
+- **3. `OTPField.Input` and `OTPField.Slot` keep their style owned, over the consumer's.
+  Confirmed, 12.1 amended to say so.** This is the behaviour before #231 (the style was in the
+  owned layer; otp-field.md 6); the task "convert every row to `libraryStyle`" would have
+  silently turned it into "the consumer wins". Under the switch the whole merged style is
+  withheld and the `otp-input` / `otp-slot` recipes stand in, as for any part.
+- **4. The "value disappears after hydration" row is in `progress.test.tsx`. Confirmed, testing
+  10.1 amended.**
+- **5. `Slider.Thumb` gained a `useId()` for its rule id. Confirmed, no text change.** The
+  addendum allowed for it ("only the value-bearing parts need one, and most have it already");
+  the Thumb's existing id can be a Field's consumer id, which must not key a rule.
+- **6. The stand-in stylesheet is 3.4 kB, not "about 1.5 kB". Accepted, 12.1 amended.** The
+  estimate did not count `!important` on every declaration nor the 18 area rules at full
+  length. Still one constant text with one hash, rendered only under the switch.
+- **7. `Dialog.Trigger`'s "no Popup" development check reads the Trigger's `ownerDocument`.
+  Confirmed.** A fix outside #231's scope that the iframe browser row exposed: a root rendered
+  into another document looked its Popup up in the wrong one. Development only.
