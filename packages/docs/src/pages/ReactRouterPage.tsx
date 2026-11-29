@@ -520,7 +520,14 @@ export default function handleRequest(
 }`}</CodeBlock>
       <p>
         The root loader hands the same value to <code>CSPProvider</code> (
-        <a href="/concepts/content-security-policy">Content Security Policy</a>).
+        <a href="/concepts/content-security-policy">Content Security Policy</a>). The policy above
+        has no <code>style-src-attr 'unsafe-inline'</code>, so the provider also gets{" "}
+        <code>inlineStyles="after-hydration"</code>: no library part renders a <code>style</code>{" "}
+        attribute into the HTML (
+        <a href="/concepts/content-security-policy#inline-styles-after-hydration">
+          No inline styles in the HTML
+        </a>
+        ).
       </p>
       <p>
         The nonce must stay the document&apos;s for the page&apos;s whole life. The header that
@@ -556,7 +563,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links nonce={nonce} />
       </head>
       <body>
-        <CSPProvider nonce={nonce}>{children}</CSPProvider>
+        <CSPProvider nonce={nonce} inlineStyles="after-hydration">
+          {children}
+        </CSPProvider>
         <ScrollRestoration nonce={nonce} />
         <Scripts nonce={nonce} />
       </body>
