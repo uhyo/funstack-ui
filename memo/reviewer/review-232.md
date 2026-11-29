@@ -90,3 +90,83 @@ a drag starts a link drag, which is now prevented. That is harmless in a navigat
 context menu comes from `contextmenu`, not `dragstart`, so it should still open. The CHANGELOG
 already lists this as a device check. Limiting the prevention to `pointerType !== "touch"` is an
 option if a device shows otherwise.
+
+# Round 2: 1f6c3753 (on top of 65c0075e)
+
+Verdict: **acceptable with minor fixes.** Finding 1 is fixed, and so are nits 2 to 7. One test
+gap is left (finding 8).
+
+## Verified
+
+- **Test and check runs.** `swipe.test.ts` passes 18 rows, and `drawer.browser.test.tsx` passes
+  34 rows in Chromium and Firefox, including the CDP touch rows. WebKit is left to CI. The full
+  jsdom suite, typecheck, lint and format:check pass. One jsdom run showed 290 failures while it
+  shared the machine with typecheck and lint; two reruns were clean, so this was load, not the
+  branch.
+- **The new tests fail without the fix.**
+  - With round-1 `swipe.ts`: the jsdom rows "from a candidate press to its release ..." and "a
+    prevented drag that moved past the slop ..." fail. The new browser row "a mouse drag across
+    the axis on a link ..." fails in Chromium and Firefox.
+  - With only `removeAllRanges()` removed: the cross-axis browser row fails in Chromium (its
+    selection assertion).
+  - With only the `stop()` after a swallowed click removed: the jsdom "only that click" step
+    fails.
+  - With only `setTimeout(stop, 0)` removed: **every row still passes** (finding 8).
+- **Click-swallow listener lifetime**, read in the code:
+  - It is armed only at a `pointerup`, after a prevented drag, a move of at least 6 px, and no
+    swipe.
+  - It is removed by the first click inside the prevented element (`stop()`), by the one-task
+    timer, by `dispose()` (`cleanup = stop`), and by the next candidate press
+    (`guard?.dispose()`).
+  - A `pointercancel` only detaches the press listeners and never arms it (jsdom row).
+  - The press listeners themselves are detached at that pointer's `pointerup` or
+    `pointercancel`, at the next candidate press, or at `dispose()`.
+  - `cancel()` (Escape, or the dialog closing) leaves the guard in place until the release, as
+    designed.
+- **Keyboard activation right after a press** (browser probe, Chromium and Firefox):
+  1. Drag 40 px sideways on a link and release; the link is not followed.
+  2. Call `link.focus()` and press Enter; the link is followed once.
+- **Selections made before the press** (browser probe):
+  - A paragraph selection made before a sideways link drag: Chromium clears it at
+    `pointerdown`, before the guard acts (that is the engine's own behaviour on a press).
+    Firefox keeps it through the drag and the release.
+  - In both engines, an `<input>` selection (`setSelectionRange(0, 5)`, then a link drag) keeps
+    `0-5`.
+  - `selectedSincePress` compares against the snapshot taken at the press, so a selection the
+    press did not change is never removed.
+- **`draggableByDefault`.** It returns false for `"true"` or `"false"`, compared after trimming
+  and case-insensitively. `"auto"` or an invalid value falls back to `draggable`, and SVG
+  `<a href>`, `xlink:href` and `<image>` are covered. This matches the drawer.md Press row and
+  the docs row.
+- **CHANGELOG.** The new entry is appended, with a correction section. No existing line was
+  removed.
+- **WebKit gating.** `linkDragsNatively = browserName !== "webkit"` only relaxes the "a
+  `dragstart` happened" check. The click count is then derived from whether a `dragstart` fired,
+  so the row holds either way. This is acceptable until CI shows WebKit's behaviour.
+
+## Should-fix
+
+8. **The one-task expiry of the click guard is untested.** `packages/ui/src/internal/swipe.ts`,
+   `guardNativeDrag`, `const timer = setTimeout(stop, 0)`. Replacing it with a no-op passes
+   every jsdom and browser row. This expiry is what keeps a later keyboard activation working.
+   - If the release lands off the prevented link (its click goes to a common ancestor and is
+     not consumed), only the timer removes the guard.
+   - Without the timer, the next Enter on that link would be swallowed, since a keyboard
+     activation is not a candidate press and would not dispose the guard.
+
+   Add a jsdom row (the file already uses fake timers):
+   1. Press on the link and prevent its drag.
+   2. Move 40 px across the axis.
+   3. Fire `pointerup` on another element, and fire no click on the link.
+   4. Call `vi.advanceTimersByTime(0)`.
+   5. A `click` on the link with `detail: 0` must go through.
+
+## Nit
+
+9. `onClick` in `guardNativeDrag` could also skip `click.detail === 0` (keyboard or synthetic
+   activation). That would make the guard safe even inside its one-task window. It is optional
+   if finding 8's row pins the expiry.
+10. `packages/ui/src/drawer/drawer.browser.test.tsx`, `linkDragsNatively`. Once CI shows whether
+    WebKit fires a link `dragstart` under a Playwright mouse drag, pin that outcome instead of
+    accepting either. Otherwise the WebKit row passes even if WebKit behaves unlike the
+    documented rule.
