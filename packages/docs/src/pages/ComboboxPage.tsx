@@ -261,6 +261,29 @@ export function ComboboxPage() {
   <Combobox.Popup>…</Combobox.Popup>
 </Combobox.Root>`}</CodeBlock>
 
+      <h4 id="locale-switch">Switching the language</h4>
+      <p>
+        <code>defaultInputValue</code> is read once, when the Root mounts. If the app switches
+        language without remounting the page, the input keeps the selection's text in the old
+        language: a new <code>defaultInputValue</code> is ignored, and the library never derives the
+        text from <code>value</code>. Remount the Root with a <code>key</code> on the locale, so it
+        starts again from the new <code>defaultInputValue</code>:
+      </p>
+      <CodeBlock>{`<Combobox.Root
+  key={locale}
+  defaultValue={trip.city}
+  defaultInputValue={cityName(trip.city, locale)}
+  valueChangeAction={saveCity}
+>`}</CodeBlock>
+      <p>
+        A remount also resets the uncontrolled value to <code>defaultValue</code>, so pass the saved
+        selection there. A controlled <code>inputValue</code> that you rewrite on the switch is not
+        enough on its own: the Root keeps the label it last learnt for the selected value (from its
+        first text, or from the option when the listbox shows it), and until the listbox has shown
+        that option in the new language, focus leaving the input reverts the text to the old label
+        (without <code>allowCustomValue</code>).
+      </p>
+
       <h3 id="props">Props</h3>
       <h4>
         <code>Combobox.Root</code>
