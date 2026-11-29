@@ -462,6 +462,70 @@ import { archive } from "./actions"; // "use server"
         <a href="/components/toolbar">Toolbar</a> a disabled Button stays focusable and in the
         arrow-key sequence (<code>aria-disabled</code>, the APG Toolbar rule).
       </p>
+
+      <h4 id="first-state">The first state of a long action</h4>
+      <p>
+        A long action often shows a first state before its real progress: &quot;Preparing…&quot;
+        while an upload starts. A <code>setState</code> in the action's synchronous part (before its
+        first <code>await</code>) does not show it. That update is part of the transition, and React{" "}
+        <a href="/concepts/action-props#what-waits">holds it until the action settles</a>, so the
+        first state never paints. With a Button the click starts the action, so set the first state
+        inside it, with{" "}
+        <a href="https://react.dev/reference/react/useOptimistic">
+          <code>useOptimistic</code>
+        </a>{" "}
+        instead: an optimistic value shows at once while the action is pending.
+      </p>
+      <CodeBlock>{`type Phase = "idle" | "preparing" | "sending";
+
+function Upload({ file }: { file: File }) {
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [sent, setSent] = useState(0);
+  // While the action runs: "preparing", until an urgent update has moved \`phase\` on.
+  const [shownPhase, showPreparing] = useOptimistic(phase, (current: Phase) =>
+    current === "sending" ? current : "preparing",
+  );
+
+  return (
+    <>
+      <Button
+        whilePending="ignore"
+        action={async () => {
+          showPreparing(null); // shown at once
+          const upload = await startUpload(file);
+          setPhase("sending"); // after an await: urgent, renders at once
+          for await (const bytes of upload.chunks()) setSent(bytes);
+          startTransition(() => setPhase("idle")); // part of the action's final commit
+        }}
+      >
+        Upload
+      </Button>
+      {shownPhase === "preparing" && <p>Preparing…</p>}
+      {shownPhase === "sending" && (
+        <Progress.Root value={sent} max={file.size} aria-label="Upload">…</Progress.Root>
+      )}
+    </>
+  );
+}`}</CodeBlock>
+      <ul>
+        <li>
+          The reducer is what lets the later updates through. React runs it again whenever{" "}
+          <code>phase</code> changes while the action is pending, so once the urgent{" "}
+          <code>setPhase("sending")</code> lands it returns <code>"sending"</code>, and the progress
+          bar replaces &quot;Preparing…&quot;. Without a reducer the optimistic value would hide{" "}
+          <code>phase</code> until the action settles.
+        </li>
+        <li>
+          When the action settles, the optimistic value is dropped and <code>shownPhase</code> is{" "}
+          <code>phase</code> again. If the action fails while preparing, &quot;Preparing…&quot;
+          disappears with it.
+        </li>
+        <li>
+          The updates after an <code>await</code> are plain <code>setState</code> calls because they
+          must paint while the action runs. See the warning on the{" "}
+          <a href="/components/progress">Progress</a> page.
+        </li>
+      </ul>
     </DocPage>
   );
 }

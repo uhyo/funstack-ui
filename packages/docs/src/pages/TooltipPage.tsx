@@ -531,6 +531,51 @@ export function TooltipPage() {
         The native <code>interestfor</code> path only applies to buttons and links; any other
         element (a focusable <code>&lt;span tabIndex={"{0}"}&gt;</code>) always uses the JS path.
       </p>
+      <h4 id="toggle-trigger">A Toggle or ToggleGroup.Item as the Trigger</h4>
+      <CodeBlock>{`<ToggleGroup.Root aria-label="Text style" defaultValue={["bold"]} valueChangeAction={saveStyles}>
+  <Tooltip.Root provides="name">
+    <Tooltip.Trigger render={<ToggleGroup.Item value="bold" className="tool" />}>
+      <BoldIcon />
+    </Tooltip.Trigger>
+    <Tooltip.Popup className="tip">Bold</Tooltip.Popup>
+  </Tooltip.Root>
+  <Tooltip.Root provides="name">
+    <Tooltip.Trigger render={<ToggleGroup.Item value="italic" className="tool" />}>
+      <ItalicIcon />
+    </Tooltip.Trigger>
+    <Tooltip.Popup className="tip">Italic</Tooltip.Popup>
+  </Tooltip.Root>
+</ToggleGroup.Root>
+
+<Tooltip.Root>
+  <Tooltip.Trigger render={<Toggle pressedChangeAction={setTrackChanges} className="tool" />}>
+    Track changes
+  </Tooltip.Trigger>
+  <Tooltip.Popup className="tip">Mark every edit for review</Tooltip.Popup>
+</Tooltip.Root>`}</CodeBlock>
+      <p>
+        The <code>render</code> element is a library part, and each part keeps its own job.{" "}
+        <code>Tooltip.Trigger</code> adds only its ARIA relation (<code>aria-labelledby</code> or{" "}
+        <code>aria-describedby</code>, token-merged) and the listeners it attaches through the{" "}
+        <code>ref</code>. The <code>ToggleGroup.Item</code> or <code>Toggle</code> renders the{" "}
+        <code>&lt;button&gt;</code> and owns what it always owns: <code>type</code>,{" "}
+        <code>aria-pressed</code>, <code>data-pressed</code>, <code>data-pending</code>, the click
+        and, in a group, the roving focus.
+      </p>
+      <ul>
+        <li>
+          Put the Toggle's or Item's props on the <code>render</code> element: <code>value</code>,{" "}
+          <code>disabled</code>, the action, and <code>className</code>, which may then be a
+          function of the Item's state. Leave <code>className</code> off{" "}
+          <code>Tooltip.Trigger</code>: the two are joined as strings, which does not work with a
+          function. Children may go on either.
+        </li>
+        <li>
+          A disabled Toggle or Item outside a Toolbar is natively disabled and shows no tooltip.
+          Inside a <a href="/components/toolbar">Toolbar</a> it is <code>aria-disabled</code>, so it
+          stays focusable and its tooltip still opens.
+        </li>
+      </ul>
       <h4>Placement entirely in CSS</h4>
       <CodeBlock>{`<Tooltip.Popup side={null} className="tip tip-beside">...</Tooltip.Popup>`}</CodeBlock>
       <CodeBlock language="css">{`.tip-beside {

@@ -23,9 +23,20 @@ export function AiAgentsPage() {
         <code>funstack-ui-knowledge</code>, and an installer that copies it into your project. Run
         it in your project's root, with <code>@funstack/ui</code> installed:
       </p>
-      <CodeBlock language="bash">{`npx -p @funstack/ui funstack-ui-skill-installer
+      <CodeBlock language="bash">{`npx funstack-ui-skill-installer
 # or
-pnpm dlx --package @funstack/ui funstack-ui-skill-installer
+pnpm exec funstack-ui-skill-installer
+# or
+yarn run funstack-ui-skill-installer`}</CodeBlock>
+      <p>
+        These run the installer of the package in your <code>node_modules</code>, so the skill
+        matches the installed version and the bundled docs it points to. Without the package
+        installed, a download command works too, but it fetches the latest release, whose skill may
+        describe a different version from the one in your lockfile:
+      </p>
+      <CodeBlock language="bash">{`pnpm dlx --package @funstack/ui funstack-ui-skill-installer
+# or
+npx -p @funstack/ui funstack-ui-skill-installer
 # or
 yarn dlx -p @funstack/ui funstack-ui-skill-installer`}</CodeBlock>
       <p>
@@ -35,7 +46,7 @@ yarn dlx -p @funstack/ui funstack-ui-skill-installer`}</CodeBlock>
         is no terminal to ask in, it reads the target directory from <code>SKILL_INSTALL_PATH</code>{" "}
         instead:
       </p>
-      <CodeBlock language="bash">{`SKILL_INSTALL_PATH=./.claude/skills npx -p @funstack/ui funstack-ui-skill-installer`}</CodeBlock>
+      <CodeBlock language="bash">{`SKILL_INSTALL_PATH=./.claude/skills npx funstack-ui-skill-installer`}</CodeBlock>
       <p>
         In an interactive terminal the variable is ignored and the prompt appears; add{" "}
         <code>&lt; /dev/null</code> to the command to use the variable there.
