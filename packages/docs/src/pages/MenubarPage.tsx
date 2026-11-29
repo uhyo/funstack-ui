@@ -211,12 +211,12 @@ import { Menubar } from "@funstack/ui/menubar";
           [
             "ArrowRight",
             "an item that opens no submenu, at any depth",
-            "The next menu of the bar opens, first item focused (swapped under `direction: rtl`). On a SubmenuTrigger it opens the submenu.",
+            "The next menu of the bar opens, first item focused. On a SubmenuTrigger it opens the submenu. (Swapped under `direction: rtl`.)",
           ],
           [
             "ArrowLeft",
             "an item of a top-level menu",
-            "The previous menu of the bar opens, first item focused (swapped under `direction: rtl`). In a submenu it closes the submenu.",
+            "The previous menu of the bar opens, first item focused. In a submenu it closes the submenu. (Swapped under `direction: rtl`.)",
           ],
           ["Escape", "item", "Closes the innermost menu; focus returns to its Trigger."],
           [

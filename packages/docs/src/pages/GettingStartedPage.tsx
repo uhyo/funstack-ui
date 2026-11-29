@@ -85,13 +85,14 @@ import type { ActionDetails, ChangeAction } from "@funstack/ui/types";`}</CodeBl
 
       <h4 id="vite-dev">With the Vite dev server</h4>
       <p>
-        Vite pre-bundles each dependency it finds, and every subpath counts as one. When the dev
-        server meets a subpath for the first time after a page has loaded (an import you just added,
-        a lazily loaded route), it pre-bundles again, logs "optimized dependencies changed.
-        reloading" and reloads the page. Until that reload the page can run two copies of React and
-        fail with "Invalid hook call" ("Cannot read properties of null (reading 'useState')"). After
-        the reload it works. To avoid it, list the subpaths you use in{" "}
-        <code>optimizeDeps.include</code>, so they are pre-bundled when the server starts:
+        When the dev server starts, Vite scans your code (lazy <code>import()</code>s included) and
+        pre-bundles each dependency it finds; every subpath counts as one. When the dev server meets
+        a subpath for the first time after it has started (an import you added while it was
+        running), it pre-bundles again, logs "optimized dependencies changed. reloading" and reloads
+        the page. Until that reload the page can run two copies of React and fail with "Invalid hook
+        call" ("Cannot read properties of null (reading 'useState')"). After the reload it works. To
+        avoid it, list the subpaths you use in <code>optimizeDeps.include</code>, so they are
+        pre-bundled when the server starts:
       </p>
       <CodeBlock>{`// vite.config.ts
 export default defineConfig({
