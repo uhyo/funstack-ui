@@ -211,12 +211,12 @@ import { Menubar } from "@funstack/ui/menubar";
           [
             "ArrowRight",
             "an item that opens no submenu, at any depth",
-            "The next menu of the bar opens, first item focused. On a SubmenuTrigger it opens the submenu.",
+            "The next menu of the bar opens, first item focused. On a SubmenuTrigger it opens the submenu. (Swapped under `direction: rtl`.)",
           ],
           [
             "ArrowLeft",
             "an item of a top-level menu",
-            "The previous menu of the bar opens, first item focused. In a submenu it closes the submenu.",
+            "The previous menu of the bar opens, first item focused. In a submenu it closes the submenu. (Swapped under `direction: rtl`.)",
           ],
           ["Escape", "item", "Closes the innermost menu; focus returns to its Trigger."],
           [
@@ -236,6 +236,14 @@ import { Menubar } from "@funstack/ui/menubar";
         focus, and hovering a Trigger does nothing: a click or the keyboard opens the first menu.
         Once one is open, moving the pointer onto another Trigger (mouse or pen, not touch) switches
         to it, with no delay; a click on the Trigger of the open menu closes it.
+      </p>
+      <p>
+        Right to left: the bar reads the computed <code>direction</code> of the Menubar element when
+        a key is pressed. Under <code>direction: rtl</code> (<code>{'<html dir="rtl">'}</code>, or{" "}
+        <code>dir</code> on the bar or an ancestor) ArrowLeft goes to the next Trigger or menu and
+        ArrowRight to the previous one, both between Triggers and from an item. A
+        SubmenuTrigger&apos;s key is Menu&apos;s: the inline-end arrow, ArrowLeft in RTL, opens its
+        submenu (<a href="/concepts/direction-and-locales#what-mirrors">What mirrors</a>).
       </p>
       <Table
         head={["Element", "Attributes"]}
