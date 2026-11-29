@@ -1,5 +1,5 @@
 "use client";
-import { use, useCallback } from "react";
+import { use, useCallback, useLayoutEffect } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
@@ -71,7 +71,9 @@ export function ComboboxList({ className, style, children, render, ...rest }: Co
       "Combobox.List: rendered outside a Combobox.Popup. The listbox must be inside the Popup, " +
         "which is the element the library shows and hides.",
   );
-  const { listRef } = ctx;
+  const { listRef, registerList } = ctx;
+  // The owner's `aria-controls` names this element only while it is mounted (#236).
+  useLayoutEffect(registerList, [registerList]);
   // A mounted Label registers in a layout effect whose re-render is flushed before the check's
   // microtask, so `aria-labelledby` is in the DOM by then if it ever will be.
   const checkName = useNameWarning(

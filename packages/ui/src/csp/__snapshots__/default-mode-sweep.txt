@@ -32,13 +32,13 @@
 </ul>
 </nav>
 <label id="_R_7_-label" for="_R_7_-input">Country</label>
-<input id="_R_7_-input" type="text" role="combobox" autoComplete="off" aria-autocomplete="list" aria-expanded="false" aria-controls="_R_7_-list" data-empty="" value=""/>
+<input id="_R_7_-input" type="text" role="combobox" autoComplete="off" aria-autocomplete="list" aria-expanded="false" data-empty="" value=""/>
 <div data-sweep="combobox-popup" style="position-area:self-block-end span-self-inline-end;position-try-fallbacks:flip-block;min-width:anchor-size(width)" id="_R_7H1_" popover="auto">
 </div>
 <input type="hidden" value=""/>
 <label id="_R_8_-label" for="_R_8_-trigger">Tags</label>
 <span data-sweep="multi-select-validity">
-<button id="_R_8_-trigger" type="button" role="combobox" aria-expanded="false" aria-controls="_R_8_-list" aria-required="true" data-required="">
+<button id="_R_8_-trigger" type="button" role="combobox" aria-expanded="false" aria-required="true" data-required="">
 <span data-empty="">None</span>
 </button>
 <select tabindex="-1" aria-hidden="true" autoComplete="off" required="" style="position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;opacity:0;overflow:hidden;clip-path:inset(50%);pointer-events:none">

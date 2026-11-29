@@ -8,7 +8,6 @@
 // node assertions run on Chromium only; Firefox's tree was read by hand through Marionette
 // (memo/developer/probes/170-menubar-ax). axe and the DOM assertions run on all three engines.
 import { render, screen } from "@testing-library/react";
-import axe from "axe-core";
 import { hydrateRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
@@ -17,6 +16,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { axProperty, getAXNodes } from "../__tests__/ax-tree.js";
 import type { AXNode } from "../__tests__/ax-tree.js";
+import { axeViolations } from "../__tests__/axe.js";
 import {
   addStyle,
   flushFor,
@@ -109,18 +109,6 @@ function axChildren(node: AXNode & { childIds?: string[] }, byId: Map<string, AX
     else if (role !== "StaticText" && role !== "InlineTextBox") out.push(child);
   }
   return out;
-}
-
-async function axeViolations(context: Element): Promise<{ id: string; nodes: string[] }[]> {
-  // `region` (best practice: page content inside landmarks) is about the test page, not the bar.
-  const result = await axe.run(context, {
-    resultTypes: ["violations"],
-    rules: { region: { enabled: false } },
-  });
-  return result.violations.map((v) => ({
-    id: v.id,
-    nodes: v.nodes.map((n) => n.target.join(" ")),
-  }));
 }
 
 describe("Menubar (browser)", () => {
