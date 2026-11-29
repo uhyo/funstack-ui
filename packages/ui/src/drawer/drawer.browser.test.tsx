@@ -13,7 +13,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, inject, it, vi } from "vitest";
 import { mouse, touch, withReducedMotion } from "../__tests__/browser-commands.js";
-import { addStyle, flushFor, settle, sleep } from "../__tests__/browser-helpers.js";
+import { addStyle, flushFor, onCleanup, settle, sleep } from "../__tests__/browser-helpers.js";
 import { user } from "../__tests__/browser-user.js";
 import { browserName } from "../__tests__/engine.js";
 import { classifyPress, releaseOutcome, releaseVelocity } from "../internal/swipe-arithmetic.js";
@@ -479,38 +479,94 @@ describe("Drawer (browser)", () => {
     });
   });
 
+  /**
+   * Records each `dragstart` (whether something prevented it, read once every listener ran) and
+   * each `pointercancel` in the document, until the end of the row.
+   */
+  function recordNativeDrag(): { dragStarts: boolean[]; cancels: number } {
+    const record = { dragStarts: [] as boolean[], cancels: 0 };
+    const onDragStart = (event: Event) => {
+      setTimeout(() => record.dragStarts.push(event.defaultPrevented), 0);
+    };
+    const onCancel = () => {
+      record.cancels++;
+    };
+    document.addEventListener("dragstart", onDragStart);
+    document.addEventListener("pointercancel", onCancel);
+    onCleanup(() => {
+      document.removeEventListener("dragstart", onDragStart);
+      document.removeEventListener("pointercancel", onCancel);
+    });
+    return record;
+  }
+
+  // Chromium and Firefox start a link's drag-and-drop from a real mouse drag in this harness;
+  // WebKit's Playwright build was not observed (it does not launch on the development machine),
+  // so its rows assert what follows from whether it fired a `dragstart`.
+  const linkDragsNatively = browserName !== "webkit";
+
   it("a mouse drag from a link or a child of one swipes, not a link drag; a click still follows it (#232)", async () => {
     addStyle(CSS);
     const followed = vi.fn();
-    const dragStarts: boolean[] = [];
-    const onDragStart = (event: Event) => {
-      // Read once every listener ran (the tracker's is capture phase on the document).
-      setTimeout(() => dragStarts.push(event.defaultPrevented), 0);
-    };
-    document.addEventListener("dragstart", onDragStart);
+    const record = recordNativeDrag();
     render(
       <Sheet root={{ defaultOpen: false }}>
         <NavLink onFollow={followed} />
       </Sheet>,
     );
-    try {
-      await openSheet();
-      for (const testId of ["link", "badge"]) {
-        await press(screen.getByTestId(testId));
-        await moveBy(0, 40);
-        expect(popup()).toHaveAttribute("data-swiping");
-        await release();
-        await flushFor(200);
-        expect(followed).not.toHaveBeenCalled();
-        expect(popup().open).toBe(true);
-      }
-      // An engine that started the link's drag-and-drop had it prevented.
-      expect(dragStarts.every(Boolean)).toBe(true);
-      await user.click(screen.getByTestId("link"));
-      expect(followed).toHaveBeenCalledTimes(1);
-    } finally {
-      document.removeEventListener("dragstart", onDragStart);
+    await openSheet();
+    for (const testId of ["link", "badge"]) {
+      await press(screen.getByTestId(testId));
+      await moveBy(0, 40);
+      expect(popup()).toHaveAttribute("data-swiping");
+      await release();
+      await flushFor(200);
+      expect(followed).not.toHaveBeenCalled();
+      expect(popup().open).toBe(true);
     }
+    // The link's drag-and-drop started and was prevented: no `pointercancel` ended the press.
+    if (linkDragsNatively) expect(record.dragStarts.length).toBeGreaterThan(0);
+    expect(record.dragStarts.every(Boolean)).toBe(true);
+    expect(record.cancels).toBe(0);
+    await user.click(screen.getByTestId("link"));
+    expect(followed).toHaveBeenCalledTimes(1);
+  });
+
+  it("a mouse drag across the axis on a link neither drags it nor follows it; a 5 px wobble clicks (#232)", async () => {
+    addStyle(CSS);
+    const followed = vi.fn();
+    const record = recordNativeDrag();
+    render(
+      <Sheet root={{ defaultOpen: false }}>
+        <NavLink onFollow={followed} />
+      </Sheet>,
+    );
+    await openSheet();
+    // Sideways 40 px on the full-width link, released on it: the press is dropped.
+    await press(screen.getByTestId("link"), { x: 40, y: 10 });
+    await moveBy(40, 0);
+    expect(popup()).not.toHaveAttribute("data-swiping");
+    await release();
+    await flushFor(200);
+    expect(record.cancels).toBe(0);
+    expect(record.dragStarts.every(Boolean)).toBe(true);
+    if (linkDragsNatively) expect(record.dragStarts.length).toBeGreaterThan(0);
+    // The prevented drag swallows its click, as the native drag would have; an engine that
+    // started no drag clicks, as for a button.
+    expect(followed).toHaveBeenCalledTimes(record.dragStarts.length > 0 ? 0 : 1);
+    expect(popup().open).toBe(true);
+    // Chromium selects the link's text once its drag is prevented; the drag selects nothing.
+    expect(document.getSelection()?.toString() ?? "").toBe("");
+    followed.mockClear();
+
+    // 5 px toward the edge, within the slop: a click, however the engine treated the drag.
+    await press(screen.getByTestId("link"), { x: 40, y: 10 });
+    await moveBy(0, 5, { count: 5 });
+    await release();
+    await flushFor(100);
+    expect(followed).toHaveBeenCalledTimes(1);
+    expect(record.cancels).toBe(0);
+    expect(popup().open).toBe(true);
   });
 
   // Real touch input exists only through Chromium's DevTools protocol (browser-commands.ts

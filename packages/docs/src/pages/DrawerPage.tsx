@@ -137,7 +137,7 @@ export function DrawerPage() {
           ["Another element captured the pointer", "A slider thumb, a map, a canvas"],
           [
             'On an element you made `draggable="true"`',
-            "It keeps its drag-and-drop. Links and images, draggable by default, do drag the drawer: their native drag is prevented while the press is recorded",
+            "It keeps its drag-and-drop. Links and images, draggable by default, do drag the drawer: their native drag is prevented from the press to its release, and a link dragged 6 px or more without moving the drawer is not followed (a shorter wobble still clicks)",
           ],
           ["While the drawer slides out after a release", "One gesture at a time"],
         ]}

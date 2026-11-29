@@ -3,6 +3,7 @@
 // jsdom's `Event.timeStamp` is `Date.now()`, so fake timers drive the velocity. Real pointer
 // input in three engines is drawer.browser.test.tsx.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { onCleanup } from "../__tests__/cleanups.js";
 import { capturedPointers } from "../__tests__/pointer-capture-shim.js";
 import { trackSwipe } from "./swipe.js";
 import type { SwipeEnd, SwipeTrackerOptions } from "./swipe.js";
@@ -65,6 +66,8 @@ function setup(overrides: Partial<SwipeTrackerOptions> = {}) {
     end: calls.end,
     ...overrides,
   });
+  // Its document listeners would outlive the row.
+  onCleanup(() => tracker.dispose());
   return { tracker, ...calls };
 }
 
@@ -239,33 +242,134 @@ describe("trackSwipe", () => {
     expect(end).toHaveBeenLastCalledWith(expect.objectContaining({ outcome: "cancel" }));
   });
 
-  it("while a press is recorded, a link's default drag is prevented; an author's draggable is not (#232)", () => {
-    // Earlier rows leave presses recorded on their (detached) elements: release them.
-    for (const pointerId of [1, 2]) fire("pointerup", document, 0, 0, { pointerId });
-    setup();
-    const link = document.createElement("a");
-    link.href = "#x";
-    const author = document.createElement("div");
-    author.draggable = true;
-    const explicitLink = document.createElement("a");
-    explicitLink.href = "#y";
-    explicitLink.setAttribute("draggable", "true");
-    inner.append(link, author, explicitLink);
-    // jsdom has no default draggability: stand in for the engine's (a link with an href).
-    Object.defineProperty(link, "draggable", { value: true });
-    const dragStart = (target: Element) => {
+  describe("native drag (#232)", () => {
+    const SVG = "http://www.w3.org/2000/svg";
+
+    /** A link with an `href`, draggable by default (jsdom has no default draggability). */
+    function makeLink(): HTMLAnchorElement {
+      const link = document.createElement("a");
+      link.href = "#x";
+      Object.defineProperty(link, "draggable", { value: true });
+      inner.append(link);
+      return link;
+    }
+
+    function dragStart(target: Element): boolean {
       const event = new Event("dragstart", { bubbles: true, cancelable: true });
       target.dispatchEvent(event);
       return event.defaultPrevented;
-    };
-    // No press: untouched.
-    expect(dragStart(link)).toBe(false);
-    fire("pointerdown", link, 0, 0);
-    expect(dragStart(link)).toBe(true);
-    expect(dragStart(author)).toBe(false);
-    expect(dragStart(explicitLink)).toBe(false);
-    fire("pointerup", document, 0, 0);
-    expect(dragStart(link)).toBe(false);
+    }
+
+    /** A click on `target` after the release; whether something swallowed it. */
+    function click(target: Element): { prevented: boolean; heard: boolean } {
+      let heard = false;
+      const listener = () => {
+        heard = true;
+      };
+      target.addEventListener("click", listener);
+      const event = new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 });
+      target.dispatchEvent(event);
+      target.removeEventListener("click", listener);
+      return { prevented: event.defaultPrevented, heard };
+    }
+
+    it("from a candidate press to its release, default draggability is prevented, an author's is not", () => {
+      setup();
+      const link = makeLink();
+      const author = document.createElement("div");
+      author.draggable = true;
+      const explicitLink = document.createElement("a");
+      explicitLink.href = "#y";
+      explicitLink.setAttribute("draggable", "TRUE");
+      const autoLink = document.createElement("a");
+      autoLink.href = "#z";
+      autoLink.setAttribute("draggable", "auto");
+      Object.defineProperty(autoLink, "draggable", { value: true });
+      const svg = document.createElementNS(SVG, "svg");
+      const svgLink = document.createElementNS(SVG, "a");
+      svgLink.setAttribute("href", "#s");
+      const svgImage = document.createElementNS(SVG, "image");
+      const svgPlainLink = document.createElementNS(SVG, "a");
+      svg.append(svgLink, svgImage, svgPlainLink);
+      inner.append(author, explicitLink, autoLink, svg);
+      // No press: untouched.
+      expect(dragStart(link)).toBe(false);
+      fire("pointerdown", link, 0, 0);
+      expect(dragStart(link)).toBe(true);
+      expect(dragStart(autoLink)).toBe(true);
+      expect(dragStart(svgLink)).toBe(true);
+      expect(dragStart(svgImage)).toBe(true);
+      expect(dragStart(svgPlainLink)).toBe(false);
+      expect(dragStart(author)).toBe(false);
+      expect(dragStart(explicitLink)).toBe(false);
+      // Still prevented once the press is dropped (a first move across the axis).
+      fire("pointermove", document, 20, 0);
+      expect(dragStart(link)).toBe(true);
+      fire("pointerup", document, 20, 0);
+      expect(dragStart(link)).toBe(false);
+    });
+
+    it("a press not accepted as a candidate keeps the native drag", () => {
+      setup({ press: () => null });
+      const link = makeLink();
+      fire("pointerdown", link, 0, 0);
+      expect(dragStart(link)).toBe(false);
+    });
+
+    it("a prevented drag that moved past the slop and did not swipe clicks nothing; a shorter one clicks", () => {
+      setup();
+      const link = makeLink();
+      // Sideways 40 px: dropped, released on the link.
+      fire("pointerdown", link, 0, 0);
+      dragStart(link);
+      fire("pointermove", document, 40, 0);
+      fire("pointerup", link, 40, 0);
+      expect(click(link)).toEqual({ prevented: true, heard: false });
+      // Only that click: the next one goes through.
+      expect(click(link)).toEqual({ prevented: false, heard: true });
+
+      // 5 px toward the edge: within the slop, a click.
+      fire("pointerdown", link, 0, 0);
+      dragStart(link);
+      fire("pointermove", document, 0, 5);
+      fire("pointerup", link, 0, 5);
+      expect(click(link)).toEqual({ prevented: false, heard: true });
+
+      // Moved past the slop, but no `dragstart` was prevented: the platform's click.
+      fire("pointerdown", link, 0, 0);
+      fire("pointermove", document, 40, 0);
+      fire("pointerup", link, 40, 0);
+      expect(click(link)).toEqual({ prevented: false, heard: true });
+
+      // A cancelled pointer gets no click to swallow, and leaves nothing behind.
+      fire("pointerdown", link, 0, 0);
+      dragStart(link);
+      fire("pointermove", document, 40, 0);
+      fire("pointercancel", document, 40, 0);
+      expect(click(link)).toEqual({ prevented: false, heard: true });
+    });
+
+    it("a swipe from a link leaves the click alone (it lands on the element under capture)", () => {
+      const { end } = setup();
+      const link = makeLink();
+      fire("pointerdown", link, 0, 0);
+      dragStart(link);
+      fire("pointermove", document, 0, 20);
+      fire("pointerup", document, 0, 20);
+      expect(end).toHaveBeenCalledTimes(1);
+      expect(click(link)).toEqual({ prevented: false, heard: true });
+    });
+
+    it("dispose() removes a pending click guard", () => {
+      const { tracker } = setup();
+      const link = makeLink();
+      fire("pointerdown", link, 0, 0);
+      dragStart(link);
+      fire("pointermove", document, 40, 0);
+      fire("pointerup", link, 40, 0);
+      tracker.dispose();
+      expect(click(link)).toEqual({ prevented: false, heard: true });
+    });
   });
 
   it("cancel() and dispose() end without calling end and release the capture", () => {

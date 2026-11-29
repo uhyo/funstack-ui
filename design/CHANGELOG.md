@@ -18036,3 +18036,37 @@ link or a button never fires `dragstart` and is untouched.
 - Points to verify on a device: a touch drag from a link in iOS Safari and Android Chrome /
   Firefox (WebKit and Gecko's implicit capture follow the same spec; no harness reaches them);
   a long press on a link still opens the platform's link menu.
+
+## 2026-11-29, #232: review follow-up, the click after a prevented link drag
+
+From the review of `dev/232` (`memo/reviewer/review-232.md`).
+
+- **Correction to the previous entry.** It said that a link drag off the drawer's axis
+  "neither swipes nor drag-and-drops". With the first fix that held in neither engine: in
+  Firefox (`dragstart` before any `pointermove`) the drag was prevented, the press was dropped
+  and the release followed the link; in Chromium the sideways `pointermove` came first, dropped
+  the press and removed the `dragstart` listener, so the native drag-and-drop ran.
+- **Rule (drawer.md 4.1, Press):** the native-drag guard (`guardNativeDrag` in
+  `internal/swipe.ts`) now lives from a candidate press to its release, independent of whether
+  the press is still recorded: its `dragstart` is prevented in both engines whatever the first
+  move was. A press whose drag it prevented, that moved 6 px (`SWIPE_SLOP`) or more and did not
+  swipe, has its next `click` on that element swallowed (`preventDefault()` and
+  `stopImmediatePropagation()`, a one-shot listener removed after that click or a task later),
+  as after a native drag. A shorter move still clicks, as a button does. Measured: Chromium fires
+  a link's `dragstart` at 4 px, Firefox at 5 px; both still click after a prevented one. Chromium
+  also turns the rest of that drag into a selection of the link's text (and the next press on
+  the selection then drags it); the guard removes a selection the press makes once it prevented
+  a drag. A `pointercancel` (a touch pan) swallows nothing.
+- Only `draggable="true"` (case-insensitive) keeps the native drag; `draggable="auto"` or an
+  invalid value on a link is still prevented. SVG `<a href>` (or `xlink:href`) and `<image>`
+  count as draggable by default.
+- Tests: `swipe.test.ts` disposes each row's tracker in `onCleanup` (the row-order workaround is
+  gone) and has a `native drag (#232)` block: SVG and `draggable` values, prevention after the
+  press is dropped, a non-candidate press untouched, the swallowed click only after 6 px without
+  a swipe and only once, not after a `pointercancel`, not after a swipe, removed by `dispose()`.
+  `drawer.browser.test.tsx` "a mouse drag across the axis on a link neither drags it nor follows
+  it; a 5 px wobble clicks" (fails on the first fix in Chromium and Firefox), and the link swipe
+  row now requires a `dragstart` in Chromium and Firefox and no `pointercancel`. WebKit's rows
+  assert what follows from whether it fired a `dragstart` (not observed locally).
+- Docs: the Drawer page's `draggable="true"` row says a link dragged 6 px or more without moving
+  the drawer is not followed. CLAUDE.md's Browser tests section names the CDP `touch` helper.
