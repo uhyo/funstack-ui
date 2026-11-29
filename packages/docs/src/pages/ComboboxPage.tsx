@@ -1087,10 +1087,8 @@ export function ComboboxPage() {
           <code>.group .popup {"{ position-anchor: --group; }"}</code>), as the first example does.
           The inline <code>position-area</code> and <code>min-width: anchor-size(width)</code>{" "}
           follow the default anchor, so the listbox is placed under the group and is at least as
-          wide. CSS rather than <code>style</code> keeps the rule out of the server HTML, where a
-          strict CSP blocks inline styles (
-          <a href="/concepts/content-security-policy">Content Security Policy</a>). Give each group
-          on a page its own name: with a shared one, every listbox anchors to the last group.
+          wide. Give each group on a page its own name: with a shared one, every listbox anchors to
+          the last group.
         </li>
       </ul>
     </DocPage>

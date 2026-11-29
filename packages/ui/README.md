@@ -15,7 +15,9 @@ Headless UI library for React — the first **Async React-native** UI library. P
   app until it settles; for a background save, wrap it in a Client Component
   (`(v) => { void serverFn(v); }`). See
   [Pending actions hold other transitions](https://ui.funstack.work/concepts/action-props#pending-actions-hold-transitions)
-  and, for Next.js, the [Next.js App Router](https://ui.funstack.work/concepts/nextjs) guide.
+  and, for Next.js, the [Next.js App Router](https://ui.funstack.work/concepts/nextjs) guide. React
+  Router framework mode has no Server Functions: see the
+  [React Router framework mode](https://ui.funstack.work/concepts/react-router) guide.
 - **Suspense-native.** Content that suspends keeps the previous UI visible instead of flashing a
   fallback.
 - **`<ViewTransition>` built in** via a `transition` prop.

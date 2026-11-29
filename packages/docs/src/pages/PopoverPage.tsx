@@ -498,7 +498,7 @@ export function PopoverPage() {
           [
             "Enter / Space",
             "Trigger",
-            "Toggles. Opening moves focus into the popup, as a `<dialog>` does: to the first focusable element (see Initial focus below).",
+            "Toggles. Opening moves focus into the popup, as a `<dialog>` does: to the `initialFocus` target, else the first focusable element, else the popup itself (see Initial focus below).",
             "the browser (JS-free) or the Trigger",
           ],
           [

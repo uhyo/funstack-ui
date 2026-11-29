@@ -824,8 +824,10 @@ export function MenuPage() {
         <CodeBlock language="css">{`.menu:not(:has([role^="menuitem"])) { display: none; }`}</CodeBlock>
         <p>
           The menu is still open, only not drawn: it appears with its items when the page hydrates,
-          and a click outside or Escape closes it before that. <code>.menu</code> is your
-          Popup&apos;s class; the same rule covers the menus of a{" "}
+          and a click outside or Escape closes it before that. The rule cannot tell hydration apart:
+          after hydration it also hides an open menu that renders no item (all of them filtered out,
+          say), so give such a menu an empty-state element of its own or leave the rule out.{" "}
+          <code>.menu</code> is your Popup&apos;s class; the same rule covers the menus of a{" "}
           <a href="/components/menubar">Menubar</a>.
         </p>
       </BehaviourSection>

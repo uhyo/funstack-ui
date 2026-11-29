@@ -47,8 +47,14 @@ export function ReactRouterPage() {
       </p>
 
       <h3 id="use-transitions">
-        Turn on <code>useTransitions</code>
+        <code>useTransitions</code>: a trade-off
       </h3>
+      <p>
+        React Router&apos;s <code>useTransitions</code> flag is optional: the library works with and
+        without it. It makes React Router&apos;s own hooks read correctly while a library action is
+        pending, and its cost is that a slow navigation holds every popup and panel switch in the
+        app.
+      </p>
       <CodeBlock>{`// app/entry.client.tsx
 import { startTransition, StrictMode } from "react";
 import { hydrateRoot } from "react-dom/client";
@@ -82,18 +88,31 @@ startTransition(() => {
           transition does not show until the transition ends.
         </li>
       </ul>
+      <p>Weigh the two points against each other:</p>
+      <ul>
+        <li>
+          <strong>For:</strong> a library action always runs inside a transition, so with the flag{" "}
+          <code>fetcher.state</code> and <code>useNavigation()</code> read correctly while an action
+          is pending. Without it they stay at their old values until the action settles. The
+          library&apos;s own pending and optimistic state do not depend on the flag: in the test
+          app, an action that returned <code>navigate()</code> (next section) behaved the same with
+          and without it.
+        </li>
+        <li>
+          <strong>Against:</strong> React holds every transition until the pending async ones have
+          settled (
+          <a href="/concepts/action-props#pending-actions-hold-transitions">
+            Pending actions hold other transitions
+          </a>
+          ). With the flag, every <code>&lt;Link&gt;</code> and <code>&lt;Form&gt;</code> navigation
+          is one of them, so while a slow navigation loads, every menu, tab and dialog the user
+          opens waits for it, and a pending action holds the navigation.
+        </li>
+      </ul>
       <p>
-        A library action always runs inside a transition, so the second point is the one that
-        matters: with the flag, <code>fetcher.state</code> and <code>useNavigation()</code> read
-        correctly while an action is pending. The library&apos;s own pending and optimistic state do
-        not depend on it: in the test app, the patterns below behaved the same with and without the
-        flag. The first point has a consequence too. React holds every transition until the pending
-        async ones have settled (
-        <a href="/concepts/action-props#pending-actions-hold-transitions">
-          Pending actions hold other transitions
-        </a>
-        ), so a <code>&lt;Link&gt;</code> navigation that is loading holds the library&apos;s opens
-        and switches, and a pending action holds the navigation.
+        Turn it on when you read <code>fetcher.state</code> or <code>useNavigation()</code> inside
+        components that library actions update and your navigations are fast; leave it off when slow
+        navigations would hold the UI.
       </p>
 
       <h3 id="navigate-actions">Return the navigation from an action</h3>
@@ -162,23 +181,26 @@ function UnreadFilter({ unreadOnly }: { unreadOnly: boolean }) {
         whole submission.
       </p>
       <CodeBlock>{`// app/routes/settings.tsx
-import { useFetcher } from "react-router";
+import { data, useFetcher } from "react-router";
 import { Field } from "@funstack/ui/field";
 import { Form } from "@funstack/ui/form";
 import type { FieldErrorValue, FormErrors } from "@funstack/ui/form";
 import type { Route } from "./+types/settings";
 
-export async function action({ request }: Route.ActionArgs): Promise<{
-  errors?: FormErrors;
-  error?: FieldErrorValue;
-  saved?: number;
-}> {
+type SettingsResult = { errors?: FormErrors; error?: FieldErrorValue; saved?: number };
+
+export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
   const displayName = String(form.get("displayName") ?? "").trim();
-  if (displayName === "") return { errors: { displayName: "Enter a display name." } };
-  if (!(await db.available())) return { error: "Could not save your settings. Try again." };
+  // A rule only the server can check. A 4xx status skips the revalidation (see below).
+  if (await db.isNameTaken(displayName)) {
+    return data<SettingsResult>({ errors: { displayName: "That name is taken." } }, { status: 400 });
+  }
+  if (!(await db.available())) {
+    return data<SettingsResult>({ error: "Could not save your settings. Try again." }, { status: 503 });
+  }
   await db.saveSettings({ displayName });
-  return { saved: Date.now() };
+  return data<SettingsResult>({ saved: Date.now() });
 }
 
 function GeneralForm({ displayName }: { displayName: string }) {
@@ -216,10 +238,25 @@ function GeneralForm({ displayName }: { displayName: string }) {
           Pending actions hold other transitions
         </a>
         ). In the test app the settings form was pending for both waits in a row, each 300 to 1000
-        ms, and every menu, tab and dialog opened in that time waited as long.
+        ms, and React holds every menu, tab and dialog opened in that time as long. How long such a
+        hold is, measured in the same app on a Switch whose autosave took 300 to 1000 ms: a tab
+        clicked 37 ms into the save switched its panel at 706 ms.
       </p>
       <p>To shorten the wait:</p>
       <ul>
+        <li>
+          Return a failure with a 4xx or 5xx status, as the action above does with{" "}
+          <code>data(…, {"{ status: 400 }"})</code>. After an action with a status of 400 or more,
+          React Router does not revalidate by default (
+          <a href="https://reactrouter.com/how-to/form-validation">Form Validation</a>), so a
+          rejected submission holds the UI for the action alone.
+        </li>
+        <li>
+          Pass <code>defaultShouldRevalidate: false</code> to <code>fetcher.submit</code> when one
+          submission changes nothing the page&apos;s loaders read (stable from React Router 7.15).
+          It replaces the default for that call; a route&apos;s own <code>shouldRevalidate</code>{" "}
+          receives it and still decides.
+        </li>
         <li>
           Export <code>shouldRevalidate</code> from the routes whose data the action does not
           change, so that their loaders are not called again.
@@ -236,22 +273,29 @@ function GeneralForm({ displayName }: { displayName: string }) {
         <code>Form.Root</code> never reads what its <code>action</code> returns, and{" "}
         <code>fetcher.submit</code> resolves with nothing: the result is <code>fetcher.data</code>,
         which a component reads in the render that commits it. Show a{" "}
-        <a href="/components/toast">toast</a> from an effect on <code>fetcher.data</code>. Each
-        result is a new object, so comparing it with the last one shown gives one toast per result,
-        even when the effect runs again for the same data:
+        <a href="/components/toast">toast</a> from an effect on <code>fetcher.data</code>, once the
+        fetcher is idle: React Router sets <code>fetcher.data</code> when the route action returns,
+        before the revalidation, and with <code>useTransitions</code> a component sees it then,
+        while the form still shows its pending state. Each result is a new object, so comparing it
+        with the last one shown gives one toast per result, even when the effect runs again for the
+        same data:
       </p>
       <CodeBlock>{`import { useEffect, useRef } from "react";
 import { toast } from "@funstack/ui/toast";
 
 function GeneralForm({ displayName }: { displayName: string }) {
   const fetcher = useFetcher<typeof action>();
-  const data = fetcher.data;
+  const data = fetcher.state === "idle" ? fetcher.data : undefined; // settled results only
   const shown = useRef<typeof data>(undefined);
   useEffect(() => {
     if (data === undefined || shown.current === data) return;
     shown.current = data;
     if (data.saved) toast({ title: "Settings saved", type: "success" });
-    else if (data.error) toast({ title: "Not saved", description: String(data.error), type: "error" });
+    else if (data.error) {
+      // FieldErrorValue: one message or several
+      const description = [data.error].flat().filter(Boolean).join(" ");
+      toast({ title: "Not saved", description, type: "error" });
+    }
   }, [data]);
   // … the Form.Root above
 }`}</CodeBlock>
@@ -285,9 +329,10 @@ function GeneralForm({ displayName }: { displayName: string }) {
       <ConceptExample component="Menu" href="/components/menu">
         <p>
           Archive from a row&apos;s menu. While the save runs, the row is marked busy rather than
-          removed: the Menu whose item is running lives in that row, and a rejection that arrives
-          after its component unmounted goes to <code>reportError</code> instead of rolling back in
-          place (<a href="/concepts/action-props#reject">Handling a failed save</a>).
+          removed: the open Menu whose item is running lives in that row, and removing the row would
+          unmount it. Kept, the Menu stays open while the save runs, and on a failure{" "}
+          <code>details.reject()</code> keeps it open on the same row, so the user can try again (
+          <a href="/concepts/action-props#reject">Handling a failed save</a>).
         </p>
         <CodeBlock>{`import { startTransition, useOptimistic, useState } from "react";
 import { useRevalidator } from "react-router";
@@ -423,22 +468,70 @@ function GeneralForm({ displayName }: { displayName: string }) {
 
       <h3 id="csp-nonce">A CSP nonce from middleware</h3>
       <p>
-        For a policy with a per-request nonce, React Router middleware (
-        <code>future.v8_middleware</code> in <code>react-router.config.ts</code>) can create the
-        nonce in a router context. <code>entry.server.tsx</code> reads it from the load context,
-        sets the header and passes it to <code>&lt;ServerRouter nonce&gt;</code> and{" "}
-        <code>renderToPipeableStream</code>; the root loader hands the same value to{" "}
-        <code>CSPProvider</code> (
+        For a policy with a per-request nonce, create the nonce in React Router middleware (
+        <code>future.v8_middleware: true</code> in <code>react-router.config.ts</code>) and keep it
+        in a router context:
+      </p>
+      <CodeBlock>{`// app/lib/nonce.server.ts
+import { randomBytes } from "node:crypto";
+import { createContext } from "react-router";
+import type { MiddlewareFunction } from "react-router";
+
+export const nonceContext = createContext<string>("");
+
+export const nonceMiddleware: MiddlewareFunction<Response> = async ({ context }, next) => {
+  context.set(nonceContext, randomBytes(16).toString("base64"));
+  return next();
+};`}</CodeBlock>
+      <p>
+        <code>entry.server.tsx</code> reads it from the load context, sends it in the header, and
+        passes it to <code>&lt;ServerRouter&gt;</code> and to React for its scripts and hoisted
+        styles. Only the lines that change in React Router&apos;s default entry are shown:
+      </p>
+      <CodeBlock>{`// app/entry.server.tsx
+import type { EntryContext, RouterContextProvider } from "react-router";
+import { nonceContext } from "./lib/nonce.server";
+
+export default function handleRequest(
+  request: Request,
+  responseStatusCode: number,
+  responseHeaders: Headers,
+  routerContext: EntryContext,
+  loadContext: RouterContextProvider,
+) {
+  const nonce = loadContext.get(nonceContext);
+  return new Promise((resolve, reject) => {
+    const { pipe, abort } = renderToPipeableStream(
+      <ServerRouter context={routerContext} url={request.url} nonce={nonce} />,
+      {
+        // The same value for scripts and styles; CSPProvider gets it too.
+        nonce: { script: nonce, style: nonce },
+        onShellReady() {
+          responseHeaders.set(
+            "Content-Security-Policy",
+            \`script-src 'self' 'nonce-\${nonce}'; style-src 'self' 'nonce-\${nonce}'\`,
+          );
+          // … the default entry's stream and resolve(new Response(...))
+        },
+        // … onShellError, onError
+      },
+    );
+  });
+}`}</CodeBlock>
+      <p>
+        The root loader hands the same value to <code>CSPProvider</code> (
         <a href="/concepts/content-security-policy">Content Security Policy</a>).
       </p>
       <p>
         The nonce must stay the document&apos;s for the page&apos;s whole life. The header that
         allows it came with the document, but the root loader runs again on every revalidation, and
-        its new nonce would reach <code>CSPProvider</code> while the page&apos;s policy still allows
-        only the first. Opt the root route out of revalidation:
+        the middleware would give it a new nonce, which would reach <code>CSPProvider</code> while
+        the page&apos;s policy still allows only the first. Opt the root route out of revalidation:
       </p>
       <CodeBlock>{`// app/root.tsx
+import { Links, Meta, Outlet, Scripts, ScrollRestoration, useRouteLoaderData } from "react-router";
 import { CSPProvider } from "@funstack/ui/csp";
+import type { Route } from "./+types/root";
 import { nonceContext, nonceMiddleware } from "./lib/nonce.server";
 
 export const middleware: Route.MiddlewareFunction[] = [nonceMiddleware];
@@ -457,8 +550,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
       <head>
-        {/* Development: Vite reads this to put the nonce on the <style> elements it injects. */}
-        {import.meta.env.DEV && <meta property="csp-nonce" nonce={nonce} />}
+        {/* Vite's: the nonce for the styles and preloads Vite inserts, in development and in the build. */}
+        <meta property="csp-nonce" nonce={nonce} />
         <Meta />
         <Links nonce={nonce} />
       </head>
@@ -469,13 +562,20 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </body>
     </html>
   );
+}
+
+export default function App() {
+  return <Outlet />;
 }`}</CodeBlock>
       <p>
-        The <code>csp-nonce</code> meta is Vite&apos;s, not the library&apos;s:{" "}
+        The <code>csp-nonce</code> meta is Vite&apos;s, not the library&apos;s, and it is needed in
+        production too.{" "}
         <a href="https://vite.dev/guide/features#content-security-policy-csp">
           Vite uses its nonce
         </a>{" "}
-        for the styles its development server injects.
+        &quot;during both dev and after build&quot;: for the <code>&lt;style&gt;</code> elements its
+        development server injects, and for the <code>&lt;link&gt;</code> elements a production
+        build inserts to preload the CSS and modules of a dynamic <code>import()</code>.
       </p>
     </DocPage>
   );

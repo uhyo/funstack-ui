@@ -32,7 +32,9 @@ export function GettingStartedPage() {
       </p>
       <p>
         With the Next.js App Router, which runs its own React canary, see{" "}
-        <a href="/concepts/nextjs">Next.js App Router</a>.
+        <a href="/concepts/nextjs">Next.js App Router</a>. With React Router in framework mode,
+        which has no Server Functions, see{" "}
+        <a href="/concepts/react-router">React Router framework mode</a>.
       </p>
 
       <h3>Imports</h3>
