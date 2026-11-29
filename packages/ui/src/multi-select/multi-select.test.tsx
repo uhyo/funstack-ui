@@ -731,6 +731,37 @@ describe("MultiSelect (jsdom)", () => {
       expect(screen.getByTestId("value")).toHaveAttribute("data-empty", "");
     });
 
+    // #239 (combobox.md 2.3): `labels[i]` is the last text an Option showed for the value; after
+    // a language switch it is the old name until the Option mounts again with the new one.
+    it("labels[i] follows an Option that mounts again with a new label", async () => {
+      const NAMES: Record<string, string> = { en: "Ham", fr: "Jambon" };
+      const user = setupUser();
+      const ui = (locale: string) => (
+        <Harness
+          root={{ defaultValue: ["ham"] }}
+          value={
+            <MultiSelect.Value data-testid="value">
+              {({ labels }) => labels.map((l) => l ?? "?").join(", ")}
+            </MultiSelect.Value>
+          }
+          list={
+            <MultiSelect.Option value="ham" label={NAMES[locale]}>
+              {NAMES[locale]}
+            </MultiSelect.Option>
+          }
+        />
+      );
+      const { rerender } = render(ui("en"));
+      await openWithClick(user);
+      expect(shown()).toBe("Ham");
+      act(() => popup().hidePopover());
+      await flushTasks(2);
+      rerender(ui("fr"));
+      expect(shown()).toBe("Ham");
+      await openWithClick(user);
+      expect(shown()).toBe("Jambon");
+    });
+
     describe("placeholder wins while the selection is empty (#209)", () => {
       it("function children, empty: the placeholder is rendered and the function is not called", () => {
         const fn = vi.fn(({ value }: MultiSelectValueState) => `${value.length} toppings`);

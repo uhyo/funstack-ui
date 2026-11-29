@@ -3963,3 +3963,332 @@ describeStrictStyle([
     tokens: "listbox",
   },
 ]);
+
+// #239 (design 2.3): the label cache is the last text shown for a value. A controlled
+// `inputValue` the consumer changes on its own (a language switch) renames the selection; an
+// Option that registers a new label refreshes it, and the old text under it is not an edit.
+describe("Combobox: the label cache learns the consumer's text (#239)", () => {
+  const CITIES: Record<string, Record<string, string>> = {
+    en: { dxb: "Dubai", cai: "Cairo" },
+    ar: { dxb: "دبي", cai: "القاهرة" },
+  };
+  const cityName = (locale: string, v: string) => CITIES[locale]![v]!;
+
+  function CityOptions({
+    locale,
+    query,
+    filter,
+  }: {
+    locale: string;
+    query: string;
+    filter: boolean;
+  }) {
+    return Object.entries(CITIES[locale]!)
+      .filter(([, name]) => !filter || name.toLowerCase().includes(query.toLowerCase()))
+      .map(([v, name]) => (
+        <Combobox.Option key={v} value={v} label={name} data-testid={`opt-${v}`}>
+          {name}
+        </Combobox.Option>
+      ));
+  }
+
+  interface CityBoxProps {
+    locale: string;
+    root?: Partial<ComboboxRootSingleProps>;
+    /** The results match the query (the selection's option can be filtered out). */
+    filter?: boolean;
+  }
+
+  function CityBox({ locale, root, filter = false }: CityBoxProps) {
+    return (
+      <>
+        <Combobox.Root {...root}>
+          <Combobox.Label>City</Combobox.Label>
+          <Combobox.Input data-testid="input" />
+          <Combobox.Popup data-testid="popup">
+            <Combobox.List>
+              {({ query }) => <CityOptions locale={locale} query={query} filter={filter} />}
+            </Combobox.List>
+          </Combobox.Popup>
+        </Combobox.Root>
+        <button type="button" data-testid="elsewhere">
+          Elsewhere
+        </button>
+      </>
+    );
+  }
+
+  interface ParentApi {
+    setValue: (v: string | null) => void;
+    setText: (t: string) => void;
+  }
+
+  /**
+   * A controlled parent of both states that rewrites the text when the locale changes (the
+   * value is kept). `valueAction` runs before the parent adopts the value (update on success).
+   */
+  function ControlledCity({
+    locale,
+    api,
+    texts,
+    valueAction,
+    transform = (t) => t,
+    root,
+    filter,
+  }: CityBoxProps & {
+    api?: { current: ParentApi | null };
+    texts?: TextAction;
+    valueAction?: ValueAction;
+    transform?: (t: string) => string;
+  }) {
+    const [value, setValue] = useState<string | null>("dxb");
+    const [text, setText] = useState(cityName(locale, "dxb"));
+    const [shown, setShown] = useState(locale);
+    if (shown !== locale) {
+      setShown(locale);
+      setText(value === null ? "" : cityName(locale, value));
+    }
+    if (api) api.current = { setValue, setText };
+    return (
+      <CityBox
+        locale={locale}
+        filter={filter}
+        root={{
+          ...root,
+          value,
+          valueChangeAction: async (next, details) => {
+            await valueAction?.(next, details);
+            startTransition(() => setValue(next));
+          },
+          inputValue: text,
+          onInputValueChange: (next, details) => {
+            texts?.(next, details);
+            setText(transform(next));
+          },
+        }}
+      />
+    );
+  }
+
+  async function leave(user: ReturnType<typeof setupUser>) {
+    await user.click(screen.getByTestId("elsewhere"));
+    await flushTasks(2);
+  }
+
+  /** Escape on the shown listbox (jsdom has no close watcher: the dismissal is `hidePopover()`). */
+  async function dismiss() {
+    act(() => popup().hidePopover());
+    await flushTasks(2);
+    expect(isOpen()).toBe(false);
+  }
+
+  it("the #239 repro: a controlled inputValue rewritten on a language switch survives focus and leave", async () => {
+    const texts = vi.fn<TextAction>();
+    const user = setupUser();
+    const { rerender } = render(<ControlledCity locale="en" texts={texts} />);
+    rerender(<ControlledCity locale="ar" texts={texts} />);
+    expect(input().value).toBe("دبي");
+    act(() => input().focus());
+    await leave(user);
+    expect(input().value).toBe("دبي");
+    expect(texts).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the results show every option", false],
+    ["the selection's option is filtered out and never mounts", true],
+  ] as const)("typed text then leaving reverts to the new name (%s)", async (_label, filter) => {
+    const texts = vi.fn<TextAction>();
+    const user = setupUser();
+    const { rerender } = render(<ControlledCity locale="en" texts={texts} filter={filter} />);
+    rerender(<ControlledCity locale="ar" texts={texts} filter={filter} />);
+    await typeText(user, "x");
+    expect(input().value).toBe("دبيx");
+    if (filter) expect(screen.queryByTestId("opt-dxb")).toBeNull();
+    await leave(user);
+    expect(input().value).toBe("دبي");
+    expect(texts.mock.lastCall![1].reason).toBe("dismiss");
+  });
+
+  it("the switch made while the input holds typed text: leaving shows the new name", async () => {
+    const user = setupUser();
+    const { rerender } = render(<ControlledCity locale="en" filter />);
+    await typeText(user, "x");
+    expect(input().value).toBe("Dubaix");
+    rerender(<ControlledCity locale="ar" filter />);
+    expect(input().value).toBe("دبي");
+    await typeText(user, "y");
+    await leave(user);
+    expect(input().value).toBe("دبي");
+  });
+
+  it("a handler that transforms the typed text: the text is still typed and reverts; the cache is unchanged", async () => {
+    const texts = vi.fn<TextAction>();
+    const user = setupUser();
+    render(<ControlledCity locale="en" texts={texts} transform={(t) => t.toUpperCase()} filter />);
+    await typeText(user, "x");
+    expect(input().value).toBe("DUBAIX");
+    await leave(user);
+    // The revert writes the cache's entry (the handler upper-cases it again).
+    expect(texts).toHaveBeenLastCalledWith("Dubai", expect.anything());
+    expect(texts.mock.lastCall![1].reason).toBe("dismiss");
+    expect(input().value).toBe("DUBAI");
+    await typeText(user, "y");
+    await leave(user);
+    expect(texts).toHaveBeenLastCalledWith("Dubai", expect.anything());
+  });
+
+  it("the parent sets value and inputValue together: the new text replaces an older entry", async () => {
+    const api: { current: ParentApi | null } = { current: null };
+    const user = setupUser();
+    render(<ControlledCity locale="en" api={api} />);
+    // The Option for "cai" mounts with "Cairo": the cache has an entry for it.
+    act(() => input().focus());
+    await user.keyboard("{ArrowDown}");
+    await flushTasks(2);
+    expect(screen.getByTestId("opt-cai")).toBeInTheDocument();
+    await dismiss();
+    await flushTasks(2);
+    act(() => {
+      api.current!.setValue("cai");
+      api.current!.setText("Le Caire");
+    });
+    await leave(user);
+    expect(input().value).toBe("Le Caire");
+  });
+
+  it("the parent sets value alone: the cache's entry stands", async () => {
+    const api: { current: ParentApi | null } = { current: null };
+    const user = setupUser();
+    render(<ControlledCity locale="en" api={api} />);
+    act(() => input().focus());
+    await user.keyboard("{ArrowDown}");
+    await flushTasks(2);
+    await dismiss();
+    await flushTasks(2);
+    act(() => api.current!.setValue("cai"));
+    expect(input().value).toBe("Dubai");
+    await leave(user);
+    expect(input().value).toBe("Cairo");
+  });
+
+  it('an inputValue set to "" is not learnt: typed text reverts to the label', async () => {
+    const api: { current: ParentApi | null } = { current: null };
+    const user = setupUser();
+    render(<ControlledCity locale="en" api={api} filter />);
+    act(() => api.current!.setText(""));
+    expect(input().value).toBe("");
+    await typeText(user, "x");
+    await leave(user);
+    expect(input().value).toBe("Dubai");
+  });
+
+  it("a pick pending, the consumer rewrites the text, the action rejects: the text rolls back", async () => {
+    const api: { current: ParentApi | null } = { current: null };
+    const save = deferred();
+    const user = setupUser();
+    render(
+      <ControlledCity
+        locale="en"
+        api={api}
+        valueAction={async (_next, details) => {
+          await save.promise;
+          details.reject();
+        }}
+      />,
+    );
+    act(() => input().focus());
+    await user.keyboard("{ArrowDown}");
+    await flushTasks(2);
+    await user.click(screen.getByTestId("opt-cai"));
+    expect(input().value).toBe("Cairo");
+    act(() => api.current!.setText("القاهرة"));
+    await act(async () => save.resolve());
+    await flushTasks(2);
+    expect(input().value).toBe("Dubai");
+  });
+
+  describe("an Option refreshes the label", () => {
+    it("a new label while mounted, then Escape and leave: the text becomes the new label", async () => {
+      const texts = vi.fn<TextAction>();
+      const user = setupUser();
+      const root = { defaultValue: "dxb", defaultInputValue: "Dubai", onInputValueChange: texts };
+      const { rerender } = render(<CityBox locale="en" root={root} />);
+      act(() => input().focus());
+      await user.keyboard("{ArrowDown}");
+      await flushTasks(2);
+      rerender(<CityBox locale="ar" root={root} />);
+      await flushTasks(2);
+      expect(screen.getByTestId("opt-dxb")).toHaveTextContent("دبي");
+      expect(input().value).toBe("Dubai");
+      await dismiss();
+      await flushTasks(2);
+      await leave(user);
+      expect(input().value).toBe("دبي");
+      expect(texts).toHaveBeenLastCalledWith("دبي", expect.anything());
+      expect(texts.mock.lastCall![1].reason).toBe("dismiss");
+    });
+
+    it("uncontrolled text, no key, the listbox opened after the switch: the same on blur", async () => {
+      const user = setupUser();
+      const root = { defaultValue: "dxb", defaultInputValue: "Dubai" };
+      const { rerender } = render(<CityBox locale="en" root={root} />);
+      rerender(<CityBox locale="ar" root={root} />);
+      act(() => input().focus());
+      await user.keyboard("{ArrowDown}");
+      await flushTasks(2);
+      await dismiss();
+      await flushTasks(2);
+      expect(input().value).toBe("Dubai");
+      await leave(user);
+      expect(input().value).toBe("دبي");
+    });
+
+    describe("with allowCustomValue: the unedited old text is not a custom value", () => {
+      async function setup() {
+        const action = vi.fn<ValueAction>();
+        const user = setupUser();
+        const root = {
+          defaultValue: "dxb",
+          defaultInputValue: "Dubai",
+          allowCustomValue: true,
+          valueChangeAction: action,
+        };
+        const { rerender } = render(<CityBox locale="en" root={root} />);
+        rerender(<CityBox locale="ar" root={root} />);
+        act(() => input().focus());
+        // The Options mount with the new names: the entry of "dxb" becomes "دبي".
+        await user.keyboard("{ArrowDown}");
+        await flushTasks(2);
+        await dismiss();
+        await flushTasks(2);
+        expect(input().value).toBe("Dubai");
+        return { action, user };
+      }
+
+      it("leaving dispatches nothing and writes the new label", async () => {
+        const { action, user } = await setup();
+        await leave(user);
+        expect(action).not.toHaveBeenCalled();
+        expect(input().value).toBe("دبي");
+      });
+
+      it("Enter with no active option dispatches nothing", async () => {
+        const { action, user } = await setup();
+        await user.keyboard("{Enter}");
+        await flushTasks(2);
+        expect(action).not.toHaveBeenCalled();
+        expect(input().value).toBe("Dubai");
+      });
+
+      it("after one typed character the text is committed as before", async () => {
+        const { action, user } = await setup();
+        await typeText(user, "x");
+        await leave(user);
+        expect(action).toHaveBeenCalledTimes(1);
+        expect(action.mock.calls[0]![0]).toBe("Dubaix");
+        expect(action.mock.calls[0]![1].custom).toBe(true);
+      });
+    });
+  });
+});
