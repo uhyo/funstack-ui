@@ -46,7 +46,10 @@ import {
 import { describeForeignInvokerPressInBrowser } from "../__tests__/foreign-invoker-press-browser-suite.js";
 import { Dialog } from "../dialog/index.js";
 import { Tooltip } from "../tooltip/index.js";
-import { describeOverlayInBrowser } from "../__tests__/overlay-browser-suite.js";
+import {
+  describeOverlayInBrowser,
+  setUpViewTransitionRows,
+} from "../__tests__/overlay-browser-suite.js";
 import type {
   OverlayBrowserHarnessProps,
   OverlayViewTransitionProps,
@@ -1197,6 +1200,59 @@ describe("Menu (browser)", () => {
   // #121: the Triggers are `popovertarget` invokers with no `aria-expanded`; on Chromium the
   // accessibility tree is the state assertion (the `menuitem` role included). Firefox and WebKit
   // run the DOM assertions (review F5).
+  // #227: the logical `side="inline-end"` of a submenu costs a placement write on hide, and it
+  // lands while the activation's view transition is preparing. That write was a `flushSync`,
+  // which made React skip the transition and warn (design/placement.md 13.2, "Write").
+  describe("view transitions with a submenu (#227)", () => {
+    const vt = setUpViewTransitionRows(isOpen);
+
+    function Nested() {
+      return (
+        <Basic popup={{ transition: "pop" }}>
+          <Menu.Item data-testid="rename">Rename</Menu.Item>
+          <Menu.Root>
+            <Menu.SubmenuTrigger data-testid="move">Export as</Menu.SubmenuTrigger>
+            <Menu.Popup data-testid="subpopup" style={popupStyle} transition="pop">
+              <Menu.Item data-testid="inbox">PDF</Menu.Item>
+              <Menu.Item data-testid="later">PNG</Menu.Item>
+            </Menu.Popup>
+          </Menu.Root>
+        </Basic>
+      );
+    }
+
+    it("activating a submenu item: no flushSync cancellation, the close's view transition runs", async () => {
+      const warn = vi.spyOn(console, "warn");
+      onCleanup(() => warn.mockRestore());
+      render(<Nested />);
+      await vt.open();
+      item("move").click();
+      await expect.poll(() => isOpen(sub())).toBe(true);
+      await Promise.allSettled(vt.transitions.map((transition) => transition.finished));
+      // Shown on the logical side's physical counterpart: the placement write happened.
+      await expect.poll(() => sub().getAttribute("data-side")).toBe("right");
+      const before = vt.calls.length;
+      const subElement = sub();
+
+      item("inbox").click();
+      await expect.poll(() => vt.calls.length).toBeGreaterThan(before);
+      const close = vt.transitions.at(-1)!;
+      // `ready` rejects when React skips the transition (a flushSync while it prepares).
+      await expect(close.ready).resolves.toBeUndefined();
+      await close.finished;
+      expect(isOpen()).toBe(false);
+      expect(isOpen(subElement)).toBe(false);
+      await quietPeriod(100, "the hide writes of both popups");
+      expect(warn.mock.calls.filter(([message]) => String(message).includes("flushSync"))).toEqual(
+        [],
+      );
+      // A hidden submenu still in the document was reset to its request once its box went.
+      if (subElement.isConnected) {
+        await expect.poll(() => subElement.getAttribute("data-side")).toBe("inline-end");
+      }
+    });
+  });
+
   describe("the exposed state of the Triggers", () => {
     it("SubmenuTrigger: collapsed, expanded while the submenu is shown, collapsed after ArrowLeft", async () => {
       render(

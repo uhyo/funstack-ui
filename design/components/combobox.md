@@ -729,7 +729,10 @@ With `allowCustomValue`:
   listbox is closed, so a single-field search form still submits. The hidden input must hold
   the optimistic text before the implicit submission, and engines differ (Chromium flushes
   React's scheduled render first, Firefox submits before it), so this one commit runs in
-  `flushSync` (browser row "Enter submits with the new value"). While the listbox is open
+  `flushSync` (browser row "Enter submits with the new value"). A plain `flushSync`, the
+  library's one (conventions 5.5): the submission reads the DOM in the key's task, so it is not
+  skipped while a view transition runs (one that started in the frame before the key is then
+  skipped, the lesser harm; the `multiple` clear of 15.8 is the same). While the listbox is open
   (`:popover-open`, section 8), Enter is prevented (an open listbox means the user is choosing).
   Enter with no active option while the results are stale or loading commits the typed text as
   well: the active option is cleared by typing (6.5), so a stale option is never accepted.

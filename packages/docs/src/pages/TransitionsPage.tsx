@@ -213,8 +213,16 @@ export function TransitionsPage() {
       <h3>Rules the library follows for you</h3>
       <ul>
         <li>
-          It never calls <code>document.startViewTransition</code> and never uses{" "}
-          <code>flushSync</code>.
+          It never calls <code>document.startViewTransition</code>.
+        </li>
+        <li>
+          It never makes React skip one of your view transitions with <code>flushSync</code>. The
+          writes that must reach the next paint (a popup&apos;s resolved <code>data-side</code>, a
+          Field&apos;s error state after an edit) render in React&apos;s sync lane without{" "}
+          <code>flushSync</code>, or skip <code>flushSync</code> while a view transition runs. The
+          one exception is Enter on a closed Combobox: the value the form submits is committed with{" "}
+          <code>flushSync</code>, because the submission reads it in the same task. A view
+          transition that started in the frame before that key is skipped.
         </li>
         <li>
           <code>&lt;ViewTransition&gt;</code> renders no DOM and is safe in server-rendered trees;

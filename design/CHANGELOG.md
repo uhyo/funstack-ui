@@ -17827,3 +17827,50 @@ From the review of `dev/220` (`memo/reviewer/review-220.md`), decided by the pro
   `"dismiss"` each), a reset to another value (its platform step, no `"dismiss"`), an edit
   (none) and a step (itself), controlled (none); A and S both rejected in either order (one,
   of the saved number), S rejected then A resolved (one, of A, after A is written).
+
+## 2026-11-29, #227: no `flushSync` that makes React skip a view transition
+
+From dogfood run 3 (F-10, `memo/product-owner/dogfood-3-friction.md`). File > Export as > PDF
+with `transition` on the menus: React warned "A flushSync update cancelled a View Transition…"
+and the top menu's close did not animate. The submenu's logical `side="inline-end"` costs a
+placement write on hide, and that write was `flushSync(() => setResolved(next))` from the
+`ResizeObserver` / `toggle` callback, landing while the activation's view transition was still
+preparing (React skips it then; any `flushSync` on the page does, not only one inside the
+boundary). The docs said the library never uses `flushSync`.
+
+- **Amended (conventions 5.5):** the rule "never use `flushSync` in a component that contains a
+  `<ViewTransition>`" becomes "never make React skip a view transition": a before-paint write from
+  a native callback uses `useSyncLaneState` or `flushSyncOutsideViewTransition`; the one plain
+  `flushSync` is a closed Combobox's Enter; any other needs a line there.
+- **Amended (placement.md 13.2, "Write"):** the resolved placement is `useSyncLaneState`
+  (`internal/use-sync-lane-state.ts`, new): a `useSyncExternalStore` store, whose changes React
+  renders in the sync lane, scheduled in a microtask, so a write in the observer callback still
+  commits before paint (browser row: the attribute a paint right after the callback shows), and
+  while a view transition's commit is pending React holds it instead of skipping the transition.
+  Gap: the store is subscribed in passive effects, which a transition's commit runs after a
+  paint; a popup mounted and shown in one transition commit would paint one frame at the
+  requested side (measured: it did). Before the subscription a native write re-renders through
+  `flushSyncOutsideViewTransition` (`internal/flush-sync.ts`, new): `flushSync` unless
+  `document.activeViewTransition` is set (Chrome 142, Firefox 147, Safari 26.2; latest-stable
+  policy), a plain update then.
+- **Amended (field-form.md 2.4):** the Field's deferred edit writes keep `flushSync` through
+  `flushSyncOutsideViewTransition` (a Combobox open started by an earlier keystroke may still be
+  preparing). Not observed in a probe (Combobox in a Field with `transition`, one keystroke: one
+  view transition, `ready` fulfilled), guarded because the timing allows it.
+- **Justified (combobox.md 5.3, 15.8):** the closed-Enter commit and the `multiple` clear keep a
+  plain `flushSync`: the implicit submission reads the hidden input in the key's task, and Firefox
+  submits before React's scheduled flush. A transition started in the frame before the key is the
+  only one it can skip.
+- **Audit:** `packages/ui/src` had four `flushSync` calls: the placement write (removed), the
+  Field (guarded), Combobox's two Enter commits (kept, justified). The tests' own `flushSync`
+  (`field.test.tsx`, a model of the #193 checkpoint) is test code.
+- Docs: Concepts > Transitions, "Rules the library follows for you", states the exception instead
+  of "never uses `flushSync`".
+- Tests: `menu.browser.test.tsx` "view transitions with a submenu (#227)" (an in-page activation
+  of a submenu item with `transition` on both popups: the close's `ready` resolves, no
+  `flushSync` warning; failed before in Chromium); `use-resolved-placement.browser.test.tsx`
+  (first frame after a show carries the resolved side; mounted and shown in one transition
+  commit, the same; mounted and shown inside a view transition, the transition runs; checked to
+  fail with a plain update and with an unguarded `flushSync` respectively); jsdom
+  `use-sync-lane-state.test.tsx` (a native write commits in the microtask, not synchronously; an
+  unchanged value renders nothing; a layout-effect write; the helper's two branches).

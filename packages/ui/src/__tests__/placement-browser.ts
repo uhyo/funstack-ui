@@ -8,8 +8,8 @@ import { anchorPositionHonoursParentDirection } from "./engine.js";
 export const near = (a: number, b: number): boolean => Math.abs(a - b) <= 1;
 
 /**
- * Polls inside an `act` scope: the resolved-placement observer writes urgently (`flushSync`)
- * whenever the engine reports a new placement, so wrapping keeps those writes from logging
+ * Polls inside an `act` scope: the resolved-placement observer writes in the sync lane
+ * (`useSyncLaneState`) whenever the engine reports a new placement, so wrapping keeps those writes from logging
  * "not wrapped in act".
  */
 export async function actPoll<T>(read: () => T, expected: T, timeout = 3000): Promise<void> {

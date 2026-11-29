@@ -10,7 +10,7 @@ import {
   useState,
 } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode, RefObject } from "react";
-import { flushSync, useFormStatus } from "react-dom";
+import { useFormStatus } from "react-dom";
 import { FieldContext, fieldDataAttributes, FormContext } from "../internal/form/field-context.js";
 import type {
   FieldContextValue,
@@ -20,6 +20,7 @@ import type {
   FormFieldRegistration,
 } from "../internal/form/field-context.js";
 import { afterDispatch } from "../internal/after-dispatch.js";
+import { flushSyncOutsideViewTransition } from "../internal/flush-sync.js";
 import { collectInvalid } from "../internal/form/focus-first-invalid.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
@@ -403,10 +404,16 @@ export function FieldRoot({
         // Committed at once, as the listener's own write used to be: outside any event React
         // would give these writes the default lane and a paint could show the old error state.
         // The dispatch is over, so a synchronous commit can no longer clobber the keystroke.
-        flushSync(() => {
-          applyEdit?.();
-          refresh({ dismiss: applyEdit !== null });
-        });
+        // Not while a view transition runs (a Combobox's open the same keystroke started, say):
+        // a flushSync then would make React skip it (#227, conventions 5.5).
+        const target = event.target;
+        flushSyncOutsideViewTransition(
+          () => {
+            applyEdit?.();
+            refresh({ dismiss: applyEdit !== null });
+          },
+          target instanceof Node ? target.ownerDocument : null,
+        );
       });
       cancelEditRefresh.current = cancel;
     },

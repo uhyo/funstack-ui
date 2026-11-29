@@ -199,9 +199,17 @@ mechanism; the rules are:
 - **`data-side` reports what is applied; the library never forces a re-choice.** Chromium keeps
   the option chosen at show for a top-layer popover although it now overflows (non-conformant,
   §6.5; the human upstream task is **#92**, cited from the scroll rows).
-- **Write.** A plain `useState` in the part: `flushSync` from the observer and event paths so
-  the attribute lands before paint, a plain `setState` from the layout effect that re-reads
-  when the request changes. Written only when `side` or `align` changed (3.5); the state is
+- **Write.** `useSyncLaneState` in the part (`internal/use-sync-lane-state.ts`), never
+  `flushSync` (conventions 5.5, #227): React renders an external store's change in the sync
+  lane, scheduled in a microtask, so a write from the observer or an event path commits right
+  after the callback and the attribute lands before paint; while a view transition's commit is
+  pending React holds it and runs it right after, instead of skipping the transition (the hide
+  write of a submenu's logical side during an item's activation did that). The layout effect that
+  re-reads when the request changes writes the same state. Before the store is subscribed (a
+  popup mounted and shown in one transition commit, whose passive effects wait for a paint) a
+  write from a native callback re-renders through `flushSyncOutsideViewTransition`: `flushSync`
+  outside a view transition, a plain update inside one, where the new state is a live image and
+  the attribute lands a task later. Written only when `side` or `align` changed (3.5); the state is
   `null` while not shown and when the parsed pair equals the request. A popup hidden but still
   rendered (exit animation) keeps the resolved value until its box goes.
 - **Render cost.** A popup with a physical `side` that opens without flipping costs no render

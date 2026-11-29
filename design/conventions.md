@@ -2412,8 +2412,23 @@ Every `transition` example in the docs carries this block. No JS-level `matchMed
 
 ### 5.5 Rules for implementers
 
-- Never call `document.startViewTransition`; never use `flushSync` in a component that contains a
-  `<ViewTransition>`.
+- Never call `document.startViewTransition`.
+- **Never make React skip a view transition.** A `flushSync` while React's view transition is
+  still preparing (from its `startViewTransition` call until `ready`) makes React skip it and warn,
+  and that `flushSync` can come from any part of the page, not only from a part inside the
+  boundary (#227). So:
+  - A write that must land before the next paint from a native callback (an observer, a native
+    listener, a task after an event) does not use `flushSync`. Either it is state read through
+    `useSyncLaneState` (`internal/use-sync-lane-state.ts`): React renders it in the sync lane, in
+    the microtask after the callback, and holds it while a view transition's commit is pending,
+    or it goes through `flushSyncOutsideViewTransition` (`internal/flush-sync.ts`), which is a
+    plain call while `document.activeViewTransition` is set. The users are the placement observer
+    (`placement.md` 13.2, "Write") and the Field's deferred edit writes (`field-form.md` 2.4).
+  - The one plain `flushSync` is a closed Combobox's Enter (`combobox.md` 5.3, 15.8): the form
+    submission the key starts reads the DOM in the same task, so the committed value outranks an
+    animation. It can only meet a preparing transition if one started in the frame before the
+    key.
+  - Any other `flushSync` needs a line here.
 - Render the boundary conditionally on `transition !== undefined` (5.1); never render
   `<ViewTransition default="none">` as a fallback, and never wrap a part that mounts in a
   transition commit in a boundary the consumer did not ask for.

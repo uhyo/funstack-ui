@@ -184,7 +184,8 @@ export function createComboboxKeyDown({
             return true;
           }
           // Unmatched text must not reach the submission (`required`, design 15.8): cleared in
-          // one flush, then the key's default runs.
+          // one flush, then the key's default runs. A plain flushSync even while a view
+          // transition runs: the submission reads the DOM in this task (conventions 5.5).
           flushSync(() => multiple.clearText(event));
           return false;
         }
@@ -200,7 +201,8 @@ export function createComboboxKeyDown({
         }
         // Closed: not prevented, so a form still submits. The key's default action (implicit
         // submission) must see the optimistic hidden value: Firefox submits before React's
-        // scheduled flush of the optimistic render, so it is flushed here (design 5.3).
+        // scheduled flush of the optimistic render, so it is flushed here (design 5.3), even
+        // while a view transition runs: the submitted value outranks the animation (conventions 5.5).
         if (allowCustomValue) flushSync(() => commitText(event, false));
         return false;
       }

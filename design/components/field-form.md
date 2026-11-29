@@ -283,6 +283,10 @@ dispatch is over, so nothing can be clobbered any more), in a task after the eve
 engine is still dispatching at the first microtask checkpoint (Chromium), else in that
 microtask (a script dispatch, Firefox's `input`). Without `flushSync` a write made outside any
 event would get React's default lane and could let a frame paint the previous error state.
+The `flushSync` goes through `flushSyncOutsideViewTransition` (conventions 5.5, #227): while a
+view transition runs (a Combobox's open that an earlier keystroke started, still preparing) the
+writes are a plain update instead, so React does not skip the transition; the error state then
+lands a task later, behind the transition's live new image.
 `invalid`, `focusout` and the reset keep their timing: no user edit is in flight in them. Until
 the edit's state write, the edit already counts for the slot: a refresh in between (a blur, a
 submission attempt) leaves a server message the user edited away out of it.
