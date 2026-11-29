@@ -15,7 +15,7 @@ import { useElementCheck } from "../internal/use-element-check.js";
 import { useFieldControl } from "../internal/form/use-field-control.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
 import { CONTROL_NAME, useNameWarning } from "../internal/use-name-warning.js";
-import { useRender } from "../internal/use-render.js";
+import { resolveRender, useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import type { NumberFieldState } from "./number-field-root.js";
 import { useNumberFieldContext } from "./number-field-context.js";
@@ -190,9 +190,11 @@ export function NumberFieldInput({
     onItemMounted();
   }, [onItemMounted]);
 
+  const resolvedRender = resolveRender(render);
   const renderType =
-    isValidElement<{ type?: unknown }>(render) && typeof render.props.type === "string"
-      ? render.props.type
+    isValidElement<{ type?: unknown }>(resolvedRender) &&
+    typeof resolvedRender.props.type === "string"
+      ? resolvedRender.props.type
       : undefined;
   const type = renderType !== undefined && TEXT_TYPES.includes(renderType) ? renderType : "text";
   useDevWarning(

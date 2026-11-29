@@ -23,7 +23,7 @@ import type {
 } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
 import { usePureTrigger } from "../internal/action/use-pure-trigger.js";
-import { disabledButton, rendersButton, useRender } from "../internal/use-render.js";
+import { disabledButton, rendersButton, resolveRender, useRender } from "../internal/use-render.js";
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -164,9 +164,10 @@ export function Button({
   // handler is all the click does, and a link or component render takes `aria-disabled` with
   // the cancelled click. A host `<input>` render keeps its own `type` (the Button owns `type` on
   // a button only), so that is the type the browser acts on.
+  const resolvedRender = resolveRender(render);
   const clickType =
-    isValidElement<{ type?: unknown }>(render) && render.type === "input"
-      ? ["submit", "image", "reset"].includes(String(render.props.type))
+    isValidElement<{ type?: unknown }>(resolvedRender) && resolvedRender.type === "input"
+      ? ["submit", "image", "reset"].includes(String(resolvedRender.props.type))
         ? "submit"
         : "button"
       : resolvedType;

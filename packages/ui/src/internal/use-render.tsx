@@ -3,7 +3,7 @@ import { isValidElement, useMemo } from "react";
 import type { ReactNode, Ref } from "react";
 import { useCopyCheck } from "./use-copy-check.js";
 import { mergeRefs } from "./merge-props.js";
-import { renderElement } from "./render-element.js";
+import { renderElement, resolveRender } from "./render-element.js";
 import type { ElementLikeProps, RenderElementOptions } from "./render-element.js";
 
 export {
@@ -11,6 +11,7 @@ export {
   disabledButton,
   isHostButton,
   rendersButton,
+  resolveRender,
   resolveStateValue,
 } from "./render-element.js";
 export type { DataAttributes } from "./render-element.js";
@@ -32,8 +33,11 @@ export interface UseRenderOptions<Props extends ElementLikeProps, State> extends
 export function useRender<Props extends ElementLikeProps, State>(
   options: UseRenderOptions<Props, State>,
 ): ReactNode {
-  const { render, props, ref } = options;
+  const { props, ref } = options;
   useCopyCheck();
+  // A lazy element (a Server Component's element prop from a blocked Flight chunk, #226) is
+  // resolved once here, so the ref merge and `renderElement` see the element itself.
+  const render = resolveRender(options.render);
 
   const consumerRef = (props as ElementLikeProps).ref;
   const elementRef = isValidElement<ElementLikeProps>(render) ? render.props.ref : undefined;
@@ -44,5 +48,5 @@ export function useRender<Props extends ElementLikeProps, State>(
     [ref, consumerRef, elementRef],
   );
 
-  return renderElement<Props, State>({ ...options, ref: mergedRef });
+  return renderElement<Props, State>({ ...options, render, ref: mergedRef });
 }

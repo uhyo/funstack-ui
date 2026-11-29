@@ -17828,6 +17828,74 @@ From the review of `dev/220` (`memo/reviewer/review-220.md`), decided by the pro
   (none) and a step (itself), controlled (none); A and S both rejected in either order (one,
   of the saved number), S rejected then A resolved (one, of A, after A is written).
 
+## 2026-11-29, #226: a lazy-wrapped `render` element
+
+Bug fix from dogfood run 3 (F-03), assigned by the product owner. A rule is added to
+conventions 1.2; nothing else changes.
+
+- **Cause (confirmed in the dogfood app under `next dev`):** a Server Component's element prop
+  such as `<Tooltip.Trigger render={<ToggleGroup.Item value="bold" />}>` reached the part in the
+  SSR pass as a lazy wrapper (`$$typeof` `react.lazy`, the Flight client's chunk wrapper; its
+  chunk was already `fulfilled` when the part read it). `renderElement` tested
+  `isValidElement(render)`, which rejects the wrapper, so the server HTML was the default
+  `<button>`; the browser got the element itself, and React logged an attribute mismatch it
+  does not patch. The production build sends no wrapper.
+- **Added (conventions 1.2):** a lazy element is the element it resolves to. `resolveRender`
+  (`internal/render-element.ts`) is called by `useRender`, `renderElement`, `mergeRenderRef`,
+  the predicates (`rendersButton`, `isHostButton`, `disabledButton`) and the four parts that
+  read `render.type` / `render.props` (`Button`, `Combobox.Input`, `NumberField.Input`,
+  `Avatar.Image`).
+- **How it resolves, and why that way:** React has no public "read a lazy" API (`use()`
+  rejects a lazy object), and the payload's shape is private (a Flight chunk is a thenable,
+  a `React.lazy` payload is not). `Children.forEach` is public and resolves a lazy node with
+  React's own code (it calls the initializer and hands the callback the resolved node with its
+  key), so the element is the same object on the server and the client. A pending lazy throws
+  its thenable out of `Children.forEach`; `resolveRender` passes it to `use()`, which suspends
+  the part and replays it when the thenable settles, the way the reconciler treats a lazy
+  child (it turns the thrown thenable into a `use` suspension). A rejected lazy throws its
+  error to the nearest error boundary. A lazy that resolves to several nodes yields an array.
+- **Added:** a development warning (`warnOnce`, once per default element and kind) for a
+  `render` that is neither an element (after the resolution), a function nor `undefined`; the
+  part renders its default element, as before.
+- **Audit:** no other code tests a prop with `isValidElement` or `$$typeof`. `children` and the
+  other node props are rendered by React, which resolves a lazy node itself; the
+  `typeof value === "function"` tests (state-function `className` / `style` / `children`,
+  Drawer's `render` wrapper) treat a lazy object as a node, which is right.
+- Tests: `internal/render-lazy.test.tsx` (jsdom, a Flight-shaped synthetic lazy in
+  `__tests__/lazy-element.ts` and a `React.lazy` node): `resolveRender` itself, the predicates,
+  the rendered element, `ref`s, the disabled branch, the dogfood composition (Tooltip.Trigger
+  rendered as a ToggleGroup.Item and as a Toggle: pressed state, action, roving focus), a
+  pending lazy suspending and resolving, a rejected one reaching an error boundary, and the
+  warning. `internal/render-lazy-ssr.test.tsx` (isolated): a streamed server render waits for a
+  pending lazy and produces the plain element's HTML, and hydrating it on the plain element and
+  on a resolved lazy reports no mismatch. A Flight round trip in the suite was not added: it
+  needs the `react-server` condition in a second module graph and a client-reference manifest;
+  the dogfood app under `next dev` was checked instead (no mismatch, the toolbar's server HTML
+  carries `type`, `class`, `aria-pressed` and `data-orientation`).
+
+## 2026-11-29, #226: review follow-up
+
+From the review of `dev/226` (`memo/reviewer/review-226.md`, findings 1 to 4), assigned by the
+product owner. Corrects the "How it resolves" item of the #226 entry above.
+
+- **Resolution (conventions 1.2):** `resolveRender` calls the lazy's initializer
+  (`_init(_payload)`) instead of going through `Children.forEach`, which flattens: a lazy that
+  resolved to `[<a />]` became `<a />` while a plain `render={[<a />]}` warns, and a lazy
+  component (`render={LazyComp}`) resolved to `[]`. Both routes rely on undocumented React
+  behaviour (`Children` reads the same `_init` / `_payload`); conventions 1.2 now says so and
+  names the rows that pin it (a Flight-shaped wrapper and a real `React.lazy`).
+- **Loop guard:** a `Set` of thenables `use()` saw settle, not only the last one. A thenable of a
+  nested lazy is thrown as is rather than passed to `use()`: on a replay with retained thenable
+  state the outer lazy no longer throws, so `use()` would meet the nested thenable at the outer
+  one's index ("uncached promise"). The nested-pending row passes either way under `act`; the
+  replay case was not reproduced (nor by the reviewer).
+- **Warning:** an array (plain or from a lazy) warns "an array"; a lazy that resolved to a
+  component warns "a lazy component (Name), not an element", a `memo` / `forwardRef` component
+  "a component (memo / forwardRef), not an element"; the advice reads "`render={<X />}`, not
+  `render={X}`". The call is behind `isDev`.
+- **Production guard (`production-bundle.test.ts`):** `warnOnce` is a dev callee, and a text is
+  also looked for in its escaped forms (a backtick or quote is escaped in minified code).
+
 ## 2026-11-29, #227: no `flushSync` that makes React skip a view transition
 
 From dogfood run 3 (F-10, `memo/product-owner/dogfood-3-friction.md`). File > Export as > PDF

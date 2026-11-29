@@ -30,6 +30,10 @@ export function GettingStartedPage() {
         such as <code>&lt;ViewTransition&gt;</code> and <code>addTransitionType</code>. The package
         is ESM only and has no other runtime dependencies.
       </p>
+      <p>
+        With the Next.js App Router, which runs its own React canary, see{" "}
+        <a href="/concepts/nextjs">Next.js App Router</a>.
+      </p>
 
       <h3>Imports</h3>
       <p>

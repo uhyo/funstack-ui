@@ -838,6 +838,53 @@ export function MenuPage() {
         <a href="/concepts/transitions#css-exit">A popup with a CSS exit and a view transition</a>).
       </p>
 
+      <h3 id="recipes">Recipes</h3>
+      <h4 id="shortcuts">Keyboard shortcuts</h4>
+      <p>
+        The library does not bind shortcuts: an item runs its action only when it is activated.
+        Showing a shortcut in an item is markup, and running it is your own <code>keydown</code>{" "}
+        listener.
+      </p>
+      <CodeBlock>{`<Menu.Item action={() => save()} label="Save" aria-keyshortcuts="Control+S">
+  Save <kbd aria-hidden="true">Ctrl+S</kbd>
+</Menu.Item>
+
+useEffect(() => {
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === "s" && event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey) {
+      event.preventDefault(); // not the browser's "Save page"
+      void save(); // the same function; the item is not involved
+    }
+  };
+  document.addEventListener("keydown", onKeyDown);
+  return () => document.removeEventListener("keydown", onKeyDown);
+}, []);`}</CodeBlock>
+      <ul>
+        <li>
+          <code>aria-hidden="true"</code> on the hint keeps it out of the item's accessible name, so
+          a screen reader says &quot;Save&quot;, not &quot;Save Ctrl+S&quot;.
+        </li>
+        <li>
+          <code>aria-keyshortcuts</code> passes through to the item's element and exposes the
+          shortcut instead. Its value is{" "}
+          <a href="https://w3c.github.io/aria/#aria-keyshortcuts">
+            modifier and key names joined with <code>+</code>
+          </a>
+          , modifiers first (<code>Control</code>, <code>Alt</code>, <code>Shift</code>,{" "}
+          <code>Meta</code>); several shortcuts are separated by spaces (
+          <code>"Control+S Meta+S"</code>).
+        </li>
+        <li>
+          Typeahead matches an item's text content, which includes the hint. It matches a prefix, so
+          typing &quot;s&quot; still finds Save, but <code>label</code> makes the matched text
+          exactly the label.
+        </li>
+        <li>
+          The menu leaves keys pressed with Ctrl, Alt or Meta alone, so your listener also receives
+          the shortcut while the menu is open.
+        </li>
+      </ul>
+
       <h3 id="browser-notes">Browser notes</h3>
       <ul>
         <li>

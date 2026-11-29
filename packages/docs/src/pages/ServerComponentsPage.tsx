@@ -127,7 +127,7 @@ export default defineConfig({
         <a href="/components/switch">Switch</a>).
       </p>
 
-      <h3>Actions from the server</h3>
+      <h3 id="actions-from-the-server">Actions from the server</h3>
       <p>
         A Server Component can only pass serialisable props, so it cannot pass a plain function as
         an action. It can pass a Server Function, which works directly because <code>details</code>{" "}
@@ -140,11 +140,24 @@ import { saveOpenSections } from "./actions"; // "use server"
   ...
 </Accordion.Root>`}</CodeBlock>
       <p>
+        Passed directly, the Server Function is awaited: the part shows pending state and rolls back
+        on failure, and while the call runs, React holds every other transition in the app (
+        <a href="/concepts/action-props#pending-actions-hold-transitions">
+          Pending actions hold other transitions
+        </a>
+        ). Pass it directly when the UI should wait for the save. For a save in the background, wrap
+        it in a Client Component, <code>{"(v) => { void serverFn(v); }"}</code>: a Server Component
+        cannot pass that function. For Next.js, which also runs Server Functions one at a time, see{" "}
+        <a href="/concepts/nextjs#one-at-a-time">Next.js App Router</a>.
+      </p>
+      <p>
         On the server, <code>details</code> has no <code>event</code> and no <code>reject</code>:
         neither crosses the wire. A Server Function refuses a change by throwing (the nearest Error
         Boundary); to show your own message and roll back instead, wrap it on the client and call{" "}
         <code>details.reject()</code> there (see{" "}
-        <a href="/concepts/action-props#reject-server">With a Server Function</a>).
+        <a href="/concepts/action-props#reject-server">With a Server Function</a>). In a production
+        build React does not send a thrown message to the browser, so the boundary cannot show it (
+        <a href="/concepts/nextjs#errors-in-production">Thrown errors are redacted</a>).
       </p>
       <p>
         A Server Function can be passed to an{" "}
