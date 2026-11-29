@@ -49,7 +49,6 @@ export interface ComboboxTriggerProps extends Omit<
   | "onMouseDown"
   | "tabIndex"
   | "aria-expanded"
-  | "aria-controls"
   | "commandfor"
   | "command"
   | "popoverTarget"

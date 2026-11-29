@@ -306,7 +306,9 @@ export function MultiSelectRoot(props: MultiSelectRootProps) {
   });
   // The List the Trigger's `aria-controls` names, only while it is mounted (conventions 1.1.1,
   // #236): closed, the Popup renders no children.
-  const { present: listPresent, register: registerList } = usePartPresence();
+  // Seeded with the open state: a closed Popup renders no List, on the server too, so the server
+  // HTML of a closed Root has no dangling `aria-controls`; hydration reads the same state.
+  const { present: listPresent, register: registerList } = usePartPresence(popover.committed);
   // A value that joined the selection from outside (a controlled parent, a reset) takes the
   // cache's entry, if an Option for it was ever mounted.
   useLayoutEffect(() => {

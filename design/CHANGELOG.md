@@ -18475,3 +18475,34 @@ Dogfood run 5, finding 3: axe-core 4.14.1 reported a critical `aria-valid-attr-v
   Combobox and a MultiSelect closed, open and closed again on every engine (with the old
   Trigger it fails with `aria-valid-attr-value`). The Menubar row's axe helper moved to
   `src/__tests__/axe.ts`.
+
+## 2026-11-30, #236: review follow-up
+
+From the review of `dev/236` (`memo/reviewer/review-236.md`), S1 to S3, N1 to N3.
+
+- **S1, amended (conventions 1.1.1 "Server HTML and hydration"):** the closed server HTML of a
+  Combobox or MultiSelect still named the missing List (`usePartPresence` counts every part as
+  mounted until the first commit), the critical axe error on every page's default state, never
+  cleared without JS. The Roots now seed the List presence with the committed open state
+  (`usePartPresence(popover.committed)`; the hook takes an optional `initial`). The components
+  are library-mode only, so a closed Popup renders no List and the Root knows it at render;
+  server and hydration read the same `open` / `defaultOpen`, so hydration matches. Recorded as
+  the exception to the "every part counts as mounted" rule.
+- **S2, corrected:** the 1.1.1 Tabs exception and the #236 entry above said "the selected tab's
+  panel is mounted". Not while a switch is pending: `aria-selected` follows the optimistic value
+  and the Panel the committed one, so the optimistic tab names a panel not rendered yet. The
+  rule now says so; the behaviour is tracked separately.
+- **S3, corrected:** the #236 entry above said `aria-expanded="true"` never appears without the
+  reference. That holds on open only. The close commit of a `Combobox.Popup transition` unmounts
+  the List while `aria-expanded` stays `"true"` until the `toggle` task (about one frame), and a
+  List behind a Suspense boundary of the Popup's own content has no reference while its fallback
+  shows. 1.1.1 states the guarantee for the open path and names both cases.
+- **N3, amended (combobox.md 3.2 and 3.3, multi-select.md B.3):** `ComboboxInputProps`,
+  `ComboboxTriggerProps` and `MultiSelectTriggerProps` no longer omit `aria-controls`: the
+  runtime token-merges a consumer's ids and the docs say so.
+- Tests: the hydration row asserts no `aria-controls` in closed server HTML (with and without
+  `keepMounted`), a `defaultOpen` row keeps it, the pending-open row asserts the pending shape
+  (List not mounted, `aria-expanded="false"`, no reference), and `listbox-axe.browser.test.tsx`
+  runs axe over the closed server HTML of both components, never hydrated. The default-mode
+  server HTML snapshots of #231 (`src/csp/__snapshots__/`) are updated for this deliberate
+  change: the closed Combobox Input and MultiSelect Trigger lose `aria-controls`, nothing else.

@@ -27,6 +27,14 @@
 - Firefox: axe with the Combobox listbox open did NOT crash here (dogfood finding 4 saw a crash in
   their app); both engines pass.
 
+## Review follow-up (review-236, S1-S3, N1-N3)
+- S1: `usePartPresence(initial = true)`; the Roots pass `popover.committed` (content visible =
+  committed || exit held, so the closed server render has no List). The default-mode snapshots in
+  `src/csp/__snapshots__/` changed by exactly the two `aria-controls` attributes.
+- S2/S3: wording only (Tabs pending switch; expanded-without-reference on a `transition` close
+  frame and with a List behind the Popup's own Suspense boundary).
+- N3: `aria-controls` no longer omitted from the three props types.
+
 ## Audit (non-combobox roles)
 - Tabs tab -> panel: kept exception (aria-selected=false exempt; selected panel mounted).
 - NumberField buttons -> input (always rendered). Tooltip Trigger -> Popup (always renders element).

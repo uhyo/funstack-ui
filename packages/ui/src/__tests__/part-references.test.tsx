@@ -722,8 +722,8 @@ interface ListCase {
   readonly name: string;
   /** Controlled; every element whose `aria-controls` names the List has `data-testid="owner"`. */
   readonly ui: (props: ListProps) => ReactNode;
-  /** Uncontrolled, with an `openChangeAction`. */
-  readonly uncontrolled: (action: OpenAction) => ReactNode;
+  /** Uncontrolled, with an `openChangeAction` (and `defaultOpen`). */
+  readonly uncontrolled: (action?: OpenAction, defaultOpen?: boolean) => ReactNode;
   /** The owner a click opens the listbox from. */
   readonly opener: () => HTMLElement;
   readonly Option: (p: { value: string; children: ReactNode }) => ReactNode;
@@ -751,8 +751,8 @@ const LIST_CASES: readonly ListCase[] = [
         </Combobox.Popup>
       </Combobox.Root>
     ),
-    uncontrolled: (action) => (
-      <Combobox.Root openChangeAction={action}>
+    uncontrolled: (action, defaultOpen) => (
+      <Combobox.Root openChangeAction={action} defaultOpen={defaultOpen}>
         <Combobox.Input data-testid="owner" aria-label="Fruit" />
         <Combobox.Trigger data-testid="owner" aria-label="Show fruits" />
         <Combobox.Popup data-testid="popup">
@@ -781,8 +781,8 @@ const LIST_CASES: readonly ListCase[] = [
         </MultiSelect.Popup>
       </MultiSelect.Root>
     ),
-    uncontrolled: (action) => (
-      <MultiSelect.Root openChangeAction={action}>
+    uncontrolled: (action, defaultOpen) => (
+      <MultiSelect.Root openChangeAction={action} defaultOpen={defaultOpen}>
         <MultiSelect.Trigger data-testid="owner" aria-label="Fruit">
           <MultiSelect.Value />
         </MultiSelect.Trigger>
@@ -909,13 +909,33 @@ describe.each(LIST_CASES)("$name → List (conventions 1.1.1, #236)", (c) => {
     expectList();
   });
 
-  it("server HTML keeps the reference (every part counts as mounted); hydration drops it without a warning", async () => {
-    const { container, server } = await hydrate(c.ui({ open: false }));
+  it.each([false, true])(
+    "closed server HTML (keepMounted %s) has no aria-controls: the Root knows the List is not rendered; hydration keeps it so, without a warning",
+    async (keepMounted) => {
+      const { container, server } = await hydrate(c.ui({ open: false, keepMounted }));
+      const serverOwners = [...server.querySelectorAll('[data-testid="owner"]')];
+      expect(serverOwners.length).toBeGreaterThan(0);
+      expect(server.querySelector("[role=listbox]")).toBeNull();
+      for (const el of serverOwners) expect(el).not.toHaveAttribute("aria-controls");
+      expect(danglingRefs(server)).toEqual([]);
+      for (const el of container.querySelectorAll('[data-testid="owner"]')) {
+        expect(el).not.toHaveAttribute("aria-controls");
+      }
+      expect(danglingRefs(container)).toEqual([]);
+    },
+  );
+
+  it("defaultOpen server HTML renders the List and references it; hydration keeps it, without a warning", async () => {
+    const { container, server } = await hydrate(c.uncontrolled(undefined, true));
+    const list = server.querySelector("[role=listbox]");
+    expect(list).not.toBeNull();
     const serverOwners = [...server.querySelectorAll('[data-testid="owner"]')];
     expect(serverOwners.length).toBeGreaterThan(0);
-    for (const el of serverOwners) expect(el.getAttribute("aria-controls")).toMatch(/-list$/);
+    for (const el of serverOwners) expect(tokens(el, "aria-controls")).toEqual([list!.id]);
+    const hydratedList = container.querySelector("[role=listbox]");
+    expect(hydratedList).not.toBeNull();
     for (const el of container.querySelectorAll('[data-testid="owner"]')) {
-      expect(el).not.toHaveAttribute("aria-controls");
+      expect(tokens(el, "aria-controls")).toEqual([hydratedList!.id]);
     }
     expect(danglingRefs(container)).toEqual([]);
   });
@@ -927,9 +947,11 @@ describe.each(LIST_CASES)("$name → List (conventions 1.1.1, #236)", (c) => {
     await act(async () => c.opener().click());
     await flushTasks(2);
     expect(owners()[0]).toHaveAttribute("data-pending");
-    // Whatever the pending open has rendered, nothing names a missing element.
-    expect(danglingRefs(document.body)).toEqual([]);
-    if (listEl() === null) expectNoList();
+    // Pending: the content renders from the committed state, so the List is not mounted yet and
+    // nothing names it; the combobox is still collapsed.
+    expect(listEl()).toBeNull();
+    expect(owners()[0]).toHaveAttribute("aria-expanded", "false");
+    expectNoList();
     await act(async () => gate.resolve());
     await flushTasks(2);
     expect(owners()[0]).not.toHaveAttribute("data-pending");

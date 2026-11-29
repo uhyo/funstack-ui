@@ -66,7 +66,6 @@ export interface MultiSelectTriggerProps extends Omit<
   | "commandfor"
   | "command"
   | "aria-expanded"
-  | "aria-controls"
   | "aria-activedescendant"
   | "aria-required"
   | "aria-readonly"

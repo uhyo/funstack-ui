@@ -3,9 +3,10 @@
 // axe's collapsed-combobox exemption does not cover) names it in `aria-controls`; open, the Input,
 // the Trigger and the MultiSelect Trigger name the rendered List. Runs on all three engines.
 import { render, screen } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { axeViolations } from "./axe.js";
-import { settle } from "./browser-helpers.js";
+import { onCleanup, settle } from "./browser-helpers.js";
 import { user } from "./browser-user.js";
 import { Combobox } from "../combobox/index.js";
 import { MultiSelect } from "../multi-select/index.js";
@@ -64,6 +65,22 @@ const popup = () => screen.getByTestId("popup");
 const list = () => screen.getByRole("listbox");
 
 describe("Combobox and MultiSelect: axe, closed and open (#236)", () => {
+  it.each([
+    ["Combobox", ComboboxBox],
+    ["MultiSelect", MultiSelectBox],
+  ] as const)(
+    "%s: closed server HTML (a page never hydrated) has no aria-controls and no violation",
+    async (_name, Box) => {
+      const container = document.createElement("div");
+      container.innerHTML = renderToString(<Box />);
+      document.body.append(container);
+      onCleanup(() => container.remove());
+      expect(container.querySelector("[role=listbox]")).toBeNull();
+      expect(container.querySelector("[aria-controls]")).toBeNull();
+      expect(await axeViolations(container)).toEqual([]);
+    },
+  );
+
   it("Combobox: no violation closed (nothing names the unrendered List) or open", async () => {
     render(<ComboboxBox />);
     const input = screen.getByTestId("input");

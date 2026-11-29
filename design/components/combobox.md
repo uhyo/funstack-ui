@@ -412,7 +412,7 @@ export interface ComboboxInputProps
     ComponentPropsWithRef<"input">,
     | "value" | "defaultValue" | "onChange" | "onInput" | "onKeyDown" | "onFocus" | "onBlur" | "onClick"
     | "onPointerDown"
-    | "role" | "aria-autocomplete" | "aria-expanded" | "aria-controls" | "aria-activedescendant"
+    | "role" | "aria-autocomplete" | "aria-expanded" | "aria-activedescendant"
     | "autoComplete" | "disabled" | "readOnly" | "className" | "style" | "children"
   > {
   /** Native `required`: empty text is `valueMissing`. Pass-through, documented here because it is where validation lives. */
@@ -426,7 +426,7 @@ export interface ComboboxInputProps
 A void element: no `children`. Owned keys: `id`, `type` (`"text"` unless the `render` element
 says `"search"`), `role`, `value` (the urgent text), `autoComplete` (`"off"`: the browser's own
 suggestion list would sit over the listbox), `aria-autocomplete` (`"list"`), `aria-expanded`
-(optimistic open), `aria-controls` (the List id while the List is mounted, token-merged; conventions 1.1.1), `aria-activedescendant`,
+(optimistic open), `aria-controls` (the List id while the List is mounted, token-merged, so the props type accepts it; conventions 1.1.1), `aria-activedescendant`,
 `disabled`, the handlers listed in the `Omit` (`onPointerDown`: a primary-button
 press while the listbox is shown captures the pointer to the Popup, so the release is not a light
 dismiss, 5.4; `onFocus`: it starts the press watch that `onBlur` relies on, so the
@@ -446,7 +446,7 @@ focus (select the text on focus, say) uses `onFocusCapture` or the function form
 ```ts
 export interface ComboboxTriggerState { readonly open: boolean; readonly pending: boolean; readonly disabled: boolean; }
 export interface ComboboxTriggerProps
-  extends Omit<ComponentPropsWithRef<"button">, "onClick" | "onPointerDown" | "onMouseDown" | "commandfor" | "command" | "popoverTarget" | "popoverTargetAction" | "tabIndex" | "aria-expanded" | "aria-controls" | "disabled" | "className" | "style" | "children"> {
+  extends Omit<ComponentPropsWithRef<"button">, "onClick" | "onPointerDown" | "onMouseDown" | "commandfor" | "command" | "popoverTarget" | "popoverTargetAction" | "tabIndex" | "aria-expanded" | "disabled" | "className" | "style" | "children"> {
   disabled?: boolean;
   className?: StateValue<string | undefined, ComboboxTriggerState>;
   style?: StateValue<CSSProperties | undefined, ComboboxTriggerState>;

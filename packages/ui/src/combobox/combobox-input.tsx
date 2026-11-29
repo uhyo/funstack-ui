@@ -69,7 +69,6 @@ export interface ComboboxInputProps extends Omit<
   | "role"
   | "aria-autocomplete"
   | "aria-expanded"
-  | "aria-controls"
   | "aria-activedescendant"
   | "autoComplete"
   | "disabled"

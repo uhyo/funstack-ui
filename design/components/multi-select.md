@@ -352,7 +352,7 @@ export interface MultiSelectTriggerProps
     ComponentPropsWithRef<"button">,
     | "type" | "role" | "onClick" | "onKeyDown" | "onFocus" | "onBlur"
     | "popoverTarget" | "popoverTargetAction" | "commandfor" | "command"
-    | "aria-expanded" | "aria-controls" | "aria-activedescendant" | "aria-required"
+    | "aria-expanded" | "aria-activedescendant" | "aria-required"
     | "form" | "disabled" | "className" | "style" | "children"
   > {
   disabled?: boolean;
