@@ -29,6 +29,7 @@ export const Slider = {
 
 export type {
   SliderValue,
+  SliderActionValue,
   SliderOrientation,
   SliderRootProps,
   SliderRootState,

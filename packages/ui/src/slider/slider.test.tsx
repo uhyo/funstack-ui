@@ -575,6 +575,63 @@ describe("Slider", () => {
 
   // --- Continuous control: no snap (conventions 10.1) ----------------------------------------------
 
+  // #228 (dogfood 3 F-07): with several thumbs each action call gets its own `number[]`
+  // (design 3.1), so a consumer that mutates it reaches nothing of the slider's.
+  describe("an array value's next is a fresh number[]", () => {
+    it("a copy per call, distinct from the state; mutating it changes nothing shown", async () => {
+      const steps: number[][] = [];
+      const commits: number[][] = [];
+      let values: readonly number[] = [];
+      render(
+        <Slider.Root
+          data-testid="root"
+          defaultValue={[20, 80]}
+          aria-label="Range"
+          valueChangeAction={(next) => {
+            steps.push(next);
+            next[0] = -1;
+          }}
+          valueCommitAction={(next) => {
+            commits.push(next);
+            next.push(999);
+          }}
+        >
+          {(state) => {
+            values = state.values;
+            return <Parts count={2} />;
+          }}
+        </Slider.Root>,
+      );
+      press(thumbInput(1), 81);
+      await flushMicrotasks();
+      press(thumbInput(1), 82);
+      await flushMicrotasks();
+      expect(steps).toHaveLength(2);
+      expect(commits).toHaveLength(2);
+      expect(steps.map((next) => next.length)).toEqual([2, 2]);
+      expect(commits.map((next) => next.length)).toEqual([3, 3]);
+      expect(Array.isArray(commits[0])).toBe(true);
+      // Four calls, four arrays, none of them the state the slider renders.
+      expect(new Set([...steps, ...commits]).size).toBe(4);
+      expect([...steps, ...commits]).not.toContain(values);
+      expect(values).toEqual([20, 82]);
+      expect(thumbInput(0).value).toBe("20");
+      expect(thumbInput(1).value).toBe("82");
+    });
+
+    it("one thumb: next stays a number", async () => {
+      const commit = vi.fn<(next: number) => void>();
+      render(
+        <Slider.Root data-testid="root" defaultValue={40} valueCommitAction={commit}>
+          <Parts count={1} />
+        </Slider.Root>,
+      );
+      press(thumbInput(), 41);
+      await flushMicrotasks();
+      expect(commit.mock.calls[0]![0]).toBe(41);
+    });
+  });
+
   describe("no snap", () => {
     it("keeps the last step's value between two moves with a sync step action (uncontrolled)", async () => {
       const onChange = vi.fn<ChangeFn>();

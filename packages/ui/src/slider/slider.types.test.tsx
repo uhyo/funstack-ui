@@ -2,6 +2,7 @@ import { describe, expectTypeOf, it } from "vitest";
 import { Slider } from "./index.js";
 import type { Rejectable } from "../internal/types.js";
 import type {
+  SliderActionValue,
   SliderRootProps,
   SliderRootState,
   SliderThumbProps,
@@ -15,16 +16,16 @@ import type {
  * no-op at runtime; `pnpm typecheck` (`tsc` over the test files) makes these fail.
  */
 describe("SliderRootProps", () => {
-  it("infers readonly number[] from an array defaultValue", () => {
+  it("infers readonly number[] from an array defaultValue; the actions get a mutable number[]", () => {
     const element = (
       <Slider.Root
         defaultValue={[20, 80]}
         valueChangeAction={(next, details) => {
-          expectTypeOf(next).toEqualTypeOf<readonly number[]>();
+          expectTypeOf(next).toEqualTypeOf<number[]>();
           expectTypeOf(details).toEqualTypeOf<SliderValueChangeDetails & Rejectable>();
         }}
         valueCommitAction={(next, details) => {
-          expectTypeOf(next).toEqualTypeOf<readonly number[]>();
+          expectTypeOf(next).toEqualTypeOf<number[]>();
           expectTypeOf(details).toEqualTypeOf<SliderValueCommitDetails & Rejectable>();
         }}
       >
@@ -35,6 +36,34 @@ describe("SliderRootProps", () => {
       </Slider.Root>
     );
     void element;
+  });
+
+  // #228 (dogfood 3 F-07): a Server Function typed `(next: number[])` fell through to the
+  // single-thumb overload and reported every prop against it.
+  it("accepts a function typed (next: number[]) or (next: readonly number[]) as either action", () => {
+    const save = async (_next: number[]): Promise<void> => {};
+    const saveReadonly = async (_next: readonly number[]): Promise<void> => {};
+    const element = (
+      <>
+        <Slider.Root defaultValue={[10, 400]} valueCommitAction={save} valueChangeAction={save} />
+        <Slider.Root
+          value={[10, 400] as readonly number[]}
+          valueCommitAction={saveReadonly}
+          valueChangeAction={saveReadonly}
+        />
+        {/* @ts-expect-error -- a one-thumb slider's next is a number */}
+        <Slider.Root defaultValue={10} valueCommitAction={save} />
+      </>
+    );
+    void element;
+  });
+
+  it("the union value gets number | number[]", () => {
+    expectTypeOf<
+      Parameters<NonNullable<SliderRootProps<SliderValue>["valueCommitAction"]>>[0]
+    >().toEqualTypeOf<number | number[]>();
+    expectTypeOf<SliderActionValue<readonly number[]>>().toEqualTypeOf<number[]>();
+    expectTypeOf<SliderActionValue<number>>().toEqualTypeOf<number>();
   });
 
   it("infers number from a number value and from neither", () => {

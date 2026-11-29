@@ -400,6 +400,7 @@ export type {
 export { Slider } from "./slider/index.js";
 export type {
   SliderValue,
+  SliderActionValue,
   SliderOrientation,
   SliderRootProps,
   SliderRootState,

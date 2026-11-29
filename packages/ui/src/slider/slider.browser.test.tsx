@@ -126,6 +126,28 @@ describe("Slider (browser)", () => {
       }
     });
 
+    // #228 (dogfood 3 F-14): native paging works on the input's own range, which is the
+    // neighbour-limited one (design 5, 7): 10 % of [20, 100] is 8, not the whole range's 10.
+    it("several thumbs: PageUp / PageDown step 10 % of the thumb's neighbour-limited range", async () => {
+      const onCommit = vi.fn<CommitFn>();
+      render(<Fixture count={2} defaultValue={[20, 60]} valueCommitAction={onCommit} />);
+      await focusThumb(1);
+      expect(input(1).min).toBe("20");
+      await user.keyboard("{PageUp}");
+      await flushMicrotasks();
+      expect(input(1).value).toBe("68");
+      expect(onCommit.mock.calls.at(-1)![0]).toEqual([20, 68]);
+      await user.keyboard("{PageDown}");
+      await flushMicrotasks();
+      expect(input(1).value).toBe("60");
+      // The lower thumb's range is [0, 60]: 6.
+      await focusThumb(0);
+      await user.keyboard("{PageUp}");
+      await flushMicrotasks();
+      expect(input(0).value).toBe("26");
+      expect(onCommit.mock.calls.at(-1)![0]).toEqual([26, 60]);
+    });
+
     it("mirrors ArrowLeft / ArrowRight under a dir=rtl container", async () => {
       const onCommit = vi.fn<CommitFn>();
       render(<Fixture dir="rtl" defaultValue={50} valueCommitAction={onCommit} />);

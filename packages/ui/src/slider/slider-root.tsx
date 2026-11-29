@@ -45,6 +45,13 @@ import { useThumbRegistry } from "./use-thumb-registry.js";
 /** One number (one thumb) or one number per thumb, in ascending order. */
 export type SliderValue = number | readonly number[];
 
+/**
+ * The `next` value `Slider.Root`'s actions receive for a value of type `T`: a `number` for one
+ * thumb, a fresh mutable `number[]` for several (a copy per call, so a Server Function typed
+ * `(next: number[])` fits), as MultiSelect's and Combobox's `next`.
+ */
+export type SliderActionValue<T extends SliderValue> = T extends number ? number : number[];
+
 /** The arrow-key axis and layout of a Slider. */
 export type SliderOrientation = Orientation;
 
@@ -160,16 +167,18 @@ export interface SliderRootProps<T extends SliderValue = number> extends Omit<
    * transition and is never pending). Adopt the value here in a controlled
    * parent (`setValue(next)` in the sync prefix is a transition update). Not the place for a
    * save: a pending async action entangles every transition in the app, and a drag is many
-   * steps. A `setState` after your own `await` needs `startTransition`.
+   * steps. A `setState` after your own `await` needs `startTransition`. With several thumbs
+   * `next` is a fresh `number[]`.
    */
-  valueChangeAction?: ChangeAction<T, SliderValueChangeDetails>;
+  valueChangeAction?: ChangeAction<SliderActionValue<T>, SliderValueChangeDetails>;
   /**
    * Runs inside the Root's commit transition once per gesture: pointer release, each key press,
    * a form reset, a value found at mount. Awaited; the thumb keeps the gesture's value and shows
    * `data-pending` until it settles; in uncontrolled mode the value is committed when it
-   * resolves and reverts to the previous value if it rejects. May be a Server Function.
+   * resolves and reverts to the previous value if it rejects. May be a Server Function. With
+   * several thumbs `next` is a fresh `number[]`.
    */
-  valueCommitAction?: ChangeAction<T, SliderValueCommitDetails>;
+  valueCommitAction?: ChangeAction<SliderActionValue<T>, SliderValueCommitDetails>;
   /**
    * Lower bound of the range.
    *
@@ -284,6 +293,23 @@ function thumbPatch(
   };
 }
 
+/**
+ * The action as the step core calls it (`next: T`), handing the consumer's action a fresh
+ * `number[]` for an array value (`SliderActionValue<T>`).
+ */
+function withFreshArray<T extends SliderValue, D extends ActionDetails>(
+  action: ChangeAction<SliderActionValue<T>, D> | undefined,
+): ChangeAction<T, D> | undefined {
+  if (action === undefined) return undefined;
+  return (next, details) => {
+    const value: SliderValue = next;
+    return action(
+      (typeof value === "number" ? value : [...value]) as SliderActionValue<T>,
+      details,
+    );
+  };
+}
+
 function replaceAt(values: readonly number[], index: number, value: number): readonly number[] {
   return values.map((v, i) => (i === index ? value : v));
 }
@@ -369,6 +395,11 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
   const activeGesture = useRef<ActiveGesture | null>(null);
   const trackRef = useRef<HTMLElement | null>(null);
 
+  // Each action call gets its own copy of an array value (design 3.1): the value inside is also
+  // the optimistic and shown state, which a consumer's mutation of `next` must not reach.
+  const stepAction = useMemo(() => withFreshArray(valueChangeAction), [valueChangeAction]);
+  const commitAction = useMemo(() => withFreshArray(valueCommitAction), [valueCommitAction]);
+
   // The step and commit core (design 2.4), shared with NumberField; values are arrays inside.
   const {
     shown,
@@ -386,8 +417,8 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
     controlled: value,
     defaultValue,
     initialValue: platformDefault(min, max, step) as T,
-    stepAction: valueChangeAction,
-    commitAction: valueCommitAction,
+    stepAction,
+    commitAction,
     stepTypes: STEP_TYPES,
     commitTypes: COMMIT_TYPES,
     warn: { component: "Slider.Root", prop: "value" },

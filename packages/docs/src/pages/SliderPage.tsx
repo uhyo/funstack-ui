@@ -61,7 +61,9 @@ export function SliderPage() {
           Label; each thumb needs its own name (<code>aria-label="Minimum price"</code>). A thumb's
           native <code>min</code> / <code>max</code> are its neighbours' values (plus{" "}
           <code>minStepsBetweenThumbs × step</code>), so thumbs cannot cross with the pointer, the
-          keys or Home / End.
+          keys or Home / End, and PageUp / PageDown step 10 % of that narrower range. The value is
+          typed <code>readonly number[]</code>; the actions receive a fresh <code>number[]</code>{" "}
+          each call, so a Server Function typed <code>(next: number[])</code> fits.
         </li>
         <li>
           <strong>Nothing is positioned by the library.</strong> It publishes{" "}
@@ -149,15 +151,15 @@ export function SliderPage() {
           },
           {
             name: "valueChangeAction",
-            type: "ChangeAction<T, SliderValueChangeDetails>",
+            type: "ChangeAction<SliderActionValue<T>, SliderValueChangeDetails>",
             description:
-              "Runs in the Root's step transition on every step. Awaited; `data-pending` meanwhile. Adopt the value here in a controlled parent. Not the place for a save.",
+              "Runs in the Root's step transition on every step. Awaited; `data-pending` meanwhile. Adopt the value here in a controlled parent. Not the place for a save. `next` is a `number`, or a fresh `number[]` with several thumbs (`SliderActionValue<T>`).",
           },
           {
             name: "valueCommitAction",
-            type: "ChangeAction<T, SliderValueCommitDetails>",
+            type: "ChangeAction<SliderActionValue<T>, SliderValueCommitDetails>",
             description:
-              "Runs in the Root's commit transition once per gesture. Awaited; the thumb keeps the gesture's value with `data-pending` until it settles. Uncontrolled, the value is committed when it resolves and reverts when it rejects. May be a Server Function.",
+              "Runs in the Root's commit transition once per gesture. Awaited; the thumb keeps the gesture's value with `data-pending` until it settles. Uncontrolled, the value is committed when it resolves and reverts when it rejects. May be a Server Function. `next` is a `number`, or a fresh `number[]` with several thumbs.",
           },
           { name: "min", type: "number", default: "0", description: "Lower bound." },
           {
@@ -397,7 +399,11 @@ export function SliderPage() {
             "− step (ArrowLeft is + step under `direction: rtl`, by the library).",
             "− step (ArrowLeft by the library).",
           ],
-          ["PageUp / PageDown", "± 10 % of the range.", "Same."],
+          [
+            "PageUp / PageDown",
+            "± 10 % of the thumb's range, step-aligned: with several thumbs, of its neighbour-limited range (between its neighbours), not the whole slider's.",
+            "Same.",
+          ],
           ["Home / End", "The thumb's min / max (its neighbour with several thumbs).", "Same."],
           ["Tab / Shift+Tab", "Moves between thumbs.", "Same."],
           [

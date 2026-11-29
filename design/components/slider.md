@@ -310,6 +310,8 @@ Shared types from `packages/ui/src/internal/types.ts` (conventions 2.2, 9.4).
 
 ```ts
 export type SliderValue = number | readonly number[];
+/** What the actions receive: a `number`, or a fresh mutable `number[]` (a copy per call) for several thumbs. */
+export type SliderActionValue<T extends SliderValue> = T extends number ? number : number[];
 export type SliderOrientation = "horizontal" | "vertical";
 
 export interface SliderValueChangeDetails extends ActionDetails {
@@ -375,14 +377,14 @@ export interface SliderRootProps<T extends SliderValue = number>
    * save: a pending async action entangles every transition in the app, and a drag is many
    * steps. A `setState` after your own `await` needs `startTransition`.
    */
-  valueChangeAction?: ChangeAction<T, SliderValueChangeDetails>;
+  valueChangeAction?: ChangeAction<SliderActionValue<T>, SliderValueChangeDetails>;
   /**
    * Runs inside the Root's commit transition once per gesture: pointer release, each key press,
    * a form reset, a value found at mount. Awaited; the thumb keeps the gesture's value and shows
    * `data-pending` until it settles; in uncontrolled mode the value is committed when it
    * resolves and reverts to the previous value if it rejects. May be a Server Function.
    */
-  valueCommitAction?: ChangeAction<T, SliderValueCommitDetails>;
+  valueCommitAction?: ChangeAction<SliderActionValue<T>, SliderValueCommitDetails>;
 
   /** Default `0`. */
   min?: number;
@@ -412,8 +414,12 @@ export interface SliderRootProps<T extends SliderValue = number>
 }
 ```
 
-`T` is inferred from `value` or `defaultValue` (`defaultValue={[20, 80]}` makes every action
-receive `readonly number[]`); with neither it is `number`. `Slider.Root` is exported as an
+`T` is inferred from `value` or `defaultValue` (`defaultValue={[20, 80]}` makes `T`
+`readonly number[]`); with neither it is `number`. The actions receive `SliderActionValue<T>`:
+`number` for one thumb, a **fresh mutable `number[]`** for several, copied for each call so a
+mutation reaches none of the slider's state, and so an action typed `(next: number[])` (a
+Server Function) fits; MultiSelect and Combobox pass their `next` the same way. `value`,
+`defaultValue` and `state.value` stay `readonly number[]`. `Slider.Root` is exported as an
 overloaded const (`number` / `readonly number[]` / `SliderValue`) so that an array literal
 infers `readonly number[]` (a plain generic would infer a mutable `number[]`). The shape (number or array) is fixed
 at mount; switching warns in development, as a controlled/uncontrolled switch does. Owned keys:
@@ -727,7 +733,7 @@ research (§1) is the source.
 | ArrowLeft | − step | + step (mirrored) | − step | native LTR; **RTL: JS**; **vertical: JS** |
 | ArrowUp | + step | + step | + step | native (`writing-mode: vertical-lr; direction: rtl` on the input puts `min` at the bottom in both engines) |
 | ArrowDown | − step | − step | − step | native |
-| PageUp / PageDown | ± 10 % of the range (step-aligned) | same | same | native |
+| PageUp / PageDown | ± 10 % of the thumb's input range (step-aligned): with several thumbs the neighbour-limited range of section 5, not the whole slider's | same | same | native |
 | Home / End | the thumb's `min` / `max` (its neighbour in a multi-thumb slider) | same | same | native, through the neighbour bounds |
 | Tab / Shift+Tab | between thumbs (each input is a tab stop) | | | native |
 | Shift+Arrow | not handled (section 13) | | | |

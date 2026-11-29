@@ -17874,3 +17874,35 @@ boundary). The docs said the library never uses `flushSync`.
   fail with a plain update and with an unguarded `flushSync` respectively); jsdom
   `use-sync-lane-state.test.tsx` (a native write commits in the microtask, not synchronously; an
   unchanged value renders nothing; a layout-effect write; the helper's two branches).
+
+## 2026-11-29, #228: a Slider's action `next` is a fresh `number[]`; paging on several thumbs
+
+From dogfood run 3 (F-07, F-14, `memo/product-owner/dogfood-3-friction.md`).
+
+- **Amended (slider.md 3.1), decided by the product owner:** with several thumbs both actions
+  receive a fresh mutable `number[]` (`SliderActionValue<T>`, exported: `number` for `T`
+  `number`, `number[]` otherwise, `number | number[]` for the `SliderValue` union), as
+  MultiSelect and Combobox pass their `next`. Before, `next` was `T` (`readonly number[]`), and
+  a Server Function typed `(next: number[])` made TypeScript fall through to the single-thumb
+  overload and report every prop against it. `value`, `defaultValue`, `state.value` and
+  `state.values` keep `readonly number[]`. Type-level only for a consumer that already accepted
+  `readonly number[]` (a wider parameter still fits).
+- **Runtime:** the array the step core dispatches is also the optimistic and shown state, so the
+  Root wraps each action (`withFreshArray`, memoised on the prop) to pass a copy per call: a
+  consumer's mutation of `next` reaches nothing.
+- **F-14, clarified (slider.md 7):** PageUp / PageDown are native and step 10 % of the
+  thumb's **input** range, which with several thumbs is the neighbour-limited range of section 5
+  (decision 5: "Home / End / PageUp / PageDown respect the neighbours natively"). The design
+  never meant the whole slider's range; the keyboard table said "of the range", which read that
+  way. The behaviour stays; the design table and the docs keyboard table now say which range.
+- Docs: the Slider page's props table types the actions with `SliderActionValue<T>` and says
+  `next` is a fresh `number[]`; the "Several thumbs" bullet states the type and the paging; the
+  keyboard table's PageUp / PageDown row names the neighbour-limited range. The skill does not
+  mention the types.
+- Tests: `slider.types.test.tsx` (array `defaultValue`: `next` is `number[]`; actions typed
+  `(next: number[])` and `(next: readonly number[])` both fit; a one-thumb slider rejects the
+  `number[]` one; the union gives `number | number[]`); `slider.test.tsx` "an array value's next
+  is a fresh number[]" (four calls, four distinct arrays, none the rendered `state.values`;
+  mutating them changes nothing shown); `slider.browser.test.tsx` "several thumbs: PageUp /
+  PageDown step 10 % of the thumb's neighbour-limited range" (`[20, 60]`: the upper thumb pages
+  by 8, the lower by 6).
