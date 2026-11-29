@@ -66,7 +66,7 @@ When writing release notes, consider the following structure:
 
 Notes:
 
-- Highlight breaking changes if any. The project is experimental, so breaking changes may ship in minor versions; still call them out.
+- Highlight breaking changes if any. During the beta, breaking changes may still ship in any release (no deprecation period), but each one must be listed with a migration note.
 - Group changes into categories like "Features", "Improvements", "Fixes", etc.
 - Documentation updates, playground (`packages/example`) changes and dependency updates should be omitted unless they are significant (e.g. breaking changes, a raised React peer dependency).
 - Provide a link to the full changelog comparing the previous version and the new version.
