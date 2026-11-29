@@ -41,7 +41,21 @@ Design: placement 12.1; CHANGELOG "2026-11-29, #231" (+ addendum, addendum 2). B
 - `escape-last.browser.test.tsx` "a non-modal Dialog inside a non-modal Dialog" failed once in
   the full Chromium+Firefox run, passed 3/3 alone: load flake, unrelated.
 
+## Review rework (review/231, 8d78eed3)
+
+- B1 (remount after hydration with a nonce): `mayRenderValueRule(csp, styleId)` fixes the
+  fragment shape for the part's whole life; the identity rows fail with the old shape (checked
+  in jsdom and Chromium by temporarily restoring it).
+- S1/S2: `default-mode-html.test.tsx` snapshots (`__snapshots__/*.txt`: `.html` gets reformatted
+  by oxfmt) were written by running the same test file on an export of 330c299b.
+- WebKit: one `style-src-attr` per `<select>` (see cross-engine.md). Green CI: 46273648314.
+- The stand-in recipe/value comparisons sort declarations: values now merge before recipes.
+
 ## Dogfood 4 copy (scratchpad dogfood4-231)
+
+Rerun after the rework (same tarball procedure): dev and prod, Chromium and Firefox, 26/26 each,
+0 `style-src-attr`, 0 CSP violations of any kind, 0 mismatches, no errors besides the specs'
+intended 503s.
 
 Mode on, `side={null}` removed from every Menu/Popover Popup (with `align="end"` for the old
 CSS placement) and the CSS placement substitutes deleted; `csp-nonce` meta unconditional.
