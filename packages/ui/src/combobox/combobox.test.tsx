@@ -4029,14 +4029,14 @@ describe("Combobox: the label cache learns the consumer's text (#239)", () => {
    */
   function ControlledCity({
     locale,
-    api,
+    apiRef,
     texts,
     valueAction,
     transform = (t) => t,
     root,
     filter,
   }: CityBoxProps & {
-    api?: { current: ParentApi | null };
+    apiRef?: { current: ParentApi | null };
     texts?: TextAction;
     valueAction?: ValueAction;
     transform?: (t: string) => string;
@@ -4048,7 +4048,9 @@ describe("Combobox: the label cache learns the consumer's text (#239)", () => {
       setShown(locale);
       setText(value === null ? "" : cityName(locale, value));
     }
-    if (api) api.current = { setValue, setText };
+    React.useLayoutEffect(() => {
+      if (apiRef) apiRef.current = { setValue, setText };
+    }, [apiRef]);
     return (
       <CityBox
         locale={locale}
@@ -4139,9 +4141,9 @@ describe("Combobox: the label cache learns the consumer's text (#239)", () => {
   });
 
   it("the parent sets value and inputValue together: the new text replaces an older entry", async () => {
-    const api: { current: ParentApi | null } = { current: null };
+    const apiRef: { current: ParentApi | null } = { current: null };
     const user = setupUser();
-    render(<ControlledCity locale="en" api={api} />);
+    render(<ControlledCity locale="en" apiRef={apiRef} />);
     // The Option for "cai" mounts with "Cairo": the cache has an entry for it.
     act(() => input().focus());
     await user.keyboard("{ArrowDown}");
@@ -4150,33 +4152,33 @@ describe("Combobox: the label cache learns the consumer's text (#239)", () => {
     await dismiss();
     await flushTasks(2);
     act(() => {
-      api.current!.setValue("cai");
-      api.current!.setText("Le Caire");
+      apiRef.current!.setValue("cai");
+      apiRef.current!.setText("Le Caire");
     });
     await leave(user);
     expect(input().value).toBe("Le Caire");
   });
 
   it("the parent sets value alone: the cache's entry stands", async () => {
-    const api: { current: ParentApi | null } = { current: null };
+    const apiRef: { current: ParentApi | null } = { current: null };
     const user = setupUser();
-    render(<ControlledCity locale="en" api={api} />);
+    render(<ControlledCity locale="en" apiRef={apiRef} />);
     act(() => input().focus());
     await user.keyboard("{ArrowDown}");
     await flushTasks(2);
     await dismiss();
     await flushTasks(2);
-    act(() => api.current!.setValue("cai"));
+    act(() => apiRef.current!.setValue("cai"));
     expect(input().value).toBe("Dubai");
     await leave(user);
     expect(input().value).toBe("Cairo");
   });
 
   it('an inputValue set to "" is not learnt: typed text reverts to the label', async () => {
-    const api: { current: ParentApi | null } = { current: null };
+    const apiRef: { current: ParentApi | null } = { current: null };
     const user = setupUser();
-    render(<ControlledCity locale="en" api={api} filter />);
-    act(() => api.current!.setText(""));
+    render(<ControlledCity locale="en" apiRef={apiRef} filter />);
+    act(() => apiRef.current!.setText(""));
     expect(input().value).toBe("");
     await typeText(user, "x");
     await leave(user);
@@ -4184,13 +4186,13 @@ describe("Combobox: the label cache learns the consumer's text (#239)", () => {
   });
 
   it("a pick pending, the consumer rewrites the text, the action rejects: the text rolls back", async () => {
-    const api: { current: ParentApi | null } = { current: null };
+    const apiRef: { current: ParentApi | null } = { current: null };
     const save = deferred();
     const user = setupUser();
     render(
       <ControlledCity
         locale="en"
-        api={api}
+        apiRef={apiRef}
         valueAction={async (_next, details) => {
           await save.promise;
           details.reject();
@@ -4202,7 +4204,7 @@ describe("Combobox: the label cache learns the consumer's text (#239)", () => {
     await flushTasks(2);
     await user.click(screen.getByTestId("opt-cai"));
     expect(input().value).toBe("Cairo");
-    act(() => api.current!.setText("القاهرة"));
+    act(() => apiRef.current!.setText("القاهرة"));
     await act(async () => save.resolve());
     await flushTasks(2);
     expect(input().value).toBe("Dubai");

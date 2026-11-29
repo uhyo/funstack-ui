@@ -155,7 +155,14 @@ export interface ComboboxMultipleRootState extends Omit<ComboboxRootState, "valu
 
 /** The props `Combobox.Root` has in both modes (design 15.2). */
 export interface ComboboxRootBaseProps {
-  /** Controlled input text. `undefined`: uncontrolled. */
+  /**
+   * Controlled input text. `undefined`: uncontrolled.
+   *
+   * Single selection: a change you make on your own (not in answer to `onInputValueChange`, and
+   * not to `""`) renames the selection, so focus leaving keeps it, as after a language switch.
+   * Transform typed text in `onInputValueChange`, not in an effect: a change in a later render is
+   * read as the selection's name.
+   */
   inputValue?: string;
   /**
    * Initial input text. Single selection: pass the selected value's label when `defaultValue`
@@ -742,7 +749,8 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
   // and a controlled text the consumer changed on its own names the selection (design 2.3).
   const prevCommitted = useRef(selection.committed);
   const prevInputValue = useRef(inputValueProp);
-  const writesAtCommit = useRef(writeCountRef.current);
+  /** `writeCountRef` at the previous commit (no write happens before the first one). */
+  const writesAtCommit = useRef(0);
   useLayoutEffect(() => {
     // A library write since the previous commit: this commit's text answers it (typed text, a
     // handler's transform of it). Writes later in this effect count for the next commit. The

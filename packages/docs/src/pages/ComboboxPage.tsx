@@ -263,11 +263,38 @@ export function ComboboxPage() {
 
       <h4 id="locale-switch">Switching the language</h4>
       <p>
-        <code>defaultInputValue</code> is read once, when the Root mounts. If the app switches
-        language without remounting the page, the input keeps the selection's text in the old
-        language: a new <code>defaultInputValue</code> is ignored, and the library never derives the
-        text from <code>value</code>. Remount the Root with a <code>key</code> on the locale, so it
-        starts again from the new <code>defaultInputValue</code>:
+        The library never derives the text from <code>value</code>: it keeps the last text shown for
+        each value (an option's label, a pick, or the text you passed), and focus leaving reverts
+        edited text to it. With a controlled <code>inputValue</code>, rewriting the text on the
+        switch is enough. A text that changes when the library did not just write it (no keystroke,
+        pick or revert since the previous render) is read as the selection's new name, so the next
+        blur keeps it:
+      </p>
+      <CodeBlock>{`const [text, setText] = useState(cityName(city, locale));
+const [shownLocale, setShownLocale] = useState(locale);
+if (shownLocale !== locale) {
+  setShownLocale(locale);
+  setText(city === null ? "" : cityName(city, locale));
+}
+
+<Combobox.Root
+  value={city}
+  valueChangeAction={saveCity}
+  inputValue={text}
+  onInputValueChange={setText}
+>`}</CodeBlock>
+      <p>
+        For the same reason, transform typed text in <code>onInputValueChange</code> (
+        <code>{`(t) => setText(t.toUpperCase())`}</code>), not in an effect: a change made in a
+        later render is taken as the selection's name. An empty text is never taken as a name.
+      </p>
+      <p>
+        Remount the Root with a <code>key</code> on the locale where the old name is not yours to
+        rewrite: <code>defaultInputValue</code> (read once, at mount), the default content of the
+        chips with <code>multiple</code> (their <code>label</code> is the last text an option
+        showed, the old language until the listbox shows that option again), and the default content
+        of <code>MultiSelect.Value</code> for the same reason. Chips and{" "}
+        <code>MultiSelect.Value</code> that render your own names need no <code>key</code>.
       </p>
       <CodeBlock>{`<Combobox.Root
   key={locale}
@@ -277,11 +304,10 @@ export function ComboboxPage() {
 >`}</CodeBlock>
       <p>
         A remount also resets the uncontrolled value to <code>defaultValue</code>, so pass the saved
-        selection there. A controlled <code>inputValue</code> that you rewrite on the switch is not
-        enough on its own: the Root keeps the label it last learnt for the selected value (from its
-        first text, or from the option when the listbox shows it), and until the listbox has shown
-        that option in the new language, focus leaving the input reverts the text to the old label
-        (without <code>allowCustomValue</code>).
+        selection there. Options that show the new names refresh the stored text as they mount (or
+        when an option's <code>label</code> changes): the old text left in the input is then not
+        taken as typed, and focus leaving replaces it with the new label, also with{" "}
+        <code>allowCustomValue</code>.
       </p>
 
       <h3 id="props">Props</h3>
@@ -319,7 +345,8 @@ export function ComboboxPage() {
           {
             name: "inputValue",
             type: "string",
-            description: "Controlled text. `undefined` means uncontrolled.",
+            description:
+              'Controlled text. `undefined` means uncontrolled. Single selection: a change you make on your own (not in answer to `onInputValueChange`, and not to `""`) renames the selection, so focus leaving keeps it ([Switching the language](#locale-switch)).',
           },
           {
             name: "defaultInputValue",
@@ -622,7 +649,7 @@ export function ComboboxPage() {
             name: "label",
             type: "string",
             description:
-              "The text written into the input when the option is accepted. Default: the option's trimmed text at that moment. Not used for matching.",
+              "The text written into the input when the option is accepted. Default: the option's trimmed text at that moment. Also the selection's stored name: a mounted option given a new `label` refreshes it (pass `label` when the text can change under a mounted option). Not used for matching.",
           },
           {
             name: "disabled",
