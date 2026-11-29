@@ -542,10 +542,11 @@ element where it is. Properties:
 - **Precedence** `"fsui"` is a bucket name React orders stylesheets by; since the rules are
   named at-rules, order never matters and no consumer precedence has to be arranged around it.
 - **CSP.** An inline `<style>` needs `style-src` to allow it (`'unsafe-inline'`, a nonce or a
-  hash). The library already depends on inline `style` attributes (`position-area` on every
-  anchored popup), which the same directive governs, so no new requirement is introduced; the
-  docs say so once. (React forwards `nonce` on hoisted styles; a consumer-provided nonce is
-  not a v1 prop and is recorded as a follow-up if a strict-CSP consumer asks.)
+  hash): `STYLE_SHA256` and `<CSPProvider nonce>` (conventions 12). The point placement itself
+  is written after a client interaction, so React sets it through the CSSOM and no policy blocks
+  it. The Popup's anchored placement and the ContextTrigger's `-webkit-touch-callout: none` are
+  in the server HTML and follow conventions 12.1 (recipes `area-*` / `flip*` and `no-callout`
+  under `inlineStyles="after-hydration"`); neither has an opt-out prop of its own.
 - **Server rendering.** The style is rendered only for a point open, which cannot exist in a
   server render (no point before hydration), so it never appears in the server HTML; if a
   future server-rendered point open existed, React would hoist it into the streamed `<head>`.
