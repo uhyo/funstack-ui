@@ -17974,3 +17974,19 @@ From dogfood run 3 (F-07, F-14, `memo/product-owner/dogfood-3-friction.md`).
   mutating them changes nothing shown); `slider.browser.test.tsx` "several thumbs: PageUp /
   PageDown step 10 % of the thumb's neighbour-limited range" (`[20, 60]`: the upper thumb pages
   by 8, the lower by 6).
+
+## 2026-11-29, #227: review follow-up
+
+From the review of `dev/227` (`memo/reviewer/review-227.md`), findings 1 to 5; no rule changes.
+
+- `menu.browser.test.tsx` #227 row: asserts that the submenu's popup has left the document
+  after the close (its Root lives in the top menu's content), instead of a branch on
+  `isConnected`. The reset of a hidden popup that stays mounted is now asserted in
+  `use-resolved-placement.browser.test.tsx` (show, hide, `data-side` back to the request).
+- `use-sync-lane-state.test.tsx`: the view-transition row now asserts that a subscribed write
+  commits in the microtask after it (neither the guard's `flushSync` nor its plain update).
+- `use-resolved-placement.browser.test.tsx`: the two fallback rows spy on the guard's
+  `document.activeViewTransition` read and assert the branch that ran (`flushSync` outside a
+  view transition, the plain update inside one).
+- Docs: the Transitions page bullet reads "Only one place can make React skip one of your view
+  transitions with `flushSync`: Enter on a closed Combobox".

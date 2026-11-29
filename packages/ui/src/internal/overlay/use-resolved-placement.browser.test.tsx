@@ -70,6 +70,27 @@ function Host({ viewTransition = false }: { viewTransition?: boolean }) {
   return viewTransition ? <ViewTransition default="probe">{content}</ViewTransition> : content;
 }
 
+/**
+ * Records each read of `document.activeViewTransition` (the fallback's guard, `flush-sync.ts`)
+ * as whether a view transition was active, so a row can tell which branch ran.
+ */
+function watchGuard(): boolean[] {
+  const reads: boolean[] = [];
+  const real = Object.getOwnPropertyDescriptor(Document.prototype, "activeViewTransition")!.get!;
+  Object.defineProperty(document, "activeViewTransition", {
+    configurable: true,
+    get() {
+      const value: unknown = real.call(document);
+      reads.push(value != null);
+      return value;
+    },
+  });
+  onCleanup(() => {
+    delete (document as { activeViewTransition?: unknown }).activeViewTransition;
+  });
+  return reads;
+}
+
 /** What a paint right after each `ResizeObserver` callback shows, while the popup is open. */
 let painted: (string | null)[];
 let warnings: () => string[];
@@ -111,18 +132,25 @@ describe("useResolvedPlacement write timing (browser)", () => {
     await expect.poll(() => painted.length).toBeGreaterThan(0);
     expect(painted[0]).toBe("right");
     expect(popup()!.getAttribute("data-side")).toBe("right");
+    // Hidden, and its box gone: back to the request.
+    popup()!.hidePopover();
+    await expect.poll(() => popup()!.getAttribute("data-side")).toBe("inline-end");
     expect(warnings()).toEqual([]);
   });
 
   it("mounted and shown in one transition commit: the first frame carries the resolved side", async () => {
+    const guard = watchGuard();
     render(<Host />);
     mount();
     await expect.poll(() => painted.length).toBeGreaterThan(0);
     expect(painted[0]).toBe("right");
+    // The fallback ran outside a view transition: its flushSync branch.
+    expect(guard).toContain(false);
     expect(warnings()).toEqual([]);
   });
 
   it("mounted and shown inside a view transition: the transition runs, the side lands", async () => {
+    const guard = watchGuard();
     const vt = spyViewTransitions();
     render(<Host viewTransition />);
     mount();
@@ -131,6 +159,8 @@ describe("useResolvedPlacement write timing (browser)", () => {
     await expect(vt.transitions[0]!.ready).resolves.toBeUndefined();
     await vt.transitions[0]!.finished;
     await expect.poll(() => popup()?.getAttribute("data-side")).toBe("right");
+    // The fallback ran while the transition was active: its plain-update branch, no flushSync.
+    expect(guard).toContain(true);
     expect(warnings()).toEqual([]);
   });
 });

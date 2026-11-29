@@ -70,13 +70,23 @@ describe("useSyncLaneState", () => {
     });
   });
 
-  it("a write in a view transition is the same sync-lane write", async () => {
+  // The subscribed path never takes the view-transition guard: neither a flushSync (committed
+  // before the call returns) nor a plain update (committed in a later task).
+  it("in a view transition, a subscribed write still commits in the microtask after it", async () => {
     inViewTransition();
     render(<Probe />);
     await task();
-    setTimeout(() => setter("next", document));
-    await task();
-    expect(value()).toBe("next");
+    expect(subscribed).toBe(true);
+    await new Promise<void>((resolve) => {
+      setTimeout(() => {
+        setter("next", document);
+        expect(value()).toBe("initial");
+        queueMicrotask(() => {
+          expect(value()).toBe("next");
+          resolve();
+        });
+      });
+    });
   });
 
   it("an unchanged value schedules nothing", async () => {

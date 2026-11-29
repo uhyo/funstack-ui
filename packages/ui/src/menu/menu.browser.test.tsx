@@ -1246,10 +1246,10 @@ describe("Menu (browser)", () => {
       expect(warn.mock.calls.filter(([message]) => String(message).includes("flushSync"))).toEqual(
         [],
       );
-      // A hidden submenu still in the document was reset to its request once its box went.
-      if (subElement.isConnected) {
-        await expect.poll(() => subElement.getAttribute("data-side")).toBe("inline-end");
-      }
+      // The submenu's Root lives in the top menu's content, which unmounts with the close: the
+      // hide write had nothing left to reset (the reset of a popup that stays mounted is a row of
+      // use-resolved-placement.browser.test.tsx).
+      expect(subElement.isConnected).toBe(false);
     });
   });
 

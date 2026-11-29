@@ -35,12 +35,13 @@ const toDirection = (value: string): Direction => (value === "rtl" ? "rtl" : "lt
 /**
  * Where the browser actually placed an anchored popup (design/conventions.md 13.2): the
  * `position-try-fallbacks` option it applied, read from the computed `position-area` while the
- * popup is shown. Observation only; runs whatever opened the popup (`interestfor`, `popovertarget` and
- * `commandfor` included). Read on a `ResizeObserver` (hidden to shown is a resize, delivered
- * before paint), `toggle`, and while shown document `scroll` and window `resize` plus the next
- * two frames. Written in the sync lane without `flushSync` (`useSyncLaneState`: committed in the
- * microtask after the callback, so before paint, and never making React skip a view transition,
- * #227), and only when the rendered pair changes: an open where it was asked costs no render. Hidden again, it resets once the popup no longer renders
+ * popup is shown. Observation only; runs whatever opened the popup (`interestfor`,
+ * `popovertarget` and `commandfor` included). Read on a `ResizeObserver` (hidden to shown is a
+ * resize, delivered before paint), `toggle`, and while shown document `scroll` and window
+ * `resize` plus the next two frames. Written in the sync lane without `flushSync`
+ * (`useSyncLaneState`: committed in the microtask after the callback, so before paint, and never
+ * making React skip a view transition, #227), and only when the rendered pair changes: an open
+ * where it was asked costs no render. Hidden again, it resets once the popup no longer renders
  * (an exit animation keeps the resolved side). Idle with `side: null`.
  */
 export function useResolvedPlacement<Side extends AnchorSide>(
