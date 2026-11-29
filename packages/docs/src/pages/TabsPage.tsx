@@ -41,7 +41,10 @@ export function TabsPage() {
       <p>
         Ids and <code>aria-controls</code> / <code>aria-labelledby</code> are wired from{" "}
         <code>value</code>; Tabs and Panels do not need to be registered or kept in the same order.
-        Give the List an accessible name (<code>aria-label</code> or <code>aria-labelledby</code>).
+        A Tab names its Panel in <code>aria-controls</code> only while that Panel is mounted: an
+        unselected Panel is not rendered by default, and during a pending switch the newly selected
+        Tab names its Panel from the commit that mounts it. Give the List an accessible name (
+        <code>aria-label</code> or <code>aria-labelledby</code>).
       </p>
 
       <h3 id="props">Props</h3>
@@ -166,7 +169,7 @@ export function TabsPage() {
       <PartFacts
         state={"`TabsTabState` is `{ value, selected, pending, disabled, orientation }`."}
         owned={
-          '`role` (`"tab"`), `type` (on a `<button>`), `id`, `aria-selected`, `aria-controls` (token-merged), `aria-disabled`, `tabIndex`, `focusgroupstart` (on the selected Tab with the flag, removed otherwise), `onClick`, `onKeyDown`, `onFocus`, `data-selected`, `data-pending`, `data-disabled`, `data-orientation`, and `anchor-name` in `style` for the Indicator (your `style` wins).'
+          '`role` (`"tab"`), `type` (on a `<button>`), `id`, `aria-selected`, `aria-controls` (token-merged; the Panel id only while a Panel with that `value` is mounted), `aria-disabled`, `tabIndex`, `focusgroupstart` (on the selected Tab with the flag, removed otherwise), `onClick`, `onKeyDown`, `onFocus`, `data-selected`, `data-pending`, `data-disabled`, `data-orientation`, and `anchor-name` in `style` for the Indicator (your `style` wins).'
         }
         note={
           "No `transition` prop: everything a Tab renders is optimistic. Animate the selection with a CSS `transition` on `[data-selected]`; to animate a tab's content when the action settles, wrap it in your own `<ViewTransition>` keyed on `fsui-tabs`."
