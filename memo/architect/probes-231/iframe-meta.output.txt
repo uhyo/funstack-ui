@@ -1,0 +1,2 @@
+chromium 156.0.8078.4 {"before":{"attr":"color: rgb(255, 0, 0)","color":"rgb(0, 0, 0)"},"afterCssom":"rgb(0, 128, 0)","noncedSheetAtParse":"rgb(0, 0, 255)","noncedScriptInserted":"7px","unnoncedScriptInserted":"0px","violations":["style-src-attr","style-src-elem"]}
+firefox 157.0 {"before":{"attr":"","color":"rgb(0, 0, 0)"},"afterCssom":"rgb(0, 128, 0)","noncedSheetAtParse":"rgb(0, 0, 255)","noncedScriptInserted":"7px","unnoncedScriptInserted":"0px","violations":["style-src-attr","style-src-elem"]}

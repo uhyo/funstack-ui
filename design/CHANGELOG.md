@@ -17990,3 +17990,284 @@ From the review of `dev/227` (`memo/reviewer/review-227.md`), findings 1 to 5; n
   view transition, the plain update inside one).
 - Docs: the Transitions page bullet reads "Only one place can make React skip one of your view
   transitions with `flushSync`: Enter on a closed Combobox".
+
+## 2026-11-29, #231: no `style` attribute in server HTML under a strict CSP
+
+From dogfood run 4 (CSP1, CSP2, CSP3, T1, T2, L5, `memo/product-owner/dogfood-4-friction.md`).
+Design only; the implementation tasks are at the end. Notes and probes:
+`memo/architect/231-notes.md`, `memo/architect/probes-231/`.
+
+### What was wrong
+
+- Under `style-src 'nonce-…'` with no `style-src-attr 'unsafe-inline'`, every server-rendered
+  `style` attribute is a violation (133 per run of the dogfood suite), and only Menu's and
+  Popover's placement could be turned off (`side={null}`).
+- Placement 12 said "documented, not worked around" and the docs said "a blocked `style`
+  attribute stays in the DOM". Probed (Chromium 156.0.8078.4, Firefox 157.0; WebKit could not be
+  launched on this machine, missing host libraries):
+
+  | | Chromium | Firefox |
+  | --- | --- | --- |
+  | `getAttribute("style")` of a blocked attribute | the text | `""` (attribute present, emptied) |
+  | `element.style.length`, computed values | 0, unapplied | 0, unapplied |
+  | `setAttribute("style", …)` from script | blocked (text kept) | blocked (emptied) |
+  | `style.setProperty` | applied, no violation | applied, no violation |
+  | React 19.3.1 `hydrateRoot` over it (development) | silent | "A tree hydrated but some attributes … didn't match … This won't be patched up", listing every style entry of every such element |
+  | after hydration | nothing applied | nothing applied |
+  | after a render that changes one style property | only that property is set | the same |
+  | a `style` prop that appears in a later render (`undefined` at hydration) | every entry applied, no violation, no warning | the same |
+  | a nonce'd hoisted `<style precedence>` with an attribute selector | applies before hydration, no violation | the same |
+
+  The 12 `style` attributes of the probe's server HTML (Combobox, NumberField, Tabs, a context
+  menu, Slider, Popover) were all the library's; React's own server output had none (a hidden
+  `<Activity>` gets `display: none !important` on the client, through the CSSOM).
+
+### Inventory: every `style` a part can put in server HTML
+
+| Part | Entries | Kind |
+| --- | --- | --- |
+| `Popover.Popup`, `Tooltip.Popup`, `HoverCard.Popup`, `Menu.Popup`, `NavigationMenu.Popup` (unless `side={null}`) | `position-area`, `position-try-fallbacks` | constant per `side` / `align` |
+| `Combobox.Popup`, `MultiSelect.Popup` | `position-area`, `position-try-fallbacks: flip-block`, `min-width: anchor-size(width)` | constant |
+| `Menu.ContextTrigger` | `-webkit-touch-callout: none` | constant |
+| `Drawer.Popup` with `swipeDismiss` | `touch-action: pan-x pinch-zoom` / `pan-y pinch-zoom` | constant per side |
+| `Slider.Track`, `Slider.Thumb` | `touch-action: pan-x` / `pan-y` | constant per orientation |
+| the range input in `Slider.Thumb` | absolutely positioned cover, `opacity: 0`; vertical: `writing-mode`, `direction` | constant per orientation |
+| NumberField's hidden `<input type="number">`, `MultiSelect.Trigger`'s validity `<select>` | visually hidden | constant |
+| `OTPField.Root`, `.Input`, `.Slot` | `position: relative`; the transparent Input over the Root; `pointer-events: none` | constant |
+| `Accordion.Root`, `Collapsible.Root` with `experimental_interpolateSize` | `interpolate-size: allow-keywords` | constant |
+| `Slider.Root`, `Slider.Thumb` | `--slider-start`, `--slider-end`, `--slider-value-<i>`; `--slider-value` | value |
+| `Progress.Root`, `Meter.Root` (directive-free) | `--progress-value`; `--meter-value`, `--meter-low`, `--meter-high`, `--meter-optimum` | value |
+| `Tabs.Tab`, `Tabs.Indicator` | `anchor-name`, `position-anchor` (`useId` names) | value |
+| `Tooltip.Trigger`, `HoverCard.Trigger` with `experimental_interestFor` | `interest-delay-start`, `interest-delay-end` | value |
+| every part | the consumer's `style` prop, a `render` element's `style` | the consumer's |
+
+Not in server HTML (written on the client, through the CSSOM): `Menu.Popup`'s point placement
+and `--menu-point-*`, Drawer's `--drawer-swipe-*`, the CSS transition cut, the Toast Viewport's
+portal anchor and host (`display: contents`).
+
+### Decided (placement 12.1; conventions decision 13, 1.3, 7.1; testing 10.1)
+
+- **One switch, `<CSPProvider inlineStyles="after-hydration">`, one rule for every part**: the
+  element a part renders has no `style` in a server render nor in its own hydration render, and
+  the default mode's `style` in every other render. Decided per part with
+  `useSyncExternalStore`'s server snapshot, so a late Suspense boundary and a client mount are
+  both right.
+- The whole merged `style` is withheld, the consumer's entries included (they are blocked in the
+  HTML by the same policy; withheld, they work from hydration on and keep the override order).
+- **Constant styles are recipes.** While withheld, the part renders `data-fsui-style="<tokens>"`,
+  and the provider renders one stand-in stylesheet (`@funstack/ui/inline-styles`, precedence
+  `fsui-inline`, `!important` declarations, a third `STYLE_SHA256` entry) that applies them until
+  hydration. Placement 12's "only at-rules" rule gains its second exception for it.
+- **Values have no recipe** and arrive at hydration (Slider, Progress, Meter, the Tabs
+  Indicator's anchor, the experimental interest delays). Stated as a limit, with the default
+  mode plus `style-src-attr 'unsafe-inline'` as the alternative.
+- Opt-in: `nonce` alone does not turn it on. No part gains an opt-out prop; `side={null}` keeps
+  its meaning (the stylesheet owns placement) in both modes.
+- Exempt: `Separator`, `NavigationMenu.Root`, `NavigationMenu.List` (directive-free, no library
+  style, read no context): a `style` passed to them is rendered as given.
+- Not breaking: the default mode's HTML is unchanged.
+
+### Rejected
+
+- **Per-part opt-outs aligned with `side={null}`** (a prop on `Combobox.Popup`,
+  `Menu.ContextTrigger`, `Drawer.Popup`, `Tabs`, `NumberField`, …): 14 rows of the inventory
+  would each need a prop, the hidden controls have no part to put one on, and the value rows
+  (Slider, Progress) cannot be "owned by the stylesheet" at all. It also asks the consumer to
+  re-derive the library's functional CSS per part and to follow it across releases.
+- **"No inline styles at all, the consumer pastes the CSS"** (`inlineStyles={false}` as the
+  issue words it): the same objection for the value rows, and a forgotten rule is a permanent
+  bug (a visible hidden input) instead of a first-paint one. The stand-in stylesheet is that CSS,
+  kept in step with the library by construction; the docs print it for a consumer who wants to
+  read it.
+- **A hydrated flag on the provider**: wrong for a boundary that hydrates after the provider
+  (a client `style` the server HTML lacks is itself a mismatch React does not patch).
+- **Everything in a shipped stylesheet, never inline**: values cannot be in one; the default
+  mode would change cascade (an inline style beats the consumer's stylesheet, a rule competes
+  with it); and it is CSS on every page of every app, against section 12.
+- **A per-instance nonce'd `<style>` for the values** (`#id { --slider-value: 30% }`): its text
+  is not constant (no hash, so no hash-based policy and no static output), a hoisted style is
+  never removed when the value changes, and an in-place `<style>` adds a DOM node next to the
+  part's one element.
+- **`suppressHydrationWarning`** on the parts: silences Firefox, fixes neither the violations
+  nor the unapplied styles.
+- **Turning it on whenever `nonce` is given**: a nonce for `<style>` elements commonly sits
+  next to `style-src-attr 'unsafe-inline'` (what the docs recommend today), and those pages
+  would lose first-paint values for nothing.
+- **A development warning for a blocked attribute**: needs a style read per hydrated part, or a
+  probe write that is itself a reported violation.
+
+### For the product owner / user to confirm
+
+1. **The library ships selector CSS for the first time** (the stand-in stylesheet, rendered by
+   the provider only in this mode, matching only `data-fsui-style`). The alternative is to
+   print the same CSS in the docs for pasting and ship none; the design then stays the same
+   except that the provider renders no `<style>`. Recommended: ship it (it cannot drift).
+2. **Opt-in or automatic with `nonce`.** Recommended: opt-in (above).
+3. **The prop's name and values**: `inlineStyles="always" | "after-hydration"`. The issue's
+   `inlineStyles={false}` would be wrong for this design (styles are still inline, later).
+4. **The consumer's own `style` is withheld too** under the switch. The narrower rule (only the
+   library's entries) leaves a strict-CSP consumer no way to override a library entry except
+   `!important`.
+5. **First-paint values are not available without `style` attributes** (the second table of
+   12.1). Follow-up worth an issue: `Tabs` could use one constant anchor name scoped with
+   `anchor-scope` on the List, which would make its two rows recipes; needs the support check.
+6. WebKit's treatment of a blocked attribute is unverified here; the browser row runs on all
+   three engines in CI and settles it. The design does not depend on the answer.
+
+### Implementation tasks
+
+Library (`packages/ui`):
+
+1. `CSPContextValue` gains `inlineStyles: "always" | "after-hydration"`; `CSPProvider` gains the
+   prop (default `"always"`), and in `"after-hydration"` renders
+   `<style href="@funstack/ui/inline-styles" precedence="fsui-inline" nonce={nonce}>`.
+2. A directive-free recipes module in `internal/`: one exported constant per recipe (token,
+   `CSSProperties`), a helper for the placement tokens (`area-<side>[-<align>]`, `flip`,
+   `flip-inline`) next to `positionArea()`, and a second module that builds the stylesheet text
+   from all of them (`[data-fsui-style~="token"]{prop:value!important;…}`), imported only by the
+   provider. `FSUI_INLINE_PRECEDENCE` beside `FSUI_PRECEDENCE`, with the same comment about one
+   server-rendered stylesheet per bucket. Add the hash to `STYLE_SHA256`.
+3. `renderElement` / `useRender`: new options `libraryStyle` (entries merged under the
+   consumer's `style`, after the function form is resolved and under a `render` element's
+   `style`) and `styleRecipe` (tokens). `useRender` reads `CSPContext` and decides `withheld`
+   with `useSyncExternalStore(noop, () => false, () => strict && hasStyle)`; withheld, it renders
+   no `style` (also not in `props` handed to a function-form `render`) and
+   `data-fsui-style={styleRecipe}`. `data-fsui-style` becomes an owned key.
+4. A hook for elements outside `useRender` (returns `{ style, "data-fsui-style" }` for a recipe):
+   NumberField's hidden input, MultiSelect's validity select, the Slider Thumb's range input.
+5. Convert every row of the inventory to `libraryStyle` / `styleRecipe` (`useAnchoredPlacement`
+   returns both instead of its `style()` wrapper). Remove the per-part
+   `(s) => ({ ...library, ...resolveStateValue(style, s) })`.
+6. Client parts that call `renderElement` directly (`Avatar.Image`, `Avatar.Fallback`) move to
+   `useRender`, so a consumer `style` on them follows the rule.
+7. `Progress.Root`, `Meter.Root`: render the element without the custom properties and wrap it
+   in a new shared client component (in `internal/`) that takes the element and the entries,
+   resolves a lazy element (as #226 did for `render`), and clones it with the merged `style` or
+   without one. Extend the allow-list of `directives.test.ts` for that one import.
+8. `Accordion.Root` / `Collapsible.Root`: `interpolate-size` through `libraryStyle` and the
+   `interpolate-size` recipe (they resolve `style` by hand today).
+9. Public types and JSDoc: `CSPProviderProps.inlineStyles`; the `style` JSDoc of parts that say
+   "sits under the consumer's style" needs no change.
+
+Tests: the "Strict style attributes" row of testing 10.1 (per part; the sweep, the
+recipe-equals-inline row, the hash and one-`<style>`-per-bucket rows in `csp.test.tsx`; the
+iframe browser row on all three engines, feasibility probed in
+`memo/architect/probes-231/iframe-meta.mjs`). Plus: a part inside a Suspense boundary that
+hydrates after the provider logs nothing and gets its style; a part with no style at all commits
+once at hydration (a render counter); StrictMode.
+
+Docs (`packages/docs`, the skill):
+
+1. CSP page: replace "A blocked `style` attribute stays in the DOM…" with the probed table
+   (Chromium keeps the text, Firefox empties it and React reports a mismatch; neither applies
+   anything, ever, unless the value changes); a section for the switch with the two tables of
+   12.1 and the stand-in stylesheet's text; the third hash in the hash list and in the example
+   header; `inlineStyles` in the props table.
+2. CSP page, from CSP3 and C5: Vite's dev server reads `<meta property="csp-nonce">` (the
+   library does not); the nonce must stay the document's for its lifetime (do not revalidate a
+   loader that returns it).
+3. Combobox page (L5): the example that widens the popup uses CSS (`anchor-name` on the field
+   wrapper), not an inline `style`.
+4. Skill: one line under "things agents get wrong": strict CSP needs
+   `<CSPProvider nonce inlineStyles="after-hydration">`, or `style-src-attr 'unsafe-inline'`.
+
+## 2026-11-29, #231 addendum: values in the first paint; `use(browser())` evaluated
+
+The user accepted the three recommendations of the entry above (ship the stand-in stylesheet;
+opt-in `inlineStyles="always" | "after-hydration"`; withhold the consumer's `style` too) and
+asked for two ideas to be explored so that a part is not seen without its values (Slider,
+Progress, Meter, the Tabs Indicator). Probes: `memo/architect/probes-231/run2.mjs`,
+`output2.json` (Chromium 156, Firefox 157, `style-src 'nonce-abc'`).
+
+### Amended (placement 12.1, 12; conventions decision 13; testing 10.1)
+
+- **A value is no longer "at hydration".** With a `nonce`, a part that withholds its `style`
+  renders its values as one rule of its own, `<style href="fsui-v-<id>" precedence="fsui-values"
+  nonce>` with `[data-fsui-style~="<id>"]{…!important}`, and adds its id to `data-fsui-style`.
+  This replaces "Values have no recipe and arrive at hydration" and withdraws the rejection "A
+  per-instance nonce'd `<style>` for the values" of the entry above. Its two reasons, revisited:
+  - *Not hashable*: true, and it only matters without a nonce. Under a hash-based policy the
+    values still arrive at hydration; with a nonce nothing needs a hash.
+  - *A hoisted style is never removed*: true, and harmless once the rule is keyed by the token
+    that the part removes at hydration. The rule then matches nothing; later values, changes and
+    removals are the inline style's (probed: after the inline entry is removed following
+    hydration, the property is unset while the rule is still in `<head>`).
+- The consumer's `style` is **not** serialised into a rule (a stylesheet does not confine a
+  value to its declaration as an attribute does; the library would need React's style
+  serialiser). Only library-built entries are, behind a character guard.
+
+### What React does with `<style href precedence>` (probed, and read in Fizz 19.3.1)
+
+- Shell: every such style of one precedence is written as one element in `<head>`, before the
+  body (`data-href` lists the hrefs). It applies at parse; there is nothing to wait for.
+- A boundary that completes after the shell: its style is written next to the hidden segment
+  with `media="not all"`, and the reveal instruction moves it into `<head>` and then shows the
+  segment. In both engines the streamed part computed its value as soon as it was in the
+  document.
+- React holds a boundary's reveal, and suspends a client commit, only for
+  `<link rel="stylesheet" precedence>` (a load). An inline `<style>` is inserted synchronously
+  in the commit; it never suspends anything, and does not need to.
+- Hydration matches the element by `href` and inserts none. No violation, no console message.
+- The nonce rule is the known one: with `nonce: { style }`, Fizz drops an element whose `nonce`
+  differs.
+
+### `use(browser())`
+
+- `browser(reason?)` is exported by `react-dom` in the installed stable 19.3.1 (development and
+  production builds; `@types/react-dom` 19.3.0 marks it `@version 19.3.0`), and by the current
+  canary. The react.dev reference page still carries the Canary banner.
+- Server: `use(browser())` makes Fizz emit the nearest Suspense boundary's **fallback** with a
+  client-render marker (`<!--$!-->`, "Switched to client rendering because a component
+  requested it"), calls the `onBrowserBailout` option and not `onError`; outside a boundary the
+  render fails ("client rendering was requested outside a Suspense boundary"). In a Server
+  Components app it must be called from a client component.
+- Client: `use(browser())` returns `undefined`. The boundary's content is client-rendered (not
+  hydrated) and replaces the fallback; `onRecoverableError` is not called. Probed: the part was
+  never in the document without its inline value.
+- **Not used by the library** (placement 12.1 "Not `use(browser())`"): it needs a boundary the
+  library would have to add; it removes the part's markup from the server HTML, its label, its
+  form value and any JS-free interaction with it; and it trades a first paint that the value
+  rules already make right for a fallback swap. Documented as a consumer pattern for
+  hash-based policies.
+
+### Decision for the user
+
+- Under a **hash-based** policy (no nonce; a statically generated site) values still arrive at
+  hydration. Options if that is not acceptable: the consumer's own `use(browser())` boundary
+  (documented), or `style-src-attr 'unsafe-inline'`. A per-page hash is the host's job
+  (FUNSTACK Static could hash the `fsui-values` element of each page it writes); worth an issue
+  there, not a library API.
+
+### Implementation tasks (added to the entry above)
+
+10. Value rules: a serialiser in the recipes module (hyphenated property names, custom
+    properties as given, `!important`, the character guard with `warnOnce`); `useRender` and
+    the element hook take an optional `styleId`; when withheld, with a nonce, and the part has
+    library entries outside its recipes, render
+    `<style href={"fsui-v-" + styleId} precedence="fsui-values" nonce>` beside the element and
+    add `styleId` to the tokens. `FSUI_VALUES_PRECEDENCE` beside the other two.
+11. Pass `styleId` from `Slider.Root` and `Slider.Thumb`, `Tabs.Tab` and `Tabs.Indicator`,
+    `Tooltip.Trigger` and `HoverCard.Trigger` (flagged), and from the shared client component
+    of `Progress.Root` / `Meter.Root`.
+12. Tests: the value clauses added to the "Strict style attributes" row (rule present with a
+    nonce and absent without; the guard; unset after removal; the streamed boundary in the
+    browser row).
+13. Docs: the CSP page's switch section says what a nonce adds (values in the first paint),
+    what a hash-based policy does not get, and shows the consumer `use(browser())` pattern with
+    its costs.
+
+## 2026-11-29, #231 addendum 2: the Combobox widening recipe is CSS
+
+From the review of `docs/233` (L5 of dogfood run 4).
+
+- **Amended (combobox.md 7.2, and the `Chips` rationale):** to place the listbox under an
+  input-plus-trigger group or a chips box and make it as wide, the consumer sets `anchor-name`
+  on the box and `position-anchor` on the Popup **in their stylesheet**. Before, both places
+  prescribed `style={{ positionAnchor, minWidth: "anchor-size(--name width)" }}` on the Popup.
+  The explicit `min-width` was never needed: the library's `min-width: anchor-size(width)`
+  measures the default anchor, which `position-anchor` changes. The inline form is blocked in
+  server HTML under a strict CSP (and withheld until hydration under
+  `inlineStyles="after-hydration"`); the CSS form is neither.
+- Added: one anchor name per combobox (a shared name anchors every Popup to the last box).
+- No library change. The docs examples already do this (`combobox.css` on `docs/233`), which
+  covers docs task 3 of the first #231 entry.

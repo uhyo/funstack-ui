@@ -1,0 +1,263 @@
+{
+  "server": {
+    "values": {
+      "styleAttributes": 0,
+      "styleElements": [
+        "<style nonce=\"abc\" data-precedence=\"fsui-values\" data-href=\"fsui-v-_R_6_ fsui-v-_R_a_\">[data-fsui-style~=\"_R_6_\"]{--v:30%}[data-fsui-style~=\"_R_a_\"]{--v:60%}</style>",
+        "<style nonce=\"abc\">.valued{min-width:var(--v, 1px);display:inline-block}</style>"
+      ],
+      "log": []
+    },
+    "values-streamed": {
+      "afterShell": "</script><script type=\"module\" src=\"/client.js\" nonce=\"abc\" id=\"_R_\" async=\"\"></script><div hidden id=\"S:0\"><div id=\"late\" class=\"valued\" data-fsui-style=\"_R_a_\">valued</div></div><style nonce=\"abc\" media=\"not all\" data-precedence=\"fsui-values\" data-href=\"fsui-v-_R_a_\">[data-fsui-style~=\"_R_a_\"]{--v:60%}</style><script nonce=\"abc\">$RX=function(b,c,d,e,f){var a=document.getElementById(b);a&&(b=a.previousSibling,b.data …",
+      "log": []
+    },
+    "browser": {
+      "body": "<body><div id=\"root\"><!--$!--><template data-dgst=\"\" data-msg=\"Switched to client rendering because a component requested it.\" data-cstck=\"\n    at BrowserOnly (file:///tmp/probe-231b-oBE8uO/server.mjs:17466:24)\n    at Suspense (&lt;anonymous&gt;)\n    at div (&lt;anonymous&gt;)\n    at body (&lt;anonymous&gt;)\n    at html (&lt;anonymous&gt;)\n    at Document2 (file:///tmp/probe-231b-oBE8uO/server.mjs:17469:22)\"></template><i id=\"fallback\">fallback</i><!--/$--></div><script type=\"module\" src=\"/client.js\" nonce=\"abc\" id=\"_R_\" async=\"\"></script></body></html>",
+      "log": [
+        "onBrowserBailout: Error: Browser-only rendering was requested by `browser()`. / cause: probe: strict CSP"
+      ]
+    },
+    "browser-no-boundary": {
+      "htmlLength": 0,
+      "log": [
+        "onError: Error: The server render could not complete because client rendering was requested outside a Suspense boundary. See this error's cause for additional details.",
+        "threw: Error: The server render could not complete because client rendering was requested outside a Suspense boundary. See this error's cause for additional details."
+      ]
+    }
+  },
+  "chromium": {
+    "version": "156.0.8078.4",
+    "values": {
+      "before": {
+        "shell": {
+          "minWidth": "30%",
+          "style": null,
+          "mark": "_R_6_"
+        },
+        "late": {
+          "minWidth": "60%",
+          "style": null,
+          "mark": "_R_a_"
+        },
+        "headStyles": [
+          "fsui-values [fsui-v-_R_6_ fsui-v-_R_a_] [data-fsui-style~=\"_R_6_\"]{--v:30%}[data-fsui-style~=\"_R_a_\"]{--v:60%}"
+        ]
+      },
+      "afterHydration": {
+        "shell": {
+          "minWidth": "30%",
+          "style": "--v: 30%;",
+          "mark": null
+        },
+        "late": {
+          "minWidth": "60%",
+          "style": "--v: 60%;",
+          "mark": null
+        },
+        "headStyles": [
+          "fsui-values [fsui-v-_R_6_ fsui-v-_R_a_] [data-fsui-style~=\"_R_6_\"]{--v:30%}[data-fsui-style~=\"_R_a_\"]{--v:60%}"
+        ]
+      },
+      "afterValueRemoved": {
+        "shell": {
+          "minWidth": "1px",
+          "style": "",
+          "mark": null
+        },
+        "late": {
+          "minWidth": "60%",
+          "style": "--v: 60%;",
+          "mark": null
+        },
+        "headStyles": [
+          "fsui-values [fsui-v-_R_6_ fsui-v-_R_a_] [data-fsui-style~=\"_R_6_\"]{--v:30%}[data-fsui-style~=\"_R_a_\"]{--v:60%}"
+        ]
+      },
+      "recoverable": [],
+      "console": []
+    },
+    "values-streamed": {
+      "before": {
+        "shell": {
+          "minWidth": "30%",
+          "style": null,
+          "mark": "_R_6_"
+        },
+        "late": {
+          "minWidth": "60%",
+          "style": null,
+          "mark": "_R_a_"
+        },
+        "headStyles": [
+          "fsui-values [fsui-v-_R_6_] [data-fsui-style~=\"_R_6_\"]{--v:30%}",
+          "fsui-values [fsui-v-_R_a_] [data-fsui-style~=\"_R_a_\"]{--v:60%}"
+        ]
+      },
+      "afterHydration": {
+        "shell": {
+          "minWidth": "30%",
+          "style": "--v: 30%;",
+          "mark": null
+        },
+        "late": {
+          "minWidth": "60%",
+          "style": "--v: 60%;",
+          "mark": null
+        },
+        "headStyles": [
+          "fsui-values [fsui-v-_R_6_] [data-fsui-style~=\"_R_6_\"]{--v:30%}",
+          "fsui-values [fsui-v-_R_a_] [data-fsui-style~=\"_R_a_\"]{--v:60%}"
+        ]
+      },
+      "afterValueRemoved": {
+        "shell": {
+          "minWidth": "1px",
+          "style": "",
+          "mark": null
+        },
+        "late": {
+          "minWidth": "60%",
+          "style": "--v: 60%;",
+          "mark": null
+        },
+        "headStyles": [
+          "fsui-values [fsui-v-_R_6_] [data-fsui-style~=\"_R_6_\"]{--v:30%}",
+          "fsui-values [fsui-v-_R_a_] [data-fsui-style~=\"_R_a_\"]{--v:60%}"
+        ]
+      },
+      "recoverable": [],
+      "console": []
+    },
+    "browser": {
+      "before": {
+        "bo": false,
+        "fallback": true
+      },
+      "after": {
+        "fallback": false,
+        "boStyle": "--v: 30%;",
+        "everUnstyled": false,
+        "recoverable": []
+      },
+      "console": []
+    }
+  },
+  "firefox": {
+    "version": "157.0",
+    "values": {
+      "before": {
+        "shell": {
+          "minWidth": "30%",
+          "style": null,
+          "mark": "_R_6_"
+        },
+        "late": {
+          "minWidth": "60%",
+          "style": null,
+          "mark": "_R_a_"
+        },
+        "headStyles": [
+          "fsui-values [fsui-v-_R_6_ fsui-v-_R_a_] [data-fsui-style~=\"_R_6_\"]{--v:30%}[data-fsui-style~=\"_R_a_\"]{--v:60%}"
+        ]
+      },
+      "afterHydration": {
+        "shell": {
+          "minWidth": "30%",
+          "style": "--v: 30%;",
+          "mark": null
+        },
+        "late": {
+          "minWidth": "60%",
+          "style": "--v: 60%;",
+          "mark": null
+        },
+        "headStyles": [
+          "fsui-values [fsui-v-_R_6_ fsui-v-_R_a_] [data-fsui-style~=\"_R_6_\"]{--v:30%}[data-fsui-style~=\"_R_a_\"]{--v:60%}"
+        ]
+      },
+      "afterValueRemoved": {
+        "shell": {
+          "minWidth": "1px",
+          "style": "",
+          "mark": null
+        },
+        "late": {
+          "minWidth": "60%",
+          "style": "--v: 60%;",
+          "mark": null
+        },
+        "headStyles": [
+          "fsui-values [fsui-v-_R_6_ fsui-v-_R_a_] [data-fsui-style~=\"_R_6_\"]{--v:30%}[data-fsui-style~=\"_R_a_\"]{--v:60%}"
+        ]
+      },
+      "recoverable": [],
+      "console": []
+    },
+    "values-streamed": {
+      "before": {
+        "shell": {
+          "minWidth": "30%",
+          "style": null,
+          "mark": "_R_6_"
+        },
+        "late": {
+          "minWidth": "60%",
+          "style": null,
+          "mark": "_R_a_"
+        },
+        "headStyles": [
+          "fsui-values [fsui-v-_R_6_] [data-fsui-style~=\"_R_6_\"]{--v:30%}",
+          "fsui-values [fsui-v-_R_a_] [data-fsui-style~=\"_R_a_\"]{--v:60%}"
+        ]
+      },
+      "afterHydration": {
+        "shell": {
+          "minWidth": "30%",
+          "style": "--v: 30%;",
+          "mark": null
+        },
+        "late": {
+          "minWidth": "60%",
+          "style": "--v: 60%;",
+          "mark": null
+        },
+        "headStyles": [
+          "fsui-values [fsui-v-_R_6_] [data-fsui-style~=\"_R_6_\"]{--v:30%}",
+          "fsui-values [fsui-v-_R_a_] [data-fsui-style~=\"_R_a_\"]{--v:60%}"
+        ]
+      },
+      "afterValueRemoved": {
+        "shell": {
+          "minWidth": "1px",
+          "style": "",
+          "mark": null
+        },
+        "late": {
+          "minWidth": "60%",
+          "style": "--v: 60%;",
+          "mark": null
+        },
+        "headStyles": [
+          "fsui-values [fsui-v-_R_6_] [data-fsui-style~=\"_R_6_\"]{--v:30%}",
+          "fsui-values [fsui-v-_R_a_] [data-fsui-style~=\"_R_a_\"]{--v:60%}"
+        ]
+      },
+      "recoverable": [],
+      "console": []
+    },
+    "browser": {
+      "before": {
+        "bo": false,
+        "fallback": true
+      },
+      "after": {
+        "fallback": false,
+        "boStyle": "--v: 30%;",
+        "everUnstyled": false,
+        "recoverable": []
+      },
+      "console": []
+    }
+  }
+}

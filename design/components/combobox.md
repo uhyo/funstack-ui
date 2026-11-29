@@ -1001,9 +1001,13 @@ box has a direction different from the root's (Mozilla 2019601, conventions 13.3
 in an RTL island is misplaced there, physical keywords would be too, and no workaround ships. A
 consumer `style={{ positionArea }}` still wins per property. `min-width: anchor-size(width)`
 makes the listbox at least as wide as the input in every engine (research: verified in Chromium
-and Firefox, width = input width + border). A consumer who wants the listbox as wide as an
-input-plus-trigger group sets `anchor-name` on the group and `position-anchor` plus
-`min-width: anchor-size(--group width)` through `style`; consumer `style` wins per property.
+and Firefox, width = input width + border). A consumer who wants the listbox under, and as wide as, an
+input-plus-trigger group does it in their stylesheet: `anchor-name` on the group and
+`position-anchor` with that name on the Popup. The group becomes the Popup's default anchor,
+and the library's `position-area` and `min-width: anchor-size(width)` follow it; nothing is
+overridden and no inline `style` is needed, so the recipe is the same under a strict CSP
+(conventions 12.1). Each combobox needs its own anchor name (with a shared one every Popup
+anchors to the last group). Consumer `style` still wins per property.
 No `data-side` / `data-align`: the Popup does not use the resolved-placement hook of
 conventions 13.2 (a listbox has no arrow and no `side`); a `data-side` of `top` / `bottom` for
 styling a flipped listbox's corners is a possible follow-up if a consumer asks.
@@ -1472,9 +1476,9 @@ Why this shape:
   list of selected items, so that a screen reader can say "Countries, list, 2 items", and a
   list cannot own a textbox. The box around both is the consumer's element. The listbox still
   anchors to the Input (`showPopover({ source: input })`); to make it as wide as the box, the
-  consumer names the box as the anchor, the recipe of 7.2:
-  `.field { anchor-name: --field }` and `style={{ positionAnchor: "--field", minWidth:
-  "anchor-size(--field width)" }}` on the Popup.
+  consumer names the box as the anchor, the recipe of 7.2, in CSS:
+  `.field { anchor-name: --field }` and `.field .popup { position-anchor: --field }`; the
+  library's `min-width: anchor-size(width)` then measures the box.
 - **A chip is rendered by the consumer, from the value.** The library filters nothing and
   derives no label from a value (2.2), so it cannot render the chips itself: `Chips` hands
   over the optimistic `value` and the consumer maps it. What the library does know is the text

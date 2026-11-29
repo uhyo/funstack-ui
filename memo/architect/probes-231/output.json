@@ -1,0 +1,245 @@
+{
+  "chromium": {
+    "version": "156.0.8078.4",
+    "serverStyleAttributes": {
+      "raw": 1,
+      "library": 12
+    },
+    "plain": {
+      "a": {
+        "hasAttribute": true,
+        "getAttribute": "position-area: bottom; color: rgb(255, 0, 0); --v: 3",
+        "outerHTML": "<div id=\"a\" style=\"position-area: bottom; color: rgb(255, 0, 0); --v: 3\">a</div>",
+        "cssText": "",
+        "length": 0,
+        "computedColor": "rgb(0, 0, 0)"
+      },
+      "afterCssom": {
+        "getAttribute": "color: rgb(0, 128, 0);",
+        "computedColor": "rgb(0, 128, 0)"
+      },
+      "afterSetAttribute": {
+        "getAttribute": "color: rgb(255, 0, 0)",
+        "computedColor": "rgb(0, 0, 0)"
+      },
+      "cspViolations": 3,
+      "otherConsole": []
+    },
+    "raw": {
+      "before": {
+        "b": "position-area:bottom;color:rgb(255, 0, 0);min-width:40px",
+        "dColor": "rgb(0, 0, 255)",
+        "dStyleAttr": false
+      },
+      "afterHydration": {
+        "b": {
+          "attr": "position-area:bottom;color:rgb(255, 0, 0);min-width:40px",
+          "color": "rgb(0, 0, 0)",
+          "minWidth": "0px"
+        },
+        "c1": {
+          "attr": "position-area: bottom; color: rgb(255, 0, 0); min-width: 40px;",
+          "color": "rgb(255, 0, 0)",
+          "minWidth": "40px"
+        },
+        "c2": {
+          "attr": "position-area: bottom; color: rgb(255, 0, 0); min-width: 40px;",
+          "color": "rgb(255, 0, 0)",
+          "minWidth": "40px"
+        },
+        "d": {
+          "attr": null,
+          "color": "rgb(0, 0, 255)",
+          "minWidth": "0px"
+        }
+      },
+      "afterUpdate": {
+        "b": {
+          "attr": "min-width: 41px;",
+          "color": "rgb(0, 0, 0)",
+          "minWidth": "41px"
+        },
+        "c1": {
+          "attr": "position-area: bottom; color: rgb(255, 0, 0); min-width: 40px;",
+          "color": "rgb(255, 0, 0)",
+          "minWidth": "40px"
+        },
+        "c2": {
+          "attr": "position-area: bottom; color: rgb(255, 0, 0); min-width: 40px;",
+          "color": "rgb(255, 0, 0)",
+          "minWidth": "40px"
+        },
+        "d": {
+          "attr": null,
+          "color": "rgb(0, 0, 255)",
+          "minWidth": "0px"
+        }
+      },
+      "recoverable": [],
+      "cspViolations": 1,
+      "otherConsole": []
+    },
+    "library": {
+      "before": [
+        "div.combobox-popup: \"position-area:self-block-end span-self-inline-end;position-try-fallbacks:flip-block;min-width:anchor-size(width)\"",
+        "input.number: \"position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;opacity:0;overflow:hidden;clip-path:inset(50%);pointer-events:none\"",
+        "button.tab: \"anchor-name:--fsui-tab-_R_e_-tab-a\"",
+        "button.tab: \"anchor-name:--fsui-tab-_R_e_-tab-b\"",
+        "span.indicator: \"position-anchor:--fsui-tab-_R_e_-tab-a\"",
+        "div.ctx: \"-webkit-touch-callout:none\"",
+        "div.menu: \"position-area:bottom span-self-x-end;position-try-fallbacks:flip-block, flip-inline, flip-block flip-inline\"",
+        "div.slider: \"--slider-start:0%;--slider-end:30%;--slider-value-0:30%\"",
+        "div.track: \"touch-action:pan-y\"",
+        "span.thumb: \"--slider-value:30%;touch-action:pan-y\"",
+        "input.range: \"position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none\"",
+        "dialog.popover: \"position-area:bottom;position-try-fallbacks:flip-block, flip-inline, flip-block flip-inline\""
+      ],
+      "afterHydration": [
+        "div.combobox-popup: \"position-area:self-block-end span-self-inline-end;position-try-fallbacks:flip-block;min-width:anchor-size(width)\"",
+        "input.number: \"position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;opacity:0;overflow:hidden;clip-path:inset(50%);pointer-events:none\"",
+        "button.tab: \"anchor-name:--fsui-tab-_R_e_-tab-a\"",
+        "button.tab: \"anchor-name:--fsui-tab-_R_e_-tab-b\"",
+        "span.indicator: \"position-anchor:--fsui-tab-_R_e_-tab-a\"",
+        "div.ctx: \"-webkit-touch-callout:none\"",
+        "div.menu: \"position-area:bottom span-self-x-end;position-try-fallbacks:flip-block, flip-inline, flip-block flip-inline\"",
+        "button.button: \"display: none !important;\"",
+        "div.slider: \"--slider-start:0%;--slider-end:30%;--slider-value-0:30%\"",
+        "div.track: \"touch-action:pan-y\"",
+        "span.thumb: \"--slider-value:30%;touch-action:pan-y\"",
+        "input.range: \"position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none\"",
+        "dialog.popover: \"position-area:bottom;position-try-fallbacks:flip-block, flip-inline, flip-block flip-inline\""
+      ],
+      "hiddenNumberInputVisible": {
+        "opacity": "1",
+        "position": "static",
+        "width": "169px"
+      },
+      "cspViolations": 12,
+      "otherConsole": []
+    }
+  },
+  "firefox": {
+    "version": "157.0",
+    "serverStyleAttributes": {
+      "raw": 1,
+      "library": 12
+    },
+    "plain": {
+      "a": {
+        "hasAttribute": true,
+        "getAttribute": "",
+        "outerHTML": "<div id=\"a\" style=\"\">a</div>",
+        "cssText": "",
+        "length": 0,
+        "computedColor": "rgb(0, 0, 0)"
+      },
+      "afterCssom": {
+        "getAttribute": "color: rgb(0, 128, 0);",
+        "computedColor": "rgb(0, 128, 0)"
+      },
+      "afterSetAttribute": {
+        "getAttribute": "",
+        "computedColor": "rgb(0, 0, 0)"
+      },
+      "cspViolations": 3,
+      "otherConsole": []
+    },
+    "raw": {
+      "before": {
+        "b": "",
+        "dColor": "rgb(0, 0, 255)",
+        "dStyleAttr": false
+      },
+      "afterHydration": {
+        "b": {
+          "attr": "",
+          "color": "rgb(0, 0, 0)",
+          "minWidth": "0px"
+        },
+        "c1": {
+          "attr": "position-area: bottom; color: rgb(255, 0, 0); min-width: 40px;",
+          "color": "rgb(255, 0, 0)",
+          "minWidth": "40px"
+        },
+        "c2": {
+          "attr": "position-area: bottom; color: rgb(255, 0, 0); min-width: 40px;",
+          "color": "rgb(255, 0, 0)",
+          "minWidth": "40px"
+        },
+        "d": {
+          "attr": null,
+          "color": "rgb(0, 0, 255)",
+          "minWidth": "0px"
+        }
+      },
+      "afterUpdate": {
+        "b": {
+          "attr": "min-width: 41px;",
+          "color": "rgb(0, 0, 0)",
+          "minWidth": "41px"
+        },
+        "c1": {
+          "attr": "position-area: bottom; color: rgb(255, 0, 0); min-width: 40px;",
+          "color": "rgb(255, 0, 0)",
+          "minWidth": "40px"
+        },
+        "c2": {
+          "attr": "position-area: bottom; color: rgb(255, 0, 0); min-width: 40px;",
+          "color": "rgb(255, 0, 0)",
+          "minWidth": "40px"
+        },
+        "d": {
+          "attr": null,
+          "color": "rgb(0, 0, 255)",
+          "minWidth": "0px"
+        }
+      },
+      "recoverable": [],
+      "cspViolations": 2,
+      "otherConsole": [
+        "error: A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:\n\n- A server/client branch `if (typeof window !== 'undefined')`.\n- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.\n- Date formatting in a user's locale which doesn't match the server.\n- External changing data without sending a snapshot of it along with the HTML.\n- Invalid HTML tag nesting.\n\nIt can also happen if the client has a browser extension installed which messes with the HTML before React loaded.\n\nhttps://react.dev/link/hydration-mismatch\n\n  <Document which=\"raw\">\n    <html data-app=\"raw\">\n      <head>\n      <body>\n        <div id=\"root\">\n          <Raw>\n            <CSPProvider nonce=\"abc\">\n              <div\n                id=\"b\"\n                style={{\n+                 positionArea: \"bottom\"\n+                 color: \"rgb(255, 0, 0)\"\n+                 minWidth: \"40px\"\n                }}\n                data-n={0}\n              >\n+               b\n              ...\n"
+      ]
+    },
+    "library": {
+      "before": [
+        "div.combobox-popup: \"\"",
+        "input.number: \"\"",
+        "button.tab: \"\"",
+        "button.tab: \"\"",
+        "span.indicator: \"\"",
+        "div.ctx: \"\"",
+        "div.menu: \"\"",
+        "div.slider: \"\"",
+        "div.track: \"\"",
+        "span.thumb: \"\"",
+        "input.range: \"\"",
+        "dialog.popover: \"\""
+      ],
+      "afterHydration": [
+        "div.combobox-popup: \"\"",
+        "input.number: \"\"",
+        "button.tab: \"\"",
+        "button.tab: \"\"",
+        "span.indicator: \"\"",
+        "div.ctx: \"\"",
+        "div.menu: \"\"",
+        "button.button: \"display: none !important;\"",
+        "div.slider: \"\"",
+        "div.track: \"\"",
+        "span.thumb: \"\"",
+        "input.range: \"\"",
+        "dialog.popover: \"\""
+      ],
+      "hiddenNumberInputVisible": {
+        "opacity": "1",
+        "position": "static",
+        "width": "182.667px"
+      },
+      "cspViolations": 13,
+      "otherConsole": [
+        "error: A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:\n\n- A server/client branch `if (typeof window !== 'undefined')`.\n- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.\n- Date formatting in a user's locale which doesn't match the server.\n- External changing data without sending a snapshot of it along with the HTML.\n- Invalid HTML tag nesting.\n\nIt can also happen if the client has a browser extension installed which messes with the HTML before React loaded.\n\nhttps://react.dev/link/hydration-mismatch\n\n  <Document which=\"library\">\n    <html data-app=\"library\">\n      <head>\n      <body>\n        <div id=\"root\">\n          <Library>\n            <CSPProvider nonce=\"abc\">\n              <ComboboxRoot items={[...]}>\n                <ComboboxInput>\n                <ComboboxPopup className=\"combobox-p...\">\n                  <div\n                    ref={function}\n                    className=\"combobox-popup\"\n                    style={{\n+                     positionArea: \"self-block-end span-self-inline-end\"\n+                     positionTryFallbacks: \"flip-block\"\n+                     minWidth: \"anchor-size(width)\"\n                    }}\n                    id=\"_R_6H1_\"\n                    popover=\"auto\"\n                    onPointerDown={function onPointerDown}\n                    onMouseDown={function onMouseDown}\n                    data-stale={undefined}\n                  >\n              <NumberFieldRoot name=\"n\" defaultValue={3}>\n                <div ref={function} className={undefined} style={undefined} role=\"group\" data-pending={undefined} ...>\n                  <NumberFieldInput aria-label=\"n\" classNam"
+      ]
+    }
+  },
+  "webkit": "not launched: Error: browserType.launch: \n╔══════════════════════════════════════════════════════╗\n║ Host system is missing dependencies to run browsers. ║\n║ Missing libraries:                                   ║\n║     libgtk-4.so.1                                    ║\n║     libgraphene-1.0.so.0                             ║\n║     libevent-2.1.so.7                                ║\n║     libopus.so.0            "
+}

@@ -42,7 +42,7 @@ Ark UI, Headless UI), and a handful of React 19.3.1 behaviour probes recorded in
 | 10 | Tests | Every component test file covers: ARIA/roles, keyboard, sync action, async action with `data-pending`, optimistic + rollback, overlapping actions, suspending content, controlled/uncontrolled parity, `render`/function props. Shared helpers in `src/__tests__/helpers.tsx`. |
 | 11 | Handlers (facts) and strings | A change the library cannot hold (the browser performed it before the library heard: a keystroke in a controlled text input, a dismissed popup, a toast that left) is reported to a **handler**, `on<State>Change: UrgentChangeHandler` or `on<Event>: UrgentHandler`, named as a handler precisely because it is not an action. **One rule for every `on*` handler the library defines**: called synchronously, outside any transition, not awaited, no pending state; it may return a promise; a returned promise's rejection and a synchronous throw go to `reportError`; no dev warning for a returned promise. The handlers: `onInputValueChange` (Combobox), `onValueChange` (OTPField), `onOpenChange` (the owners of an overlay's `open`, listed in 2.1), `onClose` (a toast). A state that is urgent **by design** (the Toast queue) is written through an imperative command dispatched from a microtask (section 2.6); a **mirror of a browser-owned validity fact** (`:user-invalid`, `validity`, Field) is urgent as well, with no consumer-facing action. Built-in UI strings are English defaults, always overridable through a function prop (section 11). |
 | 12 | Anchored placement | Top-layer popups are placed by CSS Anchor Positioning through one shared helper (`internal/overlay/anchor-position.ts`): `side` is physical (`top` / `bottom` / `left` / `right`) or inline-logical (`inline-start` / `inline-end`, through `self-x-*`), `align` `start` / `end` is **inline-relative** on a horizontal side (`span-self-x-*`) and physical on a vertical one; **never a plain logical keyword** (it resolves against the root, not the popup's container) and **never a JS direction read to pick keywords**. `data-side` / `data-align` / `state.side` / `state.align` are the **resolved** placement while the popup is shown, read from `getComputedStyle(popup).positionArea` by a shared observer (`internal/overlay/use-resolved-placement.ts`), and the requested values otherwise. A point-placed popup (no anchor) reads the popup's computed `direction` once per open to mirror its insets (section 13). |
-| 13 | Shipped CSS and CSP | Shipped functional CSS (section 12) may, besides selector-less at-rules, carry a rule whose selector matches only elements the library marks (`[data-fsui-…]`) and that sets only a `--fsui-` custom property (Tooltip's skip-delay): shipped CSS covers placement and interaction timing, never visuals. A client-inserted `<style>` is **not** covered by the directive that allows inline `style` attributes: the library exports the SHA-256 of every shipped stylesheet (`@funstack/ui/csp`, `STYLE_SHA256`) for hash-based policies and one provider, `<CSPProvider nonce>`, for nonce-based ones, read by every part that renders a hoisted `<style>`. |
+| 13 | Shipped CSS and CSP | Shipped functional CSS (section 12) may, besides selector-less at-rules, carry a rule whose selector matches only elements the library marks (`[data-fsui-…]`) and that either sets only a `--fsui-` custom property (Tooltip's skip-delay) or stands in for the part's own withheld inline style (12.1): shipped CSS covers placement and interaction timing, never visuals. A client-inserted `<style>` is **not** covered by the directive that allows inline `style` attributes: the library exports the SHA-256 of every shipped stylesheet (`@funstack/ui/csp`, `STYLE_SHA256`) for hash-based policies and one provider, `<CSPProvider nonce>`, for nonce-based ones, read by every part that renders a hoisted `<style>`. **A policy without `style-src-attr 'unsafe-inline'` has one switch, `<CSPProvider inlineStyles="after-hydration">`**: no library part renders a `style` attribute into server HTML, every part applies its style through the CSSOM after its own hydration, and until then a stylesheet the provider renders stands in for the constant styles and, under a nonce, a rule per instance for the values (a slider's percentage). No per-part opt-out. |
 | 14 | Direction and locale | **Direction is the computed CSS `direction` of an element, read at the event**: no direction provider, no library `dir` prop (the native `dir` attribute passes through), no default. Only ArrowLeft / ArrowRight of a horizontal orientation mirror. Keys the browser handles on a native control stay native, engine differences included (RadioGroup in WebKit); Slider is the recorded exception. **Locale is a `locale` prop on the Root** of a component that formats or parses, `string \| readonly string[]`, default the runtime's locale: no locale provider, no `lang` or `navigator.language` detection. Locale never sets direction. The first date or time component reopens the locale rule (section 14). |
 
 ---
@@ -348,6 +348,10 @@ Data attributes (section 4) are the primary styling hook; function props exist f
 cannot express (swapping content, computing a class from several states). Three function-capable
 props is a wider surface than Base UI's `render`-only approach; the cost is accepted because
 `{({ pending }) => ...}` is the shortest possible spelling of the library's defining feature.
+
+Where a part has functional styles of its own, they sit under the `style` prop: the consumer's
+entry wins per property. Under `<CSPProvider inlineStyles="after-hydration">` the merged `style`
+is not in server-rendered HTML and is applied when the part has hydrated (12.1).
 
 ### 1.4 Refs
 
@@ -2508,7 +2512,9 @@ is allowed because Server Components may render client-created contexts. No init
 needed the second exception; `Progress.Root` and `Meter.Root` are its first users: a
 directive-free Root renders `<ProgressContext value>` imported from its `"use client"` context
 module and imports no other client module (the Server render row in 10.1 guards the import graph);
-a component that does this says so in its design doc. The standalone `Separator`
+a component that does this says so in its design doc. The exception also covers the one shared
+client component through which a directive-free Root with library styles renders its element
+(12.1): it is the only way such a Root can follow the provider. The standalone `Separator`
 (`separator/separator.tsx`) is the third directive-free component file and needs no exception:
 it reads no context and imports no client module. `NavigationMenu.Root` and `NavigationMenu.List`
 (`navigation-menu/navigation-menu-root.tsx`, `navigation-menu-list.tsx`) are directive-free the same
@@ -3041,9 +3047,11 @@ result-count announcement through `ariaNotify`). Rules:
 
 ## 12. Shipped functional CSS
 
-Moved to `design/placement.md`, same number. In one line: the library ships no visual CSS; a part
-may render a hoisted `<style>` of selector-less at-rules for placement and interaction timing,
-and `@funstack/ui/csp` exports the hashes and the nonce provider for it.
+Moved to `design/placement.md`, same number (and 12.1, inline styles under a strict
+`style-src-attr`). In one line: the library ships no visual CSS; a part may render a hoisted
+`<style>` of selector-less at-rules for placement and interaction timing, `@funstack/ui/csp`
+exports the hashes and the nonce provider for it, and the provider's
+`inlineStyles="after-hydration"` keeps every library `style` out of server-rendered HTML.
 
 ---
 
