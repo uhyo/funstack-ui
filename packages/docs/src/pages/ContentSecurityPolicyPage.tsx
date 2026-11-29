@@ -335,6 +335,12 @@ export function ContentSecurityPolicyPage() {
           Without a nonce there are no value rules: their text differs per page, so no hash could
           allow it. Under a hash-based policy (a static site) the values arrive at hydration.
         </li>
+        <li>
+          The client's <code>CSPProvider</code> needs the same nonce as the server's: without it (an
+          empty or missing nonce in the browser) every value part logs a hydration attribute
+          mismatch for its <code>data-fsui-style</code>. Hand the nonce to the client as{" "}
+          <a href="/concepts/react-router#csp-nonce">A CSP nonce from middleware</a> does.
+        </li>
       </ul>
       <Table
         head={["Part", "Values", "Before hydration, with a nonce", "Without one"]}
