@@ -26,6 +26,7 @@ const src = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DEV_CALLEES = new Set([
   "console.error",
   "console.warn",
+  "warnOnce",
   "useDevWarning",
   "useMountFixed",
   "useElementCheck",
@@ -211,7 +212,17 @@ describe("production bundle", () => {
     // The bundle is real: production errors (a part outside its Root) stay.
     expect(code).toContain("must be rendered inside a Popover.Root");
 
-    const leaked = [...dev].filter(([text]) => code.includes(text)).map(([t, w]) => `${w}: ${t}`);
+    // A text with a backtick or a quote is escaped in the minified code (`\`render\``), so each
+    // text is also looked for in its escaped forms (#226).
+    const forms = (text: string) => [
+      text,
+      text.replace(/[`\\$]/g, "\\$&"),
+      JSON.stringify(text).slice(1, -1),
+      text.replace(/['\\]/g, "\\$&"),
+    ];
+    const leaked = [...dev]
+      .filter(([text]) => forms(text).some((form) => code.includes(form)))
+      .map(([t, w]) => `${w}: ${t}`);
     expect(leaked).toEqual([]);
   });
 });

@@ -219,15 +219,22 @@ Rules for the element passed to `render` (same as Base UI):
 - **A lazy element is the element it resolves to.** A Server Component's element prop can
   reach a part as a lazy wrapper (`$$typeof` `react.lazy`: the dev Flight stream of `next dev`
   sends one for a chunk that was blocked), which `isValidElement` rejects. Every reader of
-  `render` goes through `resolveRender` (`internal/render-element.ts`): `Children.forEach`
-  unwraps the lazy (React's own resolution of a lazy node, key kept), a pending one suspends the
-  part through `use()` on the thenable it throws, a rejected one throws its error. The parts that
+  `render` goes through `resolveRender` (`internal/render-element.ts`), which calls the lazy's
+  initializer (`_init(_payload)`) through nested lazies and returns the value unflattened. This
+  relies on **undocumented React behaviour**: the lazy object's shape, shared by the Flight
+  client's wrapper and `React.lazy` and read the same way by React's reconciler and `Children`;
+  `render-lazy.test.tsx` pins it with both a Flight-shaped wrapper and a real `React.lazy`, so a
+  React change fails the suite. A pending outermost lazy suspends the part through `use()` on
+  the thenable it throws; a nested lazy's thenable is thrown as is (a plain Suspense
+  suspension); a rejected one throws its error. The parts that
   read `render.type` / `render.props` themselves (`Button`, `Combobox.Input`,
   `NumberField.Input`, `Avatar.Image`) resolve it first. `children` and other node props need
   nothing: React renders a lazy node itself.
 - A `render` that is neither an element (after that resolution), a function nor `undefined`
-  (`null`, a string, a lazy that resolved to one) renders the default element and **warns once in
-  development** (`renderElement`).
+  (`null`, a string, an array, a lazy that resolved to one, a component passed without JSX such as
+  a `React.lazy` or `memo` component) renders the default element and **warns once in
+  development** (`renderElement`; the call sits behind `isDev`, so the text is not in a
+  production bundle).
 - A part whose default element is a **native input** (`Checkbox`, `Switch`, `RadioGroup.Item`)
   must stay an `<input>` of the same `type`, and a group Root that is a `<fieldset>`
   (`RadioGroup.Root`) must stay a `<fieldset>` (legend naming, `disabled` inheritance and

@@ -1,6 +1,6 @@
 // No "use client": the pure half of `useRender`, usable from a directive-free part (a Root that
 // may run as a Server Component, design/components/progress.md 8.1 and implementation note 14.1).
-import { Children, cloneElement, createElement, isValidElement, use } from "react";
+import { cloneElement, createElement, isValidElement, use } from "react";
 import type { CSSProperties, ReactNode, Ref } from "react";
 import { warnOnce } from "./dev-warn.js";
 import { mergeProps, mergeRefs } from "./merge-props.js";
@@ -42,9 +42,19 @@ export interface RenderElementOptions<Props extends ElementLikeProps, State> {
   ref: Ref<unknown> | undefined;
 }
 
-const REACT_LAZY_TYPE = Symbol.for("react.lazy");
+const isDev = process.env.NODE_ENV !== "production";
 
-function isLazy(value: unknown): boolean {
+const REACT_LAZY_TYPE = Symbol.for("react.lazy");
+const REACT_MEMO_TYPE = Symbol.for("react.memo");
+const REACT_FORWARD_REF_TYPE = Symbol.for("react.forward_ref");
+
+interface LazyNode {
+  $$typeof: symbol;
+  _payload: unknown;
+  _init: (payload: unknown) => unknown;
+}
+
+function isLazy(value: unknown): value is LazyNode {
   return (
     typeof value === "object" &&
     value !== null &&
@@ -61,54 +71,83 @@ function isThenable(value: unknown): value is PromiseLike<unknown> {
 }
 
 /**
+ * What `resolveRender` returns for a lazy that resolved to a component (`render={LazyComp}`, a
+ * `React.lazy` component passed without JSX): not the function form, which would call the
+ * component as `render(props, state)`. Neither an element nor a function, so `renderElement`
+ * renders the default element and warns.
+ */
+class LazyComponentRender {
+  readonly name: string;
+  constructor(component: unknown) {
+    const named = component as { displayName?: unknown; name?: unknown };
+    this.name = String(named.displayName ?? named.name ?? "");
+  }
+}
+
+/**
  * The value a `render` prop stands for (conventions 1.2): itself, or for a **lazy element**
- * (`$$typeof` `react.lazy`) the node it resolves to. A Server Component's element prop can
- * reach a part as a lazy wrapper when its Flight chunk is still blocked (the dev stream of
- * `next dev`, #226); `isValidElement` rejects the wrapper, so without this the part would drop
- * the element and render a different one in SSR than on the client.
+ * (`$$typeof` `react.lazy`) the value it resolves to, unwrapped through nested lazies. A
+ * Server Component's element prop can reach a part as a lazy wrapper when its Flight chunk is
+ * still blocked (the dev stream of `next dev`, #226); `isValidElement` rejects the wrapper, so
+ * without this the part would drop the element and render a different one in SSR than on the
+ * client.
  *
- * Resolved through React's public behaviour: `Children.forEach` unwraps a lazy node (it runs
- * the lazy's initializer) and hands the callback the resolved node, key and all. A pending lazy
- * throws its thenable from there; `use()` on that thenable suspends the part, which replays when
- * it settles, as React itself does for a lazy child. A rejected lazy throws its error. A lazy
- * that resolves to several nodes yields the array, which is not an element (`renderElement`
- * warns). Called during render only, by every reader of `render`: `useRender`, `renderElement`,
- * the predicates below and the parts that read `render.type` / `render.props`.
+ * Undocumented React behaviour: the lazy object's shape (`_init(_payload)` returns the value or
+ * throws a thenable while pending), shared by the Flight client's wrapper and `React.lazy`, and
+ * read the same way by React's reconciler and `Children`. Pinned by `render-lazy.test.tsx`,
+ * which uses both a Flight-shaped wrapper and a real `React.lazy`. The value is returned as it
+ * resolved, not flattened: an array stays an array (not an element, `renderElement` warns, as
+ * for a plain array), a component becomes a `LazyComponentRender`.
+ *
+ * Pending: the outermost lazy's thenable goes to `use()`, which suspends the part and replays
+ * it when the thenable settles. A thenable of a **nested** lazy (one the outer lazy resolved
+ * to) is thrown as is, a plain Suspense suspension: on a replay the outer lazy no longer throws,
+ * so `use()` would meet the nested thenable at the outer one's index (React's "uncached
+ * promise"). A thenable thrown again after `use()` saw it settle (a lazy that breaks the
+ * contract) is thrown as is too, so this cannot loop. A rejected lazy throws its error. Called
+ * during render only, by every reader of `render`: `useRender`, `renderElement`, the predicates
+ * below and the parts that read `render.type` / `render.props`.
  */
 export function resolveRender<R>(render: R): R {
   if (!isLazy(render)) return render;
-  let settled: unknown;
-  for (;;) {
-    const resolved: unknown[] = [];
+  let value: unknown = render;
+  let depth = 0;
+  const settled = new Set<unknown>();
+  while (isLazy(value)) {
+    const lazy: LazyNode = value;
     try {
-      Children.forEach(render as ReactNode, (child) => {
-        resolved.push(child);
-      });
+      value = lazy._init(lazy._payload);
+      depth++;
     } catch (thrown) {
-      // Not a thenable, or one `use()` already saw settle that the initializer still throws
-      // (a lazy that breaks the contract): rethrown, so this cannot loop.
-      if (!isThenable(thrown) || thrown === settled) throw thrown;
+      if (!isThenable(thrown) || depth > 0 || settled.has(thrown)) throw thrown;
       // Throws to suspend while pending; returns once the thenable has settled, and the next
-      // pass of the initializer returns the node (or the next lazy's thenable).
+      // pass of the initializer returns the value.
       // oxlint-disable-next-line react-hooks/rules-of-hooks -- `use` may be called conditionally; this runs during the render of every caller
       use(thrown);
-      settled = thrown;
-      continue;
+      settled.add(thrown);
     }
-    return (resolved.length === 1 ? resolved[0] : resolved) as R;
   }
+  return (typeof value === "function" ? new LazyComponentRender(value) : value) as R;
 }
 
 function describeRender(value: unknown): string {
   if (value === null) return "null";
   if (Array.isArray(value)) return "an array";
   if (typeof value === "string") return "a string";
+  if (value instanceof LazyComponentRender) {
+    return `a lazy component${value.name === "" ? "" : ` (${value.name})`}, not an element`;
+  }
+  const type = (value as { $$typeof?: unknown } | undefined)?.$$typeof;
+  if (type === REACT_MEMO_TYPE || type === REACT_FORWARD_REF_TYPE) {
+    return "a component (memo / forwardRef), not an element";
+  }
   return `a value of type ${typeof value}`;
 }
 
 /**
  * Warns in development when a resolved `render` is neither an element, a function nor
  * `undefined`: the part would otherwise silently drop it and render its default element.
+ * Called behind `isDev`, so the message does not reach a production bundle.
  */
 function warnInvalidRender(render: unknown, defaultElement: string): void {
   if (render === undefined || typeof render === "function" || isValidElement(render)) return;
@@ -117,10 +156,9 @@ function warnInvalidRender(render: unknown, defaultElement: string): void {
     `render:invalid:${defaultElement}:${what}`,
     `FUNSTACK UI: a part's \`render\` prop is ${what}, which is neither an element nor a ` +
       `function; the part renders its default <${defaultElement}> instead. Pass an element ` +
-      '(`render={<a href="/" />}`), a function `(props, state) => …`, or nothing.',
+      "(`render={<X />}`, not `render={X}`), a function `(props, state) => …`, or nothing.",
   );
 }
-
 export function resolveStateValue<T, State>(value: StateValue<T, State>, state: State): T {
   return typeof value === "function" ? (value as (state: State) => T)(state) : value;
 }
@@ -272,7 +310,7 @@ export function renderElement<Props extends ElementLikeProps, State>(
 ): ReactNode {
   const { defaultElement, state, className, style, children, props, libraryProps, ref } = options;
   const render = resolveRender(options.render);
-  warnInvalidRender(render, defaultElement);
+  if (isDev) warnInvalidRender(render, defaultElement);
 
   const partProps = {
     ...props,

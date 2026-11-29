@@ -4,7 +4,7 @@
 // when rejected. A `render` that is neither an element nor a function warns. The server render
 // and hydration rows are in render-lazy-ssr.test.tsx.
 import { act, render, screen } from "@testing-library/react";
-import { Component, Suspense, createRef, lazy } from "react";
+import { Component, Suspense, createRef, lazy, memo } from "react";
 import type { ComponentPropsWithRef, ReactElement, ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { PlainButton, setupUser, silenceErrors } from "../__tests__/helpers.js";
@@ -261,6 +261,57 @@ describe("a pending lazy render element", () => {
     });
     expect(screen.getByRole("alert")).toHaveTextContent("chunk failed");
   });
+
+  it("a lazy that resolves to another pending lazy suspends until both resolve", async () => {
+    const outer = pendingLazy();
+    const inner = pendingLazy();
+    const spy = silenceErrors();
+    await act(async () => {
+      render(
+        <Suspense fallback={<p>loading</p>}>
+          <Button render={outer.lazy} className="part">
+            Go
+          </Button>
+        </Suspense>,
+      );
+    });
+    // Settled in a microtask: React replays the part with its retained thenable state.
+    await act(async () => {
+      outer.resolve(inner.lazy);
+    });
+    expect(screen.getByText("loading")).toBeInTheDocument();
+    await act(async () => {
+      inner.resolve(<a href="#x" className="k" />);
+    });
+    const link = screen.getByText("Go");
+    expect(link.tagName).toBe("A");
+    expect(link).toHaveClass("part", "k");
+    // No "suspended by an uncached promise": the nested thenable is not passed to `use()`.
+    expect(spy.mock.calls.map((c) => String(c[0]))).toEqual([]);
+  });
+
+  it("an initializer that throws the same settled thenable again is not retried forever", () => {
+    const settled = Object.assign(Promise.resolve(), { status: "fulfilled", value: undefined });
+    const broken = {
+      $$typeof: Symbol.for("react.lazy"),
+      _payload: null,
+      _init: () => {
+        throw settled;
+      },
+    } as unknown as ReactElement<never>;
+    // Outside a component `use()` would throw; here it is the part's render, so render it.
+    let thrown: unknown;
+    function Probe() {
+      try {
+        resolveRender(broken);
+      } catch (error) {
+        thrown = error;
+      }
+      return null;
+    }
+    render(<Probe />);
+    expect(thrown).toBe(settled);
+  });
 });
 
 describe("dev warning for an invalid render", () => {
@@ -285,6 +336,49 @@ describe("dev warning for an invalid render", () => {
     expect(screen.getByRole("button", { name: "Go" }).tagName).toBe("BUTTON");
     expect(warnings(spy)).toHaveLength(1);
     expect(warnings(spy)[0]).toContain("is a string");
+  });
+
+  it("a lazy that resolves to an array warns and renders the default, like an array", () => {
+    const spy = silenceErrors();
+    render(
+      <>
+        <Button render={resolvedLazy([<a key="a" href="#a" />])}>A</Button>
+        <Button render={[<a key="b" href="#b" />] as never}>B</Button>
+      </>,
+    );
+    expect(screen.getByRole("button", { name: "A" }).tagName).toBe("BUTTON");
+    expect(screen.getByRole("button", { name: "B" }).tagName).toBe("BUTTON");
+    expect(warnings(spy)).toHaveLength(1);
+    expect(warnings(spy)[0]).toContain("is an array");
+  });
+
+  it("a lazy component passed without JSX warns with the element advice", async () => {
+    const spy = silenceErrors();
+    const LazyLink = lazy(async () => ({
+      default: function DocsLink(props: ComponentPropsWithRef<"a">) {
+        return <a href="#docs" {...props} />;
+      },
+    }));
+    await act(async () => {
+      render(
+        <Suspense fallback={<p>loading</p>}>
+          <Button render={LazyLink as never}>Go</Button>
+        </Suspense>,
+      );
+    });
+    expect(screen.getByRole("button", { name: "Go" }).tagName).toBe("BUTTON");
+    const messages = warnings(spy);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain("a lazy component (DocsLink), not an element");
+    expect(messages[0]).toContain("`render={<X />}`, not `render={X}`");
+  });
+
+  it("a memo component passed without JSX warns", () => {
+    const spy = silenceErrors();
+    const Memo = memo(PlainButton);
+    render(<Button render={Memo as never}>Go</Button>);
+    expect(warnings(spy)).toHaveLength(1);
+    expect(warnings(spy)[0]).toContain("a component (memo / forwardRef), not an element");
   });
 
   it("an element, a lazy element, a function or nothing does not warn", () => {
