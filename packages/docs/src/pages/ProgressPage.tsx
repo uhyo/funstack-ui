@@ -50,7 +50,10 @@ export function ProgressPage() {
           A <code>setState</code> in the action's synchronous prefix (before the first{" "}
           <code>await</code>) is a transition update and is held too. Set a meaningful starting
           value (a resumed upload's offset) before calling the action, or let it land with the first
-          chunk. <code>useOptimistic</code> is not a workaround: the value is not optimistic.
+          chunk. <code>useOptimistic</code> is not a workaround: the value is not optimistic. A
+          state that exists only while the action runs, such as a &quot;Preparing…&quot; label shown
+          before the bar, is different; see{" "}
+          <a href="/components/button#first-state">The first state of a long action</a>.
         </p>
       </Callout>
 
