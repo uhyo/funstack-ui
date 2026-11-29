@@ -15,6 +15,9 @@ import { useElementCheck } from "../internal/use-element-check.js";
 import { useFieldControl } from "../internal/form/use-field-control.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
 import { CONTROL_NAME, useNameWarning } from "../internal/use-name-warning.js";
+import { VISUALLY_HIDDEN } from "../internal/inline-style-recipes.js";
+import type { StyleRecipe } from "../internal/inline-style-recipes.js";
+import { useInlineStyle } from "../internal/use-inline-style.js";
 import { resolveRender, useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import type { NumberFieldState } from "./number-field-root.js";
@@ -60,18 +63,7 @@ export interface NumberFieldInputProps extends Omit<
 }
 
 /** Visually hidden, unfocusable, out of the accessibility tree: the form's control (6.1). */
-const HIDDEN_STYLE: CSSProperties = {
-  position: "absolute",
-  width: "1px",
-  height: "1px",
-  margin: "-1px",
-  padding: 0,
-  border: 0,
-  opacity: 0,
-  overflow: "hidden",
-  clipPath: "inset(50%)",
-  pointerEvents: "none",
-};
+const HIDDEN_RECIPE: readonly StyleRecipe[] = [VISUALLY_HIDDEN];
 
 const TEXT_TYPES = ["text", "search", "tel"];
 
@@ -248,6 +240,7 @@ export function NumberFieldInput({
   });
 
   const { min, max, step } = ctx.bounds;
+  const hidden = useInlineStyle(HIDDEN_RECIPE);
   return (
     <>
       {visible}
@@ -266,7 +259,7 @@ export function NumberFieldInput({
         autoComplete="off"
         aria-hidden="true"
         tabIndex={-1}
-        style={HIDDEN_STYLE}
+        {...hidden.props}
       />
     </>
   );

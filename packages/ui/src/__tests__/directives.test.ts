@@ -269,6 +269,10 @@ const clientFiles = [
   // The CSP provider and its context (conventions 12, wave 11).
   "csp/csp-provider.mjs",
   "internal/csp-context.mjs",
+  // The `inlineStyles="after-hydration"` decision and the shared client component of the
+  // directive-free Roots (placement.md 12.1).
+  "internal/use-inline-style.mjs",
+  "internal/inline-styled.mjs",
 ];
 
 const directiveFreeFiles = [
@@ -365,6 +369,10 @@ const directiveFreeFiles = [
   "csp/index.mjs",
   "csp/style-hashes.mjs",
   "tooltip/tooltip-warm.mjs",
+  // The inline-style recipes and the stand-in stylesheet built from them (placement.md 12.1).
+  "internal/inline-style-recipes.mjs",
+  "csp/inline-styles.mjs",
+  "internal/shipped-styles.mjs",
   // The shared types subpath, a types-only entry (conventions 9.2).
   "types/index.mjs",
   // A scheduling helper with no React: form reset and Dialog's Escape baseline (internal-hooks.md
@@ -407,9 +415,13 @@ describe("built files", () => {
 /**
  * A directive-free Root may render a provider of a context created in a client module
  * (conventions 7.1's second exception) and must import nothing else from a client module, so a
- * refactor cannot quietly pull `useRender` into it (design/components/progress.md 12.1).
+ * refactor cannot quietly pull `useRender` into it (design/components/progress.md 12.1). The one
+ * other client module it may render is the shared inline-style component (conventions 7.1,
+ * placement.md 12.1).
  */
 const src = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const INLINE_STYLED = "internal/inline-styled.tsx";
+const inlineStyled = resolve(src, INLINE_STYLED);
 const directiveFreeRoots = [
   { root: "progress/progress-root.tsx", context: "progress/progress-context.ts" },
   { root: "meter/meter-root.tsx", context: "meter/meter-context.ts" },
@@ -424,12 +436,12 @@ function resolveSource(from: string, specifier: string): string {
 }
 
 /** Every relative module `file` reaches through runtime (non-`import type`) imports. */
-function runtimeImportGraph(file: string, stopAt: string): Set<string> {
+function runtimeImportGraph(file: string, ...stopAt: string[]): Set<string> {
   const seen = new Set<string>();
   const visit = (current: string) => {
     if (seen.has(current)) return;
     seen.add(current);
-    if (current === stopAt) return;
+    if (stopAt.includes(current)) return;
     const code = readFileSync(current, "utf8");
     for (const match of code.matchAll(
       /^(?:import|export)\s+(?!type\b)[^;]*?from\s+"(\.[^"]+)";/gms,
@@ -448,11 +460,11 @@ describe("directive-free Roots", () => {
   it.each(directiveFreeRoots)(
     "$root reaches no client module but its context",
     ({ root, context }) => {
-      const graph = runtimeImportGraph(resolve(src, root), resolve(src, context));
+      const graph = runtimeImportGraph(resolve(src, root), resolve(src, context), inlineStyled);
       const clients = [...graph]
         .filter((file) => /^"use client";/.test(readFileSync(file, "utf8").trimStart()))
         .map((file) => relative(src, file));
-      expect(clients).toEqual([context]);
+      expect(clients.sort()).toEqual([INLINE_STYLED, context].sort());
     },
   );
 
@@ -464,7 +476,7 @@ describe("directive-free Roots", () => {
     "navigation-menu/navigation-menu-root.tsx",
     "navigation-menu/navigation-menu-list.tsx",
   ])("%s reaches no client module", (file) => {
-    const graph = runtimeImportGraph(resolve(src, file), "");
+    const graph = runtimeImportGraph(resolve(src, file));
     const clients = [...graph]
       .filter((path) => /^"use client";/.test(readFileSync(path, "utf8").trimStart()))
       .map((path) => relative(src, path));

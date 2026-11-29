@@ -10,6 +10,7 @@ import type {
   ReactNode,
   ViewTransitionClass,
 } from "react";
+import { FLIP_INLINE } from "../internal/overlay/anchor-position.js";
 import type { AnchorAlign, AnchorSide } from "../internal/overlay/anchor-position.js";
 import { CSPContext } from "../internal/csp-context.js";
 import { dataAttr } from "../internal/data-attr.js";
@@ -219,7 +220,7 @@ export function MenuPopup({
   const placement = useAnchoredPlacement({
     side: requestedSide,
     align,
-    fallbacks: submenu ? "flip-inline" : undefined,
+    fallbacks: submenu ? FLIP_INLINE : undefined,
   });
   const { side, align: resolvedAlign, ref: placementRef } = placement;
 
@@ -424,10 +425,10 @@ export function MenuPopup({
     state,
     className,
     // The inline placement sits under the consumer's style: the consumer wins.
-    style:
-      point !== null
-        ? (s) => ({ ...pointStyle(point, sideOption === null), ...resolveStateValue(style, s) })
-        : placement.style(style),
+    style,
+    // A point open is client-only (no point before hydration), so its entries are never withheld.
+    styleRecipe: placement.styleRecipe,
+    libraryStyle: point !== null ? pointStyle(point, sideOption === null) : undefined,
     children: content,
     props: rest,
     libraryProps,

@@ -29,6 +29,7 @@ import { describeValueAction } from "../__tests__/value-action-suite.js";
 import { Field } from "../field/index.js";
 import { Select } from "../select/index.js";
 import { MultiSelect } from "./index.js";
+import { describeStrictStyle } from "../__tests__/strict-style-suite.js";
 import type { Rejectable } from "../internal/types.js";
 import type {
   MultiSelectOpenChangeDetails,
@@ -1297,3 +1298,35 @@ describe("MultiSelect alignment rows", () => {
     expect(props.value).toBe(list);
   });
 });
+
+describeStrictStyle(
+  (() => {
+    const ui = (
+      <MultiSelect.Root required name="tags">
+        <MultiSelect.Label>Tags</MultiSelect.Label>
+        <MultiSelect.Trigger>
+          <MultiSelect.Value placeholder="None" />
+        </MultiSelect.Trigger>
+        <MultiSelect.Popup data-testid="popup">
+          <MultiSelect.List>
+            <MultiSelect.Option value="a">A</MultiSelect.Option>
+          </MultiSelect.List>
+        </MultiSelect.Popup>
+      </MultiSelect.Root>
+    );
+    return [
+      {
+        name: "MultiSelect.Popup",
+        ui,
+        select: (r: ParentNode) => r.querySelector("[data-testid=popup]"),
+        tokens: "listbox",
+      },
+      {
+        name: "MultiSelect.Trigger's validity <select> (required)",
+        ui,
+        select: (r: ParentNode) => r.querySelector("select"),
+        tokens: "visually-hidden",
+      },
+    ];
+  })(),
+);

@@ -8,7 +8,9 @@ import type {
 } from "react";
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
-import { resolveStateValue, useRender } from "../internal/use-render.js";
+import { PAN_X, PAN_Y } from "../internal/inline-style-recipes.js";
+import type { StyleRecipe } from "../internal/inline-style-recipes.js";
+import { useRender } from "../internal/use-render.js";
 import { useSliderContext } from "./slider-context.js";
 import type { SliderOrientation } from "./slider-root.js";
 
@@ -46,6 +48,10 @@ export interface SliderTrackProps extends Omit<
   render?: RenderProp<ComponentPropsWithRef<"div">, SliderTrackState>;
 }
 
+/** `touch-action` by orientation (placement.md 12.1 recipes `pan-x`, `pan-y`). */
+const PAN_X_RECIPE: readonly StyleRecipe[] = [PAN_X];
+const PAN_Y_RECIPE: readonly StyleRecipe[] = [PAN_Y];
+
 /**
  * The rail the thumbs move along. A press moves the nearest thumb, focuses its input and starts
  * its drag; its box is the geometry reference for the pointer math (its computed `direction`
@@ -74,16 +80,13 @@ export function SliderTrack({ className, style, children, render, ...rest }: Sli
     disabled: ctx.disabled,
     readOnly: ctx.readOnly,
   };
-  const touchAction: CSSProperties = {
-    touchAction: ctx.orientation === "vertical" ? "pan-x" : "pan-y",
-  };
-
   return useRender<ComponentPropsWithRef<"div">, SliderTrackState>({
     defaultElement: "div",
     render,
     state,
     className,
-    style: (s) => ({ ...touchAction, ...resolveStateValue(style, s) }),
+    style,
+    styleRecipe: ctx.orientation === "vertical" ? PAN_X_RECIPE : PAN_Y_RECIPE,
     children,
     props: rest,
     ref: libraryRef,

@@ -11,12 +11,18 @@
  * - `"@funstack/ui/tooltip-warm"`: `Tooltip.Trigger`'s skip-delay rule, rendered only with
  *   `experimental_interestFor` (during server rendering too).
  *
- * A blocked stylesheet degrades: the point menu opens at the point but never flips, and on the
- * native tooltip path each tooltip waits its own `delay` (no skip-delay).
+ * - `"@funstack/ui/inline-styles"`: the inline-style stand-in that `<CSPProvider
+ *   inlineStyles="after-hydration">` renders (during server rendering too): the library's
+ *   constant inline styles, matched through `data-fsui-style` until each part hydrates.
+ *
+ * A blocked stylesheet degrades: the point menu opens at the point but never flips, on the
+ * native tooltip path each tooltip waits its own `delay` (no skip-delay), and without the
+ * stand-in the constant styles wait for hydration.
  *
  * @see https://ui.funstack.work/concepts/content-security-policy
  */
 export const STYLE_SHA256 = {
   "@funstack/ui/menu-point": "Wm5aBRstuZ3S9kDs0IbldhidU/prqpIW69jEAS0N9mc=",
   "@funstack/ui/tooltip-warm": "nFBZGhNvo46ITrlBb48hELUAyWzpeIdJCziCectFQa4=",
+  "@funstack/ui/inline-styles": "8UCc6/fzMWfOOJAxYRv2udIMu2vkdjAcZUNMBROEXqg=",
 } as const;

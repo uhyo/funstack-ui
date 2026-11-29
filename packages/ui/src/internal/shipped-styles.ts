@@ -10,3 +10,21 @@
  * `csp/csp.test.tsx`).
  */
 export const FSUI_PRECEDENCE = "fsui";
+
+/**
+ * The bucket of the inline-style stand-in stylesheet that `<CSPProvider
+ * inlineStyles="after-hydration">` renders (placement.md 12.1). It renders during server
+ * rendering, so it may not share `FSUI_PRECEDENCE` with the tooltip rule (Fizz would write both
+ * as one element, matching no hash): at most one server-rendered stylesheet per bucket, as above.
+ */
+export const FSUI_INLINE_PRECEDENCE = "fsui-inline";
+
+/** The `href` (dedupe key) of the stand-in stylesheet. */
+export const INLINE_STYLES_HREF = "@funstack/ui/inline-styles";
+
+/**
+ * The bucket of the per-instance value rules (placement.md 12.1): one `<style href="fsui-v-<id>">`
+ * per part that withholds values under a nonce. Fizz writes them as one element per flush; the
+ * text differs per page, so this bucket has no `STYLE_SHA256` entry and exists only under a nonce.
+ */
+export const FSUI_VALUES_PRECEDENCE = "fsui-values";

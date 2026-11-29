@@ -3,6 +3,8 @@
 // which way the edge is, how far it is, the custom properties, and the release that finishes
 // the slide before the browser closes the dialog. No directive: DOM listeners only
 // (conventions 7.1); only `drawer-popup.tsx` imports it.
+import { PAN_X_ZOOM, PAN_Y_ZOOM } from "../internal/inline-style-recipes.js";
+import type { StyleRecipe } from "../internal/inline-style-recipes.js";
 import { isPopoverOpen } from "../internal/overlay/popover-open.js";
 import { animationBaseline, exitAnimations } from "../internal/overlay/use-exit-animation.js";
 import { swipeTranslation } from "../internal/swipe-arithmetic.js";
@@ -24,12 +26,16 @@ export function isVerticalSide(side: DrawerSide): boolean {
   return side === "top" || side === "bottom";
 }
 
+const PAN_X_ZOOM_RECIPE: readonly StyleRecipe[] = [PAN_X_ZOOM];
+const PAN_Y_ZOOM_RECIPE: readonly StyleRecipe[] = [PAN_Y_ZOOM];
+
 /**
- * The inline `touch-action` of a drawer with the swipe on (design 5.1): the browser keeps the
- * cross axis and pinch zoom, the drawer's axis is the page's.
+ * The inline `touch-action` of a drawer with the swipe on (design 5.1), as its recipe
+ * (placement.md 12.1 `pan-x-zoom`, `pan-y-zoom`): the browser keeps the cross axis and pinch
+ * zoom, the drawer's axis is the page's.
  */
-export function swipeTouchAction(side: DrawerSide): string {
-  return isVerticalSide(side) ? "pan-x pinch-zoom" : "pan-y pinch-zoom";
+export function swipeTouchAction(side: DrawerSide): readonly StyleRecipe[] {
+  return isVerticalSide(side) ? PAN_X_ZOOM_RECIPE : PAN_Y_ZOOM_RECIPE;
 }
 
 /**

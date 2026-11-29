@@ -31,11 +31,17 @@ import type {
 } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
 import { useMountFixed } from "../internal/use-mount-fixed.js";
-import { resolveStateValue, useRender } from "../internal/use-render.js";
+import { INTERPOLATE_SIZE } from "../internal/inline-style-recipes.js";
+import type { StyleRecipe } from "../internal/inline-style-recipes.js";
+import { useRender } from "../internal/use-render.js";
 import { CollapsibleContext } from "./collapsible-context.js";
+
 import type { CollapsibleContextValue } from "./collapsible-context.js";
 
 const isDev = process.env.NODE_ENV !== "production";
+
+/** `interpolate-size: allow-keywords` (placement.md 12.1 recipe `interpolate-size`). */
+const INTERPOLATE_SIZE_RECIPE: readonly StyleRecipe[] = [INTERPOLATE_SIZE];
 
 /**
  * State of `Collapsible.Root`, passed to the function forms of `className`, `style`, `children`
@@ -294,17 +300,13 @@ export function CollapsibleRoot({
     [isLibrary, disabled, rootPending, committedOpen, optimisticOpen, dispatchActivate],
   );
 
-  const resolvedStyle = resolveStateValue(style, state);
-  const finalStyle: CSSProperties | undefined = experimental_interpolateSize
-    ? { interpolateSize: "allow-keywords", ...resolvedStyle }
-    : resolvedStyle;
-
   const element = useRender<ComponentPropsWithRef<"details">, CollapsibleRootState>({
     defaultElement: "details",
     render,
     state,
     className,
-    style: finalStyle,
+    style,
+    styleRecipe: experimental_interpolateSize ? INTERPOLATE_SIZE_RECIPE : undefined,
     children,
     ref: libraryRef,
     props: rest,

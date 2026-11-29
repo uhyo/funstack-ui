@@ -35,6 +35,7 @@ import type { ControlMode } from "../__tests__/helpers.js";
 import { collapsibleDriver } from "../__tests__/drivers/collapsible.js";
 import { describeValueAction } from "../__tests__/value-action-suite.js";
 import { Collapsible } from "./index.js";
+import { describeStrictStyle } from "../__tests__/strict-style-suite.js";
 import type {
   CollapsibleOpenChangeDetails,
   CollapsiblePanelState,
@@ -1205,3 +1206,17 @@ describe("Collapsible", () => {
     });
   });
 });
+
+describeStrictStyle([
+  {
+    name: "Collapsible.Root with experimental_interpolateSize",
+    ui: (
+      <Collapsible.Root data-testid="root" experimental_interpolateSize>
+        <Collapsible.Trigger>More</Collapsible.Trigger>
+        <Collapsible.Panel>Panel</Collapsible.Panel>
+      </Collapsible.Root>
+    ),
+    select: (r) => r.querySelector("[data-testid=root]"),
+    tokens: "interpolate-size",
+  },
+]);

@@ -137,7 +137,8 @@ export function TooltipPopup({
     state,
     className,
     // The consumer's style wins over the inline placement (design 3).
-    style: placement.style(style),
+    style,
+    styleRecipe: placement.styleRecipe,
     children,
     props: rest,
     libraryProps,

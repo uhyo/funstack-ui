@@ -11,7 +11,7 @@ import {
   warmDelay,
 } from "./tooltip-warm.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
-import { rendersButton, resolveStateValue, useRender } from "../internal/use-render.js";
+import { rendersButton, useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import { useTooltipContext } from "./tooltip-context.js";
 
@@ -124,13 +124,14 @@ export function TooltipTrigger({
     className,
     // The native delays sit under the consumer's style: the consumer wins. The open delay is 0
     // while another tooltip is showing (`--fsui-tooltip-warm`, design 6).
-    style: native
-      ? (s) => ({
+    style,
+    libraryStyle: native
+      ? ({
           interestDelayStart: warmDelay(ctx.delay),
           interestDelayEnd: `${ctx.closeDelay}ms`,
-          ...resolveStateValue(style, s),
-        })
-      : style,
+        } as CSSProperties)
+      : undefined,
+    styleId: native ? `${popupId}-trigger` : undefined,
     children,
     // `type="button"` only on a real button (the consumer may override it); a link or a
     // component element does not get it.

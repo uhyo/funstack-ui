@@ -1,6 +1,8 @@
 "use client";
+import { isValidElement } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
-import { mergeRenderRef, renderElement } from "../internal/render-element.js";
+import { mergeRenderRef, renderElement, resolveRender } from "../internal/render-element.js";
+import { useWithheld } from "../internal/use-inline-style.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useAvatarContext } from "./avatar-context.js";
 import type { AvatarState } from "./avatar-root.js";
@@ -42,9 +44,12 @@ export function AvatarFallback({
   ...rest
 }: AvatarFallbackProps) {
   const { status } = useAvatarContext("Avatar.Fallback");
+  // `useRender`'s style decision (placement.md 12.1), called before the early return below.
+  const withheld = useWithheld(style !== undefined || isValidElement(resolveRender(render)));
   // Not rendered at all once the image loaded: a function `render` or `children` does not run.
   if (status === "loaded") return null;
   return renderElement<ComponentPropsWithRef<"span">, AvatarState>({
+    withheld,
     defaultElement: "span",
     render,
     state: { status },

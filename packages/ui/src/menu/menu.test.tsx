@@ -37,6 +37,7 @@ import {
   recordClicks,
 } from "../__tests__/helpers.js";
 import { Menu } from "./index.js";
+import { describeStrictStyle } from "../__tests__/strict-style-suite.js";
 import type {
   MenuCheckboxItemCheckedChangeDetails,
   MenuCheckboxItemProps,
@@ -3101,3 +3102,37 @@ describe("details.reject() in menu items", () => {
     expect(reportError).not.toHaveBeenCalled();
   });
 });
+
+describeStrictStyle(
+  (() => {
+    const ui = (
+      // Open, so that the submenu's Popup is in the server HTML.
+      <Menu.Root defaultOpen>
+        <Menu.Trigger>Actions</Menu.Trigger>
+        <Menu.Popup data-testid="popup" side="top" align="end" keepMounted aria-label="Actions">
+          <Menu.Item>Open</Menu.Item>
+          <Menu.Root>
+            <Menu.SubmenuTrigger>More</Menu.SubmenuTrigger>
+            <Menu.Popup data-testid="submenu" keepMounted aria-label="More">
+              <Menu.Item>Archive</Menu.Item>
+            </Menu.Popup>
+          </Menu.Root>
+        </Menu.Popup>
+      </Menu.Root>
+    );
+    return [
+      {
+        name: "Menu.Popup",
+        ui,
+        select: (r: ParentNode) => r.querySelector("[data-testid=popup]"),
+        tokens: "area-top-end flip",
+      },
+      {
+        name: "Menu.Popup of a submenu",
+        ui,
+        select: (r: ParentNode) => r.querySelector("[data-testid=submenu]"),
+        tokens: "area-inline-end-start flip-inline",
+      },
+    ];
+  })(),
+);

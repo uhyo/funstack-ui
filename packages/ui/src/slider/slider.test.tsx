@@ -7,6 +7,7 @@
 // vertical Up / Down, Firefox's vertical ArrowRight), a real drag, the hidden input's box and
 // hit-testing, the accessibility tree, the rollback CSS transition.
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { describeStrictStyle } from "../__tests__/strict-style-suite.js";
 import { Suspense, startTransition, useState } from "react";
 import type { ReactNode } from "react";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
@@ -1982,3 +1983,45 @@ describe("Slider: Label data-invalid, thumb name warning", () => {
     expect(messages.some((m) => m.includes("needs its own name"))).toBe(true);
   });
 });
+
+describeStrictStyle(
+  (["horizontal", "vertical"] as const).flatMap((orientation) => {
+    const ui = (
+      <Slider.Root defaultValue={[20, 60]} orientation={orientation} aria-label="Range">
+        <Slider.Track>
+          <Slider.Thumb index={0} aria-label="From" />
+          <Slider.Thumb index={1} aria-label="To" />
+        </Slider.Track>
+      </Slider.Root>
+    );
+    const pan = orientation === "vertical" ? "pan-x" : "pan-y";
+    return [
+      {
+        name: `Slider.Root (${orientation})`,
+        ui,
+        select: (r: ParentNode) => r.querySelector("[data-orientation]:not([data-index])"),
+        tokens: "",
+        values: true,
+      },
+      {
+        name: `Slider.Track (${orientation})`,
+        ui,
+        select: (r: ParentNode) => r.querySelector("[data-orientation] > [data-orientation]"),
+        tokens: pan,
+      },
+      {
+        name: `Slider.Thumb (${orientation})`,
+        ui,
+        select: (r: ParentNode) => r.querySelector("[data-index='1']"),
+        tokens: pan,
+        values: true,
+      },
+      {
+        name: `Slider.Thumb's range input (${orientation})`,
+        ui,
+        select: (r: ParentNode) => r.querySelector("input[type=range]"),
+        tokens: orientation === "vertical" ? "cover-vertical" : "cover",
+      },
+    ];
+  }),
+);

@@ -2,6 +2,7 @@
 import { isValidElement, useCallback, useLayoutEffect, useRef } from "react";
 import type { ComponentPropsWithRef, CSSProperties, Ref } from "react";
 import { renderElement, resolveRender } from "../internal/render-element.js";
+import { useWithheld } from "../internal/use-inline-style.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { sourceKey, useAvatarContext } from "./avatar-context.js";
@@ -115,9 +116,12 @@ export function AvatarImage({ className, style, render, ...rest }: AvatarImagePr
   // merge, inlined: once its source failed the element is not rendered at all, and a function
   // `render` must not run then.
   const ref = useMergedRefs<HTMLImageElement>(listen, rest.ref, elementRefOf(render));
+  // `useRender`'s style decision, inlined for the same reason (placement.md 12.1).
+  const withheld = useWithheld(style !== undefined || isValidElement(resolveRender(render)));
 
   if (failed) return null;
   return renderElement<ComponentPropsWithRef<"img">, AvatarState>({
+    withheld,
     defaultElement: "img",
     render,
     state: { status },

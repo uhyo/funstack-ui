@@ -29,6 +29,7 @@ import { useElementCheck } from "../internal/use-element-check.js";
 import { useLatest } from "../internal/use-latest.js";
 import { useModalRegistration } from "../internal/overlay/use-modal-registration.js";
 import { useShownNameWarning } from "../internal/use-name-warning.js";
+import type { StyleRecipe } from "../internal/inline-style-recipes.js";
 import { resolveStateValue, useRender } from "../internal/use-render.js";
 import { titleDescriptionRefs } from "../internal/use-title-description.js";
 import type { DataAttributes } from "../internal/use-render.js";
@@ -187,6 +188,8 @@ export interface DialogPopupOptions {
   readonly wrapChildren?: (children: ReactNode) => ReactNode;
   /** Extra owned keys on the `<dialog>` (Drawer's `data-side`, drawer.md 9). */
   readonly ownProps?: ComponentPropsWithRef<"dialog"> & DataAttributes;
+  /** The constant library style of the `<dialog>` (Drawer's swipe `touch-action`, placement.md 12.1). */
+  readonly styleRecipe?: readonly StyleRecipe[] | undefined;
   /**
    * Installs a dismissal gesture on the dialog element after hydration, in both modes, next to
    * the JS dismissals (Drawer's swipe, drawer.md 9), and returns its cleanup. `dismiss(event)`
@@ -224,6 +227,7 @@ export function useDialogPopup(
     defaultInitialFocus,
     wrapChildren,
     ownProps,
+    styleRecipe,
     attachDismiss,
   }: DialogPopupOptions,
 ): ReactNode {
@@ -561,6 +565,7 @@ export function useDialogPopup(
     state,
     className,
     style,
+    styleRecipe,
     children: content,
     props: rest,
     libraryProps,

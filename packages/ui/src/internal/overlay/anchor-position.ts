@@ -10,6 +10,8 @@
 // popup's own (inherited) direction. Keyword groups are never mixed in one value.
 //
 // No "use client" directive: pure functions, importable from anywhere (conventions 7.1).
+import type { CSSProperties } from "react";
+import type { StyleRecipe } from "../inline-style-recipes.js";
 
 /** A physical side of the anchor. */
 export type PhysicalSide = "top" | "bottom" | "left" | "right";
@@ -55,6 +57,50 @@ export function positionArea(side: AnchorSide, align: AnchorAlign): string {
       ? "span-bottom"
       : "span-top";
   return `${keyword} ${span}`;
+}
+
+// --- The placement recipes (placement.md 12.1) -------------------------------------------------
+
+export const ANCHOR_SIDES: readonly AnchorSide[] = [
+  "top",
+  "bottom",
+  "left",
+  "right",
+  "inline-start",
+  "inline-end",
+];
+export const ANCHOR_ALIGNS: readonly AnchorAlign[] = ["start", "center", "end"];
+
+/** `position-try-fallbacks` on both axes: every anchored Popup but a submenu. */
+export const FLIP: StyleRecipe = {
+  token: "flip",
+  style: { positionTryFallbacks: POSITION_TRY_FALLBACKS } as CSSProperties,
+};
+/** A submenu's `position-try-fallbacks`: the inline axis only. */
+export const FLIP_INLINE: StyleRecipe = {
+  token: "flip-inline",
+  style: { positionTryFallbacks: "flip-inline" } as CSSProperties,
+};
+
+/**
+ * The `position-area` of a side and an alignment as a recipe: token `area-<side>` for `center`,
+ * `area-<side>-start` / `area-<side>-end` otherwise (18 in all).
+ */
+export function areaRecipe(side: AnchorSide, align: AnchorAlign): StyleRecipe {
+  return {
+    token: align === "center" ? `area-${side}` : `area-${side}-${align}`,
+    style: { positionArea: positionArea(side, align) } as CSSProperties,
+  };
+}
+
+/** Every placement recipe, for the stand-in stylesheet: the 18 areas, then the two flips. */
+export function placementRecipes(): StyleRecipe[] {
+  const recipes: StyleRecipe[] = [];
+  for (const side of ANCHOR_SIDES) {
+    for (const align of ANCHOR_ALIGNS) recipes.push(areaRecipe(side, align));
+  }
+  recipes.push(FLIP, FLIP_INLINE);
+  return recipes;
 }
 
 // --- Reading back the applied option (conventions 13.2) --------------------------------------

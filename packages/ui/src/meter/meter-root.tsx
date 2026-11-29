@@ -1,12 +1,14 @@
 // No "use client": `Meter.Root` uses only `useId`, arithmetic and `Intl`, and renders the client
 // context's provider (conventions 7.1's second exception). Rendered by a Server Component it runs
 // once, on the server (design/components/progress.md 8.1). It must not import from any
-// "use client" module except its context (checked by src/__tests__/directives.test.ts).
+// "use client" module except its context and the shared inline-style component (placement.md
+// 12.1; checked by src/__tests__/directives.test.ts).
 import { useId } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
 import { warnOnce } from "../internal/dev-warn.js";
+import { InlineStyled } from "../internal/inline-styled.js";
 import { clamp, formatRangeValue, isDegenerate, percentage } from "../internal/range-value.js";
-import { mergeRenderRef, renderElement, resolveStateValue } from "../internal/render-element.js";
+import { mergeRenderRef, renderElement } from "../internal/render-element.js";
 import type { DataAttributes } from "../internal/render-element.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { MeterContext } from "./meter-context.js";
@@ -206,8 +208,7 @@ export function MeterRoot({
     render,
     state,
     className,
-    // The custom properties lose to the consumer's own entries (design 3.3).
-    style: (s) => ({ ...(variables as CSSProperties), ...resolveStateValue(style, s) }),
+    style,
     children,
     props: rest,
     libraryProps,
@@ -216,7 +217,13 @@ export function MeterRoot({
     ref: mergeRenderRef(ref, render),
   });
 
-  return <MeterContext value={{ id, state }}>{element}</MeterContext>;
+  // The custom properties lose to the consumer's own entries (design 3.3); applied, or withheld
+  // until hydration, by the shared client component (placement.md 12.1).
+  return (
+    <MeterContext value={{ id, state }}>
+      <InlineStyled element={element} libraryStyle={variables as CSSProperties} styleId={id} />
+    </MeterContext>
+  );
 }
 
 MeterRoot.displayName = "MeterRoot";

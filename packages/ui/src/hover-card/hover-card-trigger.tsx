@@ -6,7 +6,7 @@ import { registerTrigger } from "../internal/overlay/trigger-ref.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useElementCheck } from "../internal/use-element-check.js";
 import { useLatest } from "../internal/use-latest.js";
-import { resolveStateValue, useRender } from "../internal/use-render.js";
+import { useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import { useHoverCardContext } from "./hover-card-context.js";
 
@@ -159,13 +159,14 @@ export function HoverCardTrigger({
     className,
     // The native delays sit under the consumer's style: the consumer wins. Inert without the
     // `interestfor` attribute, so they are in the server HTML too.
-    style: experimental_interestFor
-      ? (s) => ({
+    style,
+    libraryStyle: experimental_interestFor
+      ? ({
           interestDelayStart: `${ctx.delay}ms`,
           interestDelayEnd: `${ctx.closeDelay}ms`,
-          ...resolveStateValue(style, s),
-        })
-      : style,
+        } as CSSProperties)
+      : undefined,
+    styleId: experimental_interestFor ? `${ids.popup}-trigger` : undefined,
     children,
     props: rest,
     libraryProps,

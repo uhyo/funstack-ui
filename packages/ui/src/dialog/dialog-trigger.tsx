@@ -125,8 +125,10 @@ export function useDialogTrigger(
   // element attaches: the commit's DOM is complete by then, Popup included.
   const checkPopup = useElementCheck(
     isDev &&
-      (() =>
-        document.getElementById(ids.popup) === null
+      ((element) =>
+        // The Trigger's own document: a root rendered into an iframe's document has its Popup
+        // there.
+        element.ownerDocument.getElementById(ids.popup) === null
           ? `${namespace}.Trigger: no ${namespace}.Popup is rendered for this ${namespace}.Root; ` +
             "the trigger opens nothing."
           : null),

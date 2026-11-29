@@ -11,6 +11,8 @@ import { dataAttr } from "../internal/data-attr.js";
 import { capturePointer } from "../internal/pointer-capture.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
+import { NO_CALLOUT } from "../internal/inline-style-recipes.js";
+import type { StyleRecipe } from "../internal/inline-style-recipes.js";
 import { resolveStateValue, useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import {
@@ -81,6 +83,9 @@ export interface MenuContextTriggerProps extends Omit<
 }
 
 const isDev = process.env.NODE_ENV !== "production";
+
+/** `-webkit-touch-callout: none` (placement.md 12.1 recipe `no-callout`). */
+const NO_CALLOUT_RECIPE: readonly StyleRecipe[] = [NO_CALLOUT];
 
 interface LongPress {
   readonly pointerId: number;
@@ -364,7 +369,8 @@ export function MenuContextTrigger({
     state,
     className,
     // iOS link and image previews appear at about the long-press time (2.2).
-    style: (s) => ({ WebkitTouchCallout: "none", ...resolveStateValue(style, s) }),
+    style,
+    styleRecipe: NO_CALLOUT_RECIPE,
     // A Menu.Root inside is a nested region's menu (no "outside its Popup" warning).
     children: (s) => (
       <MenuRegionContext value={true}>{resolveStateValue(children, s)}</MenuRegionContext>

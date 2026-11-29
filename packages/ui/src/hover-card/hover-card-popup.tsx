@@ -173,7 +173,8 @@ export function HoverCardPopup({
     state,
     className,
     // The consumer's style wins over the inline placement.
-    style: placement.style(style),
+    style,
+    styleRecipe: placement.styleRecipe,
     children: (s: HoverCardPopupState) => renderContent(() => resolveStateValue(children, s)),
     // `role` is a default the consumer's `rest` overrides (design 7): HTML-AAM's minimum role for
     // a popover, which WebKit does not apply by itself.

@@ -3,6 +3,8 @@
 import { cloneElement, createElement, isValidElement, use } from "react";
 import type { CSSProperties, ReactNode, Ref } from "react";
 import { warnOnce } from "./dev-warn.js";
+import { recipeStyle } from "./inline-style-recipes.js";
+import type { StyleRecipe } from "./inline-style-recipes.js";
 import { mergeProps, mergeRefs } from "./merge-props.js";
 import type { RenderProp, StateValue } from "./types.js";
 
@@ -40,6 +42,24 @@ export interface RenderElementOptions<Props extends ElementLikeProps, State> {
    * `render` element's ref. The `render` element's own ref is not attached separately.
    */
   ref: Ref<unknown> | undefined;
+  /**
+   * The part's constant library styles (design/placement.md 12.1): their entries sit under
+   * `libraryStyle`, and while the style is withheld their tokens are `data-fsui-style`.
+   */
+  styleRecipe?: readonly StyleRecipe[] | undefined;
+  /**
+   * The part's library entries that no recipe covers (values: a slider's percentage, an anchor
+   * name), merged with the recipes' (they never share a property) and under the consumer's
+   * `style` (conventions 1.3).
+   */
+  libraryStyle?: CSSProperties | undefined;
+  /**
+   * While set, the element has no `style` (the consumer's and a `render` element's included, and
+   * none in the props a function-form `render` receives) and carries these `data-fsui-style`
+   * tokens instead (`undefined`: no attribute). Decided by `useStyleWithheld`; `undefined` while
+   * the style is rendered. `data-fsui-style` is owned either way.
+   */
+  withheld?: { readonly tokens: string | undefined } | undefined;
 }
 
 const isDev = process.env.NODE_ENV !== "production";
@@ -309,17 +329,32 @@ export function renderElement<Props extends ElementLikeProps, State>(
   options: RenderElementOptions<Props, State>,
 ): ReactNode {
   const { defaultElement, state, className, style, children, props, libraryProps, ref } = options;
+  const { styleRecipe, libraryStyle, withheld } = options;
   const render = resolveRender(options.render);
   if (isDev) warnInvalidRender(render, defaultElement);
 
+  const consumerStyle = resolveStateValue(style, state);
+  const hasLibrary =
+    (styleRecipe !== undefined && styleRecipe.length > 0) || libraryStyle !== undefined;
   const partProps = {
     ...props,
     ref,
     className: resolveStateValue(className, state),
-    style: resolveStateValue(style, state),
+    style: hasLibrary
+      ? // Values first: the order the parts rendered before the recipes existed (Slider.Thumb's
+        // `--slider-value` before its `touch-action`), so the default mode's HTML is unchanged.
+        // The two never share a property.
+        { ...libraryStyle, ...recipeStyle(styleRecipe ?? []), ...consumerStyle }
+      : consumerStyle,
     children: resolveStateValue(children, state),
   } as Record<string, unknown>;
-  const controlled = (libraryProps ?? {}) as Record<string, unknown>;
+  // `data-fsui-style` is owned in both modes, so a `render` element never carries a token of its
+  // own; while withheld the whole merged `style` is owned as absent (placement.md 12.1).
+  const controlled = {
+    ...libraryProps,
+    "data-fsui-style": withheld?.tokens,
+    ...(withheld !== undefined && { style: undefined }),
+  } as Record<string, unknown>;
 
   if (isValidElement<ElementLikeProps>(render)) {
     // The element's ref is already part of `ref`.

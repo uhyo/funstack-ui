@@ -42,6 +42,7 @@ import {
 } from "../__tests__/helpers.js";
 import { PopoverContext } from "./popover-context.js";
 import { Popover } from "./index.js";
+import { describeStrictStyle } from "../__tests__/strict-style-suite.js";
 import type {
   PopoverCloseProps,
   PopoverCloseState,
@@ -2448,3 +2449,19 @@ describe("Popover: a remount during a hide (#159)", () => {
     expect(show).not.toHaveBeenCalled();
   });
 });
+
+describeStrictStyle([
+  {
+    name: "Popover.Popup",
+    ui: (
+      <Popover.Root>
+        <Popover.Trigger>Open</Popover.Trigger>
+        <Popover.Popup data-testid="popup" side="inline-end" align="center" aria-label="Details">
+          Body
+        </Popover.Popup>
+      </Popover.Root>
+    ),
+    select: (r) => r.querySelector("[data-testid=popup]"),
+    tokens: "area-inline-end flip",
+  },
+]);

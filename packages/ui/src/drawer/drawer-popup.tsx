@@ -5,7 +5,6 @@ import { DialogCloseRegistry, useDialogContext } from "../dialog/dialog-context.
 import { useDialogPopup } from "../dialog/dialog-popup.js";
 import type { DialogPopupProps, DialogPopupState } from "../dialog/dialog-popup.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
-import { resolveStateValue } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import { isVerticalSide, listenDrawerSwipe, swipeTouchAction } from "./drawer-swipe.js";
 import type { DrawerSide } from "./drawer-swipe.js";
@@ -134,10 +133,6 @@ export function DrawerPopup({
     [side],
   );
 
-  const touchAction: CSSProperties | undefined = swipeDismiss
-    ? { touchAction: swipeTouchAction(side) }
-    : undefined;
-
   const ownProps: ComponentPropsWithRef<"dialog"> & DataAttributes = {
     "data-side": side,
     // Written through the DOM while a pointer drags (design 4.3); owned so a prop cannot set it.
@@ -149,16 +144,14 @@ export function DrawerPopup({
       ...rest,
       lightDismiss: lightDismiss ?? ctx.modal,
       className: typeof className === "function" ? (s) => className(extend(s)) : className,
-      style: (s) =>
-        touchAction === undefined
-          ? resolveStateValue(style, extend(s))
-          : { ...touchAction, ...resolveStateValue(style, extend(s)) },
+      style: typeof style === "function" ? (s) => style(extend(s)) : style,
       children: typeof children === "function" ? (s) => children(extend(s)) : children,
       render: typeof render === "function" ? (props, s) => render(props, extend(s)) : render,
     },
     {
       namespace: "Drawer",
       ownProps,
+      styleRecipe: swipeDismiss ? swipeTouchAction(side) : undefined,
       attachDismiss: swipeDismiss ? attachDismiss : undefined,
       wrapChildren: !isDev
         ? undefined

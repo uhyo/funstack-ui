@@ -39,6 +39,7 @@ import { Tabs } from "../tabs/index.js";
 import { ToggleGroup } from "../toggle-group/index.js";
 import { Toolbar } from "../toolbar/index.js";
 import { Tooltip } from "./index.js";
+import { describeStrictStyle } from "../__tests__/strict-style-suite.js";
 import type {
   TooltipArrowState,
   TooltipPopupProps,
@@ -2318,3 +2319,33 @@ describe("Popover shim (jsdom) fidelity", () => {
     expect(() => el.hidePopover()).not.toThrow();
   });
 });
+
+describeStrictStyle(
+  (() => {
+    const ui = (
+      <Tooltip.Root>
+        <Tooltip.Trigger data-testid="trigger" experimental_interestFor>
+          Bold
+        </Tooltip.Trigger>
+        <Tooltip.Popup data-testid="popup" side="bottom" align="end">
+          Bold text
+        </Tooltip.Popup>
+      </Tooltip.Root>
+    );
+    return [
+      {
+        name: "Tooltip.Popup",
+        ui,
+        select: (r: ParentNode) => r.querySelector("[data-testid=popup]"),
+        tokens: "area-bottom-end flip",
+      },
+      {
+        name: "Tooltip.Trigger with experimental_interestFor",
+        ui,
+        select: (r: ParentNode) => r.querySelector("[data-testid=trigger]"),
+        tokens: "",
+        values: true,
+      },
+    ];
+  })(),
+);

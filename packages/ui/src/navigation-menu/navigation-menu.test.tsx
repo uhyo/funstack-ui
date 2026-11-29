@@ -28,6 +28,7 @@ import {
 } from "../__tests__/overlay-open-state-suite.js";
 import { NavigationMenuItemContext } from "./navigation-menu-context.js";
 import { NavigationMenu } from "./index.js";
+import { describeStrictStyle } from "../__tests__/strict-style-suite.js";
 import type {
   NavigationMenuItemProps,
   NavigationMenuLinkProps,
@@ -769,3 +770,23 @@ describe("NavigationMenu", () => {
     expect(onError).toHaveBeenCalledTimes(1);
   });
 });
+
+describeStrictStyle([
+  {
+    name: "NavigationMenu.Popup",
+    ui: (
+      <NavigationMenu.Root aria-label="Site">
+        <NavigationMenu.List>
+          <NavigationMenu.Item>
+            <NavigationMenu.Trigger>Docs</NavigationMenu.Trigger>
+            <NavigationMenu.Popup data-testid="popup">
+              <NavigationMenu.Link href="#guide">Guide</NavigationMenu.Link>
+            </NavigationMenu.Popup>
+          </NavigationMenu.Item>
+        </NavigationMenu.List>
+      </NavigationMenu.Root>
+    ),
+    select: (r) => r.querySelector("[data-testid=popup]"),
+    tokens: "area-bottom-start flip",
+  },
+]);

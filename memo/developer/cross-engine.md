@@ -243,3 +243,20 @@ document keydown listener (JS path prevents). design/components/tabs.md and conv
 - WebKit (branch CI run 45832566374): every Avatar browser row passes, including the commit wait
   and the no-script paint. The recipe's fade at `scrollTop = 10` computes `9.999999px` in WebKit
   (exact `10px` in Chromium and pref-on Gecko): the test rounds to whole pixels.
+
+## Strict CSP and `<select>` in WebKit (#231)
+
+- Under `style-src 'nonce-…'` (a `<meta http-equiv>` in a `doc.write`n iframe), WebKit reports one
+  `style-src-attr` violation per `<select>`, also when the element has no `style` attribute
+  (CI run 46271949796: logged on `<select data-fsui-style="visually-hidden">`; a bare
+  `<select><option>` reports it too, run 46273113343). Chromium 156 and Firefox 157 report none.
+  The engine's own rendering of the control, not library markup.
+- `csp-strict.browser.test.tsx` measures it (`bareSelectViolations()`, a probe iframe with two
+  bare selects) and excuses exactly that many violations on `SELECT` targets; every other
+  violation still fails the rows. No engine-name branch: a WebKit that stops doing it makes the
+  rows exact again.
+- The first diagnostic run also logged one `style-src-elem` on `#document` (line 5, column 30 of the
+  written HTML) in the default and the switched row, after the switched row's first assertion;
+  not seen in the next runs. The switched row now asserts no non-`<select>` violation at its
+  end too, and every violation assertion prints the element or the HTML around the position, so
+  a recurrence names its source.

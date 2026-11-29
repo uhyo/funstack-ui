@@ -23,14 +23,20 @@ import { useItemOrder } from "../internal/use-item-order.js";
 import type { ItemLayout } from "../internal/use-item-order.js";
 import { useMountFixed } from "../internal/use-mount-fixed.js";
 import { useLatest } from "../internal/use-latest.js";
-import { resolveStateValue, useRender } from "../internal/use-render.js";
+import { INTERPOLATE_SIZE } from "../internal/inline-style-recipes.js";
+import type { StyleRecipe } from "../internal/inline-style-recipes.js";
+import { useRender } from "../internal/use-render.js";
 import { useValueSet } from "../internal/use-value-set.js";
+
 import { applyPatch, EMPTY_SET, setsEqual, sortByOrder } from "../internal/value-set.js";
 import type { SetPatch, ValueSet } from "../internal/value-set.js";
 import { AccordionRootContext } from "./accordion-context.js";
 import type { AccordionMode, AccordionRootContextValue } from "./accordion-context.js";
 
 const isDev = process.env.NODE_ENV !== "production";
+
+/** `interpolate-size: allow-keywords` (placement.md 12.1 recipe `interpolate-size`). */
+const INTERPOLATE_SIZE_RECIPE: readonly StyleRecipe[] = [INTERPOLATE_SIZE];
 
 /**
  * State of `Accordion.Root`, passed to the function forms of `className`, `style`, `children` and
@@ -505,17 +511,13 @@ export function AccordionRoot(props: AccordionRootProps) {
     ],
   );
 
-  const resolvedStyle = resolveStateValue(style, state);
-  const finalStyle: CSSProperties | undefined = experimental_interpolateSize
-    ? { interpolateSize: "allow-keywords", ...resolvedStyle }
-    : resolvedStyle;
-
   const element = useRender<ComponentPropsWithRef<"div">, AccordionRootState>({
     defaultElement: "div",
     render,
     state,
     className,
-    style: finalStyle,
+    style,
+    styleRecipe: experimental_interpolateSize ? INTERPOLATE_SIZE_RECIPE : undefined,
     children,
     props: rest,
     // Library-controlled layer: wins over a `render` element's props (conventions 1.2).

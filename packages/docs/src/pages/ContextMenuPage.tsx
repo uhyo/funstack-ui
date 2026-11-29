@@ -591,7 +591,8 @@ export function ContextMenuPage() {
         Details and the hash values:{" "}
         <a href="/concepts/content-security-policy">Content Security Policy</a>. The region's{" "}
         <code>-webkit-touch-callout: none</code> is in the server-rendered HTML when the region is,
-        so it needs <code>style-src-attr 'unsafe-inline'</code> (
+        so it needs <code>style-src-attr 'unsafe-inline'</code> or{" "}
+        <code>{'<CSPProvider inlineStyles="after-hydration">'}</code> (
         <a href="/concepts/content-security-policy#server-rendered-inline-styles">
           Inline styles in server-rendered HTML
         </a>
