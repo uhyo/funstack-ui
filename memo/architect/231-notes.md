@@ -33,3 +33,16 @@ snapshot whenever *that component* is hydrating.
   primitives were (rows C1/C2 and D of `run.mjs`).
 - A Flight-delivered element reaching the client wrapper of `Progress.Root` as a lazy node.
 - `anchor-scope` support for the Tabs follow-up.
+
+## Round 2: values in the first paint
+
+- `run2.mjs` (+ `app2.tsx`, `client2.tsx`, `server2.tsx`), output `output2.json`:
+  - per-instance `<style href precedence nonce>` keyed by a `data-fsui-style` id token: applied
+    before hydration in the shell and in a boundary streamed after it; mark removed at
+    hydration, rule stays and matches nothing (value removed later: property unset);
+  - `use(browser())` from `react-dom` 19.3.1: fallback in the HTML, `onBrowserBailout` on the
+    server, client render with no recoverable error; fatal without a boundary.
+- Mistake: the first version awaited `allReady`, so the "late" boundary was in the shell. The
+  streamed variant must not await it.
+- `browser` is in stable react-dom 19.3.1 although react.dev shows the Canary banner.
+- Not probed: a hash-based policy with value rules (by design there are none), WebKit.

@@ -18170,3 +18170,88 @@ Docs (`packages/docs`, the skill):
    wrapper), not an inline `style`.
 4. Skill: one line under "things agents get wrong": strict CSP needs
    `<CSPProvider nonce inlineStyles="after-hydration">`, or `style-src-attr 'unsafe-inline'`.
+
+## 2026-11-29, #231 addendum: values in the first paint; `use(browser())` evaluated
+
+The user accepted the three recommendations of the entry above (ship the stand-in stylesheet;
+opt-in `inlineStyles="always" | "after-hydration"`; withhold the consumer's `style` too) and
+asked for two ideas to be explored so that a part is not seen without its values (Slider,
+Progress, Meter, the Tabs Indicator). Probes: `memo/architect/probes-231/run2.mjs`,
+`output2.json` (Chromium 156, Firefox 157, `style-src 'nonce-abc'`).
+
+### Amended (placement 12.1, 12; conventions decision 13; testing 10.1)
+
+- **A value is no longer "at hydration".** With a `nonce`, a part that withholds its `style`
+  renders its values as one rule of its own, `<style href="fsui-v-<id>" precedence="fsui-values"
+  nonce>` with `[data-fsui-style~="<id>"]{…!important}`, and adds its id to `data-fsui-style`.
+  This replaces "Values have no recipe and arrive at hydration" and withdraws the rejection "A
+  per-instance nonce'd `<style>` for the values" of the entry above. Its two reasons, revisited:
+  - *Not hashable*: true, and it only matters without a nonce. Under a hash-based policy the
+    values still arrive at hydration; with a nonce nothing needs a hash.
+  - *A hoisted style is never removed*: true, and harmless once the rule is keyed by the token
+    that the part removes at hydration. The rule then matches nothing; later values, changes and
+    removals are the inline style's (probed: after the inline entry is removed following
+    hydration, the property is unset while the rule is still in `<head>`).
+- The consumer's `style` is **not** serialised into a rule (a stylesheet does not confine a
+  value to its declaration as an attribute does; the library would need React's style
+  serialiser). Only library-built entries are, behind a character guard.
+
+### What React does with `<style href precedence>` (probed, and read in Fizz 19.3.1)
+
+- Shell: every such style of one precedence is written as one element in `<head>`, before the
+  body (`data-href` lists the hrefs). It applies at parse; there is nothing to wait for.
+- A boundary that completes after the shell: its style is written next to the hidden segment
+  with `media="not all"`, and the reveal instruction moves it into `<head>` and then shows the
+  segment. In both engines the streamed part computed its value as soon as it was in the
+  document.
+- React holds a boundary's reveal, and suspends a client commit, only for
+  `<link rel="stylesheet" precedence>` (a load). An inline `<style>` is inserted synchronously
+  in the commit; it never suspends anything, and does not need to.
+- Hydration matches the element by `href` and inserts none. No violation, no console message.
+- The nonce rule is the known one: with `nonce: { style }`, Fizz drops an element whose `nonce`
+  differs.
+
+### `use(browser())`
+
+- `browser(reason?)` is exported by `react-dom` in the installed stable 19.3.1 (development and
+  production builds; `@types/react-dom` 19.3.0 marks it `@version 19.3.0`), and by the current
+  canary. The react.dev reference page still carries the Canary banner.
+- Server: `use(browser())` makes Fizz emit the nearest Suspense boundary's **fallback** with a
+  client-render marker (`<!--$!-->`, "Switched to client rendering because a component
+  requested it"), calls the `onBrowserBailout` option and not `onError`; outside a boundary the
+  render fails ("client rendering was requested outside a Suspense boundary"). In a Server
+  Components app it must be called from a client component.
+- Client: `use(browser())` returns `undefined`. The boundary's content is client-rendered (not
+  hydrated) and replaces the fallback; `onRecoverableError` is not called. Probed: the part was
+  never in the document without its inline value.
+- **Not used by the library** (placement 12.1 "Not `use(browser())`"): it needs a boundary the
+  library would have to add; it removes the part's markup from the server HTML, its label, its
+  form value and any JS-free interaction with it; and it trades a first paint that the value
+  rules already make right for a fallback swap. Documented as a consumer pattern for
+  hash-based policies.
+
+### Decision for the user
+
+- Under a **hash-based** policy (no nonce; a statically generated site) values still arrive at
+  hydration. Options if that is not acceptable: the consumer's own `use(browser())` boundary
+  (documented), or `style-src-attr 'unsafe-inline'`. A per-page hash is the host's job
+  (FUNSTACK Static could hash the `fsui-values` element of each page it writes); worth an issue
+  there, not a library API.
+
+### Implementation tasks (added to the entry above)
+
+10. Value rules: a serialiser in the recipes module (hyphenated property names, custom
+    properties as given, `!important`, the character guard with `warnOnce`); `useRender` and
+    the element hook take an optional `styleId`; when withheld, with a nonce, and the part has
+    library entries outside its recipes, render
+    `<style href={"fsui-v-" + styleId} precedence="fsui-values" nonce>` beside the element and
+    add `styleId` to the tokens. `FSUI_VALUES_PRECEDENCE` beside the other two.
+11. Pass `styleId` from `Slider.Root` and `Slider.Thumb`, `Tabs.Tab` and `Tabs.Indicator`,
+    `Tooltip.Trigger` and `HoverCard.Trigger` (flagged), and from the shared client component
+    of `Progress.Root` / `Meter.Root`.
+12. Tests: the value clauses added to the "Strict style attributes" row (rule present with a
+    nonce and absent without; the guard; unset after removal; the streamed boundary in the
+    browser row).
+13. Docs: the CSP page's switch section says what a nonce adds (values in the first paint),
+    what a hash-based policy does not get, and shows the consumer `use(browser())` pattern with
+    its costs.

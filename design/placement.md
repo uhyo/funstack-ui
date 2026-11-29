@@ -28,7 +28,8 @@ inline styles cannot express the rule; it must be documented and overridable. Ru
      The selector exists because the inline value it feeds cannot see other elements;
   2. the **inline-style stand-in** of 12.1: declarations the part would otherwise render in its
      own `style` attribute, matched through `data-fsui-style` only while that attribute is
-     withheld. It adds no declaration the default mode does not render inline.
+     withheld (the constant recipes in one stylesheet, a part's values in a rule of its own). It
+     adds no declaration the default mode does not render inline.
 
   Still nothing visual in either.
 - **Rendered by the part that needs them**, as a React 19 hoisted style, never as a stylesheet
@@ -77,7 +78,9 @@ in `csp.test.tsx` renders Tooltip and a context menu on the server and asserts e
 `fsui` `<style>` whose text hashes to its entry, and the constraint is commented on
 `FSUI_PRECEDENCE`. Today only Tooltip's skip-delay (a Trigger with `experimental_interestFor`)
 renders during SSR in that bucket; Menu's point rules render after a client interaction; the
-stand-in stylesheet of 12.1 renders during SSR in a bucket of its own, `fsui-inline`.
+stand-in stylesheet of 12.1 renders during SSR in a bucket of its own, `fsui-inline`. The
+per-instance value rules of 12.1 share the bucket `fsui-values`, which has no hash: they exist
+only under a nonce.
 
 A blocked stylesheet degrades: the point menu opens at the point but never flips; the
 skip-delay inline value carries an explicit `var(--fsui-tooltip-warm, 0)` fallback, so it
@@ -200,26 +203,83 @@ part withholds its `style` it names its recipes instead:
 | `flip`, `flip-inline` | `position-try-fallbacks` (both axes; a submenu's) | the same Popups |
 | `listbox` | `position-area: self-block-end span-self-inline-end`, `position-try-fallbacks: flip-block`, `min-width: anchor-size(width)` | `Combobox.Popup`, `MultiSelect.Popup` |
 
-**Values that are not constants have no recipe** and reach the element at hydration. This is
-the limit of the platform, not a gap to close later: without a `style` attribute HTML has no way
-to give one element a computed value (`attr()` with a type is Chromium-only). What the page
-shows before hydration:
+**Values: a rule per instance, when there is a nonce.** A value (a slider's percentage, a tab's
+anchor name) is in no constant stylesheet, and HTML has no other way to give one element a
+computed value without a `style` attribute (`attr()` with a type is Chromium-only). So while a
+part withholds its `style` and the provider has a `nonce`, the part renders its values as one
+rule of its own, in a hoisted `<style>`:
 
-| Part | Withheld value | Before hydration |
-| --- | --- | --- |
-| `Slider.Root`, `Slider.Thumb` | `--slider-start`, `--slider-end`, `--slider-value-<i>`, `--slider-value` | the consumer's `var()` fallbacks |
-| `Progress.Root`, `Meter.Root` | `--progress-value`; `--meter-value`, `--meter-low`, `--meter-high`, `--meter-optimum` | the consumer's `var()` fallbacks |
-| `Tabs.Tab`, `Tabs.Indicator` | `anchor-name`, `position-anchor` (names from `useId`) | the Indicator is not anchored |
-| `Tooltip.Trigger`, `HoverCard.Trigger` with `experimental_interestFor` | `interest-delay-start`, `interest-delay-end` | the browser's delays |
-| any part | the consumer's own `style` | not applied |
+```html
+<!-- inlineStyles="after-hydration" with a nonce: server HTML -->
+<head>
+  <style nonce="…" data-precedence="fsui-values" data-href="fsui-v-_R_6_ fsui-v-_R_a_">
+    [data-fsui-style~="_R_6_"]{--slider-start:0%!important;--slider-end:30%!important;--slider-value-0:30%!important}
+    [data-fsui-style~="_R_a_"]{--progress-value:60%!important}
+  </style>
+</head>
+<div class="slider" data-fsui-style="_R_6_">…</div>
+```
 
-A page that needs these in its first paint keeps `style-src-attr 'unsafe-inline'` and the
-default mode; the docs say so next to the switch. `Menu.Popup`'s point placement and Drawer's
-swipe properties are written after a client interaction and are in neither table.
+- The part renders `<style href="fsui-v-<id>" precedence="fsui-values" nonce={nonce}>` with the
+  single rule `[data-fsui-style~="<id>"] { … }`, `<id>` being an id of its own (from `useId()`:
+  the Root's, a Tab's), and adds `<id>` to its `data-fsui-style` tokens. Rendered exactly while the `style` is withheld, like the
+  tokens.
+- **It is in the first paint, also in a streamed boundary** (probed, Chromium 156 and Firefox
+  157, `memo/architect/probes-231/run2.mjs`). Fizz writes the shell's rules into `<head>` (one
+  element per precedence, so one for all instances) and a late boundary's rule next to its
+  hidden segment as `media="not all"`, which the reveal script moves into `<head>` before it
+  shows the segment. Nothing suspends: an inline `<style>` has nothing to load (React holds a
+  reveal or a commit only for `<link rel="stylesheet" precedence>`). Hydration finds the
+  element by `href` and inserts nothing; no violation, no warning.
+- **A rule that stays is dead.** React never removes a hoisted style, so the rules outlive
+  hydration. They match nothing from then on, because the part's token is gone: a value that
+  later changes or disappears (a Progress that becomes indeterminate) is the inline style's
+  alone (probed: the property is unset after the inline entry is removed). The cost is one
+  unmatched rule per server-rendered instance for the life of the document; client navigation
+  adds none, since a part mounted on the client never withholds.
+- **Only what the library built goes into the text.** A `style` attribute confines a value to
+  one declaration; a stylesheet does not (`}` ends the rule). So the rule carries the part's
+  library entries that no recipe covers and nothing else: property names the library spells,
+  values it formats from numbers and from identifiers it has already made safe (`useId`, the
+  Tabs `slug`). The serialiser refuses a value outside
+  `[\w\s.,%()+*/#-]` (the entry then waits for hydration, with a development warning), which
+  is a guard against a future entry, not a path any current one takes. **The consumer's `style`
+  is never serialised**: it waits for hydration.
+- **No nonce, no value rules.** The text differs per page, so there is no hash for
+  `STYLE_SHA256`: under a hash-based policy (a statically generated site) the values arrive at
+  hydration. The same holds when Fizz drops the element (a `nonce.style` that differs from the
+  provider's).
+- Two server renders that share `useId` values in one document would share a rule; that is the
+  host requirement Progress already has (`identifierPrefix` per Flight payload,
+  `design/components/progress.md` decision 8).
+
+| Part | Values | Before hydration with a nonce | Without one |
+| --- | --- | --- | --- |
+| `Slider.Root`, `Slider.Thumb` | `--slider-start`, `--slider-end`, `--slider-value-<i>`, `--slider-value` | applied | the consumer's `var()` fallbacks |
+| `Progress.Root`, `Meter.Root` | `--progress-value`; `--meter-value`, `--meter-low`, `--meter-high`, `--meter-optimum` | applied | the consumer's `var()` fallbacks |
+| `Tabs.Tab`, `Tabs.Indicator` | `anchor-name`, `position-anchor` | applied | the Indicator is not anchored |
+| `Tooltip.Trigger`, `HoverCard.Trigger` with `experimental_interestFor` | `interest-delay-start`, `interest-delay-end` | applied | the browser's delays |
+| any part | the consumer's own `style` | not applied | not applied |
+
+`Menu.Popup`'s point placement and Drawer's swipe properties are written after a client
+interaction and are in neither table.
+
+**Not `use(browser())`.** react-dom 19.3's `browser()` makes the server render the nearest
+Suspense boundary's fallback and leaves the subtree to the browser, where it is rendered with
+its inline style in its first commit (probed: never in the document without it, no
+`onRecoverableError`). The library does not use it for this: it needs a Suspense boundary (the
+server render fails without one), which the library would have to add around a part and which
+would then catch what suspends inside; the part's markup leaves the server HTML (its label, its
+form value, a JS-free interaction, conventions 7.3); and the boundary is client-rendered, not
+hydrated, with a fallback-to-content swap in place of a first paint that is already right. A
+consumer under a hash-based policy who prefers "absent until ready" over "`var()` fallback until
+hydration" can wrap a part in their own `<Suspense>` and a component that calls
+`use(browser())`; the docs show it.
 
 **Why a switch, and why opt-in.** A policy with `style-src-attr 'unsafe-inline'` (what a nonce
-for `<style>` elements usually sits next to) loses the first-paint values of the second table
-for nothing under `"after-hydration"`, so `nonce` alone does not turn it on. The library does
+for `<style>` elements usually sits next to) needs none of this, and under `"after-hydration"`
+it would pay a second render per part and lose the consumer's own `style` before hydration, so
+`nonce` alone does not turn it on. The library does
 not detect a blocked attribute either: the read is a style read per part, and a probe write
 would itself be reported as a violation.
 
@@ -241,7 +301,12 @@ would itself be reported as a violation.
   entries and hands it to one shared client component that applies the rule to the finished
   element (it resolves a lazy element as `renderElement` does for `render`). Importing that
   component is covered by 7.1's second exception, as amended.
-- A new library style is either a recipe or listed in the second table above; the SSR sweep row
+- The value rule comes from the same decision: the hook serialises the library entries that the
+  part's recipes do not cover, under an id the part passes (only the value-bearing parts need
+  one, and most have it already; the hook adds no `useId()` to the others), and renders the
+  `<style>` beside the element as `Tooltip.Trigger` renders its skip-delay rule, never in its
+  children. The shared client component of the directive-free Roots does the same.
+- A new library style is either a recipe or a value in the table above; the SSR sweep row
   (10.1 "Strict style attributes") fails on a `style` attribute that reaches the HTML.
 
 
