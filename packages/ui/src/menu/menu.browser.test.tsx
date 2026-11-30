@@ -1472,12 +1472,24 @@ describe("a submenu's open and the parent Popup's transition (#242)", () => {
           .sort();
       const seen = { names, parent: images(names.parent), sub: images(names.sub) };
       // TEMP (#242 WebKit probe): every animation with its pseudo, name and keyframes.
-      if (browserName === "webkit") {
+      if (browserName !== "") {
+        const style = (pseudo: string) => {
+          const cs = getComputedStyle(document.documentElement, pseudo);
+          return `${cs.animationName}|${cs.opacity}|${cs.width}x${cs.height}|${cs.display}`;
+        };
+        const computed: Record<string, string> = {};
+        for (const name of [names.parent, names.sub]) {
+          for (const kind of ["old", "new", "group", "image-pair"]) {
+            computed[`${kind}(${name})`] = style(`::view-transition-${kind}(${name})`);
+          }
+        }
         throw new Error(
           "PROBE " +
             JSON.stringify({
+              engine: browserName,
               parentArg: typeof parent,
               names,
+              computed,
               anims: document
                 .getAnimations()
                 .map((animation) => [

@@ -342,9 +342,24 @@ describe("the string's prop shape on one boundary (#242)", () => {
         ((animation.effect as KeyframeEffect).pseudoElement ?? "").replace(/\(.*\)$/, ""),
       );
     // TEMP (#242 WebKit probe): every view-transition animation with its pseudo and name.
-    if (browserName === "webkit" && ++probeCalls >= 2) {
+    if (++probeCalls >= 2) {
+      const name = /\((.*)\)/.exec(
+        document
+          .getAnimations()
+          .map((a) => (a.effect as KeyframeEffect).pseudoElement ?? "")
+          .find((p) => !p.endsWith("(root)") && p.includes("(")) ?? "",
+      )?.[1];
+      const computed: Record<string, string> = {};
+      for (const kind of ["old", "new", "group", "image-pair"]) {
+        const cs = getComputedStyle(document.documentElement, `::view-transition-${kind}(${name})`);
+        computed[kind] = `${cs.animationName}|${cs.opacity}|${cs.width}x${cs.height}|${cs.display}`;
+      }
       throw new Error(
         "PROBE " +
+          browserName +
+          " " +
+          JSON.stringify(computed) +
+          " " +
           JSON.stringify(
             document
               .getAnimations()
