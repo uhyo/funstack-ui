@@ -146,4 +146,27 @@ describe("Select value types", () => {
       void Wrap;
     }
   });
+
+  it("a state setter alone, and with a literal `defaultValue`, types the state exactly", () => {
+    function Setter() {
+      const [, setValue] = useState<Section>("billing");
+      return (
+        <>
+          <Select.Root valueChangeAction={setValue}>
+            {(state) => {
+              expectTypeOf(state.value).toEqualTypeOf<Section>();
+              return null;
+            }}
+          </Select.Root>
+          <Select.Root defaultValue="billing" valueChangeAction={setValue}>
+            {(state) => {
+              expectTypeOf(state.value).toEqualTypeOf<Section>();
+              return null;
+            }}
+          </Select.Root>
+        </>
+      );
+    }
+    void Setter;
+  });
 });

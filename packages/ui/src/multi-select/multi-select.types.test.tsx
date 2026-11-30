@@ -160,4 +160,27 @@ describe("MultiSelect value types", () => {
       void Wrap;
     }
   });
+
+  it("a state setter alone, and with a literal `defaultValue`, types the state exactly", () => {
+    function Setter() {
+      const [, setValue] = useState<Topping[]>([]);
+      return (
+        <>
+          <MultiSelect.Root valueChangeAction={setValue}>
+            {(state) => {
+              expectTypeOf(state.value).toEqualTypeOf<readonly Topping[]>();
+              return null;
+            }}
+          </MultiSelect.Root>
+          <MultiSelect.Root defaultValue={["cheese"]} valueChangeAction={setValue}>
+            {(state) => {
+              expectTypeOf(state.value).toEqualTypeOf<readonly Topping[]>();
+              return null;
+            }}
+          </MultiSelect.Root>
+        </>
+      );
+    }
+    void Setter;
+  });
 });

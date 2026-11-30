@@ -308,11 +308,11 @@ export interface ComboboxRootSingleProps<V extends string = string> extends Comb
    *
    * @defaultValue English: `"No results"`, `"1 result"`, `"N results"`
    */
-  announce?: (count: number, state: ComboboxRootState<V>) => string | null;
+  announce?: (count: number, state: ComboboxRootState<InferredValue<V>>) => string | null;
   /** `multiple` only: a type error here (the union's excess-property check would let it through). */
   announceRemoved?: never;
   /** The parts, or a function of the Root's state. */
-  children?: StateValue<ReactNode, ComboboxRootState<V>>;
+  children?: StateValue<ReactNode, ComboboxRootState<InferredValue<V>>>;
 }
 
 /**
@@ -379,7 +379,17 @@ export type ComboboxRootProps<V extends string = string> =
  * text is not an option's value, so with a `value` or action narrower than `string` the prop
  * must be absent or `false`.
  */
-type CustomValueGuard<V> = string extends InferredValue<V> ? unknown : { allowCustomValue?: false };
+type CustomValueGuard<V> =
+  string extends InferredValue<V>
+    ? unknown
+    : {
+        /**
+         * Not available with a typed value: committed free text is not one of your values, so
+         * `allowCustomValue` needs `V = string`. Type `value` and the action as `string` (or
+         * `string | null`), or drop `allowCustomValue` (conventions 9.4.1).
+         */
+        allowCustomValue?: false;
+      };
 
 /** Both variants as one shape, for the implementation. */
 interface InternalProps extends ComboboxRootBaseProps {

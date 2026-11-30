@@ -184,4 +184,27 @@ describe("Tabs value types", () => {
       void Wrap;
     }
   });
+
+  it("a state setter alone, and with a literal `defaultValue`, types the state exactly", () => {
+    function Setter() {
+      const [, setValue] = useState<Section>("billing");
+      return (
+        <>
+          <Tabs.Root valueChangeAction={setValue}>
+            {(state) => {
+              expectTypeOf(state.value).toEqualTypeOf<Section | null>();
+              return null;
+            }}
+          </Tabs.Root>
+          <Tabs.Root defaultValue="billing" valueChangeAction={setValue}>
+            {(state) => {
+              expectTypeOf(state.value).toEqualTypeOf<Section | null>();
+              return null;
+            }}
+          </Tabs.Root>
+        </>
+      );
+    }
+    void Setter;
+  });
 });

@@ -252,4 +252,47 @@ describe("Combobox value types", () => {
     expectTypeOf<ComponentProps<typeof Combobox.Option>>().toEqualTypeOf<ComboboxOptionProps>();
     expectTypeOf<ComponentProps<typeof Combobox.Chip>>().toEqualTypeOf<ComboboxChipProps>();
   });
+
+  it("a state setter alone, and with a literal `defaultValue`, types the state exactly", () => {
+    function Single() {
+      const [, setValue] = useState<Fruit | null>(null);
+      return (
+        <>
+          <Combobox.Root valueChangeAction={setValue}>
+            {(state) => {
+              expectTypeOf(state.value).toEqualTypeOf<Fruit | null>();
+              return null;
+            }}
+          </Combobox.Root>
+          <Combobox.Root defaultValue="apple" valueChangeAction={setValue}>
+            {(state) => {
+              expectTypeOf(state.value).toEqualTypeOf<Fruit | null>();
+              return null;
+            }}
+          </Combobox.Root>
+        </>
+      );
+    }
+    void Single;
+    function Multiple() {
+      const [, setValue] = useState<Fruit[]>([]);
+      return (
+        <>
+          <Combobox.Root multiple valueChangeAction={setValue}>
+            {(state) => {
+              expectTypeOf(state.value).toEqualTypeOf<readonly Fruit[]>();
+              return null;
+            }}
+          </Combobox.Root>
+          <Combobox.Root multiple defaultValue={["apple"]} valueChangeAction={setValue}>
+            {(state) => {
+              expectTypeOf(state.value).toEqualTypeOf<readonly Fruit[]>();
+              return null;
+            }}
+          </Combobox.Root>
+        </>
+      );
+    }
+    void Multiple;
+  });
 });

@@ -206,4 +206,47 @@ describe("ToggleGroup value types", () => {
       void Wrap;
     }
   });
+
+  it("a state setter alone, and with a literal `defaultValue`, types the state exactly", () => {
+    function Multiple() {
+      const [, setValue] = useState<Topping[]>([]);
+      return (
+        <>
+          <ToggleGroup.Root valueChangeAction={setValue}>
+            {(state) => {
+              expectTypeOf(state.value).toEqualTypeOf<readonly Topping[]>();
+              return null;
+            }}
+          </ToggleGroup.Root>
+          <ToggleGroup.Root defaultValue={["cheese"]} valueChangeAction={setValue}>
+            {(state) => {
+              expectTypeOf(state.value).toEqualTypeOf<readonly Topping[]>();
+              return null;
+            }}
+          </ToggleGroup.Root>
+        </>
+      );
+    }
+    void Multiple;
+    function Exclusive() {
+      const [, setValue] = useState<Topping | null>(null);
+      return (
+        <>
+          <ToggleGroup.Root exclusive valueChangeAction={setValue}>
+            {(state) => {
+              expectTypeOf(state.value).toEqualTypeOf<readonly Topping[]>();
+              return null;
+            }}
+          </ToggleGroup.Root>
+          <ToggleGroup.Root exclusive defaultValue="cheese" valueChangeAction={setValue}>
+            {(state) => {
+              expectTypeOf(state.value).toEqualTypeOf<readonly Topping[]>();
+              return null;
+            }}
+          </ToggleGroup.Root>
+        </>
+      );
+    }
+    void Exclusive;
+  });
 });

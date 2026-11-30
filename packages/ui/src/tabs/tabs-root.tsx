@@ -9,6 +9,7 @@ import type {
   ActionDetails,
   ChangeAction,
   ChangeReason,
+  InferredValue,
   RenderProp,
   StateValue,
 } from "../internal/types.js";
@@ -101,13 +102,13 @@ export interface TabsRootProps<V extends string = string> extends Omit<
    */
   disabled?: boolean;
   /** Class name, or a function of the part's state that returns one. */
-  className?: StateValue<string | undefined, TabsRootState<V>>;
+  className?: StateValue<string | undefined, TabsRootState<InferredValue<V>>>;
   /** Inline style, or a function of the part's state that returns one. */
-  style?: StateValue<CSSProperties | undefined, TabsRootState<V>>;
+  style?: StateValue<CSSProperties | undefined, TabsRootState<InferredValue<V>>>;
   /** Content, or a function of the part's state. */
-  children?: StateValue<ReactNode, TabsRootState<V>>;
+  children?: StateValue<ReactNode, TabsRootState<InferredValue<V>>>;
   /** Replace the default `<div>` (element form) or take over rendering (function form). */
-  render?: RenderProp<ComponentPropsWithRef<"div">, TabsRootState<V>>;
+  render?: RenderProp<ComponentPropsWithRef<"div">, TabsRootState<InferredValue<V>>>;
 }
 
 /** Looks up an element by id in the tree that contains `node` (document or shadow root). */

@@ -9,6 +9,7 @@ import type {
   ActionDetails,
   ChangeAction,
   ChangeReason,
+  InferredValue,
   RenderProp,
   StateValue,
 } from "../internal/types.js";
@@ -62,13 +63,13 @@ export interface MenuRadioGroupProps<V extends string = string> extends Omit<
    */
   valueChangeAction?: ChangeAction<V, MenuRadioGroupValueChangeDetails>;
   /** Class name, or a function of the part's state that returns one. */
-  className?: StateValue<string | undefined, MenuRadioGroupState<V>>;
+  className?: StateValue<string | undefined, MenuRadioGroupState<InferredValue<V>>>;
   /** Inline style, or a function of the part's state that returns one. */
-  style?: StateValue<CSSProperties | undefined, MenuRadioGroupState<V>>;
+  style?: StateValue<CSSProperties | undefined, MenuRadioGroupState<InferredValue<V>>>;
   /** The RadioItems and a GroupLabel. May be a function of the part's state. */
-  children?: StateValue<ReactNode, MenuRadioGroupState<V>>;
+  children?: StateValue<ReactNode, MenuRadioGroupState<InferredValue<V>>>;
   /** Replace the default `<div>` (element form) or take over rendering (function form). */
-  render?: RenderProp<ComponentPropsWithRef<"div">, MenuRadioGroupState<V>>;
+  render?: RenderProp<ComponentPropsWithRef<"div">, MenuRadioGroupState<InferredValue<V>>>;
 }
 
 /**

@@ -202,4 +202,47 @@ describe("Accordion value types", () => {
       void Wrap;
     }
   });
+
+  it("a state setter alone, and with a literal `defaultValue`, types the state exactly", () => {
+    function Multiple() {
+      const [, setValue] = useState<Topping[]>([]);
+      return (
+        <>
+          <Accordion.Root valueChangeAction={setValue}>
+            {(state) => {
+              expectTypeOf(state.value).toEqualTypeOf<readonly Topping[]>();
+              return null;
+            }}
+          </Accordion.Root>
+          <Accordion.Root defaultValue={["cheese"]} valueChangeAction={setValue}>
+            {(state) => {
+              expectTypeOf(state.value).toEqualTypeOf<readonly Topping[]>();
+              return null;
+            }}
+          </Accordion.Root>
+        </>
+      );
+    }
+    void Multiple;
+    function Exclusive() {
+      const [, setValue] = useState<Topping | null>(null);
+      return (
+        <>
+          <Accordion.Root exclusive valueChangeAction={setValue}>
+            {(state) => {
+              expectTypeOf(state.value).toEqualTypeOf<readonly Topping[]>();
+              return null;
+            }}
+          </Accordion.Root>
+          <Accordion.Root exclusive defaultValue="cheese" valueChangeAction={setValue}>
+            {(state) => {
+              expectTypeOf(state.value).toEqualTypeOf<readonly Topping[]>();
+              return null;
+            }}
+          </Accordion.Root>
+        </>
+      );
+    }
+    void Exclusive;
+  });
 });

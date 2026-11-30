@@ -156,4 +156,27 @@ describe("Menu.RadioGroup value types", () => {
       void Wrap;
     }
   });
+
+  it("a state setter alone, and with a literal `defaultValue`, types the state exactly", () => {
+    function Setter() {
+      const [, setValue] = useState<Section>("billing");
+      return (
+        <>
+          <Menu.RadioGroup valueChangeAction={setValue}>
+            {(state) => {
+              expectTypeOf(state.value).toEqualTypeOf<Section | null>();
+              return null;
+            }}
+          </Menu.RadioGroup>
+          <Menu.RadioGroup defaultValue="billing" valueChangeAction={setValue}>
+            {(state) => {
+              expectTypeOf(state.value).toEqualTypeOf<Section | null>();
+              return null;
+            }}
+          </Menu.RadioGroup>
+        </>
+      );
+    }
+    void Setter;
+  });
 });

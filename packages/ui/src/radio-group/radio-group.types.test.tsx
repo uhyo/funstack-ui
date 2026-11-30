@@ -155,4 +155,27 @@ describe("RadioGroup value types", () => {
     expectTypeOf<ComponentProps<typeof RadioGroup.Item>>().toEqualTypeOf<RadioGroupItemProps>();
     expectTypeOf<RadioGroupRootProps>().toEqualTypeOf<RadioGroupRootProps<string>>();
   });
+
+  it("a state setter alone, and with a literal `defaultValue`, types the state exactly", () => {
+    function Setter() {
+      const [, setValue] = useState<Visibility | null>(null);
+      return (
+        <>
+          <RadioGroup.Root valueChangeAction={setValue}>
+            {(state) => {
+              expectTypeOf(state.value).toEqualTypeOf<Visibility | null>();
+              return null;
+            }}
+          </RadioGroup.Root>
+          <RadioGroup.Root defaultValue="team" valueChangeAction={setValue}>
+            {(state) => {
+              expectTypeOf(state.value).toEqualTypeOf<Visibility | null>();
+              return null;
+            }}
+          </RadioGroup.Root>
+        </>
+      );
+    }
+    void Setter;
+  });
 });

@@ -41,3 +41,14 @@ components; the only errors are DOM-lib gaps (Popover/Invoker typings) in unrela
 `never` of `[]`. Each prop alone gives `string`. The existing `accordion.types.test.tsx` row used
 exactly this pair; split into two elements. Controlled `value` with `defaultValue` is not a
 meaningful combination, so left as is.
+
+## Review follow-up (review/254, design/254b)
+
+- `InferredValue` also drops function members; single-valued Roots' function forms take
+  `State<InferredValue<V>>`. Setter rows in every types test (they fail without the fix on the
+  single-valued Roots and the `exclusive` variants).
+- Hover check: scratchpad script on the TS 5.9 language service (`getQuickInfoAtPosition`). The
+  state parameter is clean; the attribute hover and signature help show the raw `V`. The guard's
+  JSDoc shows only when the call resolves, not on the `allowCustomValue` error itself (tried
+  putting the guard first in the intersection: no change).
+- Changelog entry "2026-11-30, #254: implementation notes" appended.

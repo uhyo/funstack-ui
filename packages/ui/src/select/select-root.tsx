@@ -8,6 +8,7 @@ import type {
   ActionDetails,
   ChangeAction,
   ChangeReason,
+  InferredValue,
   RenderProp,
   StateValue,
 } from "../internal/types.js";
@@ -137,15 +138,15 @@ export interface SelectRootProps<V extends string = string> extends Omit<
    */
   readOnly?: boolean;
   /** Class name, or a function of the part's state that returns one. */
-  className?: StateValue<string | undefined, SelectRootState<V>>;
+  className?: StateValue<string | undefined, SelectRootState<InferredValue<V>>>;
   /** Inline style, or a function of the part's state that returns one. */
-  style?: StateValue<CSSProperties | undefined, SelectRootState<V>>;
+  style?: StateValue<CSSProperties | undefined, SelectRootState<InferredValue<V>>>;
   /**
    * The options and the Trigger. The function form receives the optimistic value; must not suspend.
    */
-  children?: StateValue<ReactNode, SelectRootState<V>>;
+  children?: StateValue<ReactNode, SelectRootState<InferredValue<V>>>;
   /** Replace the rendered element. Must keep a `<select>`. */
-  render?: RenderProp<ComponentPropsWithRef<"select">, SelectRootState<V>>;
+  render?: RenderProp<ComponentPropsWithRef<"select">, SelectRootState<InferredValue<V>>>;
 }
 
 /**

@@ -8,6 +8,7 @@ import type {
   ActionDetails,
   ChangeAction,
   ChangeReason,
+  InferredValue,
   RenderProp,
   StateValue,
 } from "../internal/types.js";
@@ -144,13 +145,13 @@ export interface RadioGroupRootProps<V extends string = string> extends Omit<
    */
   readOnly?: boolean;
   /** Class name, or a function of the part's state that returns one. */
-  className?: StateValue<string | undefined, RadioGroupRootState<V>>;
+  className?: StateValue<string | undefined, RadioGroupRootState<InferredValue<V>>>;
   /** Inline style, or a function of the part's state that returns one. */
-  style?: StateValue<CSSProperties | undefined, RadioGroupRootState<V>>;
+  style?: StateValue<CSSProperties | undefined, RadioGroupRootState<InferredValue<V>>>;
   /** The Label and Items. The function form receives the optimistic value; must not suspend. */
-  children?: StateValue<ReactNode, RadioGroupRootState<V>>;
+  children?: StateValue<ReactNode, RadioGroupRootState<InferredValue<V>>>;
   /** Replace the rendered element. Must keep a `<fieldset>`. */
-  render?: RenderProp<ComponentPropsWithRef<"fieldset">, RadioGroupRootState<V>>;
+  render?: RenderProp<ComponentPropsWithRef<"fieldset">, RadioGroupRootState<InferredValue<V>>>;
 }
 
 /**

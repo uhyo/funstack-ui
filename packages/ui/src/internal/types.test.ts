@@ -105,5 +105,8 @@ describe("InferredValue", () => {
     expectTypeOf<InferredValue<"a" | "b">>().toEqualTypeOf<"a" | "b">();
     expectTypeOf<InferredValue<string>>().toEqualTypeOf<string>();
     expectTypeOf<InferredValue<never>>().toEqualTypeOf<string>();
+    // A state setter alone infers `SetStateAction<T>`; its updater survives `V & string`.
+    type Setter = "a" | (((prev: "a") => "a") & string);
+    expectTypeOf<InferredValue<Setter>>().toEqualTypeOf<"a">();
   });
 });
