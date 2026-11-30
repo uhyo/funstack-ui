@@ -60,5 +60,10 @@ the held window) makes an inner part refuse statically, so in that window
   `UNAVAILABLE_PARTS: Record<DisabledPart, ...>` (render-parts.ts) fails the type check for a new
   part with `disabled`.
 - On master source (tests kept) 325 cases fail: every part row, every composition row.
+- Pending rows must settle their actions (`afterEach(settleAll)`): a never-settling action in the
+  shared jsdom worker entangles every later transition and broke other files' `data-pending`.
+- Gates: build, typecheck, lint, format:check, test:jsdom (7113 passed), browser Chromium +
+  Firefox locally (one Drawer touch-drag flake under load, passes alone), CI run 46438586268 on
+  `c7e60d47` green in all three engines.
 - Updated: button row 1 (a hyphenated `aria-disabled` now stays and refuses), Form.Submit link
   (`onClick` no longer runs), Toggle element-form (`render={<button disabled />}` now disables).
