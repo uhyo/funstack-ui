@@ -89,8 +89,8 @@ function CountryPicker() {
         cache read with <code>use()</code> under a <code>Suspense</code> boundary inside the list.
         While a search runs the old results stay, dimmed (<code>data-stale</code>,{" "}
         <code>aria-busy</code>). Picking a country writes its name at once and closes the list; the
-        input shows the pending save until the 900 ms save settles. The result count is announced with{" "}
-        <code>ariaNotify</code> (default English message).
+        input shows the pending save until the 900 ms save settles. The result count is announced
+        with <code>ariaNotify</code> (default English message).
       </p>
       <label className="cb-toggle">
         <input type="checkbox" checked={fail} onChange={(e) => setFail(e.target.checked)} /> Make
