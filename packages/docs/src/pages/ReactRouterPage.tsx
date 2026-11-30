@@ -96,6 +96,17 @@ startTransition(() => {
           transition does not show until the transition ends.
         </li>
       </ul>
+      <p>
+        Leaving the prop out is not the same as <code>{"useTransitions={false}"}</code>. In the
+        React Router 8.5.3 source, the router hands each navigation&apos;s new state to React inside{" "}
+        <code>startTransition</code> unless the prop is <code>false</code> (the{" "}
+        <code>flushSync</code> navigation option aside); only <code>false</code> sets it with a
+        plain <code>setState</code>. So unless you pass <code>false</code>, a pending library action
+        holds the render of a navigation&apos;s new route wherever the navigation started: a{" "}
+        <code>&lt;Link&gt;</code>, a <code>navigate()</code> in a handler, a timer or a microtask.
+        The address bar changes when the route&apos;s loaders have finished, before the new route
+        renders.
+      </p>
       <p>Weigh the two points against each other:</p>
       <ul>
         <li>

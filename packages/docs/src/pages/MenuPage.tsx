@@ -1011,10 +1011,10 @@ useEffect(() => {
           Leave the handler out while the item is disabled.
         </li>
         <li>
-          Whether the navigation itself waits depends on the router. A router that runs its
-          navigations in a transition holds them like any other transition (
-          <a href="/concepts/react-router#use-transitions">React Router</a> with{" "}
-          <code>useTransitions</code>, for example).
+          The link takes the navigation out of the item&apos;s action, not out of the router&apos;s
+          own transition. A router that renders the new route in a transition still waits for a
+          pending save: React Router 8 does unless it has <code>{"useTransitions={false}"}</code> (
+          <a href="/concepts/react-router#use-transitions">React Router</a>).
         </li>
         <li>
           Keep an <code>action</code> when the menu should stay open until the work is done, with{" "}

@@ -1178,8 +1178,13 @@ if (shownLocale !== locale) {
           <code>keepMounted</code>).
         </li>
         <li>
-          Every transition the command starts, such as a navigation that your router runs in a
-          transition.
+          Every transition the command starts. A navigation is one in most routers: React Router 8
+          hands the new route to React in <code>startTransition</code> unless the router has{" "}
+          <code>{"useTransitions={false}"}</code>, wherever <code>navigate()</code> is called (
+          <a href="/concepts/react-router#use-transitions">React Router</a>). The palette closes at
+          once, but the new route renders only when the save has settled. Passing{" "}
+          <code>{"useTransitions={false}"}</code> is the only way around it, and it applies to every
+          navigation in the app.
         </li>
       </ul>
       <p>
