@@ -524,3 +524,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-11-30 User: design all five. arch-251 on #251/#253/#256 (library-made requests still held), arch-254 on #254 (typed values) + #255 (disabled render handlers). Target beta.6.
 2026-12-01 Merged #254, #255, design/251b (VT one-commit gate, R4 deferred intent, S2 no bypass). dev-251 implementing tasks 1-7. Then merge dev/251, release beta.6 (notes: #252 docs, #254, #255, #251/#253/#256).
 2026-12-01 #251/#253/#256 MERGED ff0fa397, closed. All five follow-ups done. NEXT: write notes-beta6 (from memo/developer/issue-251.md, issue-255.md, issue-254.md release-note lists + #252 docs) and release 0.1.0-beta.6.
+2026-12-01 Releasing 0.1.0-beta.6 (#251 #253 #254 #255 #256 + #252 docs).
