@@ -286,3 +286,210 @@ With an empty companion transition (`addTransitionType` and no state update) the
 attached only when an action was pending, so the companion update is required. When the
 unrelated action settles, its own commit runs one more view transition with no types; that
 happens today as well.
+
+---
+
+# Part 2: options paper after dogfood run 7 (2026-11-30)
+
+For the user. Runs 1, 3 and 7 each reported this as a blocker; the docs-only decision has been
+taken twice. This part re-evaluates the options with prototypes in the library's two action
+hooks and measurements in Chromium 159 and Firefox 159 (WebKit cannot run on this machine).
+Design docs are unchanged. Probes, the prototype diff and raw output: `probes-206b/`.
+
+## Summary
+
+- Two different fixes exist, and they fix different sides. **(d)** protects the *victim*: a
+  library open with no action can no longer be held by anyone's save. **Background actions**
+  (option 2) remove the *source*: a save marked as background holds nothing but its own part.
+- New finding for option 2: it does not need home-made pending and optimistic state. A
+  **synchronous transition whose render suspends on the action's promise** ("gate") keeps
+  `useTransition`, `useOptimistic`, rollback and the Error Boundary route, and opens no async
+  action scope. This replaces the rejected option (e) of part 1.
+- Measured, one 1.5 s save pending, time until the unrelated popup is shown:
+
+  | | Saver is a library action | Saver is the app's own `useTransition` |
+  | --- | --- | --- |
+  | Today | 1403–1418 ms | 1403–1415 ms |
+  | (d) | 3–36 ms | 2–29 ms |
+  | Option 2, all library actions gated | 10–35 ms | 1405–1582 ms |
+  | Option 3, plain urgent | 1–37 ms, **shows the Suspense fallback** | same |
+
+  (Combobox listbox, Collapsible, NavigationMenu, Menubar; both engines; the save started
+  100 ms earlier, so "today" is the remaining 1.4 s.)
+- Recommendation: **adopt (d) as the default, with no API change**, and keep the docs. Decide
+  on background actions separately; I recommend designing them next as an opt-in.
+
+## What React says
+
+- The hold is a documented limitation, not an intended rule. react.dev, `useTransition`
+  caveats: "If there are multiple ongoing Transitions, React currently batches them together.
+  This is a limitation that may be removed in a future release." The source (unchanged on
+  `main`; last functional change to `ReactFiberAsyncAction.js` was May 2025, no feature flag):
+  "The ideal behavior would be to treat each async function as an independent action. However,
+  without a mechanism like AsyncContext, we can't tell which action an update corresponds to."
+- AsyncContext is at Stage 2 or 2.7 at TC39 (sources disagree) and no engine ships it.
+- No RFC or plan for action scopes or isolation was found. `reactjs/rfcs` has only #271
+  (AbortSignal across async APIs, open). The Async React working group has the same report
+  from Unsplash, "Backgrounding and aborting actions"
+  (https://github.com/reactwg/async-react/discussions/6, November 2025): pending actions block
+  navigation, they want `useOptimistic` and a save that continues in the background. It has
+  no answer from the React team. That thread is the natural place for #214 (human task).
+- The React team separates two kinds of transition (Ricky Hanlon, working group discussion
+  #5): "async transitions are for posting mutations, and sync transitions are for navigations
+  (using GET in render with Suspense)". An open with no action is the second kind. React makes
+  it wait for the first kind only because of the limitation above.
+- For action props, react.dev says: "When exposing an `action` prop from a component, you
+  should `await` it inside the transition." Option 2 departs from this sentence; (d) does not.
+- Server Functions: "call the Server Function in a Transition" (react.dev, `'use server'`),
+  and "frameworks implementing Server Functions typically process one action at a time".
+
+## Options
+
+### 1. (d) Urgent write, deferred content
+
+Rule as in part 1: a dispatch on an uncontrolled owner with no action prop starts no
+transition; content regions read `useDeferredValue(committed)`. No call site changes.
+
+- **React's principles.** The write is urgent, so the letter of "everything is a transition"
+  is not kept for these dispatches. The content still arrives in React's own background
+  render, which is interruptible and Suspense-aware. It is a workaround for a limitation React
+  documents, and it has no API, so it can be removed when React lifts the limitation.
+- **Vision.** Principle 1 is kept. Probe, action-less Tabs whose new panel suspends for
+  450 ms: no fallback, old panel stays, Tab selected, Root `data-pending`, in both engines; the
+  panel arrived after 454–464 ms with a save pending (today: 1464–1470 ms). Principle 2 needs
+  one sentence (part 1, section 4). The conventions already use urgency for this exact reason
+  in five places (Toast queue, virtual focus, the `shown` mirror, Field validity, Slider steps
+  without an action), so this generalises an existing rule.
+- **Breaking changes.** No API. Timing only: these commits no longer land together with other
+  transition updates of the same event, and `data-pending` on such an owner no longer shows
+  someone else's save.
+- **Consistency.** One rule in `useControllableAction`, so every owner gets it. Not covered:
+  an owner with an action prop, a controlled owner written inside an action
+  (`openChangeAction={setOpen}`), and the app's own transitions (a router navigation). The
+  cliff of part 1 remains: adding an action prop makes the open holdable again. It can
+  probably be narrowed to "the action returned a promise" (not probed).
+- **Run 7.** 3–36 ms for all four popups, whoever owns the save.
+- **Effort.** Small in code. A crude prototype in the hook, run as the default: 1 of 6315
+  jsdom rows and 2 of 982 Chromium browser rows fail (not analysed). Transition types rode on
+  a companion transition and the existing type rows passed. Work: design amendments
+  (conventions 2.3, 3.2, 3.3, 4.3, 5, 6, `internal-hooks.md`), the hook, new rows on three
+  engines, docs pages. One design task, one medium developer task, one writer task.
+
+### 2. Opt-in background actions
+
+The app marks a save as background. The part keeps `data-pending`, the optimistic value,
+`details.reject()` and rollback; nothing else in the app waits. Spelling to be designed; a
+prop is needed because a wrapper function cannot be used on a Server Function in a Server
+Component.
+
+```tsx
+// Today: every transition in the app waits for this save.
+<Menu.Item action={async (details) => { await api.moveIssue(id); }}>Move</Menu.Item>
+
+// Option 2 (name not final): the item is pending and can reject; the palette opens at once.
+<Menu.Item background action={async (details) => {
+  try { await api.moveIssue(id); } catch { toast({ title: "Could not move" }); details.reject(); }
+}}>Move</Menu.Item>
+```
+
+Mechanism (gate): the library calls the action inside a synchronous `startTransition`, does
+not return the promise to React, and stores it in state that the owner reads with `use()`.
+That transition's render suspends until the promise settles; React treats it as any suspended
+transition, and other transitions commit.
+
+- **Raw React probe** (`gate.probe.test.tsx`, variant G; variant O is the home-made state the
+  brief describes):
+
+  | | Gate (G) | Own state (O) |
+  | --- | --- | --- |
+  | Unrelated transitions while the save is pending | commit | commit |
+  | `pending` and optimistic value held, then one commit | yes | yes |
+  | Handled rejection rolls back | yes | yes |
+  | Unhandled rejection | Error Boundary above the owner | `reportError` only |
+  | Overlap, either completion order | latest wins (React's own rebasing) | latest wins (own counter) |
+  | `setState` in the action's sync prefix | held, lands with the result | commits at once |
+  | Controlled, "update on success" after the `await` | no old value in between | **old value shown in between** |
+  | The same, and that update suspends (a refetch) | **old value shown until the refetch lands** | the same |
+
+  Gate is better than own state on every row, so own state is not considered further.
+- **Cost against React's model.**
+  - It departs from "await it inside the transition". The action is still called in a
+    transition and its synchronous `setState` calls are still transition updates.
+  - Updates the action makes after its `await` are separate transitions. They are no longer
+    committed atomically with the end of the optimistic value. This is the one guarantee the
+    async action scope gives, and nothing outside React can rebuild it. Uncontrolled owners
+    and pure triggers are not affected (the library commits inside the gated transition). A
+    controlled owner whose new value arrives with a suspending refetch shows the old value
+    until the refetch lands, unless the action awaits the refetch.
+  - `pending` ends when the latest dispatch settles; today it lasts until all have settled.
+  - It becomes dead API when React lifts the limitation.
+- **Server Functions.** Probed on Next.js 16.4.6 (dev) with a 1 s Server Function that calls
+  `revalidatePath`, the control controlled by server data (`next-*.tsx`), both engines. An
+  unrelated transition committed after 3–14 ms (awaited: about 800 ms behind one save,
+  2.7 s behind three). The optimistic value held until the new server value arrived, with no
+  old value in between. Next still runs the three saves one after another (3.1 s pending).
+  Not probed: a production build, React Router, a rejecting Server Function.
+- **Vision.** Principles 2 and 3 are kept in full: every update is a transition, the action
+  has pending state and rollback. A second kind of action is added to the contract.
+- **Breaking changes.** None as an opt-in.
+- **Consistency.** Must exist on every action prop and pure trigger, or the rule has holes.
+  The form channel (`formAction`, `Form.Root`) is React's and cannot be gated. It does not
+  help against the app's own async transitions: 1405–1582 ms in the probe.
+- **Run 7.** 10–35 ms once the app has marked the save. Unmarked, as today.
+- **Effort.** Large. Both action hooks, set-valued burst replay, error routing, `whilePending`
+  and the close continuation all assume an awaited transition: switching every action to the
+  gate crudely fails 503 of 6315 jsdom rows. As an opt-in the existing rows are untouched, but
+  each of those areas needs a design decision and new rows. One design task, two or three
+  developer tasks, more framework probes.
+- **Variant: gate by default.** Would fix every library-owned save without a prop, at the price
+  of the controlled-refetch flicker for everyone and a breaking change to conventions 2.3
+  item 4. Not recommended before the opt-in has been dogfooded.
+
+### 3. Plain urgent opens when there is no action
+
+Same speed as (d) (1–37 ms). The library cannot know that "nothing suspends": with the Tabs
+panel that suspends, the fallback of the boundary above the Root replaced the tabs in both
+engines, with or without a save pending. 16 jsdom rows fail, 9 of them the "content that
+suspends holds the open" rows. It breaks principle 1 and is strictly worse than (d).
+Rejected.
+
+### 4. Status quo, better docs
+
+No cost, no risk, fully React's model. Measured again: 1.4 s for every popup. Three dogfood
+runs read the docs, understood them, and still called it a blocker; run 7's verdict is that
+"await only when the UI must wait" means "almost never await", which gives up `data-pending`
+and `details.reject()`. More recipes do not change that.
+
+### 5. Upstream
+
+Per-action scopes need AsyncContext; see "What React says". Nothing to adopt today. Worth
+adding to #214: discussion #6 above, and that a suspended synchronous transition is not
+entangled while an async one is, which is the asymmetry a library can use.
+
+## Recommendation
+
+1. **Adopt (d)** as the default. It fixes every case the three runs measured except the
+   app-owned controlled dialog of run 1, needs nothing from the app, adds no API, keeps
+   Suspense behaviour, and is the only option that also protects against the app's own saves
+   and form actions.
+2. **Keep the docs section**, rewritten to say what is still held (owners with an action,
+   controlled owners, the app's own transitions).
+3. **Design background actions next, as an opt-in**, and decide on shipping after the design
+   and a production Next.js probe. It is the only option that helps controlled owners and
+   router navigations, and it restores "pass the Server Function and keep pending and
+   rollback". It should not come first: it is the larger work, it departs from a sentence in
+   react.dev, and it is API that React may make redundant.
+
+## Decisions for the user
+
+1. (d): approve as the default behaviour, yes or no. If yes, approve the sentence added to
+   vision principle 2: "An update with no action to await is written urgently and its content
+   follows in a deferred render, so it is never held by an unrelated action and never shows a
+   fallback over visible content."
+2. The cliff: is "an action prop makes the open holdable again" acceptable, or should the
+   design try "only an action that returned a promise"?
+3. Background actions: design now as an opt-in, wait for another dogfood run after (d), or
+   never.
+4. If designed: is departing from react.dev's "await it inside the transition" acceptable for
+   an opt-in, given every update stays a transition and `useOptimistic` stays?
+5. #214: should the human report point at working group discussion #6?

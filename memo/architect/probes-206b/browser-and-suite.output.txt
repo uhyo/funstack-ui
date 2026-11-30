@@ -1,0 +1,52 @@
+# run7.browser.test.tsx (Chromium 159, Firefox 159; WebKit cannot run on this machine)
+chromium saver=lib-save mode=status: combobox=1409 collapsible=1414 navigationMenu=1411 menubar=1407
+chromium saver=lib-save mode=d: combobox=25 collapsible=3 navigationMenu=3 menubar=4
+chromium saver=lib-save mode=urgent: combobox=16 collapsible=1 navigationMenu=3 menubar=3
+chromium saver=lib-save mode=gate: combobox=35 collapsible=16 navigationMenu=13 menubar=10
+chromium saver=app-save mode=status: combobox=1408 collapsible=1407 navigationMenu=1404 menubar=1403
+chromium saver=app-save mode=d: combobox=21 collapsible=2 navigationMenu=3 menubar=3
+chromium saver=app-save mode=urgent: combobox=13 collapsible=1 navigationMenu=3 menubar=8
+chromium saver=app-save mode=gate: combobox=1420 collapsible=1409 navigationMenu=1408 menubar=1405
+chromium mode=status savePending=false: during={"fallback":false,"tabList":true,"selected":"true","rootPending":true,"oldPanel":true} contentAfter=462ms
+chromium mode=status savePending=true: during={"fallback":false,"tabList":true,"selected":"true","rootPending":true,"oldPanel":true} contentAfter=1464ms
+chromium mode=d savePending=false: during={"fallback":false,"tabList":true,"selected":"true","rootPending":true,"oldPanel":true} contentAfter=464ms
+chromium mode=d savePending=true: during={"fallback":false,"tabList":true,"selected":"true","rootPending":true,"oldPanel":true} contentAfter=464ms
+chromium mode=urgent savePending=false: during={"fallback":true,"tabList":true,"selected":"false","rootPending":false,"oldPanel":true} contentAfter=465ms
+chromium mode=urgent savePending=true: during={"fallback":true,"tabList":true,"selected":"false","rootPending":false,"oldPanel":true} contentAfter=464ms
+chromium mode=gate savePending=false: during={"fallback":false,"tabList":true,"selected":"false","rootPending":false,"oldPanel":true} contentAfter=464ms
+chromium mode=gate savePending=true: during={"fallback":false,"tabList":true,"selected":"false","rootPending":false,"oldPanel":true} contentAfter=464ms
+firefox saver=lib-save mode=status: combobox=1418 collapsible=1411 navigationMenu=1409 menubar=1413
+firefox saver=lib-save mode=d: combobox=36 collapsible=13 navigationMenu=14 menubar=13
+firefox saver=lib-save mode=urgent: combobox=37 collapsible=3 navigationMenu=5 menubar=8
+firefox saver=lib-save mode=gate: combobox=29 collapsible=15 navigationMenu=12 menubar=14
+firefox saver=app-save mode=status: combobox=1414 collapsible=1414 navigationMenu=1415 menubar=1414
+firefox saver=app-save mode=d: combobox=29 collapsible=17 navigationMenu=15 menubar=12
+firefox saver=app-save mode=urgent: combobox=30 collapsible=3 navigationMenu=5 menubar=6
+firefox saver=app-save mode=gate: combobox=1480 collapsible=1413 navigationMenu=1582 menubar=1414
+firefox mode=status savePending=false: during={"fallback":false,"tabList":true,"selected":"true","rootPending":true,"oldPanel":true} contentAfter=456ms
+firefox mode=status savePending=true: during={"fallback":false,"tabList":true,"selected":"true","rootPending":true,"oldPanel":true} contentAfter=1470ms
+firefox mode=d savePending=false: during={"fallback":false,"tabList":true,"selected":"true","rootPending":true,"oldPanel":true} contentAfter=454ms
+firefox mode=d savePending=true: during={"fallback":false,"tabList":true,"selected":"true","rootPending":true,"oldPanel":true} contentAfter=454ms
+firefox mode=urgent savePending=false: during={"fallback":true,"tabList":true,"selected":"false","rootPending":false,"oldPanel":true} contentAfter=462ms
+firefox mode=urgent savePending=true: during={"fallback":true,"tabList":true,"selected":"false","rootPending":false,"oldPanel":true} contentAfter=460ms
+firefox mode=gate savePending=false: during={"fallback":false,"tabList":true,"selected":"false","rootPending":false,"oldPanel":true} contentAfter=454ms
+firefox mode=gate savePending=true: during={"fallback":false,"tabList":true,"selected":"false","rootPending":false,"oldPanel":true} contentAfter=454ms
+
+# next-run.mjs against Next.js 16.4.6 dev (dogfood 3 app), Server Function 1 s + revalidatePath
+chromium await clicks=1: victim shown after 802 ms; pending for 1592 ms; history on/off* > on/on
+chromium await clicks=3: victim shown after 2744 ms; pending for 3251 ms; history off/on* > on/on* > off/on* > off/off
+chromium gate clicks=1: victim shown after 14 ms; pending for 1069 ms; history on/off* > on/off* > on/on
+chromium gate clicks=3: victim shown after 13 ms; pending for 3123 ms; history off/on* > on/on* > off/on* > off/on* > off/off
+firefox await clicks=1: victim shown after 794 ms; pending for 1132 ms; history on/off* > on/on
+firefox await clicks=3: victim shown after 2725 ms; pending for 3345 ms; history off/on* > on/on* > off/on* > off/off
+firefox gate clicks=1: victim shown after 4 ms; pending for 1101 ms; history on/off* > on/off* > on/on
+firefox gate clicks=3: victim shown after 3 ms; pending for 3191 ms; history off/on* > on/on* > off/on* > off/on* > off/off
+
+# Existing suite with hooks-prototype.diff applied and one mode as the default
+# (jsdom: 6315 rows without directives.test.ts, which needs a build; browser: Chromium, 982 rows)
+status: jsdom 0 failed
+d:      jsdom 1 failed (button.test.tsx, Trigger-wrapped row 15); browser 2 failed
+        (escape-last.browser.test.tsx two Escapes on nested non-modal Dialogs; drawer.browser.test.tsx
+        touch drag from a link). Not analysed; the drawer row is timing-sensitive.
+urgent: jsdom 16 failed in 10 files, 9 of them the "content that suspends holds the open" rows
+gate:   jsdom 503 failed in 43 files (crude global switch; not analysed)

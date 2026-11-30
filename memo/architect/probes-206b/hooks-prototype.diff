@@ -1,0 +1,203 @@
+diff --git a/packages/ui/src/internal/action/use-action-trigger.ts b/packages/ui/src/internal/action/use-action-trigger.ts
+index aa319d81..65e3a40f 100644
+--- a/packages/ui/src/internal/action/use-action-trigger.ts
++++ b/packages/ui/src/internal/action/use-action-trigger.ts
+@@ -1,5 +1,7 @@
+ "use client";
+-import { useRef, useTransition } from "react";
++import { useRef, useState, useTransition } from "react";
++import { probe206, probe206Gate, probe206ReadGate } from "./use-controllable-action.js";
++import type { Probe206Gate } from "./use-controllable-action.js";
+ import { isHandledRejection } from "./call-action.js";
+ import { reportDropped } from "./report-dropped.js";
+ import { useConnected } from "./use-connected.js";
+@@ -62,6 +64,8 @@ export function useActionTrigger(options: ActionTriggerOptions = {}): ActionTrig
+   const { openGeneration, ignoreWhilePending = false } = options;
+ 
+   const [pending, startOwnTransition] = useTransition();
++  const [gate, setGate] = useState<Probe206Gate | null>(null);
++  probe206ReadGate(gate);
+   const latest = useRef(0);
+   // Runs whose work has not settled yet. Updated synchronously, so a second activation in the
+   // same task (React's `pending` is still the stale render value) is seen (conventions 2.5).
+@@ -91,7 +95,7 @@ export function useActionTrigger(options: ActionTriggerOptions = {}): ActionTrig
+     // user dismisses and re-opens while the action runs, its close must not close the new open.
+     const generation = openGeneration?.();
+     resolvedThen.current = null;
+-    startOwnTransition(async () => {
++    const body = async (): Promise<void> => {
+       try {
+         await work();
+       } catch (error) {
+@@ -116,7 +120,9 @@ export function useActionTrigger(options: ActionTriggerOptions = {}): ActionTrig
+         };
+       }
+       settled();
+-    });
++    };
++    if (probe206() === "gate") startOwnTransition(() => setGate(probe206Gate(body())));
++    else startOwnTransition(body);
+     return true;
+   };
+ 
+diff --git a/packages/ui/src/internal/action/use-controllable-action.ts b/packages/ui/src/internal/action/use-controllable-action.ts
+index 79c4d57d..57b9b711 100644
+--- a/packages/ui/src/internal/action/use-controllable-action.ts
++++ b/packages/ui/src/internal/action/use-controllable-action.ts
+@@ -2,7 +2,9 @@
+ import {
+   addTransitionType,
+   startTransition,
++  use,
+   useCallback,
++  useDeferredValue,
+   useMemo,
+   useOptimistic,
+   useRef,
+@@ -16,6 +18,40 @@ import { reportDropped } from "./report-dropped.js";
+ import { useConnected } from "./use-connected.js";
+ import { useModeWarnings } from "../use-dev-warning.js";
+ 
++/** PROBE #206b: which prototype runs. Not for merge. */
++export type Probe206Mode = "status" | "d" | "urgent" | "gate";
++export function probe206(): Probe206Mode {
++  return (
++    (globalThis as { __FSUI_206__?: Probe206Mode }).__FSUI_206__ ??
++    (globalThis as { process?: { env?: { FSUI_206?: Probe206Mode } } }).process?.env?.FSUI_206 ??
++    "status"
++  );
++}
++/** PROBE: the promise a synchronous transition's render suspends on ("gate"). */
++export interface Probe206Gate {
++  p: Promise<void>;
++  status: "pending" | "done" | "error";
++  reason?: unknown;
++}
++export function probe206Gate(work: Promise<unknown>): Probe206Gate {
++  const gate: Probe206Gate = { status: "pending", p: null as never };
++  gate.p = work.then(
++    () => {
++      gate.status = "done";
++    },
++    (error: unknown) => {
++      gate.status = "error";
++      gate.reason = error;
++    },
++  );
++  return gate;
++}
++export function probe206ReadGate(gate: Probe206Gate | null): void {
++  if (gate === null) return;
++  if (gate.status === "error") throw gate.reason;
++  if (gate.status === "pending") use(gate.p);
++}
++
+ export interface UseControllableActionOptions<T, Details extends ActionDetails> {
+   /** The controlled prop (`x`). `undefined` means uncontrolled. */
+   controlled: T | undefined;
+@@ -160,7 +196,13 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
+     defaultValue === undefined ? initialValue : defaultValue,
+   );
+   const isControlled = controlled !== undefined;
+-  const committed = isControlled ? controlled : internal;
++  const mode = probe206();
++  const rawCommitted = isControlled ? controlled : internal;
++  const deferredCommitted = useDeferredValue(rawCommitted);
++  const [gate, setGate] = useState<Probe206Gate | null>(null);
++  const [, setTypeTick] = useState(0);
++  probe206ReadGate(gate);
++  const committed = rawCommitted;
+   // The fact epoch (`adoptFact`): urgent state. A patch carries the epoch of its dispatch and the
+   // reducer of the render ignores it once the render's epoch is newer: React re-applies pending
+   // optimistic updates on every render with that render's reducer, so one urgent `setEpoch` drops
+@@ -179,7 +221,9 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
+           ? reducer(prev, patch.next, patch.details)
+           : patch.next,
+   );
+-  const [pending, startOwnTransition] = useTransition();
++  const [transitionPending, startOwnTransition] = useTransition();
++  const pending =
++    transitionPending || (mode === "d" && !Object.is(deferredCommitted, rawCommitted));
+   /** The latest dispatch, for the error routing of 2.4 (stateless ones included). */
+   const latest = useRef(0);
+   /** The latest writing dispatch, for the uncontrolled write (stateless ones excluded). */
+@@ -241,6 +285,21 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
+         reducer,
+         component,
+       } = props.current;
++      const mode = probe206();
++      if ((mode === "d" || mode === "urgent") && !isControlled && action === undefined && !stateless) {
++        // PROBE (d) / option 3: no action to await, so no transition: an urgent write.
++        ++latest.current;
++        ++latestWrite.current;
++        const types = transitionTypes?.(next, prev, details) ?? [];
++        setInternal((value) => (reducer && !whole ? reducer(value, next, details) : next));
++        if (types.length > 0) {
++          startTransition(() => {
++            for (const type of types) addTransitionType(type);
++            setTypeTick((tick) => tick + 1);
++          });
++        }
++        return;
++      }
+       const id = ++latest.current;
+       const writeId = stateless ? null : ++latestWrite.current;
+       const dispatchEpoch = epochRef.current;
+@@ -254,11 +313,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
+           ? { next, details, reducer, whole, resolved: false }
+           : null;
+       if (entry) burst.current.push(entry);
+-      startOwnTransition(async () => {
+-        if (!stateless) {
+-          for (const type of transitionTypes?.(next, prev, details) ?? []) addTransitionType(type);
+-          setOptimistic({ next, details, epoch: dispatchEpoch, whole });
+-        }
++      const body = async (): Promise<void> => {
+         try {
+           await (action === undefined
+             ? undefined
+@@ -282,6 +337,25 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
+         if (!isControlled && !entry && writeId === latestWrite.current) {
+           startTransition(() => setInternal(next));
+         }
++      };
++      if (mode === "gate") {
++        // PROBE option 2: a synchronous transition (no async action scope); its render suspends
++        // on the gate until the action has settled.
++        startOwnTransition(() => {
++          if (!stateless) {
++            for (const type of transitionTypes?.(next, prev, details) ?? []) addTransitionType(type);
++            setOptimistic({ next, details, epoch: dispatchEpoch, whole });
++          }
++          setGate(probe206Gate(body()));
++        });
++        return;
++      }
++      startOwnTransition(async () => {
++        if (!stateless) {
++          for (const type of transitionTypes?.(next, prev, details) ?? []) addTransitionType(type);
++          setOptimistic({ next, details, epoch: dispatchEpoch, whole });
++        }
++        await body();
+       });
+     },
+     [props, settle, setOptimistic, connected],
+@@ -315,7 +389,16 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
+   );
+ 
+   return useMemo(
+-    () => ({ committed, optimistic, pending, dispatch, latestInFlight, adopt, adoptFact, epoch }),
+-    [committed, optimistic, pending, dispatch, latestInFlight, adopt, adoptFact, epoch],
++    () => ({
++      committed: mode === "d" ? deferredCommitted : committed,
++      optimistic,
++      pending,
++      dispatch,
++      latestInFlight,
++      adopt,
++      adoptFact,
++      epoch,
++    }),
++    [mode, deferredCommitted, committed, optimistic, pending, dispatch, latestInFlight, adopt, adoptFact, epoch],
+   );
+ }

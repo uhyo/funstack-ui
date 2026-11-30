@@ -1,0 +1,18 @@
+G1 while pending {"testid":"o","committed":"a","optimistic":"b","pending":"true"} {"testid":"v","victim":"true","victim2":"true","v2pending":"false","version":"0"}
+G1 settled {"testid":"o","committed":"b","optimistic":"b","pending":"false"} {"testid":"v","victim":"true","victim2":"true","v2pending":"false","version":"0"} history a/a > b/a* > b/a* > b/a* > b/a* > b/b
+G2 handled {"testid":"o","committed":"a","optimistic":"a","pending":"false"} history a/a > b/a* > a/a
+G2 unhandled: boundary Error: boom reportError [] null
+G3 old-first both pending {"testid":"o","committed":"a","optimistic":"c","pending":"true"} one settled {"testid":"o","committed":"a","optimistic":"c","pending":"true"} end {"testid":"o","committed":"c","optimistic":"c","pending":"false"} history a/a > b/a* > c/a* > c/c
+G3 new-first both pending {"testid":"o","committed":"a","optimistic":"c","pending":"true"} one settled {"testid":"o","committed":"c","optimistic":"c","pending":"false"} end {"testid":"o","committed":"c","optimistic":"c","pending":"false"} history a/a > b/a* > c/a* > c/c
+G4 refresh=false after save {"testid":"o","committed":"b","optimistic":"b","pending":"false"} end {"testid":"o","committed":"b","optimistic":"b","pending":"false"} history a/a > b/a* > b/b* > b/b
+G4 refresh=true after save {"testid":"o","committed":"a","optimistic":"a","pending":"false"} end {"testid":"o","committed":"b","optimistic":"b","pending":"false"} history a/a > b/a* > a/a > b/b
+G5 while pending {"testid":"o","committed":"a","optimistic":"b","pending":"true"} end {"testid":"o","committed":"b","optimistic":"b","pending":"false"} history a/a > b/a* > b/b
+O1 while pending {"testid":"o","committed":"a","optimistic":"b","pending":"true"} {"testid":"v","victim":"true","victim2":"true","v2pending":"false","version":"0"}
+O1 settled {"testid":"o","committed":"b","optimistic":"b","pending":"false"} {"testid":"v","victim":"true","victim2":"true","v2pending":"false","version":"0"} history a/a > b/a* > b/a* > b/a* > b/a* > b/b
+O2 handled {"testid":"o","committed":"a","optimistic":"a","pending":"false"} history a/a > b/a* > a/a
+O2 unhandled: boundary null reportError ["Error: boom"] {"testid":"o","committed":"a","optimistic":"a","pending":"false"}
+O3 old-first both pending {"testid":"o","committed":"a","optimistic":"c","pending":"true"} one settled {"testid":"o","committed":"a","optimistic":"c","pending":"true"} end {"testid":"o","committed":"c","optimistic":"c","pending":"false"} history a/a > b/a* > c/a* > c/c
+O3 new-first both pending {"testid":"o","committed":"a","optimistic":"c","pending":"true"} one settled {"testid":"o","committed":"c","optimistic":"c","pending":"false"} end {"testid":"o","committed":"c","optimistic":"c","pending":"false"} history a/a > b/a* > c/a* > c/c
+O4 refresh=false after save {"testid":"o","committed":"b","optimistic":"b","pending":"false"} end {"testid":"o","committed":"b","optimistic":"b","pending":"false"} history a/a > b/a* > a/a > b/b
+O4 refresh=true after save {"testid":"o","committed":"a","optimistic":"a","pending":"false"} end {"testid":"o","committed":"b","optimistic":"b","pending":"false"} history a/a > b/a* > a/a > b/b
+O5 while pending {"testid":"o","committed":"b","optimistic":"b","pending":"true"} end {"testid":"o","committed":"b","optimistic":"b","pending":"false"} history a/a > b/b* > b/b
