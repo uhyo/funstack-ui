@@ -4,7 +4,7 @@ import type { ComponentPropsWithRef, CSSProperties, MouseEvent, ReactNode } from
 import { dataAttr } from "../internal/data-attr.js";
 import { useToolbarContext } from "../internal/toolbar-context.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
-import { disabledButton, rendersButton, useRender } from "../internal/use-render.js";
+import { availability, disabledButton, rendersButton, useRender } from "../internal/use-render.js";
 import { useToggleGroupContext } from "./toggle-group-context.js";
 import type { ToggleGroupOrientation } from "./toggle-group-context.js";
 
@@ -92,7 +92,9 @@ export function ToggleGroupItem({
   const toolbar = useToolbarContext();
   const pressed = ctx.optimistic.has(value);
   const pending = ctx.pending && pressed !== ctx.committed.has(value);
-  const disabled = ctx.disabled || disabledProp;
+  // The item's, the group's, its `render` element's or an outer part's (conventions 3.6.2).
+  const avail = availability(rest, render, { disabled: ctx.disabled || disabledProp });
+  const { disabled } = avail;
   const { registerItem } = ctx;
   const registerRef = useCallback(
     (el: HTMLElement) => registerItem(el, value),
@@ -118,7 +120,7 @@ export function ToggleGroupItem({
     props: rendersButton(render) ? { ...rest, type: "button" } : rest,
     libraryProps: {
       // Inside a Toolbar a disabled Item stays focusable and in the arrow sequence (3.6).
-      ...disabledButton(render, disabled, { alwaysFocusable: toolbar !== null }).props,
+      ...disabledButton(render, avail, { alwaysFocusable: toolbar !== null }).props,
       "aria-pressed": pressed,
       "data-pressed": dataAttr(pressed),
       "data-pending": dataAttr(pending),
@@ -126,16 +128,12 @@ export function ToggleGroupItem({
       "data-orientation": ctx.orientation,
       // Owned as `undefined` while the Root renders no `focusgroup` (conventions 1.5).
       focusgroupstart: ctx.focusgroupStartValue === value ? "" : undefined,
+      // Replaced by `cancelClick` while unavailable (conventions 3.6.2).
       onClick: (event: MouseEvent<HTMLButtonElement>) => {
-        // Native buttons do not fire `click` when disabled; the guard covers `render` elements
-        // (a link must not navigate either).
-        if (disabled) {
-          event.preventDefault();
-          return;
-        }
         ctx.toggle(value, event.nativeEvent);
       },
     },
+    unavailable: avail.unavailable,
     ref: registerRef,
   });
 

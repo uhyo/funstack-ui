@@ -295,12 +295,44 @@ function layer(under: AnyProps, over: AnyProps, overFirst: boolean, owned: boole
  * - `aria-labelledby` / `aria-describedby` / `aria-controls` / `aria-owns` are merged as token
  *   lists, the element's tokens first.
  * - `ref`s are all attached.
+ * - `aria-disabled` and `data-disabled` in `partProps` survive an owned `undefined` (conventions
+ *   3.6.2 rule 4): they are how an outer part of a composition marks the element, and the inner
+ *   part computing none must not erase them. The element's values are still removed.
+ * - `options.soleOnClick` (an unavailable part, conventions 3.6.2): `onClick` is dropped from
+ *   `partProps` and `elementProps`, and `libraryProps.onClick` is the only one.
  */
 export function mergeProps<P extends AnyProps>(
   partProps: P,
   elementProps: AnyProps,
   libraryProps: AnyProps = {},
+  options: MergeOptions = {},
 ): P {
+  const sole = options.soleOnClick === true;
+  const part = sole ? withoutOnClick(partProps) : partProps;
+  const element = sole ? withoutOnClick(elementProps) : elementProps;
   // The render element's handlers and tokens come first in both layers.
-  return layer(layer(partProps, elementProps, true, false), libraryProps, false, true) as P;
+  const result = layer(layer(part, element, true, false), libraryProps, false, true);
+  for (const key of OUTER_MARKS) {
+    if (key in libraryProps && libraryProps[key] === undefined && part[key] !== undefined) {
+      result[key] = part[key];
+    }
+  }
+  return result as P;
+}
+
+export interface MergeOptions {
+  /**
+   * The library layer's `onClick` is the element's only one: the pass-through and `render`
+   * element handlers are dropped (conventions 3.6.2 rule 6).
+   */
+  readonly soleOnClick?: boolean;
+}
+
+/** The marks of an outer part that an inner part's owned `undefined` does not erase (3.6.2). */
+const OUTER_MARKS = ["aria-disabled", "data-disabled"] as const;
+
+function withoutOnClick(props: AnyProps): AnyProps {
+  if (!("onClick" in props)) return props;
+  const { onClick: _dropped, ...rest } = props;
+  return rest;
 }

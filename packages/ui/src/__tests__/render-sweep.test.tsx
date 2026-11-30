@@ -4,8 +4,14 @@
 // the part's merged ref with `null` and the element again on each re-render; no part may throw,
 // warn, or leave a listener behind. `RENDER_PARTS` is typed from the package's exports
 // (render-parts.ts), so a new part with `render` fails the type check until it is swept here.
-import { act, render } from "@testing-library/react";
+//
+// #255 (conventions 3.6.2, testing.md "Unavailable click (sweep)"), the second half of the file:
+// every part that can be unavailable, in each element form, context and disabled source, clicked
+// while unavailable. `UNAVAILABLE_PARTS` is typed the same way (`DisabledPart`).
+import { act, fireEvent, render } from "@testing-library/react";
+import { createElement } from "react";
 import type { ReactElement, ReactNode } from "react";
+import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { Accordion } from "../accordion/index.js";
 import { AlertDialog } from "../alert-dialog/index.js";
@@ -44,7 +50,7 @@ import { Toolbar } from "../toolbar/index.js";
 import { Tooltip } from "../tooltip/index.js";
 import { flushTasks } from "./helpers.js";
 import { OldStyleRef, oldStyleNodes, sawNull, trackListeners } from "./old-style-ref.js";
-import type { RenderPart } from "./render-parts.js";
+import type { DisabledPart, RenderPart } from "./render-parts.js";
 
 /** Every part that accepts `render`; the type makes the list exhaustive and exact. */
 const RENDER_PARTS: Record<RenderPart, true> = {
@@ -707,5 +713,1254 @@ describe("every part with render, under a render element that merges refs old-st
 
   it("the trees cover every part that accepts render", () => {
     expect([...swept].sort()).toEqual(Object.keys(RENDER_PARTS).sort());
+  });
+});
+// ---------------------------------------------------------------------------------------------
+// #255: an unavailable part runs no click handler (conventions 3.6.2).
+
+/** How the part is disabled: its own prop, its owner's, or its `render` element's `disabled`. */
+type Source = "prop" | "owner" | "element";
+/** The element: none (the handlers as pass-through props), a host element, a link, a component. */
+type ElementForm = "none" | "host" | "link" | "component";
+/** A part disabled only through its owner (no `disabled` prop of its own). */
+type OwnedPart = "Accordion.Trigger" | "Collapsible.Trigger" | "Combobox.ChipRemove";
+
+let calls: string[] = [];
+const handlers = () => ({
+  onClick: () => calls.push("click"),
+  onClickCapture: () => calls.push("clickCapture"),
+  onPointerDown: () => calls.push("pointerdown"),
+  onKeyDown: () => calls.push("keydown"),
+});
+
+/** A component `render` element: spreads every prop it receives onto a host `tag`. */
+function Spread({
+  tag = "button",
+  ...props
+}: { tag?: string } & Record<string, unknown>): ReactNode {
+  return createElement(tag, props);
+}
+
+interface UnavailableArgs {
+  /** The part's `render` (`undefined` for the default element). */
+  readonly render: ReactElement<Record<never, never>> | undefined;
+  /** Spread onto the part: the marker and the handlers when there is no `render` element. */
+  readonly pass: Record<string, unknown>;
+  /** The part's own `disabled` prop. */
+  readonly disabled: boolean;
+  /** The owner's `disabled` (a Root, an Item). */
+  readonly owner: boolean;
+  /** Wired to whatever the part dispatches; it must not be called. */
+  readonly action: () => undefined;
+}
+
+interface UnavailableRow {
+  readonly part: DisabledPart | OwnedPart;
+  /** The context in the test name ("in a Toolbar", "JS-free"). */
+  readonly context?: string;
+  /** The default element's tag; only a `button` row also takes a host link. */
+  readonly tag?: "button" | "summary" | "div";
+  readonly sources: readonly Source[];
+  readonly ui: (args: UnavailableArgs) => ReactNode;
+  readonly setup?: (args: UnavailableArgs) => Promise<void>;
+}
+
+const formsFor = (tag: string): readonly ElementForm[] =>
+  tag === "button" ? ["none", "host", "link", "component"] : ["none", "host", "component"];
+
+/** The marker every row finds the element by, and the handlers that must or must not run. */
+function marked(source: Source): Record<string, unknown> {
+  return { "data-p": "", ...handlers(), ...(source === "element" && { disabled: true }) };
+}
+
+function elementFor(
+  form: ElementForm,
+  tag: string,
+  source: Source,
+): ReactElement<Record<never, never>> | undefined {
+  const props = marked(source);
+  if (form === "host") return createElement(tag, props);
+  if (form === "link") return createElement("a", { href: "#elsewhere", ...props });
+  if (form === "component") return <Spread tag={tag} {...props} />;
+  return undefined;
+}
+
+const inMenu = (node: ReactNode) => (
+  <Menu.Root defaultOpen>
+    <Menu.Trigger>Actions</Menu.Trigger>
+    <Menu.Popup aria-label="Actions">{node}</Menu.Popup>
+  </Menu.Root>
+);
+const inToolbar = (node: ReactNode) => <Toolbar.Root aria-label="Format">{node}</Toolbar.Root>;
+const toastUi = (part: () => ReactNode) => (
+  <Toast.Viewport manager={manager}>
+    {({ toasts }) =>
+      toasts.map((t) => (
+        <Toast.Root key={t.id} toast={t}>
+          {part()}
+        </Toast.Root>
+      ))
+    }
+  </Toast.Viewport>
+);
+const addToast = async (args: UnavailableArgs) => {
+  await act(async () => {
+    manager({ title: "Archived", duration: null, action: { label: "Undo", action: args.action } });
+    await Promise.resolve();
+  });
+};
+
+const dialogTrigger = (mode: "library" | "js-free") => (a: UnavailableArgs) => (
+  <Dialog.Root {...(mode === "library" && { openChangeAction: a.action })}>
+    <Dialog.Trigger disabled={a.disabled} render={a.render} {...a.pass}>
+      Edit
+    </Dialog.Trigger>
+    <Dialog.Popup aria-label="Edit">Form</Dialog.Popup>
+  </Dialog.Root>
+);
+const popoverTrigger = (mode: "library" | "js-free") => (a: UnavailableArgs) => (
+  <Popover.Root {...(mode === "library" && { openChangeAction: a.action })}>
+    <Popover.Trigger disabled={a.disabled} render={a.render} {...a.pass}>
+      Share
+    </Popover.Trigger>
+    <Popover.Popup aria-label="Share">Link</Popover.Popup>
+  </Popover.Root>
+);
+const menuTrigger = (a: UnavailableArgs) => (
+  <Menu.Root openChangeAction={a.action}>
+    <Menu.Trigger disabled={a.disabled} render={a.render} {...a.pass}>
+      File
+    </Menu.Trigger>
+    <Menu.Popup aria-label="File">
+      <Menu.Item>New</Menu.Item>
+    </Menu.Popup>
+  </Menu.Root>
+);
+const accordion = (mode: "library" | "js-free", owner: "item" | "root") => (a: UnavailableArgs) => (
+  <Accordion.Root
+    disabled={owner === "root" && a.owner}
+    {...(mode === "library" && { valueChangeAction: a.action })}
+  >
+    <Accordion.Item value="a" disabled={owner === "item" && a.owner}>
+      <Accordion.Trigger render={a.render} {...a.pass}>
+        Shipping
+      </Accordion.Trigger>
+      <Accordion.Panel>Panel</Accordion.Panel>
+    </Accordion.Item>
+  </Accordion.Root>
+);
+const collapsible = (mode: "library" | "js-free") => (a: UnavailableArgs) => (
+  <Collapsible.Root disabled={a.owner} {...(mode === "library" && { openChangeAction: a.action })}>
+    <Collapsible.Trigger render={a.render} {...a.pass}>
+      More
+    </Collapsible.Trigger>
+    <Collapsible.Panel>Panel</Collapsible.Panel>
+  </Collapsible.Root>
+);
+const navigationTrigger = (mode: "library" | "js-free") => (a: UnavailableArgs) => (
+  <NavigationMenu.Root aria-label="Main">
+    <NavigationMenu.List>
+      <NavigationMenu.Item {...(mode === "library" && { openChangeAction: a.action })}>
+        <NavigationMenu.Trigger disabled={a.disabled} render={a.render} {...a.pass}>
+          Products
+        </NavigationMenu.Trigger>
+        <NavigationMenu.Popup>Links</NavigationMenu.Popup>
+      </NavigationMenu.Item>
+    </NavigationMenu.List>
+  </NavigationMenu.Root>
+);
+const dialogClose = (mode: "library" | "js-free") => (a: UnavailableArgs) => (
+  <Dialog.Root {...(mode === "library" && { defaultOpen: true, openChangeAction: a.action })}>
+    <Dialog.Popup aria-label="Edit">
+      <Dialog.Close disabled={a.disabled} render={a.render} {...a.pass}>
+        Close
+      </Dialog.Close>
+    </Dialog.Popup>
+  </Dialog.Root>
+);
+const popoverClose = (mode: "library" | "js-free") => (a: UnavailableArgs) => (
+  <Popover.Root {...(mode === "library" && { defaultOpen: true, openChangeAction: a.action })}>
+    <Popover.Trigger>Share</Popover.Trigger>
+    <Popover.Popup aria-label="Share">
+      <Popover.Close disabled={a.disabled} render={a.render} {...a.pass}>
+        Close
+      </Popover.Close>
+    </Popover.Popup>
+  </Popover.Root>
+);
+const alertDialog = (part: (a: UnavailableArgs) => ReactNode) => (a: UnavailableArgs) => (
+  <AlertDialog.Root defaultOpen openChangeAction={a.action}>
+    <AlertDialog.Popup>
+      <AlertDialog.Title>Delete?</AlertDialog.Title>
+      {part(a)}
+    </AlertDialog.Popup>
+  </AlertDialog.Root>
+);
+const numberField = (Step: typeof NumberField.Increment) => (a: UnavailableArgs) => (
+  <NumberField.Root defaultValue={5} disabled={a.owner} valueChangeAction={a.action}>
+    <NumberField.Label>Count</NumberField.Label>
+    <NumberField.Input />
+    <Step disabled={a.disabled} render={a.render} {...a.pass} />
+  </NumberField.Root>
+);
+
+const OWN = ["prop", "element"] as const;
+const ALL = ["prop", "owner", "element"] as const;
+
+/** Every part that can be unavailable, in each context that changes its branch. */
+const UNAVAILABLE_ROWS: readonly UnavailableRow[] = [
+  {
+    part: "Button",
+    sources: OWN,
+    ui: (a) => (
+      <Button disabled={a.disabled} action={a.action} render={a.render} {...a.pass}>
+        Save
+      </Button>
+    ),
+  },
+  {
+    part: "Button",
+    context: "focusableWhenDisabled",
+    sources: OWN,
+    ui: (a) => (
+      <Button
+        disabled={a.disabled}
+        focusableWhenDisabled
+        action={a.action}
+        render={a.render}
+        {...a.pass}
+      >
+        Save
+      </Button>
+    ),
+  },
+  {
+    part: "Button",
+    context: "in a Toolbar",
+    sources: OWN,
+    ui: (a) =>
+      inToolbar(
+        <Button disabled={a.disabled} action={a.action} render={a.render} {...a.pass}>
+          Save
+        </Button>,
+      ),
+  },
+  {
+    part: "Button",
+    context: 'type="submit"',
+    sources: OWN,
+    ui: (a) => (
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          a.action();
+        }}
+      >
+        <Button type="submit" disabled={a.disabled} render={a.render} {...a.pass}>
+          Send
+        </Button>
+      </form>
+    ),
+  },
+  {
+    part: "Toggle",
+    sources: OWN,
+    ui: (a) => (
+      <Toggle disabled={a.disabled} pressedChangeAction={a.action} render={a.render} {...a.pass}>
+        Bold
+      </Toggle>
+    ),
+  },
+  {
+    part: "Toggle",
+    context: "in a Toolbar",
+    sources: OWN,
+    ui: (a) =>
+      inToolbar(
+        <Toggle disabled={a.disabled} pressedChangeAction={a.action} render={a.render} {...a.pass}>
+          Bold
+        </Toggle>,
+      ),
+  },
+  ...(["", "in a Toolbar"] as const).map((context): UnavailableRow => ({
+    part: "ToggleGroup.Item",
+    context,
+    sources: ALL,
+    ui: (a) => {
+      const group = (
+        <ToggleGroup.Root aria-label="Align" disabled={a.owner} valueChangeAction={a.action}>
+          <ToggleGroup.Item value="left" disabled={a.disabled} render={a.render} {...a.pass}>
+            Left
+          </ToggleGroup.Item>
+          <ToggleGroup.Item value="right">Right</ToggleGroup.Item>
+        </ToggleGroup.Root>
+      );
+      return context === "" ? group : inToolbar(group);
+    },
+  })),
+  {
+    part: "Tabs.Tab",
+    sources: ALL,
+    ui: (a) => (
+      <Tabs.Root defaultValue="b" disabled={a.owner} valueChangeAction={a.action}>
+        <Tabs.List aria-label="Sections">
+          <Tabs.Tab value="a" disabled={a.disabled} render={a.render} {...a.pass}>
+            A
+          </Tabs.Tab>
+          <Tabs.Tab value="b">B</Tabs.Tab>
+        </Tabs.List>
+      </Tabs.Root>
+    ),
+  },
+  {
+    part: "Accordion.Trigger",
+    tag: "summary",
+    sources: ["owner"],
+    ui: accordion("library", "item"),
+  },
+  {
+    part: "Accordion.Trigger",
+    context: "JS-free",
+    tag: "summary",
+    sources: ["owner"],
+    ui: accordion("js-free", "item"),
+  },
+  {
+    part: "Accordion.Trigger",
+    context: "Root disabled",
+    tag: "summary",
+    sources: ["owner"],
+    ui: accordion("library", "root"),
+  },
+  { part: "Collapsible.Trigger", tag: "summary", sources: ["owner"], ui: collapsible("library") },
+  {
+    part: "Collapsible.Trigger",
+    context: "JS-free",
+    tag: "summary",
+    sources: ["owner"],
+    ui: collapsible("js-free"),
+  },
+  { part: "Menu.Trigger", sources: OWN, ui: menuTrigger },
+  {
+    part: "Menu.Trigger",
+    context: "in a Menubar",
+    sources: OWN,
+    ui: (a) => <Menubar aria-label="Main">{menuTrigger(a)}</Menubar>,
+  },
+  {
+    part: "Menu.Trigger",
+    context: "in a Toolbar",
+    sources: OWN,
+    ui: (a) => inToolbar(menuTrigger(a)),
+  },
+  {
+    part: "Menu.Item",
+    sources: OWN,
+    ui: (a) =>
+      inMenu(
+        <Menu.Item disabled={a.disabled} action={a.action} render={a.render} {...a.pass}>
+          Archive
+        </Menu.Item>,
+      ),
+  },
+  {
+    part: "Menu.CheckboxItem",
+    sources: OWN,
+    ui: (a) =>
+      inMenu(
+        <Menu.CheckboxItem
+          disabled={a.disabled}
+          checkedChangeAction={a.action}
+          render={a.render}
+          {...a.pass}
+        >
+          Wrap
+        </Menu.CheckboxItem>,
+      ),
+  },
+  {
+    part: "Menu.RadioItem",
+    sources: OWN,
+    ui: (a) =>
+      inMenu(
+        <Menu.RadioGroup valueChangeAction={a.action}>
+          <Menu.RadioItem value="a" disabled={a.disabled} render={a.render} {...a.pass}>
+            A
+          </Menu.RadioItem>
+        </Menu.RadioGroup>,
+      ),
+  },
+  {
+    part: "Menu.SubmenuTrigger",
+    sources: OWN,
+    ui: (a) =>
+      inMenu(
+        <Menu.Root openChangeAction={a.action}>
+          <Menu.SubmenuTrigger disabled={a.disabled} render={a.render} {...a.pass}>
+            More
+          </Menu.SubmenuTrigger>
+          <Menu.Popup aria-label="More">
+            <Menu.Item>Inner</Menu.Item>
+          </Menu.Popup>
+        </Menu.Root>,
+      ),
+  },
+  { part: "Dialog.Trigger", sources: OWN, ui: dialogTrigger("library") },
+  { part: "Dialog.Trigger", context: "JS-free", sources: OWN, ui: dialogTrigger("js-free") },
+  {
+    part: "Dialog.Trigger",
+    context: "in a Toolbar",
+    sources: OWN,
+    ui: (a) => inToolbar(dialogTrigger("library")(a)),
+  },
+  {
+    part: "Dialog.Trigger",
+    context: "JS-free, in a Toolbar",
+    sources: OWN,
+    ui: (a) => inToolbar(dialogTrigger("js-free")(a)),
+  },
+  {
+    part: "AlertDialog.Trigger",
+    sources: OWN,
+    ui: (a) => (
+      <AlertDialog.Root openChangeAction={a.action}>
+        <AlertDialog.Trigger disabled={a.disabled} render={a.render} {...a.pass}>
+          Delete
+        </AlertDialog.Trigger>
+        <AlertDialog.Popup>
+          <AlertDialog.Title>Delete?</AlertDialog.Title>
+          <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+        </AlertDialog.Popup>
+      </AlertDialog.Root>
+    ),
+  },
+  {
+    part: "Drawer.Trigger",
+    sources: OWN,
+    ui: (a) => (
+      <Drawer.Root openChangeAction={a.action}>
+        <Drawer.Trigger disabled={a.disabled} render={a.render} {...a.pass}>
+          Cart
+        </Drawer.Trigger>
+        <Drawer.Popup aria-label="Cart">
+          <Drawer.Close>Close</Drawer.Close>
+        </Drawer.Popup>
+      </Drawer.Root>
+    ),
+  },
+  { part: "Dialog.Close", sources: OWN, ui: dialogClose("library") },
+  { part: "Dialog.Close", context: "JS-free", sources: OWN, ui: dialogClose("js-free") },
+  {
+    part: "Drawer.Close",
+    sources: OWN,
+    ui: (a) => (
+      <Drawer.Root defaultOpen openChangeAction={a.action}>
+        <Drawer.Popup aria-label="Cart">
+          <Drawer.Close disabled={a.disabled} render={a.render} {...a.pass}>
+            Close
+          </Drawer.Close>
+        </Drawer.Popup>
+      </Drawer.Root>
+    ),
+  },
+  {
+    part: "AlertDialog.Cancel",
+    sources: OWN,
+    ui: alertDialog((a) => (
+      <AlertDialog.Cancel disabled={a.disabled} render={a.render} {...a.pass}>
+        Cancel
+      </AlertDialog.Cancel>
+    )),
+  },
+  {
+    part: "AlertDialog.Action",
+    sources: OWN,
+    ui: alertDialog((a) => (
+      <>
+        <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+        <AlertDialog.Action disabled={a.disabled} action={a.action} render={a.render} {...a.pass}>
+          Delete
+        </AlertDialog.Action>
+      </>
+    )),
+  },
+  { part: "Popover.Trigger", sources: OWN, ui: popoverTrigger("library") },
+  { part: "Popover.Trigger", context: "JS-free", sources: OWN, ui: popoverTrigger("js-free") },
+  {
+    part: "Popover.Trigger",
+    context: "in a Toolbar",
+    sources: OWN,
+    ui: (a) => inToolbar(popoverTrigger("library")(a)),
+  },
+  { part: "Popover.Close", sources: OWN, ui: popoverClose("library") },
+  { part: "Popover.Close", context: "JS-free", sources: OWN, ui: popoverClose("js-free") },
+  { part: "NavigationMenu.Trigger", sources: OWN, ui: navigationTrigger("library") },
+  {
+    part: "NavigationMenu.Trigger",
+    context: "JS-free",
+    sources: OWN,
+    ui: navigationTrigger("js-free"),
+  },
+  {
+    part: "Combobox.Trigger",
+    sources: ALL,
+    ui: (a) => (
+      <Combobox.Root disabled={a.owner} openChangeAction={a.action}>
+        <Combobox.Label>Country</Combobox.Label>
+        <Combobox.Input />
+        <Combobox.Trigger aria-label="Show" disabled={a.disabled} render={a.render} {...a.pass} />
+        <Combobox.Popup>
+          <Combobox.List>
+            <Combobox.Option value="jp">Japan</Combobox.Option>
+          </Combobox.List>
+        </Combobox.Popup>
+      </Combobox.Root>
+    ),
+  },
+  {
+    part: "Combobox.Clear",
+    sources: ALL,
+    ui: (a) => (
+      <Combobox.Root defaultValue="jp" disabled={a.owner} valueChangeAction={a.action}>
+        <Combobox.Label>Country</Combobox.Label>
+        <Combobox.Input />
+        <Combobox.Clear aria-label="Clear" disabled={a.disabled} render={a.render} {...a.pass} />
+        <Combobox.Popup>
+          <Combobox.List>
+            <Combobox.Option value="jp">Japan</Combobox.Option>
+          </Combobox.List>
+        </Combobox.Popup>
+      </Combobox.Root>
+    ),
+  },
+  {
+    part: "Combobox.ChipRemove",
+    sources: ["owner", "element"],
+    ui: (a) => (
+      <Combobox.Root multiple defaultValue={["jp"]} disabled={a.owner} valueChangeAction={a.action}>
+        <Combobox.Label>Countries</Combobox.Label>
+        <Combobox.Chips>
+          <Combobox.Chip value="jp">
+            Japan
+            <Combobox.ChipRemove aria-label="Remove" render={a.render} {...a.pass} />
+          </Combobox.Chip>
+          <Combobox.Input />
+        </Combobox.Chips>
+        <Combobox.Popup>
+          <Combobox.List>
+            <Combobox.Option value="jp">Japan</Combobox.Option>
+          </Combobox.List>
+        </Combobox.Popup>
+      </Combobox.Root>
+    ),
+  },
+  {
+    part: "Combobox.Option",
+    tag: "div",
+    sources: OWN,
+    ui: (a) => (
+      <Combobox.Root defaultOpen valueChangeAction={a.action}>
+        <Combobox.Label>Country</Combobox.Label>
+        <Combobox.Input />
+        <Combobox.Popup>
+          <Combobox.List>
+            <Combobox.Option value="jp" disabled={a.disabled} render={a.render} {...a.pass}>
+              Japan
+            </Combobox.Option>
+          </Combobox.List>
+        </Combobox.Popup>
+      </Combobox.Root>
+    ),
+  },
+  {
+    part: "MultiSelect.Trigger",
+    sources: ALL,
+    ui: (a) => (
+      <MultiSelect.Root disabled={a.owner} openChangeAction={a.action}>
+        <MultiSelect.Label>Tags</MultiSelect.Label>
+        <MultiSelect.Trigger disabled={a.disabled} render={a.render} {...a.pass}>
+          <MultiSelect.Value placeholder="None" />
+        </MultiSelect.Trigger>
+        <MultiSelect.Popup>
+          <MultiSelect.List>
+            <MultiSelect.Option value="a">A</MultiSelect.Option>
+          </MultiSelect.List>
+        </MultiSelect.Popup>
+      </MultiSelect.Root>
+    ),
+  },
+  {
+    part: "MultiSelect.Option",
+    tag: "div",
+    sources: OWN,
+    ui: (a) => (
+      <MultiSelect.Root defaultOpen valueChangeAction={a.action}>
+        <MultiSelect.Label>Tags</MultiSelect.Label>
+        <MultiSelect.Trigger>
+          <MultiSelect.Value placeholder="None" />
+        </MultiSelect.Trigger>
+        <MultiSelect.Popup>
+          <MultiSelect.List>
+            <MultiSelect.Option value="a" disabled={a.disabled} render={a.render} {...a.pass}>
+              A
+            </MultiSelect.Option>
+          </MultiSelect.List>
+        </MultiSelect.Popup>
+      </MultiSelect.Root>
+    ),
+  },
+  { part: "NumberField.Increment", sources: ALL, ui: numberField(NumberField.Increment) },
+  { part: "NumberField.Decrement", sources: ALL, ui: numberField(NumberField.Decrement) },
+  {
+    part: "Form.Submit",
+    sources: OWN,
+    ui: (a) => (
+      <Form.Root action={a.action}>
+        <Form.Submit disabled={a.disabled} render={a.render} {...a.pass}>
+          Send
+        </Form.Submit>
+      </Form.Root>
+    ),
+  },
+  {
+    part: "Toast.Action",
+    sources: OWN,
+    ui: (a) =>
+      toastUi(() => (
+        <Toast.Action disabled={a.disabled} action={a.action} render={a.render} {...a.pass} />
+      )),
+    setup: addToast,
+  },
+  {
+    part: "Toast.Close",
+    sources: OWN,
+    ui: (a) =>
+      toastUi(() => (
+        <Toast.Close aria-label="Close" disabled={a.disabled} render={a.render} {...a.pass} />
+      )),
+    setup: addToast,
+  },
+];
+
+/**
+ * Every part with `disabled`: swept by a row above, or why not. A new part with a `disabled`
+ * prop fails the type check until it is listed here.
+ */
+const UNAVAILABLE_PARTS: Record<DisabledPart, "row" | { readonly exempt: string }> = {
+  "Accordion.Root": { exempt: "owner: the Accordion.Trigger rows (Root disabled)" },
+  "Accordion.Item": { exempt: "owner: the Accordion.Trigger rows" },
+  "AlertDialog.Trigger": "row",
+  "AlertDialog.Cancel": "row",
+  "AlertDialog.Action": "row",
+  Button: "row",
+  Checkbox: { exempt: "native input: always natively disabled" },
+  "CheckboxGroup.Root": { exempt: "native inputs" },
+  "CheckboxGroup.Item": { exempt: "native input" },
+  "CheckboxGroup.Parent": { exempt: "native input" },
+  "Collapsible.Root": { exempt: "owner: the Collapsible.Trigger rows" },
+  "Combobox.Root": { exempt: "owner: the Trigger, Clear and ChipRemove rows" },
+  "Combobox.Trigger": "row",
+  "Combobox.Clear": "row",
+  "Combobox.Option": "row",
+  "Dialog.Trigger": "row",
+  "Dialog.Close": "row",
+  "Drawer.Trigger": "row",
+  "Drawer.Close": "row",
+  "Field.Root": { exempt: "owner of native controls" },
+  "Form.Submit": "row",
+  "HoverCard.Root": { exempt: "turns the overlay off; the element is the consumer's (asserted)" },
+  "Menu.Trigger": "row",
+  "Menu.Item": "row",
+  "Menu.CheckboxItem": "row",
+  "Menu.RadioItem": "row",
+  "Menu.SubmenuTrigger": "row",
+  "Menu.ContextTrigger": { exempt: "the browser's context menu shows (asserted)" },
+  "MultiSelect.Root": { exempt: "owner: the MultiSelect.Trigger rows" },
+  "MultiSelect.Trigger": "row",
+  "MultiSelect.Option": "row",
+  "NavigationMenu.Trigger": "row",
+  "NumberField.Root": { exempt: "owner: the Increment and Decrement rows" },
+  "NumberField.Increment": "row",
+  "NumberField.Decrement": "row",
+  "Popover.Trigger": "row",
+  "Popover.Close": "row",
+  "RadioGroup.Root": { exempt: "native inputs" },
+  "RadioGroup.Item": { exempt: "native input" },
+  "Select.Root": { exempt: "native select" },
+  "Select.Option": { exempt: "native option" },
+  "Slider.Root": { exempt: "native range inputs; the Track handles pointers, not clicks" },
+  Switch: { exempt: "native input" },
+  "Tabs.Root": { exempt: "owner: the Tabs.Tab rows" },
+  "Tabs.Tab": "row",
+  TextField: { exempt: "native input" },
+  "Toast.Action": "row",
+  "Toast.Close": "row",
+  Toggle: "row",
+  "ToggleGroup.Root": { exempt: "owner: the ToggleGroup.Item rows" },
+  "ToggleGroup.Item": "row",
+  "Tooltip.Root": { exempt: "turns the overlay off; the element is the consumer's (asserted)" },
+  "Tooltip.Trigger": { exempt: "a native pass-through `disabled`; the element is the consumer's" },
+  "Field.Control": { exempt: "native control" },
+  "OTPField.Root": { exempt: "native inputs" },
+  "Select.Trigger": { exempt: "the native <select>'s button" },
+  "Select.Group": { exempt: "native optgroup" },
+};
+
+const unavailableCases = UNAVAILABLE_ROWS.flatMap((row) =>
+  formsFor(row.tag ?? "button").flatMap((form) =>
+    row.sources
+      .filter((source) => source !== "element" || form !== "none")
+      .map((source) => {
+        const name = `${row.part}${row.context ? ` (${row.context})` : ""}, ${form}, ${source}`;
+        return [name, row, form, source] as const;
+      }),
+  ),
+);
+
+/** Renders a row's part disabled by `source` in element `form`; returns its element. */
+async function renderUnavailable(
+  row: UnavailableRow,
+  form: ElementForm,
+  source: Source,
+): Promise<{ element: HTMLElement; action: ReturnType<typeof vi.fn> }> {
+  manager = createToastManager();
+  const action = vi.fn(() => undefined);
+  const args: UnavailableArgs = {
+    render: elementFor(form, row.tag ?? "button", source),
+    pass: form === "none" ? marked(source) : {},
+    disabled: source === "prop",
+    owner: source === "owner",
+    action,
+  };
+  render(<>{row.ui(args)}</>);
+  await row.setup?.(args);
+  await flushTasks(2);
+  const element = document.querySelector<HTMLElement>("[data-p]");
+  if (element === null) throw new Error(`${row.part}: the marked element is not rendered`);
+  return { element, action };
+}
+
+describe("an unavailable part runs no click handler (#255, conventions 3.6.2)", () => {
+  it.each(unavailableCases)("%s", async (_name, row, form, source) => {
+    const { element, action } = await renderUnavailable(row, form, source);
+    calls = [];
+    let notCancelled = true;
+    await act(async () => {
+      fireEvent.pointerDown(element);
+      fireEvent.keyDown(element, { key: "Enter" });
+      notCancelled = fireEvent.click(element);
+      await Promise.resolve();
+    });
+    await flushTasks(2);
+    // Rule 1: no `onClick` runs, of the element or of the pass-through props, and nothing is
+    // dispatched. Rule 2: the other handlers run.
+    expect(calls).not.toContain("click");
+    expect(calls).toContain("pointerdown");
+    expect(calls).toContain("keydown");
+    expect(action).not.toHaveBeenCalled();
+    if (element.matches(":disabled")) {
+      // The platform's own rule: no click reaches a natively disabled button.
+      expect(element).toHaveAttribute("disabled");
+    } else {
+      expect(element).toHaveAttribute("aria-disabled", "true");
+      expect(notCancelled).toBe(false);
+      // The click itself still exists: capture handlers see it, already cancelled.
+      expect(calls).toContain("clickCapture");
+      // Rule 5: no invoker while unavailable and not natively disabled.
+      for (const attribute of ["commandfor", "command", "popovertarget"]) {
+        expect(element).not.toHaveAttribute(attribute);
+      }
+    }
+    expect(element).toHaveAttribute("data-disabled");
+  });
+
+  it("every part with `disabled` has a row or a recorded exemption", () => {
+    const rowParts = new Set(UNAVAILABLE_ROWS.map((row) => row.part));
+    for (const [part, entry] of Object.entries(UNAVAILABLE_PARTS)) {
+      if (entry === "row") expect.soft(rowParts.has(part as DisabledPart), part).toBe(true);
+    }
+  });
+});
+
+/** A pure trigger with a never-settling action; `whilePending` picks ignore or run. */
+interface PendingRow {
+  readonly name: string;
+  readonly mode: "ignore" | "run";
+  readonly ui: (args: UnavailableArgs) => ReactNode;
+  readonly setup?: (args: UnavailableArgs) => Promise<void>;
+}
+
+const never = () => new Promise<undefined>(() => {});
+
+const PENDING_ROWS: readonly PendingRow[] = [
+  {
+    name: 'Button whilePending="ignore"',
+    mode: "ignore",
+    ui: (a) => (
+      <Button whilePending="ignore" action={a.action} render={a.render} {...a.pass}>
+        Pay
+      </Button>
+    ),
+  },
+  {
+    name: "Button (run)",
+    mode: "run",
+    ui: (a) => (
+      <Button action={a.action} render={a.render} {...a.pass}>
+        Pay
+      </Button>
+    ),
+  },
+  {
+    name: "Menu.Item (closing: ignore)",
+    mode: "ignore",
+    ui: (a) =>
+      inMenu(
+        <Menu.Item action={a.action} render={a.render} {...a.pass}>
+          Archive
+        </Menu.Item>,
+      ),
+  },
+  {
+    name: "Dialog.Close with action (ignore)",
+    mode: "ignore",
+    ui: (a) => (
+      <Dialog.Root defaultOpen>
+        <Dialog.Popup aria-label="Edit">
+          <Dialog.Close action={a.action} render={a.render} {...a.pass}>
+            Save
+          </Dialog.Close>
+        </Dialog.Popup>
+      </Dialog.Root>
+    ),
+  },
+  {
+    name: "Popover.Close with action (ignore)",
+    mode: "ignore",
+    ui: (a) => (
+      <Popover.Root defaultOpen>
+        <Popover.Trigger>Share</Popover.Trigger>
+        <Popover.Popup aria-label="Share">
+          <Popover.Close action={a.action} render={a.render} {...a.pass}>
+            Copy
+          </Popover.Close>
+        </Popover.Popup>
+      </Popover.Root>
+    ),
+  },
+  {
+    name: "AlertDialog.Action (ignore)",
+    mode: "ignore",
+    ui: (a) => (
+      <AlertDialog.Root defaultOpen>
+        <AlertDialog.Popup>
+          <AlertDialog.Title>Delete?</AlertDialog.Title>
+          <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+          <AlertDialog.Action action={a.action} render={a.render} {...a.pass}>
+            Delete
+          </AlertDialog.Action>
+        </AlertDialog.Popup>
+      </AlertDialog.Root>
+    ),
+  },
+  {
+    name: "Toast.Action (closing: ignore)",
+    mode: "ignore",
+    ui: (a) => toastUi(() => <Toast.Action action={a.action} render={a.render} {...a.pass} />),
+    setup: addToast,
+  },
+];
+
+const pendingCases = PENDING_ROWS.flatMap((row) =>
+  formsFor("button").map((form) => [`${row.name}, ${form}`, row, form] as const),
+);
+
+describe("a pure trigger ignoring a pending action runs no click handler (#255)", () => {
+  it.each(pendingCases)("%s", async (_name, row, form) => {
+    manager = createToastManager();
+    const action = vi.fn(never);
+    const args: UnavailableArgs = {
+      render: elementFor(form, "button", "prop"),
+      pass: form === "none" ? marked("prop") : {},
+      disabled: false,
+      owner: false,
+      action: action as unknown as () => undefined,
+    };
+    render(<>{row.ui(args)}</>);
+    await row.setup?.(args);
+    await flushTasks(2);
+    const element = document.querySelector<HTMLElement>("[data-p]")!;
+    await act(async () => {
+      fireEvent.click(element);
+      await Promise.resolve();
+    });
+    await flushTasks(2);
+    expect(action).toHaveBeenCalledTimes(1);
+    calls = [];
+    let notCancelled = true;
+    await act(async () => {
+      fireEvent.pointerDown(element);
+      fireEvent.keyDown(element, { key: "Shift" });
+      notCancelled = fireEvent.click(element);
+      await Promise.resolve();
+    });
+    await flushTasks(2);
+    expect(calls).toContain("pointerdown");
+    expect(calls).toContain("keydown");
+    expect(calls).toContain("clickCapture");
+    if (row.mode === "ignore") {
+      expect(element).toHaveAttribute("aria-disabled", "true");
+      expect(calls).not.toContain("click");
+      expect(notCancelled).toBe(false);
+      expect(action).toHaveBeenCalledTimes(1);
+    } else {
+      // `"run"`: the part is never unavailable because of pending.
+      expect(element).not.toHaveAttribute("aria-disabled");
+      expect(calls).toContain("click");
+      expect(action).toHaveBeenCalledTimes(2);
+    }
+  });
+});
+
+describe("compositions are unavailable when either part is (#255, conventions 3.6.2 rule 4)", () => {
+  /** Asserts the element is unavailable, carries both marks and is no invoker. */
+  function expectUnavailable(element: HTMLElement) {
+    if (!element.matches(":disabled")) {
+      expect(element).toHaveAttribute("aria-disabled", "true");
+    }
+    expect(element).toHaveAttribute("data-disabled");
+    for (const attribute of ["commandfor", "command", "popovertarget"]) {
+      expect(element).not.toHaveAttribute(attribute);
+    }
+  }
+
+  async function click(element: HTMLElement): Promise<boolean> {
+    let notCancelled = true;
+    await act(async () => {
+      notCancelled = fireEvent.click(element);
+      await Promise.resolve();
+    });
+    await flushTasks(2);
+    return notCancelled;
+  }
+
+  const dialog = (open: () => undefined, trigger: ReactNode) => (
+    <Dialog.Root openChangeAction={open}>
+      {trigger}
+      <Dialog.Popup aria-label="Edit">Form</Dialog.Popup>
+    </Dialog.Root>
+  );
+
+  const rows: readonly (readonly [
+    string,
+    (open: () => undefined, inner: () => undefined) => ReactNode,
+  ])[] = [
+    [
+      "Dialog.Trigger > Menu.Item disabled (inner)",
+      (open) =>
+        inMenu(
+          dialog(
+            open,
+            <Dialog.Trigger render={<Menu.Item disabled data-p="" />}>Export</Dialog.Trigger>,
+          ),
+        ),
+    ],
+    [
+      "Menu.Item disabled > Dialog.Trigger (outer)",
+      (open) =>
+        inMenu(
+          dialog(
+            open,
+            <Menu.Item disabled data-p="" render={<Dialog.Trigger />}>
+              Export
+            </Menu.Item>,
+          ),
+        ),
+    ],
+    [
+      "Dialog.Trigger > Button disabled",
+      (open) =>
+        dialog(open, <Dialog.Trigger render={<Button disabled data-p="" />}>Edit</Dialog.Trigger>),
+    ],
+    [
+      "Dialog.Trigger > Button disabled focusableWhenDisabled",
+      (open) =>
+        dialog(
+          open,
+          <Dialog.Trigger render={<Button disabled focusableWhenDisabled data-p="" />}>
+            Edit
+          </Dialog.Trigger>,
+        ),
+    ],
+    [
+      "Dialog.Trigger disabled > Button action",
+      (open, inner) =>
+        dialog(
+          open,
+          <Dialog.Trigger disabled render={<Button action={inner} data-p="" />}>
+            Edit
+          </Dialog.Trigger>,
+        ),
+    ],
+    [
+      "Dialog.Trigger disabled > Button focusableWhenDisabled action",
+      (open, inner) =>
+        dialog(
+          open,
+          <Dialog.Trigger
+            disabled
+            render={<Button focusableWhenDisabled action={inner} data-p="" />}
+          >
+            Edit
+          </Dialog.Trigger>,
+        ),
+    ],
+    [
+      "Dialog.Trigger > Tabs.Tab disabled",
+      (open, inner) => (
+        <Tabs.Root defaultValue="b" valueChangeAction={inner}>
+          <Tabs.List aria-label="Sections">
+            {dialog(
+              open,
+              <Dialog.Trigger render={<Tabs.Tab value="a" disabled data-p="" />}>A</Dialog.Trigger>,
+            )}
+            <Tabs.Tab value="b">B</Tabs.Tab>
+          </Tabs.List>
+        </Tabs.Root>
+      ),
+    ],
+    [
+      "Dialog.Trigger > Tabs.Tab under a disabled Tabs.Root (the inner part's context)",
+      (open, inner) => (
+        <Tabs.Root defaultValue="b" disabled valueChangeAction={inner}>
+          <Tabs.List aria-label="Sections">
+            {dialog(
+              open,
+              <Dialog.Trigger render={<Tabs.Tab value="a" data-p="" />}>A</Dialog.Trigger>,
+            )}
+            <Tabs.Tab value="b">B</Tabs.Tab>
+          </Tabs.List>
+        </Tabs.Root>
+      ),
+    ],
+    [
+      "Dialog.Trigger disabled > Tabs.Tab",
+      (open, inner) => (
+        <Tabs.Root defaultValue="b" valueChangeAction={inner}>
+          <Tabs.List aria-label="Sections">
+            {dialog(
+              open,
+              <Dialog.Trigger disabled render={<Tabs.Tab value="a" data-p="" />}>
+                A
+              </Dialog.Trigger>,
+            )}
+            <Tabs.Tab value="b">B</Tabs.Tab>
+          </Tabs.List>
+        </Tabs.Root>
+      ),
+    ],
+    [
+      "in a Toolbar: Popover.Trigger > Toggle disabled",
+      (open, inner) =>
+        inToolbar(
+          <Popover.Root openChangeAction={open}>
+            <Popover.Trigger render={<Toggle disabled pressedChangeAction={inner} data-p="" />}>
+              Color
+            </Popover.Trigger>
+            <Popover.Popup aria-label="Color">Swatches</Popover.Popup>
+          </Popover.Root>,
+        ),
+    ],
+    [
+      "in a Toolbar: Popover.Trigger disabled > Toggle",
+      (open, inner) =>
+        inToolbar(
+          <Popover.Root openChangeAction={open}>
+            <Popover.Trigger disabled render={<Toggle pressedChangeAction={inner} data-p="" />}>
+              Color
+            </Popover.Trigger>
+            <Popover.Popup aria-label="Color">Swatches</Popover.Popup>
+          </Popover.Root>,
+        ),
+    ],
+    [
+      "Dialog.Close > Button disabled",
+      (open) => (
+        <Dialog.Root defaultOpen openChangeAction={open}>
+          <Dialog.Popup aria-label="Edit">
+            <Dialog.Close render={<Button disabled data-p="" />}>Close</Dialog.Close>
+          </Dialog.Popup>
+        </Dialog.Root>
+      ),
+    ],
+    [
+      "Dialog.Close disabled > Button action",
+      (open, inner) => (
+        <Dialog.Root defaultOpen openChangeAction={open}>
+          <Dialog.Popup aria-label="Edit">
+            <Dialog.Close disabled render={<Button action={inner} data-p="" />}>
+              Close
+            </Dialog.Close>
+          </Dialog.Popup>
+        </Dialog.Root>
+      ),
+    ],
+  ];
+
+  it.each(rows)(
+    "%s: no open or close, no inner action, both marks, no invoker",
+    async (_name, ui) => {
+      const open = vi.fn(() => undefined);
+      const inner = vi.fn(() => undefined);
+      render(<>{ui(open, inner)}</>);
+      await flushTasks(2);
+      const element = document.querySelector<HTMLElement>("[data-p]")!;
+      expectUnavailable(element);
+      const notCancelled = await click(element);
+      if (!element.matches(":disabled")) expect(notCancelled).toBe(false);
+      expect(open).not.toHaveBeenCalled();
+      expect(inner).not.toHaveBeenCalled();
+      expectUnavailable(element);
+    },
+  );
+
+  it("the outer part reads the inner part's disabled: Dialog.Trigger's state.disabled", () => {
+    const state = vi.fn();
+    render(
+      inMenu(
+        dialog(
+          () => undefined,
+          <Dialog.Trigger
+            className={(s) => {
+              state(s.disabled);
+              return undefined;
+            }}
+            render={<Menu.Item disabled data-p="" />}
+          >
+            Export
+          </Dialog.Trigger>,
+        ),
+      ),
+    );
+    expect(state).toHaveBeenLastCalledWith(true);
+  });
+
+  it("a Popover.Trigger rendering an ignoring Button does not toggle while the action runs", async () => {
+    const open = vi.fn(() => undefined);
+    const action = vi.fn(never);
+    render(
+      <Popover.Root openChangeAction={open}>
+        <Popover.Trigger render={<Button whilePending="ignore" action={action} data-p="" />}>
+          Sync
+        </Popover.Trigger>
+        <Popover.Popup aria-label="Sync">Status</Popover.Popup>
+      </Popover.Root>,
+    );
+    const element = document.querySelector<HTMLElement>("[data-p]")!;
+    await click(element);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(action).toHaveBeenCalledTimes(1);
+    expect(element).toHaveAttribute("aria-disabled", "true");
+    expect(await click(element)).toBe(false);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(action).toHaveBeenCalledTimes(1);
+  });
+
+  it("server HTML: a disabled Menu.Item composed with a Dialog.Trigger is no invoker (rule 5)", () => {
+    for (const ui of [
+      <Dialog.Trigger key="inner" render={<Menu.Item disabled />}>
+        Export
+      </Dialog.Trigger>,
+      <Menu.Item key="outer" disabled render={<Dialog.Trigger />}>
+        Export
+      </Menu.Item>,
+    ]) {
+      const html = renderToString(
+        <Menu.Root defaultOpen>
+          <Menu.Trigger>Actions</Menu.Trigger>
+          <Menu.Popup aria-label="Actions">
+            <Dialog.Root>
+              {ui}
+              <Dialog.Popup aria-label="Export">Form</Dialog.Popup>
+            </Dialog.Root>
+          </Menu.Popup>
+        </Menu.Root>,
+      );
+      const item = /<button[^>]*role="menuitem"[^>]*>/.exec(html)?.[0] ?? "";
+      expect(item).toContain('aria-disabled="true"');
+      expect(item).not.toContain("commandfor");
+      expect(item).not.toContain("command=");
+    }
+  });
+});
+
+describe("not parts of the rule (#255, asserted rather than skipped)", () => {
+  it("a click on a control nested in a disabled <summary> Trigger is not cancelled", async () => {
+    render(
+      <Accordion.Root>
+        <Accordion.Item value="a" disabled>
+          <Accordion.Trigger>
+            Shipping <a href="#terms">terms</a>
+          </Accordion.Trigger>
+          <Accordion.Panel>Panel</Accordion.Panel>
+        </Accordion.Item>
+      </Accordion.Root>,
+    );
+    const link = document.querySelector<HTMLElement>('a[href="#terms"]')!;
+    let notCancelled = false;
+    act(() => {
+      notCancelled = fireEvent.click(link);
+    });
+    expect(notCancelled).toBe(true);
+    // The summary itself is cancelled.
+    let summaryNotCancelled = true;
+    act(() => {
+      summaryNotCancelled = fireEvent.click(link.closest("summary")!);
+    });
+    expect(summaryNotCancelled).toBe(false);
+  });
+
+  it.each([
+    [
+      "Tooltip.Trigger of a disabled Tooltip.Root",
+      (onClick: () => void) => (
+        <Tooltip.Root disabled>
+          <Tooltip.Trigger render={<button data-p="" onClick={onClick} />}>Bold</Tooltip.Trigger>
+          <Tooltip.Popup>Bold text</Tooltip.Popup>
+        </Tooltip.Root>
+      ),
+    ],
+    [
+      "HoverCard.Trigger of a disabled HoverCard.Root",
+      (onClick: () => void) => (
+        <HoverCard.Root disabled>
+          <HoverCard.Trigger href="#p" render={<a data-p="" onClick={onClick} />}>
+            Profile
+          </HoverCard.Trigger>
+          <HoverCard.Popup>Card</HoverCard.Popup>
+        </HoverCard.Root>
+      ),
+    ],
+    [
+      "a disabled Menu.ContextTrigger",
+      (onClick: () => void) => (
+        <Menu.Root>
+          <Menu.ContextTrigger disabled render={<div data-p="" onClick={onClick} />}>
+            Canvas
+          </Menu.ContextTrigger>
+          <Menu.Popup aria-label="Canvas">
+            <Menu.Item>Paste</Menu.Item>
+          </Menu.Popup>
+        </Menu.Root>
+      ),
+    ],
+  ])("%s runs the element's onClick", async (_name, ui) => {
+    const onClick = vi.fn();
+    render(ui(onClick));
+    await flushTasks(2);
+    act(() => {
+      fireEvent.click(document.querySelector<HTMLElement>("[data-p]")!);
+    });
+    expect(onClick).toHaveBeenCalledOnce();
   });
 });

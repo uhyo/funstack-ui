@@ -54,6 +54,41 @@ describe("mergeProps", () => {
     expect(result["data-pending"]).toBeUndefined();
   });
 
+  it("keeps the part's own aria-disabled / data-disabled over an owned undefined (3.6.2)", () => {
+    // An outer part of a composition writes these into the inner part's props; the inner part
+    // computing none must not erase them. The render element's values are still removed.
+    const result = mergeProps<Record<string, unknown>>(
+      { "aria-disabled": true, "data-disabled": "", "data-open": "" },
+      { "aria-disabled": "false", "data-disabled": "no", "data-open": "no" },
+      { "aria-disabled": undefined, "data-disabled": undefined, "data-open": undefined },
+    );
+    expect(result).toEqual({ "aria-disabled": true, "data-disabled": "" });
+    const elementOnly = mergeProps<Record<string, unknown>>(
+      {},
+      { "aria-disabled": "true", "data-disabled": "" },
+      { "aria-disabled": undefined, "data-disabled": undefined },
+    );
+    expect(elementOnly["aria-disabled"]).toBeUndefined();
+    expect(elementOnly["data-disabled"]).toBeUndefined();
+    // A value the part computes still wins.
+    expect(
+      mergeProps({ "aria-disabled": "false" }, {}, { "aria-disabled": true })["aria-disabled"],
+    ).toBe(true);
+  });
+
+  it("soleOnClick: the library's onClick is the only one", () => {
+    const calls: string[] = [];
+    const result = mergeProps<Record<string, unknown>>(
+      { onClick: () => calls.push("part"), onKeyDown: () => calls.push("part key") },
+      { onClick: () => calls.push("element"), onKeyDown: () => calls.push("element key") },
+      { onClick: () => calls.push("library") },
+      { soleOnClick: true },
+    );
+    (result.onClick as () => void)();
+    (result.onKeyDown as () => void)();
+    expect(calls).toEqual(["library", "element key", "part key"]);
+  });
+
   it("does not treat undefined as a deletion in the pass-through and element layers", () => {
     const result = mergeProps({ title: "part", id: undefined }, { title: undefined }, {});
     expect(result).toEqual({ title: "part", id: undefined });

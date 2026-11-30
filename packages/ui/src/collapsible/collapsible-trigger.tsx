@@ -2,7 +2,11 @@
 import { use, useCallback } from "react";
 import type { ComponentPropsWithRef, CSSProperties, MouseEvent, ReactNode } from "react";
 import { dataAttr } from "../internal/data-attr.js";
-import { interceptSummaryClick, useSummaryCheck } from "../internal/details-summary.js";
+import {
+  cancelSummaryClick,
+  interceptSummaryClick,
+  useSummaryCheck,
+} from "../internal/details-summary.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useRender } from "../internal/use-render.js";
 import { CollapsibleContext } from "./collapsible-context.js";
@@ -73,19 +77,18 @@ export function CollapsibleTrigger({
     disabled: root.disabled,
   };
 
-  // JS-free mode attaches no click handler unless disabled (design 2.1 and 6).
-  const onClick =
-    isLibrary || root.disabled
-      ? (event: MouseEvent<HTMLElement>) => {
-          // A nested control never toggles; any other click is cancelled, which is what keeps the
-          // browser from touching `open`.
-          if (!interceptSummaryClick(event)) return;
-          if (root.disabled || !isLibrary) return;
-          // `next` comes from the optimistic value: a second click while pending reverses the
-          // first (design 2.2).
-          root.dispatch(!root.optimisticOpen, event.nativeEvent);
-        }
-      : undefined;
+  // JS-free mode attaches no click handler (design 2.1 and 6); while disabled the merge installs
+  // `cancelSummaryClick` as the only one (conventions 3.6.2).
+  const onClick = isLibrary
+    ? (event: MouseEvent<HTMLElement>) => {
+        // A nested control never toggles; any other click is cancelled, which is what keeps the
+        // browser from touching `open`.
+        if (!interceptSummaryClick(event)) return;
+        // `next` comes from the optimistic value: a second click while pending reverses the
+        // first (design 2.2).
+        root.dispatch(!root.optimisticOpen, event.nativeEvent);
+      }
+    : undefined;
 
   const element = useRender<ComponentPropsWithRef<"summary">, CollapsibleTriggerState>({
     defaultElement: "summary",
@@ -105,6 +108,7 @@ export function CollapsibleTrigger({
       // Only owned when installed, so a render element keeps its own `onClick` in JS-free mode.
       ...(onClick && { onClick }),
     },
+    unavailable: root.disabled && cancelSummaryClick,
   });
 
   return element;

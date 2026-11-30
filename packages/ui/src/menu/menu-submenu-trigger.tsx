@@ -12,7 +12,7 @@ import { useLatest } from "../internal/use-latest.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
 import { usePopoverTrigger } from "../internal/overlay/use-popover-trigger.js";
-import { useRender } from "../internal/use-render.js";
+import { availability, useRender } from "../internal/use-render.js";
 import { registerSubmenuHover, useMenuContext } from "./menu-context.js";
 import { hasModifier, isRtl } from "./menu-dom.js";
 import { scheduleHoverClose } from "./menu-hover.js";
@@ -78,7 +78,7 @@ export interface MenuSubmenuTriggerProps extends Omit<
  * @see https://ui.funstack.work/components/menu
  */
 export function MenuSubmenuTrigger({
-  disabled = false,
+  disabled: disabledProp = false,
   label,
   className,
   style,
@@ -87,6 +87,9 @@ export function MenuSubmenuTrigger({
   ...rest
 }: MenuSubmenuTriggerProps) {
   const menu = useMenuContext("Menu.SubmenuTrigger");
+  // Its prop, its `render` element's `disabled` or an outer part (conventions 3.6.2).
+  const avail = availability(rest, render, { disabled: disabledProp });
+  const { disabled } = avail;
   // The submenu Popup is labelled by this id only while it is mounted (#218).
   const { registerTrigger } = menu;
   useLayoutEffect(registerTrigger, [registerTrigger]);
@@ -106,6 +109,7 @@ export function MenuSubmenuTrigger({
     part: "Menu.SubmenuTrigger",
     role: "menuitem",
     disabled,
+    unavailable: avail.unavailable,
     label,
   });
 
@@ -152,7 +156,7 @@ export function MenuSubmenuTrigger({
     ref: triggerRef,
   } = usePopoverTrigger(menu.popover, {
     part: "Menu.SubmenuTrigger",
-    disabled,
+    ...avail,
     render,
     submenuItem: true,
     // Item first (Enter / Space activation, pointer focus), then the submenu keys.
@@ -191,6 +195,7 @@ export function MenuSubmenuTrigger({
       "aria-haspopup": "menu",
     },
     ref,
+    unavailable: avail.unavailable,
   });
 }
 

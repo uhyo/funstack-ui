@@ -18,7 +18,7 @@ import { useLatest } from "../internal/use-latest.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
 import { toggleFromTrigger, usePopoverTrigger } from "../internal/overlay/use-popover-trigger.js";
 import type { PopoverTriggerHookState } from "../internal/overlay/use-popover-trigger.js";
-import { useRender } from "../internal/use-render.js";
+import { availability, useRender } from "../internal/use-render.js";
 import { useMenuContext } from "./menu-context.js";
 import type { MenuContextValue } from "./menu-context.js";
 import { edgeItem, focusItem, hasModifier, isRtl } from "./menu-dom.js";
@@ -142,7 +142,7 @@ function openFromBar(menu: MenuContextValue, event: Event, focus: MenubarOpenFoc
  * @see https://ui.funstack.work/components/menu
  */
 export function MenuTrigger({
-  disabled = false,
+  disabled: disabledProp = false,
   className,
   style,
   children,
@@ -150,6 +150,9 @@ export function MenuTrigger({
   ...rest
 }: MenuTriggerProps) {
   const menu = useMenuContext("Menu.Trigger");
+  // Its prop, its `render` element's `disabled` or an outer part (conventions 3.6.2).
+  const avail = availability(rest, render, { disabled: disabledProp });
+  const { disabled } = avail;
   // The Popup is labelled by this id only while a Trigger is mounted (#218).
   const { registerTrigger } = menu;
   useLayoutEffect(registerTrigger, [registerTrigger]);
@@ -218,7 +221,7 @@ export function MenuTrigger({
     ref: triggerRef,
   } = usePopoverTrigger(menu.popover, {
     part: "Menu.Trigger",
-    disabled,
+    ...avail,
     render,
     // An item of a Menubar, or of a Toolbar (conventions 3.6): disabled stays focusable.
     alwaysFocusable: inBar || toolbar !== null,
@@ -257,6 +260,7 @@ export function MenuTrigger({
       "aria-haspopup": "menu",
     },
     ref,
+    unavailable: avail.unavailable,
   });
 }
 

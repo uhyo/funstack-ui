@@ -13,7 +13,7 @@ import { useElementCheck } from "../use-element-check.js";
 import { usePureTrigger } from "../action/use-pure-trigger.js";
 import { callAction } from "../action/call-action.js";
 import { useOwnerRequest } from "../action/use-owner-request.js";
-import { cancelClick, disabledButton, rendersButton, useRender } from "../use-render.js";
+import { availability, disabledButton, rendersButton, useRender } from "../use-render.js";
 import type { DataAttributes } from "../use-render.js";
 
 const isDev = process.env.NODE_ENV !== "production";
@@ -81,7 +81,7 @@ export interface OverlayCloseOptions<Details extends ActionDetails> {
 export function useOverlayClose<Details extends ActionDetails>(
   options: OverlayCloseOptions<Details>,
 ): ReactNode {
-  const { part, noun, isLibrary, popupId, command, action, disabled, render } = options;
+  const { part, noun, isLibrary, popupId, command, action, render } = options;
   // A Close with `action` is no native invoker (#182, alert-dialog.md 3.2): before hydration a
   // click would close the popup without running the action. It renders a plain button, and the
   // click handler is the only thing that closes it.
@@ -96,8 +96,11 @@ export function useOverlayClose<Details extends ActionDetails>(
   const request = useOwnerRequest(options.ownerPending);
   const pending = trigger.pending || request.pending;
   const installClick = isLibrary || action !== undefined;
+  // Its prop, its `render` element's `disabled` or an outer part (conventions 3.6.2).
+  const avail = availability(options.rest, render, { disabled: options.disabled });
+  const { disabled } = avail;
   // JS-free mode without `action` is the browser's command, which only native `disabled` stops.
-  const disabledProps = disabledButton(render, disabled, { handlesClick: installClick });
+  const disabledProps = disabledButton(render, avail, { handlesClick: installClick });
 
   const ref = useElementCheck(
     isDev &&
@@ -110,10 +113,10 @@ export function useOverlayClose<Details extends ActionDetails>(
     [installClick],
   );
 
+  // Replaced by `cancelClick` while unavailable (conventions 3.6.2).
   const onClick = (event: MouseEvent<HTMLElement>) => {
     // Cancelling the click cancels the command.
     event.preventDefault();
-    if (disabled) return;
     const native = event.nativeEvent;
     if (action === undefined) {
       // No transition of the part's own (conventions 4.3): the request is made synchronously in
@@ -143,9 +146,6 @@ export function useOverlayClose<Details extends ActionDetails>(
     command: nativeCommand && disabledProps.invoker && rendersButton(render) ? command : undefined,
     ...options.ownProps,
     ...(installClick && { onClick }),
-    // JS-free mode without `action`, disabled in the `aria-disabled` branch (a host link):
-    // nothing native stops the click, so it is cancelled (a disabled link must not navigate).
-    ...(!installClick && !disabledProps.invoker && { onClick: cancelClick }),
     // Exactly while `data-pending` when ignoring: a Close that will not act is unavailable to
     // AT; one that runs again is not; native `disabled` wins. Owned, so an idle Close removes a
     // render element's own.
@@ -163,5 +163,8 @@ export function useOverlayClose<Details extends ActionDetails>(
     props: options.rest,
     libraryProps,
     ref,
+    unavailable: avail.unavailable,
+    // Ignoring while its own run is in flight (conventions 2.5.1, 3.6.2).
+    ignoresNow: trigger.ignoring ? trigger.ignoresNow : undefined,
   });
 }

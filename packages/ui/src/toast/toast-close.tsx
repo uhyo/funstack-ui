@@ -3,7 +3,7 @@ import type { ComponentPropsWithRef, CSSProperties, MouseEvent, ReactNode } from
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { TEXT_NAME, useNameWarning } from "../internal/use-name-warning.js";
-import { disabledButton, rendersButton, useRender } from "../internal/use-render.js";
+import { availability, disabledButton, rendersButton, useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import type { ToastItem } from "./toast.js";
 import { useToastRootContext } from "./toast-context.js";
@@ -58,7 +58,7 @@ export interface ToastCloseProps extends Omit<
  * @see https://ui.funstack.work/components/toast
  */
 export function ToastClose({
-  disabled = false,
+  disabled: disabledProp = false,
   children,
   className,
   style,
@@ -66,25 +66,24 @@ export function ToastClose({
   ...rest
 }: ToastCloseProps) {
   const root = useToastRootContext("Toast.Close");
+  // Its prop, its `render` element's `disabled` or an outer part (conventions 3.6.2).
+  const avail = availability(rest, render, { disabled: disabledProp });
+  const { disabled } = avail;
 
   const devRef = useNameWarning(
     isDev && "Toast.Close: the button has no accessible name. Give it text or an `aria-label`.",
     TEXT_NAME,
   );
 
+  // Replaced by `cancelClick` while unavailable (conventions 3.6.2).
   const onClick = (event: MouseEvent<HTMLElement>): void => {
-    if (disabled) {
-      // A disabled link must not navigate either.
-      event.preventDefault();
-      return;
-    }
     root.close("dismiss", event.nativeEvent);
   };
 
   const libraryProps: ComponentPropsWithRef<"button"> & DataAttributes = {
     ...(rendersButton(render) && { type: "button" as const }),
     // Owned (both keys): a render element must not re-enable a disabled Close.
-    ...disabledButton(render, disabled).props,
+    ...disabledButton(render, avail).props,
     onClick,
     "data-disabled": dataAttr(disabled),
   };
@@ -99,6 +98,7 @@ export function ToastClose({
     props: rest,
     libraryProps,
     ref: devRef,
+    unavailable: avail.unavailable,
   });
 }
 

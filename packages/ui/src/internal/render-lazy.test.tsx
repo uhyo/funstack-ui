@@ -74,9 +74,9 @@ describe("the predicates see the resolved element", () => {
     expect(rendersButton(lazyRender)).toBe(rendersButton(plain));
     expect(isHostButton(lazyRender)).toBe(isHostButton(plain));
     for (const handlesClick of [true, false]) {
-      expect(disabledButton(lazyRender, true, { handlesClick })).toEqual(
-        disabledButton(plain, true, { handlesClick }),
-      );
+      expect(
+        disabledButton(lazyRender, { disabled: true, unavailable: true }, { handlesClick }),
+      ).toEqual(disabledButton(plain, { disabled: true, unavailable: true }, { handlesClick }));
     }
   });
 });

@@ -10,7 +10,7 @@ import type {
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
-import { disabledButton, rendersButton, useRender } from "../internal/use-render.js";
+import { availability, disabledButton, rendersButton, useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import { isAtBound } from "./number-field-arithmetic.js";
 import { useNumberFieldContext } from "./number-field-context.js";
@@ -143,9 +143,9 @@ export function useStepButton(
     }, HOLD_DELAY);
   };
 
+  // Replaced by `cancelClick` while unavailable (conventions 3.6.2); the inherited `disabled` of
+  // a `<fieldset>` is the platform's and is checked here.
   const onClick = (event: ReactMouseEvent<HTMLElement>): void => {
-    // A disabled link or component render (`aria-disabled`) must not navigate either.
-    if (disabled) event.preventDefault();
     if (pointerSeen.current || active.current !== null || event.detail !== 0) {
       pointerSeen.current = false;
       return;
@@ -229,7 +229,11 @@ export function useStepButtonElement(
   const ctx = useNumberFieldContext(part);
   const { state } = ctx;
   const atBound = isAtBound(ctx.stepBase, direction === "increment" ? 1 : -1, ctx.bounds);
-  const disabled = disabledProp || state.disabled || state.readOnly || atBound;
+  // Also its `render` element's `disabled` or an outer part (conventions 3.6.2).
+  const avail = availability(rest, render, {
+    disabled: disabledProp || state.disabled || state.readOnly || atBound,
+  });
+  const { disabled } = avail;
   const pending = ctx.pendingSource === direction;
   const buttonState: NumberFieldButtonState = { pending, disabled, readOnly: state.readOnly };
   const handlers = useStepButton(ctx, direction, disabled);
@@ -275,7 +279,7 @@ export function useStepButtonElement(
       "aria-controls": ctx.inputId,
       // A link or component render: native `disabled` would mean nothing on a link; the press and
       // click handlers refuse, so `aria-disabled`. The at-bound case follows the same branch.
-      ...disabledButton(render, disabled).props,
+      ...disabledButton(render, avail).props,
       onPointerDown: handlers.onPointerDown,
       onClick: handlers.onClick,
       onContextMenu: handlers.onContextMenu,
@@ -283,5 +287,6 @@ export function useStepButtonElement(
       "data-disabled": dataAttr(disabled),
       "data-readonly": dataAttr(state.readOnly),
     } as Partial<ComponentPropsWithRef<"button">> & DataAttributes,
+    unavailable: avail.unavailable,
   });
 }

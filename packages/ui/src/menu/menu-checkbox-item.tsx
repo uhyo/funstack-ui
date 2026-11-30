@@ -13,7 +13,7 @@ import type {
   StateValue,
 } from "../internal/types.js";
 import { useControllableAction } from "../internal/action/use-controllable-action.js";
-import { rendersButton, useRender } from "../internal/use-render.js";
+import { availability, rendersButton, useRender } from "../internal/use-render.js";
 import { closeStackLater, useMenuContext } from "./menu-context.js";
 import type { MenuItemProps } from "./menu-item.js";
 import { useMenuItem } from "./use-menu-item.js";
@@ -93,7 +93,7 @@ export function MenuCheckboxItem({
   defaultChecked,
   checkedChangeAction,
   closeOnActivate = false,
-  disabled = false,
+  disabled: disabledProp = false,
   label,
   className,
   style,
@@ -122,10 +122,15 @@ export function MenuCheckboxItem({
     warn: { component: "Menu.CheckboxItem", prop: "checked" },
   });
 
+  // Its prop, its `render` element's `disabled` or an outer part (conventions 3.6.2).
+  const avail = availability(rest, render, { disabled: disabledProp });
+  const { disabled } = avail;
+
   const { libraryProps } = useMenuItem({
     part: "Menu.CheckboxItem",
     role: "menuitemcheckbox",
     disabled,
+    unavailable: avail.unavailable,
     label,
     activate: (event) => {
       const details = createActionDetails(event, { reason: "activate" as const });
@@ -151,6 +156,7 @@ export function MenuCheckboxItem({
       "data-checked": dataAttr(optimistic),
       "data-pending": dataAttr(pending),
     },
+    unavailable: avail.unavailable,
   });
 }
 

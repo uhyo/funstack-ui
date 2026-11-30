@@ -41,6 +41,12 @@ export interface ActionTrigger {
    * `preventDefault()` the activation, and `true` otherwise.
    */
   readonly run: (work: () => unknown, then?: () => void) => boolean;
+  /**
+   * Whether `run` would ignore a run now: `ignoreWhilePending` and a run in flight. Read at the
+   * click (the synchronous counter, not the rendered `pending`), it is the pure trigger's
+   * `unavailable` while pending (conventions 2.5.1, 3.6.2).
+   */
+  readonly ignoresNow: () => boolean;
 }
 
 /**
@@ -120,5 +126,7 @@ export function useActionTrigger(options: ActionTriggerOptions = {}): ActionTrig
     return true;
   };
 
-  return { pending, run };
+  const ignoresNow = () => ignoreWhilePending && inFlight.current > 0;
+
+  return { pending, run, ignoresNow };
 }
