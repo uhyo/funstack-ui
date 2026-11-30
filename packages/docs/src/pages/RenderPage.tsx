@@ -61,6 +61,13 @@ export function RenderPage() {
           element is a <code>&lt;button&gt;</code> or a component (which may render one), and left
           out for another HTML element such as <code>&lt;a&gt;</code>.
         </li>
+        <li>
+          Refs are all attached: the part's own, your <code>ref</code> and the element&apos;s. A
+          router link that merges refs the React 18 way works too (react-router&apos;s{" "}
+          <code>Link</code> builds a new ref callback on every render and calls the old one with{" "}
+          <code>null</code>): the part treats that as the same element staying attached, not as an
+          unmount and a new mount.
+        </li>
       </ul>
     </DocPage>
   );
