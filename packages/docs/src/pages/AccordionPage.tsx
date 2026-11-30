@@ -97,7 +97,7 @@ export function AccordionPage() {
             type: "boolean",
             default: "false",
             description:
-              "At most one item open. Also decides the value type: string | null when exclusive, string[] otherwise. Fixed at mount: a later change is ignored (development warning).",
+              "At most one item open. Also decides the value type: `V | null` when exclusive, `V[]` otherwise. Fixed at mount: a later change is ignored (development warning).",
           },
           {
             name: "value",

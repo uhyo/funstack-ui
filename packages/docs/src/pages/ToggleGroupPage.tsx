@@ -95,7 +95,7 @@ export function ToggleGroupPage() {
             name: "exclusive",
             type: "boolean",
             default: "false",
-            description: "At most one Item pressed; `value` becomes `string | null`.",
+            description: "At most one Item pressed; `value` becomes `V | null`.",
           },
           {
             name: "value",

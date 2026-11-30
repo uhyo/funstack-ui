@@ -20048,3 +20048,37 @@ would remove most controlled overlays and are a separate design.
    `defaultValue`, per Root, asserting the exact state type.
 4. Docs: the "Typed values" bullet on `null` on the Action props page gains the two fixes and
    the note about `value`; the same in the release note. No change to the inference table.
+
+## 2026-11-30, #254: implementation notes (`dev/254`)
+
+Implemented 9.4.1 as designed, plus the review follow-up above. Notes for later readers:
+
+- **Signatures.** The overloads sit in front of the unchanged implementations; the part's JSDoc
+  moved onto the first overload (what an editor shows). The built `.mjs` differs from master
+  only by that moved comment. tsdown emits `declare namespace X { var displayName }` between
+  the first and second overload; that compiles with `skipLibCheck: false` on TypeScript 5.4.5,
+  5.9.3 and 7.0.2. The Roots now return `ReactNode` (as `Slider.Root` did), not `JSX.Element`.
+- **Combobox's guard** is a non-exported `CustomValueGuard<V>` in `combobox-root.tsx`, local in
+  the `.d.ts`. Its `allowCustomValue?: false` carries a JSDoc saying why (review N1). The hover
+  shows it only when the call resolves (`allowCustomValue={false}` beside a typed value, the
+  JSDoc appended to the base prop's); on the error itself, `allowCustomValue` (true) next to a
+  narrowed value, the hover shows the base prop alone and the message stays "Type 'true' is not
+  assignable to type 'false'". TypeScript 5 accepts `multiple allowCustomValue value={many}`
+  without an action (review N3, sound).
+- **Editor hover after the S1 fix** (TypeScript 5.9 language service): the function-form state
+  parameter shows the clean type (`TabsRootState<"public" | "team" | "private">`, `value: … |
+  null`) for a setter alone and for a setter with a literal `defaultValue`; the hover on an
+  attribute of the Root (`valueChangeAction`) and the signature help show the raw `V`
+  (`TabsRootProps<SetStateAction<Vis> & string>`), as the follow-up entry expected.
+- **N6.** `value={["a"]} defaultValue={[]}` infers `V = "a"` (each alone gives `string`).
+  Accepted. The existing `accordion.types.test.tsx` row that used that pair was split into two
+  elements.
+- **Tests.** One `<component>.types.test.tsx` per Root (Accordion's new rows in
+  `accordion-value.types.test.tsx`, next to the older `accordion.types.test.tsx`). The setter
+  rows fail on the seven single-valued Roots and `exclusive` variants when `InferredValue` keeps
+  function members. Checked with TypeScript 7.0.2 (the repo's) and, outside the repo, 5.9.3 and
+  5.4.5 over `packages/ui`: no error in these files on any of them.
+- **Release note** (review N5, for the PO): new type errors where a typed `value` meets an
+  action comparing `next` with a string outside the union, a non-null setter on RadioGroup,
+  `exclusive` ToggleGroup / Accordion or Combobox (reported on `value` first; fix: handle the
+  `null`, or a nullable state), and `allowCustomValue` beside a narrowed Combobox value.

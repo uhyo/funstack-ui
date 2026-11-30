@@ -186,7 +186,23 @@ const [visibility, setVisibility] = useState<Visibility>("team");
           </strong>
           : RadioGroup (a form reset), ToggleGroup and Accordion with <code>exclusive</code> (the
           item released or closed) and Combobox (Clear). There a setter of a non-null state is a
-          type error; on Tabs, <code>Menu.RadioGroup</code> and Select it fits.
+          type error; on Tabs, <code>Menu.RadioGroup</code> and Select it fits. TypeScript may
+          report it on <code>value</code> first (
+          <code>{`Type 'Visibility' is not assignable to type '"private" | null | undefined'`}</code>
+          , with a type it picked from your union); the real message is the one on the action:{" "}
+          <code>{`Type 'null' is not assignable to type 'SetStateAction<Visibility>'`}</code>. Fix
+          it by handling the <code>null</code>, or by keeping a nullable state:
+          <CodeBlock>{`// Ignore the null (a form reset to nothing checked):
+<RadioGroup.Root
+  value={visibility}
+  valueChangeAction={(next) => {
+    if (next !== null) setVisibility(next);
+  }}
+>
+
+// Or keep it:
+const [visibility, setVisibility] = useState<Visibility | null>("team");
+<RadioGroup.Root value={visibility} valueChangeAction={setVisibility}>`}</CodeBlock>
         </li>
         <li>
           <strong>Items are checked only when you ask.</strong> No type flows between a Root and its
