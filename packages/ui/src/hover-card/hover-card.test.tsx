@@ -1471,3 +1471,38 @@ describeStrictStyle(
     ];
   })(),
 );
+// #256 (conventions 3.9.14): a controlled card with `open` + `onOpenChange` and no
+// `openChangeAction` has nobody to ask for an open: interest opens nothing and warns once.
+describe("HoverCard: a controlled Root without openChangeAction (#256)", () => {
+  it("hover and keyboard focus open nothing; the dropped open warns once", async () => {
+    const errors = silenceErrors();
+    const fact = vi.fn();
+    await renderAsync(<Harness root={{ open: false, onOpenChange: fact }} />);
+    const warnings = () =>
+      errors.mock.calls.filter(([m]) => String(m).includes("an open was requested"));
+    expect(warnings()).toHaveLength(0);
+    await hoverOpen();
+    expect(showSpy).not.toHaveBeenCalled();
+    expect(isPopoverOpen(popup())).toBe(false);
+    expect(trigger()).not.toHaveAttribute("data-open");
+    expect(trigger()).not.toHaveAttribute("data-pending");
+    expect(warnings()).toHaveLength(1);
+    expect(String(warnings()[0]![0])).toContain("HoverCard.Root");
+    pointer("pointerleave", trigger());
+    await advance(400);
+    keyboardFocus(trigger());
+    await advance(600);
+    await task();
+    expect(isPopoverOpen(popup())).toBe(false);
+    expect(warnings()).toHaveLength(1);
+    expect(fact).not.toHaveBeenCalled();
+  });
+
+  it("the parent's own open={true} shows it", async () => {
+    silenceErrors();
+    await renderAsync(<Harness root={{ open: true, onOpenChange: () => {} }} />);
+    await task();
+    expect(isPopoverOpen(popup())).toBe(true);
+    expect(content()).not.toBeNull();
+  });
+});

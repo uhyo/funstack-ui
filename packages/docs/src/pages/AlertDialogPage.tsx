@@ -191,7 +191,7 @@ export function AlertDialogPage() {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, AlertDialogOpenChangeDetails>",
             description:
-              'Facts only: Escape, Android back, an assistive-technology dismiss, a script `close()` / `requestClose()`. Always `false`, with `reason: "dismiss"` and `returnValue` as the browser left it (`""` for Escape). Called synchronously, outside any transition. In controlled mode set state directly here (`onOpenChange={setOpen}`). Selects library mode. On a controlled Root with no `openChangeAction`, also a part\'s close (a Close part, an item, the Trigger while open): the library performs it at once and calls this with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
+              'Facts only: Escape, Android back, an assistive-technology dismiss, a script `close()` / `requestClose()`. Always `false`, with `reason: "dismiss"` and `returnValue` as the browser left it (`""` for Escape). Called synchronously, outside any transition. In controlled mode set state directly here (`onOpenChange={setOpen}`). Selects library mode. On a controlled Root with no `openChangeAction`, also a part\'s close (Cancel, the Action after its action, a Form submission): the library performs it at once and calls this with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
           },
           {
             name: "children",

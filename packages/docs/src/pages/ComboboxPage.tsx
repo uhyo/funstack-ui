@@ -132,9 +132,10 @@ export function ComboboxPage() {
           click outside, focus leaving) is a fact, reported to <code>onOpenChange</code>.
         </li>
         <li>
-          <strong>Choosing</strong> an option closes the listbox in the same event. The value is a
-          transition (<code>valueChangeAction</code>) with an optimistic selection, exactly as every
-          other value in the library, pending on the Input.
+          <strong>Choosing</strong> an option asks the listbox to close in the same event; with no{" "}
+          <code>openChangeAction</code> it closes at once. The value is a transition (
+          <code>valueChangeAction</code>) with an optimistic selection, exactly as every other value
+          in the library, pending on the Input.
         </li>
       </ul>
       <Callout title="Do not fetch in onInputValueChange">
@@ -157,7 +158,8 @@ export function ComboboxPage() {
         <code>openChangeAction</code>, makes the open a transition that waits for the save: the
         input shows <code>data-open</code> and <code>data-pending</code> meanwhile, and its{" "}
         <code>aria-expanded</code> turns <code>"true"</code> when the listbox is shown. An accepted
-        option shows its text in the input at once and closes the listbox; with no{" "}
+        option shows its text in the input at once and closes the listbox (with no{" "}
+        <code>openChangeAction</code>; <a href="#accepting">below</a>); with no{" "}
         <code>valueChangeAction</code> on an uncontrolled Root its value is committed at once too,
         and nothing is pending. With a <code>valueChangeAction</code> (or a controlled{" "}
         <code>value</code>) the value waits for the save, with <code>data-pending</code> on the
@@ -167,14 +169,15 @@ export function ComboboxPage() {
       <h4 id="accepting">Accepting an option</h4>
       <p>
         Enter on the active option, or a click: the input text becomes the option's label at once,
-        the listbox closes in the same event, and <code>valueChangeAction</code> runs in the Root's
-        transition. Until it has settled the Input carries <code>data-pending</code>; if the listbox
-        is opened again meanwhile, the picked option shows <code>data-selected</code> and{" "}
-        <code>data-pending</code>. A rejection (a throw, or <code>details.reject()</code>) rolls the
-        text and the selection back; the listbox stays closed, and a throw reaches the nearest Error
-        Boundary. Re-choosing the selected option dispatches nothing and closes. Typing after a pick
-        opens the listbox again, also while the save runs; nothing of the value&apos;s closes it
-        afterwards.
+        the listbox is asked to close in the same event, and <code>valueChangeAction</code> runs in
+        the Root's transition. With <code>open</code> uncontrolled and no{" "}
+        <code>openChangeAction</code> (the usual Combobox) it closes at once. Until it has settled
+        the Input carries <code>data-pending</code>; if the listbox is opened again meanwhile, the
+        picked option shows <code>data-selected</code> and <code>data-pending</code>. A rejection (a
+        throw, or <code>details.reject()</code>) rolls the text and the selection back; the listbox
+        stays closed, and a throw reaches the nearest Error Boundary. Re-choosing the selected
+        option dispatches nothing and closes. Typing after a pick opens the listbox again, also
+        while the save runs; nothing of the value&apos;s closes it afterwards.
       </p>
       <CodeBlock>{`// Autosave on pick: the listbox closes with the click, the input shows "Grace Hopper"
 // and data-pending while the save runs, and goes back to the previous author if it fails.
@@ -190,10 +193,21 @@ export function ComboboxPage() {
       <p>
         Why the listbox does not wait for the save, as a menu waits for an item&apos;s action: the
         Input is where the value lives, outside the popup, and it already shows the new text and the
-        pending state. A menu item&apos;s action has no such place, so a menu stays open. To keep
-        the listbox open until the save has settled, control <code>open</code>: the close is then
-        asked of your <code>openChangeAction</code> at the pick, and you adopt <code>false</code>{" "}
-        when you want.
+        pending state. A menu item&apos;s action has no such place, so a menu stays open.
+      </p>
+      <p>
+        <strong>
+          With an <code>openChangeAction</code>, even a synchronous one
+        </strong>{" "}
+        (a load-on-open handler, a controlled <code>open</code> with{" "}
+        <code>{"openChangeAction={setOpen}"}</code>), the close is a request: it is a transition,
+        and it waits for the save, as every transition does while an action is pending. The listbox
+        then stays open, with the picked option pending, until the save has settled. That is also
+        the way to keep it open on purpose: control <code>open</code> with an{" "}
+        <code>openChangeAction</code>, which is asked for <code>false</code> at the pick, and adopt
+        it when you want. A controlled <code>open</code> with <code>onOpenChange</code> alone closes
+        at once (the close is a fact, <a href="/concepts/action-props#urgent-open">nothing waits</a>
+        ).
       </p>
       <p>
         A controlled "update on success" parent (
@@ -211,10 +225,14 @@ export function ComboboxPage() {
         label counts when the library put it there (a pick, a rollback, the revert when focus leaves
         or on Escape, the committed free text of <code>allowCustomValue</code>) or you gave it with
         a value (<code>defaultInputValue</code> with <code>defaultValue</code>, a form reset, a
-        controlled parent changing <code>value</code> and <code>inputValue</code> together). Any
-        edit ends it, also retyping the same text; so does a controlled parent changing{" "}
-        <code>inputValue</code> alone. The raw text is <code>state.inputValue</code>. With{" "}
-        <code>multiple</code> the text is always the search.
+        controlled parent changing <code>value</code> and <code>inputValue</code> together, that is
+        in the same update; a <code>value</code> set in a transition and a text set urgently are two
+        updates, and the text alone ends the rule). Any edit ends it, also retyping the same text;
+        so does a controlled parent changing <code>inputValue</code> alone. That includes an{" "}
+        <code>onInputValueChange</code> that transforms the text it is given (
+        <code>{"setText(next.trim())"}</code>, a case change): after a pick the text is then not the
+        label the library wrote, and <code>query</code> is the text. The raw text is{" "}
+        <code>state.inputValue</code>. With <code>multiple</code> the text is always the search.
       </p>
       <CodeBlock>{`<Combobox.List>
   {({ query }) => countries
@@ -401,7 +419,7 @@ if (shownLocale !== locale) {
             name: "valueChangeAction",
             type: "ChangeAction<V | null, ComboboxValueChangeDetails>; with multiple ChangeAction<V[], ComboboxMultipleValueChangeDetails<V>>",
             description:
-              "Runs in the Root's transition when the user accepts an option, commits free text, presses Clear, or the form resets. Awaited, with `data-pending` on the Input; the listbox is asked to close in the pick's own event and does not wait for it ([Accepting an option](#accepting)). A rejection, or a controlled parent that does not adopt the value, rolls the text and the selection back. Without it (uncontrolled), the value is written at once and nothing is pending. May be a Server Function. A `setState` after your own `await` needs `startTransition`. With `multiple`: `ChangeAction<V[], ComboboxMultipleValueChangeDetails<V>>`, called for every change (a pick, a removed chip, Clear, free text, a reset); the listbox does not close; a rejection undoes that change only.",
+              "Runs in the Root's transition when the user accepts an option, commits free text, presses Clear, or the form resets. Awaited, with `data-pending` on the Input; the listbox is asked to close in the pick's own event, and with no `openChangeAction` it closes at once; with one (even a synchronous one) the close is a transition and waits for this action ([Accepting an option](#accepting)). A rejection, or a controlled parent that does not adopt the value, rolls the text and the selection back. Without it (uncontrolled), the value is written at once and nothing is pending. May be a Server Function. A `setState` after your own `await` needs `startTransition`. With `multiple`: `ChangeAction<V[], ComboboxMultipleValueChangeDetails<V>>`, called for every change (a pick, a removed chip, Clear, free text, a reset); the listbox does not close; a rejection undoes that change only.",
           },
           {
             name: "inputValue",
@@ -444,7 +462,7 @@ if (shownLocale !== locale) {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, ComboboxOpenChangeDetails>",
             description:
-              'Facts only: the listbox was closed without the library closing it on request. Always `false`. `details.reason`: `"dismiss"` (Escape, focus leaving the input, a click outside, a Clear click while open, another popover opening, script) or `"activate"` (a [foreign invoker](/concepts/browser-owned-state#foreign-invoker), whose press does not move focus out of the input, so the text is left as typed; a Trigger rendered as another element, pressed while open). Called synchronously in the browser\'s `toggle` event, outside any transition, and not awaited: nothing is pending and no view transition runs. In controlled mode set state directly here (`onOpenChange={setOpen}`), never in `startTransition` or after an `await`; a parent that keeps `open` gets the listbox shown again at once, with focus left where the dismissal put it. May return a promise (a Server Function); a rejection or a throw goes to `reportError`. On a controlled Root with no `openChangeAction`, also a part\'s close (a Close part, an item, the Trigger while open): the library performs it at once and calls this with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
+              'Facts only: the listbox was closed without the library closing it on request. Always `false`. `details.reason`: `"dismiss"` (Escape, focus leaving the input, a click outside, a Clear click while open, another popover opening, script) or `"activate"` (a [foreign invoker](/concepts/browser-owned-state#foreign-invoker), whose press does not move focus out of the input, so the text is left as typed; a Trigger rendered as another element, pressed while open). Called synchronously in the browser\'s `toggle` event, outside any transition, and not awaited: nothing is pending and no view transition runs. In controlled mode set state directly here (`onOpenChange={setOpen}`), never in `startTransition` or after an `await`; a parent that keeps `open` gets the listbox shown again at once, with focus left where the dismissal put it. May return a promise (a Server Function); a rejection or a throw goes to `reportError`. On a controlled Root with no `openChangeAction`, also a part\'s close (a pick, the Trigger while open): the library performs it at once and calls this with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
           },
           {
             name: "allowCustomValue",

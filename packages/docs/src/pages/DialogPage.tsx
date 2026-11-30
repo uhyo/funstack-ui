@@ -192,8 +192,8 @@ export function DialogPage() {
                 <code>open</code> gets the dialog shown again at once. May return a promise (a
                 Server Function); a rejection or a throw goes to <code>reportError</code>. Selects
                 library mode. On a controlled Root with no <code>openChangeAction</code>, also a
-                part&apos;s close (a Close part, an item, the Trigger while open): the library
-                performs it at once and calls this with <code>"activate"</code> (
+                part&apos;s close (a Close part, a Dialog.Form submission): the library performs it
+                at once and calls this with <code>"activate"</code> (
                 <a href="/concepts/action-props#urgent-open">nothing waits</a>).
               </>
             ),

@@ -1362,3 +1362,58 @@ describeStrictStyle(
     ];
   })(),
 );
+// #256 (conventions 3.9.14): MultiSelect is not in the shared overlay suite. On a controlled Root
+// with no `openChangeAction`, the Trigger's close is performed at once and told to
+// `onOpenChange(false, "activate")`; an open requested there is dropped with a warning.
+describe("MultiSelect: a controlled Root without openChangeAction holds no close (#256)", () => {
+  function HandlerOnly({ fact }: { fact: (next: boolean, details: { reason: string }) => void }) {
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <button type="button" data-testid="app-open" onClick={() => setOpen(true)}>
+          Open
+        </button>
+        <output data-testid="committed">{String(open)}</output>
+        <Harness
+          root={{
+            open,
+            onOpenChange: (next, details) => {
+              fact(next, details);
+              setOpen(next);
+            },
+          }}
+        />
+      </>
+    );
+  }
+
+  it("the Trigger while open closes at once as a fact; a Trigger open is dropped and warns once", async () => {
+    const user = setupUser();
+    const errors = silenceErrors();
+    const fact = vi.fn<(next: boolean, details: { reason: string }) => void>();
+    render(<HandlerOnly fact={fact} />);
+    const warnings = () =>
+      errors.mock.calls.filter(([m]) => String(m).includes("an open was requested"));
+    await user.click(screen.getByTestId("app-open"));
+    await flushTasks(2);
+    expect(isOpen()).toBe(true);
+    await user.click(trigger());
+    expect(isOpen()).toBe(false);
+    expectNotPending(trigger());
+    await flushTasks(2);
+    expect(fact).toHaveBeenCalledTimes(1);
+    expect(fact.mock.calls[0]![0]).toBe(false);
+    expect(fact.mock.calls[0]![1].reason).toBe("activate");
+    expect(screen.getByTestId("committed")).toHaveTextContent("false");
+    expect(warnings()).toHaveLength(0);
+    await user.click(trigger());
+    await flushTasks(2);
+    expect(isOpen()).toBe(false);
+    expect(trigger()).not.toHaveAttribute("data-open");
+    await user.click(trigger());
+    await flushTasks(2);
+    expect(isOpen()).toBe(false);
+    expect(warnings()).toHaveLength(1);
+    expect(fact).toHaveBeenCalledTimes(1);
+  });
+});

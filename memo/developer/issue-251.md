@@ -78,3 +78,15 @@ Design: master 5c26c3f7 (CHANGELOG entry "#251, #253, #256", decided). Branch `d
 - Controlled overlay with `openChangeAction`: an urgent `open={false}` / `open={true}` from the
   parent is applied to the DOM at once even while a request of the same Root is held by a pending
   action (before: it waited for the held request's transition).
+- Combobox with an `openChangeAction`: a pick now calls `openChangeAction(false, { reason:
+  "activate", event })` at the pick, with the pick's event (before: after the value's action
+  settled, and not at all after a rejection). Even a synchronous `openChangeAction` makes that
+  close a transition, so the listbox stays open until a pending save settles.
+- Combobox with `transition` on the Popup: a pick with an async `valueChangeAction` starts two
+  document view transitions, the second when the save settles (pending the architect's ruling
+  on deviation 1).
+- R4 can now show or hide a controlled overlay while a request of its own is still held
+  (pending the architect's ruling on review S1: a second urgent value that reverses the first
+  waits for the held request).
+- Combobox: an `onInputValueChange` that transforms the text (trim, case) ends the label rule
+  after a pick, so `query` is the text again.

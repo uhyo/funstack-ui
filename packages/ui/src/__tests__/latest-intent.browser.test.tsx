@@ -18,6 +18,7 @@ import { Button } from "../button/index.js";
 import { Combobox } from "../combobox/index.js";
 import { Dialog } from "../dialog/index.js";
 import { Drawer } from "../drawer/index.js";
+import { Menu } from "../menu/index.js";
 import { Popover } from "../popover/index.js";
 import { leaveActEnvironment, sleep, spyViewTransitions } from "./browser-helpers.js";
 
@@ -348,6 +349,71 @@ describe("#256: a controlled overlay's Close part while a save is pending elsewh
       await settleSave();
       // The held request lands on a hidden popup: it stays closed.
       expect(await holds(() => !isOpen(), 300)).toBe(true);
+      view.unmount();
+    });
+  }
+});
+// #256: on a Root with `open` + `onOpenChange` alone, a part's close is a fact (the platform's
+// hide, no apply effect), so focus return is the platform's and the fact path's. Pinned for a
+// modal and a non-modal Dialog, a Popover and a Menu, opened from the app's own button.
+type FocusKind = "modal Dialog" | "non-modal Dialog" | "Popover" | "Menu";
+
+function FocusScene({ kind }: { kind: FocusKind }) {
+  const [open, setOpen] = useState(false);
+  const props = { open, onOpenChange: (next: boolean) => setOpen(next) };
+  let overlay: ReactNode;
+  if (kind === "Menu") {
+    overlay = (
+      <Menu.Root {...props}>
+        <Menu.Popup data-testid="popup" aria-label="Actions">
+          <Menu.Item data-testid="close">Rename</Menu.Item>
+        </Menu.Popup>
+      </Menu.Root>
+    );
+  } else if (kind === "Popover") {
+    overlay = (
+      <Popover.Root {...props}>
+        <Popover.Popup data-testid="popup" side={null}>
+          <Popover.Title>Shortcuts</Popover.Title>
+          <Popover.Close data-testid="close">Close</Popover.Close>
+        </Popover.Popup>
+      </Popover.Root>
+    );
+  } else {
+    overlay = (
+      <Dialog.Root {...props} modal={kind === "modal Dialog"}>
+        <Dialog.Popup data-testid="popup">
+          <Dialog.Title>Edit</Dialog.Title>
+          <Dialog.Close data-testid="close">Close</Dialog.Close>
+        </Dialog.Popup>
+      </Dialog.Root>
+    );
+  }
+  return (
+    <div>
+      <button type="button" data-testid="opener" onClick={() => setOpen(true)}>
+        Open
+      </button>
+      {overlay}
+    </div>
+  );
+}
+
+describe("#256: focus after a part's close that is a fact", () => {
+  for (const kind of ["modal Dialog", "non-modal Dialog", "Popover", "Menu"] as const) {
+    const isOpen = () =>
+      kind === "Popover" || kind === "Menu" ? popoverOpen("popup") : dialogOpen("popup");
+    it(`${kind}: focus returns to the app's opener`, async () => {
+      leaveActEnvironment();
+      const view = render(<FocusScene kind={kind} />);
+      await sleep(50);
+      await userEvent.click($("opener")!);
+      expect(await within(isOpen, 1000)).not.toBeNull();
+      await sleep(50);
+      await userEvent.click($("close")!);
+      expect(await within(() => !isOpen(), AT_ONCE_MS)).not.toBeNull();
+      await sleep(50);
+      expect(document.activeElement).toBe($("opener"));
       view.unmount();
     });
   }

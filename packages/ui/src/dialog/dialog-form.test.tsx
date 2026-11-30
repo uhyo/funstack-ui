@@ -650,3 +650,41 @@ describe("Dialog", () => {
     });
   });
 });
+// #256 (conventions 3.9.14): a Dialog.Form submission on a Root with only `open` + `onOpenChange`
+// is a part's close with nobody to ask: performed in the event, told once as a fact.
+describe("Dialog.Form on a controlled Root without openChangeAction (#256)", () => {
+  it("a method='dialog' submit closes in the event; onOpenChange(false, activate, the submitter's value) once", async () => {
+    const user = setupUser();
+    const fact = vi.fn<ActionFn>();
+    let submitEvent: Event | undefined;
+    render(
+      <Harness
+        mode="handler-only"
+        initialOpen
+        fact={fact}
+        content={
+          <Dialog.Form onSubmit={(e) => (submitEvent = e.nativeEvent)}>
+            <button type="submit" value="ok">
+              OK
+            </button>
+          </Dialog.Form>
+        }
+      />,
+    );
+    await flushTasks(2);
+    expect(popup().open).toBe(true);
+    const close = spyClose();
+    await user.click(screen.getByRole("button", { name: "OK" }));
+    expect(close).toHaveBeenCalledExactlyOnceWith("ok");
+    expect(popup().open).toBe(false);
+    expectNotPending(trigger());
+    await flushTasks(2);
+    expect(fact).toHaveBeenCalledTimes(1);
+    const [next, details] = fact.mock.calls[0]!;
+    expect(next).toBe(false);
+    expect(details).toMatchObject({ reason: "activate", returnValue: "ok" });
+    expect(details.event).toBe(submitEvent);
+    expect(popup().returnValue).toBe("ok");
+    expect(screen.getByTestId("committed")).toHaveTextContent("false");
+  });
+});

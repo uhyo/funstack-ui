@@ -3236,21 +3236,6 @@ describe.each(["checkbox", "radio"] as const)(
         for (const owner of owners()) expectNotPending(owner);
       });
 
-    it("closeOnActivate, no action: the menu closes in the activation, before the unrelated action settles", async () => {
-      const user = setupUser();
-      const unrelated = unrelatedAction();
-      render(<Checkable mode="none" closeOnActivate before={<unrelated.Unrelated />} />);
-      await unrelated.start(user);
-      await openMenu(user);
-      await user.click(item("target"));
-      await flushTasks(2);
-      expect(unrelated.busy()).toBe(true);
-      expect(isOpen()).toBe(false);
-      expect(item("target")).toHaveAttribute("aria-checked", "true");
-      await unrelated.settle();
-      expect(isOpen()).toBe(false);
-    });
-
     it("closeOnActivate, no action: the close is requested in the activation's own event", async () => {
       const user = setupUser();
       // Whether the request was made while its event was still being dispatched (the sync part

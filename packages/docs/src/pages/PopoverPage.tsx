@@ -242,8 +242,8 @@ export function PopoverPage() {
                 keeps <code>open</code> gets the popover shown again at once. May return a promise
                 (a Server Function); a rejection or a throw goes to <code>reportError</code>.
                 Selects library mode. On a controlled Root with no <code>openChangeAction</code>,
-                also a part&apos;s close (a Close part, an item, the Trigger while open): the
-                library performs it at once and calls this with <code>"activate"</code> (
+                also a part&apos;s close (a Close part, the Trigger while open): the library
+                performs it at once and calls this with <code>"activate"</code> (
                 <a href="/concepts/action-props#urgent-open">nothing waits</a>).
               </>
             ),

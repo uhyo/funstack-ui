@@ -267,9 +267,9 @@ export function MenuPage() {
                 after an <code>await</code>; a parent that keeps <code>open</code> gets the menu
                 shown again at once. Each submenu's Root has its own. May return a promise (a Server
                 Function); a rejection or a throw goes to <code>reportError</code>. On a controlled
-                Root with no <code>openChangeAction</code>, also a part&apos;s close (a Close part,
-                an item, the Trigger while open): the library performs it at once and calls this
-                with <code>"activate"</code> (
+                Root with no <code>openChangeAction</code>, also a part&apos;s close (an item, the
+                Trigger while open): the library performs it at once and calls this with{" "}
+                <code>"activate"</code> (
                 <a href="/concepts/action-props#urgent-open">nothing waits</a>).
               </>
             ),
