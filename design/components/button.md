@@ -382,7 +382,8 @@ pending. 5.2 and 5.3 describe `whilePending="ignore"`.
 ### 5.1 The click handler
 
 ```ts
-// Never reached while unavailable (disabled, or ignoring while pending): the merge then leaves
+// Never reached while disabled, nor while `ignoresNow()` is true at the click (the in-flight
+// guard of 5.2, not the rendered pending; conventions 3.6.2 rule 7): the merge then leaves
 // `cancelClick` as the element's only `onClick` (conventions 3.6.2), so a disabled link does not
 // navigate and neither a `render` element's `onClick` nor a composed Trigger's runs.
 onClick: (event) => {
