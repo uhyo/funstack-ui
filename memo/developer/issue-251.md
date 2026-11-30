@@ -55,3 +55,26 @@ Design: master 5c26c3f7 (CHANGELOG entry "#251, #253, #256", decided). Branch `d
   dismiss).
 - HoverCard is not in the shared suite (no part closes); R3 there: an open requested on a
   controlled HoverCard without `openChangeAction` is now dropped with the warning.
+
+## Release-note behaviour changes
+
+- Combobox: a pick (click, Enter, Enter on free text with `allowCustomValue`) closes the listbox
+  in its own event; it no longer waits for `valueChangeAction`. The save shows as `data-pending`
+  on the Input (and on the picked option if the listbox is reopened). A rejection or a refusing
+  controlled `value` rolls the text and selection back with the listbox closed. To keep the
+  listbox open until the save settles, control `open`.
+- Combobox: `query` (List children, `state.query`) is `""` while the input shows the selection's
+  unedited label; `stale` compares against that search. `state.inputValue` is the raw text.
+- Uncontrolled with no action prop: a Combobox pick, a Slider / NumberField commit and a
+  `Menu.CheckboxItem` / `Menu.RadioGroup` change are written urgently; no `data-pending` while
+  another action is pending; a `closeOnActivate` close of such an item is requested in the
+  activation. NumberField: an invalid typed draft with no `valueCommitAction` dispatches nothing
+  (no pending state).
+- Controlled overlay (`open` + `onOpenChange`, no `openChangeAction`): Close parts, closing menu
+  items, a Trigger click while open, a Combobox pick and `Dialog.Form` submissions now close the
+  popup at once and call `onOpenChange(false, { reason: "activate", ... })` (before: nothing
+  happened). Opens requested there (Trigger, keys, hover, foreign invokers) are dropped with a
+  development warning (before: an optimistic `data-open` / `data-pending` flash, then nothing).
+- Controlled overlay with `openChangeAction`: an urgent `open={false}` / `open={true}` from the
+  parent is applied to the DOM at once even while a request of the same Root is held by a pending
+  action (before: it waited for the held request's transition).

@@ -200,7 +200,8 @@ describe("Combobox (browser)", () => {
   });
 
   describe("focus stays in the input", () => {
-    it("a real click on an option keeps focus; dispatches; closes after the action", async () => {
+    // #253: the pick closes the listbox in its own event; the save is pending on the Input.
+    it("a real click on an option keeps focus; dispatches; closes at once, the Input pending until the action settles", async () => {
       const save = deferred();
       const action = vi.fn<ValueAction>(() => save.promise);
       render(<Harness root={{ valueChangeAction: action }} />);
@@ -210,9 +211,12 @@ describe("Combobox (browser)", () => {
       expect(document.activeElement).toBe(input());
       expect(action).toHaveBeenCalledWith("jm", expect.anything());
       expect(input().value).toBe("Jamaica");
-      expect(isOpen()).toBe(true);
-      await act(async () => save.resolve());
       await settle(() => expect(isOpen()).toBe(false));
+      expect(input()).toHaveAttribute("data-pending", "");
+      expect(document.activeElement).toBe(input());
+      await act(async () => save.resolve());
+      await settle(() => expect(input()).not.toHaveAttribute("data-pending"));
+      expect(isOpen()).toBe(false);
       expect(document.activeElement).toBe(input());
     });
 
@@ -592,7 +596,9 @@ describe("Combobox (browser)", () => {
     render(<Harness root={{ valueChangeAction: () => save.promise }} />);
     await typeInto("j");
     await user.keyboard("{ArrowDown}{Enter}");
-    expect(option("jp")).toHaveAttribute("data-pending", "");
+    // #253: closed with the pick, the save pending on the Input.
+    await settle(() => expect(isOpen()).toBe(false));
+    expect(input()).toHaveAttribute("data-pending", "");
     await user.clear(input());
     await user.keyboard("fr");
     await expect.poll(() => optionTexts(), { timeout: 2000 }).toEqual(["France"]);
@@ -1626,7 +1632,10 @@ describe("Combobox (browser)", () => {
         atPress: () => ({ open: isOpen(), focus: document.activeElement }),
       });
 
-    it("an option: shown and focused through the value action, then the library-owned close ('activate')", async () => {
+    // #253: the close is requested in the pick's own event. With an `openChangeAction` it is a
+    // transition, which the value's pending action holds (conventions 2.3 item 5), so the listbox
+    // stays shown, focused, until the save settles; then the library-owned close.
+    it("an option: the close is requested in the pick ('activate'); with an openChangeAction it is held by the value action, then closes", async () => {
       const save = deferred();
       const valueAction = vi.fn<ValueAction>(() => save.promise);
       const openAction = vi.fn<OpenAction>();
@@ -1635,27 +1644,26 @@ describe("Combobox (browser)", () => {
       openAction.mockClear();
       const atPress = await press(option("jm"));
       expect(atPress).toEqual({ open: true, focus: input() });
-      // Pending: the text and the selection are optimistic, the listbox stays.
-      expect(isOpen()).toBe(true);
       expect(document.activeElement).toBe(input());
       expect(input().value).toBe("Jamaica");
-      expect(option("jm")).toHaveAttribute("data-pending", "");
-      // The value action is pending (on the option, design 5.2); no close is requested yet.
-      expect(input()).toHaveAttribute("aria-expanded", "true");
-      expect(input()).toHaveAttribute("data-open", "");
       expect(valueAction.mock.calls.map(([v, d]) => [v, d.reason, d.event?.type])).toEqual([
         ["jm", "activate", "click"],
       ]);
-      expect(openAction).not.toHaveBeenCalled();
-      await quietPeriod(50, "the listbox must stay shown until the value action settles");
+      expect(openAction.mock.calls.map(([n, d]) => [n, d.reason, d.event?.type])).toEqual([
+        [false, "activate", "click"],
+      ]);
+      // Held: still shown, the picked option pending; the optimistic open is already false.
+      expect(isOpen()).toBe(true);
+      expect(option("jm")).toHaveAttribute("data-pending", "");
+      expect(input()).toHaveAttribute("aria-expanded", "true");
+      expect(input()).not.toHaveAttribute("data-open");
+      await quietPeriod(50, "the held close must wait for the value action");
       expect(isOpen()).toBe(true);
       save.resolve();
       await expect.poll(() => isOpen()).toBe(false);
       expect(document.activeElement).toBe(input());
       expect(input()).toHaveAttribute("aria-expanded", "false");
-      expect(openAction.mock.calls.map(([n, d]) => [n, d.reason, d.event?.type])).toEqual([
-        [false, "activate", "click"],
-      ]);
+      expect(openAction).toHaveBeenCalledTimes(1);
     });
 
     it("Clear: light-dismissed at the release ('dismiss'), the text emptied, null dispatched, focus kept", async () => {
