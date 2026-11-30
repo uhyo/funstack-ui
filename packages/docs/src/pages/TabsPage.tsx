@@ -39,6 +39,14 @@ export function TabsPage() {
   <Tabs.Panel value="billing">...</Tabs.Panel>
 </Tabs.Root>`}</CodeBlock>
       <p>
+        The Indicator ships no styles and is an empty span. The library sets its{" "}
+        <code>position-anchor</code> to the selected Tab; your CSS positions it against that Tab
+        with CSS Anchor Positioning. The least CSS for an underline (class names are yours):
+      </p>
+      <CodeBlock language="css">{`.list { position: relative; display: flex; }
+.indicator { position: absolute; bottom: 0; left: anchor(left); width: anchor-size(width);
+             height: 3px; background: royalblue; }`}</CodeBlock>
+      <p>
         Ids and <code>aria-controls</code> / <code>aria-labelledby</code> are wired from{" "}
         <code>value</code>; Tabs and Panels do not need to be registered or kept in the same order.
         A Tab names its Panel in <code>aria-controls</code> only while that Panel is mounted: an
@@ -205,7 +213,7 @@ export function TabsPage() {
             name: "transition",
             type: "ViewTransitionClass",
             description:
-              'The class of the Panel\'s `<ViewTransition>`; without it no boundary is rendered. A string animates this Tabs\' own switches and the Panel\'s own mount, unmount and `<Activity>` reveal (whatever caused them); not another Tabs, not an unrelated transition, not content that changes inside. A controlled `value` you change in your own transition needs a map keyed on `fsui-tabs` plus `addTransitionType("fsui-tabs")` ([recipe](/concepts/transitions#controlled)) for a `keepMounted="until-found"` Panel. A type map is React\'s: it names every Panel that has it and that a commit with its types reaches, and each plays the class; end it with `default: "none"` ([Type maps](/concepts/transitions#type-maps)).',
+              'The class of the Panel\'s `<ViewTransition>`; without it no boundary is rendered. A string animates this Tabs\' own switches and the Panel\'s own mount, unmount and `<Activity>` reveal (whatever caused them; [only as the top of what is inserted or removed](/concepts/transitions#mount-unmount)); not another Tabs, not an unrelated transition, not content that changes inside. A controlled `value` you change in your own transition needs a map keyed on `fsui-tabs` plus `addTransitionType("fsui-tabs")` ([recipe](/concepts/transitions#controlled)) for a `keepMounted="until-found"` Panel. A type map is React\'s: it names every Panel that has it and that a commit with its types reaches, and each plays the class; end it with `default: "none"` ([Type maps](/concepts/transitions#type-maps)).',
           },
           ...functionProps("TabsPanelState"),
           renderProp("div", "TabsPanelState"),
@@ -391,7 +399,7 @@ export function TabsPage() {
       />
 
       <h3 id="recipes">Recipes</h3>
-      <h4>Controlled by a router</h4>
+      <h4 id="router">Controlled by a router</h4>
       <CodeBlock>{`// \`section\` comes from the URL; navigating is the state update.
 <Tabs.Root value={section} valueChangeAction={(next) => navigate(\`/settings/\${next}\`)}>
   ...
@@ -399,6 +407,17 @@ export function TabsPage() {
       <p>
         A controlled <code>value</code> that matches no tab is allowed (a sub-route without a tab):
         nothing is selected and a development warning explains it.
+      </p>
+      <p>
+        Whether the Panel&apos;s <code>transition</code> animates a switch, and whether a pending
+        action holds it, depends on how the router renders a navigation. A router that keeps its
+        state in an external store (TanStack Router) renders every navigation urgently: the Panel
+        switches in a synchronous commit, and nothing holds it. Back and Forward start no view
+        transition. A click or an arrow key does start one, when the Tabs&apos; action ends, but the
+        Panel has already switched, so it shows no useful animation and still has every cost of a
+        view transition. With such a router, leave <code>transition</code> off the Panels, or mirror
+        the value into React state (
+        <a href="/concepts/transitions#tanstack-router">Worked example: TanStack Router</a>).
       </p>
       <h4>Tabs as links</h4>
       <CodeBlock>{`<Tabs.Tab value="docs" render={<a href="/docs" />}>Docs</Tabs.Tab>`}</CodeBlock>

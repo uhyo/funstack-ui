@@ -55,7 +55,7 @@ export function TransitionsPage() {
         rows={[
           [
             'a class (`"fade"`, `"auto"`)',
-            "this instance's own changes that the library dispatched (its open and close, its switch, its item opening, its action ending), and its own mount and unmount, whatever caused them. Nothing else: not an unrelated transition, not another part of the same kind, not content that changes inside it",
+            "this instance's own changes that the library dispatched (its open and close, its switch, its item opening, its action ending), and its own mount and unmount, whatever caused them, when the part is the top of what mounts or unmounts ([Mount and unmount](#mount-unmount)). Nothing else: not an unrelated transition, not another part of the same kind, not content that changes inside it",
           ],
           [
             '`"none"`',
@@ -123,13 +123,54 @@ export function TransitionsPage() {
 
 ::view-transition { pointer-events: none; }`}</CodeBlock>
 
+      <h4 id="mount-unmount">Mount and unmount</h4>
+      <p>
+        &quot;Its own mount and unmount&quot; follows React&apos;s rule for enter and exit. In a
+        transition commit, React plays a boundary&apos;s enter or exit only when the boundary is the
+        top of the content that is inserted or removed: no DOM element of that content sits above
+        it. Components that render no element of their own (a function component, a Fragment) do not
+        count. So a part with a string animates its own mount and unmount when it is inserted or
+        removed itself, and not when a DOM element around it is inserted or removed in the same
+        commit. To animate that, put your own <code>&lt;ViewTransition&gt;</code> around the
+        outermost element that is inserted or removed. Like any boundary, it starts a document view
+        transition when it mounts in a transition (<a href="#transition-prop">the cost above</a>).
+      </p>
+      <ConceptExample component="Button" href="/components/button">
+        <p>
+          A <code>Button</code> with <code>transition="fade"</code> whose <code>action</code>{" "}
+          removes it. The removal must commit in the action&apos;s transition: <code>close</code>{" "}
+          sets the state before any <code>await</code>, or wraps it in <code>startTransition</code>{" "}
+          after one (<a href="/concepts/action-props#after-await">After an await</a>); an urgent
+          removal plays nothing.
+        </p>
+        <CodeBlock>{`{/* The Button is the top of what is removed: its exit plays. */}
+{open && <Button transition="fade" action={close}>Close issue</Button>}
+
+{/* The <div> is the top of what is removed: nothing plays. */}
+{open && (
+  <div className="close-row">
+    <Button transition="fade" action={close}>Close issue</Button>
+  </div>
+)}
+
+{/* Your boundary is the top: the whole row fades out. */}
+{open && (
+  <ViewTransition exit="fade" default="none">
+    <div className="close-row">
+      <Button action={close}>Close issue</Button>
+    </div>
+  </ViewTransition>
+)}`}</CodeBlock>
+      </ConceptExample>
+
       <h4 id="controlled">A controlled part changed by your own transition</h4>
       <p>
         A string answers only the library's own dispatches, so a change you make yourself, a
         controlled <code>open</code> or <code>value</code> set in your own{" "}
         <code>startTransition</code> (a keyboard shortcut, a route), does not update the part
         through it, even if you add a type. A part that mounts, unmounts or is revealed by the
-        change still animates through the string: a <code>Tabs.Panel</code> with the default{" "}
+        change still animates through the string, when it is the top of what changes (
+        <a href="#mount-unmount">above</a>): a <code>Tabs.Panel</code> with the default{" "}
         <code>keepMounted</code> on a controlled switch, a part you render conditionally. For an
         update (every Popup, an <code>Accordion.Item</code>, a <code>Collapsible.Root</code>), pass
         a map keyed on the public type of the change and name the cause in your transition with{" "}
@@ -147,6 +188,78 @@ startTransition(() => {
         are public API for this. A type name of your own works too. A change with no transition to
         put a type in (a <code>useDeferredValue</code> render) needs a map with a{" "}
         <code>default</code> entry and its cost (below).
+      </p>
+
+      <h4 id="urgent-controlled">A controlled part changed by an urgent update</h4>
+      <p>
+        React starts a view transition only for a transition commit (
+        <a href="#what-animates-when">What animates when</a>). A controlled <code>open</code> or{" "}
+        <code>value</code> that changes in an{" "}
+        <a href="/concepts/action-props#urgent-update">urgent update</a> changes the part in a
+        synchronous commit: nothing animates, whatever its <code>transition</code> prop, and a
+        pending action does not hold the change. Your own <code>startTransition</code> makes the
+        update a transition only when the state lives in React. State read with{" "}
+        <code>useSyncExternalStore</code> (a store outside React) stays urgent: React&apos;s{" "}
+        <a href="https://react.dev/reference/react/useSyncExternalStore#caveats">documentation</a>{" "}
+        says that mutations to such a store cannot be marked as non-blocking transition updates. A
+        router that keeps its state in such a store renders every navigation urgently, so a part
+        controlled by the URL never animates a change that comes from the router.
+      </p>
+      <h4 id="tanstack-router">Worked example: TanStack Router</h4>
+      <p>
+        TanStack Router (checked with 1.170, client-side rendering) reads its location, search
+        params and matches through <code>useSyncExternalStore</code>. A Tabs controlled by a search
+        param (<a href="/components/tabs#router">Controlled by a router</a>), with a type map on its
+        Panels, behaves like this in Chromium and Firefox:
+      </p>
+      <ul>
+        <li>Back and Forward switch the Panel in a synchronous commit, with no view transition.</li>
+        <li>
+          A click or an arrow key runs <code>valueChangeAction</code>, which calls{" "}
+          <code>navigate</code> inside the Tabs&apos; transition. The Panel still switches in a
+          synchronous commit. The commit that ends the action carries <code>fsui-tabs-next</code>{" "}
+          and starts a view transition, but the Panel has already switched: the class plays on
+          images of the new Panel, not on the switch. That view transition still has every cost of{" "}
+          <a href="#input">Input during a view transition</a>.
+        </li>
+        <li>A pending action elsewhere does not hold the Panel switch, in either case.</li>
+        <li>
+          Wrapping <code>navigate</code> in your own <code>startTransition</code>, with or without{" "}
+          <code>addTransitionType</code>, changes none of this.
+        </li>
+      </ul>
+      <p>
+        To animate the switch, mirror the search param into React state, let the Tabs read that
+        state, and copy each new value into it in a transition that names the direction. Clicks,
+        arrow keys, Back and Forward then all slide:
+      </p>
+      <CodeBlock>{`const order = ["overview", "comments", "activity"];
+const { tab = "overview" } = route.useSearch();
+const [shown, setShown] = useState(tab);
+useEffect(() => {
+  if (tab === shown) return;
+  startTransition(() => {
+    addTransitionType(order.indexOf(tab) > order.indexOf(shown) ? "fsui-tabs-next" : "fsui-tabs-prev");
+    setShown(tab);
+  });
+}, [tab]);
+
+<Tabs.Root value={shown} valueChangeAction={(next) => navigate({ search: { tab: next } })}>
+  ...
+  <Tabs.Panel value="comments" transition={{ "fsui-tabs-next": "slide-left", "fsui-tabs-prev": "slide-right", default: "none" }}>`}</CodeBlock>
+      <p>
+        The switch is then a transition like any other: a pending action holds it, and the Panel
+        shows the old tab until it commits. Without the mirror, leave <code>transition</code> off
+        Panels that the router controls: it buys a view transition per click and animates nothing
+        useful.
+      </p>
+      <p>
+        The router&apos;s own <code>viewTransition</code> option (<code>defaultViewTransition</code>{" "}
+        on the router, with <code>types</code>) calls <code>document.startViewTransition</code>{" "}
+        around the navigation itself; the <code>transition</code> prop and the <code>fsui-*</code>{" "}
+        types play no part in it. Together with a Panel that has <code>transition</code>, a click
+        starts two view transitions, and in Chromium the Panel&apos;s one can skip the router&apos;s
+        (measured once in two clicks). Do not combine them.
       </p>
 
       <h4 id="siblings">Moving the siblings: the Accordion recipe</h4>
@@ -294,6 +407,58 @@ startTransition(() => {
         parts, maps that end with <code>default: "none"</code>, no CSS{" "}
         <code>view-transition-name</code> on regions with controls, and short animations.
       </p>
+
+      <h4 id="background-updates">Background updates while the user types</h4>
+      <p>
+        The lost keystroke (point 3) applies to every view transition, including one the user did
+        not cause. React starts a document view transition for a transition commit when a boundary
+        (your own <code>&lt;ViewTransition&gt;</code> or a part with <code>transition</code>):
+      </p>
+      <ul>
+        <li>
+          mounts, or is revealed by <code>&lt;Activity&gt;</code>, at the top of the inserted
+          content (<a href="#mount-unmount">Mount and unmount</a>), whatever its classes resolve to,{" "}
+          <code>"none"</code> included;
+        </li>
+        <li>
+          is reached by the commit or unmounts, when its class for that commit is not{" "}
+          <code>"none"</code> (<a href="#type-maps">Type maps</a>).
+        </li>
+      </ul>
+      <p>
+        Moving content to another parent (a card that a save moves to another column, a row
+        re-sorted into another group) is an unmount and a mount, so a boundary at the top of the
+        moved content starts one even when every class is <code>"none"</code>. When a background
+        completion commits such a change in a transition (a save that finishes, a refetch, a
+        Suspense retry) while the user types in a text field elsewhere, for example in a modal
+        dialog, the character typed in that frame is lost. Two ways to avoid it:
+      </p>
+      <ul>
+        <li>
+          Commit the result of a background task the user is not waiting for as an{" "}
+          <a href="/concepts/action-props#urgent-update">urgent update</a>: a <code>setState</code>{" "}
+          outside <code>startTransition</code>. An urgent commit starts no view transition. The
+          change does not animate, and if it suspends, the nearest Suspense fallback replaces the
+          content. A data store read through <code>useSyncExternalStore</code> already commits this
+          way (<a href="#urgent-controlled">above</a>), so its results start none.
+        </li>
+        <li>
+          While the dialog is open, render the content that background updates insert or move
+          without boundaries at its top: neither your own <code>&lt;ViewTransition&gt;</code> nor a
+          part with <code>transition</code>. Key this on the dialog&apos;s <code>open</code> state,
+          the one you pass to its Root, not on focus events: closing a <code>&lt;dialog&gt;</code>{" "}
+          in Firefox fires no <code>focusout</code>, so a switch keyed on focus happens late, on a
+          later click, and its remount can close the menu that click opened. Adding or removing a
+          boundary remounts the content under it (DOM and state are lost), in the commit that opens
+          the dialog and again in the one that closes it. So keep the dialog&apos;s Trigger, and the
+          element that has focus when it opens, outside that content; otherwise the dialog returns
+          focus to a removed element and focus ends on <code>&lt;body&gt;</code>. Open the dialog in
+          an urgent update (
+          <a href="/concepts/action-props#urgent-open">Open your own controlled overlay urgently</a>
+          ): in a transition, a pending action would hold the open, and removing a boundary that has
+          an <code>exit</code> class would play that exit over the whole region.
+        </li>
+      </ul>
 
       <h3 id="upgrading">Upgrading: what a string no longer animates</h3>
       <p>

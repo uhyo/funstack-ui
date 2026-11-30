@@ -72,6 +72,13 @@ export function ProgressPage() {
 
 // A spinner: indeterminate (no value), named by aria-label, no parts needed.
 <Progress.Root aria-label="Loading messages" className="spinner" />`}</CodeBlock>
+      <p>
+        The parts ship no styles, and the Indicator is an empty span, so the bar is invisible until
+        your CSS sizes it from <code>--progress-value</code>, which the Indicator inherits from the
+        Root. The least CSS for a bar (class names are yours):
+      </p>
+      <CodeBlock language="css">{`.track { block-size: 8px; background: #ddd; }
+.fill  { display: block; block-size: 100%; inline-size: var(--progress-value, 0%); background: royalblue; }`}</CodeBlock>
       <ul>
         <li>
           <strong>Not the native element.</strong> <code>&lt;progress&gt;</code> renders no

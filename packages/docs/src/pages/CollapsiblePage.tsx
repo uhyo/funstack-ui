@@ -142,7 +142,7 @@ export function CollapsiblePage() {
             name: "transition",
             type: "ViewTransitionClass",
             description:
-              "Library mode only. The class of the `<ViewTransition>` around the `<details>`. A string animates this Collapsible's own opens and closes (the commit that ends the action) and its own mount and unmount; another Collapsible, content that changes inside and an unrelated transition start none. A controlled `open` you change in your own transition needs a map keyed on `fsui-collapsible-open` / `-close` plus `addTransitionType`. A type map is React's: it names every Collapsible that has it and that a commit with its types reaches, and each plays the class; end it with `default: \"none\"` ([Type maps](/concepts/transitions#type-maps)).",
+              "Library mode only. The class of the `<ViewTransition>` around the `<details>`. A string animates this Collapsible's own opens and closes (the commit that ends the action) and its own mount and unmount ([only as the top of what is inserted or removed](/concepts/transitions#mount-unmount)); another Collapsible, content that changes inside and an unrelated transition start none. A controlled `open` you change in your own transition needs a map keyed on `fsui-collapsible-open` / `-close` plus `addTransitionType`. A type map is React's: it names every Collapsible that has it and that a commit with its types reaches, and each plays the class; end it with `default: \"none\"` ([Type maps](/concepts/transitions#type-maps)).",
           },
           ...functionProps(
             "CollapsibleRootState",
@@ -191,7 +191,7 @@ export function CollapsiblePage() {
             name: "transition",
             type: "ViewTransitionClass",
             description:
-              "Library mode only. The class of the `<ViewTransition>` around the panel's `div`. A string animates content that mounts or changes in this Collapsible's own opens and closes, and the Panel's own mount and unmount. A type map is React's: it names every Panel that has it and that a commit with its types reaches, and each plays the class; end it with `default: \"none\"` ([Type maps](/concepts/transitions#type-maps)).",
+              "Library mode only. The class of the `<ViewTransition>` around the panel's `div`. A string animates content that mounts or changes in this Collapsible's own opens and closes, and the Panel's own mount and unmount ([only as the top of what is inserted or removed](/concepts/transitions#mount-unmount)). A type map is React's: it names every Panel that has it and that a commit with its types reaches, and each plays the class; end it with `default: \"none\"` ([Type maps](/concepts/transitions#type-maps)).",
           },
           ...functionProps(
             "CollapsiblePanelState",

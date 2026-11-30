@@ -368,7 +368,7 @@ export function MenuPage() {
             name: "transition",
             type: "ViewTransitionClass",
             description:
-              "The class of the `<ViewTransition>` around the popup element; without it no boundary is rendered. A string animates this menu's own open and its library-driven closes (an item's activation, the Trigger, ArrowLeft, a hover close) and its own mount and unmount, in all engines; nothing else (not another menu, not an unrelated transition, not content that changes inside). A submenu is its own menu: its open does not animate the parent's string, while a map keyed on `fsui-menu-open` on the parent plays when a submenu opens, so use the string on menus with submenus. A controlled `open` you change in your own transition needs a map keyed on `fsui-menu-open` / `fsui-menu-close` plus `addTransitionType` ([recipe](/concepts/transitions#controlled)). A type map is React's: it names every menu that has it and that a commit with its types reaches, and each plays the class; end it with `default: \"none\"` ([Type maps](/concepts/transitions#type-maps)). Dismissals animate with CSS only.  Keep it static: changing it remounts the popup. Any value, `\"none\"` included, makes a mount or `<Activity>` reveal of the Popup inside a transition run the page cross-fade; a plain open does not. While a view transition runs, the popup's CSS transitions are cut for the library's own show or hide (a `@keyframes` animation is not, and a dismissal keeps its CSS exit).",
+              "The class of the `<ViewTransition>` around the popup element; without it no boundary is rendered. A string animates this menu's own open and its library-driven closes (an item's activation, the Trigger, ArrowLeft, a hover close) and its own mount and unmount ([only as the top of what is inserted or removed](/concepts/transitions#mount-unmount)), in all engines; nothing else (not another menu, not an unrelated transition, not content that changes inside). A submenu is its own menu: its open does not animate the parent's string, while a map keyed on `fsui-menu-open` on the parent plays when a submenu opens, so use the string on menus with submenus. A controlled `open` you change in your own transition needs a map keyed on `fsui-menu-open` / `fsui-menu-close` plus `addTransitionType` ([recipe](/concepts/transitions#controlled)). A type map is React's: it names every menu that has it and that a commit with its types reaches, and each plays the class; end it with `default: \"none\"` ([Type maps](/concepts/transitions#type-maps)). Dismissals animate with CSS only.  Keep it static: changing it remounts the popup. Any value, `\"none\"` included, makes a mount or `<Activity>` reveal of the Popup inside a transition run the page cross-fade; a plain open does not. While a view transition runs, the popup's CSS transitions are cut for the library's own show or hide (a `@keyframes` animation is not, and a dismissal keeps its CSS exit).",
           },
           ...functionProps("MenuPopupState"),
           renderProp("div", "MenuPopupState"),
@@ -912,6 +912,55 @@ useEffect(() => {
         <li>
           The menu leaves keys pressed with Ctrl, Alt or Meta alone, so your listener also receives
           the shortcut while the menu is open.
+        </li>
+      </ul>
+
+      <h4 id="background-save">Close now, save in the background</h4>
+      <p>
+        An item whose action returns a promise keeps its menu open until the promise settles, with{" "}
+        <code>data-pending</code> on the item (
+        <a href="#how-it-works">Items, actions and closing</a>). That is right when the user should
+        see the outcome in the menu, such as a Delete that can fail with a message. For a save the
+        user does not need to wait for (a "Move to" item), start the promise and return nothing (
+        <a href="/concepts/action-props#await-only">
+          Return the promise only when the UI must wait for it
+        </a>
+        ). The menu then closes at once, unless another action is pending (
+        <a href="/concepts/action-props#pending-actions-hold-transitions">
+          Pending actions hold other transitions
+        </a>
+        ):
+      </p>
+      <CodeBlock>{`<Menu.Item
+  action={() => {
+    void moveIssue(issue.id, "done").catch(() => {
+      toast({ title: \`Could not move \${issue.id}\`, priority: "high" });
+    });
+  }}
+>
+  Move to Done
+</Menu.Item>`}</CodeBlock>
+      <ul>
+        <li>
+          The library never sees the promise: the item shows no <code>data-pending</code>, nothing
+          rolls back, and a rejection reaches no Error Boundary. Show progress on the content being
+          saved (an attribute of your own) and report a failure yourself, as the <code>.catch</code>{" "}
+          above does with a <a href="/components/toast">toast</a>.
+        </li>
+        <li>
+          An item that moves or removes the element focus returns to when the menu closes (a Trigger
+          inside the card it moves) leaves focus on <code>&lt;body&gt;</code>. Focus the content in
+          its new place yourself once the change is committed, but only if focus is still on{" "}
+          <code>&lt;body&gt;</code> or inside the moved content: the save can finish a second after
+          the menu closed, when the user is typing somewhere else. The menu does not take focus back
+          from an element outside it.
+        </li>
+        <li>
+          If the save&apos;s result moves content while the user may be typing elsewhere, see{" "}
+          <a href="/concepts/transitions#background-updates">
+            Background updates while the user types
+          </a>
+          .
         </li>
       </ul>
 

@@ -185,7 +185,7 @@ export function FavoriteButton({ postId, initial }: { postId: string; initial: b
           ],
           [
             "`transition`",
-            "On parts whose content is driven by library state: forwarded to the part's `<ViewTransition default>`. Without it the part renders no `<ViewTransition>`.",
+            "On parts whose content is driven by library state: renders a `<ViewTransition>` around the part. A class animates only this instance's own changes (the ones the library dispatched for it) and its own mount and unmount (when the part is the top of what mounts or unmounts); a map from transition type to class follows React's rules. Without it the part renders no `<ViewTransition>`. See [The transition prop](/concepts/transitions#transition-prop).",
           ],
           [
             "`render`",

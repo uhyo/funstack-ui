@@ -42,6 +42,17 @@ export function SliderPage() {
     <Slider.Thumb />                       {/* span + visually hidden input type=range */}
   </Slider.Track>
 </Slider.Root>`}</CodeBlock>
+      <p>
+        The parts ship no styles, and the Thumb's span is empty, so nothing is visible until your
+        CSS sizes the parts and places them from the custom properties. The least CSS for a
+        horizontal slider, left to right (under <code>direction: rtl</code> the Thumb&apos;s{" "}
+        <code>translate</code> is <code>50% -50%</code>; class names are yours):
+      </p>
+      <CodeBlock language="css">{`.track { position: relative; block-size: 6px; background: #ddd; }
+.fill  { position: absolute; inset-block: 0; background: royalblue;
+         inset-inline-start: var(--slider-start); inset-inline-end: calc(100% - var(--slider-end)); }
+.thumb { position: absolute; inset-block-start: 50%; inset-inline-start: var(--slider-value);
+         translate: -50% -50%; inline-size: 16px; block-size: 16px; border-radius: 50%; background: royalblue; }`}</CodeBlock>
       <ul>
         <li>
           <strong>One Thumb per value</strong>, chosen by an explicit <code>index</code> (default{" "}
