@@ -228,7 +228,7 @@ export function MultiSelectPage() {
             type: "boolean",
             default: "false",
             description:
-              "Disables the Trigger natively; nothing opens or dispatches. A disabled MultiSelect (this prop or the Field's) is not submitted: every hidden input is `disabled` too, as a disabled native `<select>` posts nothing. A form reset still reaches it.",
+              "Disables the Trigger natively; nothing opens or dispatches. A disabled MultiSelect (this prop or the Field's) is not submitted: every hidden input is `disabled` too, as a disabled native `<select>` posts nothing. A form reset still reaches it. A click on a disabled control runs no `onClick`, a `render` element's included ([unavailable parts](/concepts/render#unavailable)).",
           },
           {
             name: "readOnly",
@@ -291,7 +291,8 @@ export function MultiSelectPage() {
             name: "disabled",
             type: "boolean",
             default: "false",
-            description: "Native `disabled`; the Root's `disabled` applies too.",
+            description:
+              "Native `disabled`; the Root's `disabled` applies too. A click runs no `onClick`, a `render` element's included, and is cancelled; a `render` element's `disabled` disables the part too ([unavailable parts](/concepts/render#unavailable)).",
           },
           ...functionProps(
             "MultiSelectTriggerState",
@@ -420,7 +421,7 @@ export function MultiSelectPage() {
             type: "boolean",
             default: "false",
             description:
-              "`aria-disabled`: shown, skipped by the keys and typeahead, never toggled.",
+              "`aria-disabled`: shown, skipped by the keys and typeahead, never toggled. A click runs no `onClick`, a `render` element's included, and is cancelled; a `render` element's `disabled` disables the part too ([unavailable parts](/concepts/render#unavailable)).",
           },
           ...functionProps(
             "MultiSelectOptionState",

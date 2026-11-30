@@ -53,13 +53,14 @@ export interface PureTrigger extends ActionTrigger {
  */
 export function usePureTrigger(options: PureTriggerOptions): PureTrigger {
   const ignoring = (options.whilePending ?? options.defaultWhilePending) === "ignore";
-  const { pending, run } = useActionTrigger({
+  const { pending, run, ignoresNow } = useActionTrigger({
     openGeneration: options.openGeneration,
     ignoreWhilePending: ignoring,
   });
   return {
     pending,
     run,
+    ignoresNow,
     ignoring,
     runActivation: (event, work, then) => {
       if (!run(work, then)) event.preventDefault();

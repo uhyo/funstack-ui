@@ -1,7 +1,7 @@
 "use client";
 import type { ComponentPropsWithRef } from "react";
 import { usePopoverTrigger } from "../internal/overlay/use-popover-trigger.js";
-import { useRender } from "../internal/use-render.js";
+import { availability, useRender } from "../internal/use-render.js";
 import type { PopoverTriggerProps, PopoverTriggerState } from "../popover/popover-trigger.js";
 import { useNavigationMenuItemContext } from "./navigation-menu-context.js";
 
@@ -41,9 +41,11 @@ export function NavigationMenuTrigger({
   ...rest
 }: NavigationMenuTriggerProps) {
   const ctx = useNavigationMenuItemContext("NavigationMenu.Trigger");
+  // Its prop, its `render` element's `disabled` or an outer part (conventions 3.6.2).
+  const avail = availability(rest, render, { disabled });
   const { state, libraryProps, ref } = usePopoverTrigger(ctx, {
     part: "NavigationMenu.Trigger",
-    disabled,
+    ...avail,
     render,
   });
 
@@ -57,6 +59,7 @@ export function NavigationMenuTrigger({
     props: rest,
     libraryProps,
     ref,
+    unavailable: avail.unavailable,
   });
 }
 

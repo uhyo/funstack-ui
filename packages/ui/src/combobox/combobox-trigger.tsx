@@ -16,7 +16,7 @@ import {
 } from "../internal/overlay/use-popover-trigger.js";
 import { BUTTON_NAME, useNameWarning } from "../internal/use-name-warning.js";
 import { useElementCheck } from "../internal/use-element-check.js";
-import { disabledButton, rendersButton, useRender } from "../internal/use-render.js";
+import { availability, disabledButton, rendersButton, useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import { useComboboxContext } from "./combobox-context.js";
 
@@ -109,7 +109,14 @@ export function ComboboxTrigger({
   const ctx = useComboboxContext(part);
   const { popover } = ctx;
   // Read-only (conventions 3.6.1 rule 7): a part whose only job is to change the value.
-  const disabled = ownDisabled || ctx.disabled || ctx.readOnly;
+  // Also its `render` element's `disabled` or an outer part (conventions 3.6.2).
+  const avail = availability(rest, render, {
+    disabled: ownDisabled || ctx.disabled || ctx.readOnly,
+  });
+  // A fresh primitive: React Compiler would otherwise treat `invoker` (below) as possibly mutated
+  // through `availability`'s result and skip the ref's memo.
+  const disabled = avail.disabled === true;
+  const unavailable = avail.unavailable;
   // Development check (design 9): an icon-only Trigger needs a name from the consumer.
   const checkName = useNameWarning(
     isDev && "Combobox.Trigger: the button has no accessible name. Give it an `aria-label`.",
@@ -124,6 +131,9 @@ export function ComboboxTrigger({
   );
   const popupId = popover.ids.popup;
   // Not an invoker while disabled and focusable (`aria-disabled`), as the other overlay Triggers.
+  // The boolean form: `popovertarget` is only ever written after hydration (below), and the merge
+  // cancels the click of an unavailable Trigger, so an outer part's `aria-disabled` needs no
+  // invoker rule here (and an object argument would make React Compiler skip the ref's memo).
   const { props: disabledProps, invoker } = disabledButton(render, disabled);
   // After hydration a `<button>` becomes the popup's invoker (design 3.3): the platform's
   // light dismiss exempts a press on an invoker of the open popover. Written here, not rendered,
@@ -168,11 +178,11 @@ export function ComboboxTrigger({
     onMouseDown: (event: MouseEvent<HTMLButtonElement>) => {
       event.preventDefault();
     },
+    // Replaced by `cancelClick` while unavailable (conventions 3.6.2).
     onClick: (event: MouseEvent<HTMLButtonElement>) => {
       // Cancelled first, whatever follows: the popover toggle must never run (the library opens the
-      // listbox anchored to the input), and a disabled link must not navigate either.
+      // listbox anchored to the input).
       event.preventDefault();
-      if (disabled) return;
       toggleFromTrigger(popover, event.nativeEvent);
       ctx.inputRef.current?.focus();
     },
@@ -192,6 +202,7 @@ export function ComboboxTrigger({
     props: rest,
     libraryProps,
     ref,
+    unavailable,
   });
 }
 

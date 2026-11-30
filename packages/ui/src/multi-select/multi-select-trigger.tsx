@@ -21,7 +21,7 @@ import { optionId } from "../internal/use-option-registry.js";
 import { VISUALLY_HIDDEN } from "../internal/inline-style-recipes.js";
 import type { StyleRecipe } from "../internal/inline-style-recipes.js";
 import { useInlineStyle } from "../internal/use-inline-style.js";
-import { useRender } from "../internal/use-render.js";
+import { availability, disabledButton, useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import { useMultiSelectContext } from "./multi-select-context.js";
 
@@ -130,7 +130,9 @@ export function MultiSelectTrigger({
   const part = "MultiSelect.Trigger";
   const ctx = useMultiSelectContext(part);
   const { popover, ids, triggerRef, validityRef, required } = ctx;
-  const disabled = ownDisabled || ctx.disabled;
+  // Also its `render` element's `disabled` or an outer part (conventions 3.6.2).
+  const avail = availability(rest, render, { disabled: ownDisabled || ctx.disabled });
+  const { disabled, unavailable } = avail;
 
   const readValidity = useCallback(() => validityRef.current, [validityRef]);
   // Inside a Field.Root the Trigger is the control and the validity element is the Field's
@@ -237,7 +239,11 @@ export function MultiSelectTrigger({
     // The form owner of the reset listener when there is neither `name` nor `required` (B.10).
     form: ctx.form,
     role: "combobox",
-    disabled,
+    // Native `disabled` wherever the element may be a button (the Trigger must render one, and a
+    // natively disabled control leaves the Tab order and is not labelable); `aria-disabled` on an
+    // element that certainly cannot be disabled (a host link, which the element check warns
+    // about), never the attribute there (design B.3, #255).
+    ...disabledButton(render, avail, { handlesClick: false }).props,
     // Shown (the listbox is in the top layer); `data-open` is the optimistic one (B.9).
     "aria-expanded": popover.shown,
     // Only while the List is mounted (conventions 1.1.1, #236): closed, the Popup renders none.
@@ -250,10 +256,13 @@ export function MultiSelectTrigger({
     // Owned: the ref writes `popovertarget` after hydration; a render element sets none of these.
     popoverTarget: undefined,
     ...RESERVED_INVOKER_KEYS,
+    // Replaced by `cancelClick` while unavailable (conventions 3.6.2).
     onClick: (event: MouseEvent<HTMLButtonElement>) => {
       ctx.triggerClick(event.nativeEvent);
     },
     onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => {
+      // A focusable unavailable Trigger (a link render) does not open either (3.6.2 rule 2).
+      if (unavailable) return;
       ctx.keyDown(event.nativeEvent);
     },
     onFocus: (event: FocusEvent<HTMLButtonElement>) => {
@@ -280,6 +289,7 @@ export function MultiSelectTrigger({
     props: rest,
     libraryProps,
     ref: mergedRef,
+    unavailable,
   });
 
   const validityStyle = useInlineStyle(VALIDITY_RECIPE, required);

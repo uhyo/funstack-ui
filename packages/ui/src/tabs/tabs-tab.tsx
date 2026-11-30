@@ -10,7 +10,7 @@ import type {
 } from "react";
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
-import { rendersButton, useRender } from "../internal/use-render.js";
+import { availability, rendersButton, useRender } from "../internal/use-render.js";
 import { TabsListContext, TabsPanelPresenceContext, useTabsContext } from "./tabs-context.js";
 import type { TabsOrientation } from "./tabs-context.js";
 import { anchorName, panelId, tabId } from "./tabs-ids.js";
@@ -57,7 +57,9 @@ export interface TabsTabProps<V extends string = string> extends Omit<
   /** The value this tab selects. Must be unique within the Root. */
   value: V;
   /**
-   * Focusable but inert: `aria-disabled="true"`, never dispatches.
+   * Focusable but inert: `aria-disabled="true"`, never dispatches. A click runs no `onClick`
+   * (the `render` element's included) and is cancelled, so a disabled Tab that is a link does
+   * not navigate. A `render` element's `disabled` disables the Tab too (conventions 3.6.2).
    *
    * @defaultValue `false`
    */
@@ -98,10 +100,12 @@ function movedWithinList(event: FocusEvent<HTMLElement>): boolean {
  * `fsui-tabs`.
  *
  * Owned keys (conventions 1.5): `role`, `type` (on a `<button>`), `id`, `aria-selected`,
- * `aria-controls` (token-merged, while its Panel is mounted), `aria-disabled`, `tabIndex`,
+ * `aria-controls` (token-merged, while its Panel is mounted), `aria-disabled`, `disabled` (never
+ * rendered), `tabIndex`,
  * `focusgroupstart` (on the selected Tab with `experimental_focusGroup`, removed otherwise),
  * `data-selected`, `data-pending`, `data-disabled`, `data-orientation`, `onClick`, `onKeyDown`,
- * `onFocus`.
+ * `onFocus`; while disabled, also `commandfor`, `command` and `popoverTarget`, removed
+ * (conventions 3.6.2 rule 5).
  *
  * @see https://ui.funstack.work/components/tabs
  */
@@ -120,7 +124,9 @@ export function TabsTab({
   const panelMounted = use(TabsPanelPresenceContext)(value);
   const selected = ctx.optimistic === value;
   const pending = ctx.pending && selected;
-  const disabled = ctx.disabled || disabledProp;
+  // The Tab's, the Root's, its `render` element's or an outer part's (conventions 3.6.2).
+  const avail = availability(rest, render, { disabled: ctx.disabled || disabledProp });
+  const { disabled, unavailable } = avail;
   const anchor = anchorName(ctx.rootId, value);
 
   const state: TabsTabState = {
@@ -151,6 +157,9 @@ export function TabsTab({
       // `undefined`, so a consumer's own tokens stay (design 6, conventions 1.1.1 and 1.2).
       ...(panelMounted ? { "aria-controls": panelId(ctx.rootId, value) } : {}),
       "aria-disabled": disabled ? true : undefined,
+      // A disabled Tab stays focusable: a `render` element's (or an outer part's) native
+      // `disabled` disables the Tab (above) and is never rendered (conventions 3.6.2 rule 3).
+      disabled: undefined,
       // Roving tabindex, except on the native `focusgroup` path, where the browser owns the tab
       // stop and a negative tabindex would take the Tab out of the group (TabsListContextValue).
       tabIndex: selected ? 0 : listCtx?.nativeFocusgroup ? undefined : -1,
@@ -161,8 +170,9 @@ export function TabsTab({
       "data-pending": dataAttr(pending),
       "data-disabled": dataAttr(disabled),
       "data-orientation": ctx.orientation,
+      // Replaced by `cancelClick` while unavailable, so a disabled link Tab does not navigate
+      // (conventions 3.6.2).
       onClick: (event: MouseEvent<HTMLButtonElement>) => {
-        if (disabled) return;
         ctx.select(value, event.nativeEvent, "activate");
       },
       // Enter and Space are handled on keydown so a `render`ed non-button element (a link)
@@ -170,7 +180,7 @@ export function TabsTab({
       onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => {
         if (!isActivationKey(event)) return;
         event.preventDefault();
-        if (disabled) return;
+        if (unavailable) return;
         ctx.select(value, event.nativeEvent, "activate");
       },
       // Automatic activation is selection-follows-focus (design 4.1), but only for focus that
@@ -179,11 +189,12 @@ export function TabsTab({
       // re-activation, focus restore, `autoFocus`, and the List's own redirect when no tab is the
       // tab stop. A click still selects through `onClick`.
       onFocus: (event: FocusEvent<HTMLButtonElement>) => {
-        if (ctx.activationMode !== "automatic" || disabled || selected) return;
+        if (ctx.activationMode !== "automatic" || unavailable || selected) return;
         if (!movedWithinList(event)) return;
         ctx.select(value, event.nativeEvent, "activate");
       },
     },
+    unavailable,
   });
 
   return element;

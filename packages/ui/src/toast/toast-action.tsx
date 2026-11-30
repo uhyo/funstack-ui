@@ -12,7 +12,7 @@ import type {
   WhilePending,
 } from "../internal/types.js";
 import { usePureTrigger } from "../internal/action/use-pure-trigger.js";
-import { disabledButton, rendersButton, useRender } from "../internal/use-render.js";
+import { availability, disabledButton, rendersButton, useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import type { ToastActionDetails, ToastItem } from "./toast.js";
 import { useToastRootContext } from "./toast-context.js";
@@ -104,7 +104,7 @@ export function ToastAction({
   action,
   closeOnActivate = true,
   whilePending,
-  disabled = false,
+  disabled: disabledProp = false,
   children,
   className,
   style,
@@ -130,15 +130,14 @@ export function ToastAction({
     return () => setActionPending(token, false);
   }, [pending, setActionPending, token]);
 
-  const disabledProps = disabledButton(render, disabled).props;
+  // Its prop, its `render` element's `disabled` or an outer part (conventions 3.6.2).
+  const avail = availability(rest, render, { disabled: disabledProp });
+  const { disabled } = avail;
+  const disabledProps = disabledButton(render, avail).props;
   const state: ToastActionState = { pending, disabled, toast: root.toast };
 
+  // Replaced by `cancelClick` while unavailable (conventions 3.6.2).
   const onClick = (event: MouseEvent<HTMLElement>): void => {
-    if (disabled) {
-      // A disabled link must not navigate either.
-      event.preventDefault();
-      return;
-    }
     if (effective === undefined) return;
     const native = event.nativeEvent;
     const details = createActionDetails(native, { id: root.toast.id });
@@ -174,6 +173,9 @@ export function ToastAction({
     children: children ?? root.toast.action?.label,
     props: rest,
     libraryProps,
+    unavailable: avail.unavailable,
+    // Ignoring while its own run is in flight (conventions 2.5.1, 3.6.2).
+    ignoresNow: trigger.ignoring ? trigger.ignoresNow : undefined,
   });
   return effective === undefined ? null : element;
 }

@@ -11,7 +11,7 @@ import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
 import { optionId } from "../internal/use-option-registry.js";
-import { useRender } from "../internal/use-render.js";
+import { availability, useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import { MultiSelectListContext, useMultiSelectContext } from "./multi-select-context.js";
 
@@ -99,7 +99,7 @@ export function MultiSelectOption<V extends {} = string>(
 export function MultiSelectOption({
   value,
   label,
-  disabled = false,
+  disabled: disabledProp = false,
   className,
   style,
   children,
@@ -107,6 +107,9 @@ export function MultiSelectOption({
   ...rest
 }: MultiSelectOptionProps) {
   const ctx = useMultiSelectContext("MultiSelect.Option");
+  // Its prop, its `render` element's `disabled` or an outer part (conventions 3.6.2).
+  const avail = availability(rest, render, { disabled: disabledProp });
+  const { disabled } = avail;
   const inList = use(MultiSelectListContext);
   useDevWarning(
     !inList,
@@ -145,8 +148,8 @@ export function MultiSelectOption({
     role: "option",
     "aria-selected": selected,
     "aria-disabled": disabled ? true : undefined,
+    // Replaced by `cancelClick` while unavailable (conventions 3.6.2).
     onClick: (event: MouseEvent<HTMLDivElement>) => {
-      if (disabled) return;
       ctx.toggle(value, event.nativeEvent);
     },
     // The Trigger keeps focus (B.4), also for an Option rendered outside a Popup.
@@ -171,6 +174,7 @@ export function MultiSelectOption({
     props: rest,
     libraryProps,
     ref,
+    unavailable: avail.unavailable,
   });
 }
 

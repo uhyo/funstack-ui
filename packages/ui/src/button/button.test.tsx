@@ -6,7 +6,7 @@
 // are required in the default `whilePending="run"` mode (row 5c) and N/A under
 // `whilePending="ignore"`, where a Button never has two of its own runs in flight (rows 5 and 6;
 // design/components/button.md 18.5, conventions 2.5.1).
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { createRef, startTransition, Suspense, useState, useTransition } from "react";
 import type { ComponentPropsWithRef, ReactNode } from "react";
 import { useFormStatus } from "react-dom";
@@ -173,9 +173,17 @@ describe("Button", () => {
 
     it("aria-disabled is not a prop, and a render element's is removed (owned)", () => {
       // Not in ButtonProps (row 18). JSX does not type-check hyphenated attributes, so a stray
-      // one is passed through and then removed by the owned key.
-      render(<Button {...{ "aria-disabled": true }}>Typed</Button>);
-      expect(button("Typed")).not.toHaveAttribute("aria-disabled");
+      // one passes through and does what it says (conventions 3.6.2 rule 4: it is how an outer
+      // part marks the element): it stays, and the Button refuses the click.
+      const action = vi.fn();
+      render(
+        <Button {...{ "aria-disabled": true }} action={action}>
+          Typed
+        </Button>,
+      );
+      expect(button("Typed")).toHaveAttribute("aria-disabled", "true");
+      expect(fireEvent.click(button("Typed"))).toBe(false);
+      expect(action).not.toHaveBeenCalled();
       render(<Button render={<button aria-disabled="true" />}>Owned</Button>);
       expect(button("Owned")).not.toHaveAttribute("aria-disabled");
     });

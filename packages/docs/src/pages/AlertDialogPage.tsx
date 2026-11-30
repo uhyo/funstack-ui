@@ -279,7 +279,7 @@ export function AlertDialogPage() {
             type: "boolean",
             default: "false",
             description:
-              "Native `disabled`; owned. A disabled Cancel is not the focus target: the next enabled one is.",
+              "Native `disabled`; owned. A disabled Cancel is not the focus target: the next enabled one is. A click runs no `onClick`, a `render` element's included, and is cancelled; a `render` element's `disabled` disables the part too ([unavailable parts](/concepts/render#unavailable)).",
           },
           {
             name: "action",
@@ -351,7 +351,8 @@ export function AlertDialogPage() {
             name: "disabled",
             type: "boolean",
             default: "false",
-            description: "Never runs or closes. Native `disabled`; owned.",
+            description:
+              "Never runs or closes. Native `disabled`; owned. A click runs no `onClick`, a `render` element's included, and is cancelled; a `render` element's `disabled` disables the part too ([unavailable parts](/concepts/render#unavailable)).",
           },
           ...functionProps(
             "AlertDialogActionState",

@@ -21,7 +21,7 @@ const itemRows = (state: string, closeDefault: string, closeNote: string) => [
     type: "boolean",
     default: "false",
     description:
-      'Renders `aria-disabled="true"` and `data-disabled`, never the native attribute: a disabled item stays focusable (the APG) and is reached by the arrow keys and typeahead, but never activates.',
+      "Renders `aria-disabled=\"true\"` and `data-disabled`, never the native attribute: a disabled item stays focusable (the APG) and is reached by the arrow keys and typeahead, but never activates. A click runs no `onClick`, a `render` element's included, and is cancelled; a `render` element's `disabled` disables the part too ([unavailable parts](/concepts/render#unavailable)).",
   },
   {
     name: "label",
@@ -326,7 +326,7 @@ export function MenuPage() {
             type: "boolean",
             default: "false",
             description:
-              'Native `disabled`. Owned, so a `render` element cannot re-enable it. With a link or component `render`, and inside a `Menubar` or a [`Toolbar.Root`](/components/toolbar), `aria-disabled="true"` instead (the element stays focusable and, in a Toolbar, in the arrow-key sequence); a click, Enter and the arrow keys do not open.',
+              "Native `disabled`. Owned, so a `render` element cannot re-enable it. With a link or component `render`, and inside a `Menubar` or a [`Toolbar.Root`](/components/toolbar), `aria-disabled=\"true\"` instead (the element stays focusable and, in a Toolbar, in the arrow-key sequence); a click, Enter and the arrow keys do not open. A click runs no `onClick`, a `render` element's included, and is cancelled; a `render` element's `disabled` disables the part too ([unavailable parts](/concepts/render#unavailable)).",
           },
           ...functionProps("MenuTriggerState", "Rendered from optimistic state; must not suspend."),
           renderProp("button", "MenuTriggerState"),
@@ -550,7 +550,7 @@ export function MenuPage() {
             type: "boolean",
             default: "false",
             description:
-              "`aria-disabled`: focusable, never opens. Not the native attribute (it is an item).",
+              "`aria-disabled`: focusable, never opens. Not the native attribute (it is an item). A click runs no `onClick`, a `render` element's included, and is cancelled; a `render` element's `disabled` disables the part too ([unavailable parts](/concepts/render#unavailable)).",
           },
           {
             name: "label",
@@ -1013,9 +1013,10 @@ useEffect(() => {
           uncontrolled with no <code>openChangeAction</code> closes in the same event.
         </li>
         <li>
-          A click on a <code>disabled</code> item still runs the handler, before the item cancels
-          the click (Enter and Space on a disabled item do not click it). Leave the handler out
-          while the item is disabled.
+          A <code>disabled</code> item runs no click handler: not the element&apos;s, not its own{" "}
+          <code>action</code>, for a pointer, Enter and Space alike, and the click is cancelled (
+          <a href="/concepts/render#unavailable">an unavailable part</a>). So{" "}
+          <code>{"disabled={!canDelete}"}</code> is all a conditional item needs.
         </li>
         <li>
           The link takes the navigation out of the item&apos;s action, not out of the router&apos;s

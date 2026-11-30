@@ -10,7 +10,7 @@ import type {
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
-import { useRender } from "../internal/use-render.js";
+import { availability, useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import { ComboboxListContext, optionId, useComboboxContext } from "./combobox-context.js";
 
@@ -104,7 +104,7 @@ export function ComboboxOption<V extends {} = string>(
 export function ComboboxOption({
   value,
   label,
-  disabled = false,
+  disabled: disabledProp = false,
   className,
   style,
   children,
@@ -112,6 +112,9 @@ export function ComboboxOption({
   ...rest
 }: ComboboxOptionProps) {
   const ctx = useComboboxContext("Combobox.Option");
+  // Its prop, its `render` element's `disabled` or an outer part (conventions 3.6.2).
+  const avail = availability(rest, render, { disabled: disabledProp });
+  const { disabled } = avail;
   const inList = use(ComboboxListContext);
   useDevWarning(
     !inList,
@@ -149,8 +152,8 @@ export function ComboboxOption({
     role: "option",
     "aria-selected": selected,
     "aria-disabled": disabled ? true : undefined,
+    // Replaced by `cancelClick` while unavailable (conventions 3.6.2).
     onClick: (event: MouseEvent<HTMLDivElement>) => {
-      if (disabled) return;
       ctx.accept(value, event.nativeEvent);
     },
     // The input keeps focus (design 7.1), also for an Option rendered outside a Popup.
@@ -175,6 +178,7 @@ export function ComboboxOption({
     props: rest,
     libraryProps,
     ref,
+    unavailable: avail.unavailable,
   });
 }
 

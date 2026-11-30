@@ -90,6 +90,15 @@ export function interceptSummaryClick(event: MouseEvent<HTMLElement>): boolean {
 }
 
 /**
+ * The only `onClick` of a disabled `<summary>` Trigger (`useRender`'s `unavailable`, conventions
+ * 3.6.2): the click is cancelled, so `open` does not change, except a click on a control nested
+ * in the summary, which keeps its own behaviour (`interceptSummaryClick`).
+ */
+export function cancelSummaryClick(event: MouseEvent<HTMLElement>): void {
+  interceptSummaryClick(event);
+}
+
+/**
  * The development check of a part that must render a `<details>` (`Accordion.Item`,
  * `Collapsible.Root`); `part` is its public name and `semantics` the platform behaviours the
  * part relies on, named in the message. Pass `semantics` as `isDev && "..."` so the text folds

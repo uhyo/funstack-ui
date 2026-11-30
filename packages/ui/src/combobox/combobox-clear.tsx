@@ -9,7 +9,7 @@ import type {
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { BUTTON_NAME, useNameWarning } from "../internal/use-name-warning.js";
-import { disabledButton, rendersButton, useRender } from "../internal/use-render.js";
+import { availability, disabledButton, rendersButton, useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import { useComboboxContext } from "./combobox-context.js";
 
@@ -88,7 +88,11 @@ export function ComboboxClear({
 }: ComboboxClearProps) {
   const ctx = useComboboxContext("Combobox.Clear");
   // Read-only (conventions 3.6.1 rule 7): a part whose only job is to change the value.
-  const disabled = ownDisabled || ctx.disabled || ctx.readOnly;
+  // Also its `render` element's `disabled` or an outer part (conventions 3.6.2).
+  const avail = availability(rest, render, {
+    disabled: ownDisabled || ctx.disabled || ctx.readOnly,
+  });
+  const { disabled } = avail;
   const ref = useNameWarning(
     isDev && "Combobox.Clear: the button has no accessible name. Give it an `aria-label`.",
     BUTTON_NAME,
@@ -104,19 +108,15 @@ export function ComboboxClear({
   const libraryProps: ComponentPropsWithRef<"button"> & DataAttributes = {
     ...(rendersButton(render) && { type: "button" as const }),
     tabIndex: -1,
-    ...disabledButton(render, disabled).props,
+    ...disabledButton(render, avail).props,
     onPointerDown: (event: PointerEvent<HTMLButtonElement>) => {
       event.preventDefault();
     },
     onMouseDown: (event: MouseEvent<HTMLButtonElement>) => {
       event.preventDefault();
     },
+    // Replaced by `cancelClick` while unavailable (conventions 3.6.2).
     onClick: (event: MouseEvent<HTMLButtonElement>) => {
-      if (disabled) {
-        // A disabled link must not navigate either.
-        event.preventDefault();
-        return;
-      }
       ctx.clear(event.nativeEvent);
     },
     "data-disabled": dataAttr(disabled),
@@ -133,6 +133,7 @@ export function ComboboxClear({
     props: rest,
     libraryProps,
     ref,
+    unavailable: avail.unavailable,
   });
 }
 

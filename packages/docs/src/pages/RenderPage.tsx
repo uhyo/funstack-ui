@@ -49,7 +49,8 @@ export function RenderPage() {
       <ul>
         <li>
           <code>className</code> values are concatenated; <code>style</code> objects are merged (the
-          element wins). Event handlers the part installs run after the element's own.
+          element wins). Event handlers the part installs run after the element's own, with one
+          exception: the click of an <a href="#unavailable">unavailable part</a> runs none.
         </li>
         <li>
           Attributes the part computes (its <code>role</code>, ARIA state, ids, <code>data-*</code>{" "}
@@ -68,7 +69,53 @@ export function RenderPage() {
           <code>null</code>): the part treats that as the same element staying attached, not as an
           unmount and a new mount.
         </li>
+        <li>
+          On a part with a <code>disabled</code> prop, <code>disabled</code> is owned: the element
+          cannot re-enable a disabled part, and a <code>disabled</code> on the element disables the
+          part, as if you had set it on the part.
+        </li>
       </ul>
+
+      <h3 id="unavailable">A disabled part runs no click handler</h3>
+      <p>
+        A part is unavailable while it is disabled (its own <code>disabled</code>, its Root&apos;s
+        or Field&apos;s, or its <code>render</code> element&apos;s), and while a part with{" "}
+        <code>{'whilePending="ignore"'}</code> ignores clicks because its action is pending. It then
+        renders native <code>disabled</code> or <code>aria-disabled=&quot;true&quot;</code>, and a
+        click on it does nothing for anyone, as on a natively disabled button:
+      </p>
+      <ul>
+        <li>
+          No <code>onClick</code> runs: not the <code>render</code> element&apos;s, not one passed
+          to the part, not the part&apos;s own action, and not the handler of another part composed
+          with it.
+        </li>
+        <li>
+          The click is cancelled, so a disabled link does not navigate, a submit button does not
+          submit and an invoker command does not run.
+        </li>
+        <li>
+          Only the click. <code>onPointerDown</code>, <code>onKeyDown</code>, focus and hover
+          handlers run as usual: a focusable disabled control must still take focus, arrow keys and
+          a tooltip.
+        </li>
+      </ul>
+      <CodeBlock>{`// \`open\` is not called while the item is disabled, for a pointer, Enter and Space alike.
+<Menu.Item disabled={!canExport} render={<button onClick={open} />}>Export…</Menu.Item>
+
+// The dialog does not open and \`track\` does not run while the Button is disabled.
+<Dialog.Trigger render={<Button disabled focusableWhenDisabled render={<a onClick={track} />} />}>
+  Edit
+</Dialog.Trigger>`}</CodeBlock>
+      <p>
+        When one part renders another (<code>{"<Dialog.Trigger render={<Button />}>"}</code>), the
+        element is unavailable when either part is: put <code>disabled</code> on whichever you like.
+        To see the click of a disabled part anyway (analytics, a hint about why it is disabled), use{" "}
+        <code>onClickCapture</code> on the <code>render</code> element, or <code>ref</code> with{" "}
+        <code>addEventListener</code>. Not affected: the Trigger of a disabled Tooltip or HoverCard
+        and a disabled <code>Menu.ContextTrigger</code>, whose <code>disabled</code> turns the
+        overlay off and leaves the element yours.
+      </p>
     </DocPage>
   );
 }

@@ -68,7 +68,7 @@ export function TogglePage() {
             type: "boolean",
             default: "false",
             description:
-              'Never dispatches. Native `disabled` on a `<button>`; with a link or component `render`, `aria-disabled="true"` instead (the element stays focusable). Inside a Toolbar `aria-disabled="true"` on every element, so the Toggle stays in the arrow sequence.',
+              'Never dispatches. Native `disabled` on a `<button>`; with a link or component `render`, `aria-disabled="true"` instead (the element stays focusable). Inside a Toolbar `aria-disabled="true"` on every element, so the Toggle stays in the arrow sequence. A click runs no `onClick`, a `render` element\'s included, and is cancelled; a `render` element\'s `disabled` disables the part too ([unavailable parts](/concepts/render#unavailable)).',
           },
           ...functionProps("ToggleState", "Rendered from optimistic state; must not suspend."),
           renderProp("button", "ToggleState"),

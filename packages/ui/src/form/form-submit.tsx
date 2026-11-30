@@ -4,7 +4,7 @@ import { useFormStatus } from "react-dom";
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useElementCheck } from "../internal/use-element-check.js";
-import { cancelClick, disabledButton, rendersButton, useRender } from "../internal/use-render.js";
+import { availability, disabledButton, rendersButton, useRender } from "../internal/use-render.js";
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -61,7 +61,7 @@ export interface FormSubmitProps extends Omit<
  * @see https://ui.funstack.work/components/field
  */
 export function FormSubmit({
-  disabled = false,
+  disabled: disabledProp = false,
   className,
   style,
   children,
@@ -81,12 +81,15 @@ export function FormSubmit({
               `<${el.tagName.toLowerCase()}>. Only a submit button submits the form natively.`;
       }),
   );
+  // Its prop, its `render` element's `disabled` or an outer part (conventions 3.6.2).
+  const avail = availability(rest, render, { disabled: disabledProp });
+  const { disabled } = avail;
   const state: FormSubmitState = { pending, disabled };
   // The browser submits (`handlesClick: false`): native `disabled` wherever the element may be a
   // submitter (no `render`, a host `<button>` or `<input>`, a component), the only thing that
   // stops it before hydration and blocks implicit submission; `aria-disabled` and the cancelled
-  // click below on a host element of another tag (`<a>`, `<div>`; conventions 1.2).
-  const disabledProps = disabledButton(render, disabled, { handlesClick: false }).props;
+  // click on a host element of another tag (`<a>`, `<div>`; conventions 1.2).
+  const disabledProps = disabledButton(render, avail, { handlesClick: false }).props;
   return useRender<ComponentPropsWithRef<"button">, FormSubmitState>({
     defaultElement: "button",
     render,
@@ -98,15 +101,14 @@ export function FormSubmit({
     libraryProps: {
       ...(rendersButton(render) && { type: "submit" as const }),
       ...disabledProps,
-      // Only while disabled: an enabled submitter's click is the browser's (and React's).
-      ...(disabled && {
-        // Cancelling the click cancels the submission and a link's navigation.
-        onClick: cancelClick,
-      }),
       "data-pending": dataAttr(pending),
       "data-disabled": dataAttr(disabled),
     },
     ref,
+    // No `onClick` of its own: an enabled submitter's click is the browser's (and React's).
+    // While unavailable the merge installs `cancelClick`, which cancels the submission and a
+    // link's navigation (conventions 3.6.2).
+    unavailable: avail.unavailable,
   });
 }
 

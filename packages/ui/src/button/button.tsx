@@ -32,7 +32,13 @@ import type {
 } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
 import { usePureTrigger } from "../internal/action/use-pure-trigger.js";
-import { disabledButton, rendersButton, resolveRender, useRender } from "../internal/use-render.js";
+import {
+  availability,
+  disabledButton,
+  rendersButton,
+  resolveRender,
+  useRender,
+} from "../internal/use-render.js";
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -154,7 +160,8 @@ export interface ButtonProps extends Omit<
  * `Toolbar.Root` a disabled Button stays focusable (`aria-disabled`).
  *
  * Owned keys (conventions 1.2): `type` (on a `<button>` only), `disabled`, `aria-disabled`,
- * `data-pending`, `data-disabled`, `onClick`.
+ * `data-pending`, `data-disabled`, `onClick`; while disabled and not natively disabled, also
+ * `commandfor`, `command` and `popoverTarget`, removed (conventions 3.6.2 rule 5).
  *
  * @see https://ui.funstack.work/components/button
  */
@@ -163,7 +170,7 @@ export function Button({
   formAction,
   whilePending,
   type,
-  disabled = false,
+  disabled: disabledProp = false,
   focusableWhenDisabled = false,
   transition,
   className,
@@ -189,11 +196,6 @@ export function Button({
       : resolvedType;
   const browserRun =
     clickType !== "button" || rest.commandfor !== undefined || rest.popoverTarget !== undefined;
-  // `focusableWhenDisabled` and a Toolbar opt into the focusable disabled control (APG Toolbar).
-  const disabledProps = disabledButton(render, disabled, {
-    handlesClick: !browserRun,
-    alwaysFocusable: focusableWhenDisabled || toolbar !== null,
-  }).props;
   // Button is the fully user-owned trigger: every activation runs unless the consumer opts in
   // (conventions 2.5.1, design 18).
   const trigger = usePureTrigger({ whilePending, defaultWhilePending: "run" });
@@ -225,6 +227,14 @@ export function Button({
   // must not keep the Button pending (a URL has no pending and no guard, 6.2).
   const formPending = typeof formAction === "function" && (named || (status.pending && submitted));
   const pending = trigger.pending || formPending;
+  // Disabled by its prop, its `render` element's `disabled` or an outer part (conventions 3.6.2).
+  const avail = availability(rest, render, { disabled: disabledProp });
+  const { disabled } = avail;
+  // `focusableWhenDisabled` and a Toolbar opt into the focusable disabled control (APG Toolbar).
+  const disabledProps = disabledButton(render, avail, {
+    handlesClick: !browserRun,
+    alwaysFocusable: focusableWhenDisabled || toolbar !== null,
+  }).props;
 
   useDevWarning(
     action !== undefined && formAction !== undefined,
@@ -259,20 +269,13 @@ export function Button({
       // unavailable (3.6). Native `disabled` wins over it. Both channels' pending.
       ...trigger.pendingProps(disabledProps, pending),
       "data-disabled": dataAttr(disabled),
+      // Never reached while unavailable (disabled, or ignoring while pending): the merge then
+      // leaves `cancelClick` as the element's only `onClick` (conventions 3.6.2).
       onClick: (event: MouseEvent<HTMLButtonElement>) => {
         // `event.defaultPrevented` is never read: an outer part (`Dialog.Trigger`) cancels the
         // click as part of its own mechanism and the Button must still run (design 5.1).
-        if (disabled) {
-          // A disabled link must not navigate either.
-          event.preventDefault();
-          return;
-        }
         if (action === undefined) {
-          // A native button (a `formAction` submitter, a command, a link): only the guard.
-          if (ignoring && formPending) {
-            event.preventDefault();
-            return;
-          }
+          // A native button (a `formAction` submitter, a command, a link).
           submittedWith.current = formAction;
           return;
         }
@@ -293,6 +296,11 @@ export function Button({
         });
       },
     },
+    unavailable: avail.unavailable,
+    // Ignoring while pending (conventions 2.5.1, 3.6.2): the run's in-flight counter, or for a
+    // function `formAction` React's form status (design 6.2), so a held-commit window still
+    // accepts an `action` click (design 5.2).
+    ignoresNow: ignoring ? () => formPending || trigger.ignoresNow() : undefined,
   });
 
   return useTransitionBoundary("Button", transition, instanceType, element);

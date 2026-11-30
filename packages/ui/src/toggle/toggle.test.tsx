@@ -292,7 +292,7 @@ describe("Toggle", () => {
       expect(button()).toHaveAttribute("id", "mine");
     });
 
-    it("element form cannot override disabled: native disabled and data-disabled agree", async () => {
+    it("element form cannot re-enable, and its disabled joins: native disabled and data-disabled agree", async () => {
       const action = vi.fn();
       const { rerender } = render(
         <Toggle disabled pressedChangeAction={action} render={<button disabled={false} />}>
@@ -306,8 +306,21 @@ describe("Toggle", () => {
       });
       expect(action).not.toHaveBeenCalled();
 
+      // Conventions 3.6.2 rule 3: the render element's `disabled` disables the Toggle.
       rerender(
         <Toggle pressedChangeAction={action} render={<button disabled />}>
+          Favorite
+        </Toggle>,
+      );
+      expect(button()).toBeDisabled();
+      expect(button()).toHaveAttribute("data-disabled", "");
+      await act(async () => {
+        button().click();
+      });
+      expect(action).not.toHaveBeenCalled();
+
+      rerender(
+        <Toggle pressedChangeAction={action} render={<button />}>
           Favorite
         </Toggle>,
       );

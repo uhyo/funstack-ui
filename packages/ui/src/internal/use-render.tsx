@@ -14,6 +14,7 @@ import { renderElement, resolveRender } from "./render-element.js";
 import type { ElementLikeProps, RenderElementOptions } from "./render-element.js";
 
 export {
+  availability,
   cancelClick,
   disabledButton,
   isHostButton,
@@ -21,7 +22,7 @@ export {
   resolveRender,
   resolveStateValue,
 } from "./render-element.js";
-export type { DataAttributes } from "./render-element.js";
+export type { Availability, DataAttributes } from "./render-element.js";
 
 export interface UseRenderOptions<Props extends ElementLikeProps, State> extends Omit<
   RenderElementOptions<Props, State>,

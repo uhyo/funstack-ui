@@ -2,7 +2,11 @@
 import { use, useCallback } from "react";
 import type { ComponentPropsWithRef, CSSProperties, MouseEvent, ReactNode } from "react";
 import { dataAttr } from "../internal/data-attr.js";
-import { interceptSummaryClick, useSummaryCheck } from "../internal/details-summary.js";
+import {
+  cancelSummaryClick,
+  interceptSummaryClick,
+  useSummaryCheck,
+} from "../internal/details-summary.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useRender } from "../internal/use-render.js";
 import { AccordionItemContext } from "./accordion-context.js";
@@ -79,17 +83,16 @@ export function AccordionTrigger({
     disabled: item.disabled,
   };
 
-  // JS-free mode attaches no click handler unless the item is disabled (design 2.1 / section 6).
-  const onClick =
-    isLibrary || item.disabled
-      ? (event: MouseEvent<HTMLElement>) => {
-          // A nested control never toggles; any other click is cancelled, which is what keeps the
-          // browser from touching `open`.
-          if (!interceptSummaryClick(event)) return;
-          if (item.disabled || !isLibrary) return;
-          item.dispatch?.(item.value, !item.optimisticOpen, event.nativeEvent);
-        }
-      : undefined;
+  // JS-free mode attaches no click handler (design 2.1 / section 6); while the item is disabled
+  // the merge installs `cancelSummaryClick` as the only one (conventions 3.6.2).
+  const onClick = isLibrary
+    ? (event: MouseEvent<HTMLElement>) => {
+        // A nested control never toggles; any other click is cancelled, which is what keeps the
+        // browser from touching `open`.
+        if (!interceptSummaryClick(event)) return;
+        item.dispatch?.(item.value, !item.optimisticOpen, event.nativeEvent);
+      }
+    : undefined;
 
   const element = useRender<ComponentPropsWithRef<"summary">, AccordionTriggerState>({
     defaultElement: "summary",
@@ -109,6 +112,7 @@ export function AccordionTrigger({
       // Only owned when installed, so a render element keeps its own `onClick` in JS-free mode.
       ...(onClick && { onClick }),
     },
+    unavailable: item.disabled && cancelSummaryClick,
   });
 
   return element;

@@ -3,7 +3,7 @@ import { use } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
-import { rendersButton, useRender } from "../internal/use-render.js";
+import { availability, rendersButton, useRender } from "../internal/use-render.js";
 import type { MenuCheckboxItemProps } from "./menu-checkbox-item.js";
 import { closeStackLater, MenuRadioGroupContext, useMenuContext } from "./menu-context.js";
 import { useMenuItem } from "./use-menu-item.js";
@@ -66,7 +66,7 @@ export function MenuRadioItem<V extends {} = string>(
 export function MenuRadioItem({
   value,
   closeOnActivate = false,
-  disabled = false,
+  disabled: disabledProp = false,
   label,
   className,
   style,
@@ -81,10 +81,15 @@ export function MenuRadioItem({
   const checked = group.value === value;
   const pending = group.pending && checked;
 
+  // Its prop, its `render` element's `disabled` or an outer part (conventions 3.6.2).
+  const avail = availability(rest, render, { disabled: disabledProp });
+  const { disabled } = avail;
+
   const { libraryProps } = useMenuItem({
     part: "Menu.RadioItem",
     role: "menuitemradio",
     disabled,
+    unavailable: avail.unavailable,
     label,
     activate: (event) => {
       const close = closeOnActivate ? closeStackLater(menu, event) : undefined;
@@ -116,6 +121,7 @@ export function MenuRadioItem({
       "data-checked": dataAttr(checked),
       "data-pending": dataAttr(pending),
     },
+    unavailable: avail.unavailable,
   });
 }
 

@@ -130,7 +130,8 @@ export function AccordionPage() {
             name: "disabled",
             type: "boolean",
             default: "false",
-            description: 'Disables every item: Triggers get aria-disabled="true" and never toggle.',
+            description:
+              'Disables every item: Triggers get aria-disabled="true" and never toggle. A click on a disabled control runs no `onClick`, a `render` element\'s included ([unavailable parts](/concepts/render#unavailable)).',
           },
           {
             name: "loop",
@@ -185,7 +186,7 @@ export function AccordionPage() {
             type: "boolean",
             default: "false",
             description:
-              "The Trigger gets aria-disabled and never toggles. Enforced by a click handler, so in JS-free mode it does not hold before hydration.",
+              "The Trigger gets aria-disabled and never toggles. Enforced by a click handler, so in JS-free mode it does not hold before hydration. A click on a disabled control runs no `onClick`, a `render` element's included ([unavailable parts](/concepts/render#unavailable)).",
           },
           {
             name: "transition",

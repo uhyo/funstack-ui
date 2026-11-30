@@ -12,7 +12,7 @@ import type {
   StateValue,
 } from "../internal/types.js";
 import { useControllableAction } from "../internal/action/use-controllable-action.js";
-import { disabledButton, rendersButton, useRender } from "../internal/use-render.js";
+import { availability, disabledButton, rendersButton, useRender } from "../internal/use-render.js";
 
 /**
  * State of `Toggle`, passed to the function forms of `className`, `style`, `children` and `render`.
@@ -65,7 +65,9 @@ export interface ToggleProps extends Omit<
    * Never dispatches. Native `disabled` on a `<button>`; with a link or component `render`,
    * `aria-disabled="true"` instead (the element stays focusable). Inside a `Toolbar.Root`,
    * `aria-disabled="true"` on every element, so the button stays in the toolbar's arrow sequence
-   * (APG Toolbar, conventions 3.6).
+   * (APG Toolbar, conventions 3.6). A click runs no `onClick` (a `render` element's included)
+   * and is cancelled; a `render` element's own `disabled` disables the Toggle too (conventions
+   * 3.6.2).
    *
    * @defaultValue `false`
    */
@@ -91,7 +93,8 @@ export interface ToggleProps extends Omit<
  *
  * Owned keys (conventions 1.5): `type` (on a `<button>`), `aria-pressed`, `disabled`,
  * `aria-disabled` (inside a Toolbar, or a link or component `render`), `data-pressed`,
- * `data-pending`, `data-disabled`, `onClick`.
+ * `data-pending`, `data-disabled`, `onClick`; while disabled and not natively disabled, also
+ * `commandfor`, `command` and `popoverTarget`, removed (conventions 3.6.2 rule 5).
  *
  * @see https://ui.funstack.work/components/toggle
  */
@@ -99,7 +102,7 @@ export function Toggle({
   pressed,
   defaultPressed,
   pressedChangeAction,
-  disabled = false,
+  disabled: disabledProp = false,
   className,
   style,
   children,
@@ -119,6 +122,8 @@ export function Toggle({
     warn: { component: "Toggle", prop: "pressed" },
   });
 
+  const avail = availability(rest, render, { disabled: disabledProp });
+  const { disabled } = avail;
   const state: ToggleState = { pressed: optimistic, pending, disabled };
 
   const element = useRender<ComponentPropsWithRef<"button">, ToggleState>({
@@ -133,24 +138,21 @@ export function Toggle({
     props: rendersButton(render) ? { ...rest, type: "button" } : rest,
     // Library-controlled layer: wins over a `render` element's props.
     libraryProps: {
-      // Owned so that native disabledness, `data-disabled` and the click guard always agree: a
-      // `render` element cannot re-enable (`disabled={false}`) or disable the button on its own.
-      // Inside a Toolbar a disabled Toggle stays focusable and in the arrow sequence (3.6).
-      ...disabledButton(render, disabled, { alwaysFocusable: toolbar !== null }).props,
+      // Owned so that native disabledness, `data-disabled` and the refused click always agree: a
+      // `render` element cannot re-enable (`disabled={false}`) the button; its `disabled` joins
+      // the prop (conventions 3.6.2). Inside a Toolbar a disabled Toggle stays focusable and in
+      // the arrow sequence (3.6).
+      ...disabledButton(render, avail, { alwaysFocusable: toolbar !== null }).props,
       "aria-pressed": optimistic,
       "data-pressed": dataAttr(optimistic),
       "data-pending": dataAttr(pending),
       "data-disabled": dataAttr(disabled),
+      // Replaced by `cancelClick` while unavailable (conventions 3.6.2).
       onClick: (event: MouseEvent<HTMLButtonElement>) => {
-        // Native buttons do not fire `click` when disabled; the guard covers `render` elements
-        // that do not honour `disabled` (a link must not navigate either).
-        if (disabled) {
-          event.preventDefault();
-          return;
-        }
         dispatch(!optimistic, createActionDetails(event.nativeEvent, { reason: "activate" }));
       },
     },
+    unavailable: avail.unavailable,
   });
 
   return element;

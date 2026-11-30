@@ -1,7 +1,7 @@
 // No "use client": the pure half of `useRender`, usable from a directive-free part (a Root that
 // may run as a Server Component, design/components/progress.md 8.1 and implementation note 14.1).
 import { cloneElement, createElement, isValidElement, use } from "react";
-import type { CSSProperties, ReactNode, Ref } from "react";
+import type { CSSProperties, MouseEvent, ReactNode, Ref } from "react";
 import { warnOnce } from "./dev-warn.js";
 import { recipeStyle } from "./inline-style-recipes.js";
 import type { StyleRecipe } from "./inline-style-recipes.js";
@@ -60,6 +60,23 @@ export interface RenderElementOptions<Props extends ElementLikeProps, State> {
    * the style is rendered. `data-fsui-style` is owned either way.
    */
   withheld?: { readonly tokens: string | undefined } | undefined;
+  /**
+   * The part is unavailable (conventions 3.6.2): the element's only `onClick` is `cancelClick`
+   * (`true`) or the given handler (the `<summary>` Triggers, whose cancel leaves a click on a
+   * nested control alone); the pass-through and `render` element `onClick`s are dropped. While
+   * the element is not natively disabled it is no invoker either (rule 5): `popoverTarget`,
+   * `commandfor` and `command` are owned as `undefined`. Use `availability` to compute it.
+   */
+  unavailable?: boolean | ((event: MouseEvent<HTMLElement>) => void) | undefined;
+  /**
+   * A pure trigger ignoring while pending (`whilePending="ignore"`, conventions 2.5.1 and 3.6.2):
+   * read at the click, and while it returns `true` the click runs no `onClick` at all (the
+   * element's, the pass-through one, the library's) and is cancelled, as with `unavailable`. Read
+   * at the click rather than from the render because the guard is the synchronous in-flight
+   * counter: in a held-commit window the part still shows `aria-disabled` but accepts the click
+   * (design/components/button.md 5.2).
+   */
+  ignoresNow?: (() => boolean) | undefined;
 }
 
 const isDev = process.env.NODE_ENV !== "production";
@@ -214,21 +231,66 @@ export function isHostButton<Props, State>(
   return isValidElement(render) && render.type === "button";
 }
 
+/**
+ * Whether a part will act on a click (conventions 3.6.2), from `availability`. Pass `disabled` to
+ * the part's state, `data-disabled` and `disabledButton`, and `unavailable` to `useRender`.
+ */
+export interface Availability {
+  /**
+   * The part is disabled: its own or its owner's `disabled` (`options.disabled`), its `render`
+   * element's `disabled` (rule 3), or a `disabled={true}` an outer part wrote into its props
+   * (rule 4).
+   */
+  readonly disabled: boolean;
+  /**
+   * It will not act on any click: disabled, or an `aria-disabled` `true` / `"true"` in its props
+   * (an outer part's focusable branch or its pending `"ignore"`, rule 4). A pure trigger's own
+   * ignoring while pending is decided at the click instead (`useRender`'s `ignoresNow`).
+   */
+  readonly unavailable: boolean;
+}
+
+function isAriaTrue(value: unknown): boolean {
+  return value === true || value === "true";
+}
+
+/**
+ * Rules 3 and 4 of conventions 3.6.2 for a part that can be disabled: joins the part's own
+ * disablement (`options.disabled`: its prop, its owner's) with its `render` element's `disabled`
+ * (read after `resolveRender`; the function form has no element to read) and with the
+ * `disabled` / `aria-disabled` an outer part of a composition wrote into its `props` (the
+ * pass-through rest).
+ */
+export function availability(
+  props: object,
+  renderProp: unknown,
+  options: { readonly disabled: boolean },
+): Availability {
+  const incoming = props as { readonly disabled?: unknown; readonly "aria-disabled"?: unknown };
+  const render = resolveRender(renderProp);
+  const disabled =
+    options.disabled ||
+    incoming.disabled === true ||
+    (isValidElement<{ disabled?: unknown }>(render) && render.props.disabled === true);
+  return { disabled, unavailable: disabled || isAriaTrue(incoming["aria-disabled"]) };
+}
+
 export interface DisabledButton {
   /**
    * Owned keys, spread where `disabled` goes: `disabled` (owned as absent in the focusable
-   * branch, where the element may not be a host `<button>` and the part's click handler refuses,
-   * so a render element's own is removed), and in that branch only `aria-disabled` (a host
-   * button keeps a consumer's own).
+   * branch, where the element may not be a host `<button>` and the click is cancelled, so a
+   * render element's own is removed), and in that branch only `aria-disabled` (a host button
+   * keeps a consumer's own).
    */
   readonly props: {
     readonly disabled: boolean | undefined;
     readonly "aria-disabled"?: true | undefined;
   };
   /**
-   * Whether an invoker part may render `popovertarget` or `commandfor` / `command`: not when disabled in the
-   * focusable branch, where nothing native stops the command (a component render spreading onto
-   * a real `<button>` would be a live invoker before hydration).
+   * Whether an invoker part may render `popovertarget` or `commandfor` / `command`: not while
+   * unavailable and not natively disabled (the focusable branch, or an outer part's
+   * `aria-disabled`), where nothing native stops the command (a component render spreading onto
+   * a real `<button>` would be a live invoker before hydration; conventions 3.6.2 rule 5).
    */
   readonly invoker: boolean;
 }
@@ -251,23 +313,25 @@ function certainlyNotDisableable<Props, State>(
  * design/components/button.md 17). Native `disabled` on a host `<button>` (the function form
  * included), and wherever the element may be a button and the click's effect is the browser's
  * own (`handlesClick: false`: a submitter, a reset button, a JS-free invoker; only native
- * `disabled` stops those before hydration). `aria-disabled`, which the part's click handler
- * honours by cancelling the click, otherwise: on an element that certainly cannot be natively
- * disabled (a host `<a>`, `<div>`), on a component or other non-button render whose own handler
- * is the action (`handlesClick: true`, the default), and with `alwaysFocusable` (an opt-in
- * focusable disabled control: a menu item, a Toolbar or `focusableWhenDisabled` Button). A part
- * that installs no click handler of its own (`Form.Submit`, a JS-free command part on a host
- * link) installs `cancelClick` while `invoker` is `false`, so the click is cancelled there too.
+ * `disabled` stops those before hydration). `aria-disabled` otherwise: on an element that
+ * certainly cannot be natively disabled (a host `<a>`, `<div>`), on a component or other
+ * non-button render whose own handler is the action (`handlesClick: true`, the default), and
+ * with `alwaysFocusable` (an opt-in focusable disabled control: a menu item, a Toolbar or
+ * `focusableWhenDisabled` Button). In every branch the click of an unavailable part is
+ * cancelled by the merge (`useRender`'s `unavailable`, conventions 3.6.2).
  *
- * When `disabled` and the part's pending `aria-disabled` meet, the native `disabled` wins:
+ * `state` is the part's `availability` (a boolean stands for one where both are equal). When
+ * `disabled` and the part's pending `aria-disabled` meet, the native `disabled` wins:
  * `pendingAriaDisabled` below.
  */
 export function disabledButton<Props, State>(
   render: RenderProp<Props, State> | undefined,
-  disabled: boolean,
+  state: Availability | boolean,
   options: { readonly handlesClick?: boolean; readonly alwaysFocusable?: boolean } = {},
 ): DisabledButton {
   const { handlesClick = true, alwaysFocusable = false } = options;
+  const disabled = typeof state === "boolean" ? state : state.disabled;
+  const unavailable = typeof state === "boolean" ? state : state.unavailable;
   const focusable =
     alwaysFocusable || (handlesClick ? !isHostButton(render) : certainlyNotDisableable(render));
   return {
@@ -275,19 +339,25 @@ export function disabledButton<Props, State>(
       disabled: focusable ? undefined : disabled,
       ...(focusable && { "aria-disabled": disabled ? true : undefined }),
     },
-    invoker: !(focusable && disabled),
+    invoker: !(unavailable && (focusable || !disabled)),
   };
 }
 
 /**
- * The click handler of a disabled part in the `aria-disabled` branch that has no click handler
- * of its own (`Form.Submit`, a JS-free command Trigger / Close on a host link): cancels the
- * click, so a disabled link does not navigate after hydration (conventions 1.2). Installed only
- * while disabled: an enabled render element keeps its own `onClick` as the only one.
+ * The only `onClick` of an unavailable part (conventions 3.6.2, `renderElement`'s
+ * `unavailable`): cancels the click, so a disabled link does not navigate, a submitter does not
+ * submit and an invoker runs no command.
  */
 export function cancelClick(event: { preventDefault(): void }): void {
   event.preventDefault();
 }
+
+/** The invoker attributes an unavailable element owns as absent (conventions 3.6.2 rule 5). */
+const UNAVAILABLE_INVOKER_KEYS = {
+  popoverTarget: undefined,
+  commandfor: undefined,
+  command: undefined,
+} as const;
 
 /**
  * The owned `aria-disabled` of a pure trigger that also renders it while pending (conventions
@@ -350,18 +420,43 @@ export function renderElement<Props extends ElementLikeProps, State>(
   } as Record<string, unknown>;
   // `data-fsui-style` is owned in both modes, so a `render` element never carries a token of its
   // own; while withheld the whole merged `style` is owned as absent (placement.md 12.1).
+  const { unavailable } = options;
   const controlled = {
     ...libraryProps,
     "data-fsui-style": withheld?.tokens,
     ...(withheld !== undefined && { style: undefined }),
+    // Conventions 3.6.2 rule 6: the element's only `onClick` cancels the click.
+    ...(unavailable !== undefined &&
+      unavailable !== false && { onClick: unavailable === true ? cancelClick : unavailable }),
   } as Record<string, unknown>;
+  const mergeOptions = { soleOnClick: unavailable !== undefined && unavailable !== false };
+
+  const { ignoresNow } = options;
+
+  const merge = (elementProps: Record<string, unknown>): Record<string, unknown> => {
+    const merged = mergeProps(partProps, elementProps, controlled, mergeOptions);
+    // Rule 5: an unavailable element that is not natively disabled is no invoker.
+    if (mergeOptions.soleOnClick) {
+      return merged.disabled !== true ? { ...merged, ...UNAVAILABLE_INVOKER_KEYS } : merged;
+    }
+    if (ignoresNow === undefined) return merged;
+    // A pure trigger ignoring a pending run: decided at the click (the in-flight counter).
+    const onClick = merged.onClick as ((event: MouseEvent<HTMLElement>) => void) | undefined;
+    return {
+      ...merged,
+      onClick: (event: MouseEvent<HTMLElement>) => {
+        if (ignoresNow()) cancelClick(event);
+        else onClick?.(event);
+      },
+    };
+  };
 
   if (isValidElement<ElementLikeProps>(render)) {
     // The element's ref is already part of `ref`.
     const { ref: _ignored, ...elementProps } = render.props as Record<string, unknown>;
-    return cloneElement(render, mergeProps(partProps, elementProps, controlled) as Partial<Props>);
+    return cloneElement(render, merge(elementProps) as Partial<Props>);
   }
-  const resolved = mergeProps(partProps, {}, controlled) as unknown as Props;
+  const resolved = merge({}) as unknown as Props;
   if (typeof render === "function") {
     return render(resolved, state);
   }

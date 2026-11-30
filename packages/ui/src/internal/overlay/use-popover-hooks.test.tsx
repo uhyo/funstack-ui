@@ -57,6 +57,7 @@ function Mini({
   const { libraryProps: triggerProps, ref: triggerRef } = usePopoverTrigger(ctx, {
     part: "Mini.Trigger",
     disabled: false,
+    unavailable: false,
     render: link ? <a href="#" /> : undefined,
   });
   const { setElement, renderContent } = usePopoverPopup(ctx, {

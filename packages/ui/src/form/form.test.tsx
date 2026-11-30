@@ -828,7 +828,8 @@ describe("Form: function props and render", () => {
       link.dispatchEvent(event);
     });
     expect(event.defaultPrevented).toBe(true);
-    expect(clicks).toHaveLength(1);
+    // The link's own `onClick` does not run while the part is disabled (conventions 3.6.2).
+    expect(clicks).toHaveLength(0);
   });
 
   it("Form.Submit enabled with a link render has no aria-disabled and no click handler", () => {

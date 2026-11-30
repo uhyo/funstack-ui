@@ -131,7 +131,7 @@ export function ButtonPage() {
             type: "boolean",
             default: "false",
             description:
-              'Native `disabled` and `data-disabled`; never dispatches, and a disabled link does not navigate. With `focusableWhenDisabled` or inside a [Toolbar](/components/toolbar), renders `aria-disabled="true"` instead and cancels the click. So does a `render` element of another tag (a link, where native `disabled` means nothing), and a component `render` whose click only the Button acts on. A component or `<input>` `render` whose click the browser also acts on (`type="submit"` or `"reset"`, the `formAction` default, `commandfor` / `popoverTarget`; with or without `action`) keeps native `disabled`, the only thing that stops a submission or a command before hydration. Native `disabled` wins over the pending `aria-disabled`.',
+              'Native `disabled` and `data-disabled`; never dispatches, and a disabled link does not navigate. With `focusableWhenDisabled` or inside a [Toolbar](/components/toolbar), renders `aria-disabled="true"` instead and cancels the click. So does a `render` element of another tag (a link, where native `disabled` means nothing), and a component `render` whose click only the Button acts on. A component or `<input>` `render` whose click the browser also acts on (`type="submit"` or `"reset"`, the `formAction` default, `commandfor` / `popoverTarget`; with or without `action`) keeps native `disabled`, the only thing that stops a submission or a command before hydration. Native `disabled` wins over the pending `aria-disabled`. A click runs no `onClick`, a `render` element\'s included, and is cancelled; a `render` element\'s `disabled` disables the part too ([unavailable parts](/concepts/render#unavailable)).',
           },
           {
             name: "focusableWhenDisabled",
@@ -240,8 +240,11 @@ export function ButtonPage() {
           action is in flight (also a programmatic <code>click()</code> and the click an implicit
           form submission sends) starts no second run and is <code>preventDefault()</code>ed, so a
           link does not navigate again, a form does not submit again and a <code>command</code> does
-          not run again. Nothing else is blocked: focus, hover and your own event handlers work as
-          usual, and ancestors still see the click.
+          not run again. No <code>onClick</code> runs for that click either: a <code>render</code>{" "}
+          element&apos;s, yours, or that of a Trigger the Button is composed with (
+          <a href="/concepts/render#unavailable">an unavailable part</a>). Nothing else is blocked:
+          focus, hover and your other event handlers work as usual, and ancestors still see the
+          click.
         </p>
         <ul>
           <li>
@@ -458,7 +461,14 @@ import { archive } from "./actions"; // "use server"
         <code>Tooltip.Trigger</code>; a Tooltip keeps opening on hover and focus while the Button is
         pending, because a pending Button is not natively disabled and removes no listeners. A
         second click on the Trigger runs <code>a</code> again unless the Button has{" "}
-        <code>whilePending="ignore"</code>.
+        <code>whilePending="ignore"</code>, in which case that click does not reach the Trigger
+        either (a Popover does not toggle on it).
+      </p>
+      <p>
+        <code>disabled</code> works on either part. A disabled Button stops the Trigger (no open, no{" "}
+        <code>commandfor</code>), and a disabled Trigger stops the Button&apos;s <code>action</code>
+        : the element is unavailable when either part is (
+        <a href="/concepts/render#unavailable">an unavailable part</a>).
       </p>
       <p>
         <code>commandfor</code> / <code>command</code> pass through: without <code>action</code> the

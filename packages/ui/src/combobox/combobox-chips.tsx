@@ -14,7 +14,7 @@ import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
 import { BUTTON_NAME, useNameWarning } from "../internal/use-name-warning.js";
-import { disabledButton, rendersButton, useRender } from "../internal/use-render.js";
+import { availability, disabledButton, rendersButton, useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import { ComboboxChipContext, useComboboxContext } from "./combobox-context.js";
 
@@ -376,7 +376,9 @@ export function ComboboxChipRemove({
   );
   const ref = useMergedRefs<HTMLElement>(registerRef, nameWarning);
   // Read-only (conventions 3.6.1 rule 7): a part whose only job is to change the value.
-  const disabled = ctx.disabled || ctx.readOnly;
+  // Also its `render` element's `disabled` or an outer part (conventions 3.6.2).
+  const avail = availability(rest, render, { disabled: ctx.disabled || ctx.readOnly });
+  const { disabled } = avail;
   const state: ComboboxChipRemoveState = {
     value,
     pending: ctx.multiple && ctx.isPending(value),
@@ -387,15 +389,11 @@ export function ComboboxChipRemove({
   const libraryProps: ComponentPropsWithRef<"button"> & DataAttributes = {
     ...(rendersButton(render) && { type: "button" as const }),
     tabIndex: -1,
-    ...disabledButton(render, disabled).props,
+    ...disabledButton(render, avail).props,
     onPointerDown: (event: PointerEvent<HTMLButtonElement>) => preventDefault(event),
     onMouseDown: (event: MouseEvent<HTMLButtonElement>) => preventDefault(event),
+    // Replaced by `cancelClick` while unavailable (conventions 3.6.2).
     onClick: (event: MouseEvent<HTMLButtonElement>) => {
-      if (disabled) {
-        // A disabled link must not navigate either.
-        event.preventDefault();
-        return;
-      }
       ctx.chips.removeChip(value, event.nativeEvent);
     },
     "data-pending": dataAttr(state.pending),
@@ -413,6 +411,7 @@ export function ComboboxChipRemove({
     props: rest,
     libraryProps,
     ref,
+    unavailable: avail.unavailable,
   });
 }
 

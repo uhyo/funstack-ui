@@ -4,7 +4,7 @@ import type { RenderProp, StateValue } from "../internal/types.js";
 import { usePopoverTrigger } from "../internal/overlay/use-popover-trigger.js";
 import type { PopoverTriggerHookState } from "../internal/overlay/use-popover-trigger.js";
 import { useToolbarContext } from "../internal/toolbar-context.js";
-import { useRender } from "../internal/use-render.js";
+import { availability, useRender } from "../internal/use-render.js";
 import { usePopoverContext } from "./popover-context.js";
 
 /**
@@ -82,9 +82,11 @@ export function PopoverTrigger({
   // Inside a Toolbar a disabled Trigger stays focusable and in the arrow sequence (conventions
   // 3.6).
   const toolbar = useToolbarContext();
+  // Its prop, its `render` element's `disabled` or an outer part (conventions 3.6.2).
+  const avail = availability(rest, render, { disabled });
   const { state, libraryProps, ref } = usePopoverTrigger(ctx, {
     part: "Popover.Trigger",
-    disabled,
+    ...avail,
     render,
     alwaysFocusable: toolbar !== null,
   });
@@ -99,6 +101,7 @@ export function PopoverTrigger({
     props: rest,
     libraryProps,
     ref,
+    unavailable: avail.unavailable,
   });
 }
 

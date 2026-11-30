@@ -12,7 +12,7 @@ import type {
 } from "../internal/types.js";
 import { usePureTrigger } from "../internal/action/use-pure-trigger.js";
 import { useOwnerRequest } from "../internal/action/use-owner-request.js";
-import { rendersButton, useRender } from "../internal/use-render.js";
+import { availability, rendersButton, useRender } from "../internal/use-render.js";
 import { useMenuContext } from "./menu-context.js";
 import { useMenuItem } from "./use-menu-item.js";
 
@@ -104,7 +104,9 @@ export interface MenuItemProps extends Omit<
  * Owned keys (conventions 1.2), omitted from the props type: `type` (on a `<button>`), `role`,
  * `tabIndex` (roving), `aria-disabled`, `onClick`, `onKeyDown`, `onPointerMove`. Also owned:
  * `disabled` (always absent; the prop of the same name is the item's own), `data-pending`,
- * `data-disabled`, `data-fsui-typeahead`.
+ * `data-disabled`, `data-fsui-typeahead`; while disabled, `commandfor`, `command` and
+ * `popoverTarget` (removed: a disabled item composed with a Trigger is no invoker, conventions
+ * 3.6.2 rule 5).
  *
  * @see https://ui.funstack.work/components/menu
  */
@@ -112,7 +114,7 @@ export function MenuItem({
   action,
   closeOnActivate = true,
   whilePending,
-  disabled = false,
+  disabled: disabledProp = false,
   label,
   className,
   style,
@@ -135,11 +137,15 @@ export function MenuItem({
   // `pending` for the close it requested.
   const request = useOwnerRequest(menu.root.popover.pending);
   const pending = trigger.pending || request.pending;
+  // Disabled by its prop, its `render` element's `disabled` or an outer part (conventions 3.6.2).
+  const avail = availability(rest, render, { disabled: disabledProp });
+  const { disabled } = avail;
 
   const { libraryProps } = useMenuItem({
     part: "Menu.Item",
     role: "menuitem",
     disabled,
+    unavailable: avail.unavailable,
     label,
     activate: (event) => {
       const details: MenuItemActionDetails = createActionDetails(event, {});
@@ -183,6 +189,9 @@ export function MenuItem({
       // `undefined`) and `aria-disabled` (the `disabled` prop) are the item's disabled branch.
       ...trigger.pendingProps(libraryProps, pending),
     },
+    unavailable: avail.unavailable,
+    // Ignoring while its own run is in flight (conventions 2.5.1, 3.6.2).
+    ignoresNow: trigger.ignoring ? trigger.ignoresNow : undefined,
   });
 }
 

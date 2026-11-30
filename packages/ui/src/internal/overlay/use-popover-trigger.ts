@@ -6,7 +6,7 @@ import { isPopoverOpen } from "./popover-open.js";
 import { registerTrigger } from "./trigger-ref.js";
 import type { RenderProp } from "../types.js";
 import { useElementCheck } from "../use-element-check.js";
-import { cancelClick, disabledButton, rendersButton } from "../use-render.js";
+import { disabledButton, rendersButton } from "../use-render.js";
 import type { DataAttributes } from "../use-render.js";
 import type { PopoverRootValue } from "./use-overlay-root.js";
 
@@ -25,7 +25,8 @@ const isDev = process.env.NODE_ENV !== "production";
  *   it records (Menu's open cause) must be in place before anything can show the popup. Today the
  *   show waits for the apply effect, so the order is not observable.
  *
- * The caller cancels the click and checks `disabled` first. Handlers only.
+ * The caller cancels the click (an unavailable Trigger never runs it, conventions 3.6.2).
+ * Handlers only.
  */
 export function toggleFromTrigger(
   ctx: PopoverRootValue,
@@ -94,7 +95,9 @@ export type PopoverTriggerHandlers = Pick<
 export interface UsePopoverTriggerOptions<State> {
   /** Public name of the part for development warnings (`"Popover.Trigger"`). */
   readonly part: string;
+  /** The Trigger's `availability` (conventions 3.6.2); pass `unavailable` to `useRender` too. */
   readonly disabled: boolean;
+  readonly unavailable: boolean;
   readonly render: RenderProp<ComponentPropsWithRef<"button">, State> | undefined;
   /**
    * Extra handlers, merged in front of the Trigger's own: for a key both define, the extra one
@@ -156,6 +159,7 @@ export function usePopoverTrigger<State>(
   const {
     part,
     disabled,
+    unavailable,
     render,
     handlers,
     onActivate,
@@ -208,11 +212,11 @@ export function usePopoverTrigger<State>(
     [isLibrary, checkElement, triggerRef, popupRef, part],
   );
 
+  // Replaced by `cancelClick` while unavailable (conventions 3.6.2), in both modes.
   const onClick = (event: MouseEvent<HTMLElement>) => {
     // Cancelling the click cancels the popover toggle (it runs as the button's activation
     // behaviour, only if the click was not cancelled). Enter and Space synthesise the same click.
     event.preventDefault();
-    if (disabled) return;
     if (onActivate !== undefined) onActivate(event);
     else toggleFromTrigger(ctx, event.nativeEvent);
   };
@@ -233,23 +237,11 @@ export function usePopoverTrigger<State>(
   }
   // The click handler is installed in library mode only; in JS-free mode the activation needs
   // native `disabled` to stop it.
-  const disabledProps = disabledButton(render, disabled, {
-    handlesClick: isLibrary,
-    alwaysFocusable: submenuItem || alwaysFocusable,
-  });
-  if (!isLibrary && !disabledProps.invoker) {
-    // JS-free mode, disabled in the `aria-disabled` branch (a host link): nothing native stops the
-    // click, so cancel it (a disabled link must not navigate). Only while disabled, after the
-    // component's own handler.
-    const extra = handlers?.onClick;
-    merged.onClick =
-      extra === undefined
-        ? cancelClick
-        : (event) => {
-            extra(event);
-            cancelClick(event);
-          };
-  }
+  const disabledProps = disabledButton(
+    render,
+    { disabled, unavailable },
+    { handlesClick: isLibrary, alwaysFocusable: submenuItem || alwaysFocusable },
+  );
 
   const invoker = disabledProps.invoker && rendersButton(render);
 

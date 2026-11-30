@@ -18,7 +18,7 @@ import { useLatest } from "../internal/use-latest.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
 import { toggleFromTrigger, usePopoverTrigger } from "../internal/overlay/use-popover-trigger.js";
 import type { PopoverTriggerHookState } from "../internal/overlay/use-popover-trigger.js";
-import { useRender } from "../internal/use-render.js";
+import { availability, useRender } from "../internal/use-render.js";
 import { useMenuContext } from "./menu-context.js";
 import type { MenuContextValue } from "./menu-context.js";
 import { edgeItem, focusItem, hasModifier, isRtl } from "./menu-dom.js";
@@ -142,7 +142,7 @@ function openFromBar(menu: MenuContextValue, event: Event, focus: MenubarOpenFoc
  * @see https://ui.funstack.work/components/menu
  */
 export function MenuTrigger({
-  disabled = false,
+  disabled: disabledProp = false,
   className,
   style,
   children,
@@ -150,6 +150,9 @@ export function MenuTrigger({
   ...rest
 }: MenuTriggerProps) {
   const menu = useMenuContext("Menu.Trigger");
+  // Its prop, its `render` element's `disabled` or an outer part (conventions 3.6.2).
+  const avail = availability(rest, render, { disabled: disabledProp });
+  const { disabled } = avail;
   // The Popup is labelled by this id only while a Trigger is mounted (#218).
   const { registerTrigger } = menu;
   useLayoutEffect(registerTrigger, [registerTrigger]);
@@ -168,7 +171,7 @@ export function MenuTrigger({
   // inline-end arrow instead, as a submenu trigger does (design/components/toggle-group.md 7.4).
   const toolbar = useToolbarContext();
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (disabled || hasModifier(event)) return;
+    if (avail.unavailable || hasModifier(event)) return;
     let which: "first" | "last";
     if (!inBar && toolbar?.orientation === "vertical") {
       const openKey = isRtl(event.currentTarget) ? "ArrowLeft" : "ArrowRight";
@@ -206,7 +209,7 @@ export function MenuTrigger({
     bar === null
       ? undefined
       : (event: PointerEvent<HTMLButtonElement>) => {
-          if (event.pointerType === "touch" || disabled || menu.popover.intended()) return;
+          if (event.pointerType === "touch" || avail.unavailable || menu.popover.intended()) return;
           const element = event.currentTarget;
           if (!bar.otherIntended(element)) return;
           bar.switchTo(element, "none", event.nativeEvent, true);
@@ -218,7 +221,7 @@ export function MenuTrigger({
     ref: triggerRef,
   } = usePopoverTrigger(menu.popover, {
     part: "Menu.Trigger",
-    disabled,
+    ...avail,
     render,
     // An item of a Menubar, or of a Toolbar (conventions 3.6): disabled stays focusable.
     alwaysFocusable: inBar || toolbar !== null,
@@ -257,6 +260,7 @@ export function MenuTrigger({
       "aria-haspopup": "menu",
     },
     ref,
+    unavailable: avail.unavailable,
   });
 }
 

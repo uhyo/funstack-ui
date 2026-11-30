@@ -6,7 +6,7 @@ import type { RenderProp, StateValue } from "../internal/types.js";
 import { registerTrigger } from "../internal/overlay/trigger-ref.js";
 import { useToolbarContext } from "../internal/toolbar-context.js";
 import { useElementCheck } from "../internal/use-element-check.js";
-import { cancelClick, disabledButton, rendersButton, useRender } from "../internal/use-render.js";
+import { availability, disabledButton, rendersButton, useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import { useDialogContext } from "./dialog-context.js";
 import type { DialogNamespace } from "./dialog-context.js";
@@ -96,10 +96,21 @@ DialogTrigger.displayName = "DialogTrigger";
 
 /** The body of `Dialog.Trigger`, also run by `AlertDialog.Trigger` (alert-dialog.md 8). */
 export function useDialogTrigger(
-  { disabled = false, className, style, children, render, ...rest }: DialogTriggerProps,
+  {
+    disabled: disabledProp = false,
+    className,
+    style,
+    children,
+    render,
+    ...rest
+  }: DialogTriggerProps,
   namespace: DialogNamespace,
 ): ReactNode {
   const ctx = useDialogContext(`${namespace}.Trigger`);
+  // Its prop, its `render` element's `disabled` (`render={<Menu.Item disabled />}`) or an outer
+  // part (conventions 3.6.2).
+  const avail = availability(rest, render, { disabled: disabledProp });
+  const { disabled } = avail;
   const isLibrary = ctx.mode === "library";
   const { modal, ids, triggerRef, popupRef } = ctx;
 
@@ -168,7 +179,7 @@ export function useDialogTrigger(
   // Trigger stays focusable instead (conventions 3.6): no command is rendered and the click is
   // cancelled.
   const toolbar = useToolbarContext();
-  const disabledProps = disabledButton(render, disabled, {
+  const disabledProps = disabledButton(render, avail, {
     handlesClick: installClick,
     alwaysFocusable: toolbar !== null,
   });
@@ -184,18 +195,13 @@ export function useDialogTrigger(
   const onPointerDown = () => {
     pressedOpen.current = popupRef.current?.open ?? false;
   };
+  // Replaced by `cancelClick` while unavailable (conventions 3.6.2), in every mode.
   const onClick = (event: MouseEvent<HTMLElement>) => {
     if (isLibrary) {
       // Cancelling the click cancels the command (it runs as the button's activation
       // behaviour, only if the click was not cancelled).
       event.preventDefault();
-      if (disabled) return;
       ctx.requestOpen(event.nativeEvent, "activate");
-      return;
-    }
-    if (disabled) {
-      // A disabled link must not navigate either.
-      event.preventDefault();
       return;
     }
     const wasOpen = event.detail > 0 && pressedOpen.current;
@@ -215,9 +221,6 @@ export function useDialogTrigger(
     // Only owned when installed, so a render element keeps its own `onClick` in modal JS-free
     // mode (Accordion's rule).
     ...(installClick && { onClick }),
-    // Modal JS-free mode, disabled in the `aria-disabled` branch (a host link): nothing native
-    // stops the click, so it is cancelled (a disabled link must not navigate).
-    ...(!installClick && !disabledProps.invoker && { onClick: cancelClick }),
     ...(installPress && { onPointerDown }),
     "data-open": dataAttr(state.open),
     "data-pending": dataAttr(state.pending),
@@ -236,5 +239,6 @@ export function useDialogTrigger(
     props: rest,
     libraryProps,
     ref: libraryRef,
+    unavailable: avail.unavailable,
   });
 }
