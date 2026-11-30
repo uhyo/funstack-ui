@@ -261,6 +261,16 @@ What the user sees while the open is pending:
 The line is "parts versus dismissals", as in Popover 2.3. A close a part asks for is a request;
 a dismissal is a fact (2.7, conventions 3.9).
 
+**On a controlled Root with no `openChangeAction` a part's close is a fact too** (conventions
+3.9.14): there is no one to ask, so the first five rows below become "the library records the
+intent and calls `close(returnValue)` in the event; `onOpenChange(false, { reason: "activate",
+returnValue })`", with no transition, no pending state and the CSS exit. A Trigger part does
+nothing there (development warning). This is the shape for a dialog the app opens itself:
+
+```tsx
+<Dialog.Root open={editing} onOpenChange={setEditing}>   {/* Close and Escape both close at once */}
+```
+
 | Close | Owner | What happens | `reason` | `details.event` | `details.returnValue` |
 | --- | --- | --- | --- | --- | --- |
 | `Dialog.Close` without `action` | library | click cancelled (so the `request-close` command does not run); `requestClose` dispatches `false`; on the urgent path committed `false` is written urgently and the deferred commit follows, on the awaited path `openChangeAction(false)` is awaited and committed `false` commits; apply effect `close(value)` (view transition if `transition` is set) | `"activate"` | the `click` `MouseEvent` | the Close's `value`, `""` without |
@@ -388,8 +398,10 @@ emits no HTML). A dialog whose pre-hydration experience matters is written in JS
 ### 2.5 Controlled `open` and the apply effect
 
 In library mode the Popup re-applies committed state to the DOM in a layout effect after every
-commit, **only while nothing is in flight** (Root not pending and no dispatch unsettled, the
-Accordion rule):
+commit, **while nothing is in flight** (Root not pending and no dispatch unsettled, the
+Accordion rule) **or when the rendered value is the latest intent** (conventions 3.9.15: a
+parent that sets `open={false}` urgently while a Close part's request is still held closes
+the dialog at once):
 
 - committed `true`, dialog closed, and no `close` event outstanding (`awaitingClose`): write
   `autofocus` on the `initialFocus` target (section 6) and call `showModal()` or `show()`,

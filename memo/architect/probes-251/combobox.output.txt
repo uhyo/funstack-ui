@@ -1,0 +1,34 @@
+## chromium
+PROBE plain | master | other save=false | action=none | text 0 | listbox closed at 31 | input data-pending at close false | pending ends at 31 | final text "Grace Hopper" open=false
+PROBE plain | master | other save=false | action=await | text 0 | listbox closed at 1524 | input data-pending at close false | pending ends at 1524 | final text "Grace Hopper" open=false
+PROBE plain | master | other save=false | action=reject | text 0 | listbox closed at NEVER | input data-pending at close false | pending ends at 3023 | final text "" open=true
+PROBE plain | master | other save=true | action=none | text 0 | listbox closed at 13 | input data-pending at close true | pending ends at 1342 | final text "Grace Hopper" open=false
+PROBE plain | master | other save=true | action=await | text 0 | listbox closed at 1511 | input data-pending at close false | pending ends at 1511 | final text "Grace Hopper" open=false
+PROBE plain | master | other save=true | action=reject | text 0 | listbox closed at NEVER | input data-pending at close false | pending ends at 3021 | final text "" open=true
+PROBE plain | proto | other save=false | action=none | text 0 | listbox closed at 11 | input data-pending at close false | pending ends at 11 | final text "Grace Hopper" open=false
+PROBE plain | proto | other save=false | action=await | text 0 | listbox closed at 11 | input data-pending at close true | pending ends at 1508 | final text "Grace Hopper" open=false
+PROBE plain | proto | other save=false | action=reject | text 0 | listbox closed at 12 | input data-pending at close true | pending ends at 1510 | final text "" open=false
+PROBE plain | proto | other save=true | action=none | text 0 | listbox closed at 11 | input data-pending at close false | pending ends at 11 | final text "Grace Hopper" open=false
+PROBE plain | proto | other save=true | action=await | text 0 | listbox closed at 10 | input data-pending at close true | pending ends at 1508 | final text "Grace Hopper" open=false
+PROBE plain | proto | other save=true | action=reject | text 0 | listbox closed at 13 | input data-pending at close true | pending ends at 1510 | final text "" open=false
+PROBE palette | master | in the action | listbox closed at 11 | dialog closed at 1278 | command ran at 1278
+PROBE palette | master | queueMicrotask | listbox closed at 14 | dialog closed at 14 | command ran at 14
+PROBE palette | proto | in the action | listbox closed at 12 | dialog closed at 1277 | command ran at 1277
+PROBE palette | proto | queueMicrotask | listbox closed at 15 | dialog closed at 15 | command ran at 15
+## firefox
+PROBE plain | master | other save=false | action=none | text 0 | listbox closed at 31 | input data-pending at close false | pending ends at 31 | final text "Grace Hopper" open=false
+PROBE plain | master | other save=false | action=await | text 0 | listbox closed at 1519 | input data-pending at close false | pending ends at 1519 | final text "Grace Hopper" open=false
+PROBE plain | master | other save=false | action=reject | text 0 | listbox closed at NEVER | input data-pending at close false | pending ends at 3018 | final text "" open=true
+PROBE plain | master | other save=true | action=none | text 0 | listbox closed at 26 | input data-pending at close true | pending ends at 1315 | final text "Grace Hopper" open=false
+PROBE plain | master | other save=true | action=await | text 0 | listbox closed at 1534 | input data-pending at close false | pending ends at 1534 | final text "Grace Hopper" open=false
+PROBE plain | master | other save=true | action=reject | text 0 | listbox closed at NEVER | input data-pending at close false | pending ends at 3029 | final text "" open=true
+PROBE plain | proto | other save=false | action=none | text 0 | listbox closed at 23 | input data-pending at close false | pending ends at 23 | final text "Grace Hopper" open=false
+PROBE plain | proto | other save=false | action=await | text 0 | listbox closed at 24 | input data-pending at close true | pending ends at 1521 | final text "Grace Hopper" open=false
+PROBE plain | proto | other save=false | action=reject | text 0 | listbox closed at 21 | input data-pending at close true | pending ends at 1518 | final text "" open=false
+PROBE plain | proto | other save=true | action=none | text 0 | listbox closed at 20 | input data-pending at close false | pending ends at 20 | final text "Grace Hopper" open=false
+PROBE plain | proto | other save=true | action=await | text 0 | listbox closed at 21 | input data-pending at close true | pending ends at 1519 | final text "Grace Hopper" open=false
+PROBE plain | proto | other save=true | action=reject | text 0 | listbox closed at 20 | input data-pending at close true | pending ends at 1512 | final text "" open=false
+PROBE palette | master | in the action | listbox closed at 22 | dialog closed at 1266 | command ran at 1266
+PROBE palette | master | queueMicrotask | listbox closed at 25 | dialog closed at 25 | command ran at 25
+PROBE palette | proto | in the action | listbox closed at 20 | dialog closed at 1261 | command ran at 1261
+PROBE palette | proto | queueMicrotask | listbox closed at 25 | dialog closed at 25 | command ran at 25

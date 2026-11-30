@@ -38,8 +38,13 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
      always was. The own transition is entered first, with the transition types and the
      optimistic update, and the action is called and awaited inside it. Nothing about these
      owners changes. A component that wraps the consumer's action passes `undefined` when the
-     consumer passed none; a wrapper that is always there (Combobox's value, the commit of
-     Slider and NumberField, the checkable Menu items) keeps those dispatches on this path.
+     owner is uncontrolled and the consumer passed none (conventions 2.3, "Action prop means
+     the consumer's"): Combobox's value, the commit of Slider and NumberField
+     (`useStepCommit`), Menu's `CheckboxItem` and `RadioGroup`. What the wrapper did after the
+     action (the close of `closeOnActivate`) the part then does directly in the event, after
+     the dispatch; what it did on rejection has no case. A controlled owner keeps its wrapper:
+     it is on this path whatever is passed, and the wrapper is where a non-adopted value is
+     noticed (Combobox's text rollback).
   2. **Uncontrolled, no action prop**: the urgent path. No transition, no optimistic update.
   The urgent path is: advance the latest-dispatch counters (and the in-flight intent, if any
   dispatch is in flight); record the write as the urgent intent; for single-valued state
