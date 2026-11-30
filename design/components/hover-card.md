@@ -841,6 +841,11 @@ const [open, setOpen] = useState(false);
 `setOpen` in the action is a transition update, in the handler an urgent one (conventions
 3.9.1). Never wrap the handler's update in `startTransition`.
 
+A controlled HoverCard needs `openChangeAction` to open by interest: without it every open the
+Trigger asks for (hover, focus) is dropped, with the development warning of conventions 3.9.14
+once per Root, because the library cannot ask and cannot show a card whose content the parent
+has not mounted. `open` + `onOpenChange` alone is a card the parent opens itself.
+
 ### 11.5 Both flags
 
 ```tsx

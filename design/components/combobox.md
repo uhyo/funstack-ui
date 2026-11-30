@@ -1510,10 +1510,12 @@ popup, so its press is not a light dismiss, 3.3). Three things specific to this 
   (shielded, no page cross-fade) and `showPopover()` in its layout effect (the box as `new`).
 - Types: every value dispatch adds `fsui-combobox` and `fsui-combobox-select`; the open and
   close dispatches add `fsui-combobox-open` / `fsui-combobox-close`. A pick makes two
-  dispatches in one event (5.2), so `fsui-combobox-close` is on the close's commit (the
-  deferred commit of the event on the urgent path) and `fsui-combobox-select` on the commit
-  that ends the value's action; with no `valueChangeAction` both are urgent-path dispatches of
-  one event and their types share its deferred commit.
+  dispatches in one event (5.2), and React queues types per root, so both dispatches' types
+  (`fsui-combobox-select`, `fsui-combobox-close`, the instance type) are on the first eligible
+  commit, the close's. That is the one view transition of a pick with a string `transition`:
+  the Popup's string is live only in the render that changes `open` (conventions 5.1, "The
+  string is live for one commit"), so the commit that ends the value's action, which carries
+  the same types again, starts none.
 - **The CSS exit of 11.3 is cut by the library while a view transition runs** (Popover 10.2,
   Dialog 10.3, conventions 5.1). The library-driven closes (an accepted option, the
   Trigger, a controlled close) hide the listbox with `hidePopover()` in the layout effect of a

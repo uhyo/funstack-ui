@@ -1,0 +1,105 @@
+diff --git a/packages/ui/src/combobox/combobox-popup.tsx b/packages/ui/src/combobox/combobox-popup.tsx
+index d8c22100..a2ca31aa 100644
+--- a/packages/ui/src/combobox/combobox-popup.tsx
++++ b/packages/ui/src/combobox/combobox-popup.tsx
+@@ -186,7 +186,7 @@ export function ComboboxPopup({
+     ref,
+   });
+ 
+-  return useTransitionBoundary("Combobox.Popup", transition, popover.instanceType, element);
++  return useTransitionBoundary("Combobox.Popup", transition, popover.instanceType, element, popover.deferred);
+ }
+ 
+ ComboboxPopup.displayName = "ComboboxPopup";
+diff --git a/packages/ui/src/combobox/combobox-root.tsx b/packages/ui/src/combobox/combobox-root.tsx
+index 1f62407e..d3554c76 100644
+--- a/packages/ui/src/combobox/combobox-root.tsx
++++ b/packages/ui/src/combobox/combobox-root.tsx
+@@ -1092,6 +1092,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
+     writeText(label, "activate", event, true);
+     // Re-accepting the selected option dispatches nothing (conventions 2.3 item 8).
+     if (optionValue !== selection.optimistic) {
++      if ((globalThis as { __closeFirst?: boolean }).__closeFirst === true) popover.requestClose(event, "activate");
+       dispatchValue(optionValue, event, { reason: "activate", custom: false }, label);
+     }
+     // Design 5.2: the close is a request of its own, made in the pick's event on `open`'s own
+diff --git a/packages/ui/src/internal/action/use-controllable-action.ts b/packages/ui/src/internal/action/use-controllable-action.ts
+index 561cc360..39f19125 100644
+--- a/packages/ui/src/internal/action/use-controllable-action.ts
++++ b/packages/ui/src/internal/action/use-controllable-action.ts
+@@ -322,10 +322,11 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
+         // commit. Started whenever there are types: it starts no view transition of its own,
+         // idle or held, a consumer's boundary nearby included (#206 S2).
+         const types = transitionTypes?.(next, prev, details) ?? [];
+-        if (types.length > 0) {
++        const MODE = (globalThis as { __companion?: string }).__companion ?? "state";
++        if (types.length > 0 && MODE !== "none") {
+           startTransition(() => {
+             for (const type of types) addTransitionType(type);
+-            setTypeTick((tick) => tick + 1);
++            if (MODE !== "empty") setTypeTick((tick) => tick + 1);
+           });
+         }
+         return;
+diff --git a/packages/ui/src/internal/transition-boundary.tsx b/packages/ui/src/internal/transition-boundary.tsx
+index 37cdf860..1b94a2eb 100644
+--- a/packages/ui/src/internal/transition-boundary.tsx
++++ b/packages/ui/src/internal/transition-boundary.tsx
+@@ -1,9 +1,10 @@
+ "use client";
+-import { useMemo, useState, ViewTransition } from "react";
++import { useEffect, useLayoutEffect, useMemo, useState, ViewTransition } from "react";
+ import type { ReactNode, ViewTransitionClass } from "react";
+ 
+ import { useDevWarning } from "./use-dev-warning.js";
+ 
++const NO_VALUE = Symbol("no value");
+ const isDev = process.env.NODE_ENV !== "production";
+ 
+ /**
+@@ -44,7 +45,17 @@ export function useTransitionBoundary(
+   transition: ViewTransitionClass | undefined,
+   instanceType: string,
+   node: ReactNode,
++  value: unknown = NO_VALUE,
+ ): ReactNode {
++  const GATE = value === NO_VALUE ? "off" : ((globalThis as { __gate?: string }).__gate ?? "passive");
++  const [applied, setApplied] = useState(value);
++  const changing = GATE === "off" || !Object.is(applied, value);
++  useEffect(() => {
++    if (GATE === "passive" && !Object.is(applied, value)) setApplied(value);
++  });
++  useLayoutEffect(() => {
++    if (GATE === "layout" && !Object.is(applied, value)) setApplied(value);
++  });
+   const hasBoundary = transition !== undefined;
+   const [initial] = useState(hasBoundary);
+   useDevWarning(
+@@ -57,8 +68,13 @@ export function useTransitionBoundary(
+   );
+   const shorthand = typeof transition === "string" && transition !== "none" ? transition : null;
+   const map = useMemo(
+-    () => (shorthand === null ? null : { [instanceType]: shorthand, default: "none" }),
+-    [shorthand, instanceType],
++    () =>
++      shorthand === null
++        ? null
++        : changing
++          ? { [instanceType]: shorthand, default: "none" }
++          : { default: "none" },
++    [shorthand, instanceType, changing],
+   );
+   if (transition === undefined) return node;
+   if (map !== null && shorthand !== null) {
+diff --git a/packages/ui/src/popover/popover-popup.tsx b/packages/ui/src/popover/popover-popup.tsx
+index 43d7e039..a5940fbf 100644
+--- a/packages/ui/src/popover/popover-popup.tsx
++++ b/packages/ui/src/popover/popover-popup.tsx
+@@ -233,6 +233,7 @@ export function PopoverPopup({
+     isLibrary ? transition : undefined,
+     ctx.instanceType,
+     element,
++    ctx.deferred,
+   );
+ }
+ 

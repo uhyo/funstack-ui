@@ -1,0 +1,100 @@
+## chromium, sticky
+PROBE gate=off | openBeforeSave | later transition: parent | open=true | VT at open: 1 | VT: 9ms[fsui-popover,fsui-popover-open,INST]
+PROBE gate=off | openBeforeSave | later transition: sibling | open=true | VT at open: 1 | VT: 4ms[fsui-popover,fsui-popover-open,INST]
+PROBE gate=off | openBeforeSave | later transition: none | open=false | VT at open: 1 | VT: 3ms[fsui-popover,fsui-popover-open,INST]  404ms[fsui-button,INST,fsui-popover,fsui-popover-close,INST]
+PROBE gate=off | openDuringSave | later transition: parent | open=true | VT at open: 1 | VT: 104ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST]  1503ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST]
+PROBE gate=off | openDuringSave | later transition: sibling | open=true | VT at open: 1 | VT: 103ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST]  1502ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST]
+PROBE gate=off | openDuringSave | later transition: none | open=false | VT at open: 1 | VT: 103ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST]  404ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST,fsui-popover-close]
+PROBE gate=passive | openBeforeSave | later transition: parent | open=true | VT at open: 1 | VT: 2ms[fsui-popover,fsui-popover-open,INST]
+PROBE gate=passive | openBeforeSave | later transition: sibling | open=true | VT at open: 1 | VT: 2ms[fsui-popover,fsui-popover-open,INST]
+PROBE gate=passive | openBeforeSave | later transition: none | open=false | VT at open: 1 | VT: 2ms[fsui-popover,fsui-popover-open,INST]  404ms[fsui-button,INST,fsui-popover,fsui-popover-close,INST]
+PROBE gate=passive | openDuringSave | later transition: parent | open=true | VT at open: 1 | VT: 103ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST]
+PROBE gate=passive | openDuringSave | later transition: sibling | open=true | VT at open: 1 | VT: 103ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST]
+PROBE gate=passive | openDuringSave | later transition: none | open=false | VT at open: 1 | VT: 103ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST]  405ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST,fsui-popover-close]
+PROBE gate=layout | openBeforeSave | later transition: parent | open=true | VT at open: 1 | VT: 3ms[fsui-popover,fsui-popover-open,INST]
+PROBE gate=layout | openBeforeSave | later transition: sibling | open=true | VT at open: 1 | VT: 2ms[fsui-popover,fsui-popover-open,INST]
+PROBE gate=layout | openBeforeSave | later transition: none | open=false | VT at open: 1 | VT: 2ms[fsui-popover,fsui-popover-open,INST]  404ms[fsui-button,INST,fsui-popover,fsui-popover-close,INST]
+PROBE gate=layout | openDuringSave | later transition: parent | open=true | VT at open: 1 | VT: 103ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST]
+PROBE gate=layout | openDuringSave | later transition: sibling | open=true | VT at open: 1 | VT: 103ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST]
+PROBE gate=layout | openDuringSave | later transition: none | open=false | VT at open: 1 | VT: 103ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST]  404ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST,fsui-popover-close]
+## chromium, vt
+PROBE off | closeFirst=false | keepMounted=false | action1500 | closed 38 | VT: 9ms[cb,cb-select,cb-close,INST]  1506ms[cb,cb-select,cb-close,INST] | late mutations in popup: 1506:attributes:DIV@style 1506:attributes:DIV@style 1773:attributes:DIV@style 1773:attributes:DIV@style
+PROBE off | closeFirst=false | keepMounted=false | action1500+retype | closed 32 | VT: 5ms[cb,cb-select,cb-close,INST]  442ms[cb,cb-select,cb-close,INST,cb-open]  1503ms[cb,cb-select,cb-close,INST,cb-open] | late mutations in popup: 1503:attributes:DIV@style 1503:attributes:DIV@style 1506:attributes:DIV@data-pending 1766:attributes:DIV@style 1766:attributes:DIV@style
+PROBE off | closeFirst=false | keepMounted=false | syncAction | closed 33 | VT: 4ms[cb,cb-select,cb-close,INST] | late mutations in popup: none
+PROBE off | closeFirst=false | keepMounted=false | noAction+save | closed 35 | VT: 4ms[fsui-button,INST,cb,cb-select,cb-close,INST] | late mutations in popup: none
+PROBE off | closeFirst=false | keepMounted=false | noAction idle | closed 37 | VT: 5ms[cb,cb-select,cb-close,INST] | late mutations in popup: none
+PROBE off | closeFirst=false | keepMounted=true | action1500 | closed 32 | VT: 5ms[cb,cb-select,cb-close,INST]  1503ms[cb,cb-select,cb-close,INST] | late mutations in popup: 1503:attributes:DIV@style 1503:attributes:DIV@style 1507:attributes:DIV@style 1507:attributes:DIV@style 1507:childList:DIV 1507:attributes:DIV@data-active 1507:attributes:DIV@data-pending 1507:childList:DIV 1507:attributes:DIV@aria-busy 1507:attributes:DIV@data-stale 1507:attributes:DIV@data-empty
+PROBE off | closeFirst=false | keepMounted=true | action1500+retype | closed 37 | VT: 6ms[cb,cb-select,cb-close,INST]  446ms[cb,cb-select,cb-close,INST,cb-open]  1503ms[cb,cb-select,cb-close,INST,cb-open] | late mutations in popup: 1503:attributes:DIV@style 1503:attributes:DIV@style 1505:attributes:DIV@data-pending 1766:attributes:DIV@style 1766:attributes:DIV@style
+PROBE off | closeFirst=false | keepMounted=true | syncAction | closed 34 | VT: 4ms[cb,cb-select,cb-close,INST] | late mutations in popup: none
+PROBE off | closeFirst=false | keepMounted=true | noAction+save | closed 37 | VT: 5ms[fsui-button,INST,cb,cb-select,cb-close,INST] | late mutations in popup: 1442:childList:DIV 1442:attributes:DIV@data-active 1442:attributes:DIV@data-pending 1442:childList:DIV 1442:attributes:DIV@aria-busy 1442:attributes:DIV@data-stale 1442:attributes:DIV@data-empty
+PROBE off | closeFirst=false | keepMounted=true | noAction idle | closed 34 | VT: 5ms[cb,cb-select,cb-close,INST] | late mutations in popup: none
+PROBE passive | closeFirst=false | keepMounted=false | action1500 | closed 33 | VT: 5ms[cb,cb-select,cb-close,INST] | late mutations in popup: none
+PROBE passive | closeFirst=false | keepMounted=false | action1500+retype | closed 33 | VT: 5ms[cb,cb-select,cb-close,INST]  442ms[cb,cb-select,cb-close,INST,cb-open] | late mutations in popup: 1502:attributes:DIV@data-pending
+PROBE passive | closeFirst=false | keepMounted=false | syncAction | closed 33 | VT: 5ms[cb,cb-select,cb-close,INST] | late mutations in popup: none
+PROBE passive | closeFirst=false | keepMounted=false | noAction+save | closed 22 | VT: 4ms[fsui-button,INST,cb,cb-select,cb-close,INST] | late mutations in popup: none
+PROBE passive | closeFirst=false | keepMounted=false | noAction idle | closed 34 | VT: 5ms[cb,cb-select,cb-close,INST] | late mutations in popup: none
+PROBE passive | closeFirst=false | keepMounted=true | action1500 | closed 35 | VT: 5ms[cb,cb-select,cb-close,INST] | late mutations in popup: 1503:childList:DIV 1503:attributes:DIV@data-active 1503:attributes:DIV@data-pending 1503:childList:DIV 1503:attributes:DIV@aria-busy 1503:attributes:DIV@data-stale 1503:attributes:DIV@data-empty
+PROBE passive | closeFirst=false | keepMounted=true | action1500+retype | closed 34 | VT: 4ms[cb,cb-select,cb-close,INST]  442ms[cb,cb-select,cb-close,INST,cb-open] | late mutations in popup: 1502:attributes:DIV@data-pending
+PROBE passive | closeFirst=false | keepMounted=true | syncAction | closed 34 | VT: 4ms[cb,cb-select,cb-close,INST] | late mutations in popup: none
+PROBE passive | closeFirst=false | keepMounted=true | noAction+save | closed 21 | VT: 4ms[fsui-button,INST,cb,cb-select,cb-close,INST] | late mutations in popup: 1442:childList:DIV 1442:attributes:DIV@data-active 1442:attributes:DIV@data-pending 1442:childList:DIV 1442:attributes:DIV@aria-busy 1442:attributes:DIV@data-stale 1442:attributes:DIV@data-empty
+PROBE passive | closeFirst=false | keepMounted=true | noAction idle | closed 33 | VT: 4ms[cb,cb-select,cb-close,INST] | late mutations in popup: none
+PROBE layout | closeFirst=false | keepMounted=false | action1500 | closed 35 | VT: 5ms[cb,cb-select,cb-close,INST] | late mutations in popup: none
+PROBE layout | closeFirst=false | keepMounted=false | action1500+retype | closed 33 | VT: 4ms[cb,cb-select,cb-close,INST]  442ms[cb,cb-select,cb-close,INST,cb-open] | late mutations in popup: 1502:attributes:DIV@data-pending
+PROBE layout | closeFirst=false | keepMounted=false | syncAction | closed 33 | VT: 4ms[cb,cb-select,cb-close,INST] | late mutations in popup: none
+PROBE layout | closeFirst=false | keepMounted=false | noAction+save | closed 22 | VT: 4ms[fsui-button,INST,cb,cb-select,cb-close,INST] | late mutations in popup: none
+PROBE layout | closeFirst=false | keepMounted=false | noAction idle | closed 33 | VT: 4ms[cb,cb-select,cb-close,INST] | late mutations in popup: none
+PROBE layout | closeFirst=false | keepMounted=true | action1500 | closed 33 | VT: 4ms[cb,cb-select,cb-close,INST] | late mutations in popup: 1503:childList:DIV 1503:attributes:DIV@data-active 1503:attributes:DIV@data-pending 1503:childList:DIV 1503:attributes:DIV@aria-busy 1503:attributes:DIV@data-stale 1503:attributes:DIV@data-empty
+PROBE layout | closeFirst=false | keepMounted=true | action1500+retype | closed 37 | VT: 5ms[cb,cb-select,cb-close,INST]  446ms[cb,cb-select,cb-close,INST,cb-open] | late mutations in popup: 1502:attributes:DIV@data-pending
+PROBE layout | closeFirst=false | keepMounted=true | syncAction | closed 30 | VT: 4ms[cb,cb-select,cb-close,INST] | late mutations in popup: none
+PROBE layout | closeFirst=false | keepMounted=true | noAction+save | closed 22 | VT: 4ms[fsui-button,INST,cb,cb-select,cb-close,INST] | late mutations in popup: 1442:childList:DIV 1442:attributes:DIV@data-active 1442:attributes:DIV@data-pending 1442:childList:DIV 1442:attributes:DIV@aria-busy 1442:attributes:DIV@data-stale 1442:attributes:DIV@data-empty
+PROBE layout | closeFirst=false | keepMounted=true | noAction idle | closed 34 | VT: 3ms[cb,cb-select,cb-close,INST] | late mutations in popup: none
+## firefox, sticky
+PROBE gate=off | openBeforeSave | later transition: parent | open=true | VT at open: 1 | VT: 6ms[fsui-popover,fsui-popover-open,INST]
+PROBE gate=off | openBeforeSave | later transition: sibling | open=true | VT at open: 1 | VT: 10ms[fsui-popover,fsui-popover-open,INST]
+PROBE gate=off | openBeforeSave | later transition: none | open=false | VT at open: 1 | VT: 6ms[fsui-popover,fsui-popover-open,INST]  410ms[fsui-button,INST,fsui-popover,fsui-popover-close,INST]
+PROBE gate=off | openDuringSave | later transition: parent | open=true | VT at open: 1 | VT: 109ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST]  1505ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST]
+PROBE gate=off | openDuringSave | later transition: sibling | open=true | VT at open: 1 | VT: 109ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST]  1513ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST]
+PROBE gate=off | openDuringSave | later transition: none | open=false | VT at open: 1 | VT: 109ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST]  410ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST,fsui-popover-close]
+PROBE gate=passive | openBeforeSave | later transition: parent | open=true | VT at open: 1 | VT: 7ms[fsui-popover,fsui-popover-open,INST]
+PROBE gate=passive | openBeforeSave | later transition: sibling | open=true | VT at open: 1 | VT: 5ms[fsui-popover,fsui-popover-open,INST]
+PROBE gate=passive | openBeforeSave | later transition: none | open=false | VT at open: 1 | VT: 8ms[fsui-popover,fsui-popover-open,INST]  411ms[fsui-button,INST,fsui-popover,fsui-popover-close,INST]
+PROBE gate=passive | openDuringSave | later transition: parent | open=true | VT at open: 1 | VT: 110ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST]
+PROBE gate=passive | openDuringSave | later transition: sibling | open=true | VT at open: 1 | VT: 110ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST]
+PROBE gate=passive | openDuringSave | later transition: none | open=false | VT at open: 1 | VT: 109ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST]  412ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST,fsui-popover-close]
+PROBE gate=layout | openBeforeSave | later transition: parent | open=true | VT at open: 1 | VT: 7ms[fsui-popover,fsui-popover-open,INST]
+PROBE gate=layout | openBeforeSave | later transition: sibling | open=true | VT at open: 1 | VT: 6ms[fsui-popover,fsui-popover-open,INST]
+PROBE gate=layout | openBeforeSave | later transition: none | open=false | VT at open: 1 | VT: 6ms[fsui-popover,fsui-popover-open,INST]  409ms[fsui-button,INST,fsui-popover,fsui-popover-close,INST]
+PROBE gate=layout | openDuringSave | later transition: parent | open=true | VT at open: 1 | VT: 111ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST]
+PROBE gate=layout | openDuringSave | later transition: sibling | open=true | VT at open: 1 | VT: 108ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST]
+PROBE gate=layout | openDuringSave | later transition: none | open=false | VT at open: 1 | VT: 108ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST]  411ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST,fsui-popover-close]
+## firefox, vt
+PROBE off | closeFirst=false | keepMounted=false | action1500 | closed 25 | VT: 14ms[cb,cb-select,cb-close,INST]  1506ms[cb,cb-select,cb-close,INST] | late mutations in popup: 1506:attributes:DIV@style 1506:attributes:DIV@style 1776:attributes:DIV@style 1776:attributes:DIV@style
+PROBE off | closeFirst=false | keepMounted=false | action1500+retype | closed 24 | VT: 11ms[cb,cb-select,cb-close,INST]  451ms[cb,cb-select,cb-close,INST,cb-open]  1593ms[cb,cb-select,cb-close,INST,cb-open] | late mutations in popup: 1593:attributes:DIV@style 1593:attributes:DIV@style 1595:attributes:DIV@data-pending 1862:attributes:DIV@style 1862:attributes:DIV@style
+PROBE off | closeFirst=false | keepMounted=false | syncAction | closed 38 | VT: 9ms[cb,cb-select,cb-close,INST] | late mutations in popup: none
+PROBE off | closeFirst=false | keepMounted=false | noAction+save | closed 31 | VT: 13ms[fsui-button,INST,cb,cb-select,cb-close,INST] | late mutations in popup: none
+PROBE off | closeFirst=false | keepMounted=false | noAction idle | closed 29 | VT: 8ms[cb,cb-select,cb-close,INST] | late mutations in popup: none
+PROBE off | closeFirst=false | keepMounted=true | action1500 | closed 34 | VT: 10ms[cb,cb-select,cb-close,INST]  1675ms[cb,cb-select,cb-close,INST] | late mutations in popup: 1675:attributes:DIV@style 1675:attributes:DIV@style 1681:attributes:DIV@style 1681:attributes:DIV@style 1681:childList:DIV 1681:attributes:DIV@data-active 1681:attributes:DIV@data-pending 1681:attributes:DIV@aria-busy 1681:attributes:DIV@data-stale 1681:attributes:DIV@data-empty
+PROBE off | closeFirst=false | keepMounted=true | action1500+retype | closed 38 | VT: 12ms[cb,cb-select,cb-close,INST]  455ms[cb,cb-select,cb-close,INST,cb-open]  1506ms[cb,cb-select,cb-close,INST,cb-open] | late mutations in popup: 1506:attributes:DIV@style 1506:attributes:DIV@style 1508:attributes:DIV@data-pending 1776:attributes:DIV@style 1776:attributes:DIV@style
+PROBE off | closeFirst=false | keepMounted=true | syncAction | closed 28 | VT: 8ms[cb,cb-select,cb-close,INST] | late mutations in popup: none
+PROBE off | closeFirst=false | keepMounted=true | noAction+save | closed 27 | VT: 9ms[fsui-button,INST,cb,cb-select,cb-close,INST] | late mutations in popup: 1456:childList:DIV 1456:attributes:DIV@data-active 1456:attributes:DIV@data-pending 1456:attributes:DIV@aria-busy 1456:attributes:DIV@data-stale 1456:attributes:DIV@data-empty
+PROBE off | closeFirst=false | keepMounted=true | noAction idle | closed 28 | VT: 9ms[cb,cb-select,cb-close,INST] | late mutations in popup: none
+PROBE passive | closeFirst=false | keepMounted=false | action1500 | closed 38 | VT: 12ms[cb,cb-select,cb-close,INST] | late mutations in popup: none
+PROBE passive | closeFirst=false | keepMounted=false | action1500+retype | closed 31 | VT: 8ms[cb,cb-select,cb-close,INST]  445ms[cb,cb-select,cb-close,INST,cb-open] | late mutations in popup: 1586:attributes:DIV@data-pending
+PROBE passive | closeFirst=false | keepMounted=false | syncAction | closed 29 | VT: 8ms[cb,cb-select,cb-close,INST] | late mutations in popup: none
+PROBE passive | closeFirst=false | keepMounted=false | noAction+save | closed 26 | VT: 9ms[fsui-button,INST,cb,cb-select,cb-close,INST] | late mutations in popup: none
+PROBE passive | closeFirst=false | keepMounted=false | noAction idle | closed 30 | VT: 8ms[cb,cb-select,cb-close,INST] | late mutations in popup: none
+PROBE passive | closeFirst=false | keepMounted=true | action1500 | closed 37 | VT: 10ms[cb,cb-select,cb-close,INST] | late mutations in popup: 1507:childList:DIV 1507:attributes:DIV@data-active 1507:attributes:DIV@data-pending 1507:childList:DIV 1507:attributes:DIV@aria-busy 1507:attributes:DIV@data-stale 1507:attributes:DIV@data-empty
+PROBE passive | closeFirst=false | keepMounted=true | action1500+retype | closed 39 | VT: 13ms[cb,cb-select,cb-close,INST]  457ms[cb,cb-select,cb-close,INST,cb-open] | late mutations in popup: 1505:attributes:DIV@data-pending
+PROBE passive | closeFirst=false | keepMounted=true | syncAction | closed 26 | VT: 11ms[cb,cb-select,cb-close,INST] | late mutations in popup: none
+PROBE passive | closeFirst=false | keepMounted=true | noAction+save | closed 35 | VT: 8ms[fsui-button,INST,cb,cb-select,cb-close,INST] | late mutations in popup: 1458:childList:DIV 1458:attributes:DIV@data-active 1458:attributes:DIV@data-pending 1458:childList:DIV 1458:attributes:DIV@aria-busy 1458:attributes:DIV@data-stale 1458:attributes:DIV@data-empty
+PROBE passive | closeFirst=false | keepMounted=true | noAction idle | closed 25 | VT: 9ms[cb,cb-select,cb-close,INST] | late mutations in popup: none
+PROBE layout | closeFirst=false | keepMounted=false | action1500 | closed 28 | VT: 8ms[cb,cb-select,cb-close,INST] | late mutations in popup: none
+PROBE layout | closeFirst=false | keepMounted=false | action1500+retype | closed 26 | VT: 9ms[cb,cb-select,cb-close,INST]  441ms[cb,cb-select,cb-close,INST,cb-open] | late mutations in popup: 1584:attributes:DIV@data-pending
+PROBE layout | closeFirst=false | keepMounted=false | syncAction | closed 28 | VT: 9ms[cb,cb-select,cb-close,INST] | late mutations in popup: none
+PROBE layout | closeFirst=false | keepMounted=false | noAction+save | closed 24 | VT: 11ms[fsui-button,INST,cb,cb-select,cb-close,INST] | late mutations in popup: none
+PROBE layout | closeFirst=false | keepMounted=false | noAction idle | closed 27 | VT: 9ms[cb,cb-select,cb-close,INST] | late mutations in popup: none
+PROBE layout | closeFirst=false | keepMounted=true | action1500 | closed 25 | VT: 8ms[cb,cb-select,cb-close,INST] | late mutations in popup: 1506:childList:DIV 1506:attributes:DIV@data-active 1506:attributes:DIV@data-pending 1506:childList:DIV 1506:attributes:DIV@aria-busy 1506:attributes:DIV@data-stale 1506:attributes:DIV@data-empty
+PROBE layout | closeFirst=false | keepMounted=true | action1500+retype | closed 34 | VT: 10ms[cb,cb-select,cb-close,INST]  450ms[cb,cb-select,cb-close,INST,cb-open] | late mutations in popup: 1505:attributes:DIV@data-pending
+PROBE layout | closeFirst=false | keepMounted=true | syncAction | closed 28 | VT: 9ms[cb,cb-select,cb-close,INST] | late mutations in popup: none
+PROBE layout | closeFirst=false | keepMounted=true | noAction+save | closed 33 | VT: 8ms[fsui-button,INST,cb,cb-select,cb-close,INST] | late mutations in popup: 1616:childList:DIV 1616:attributes:DIV@data-active 1616:attributes:DIV@data-pending 1616:attributes:DIV@aria-busy 1616:attributes:DIV@data-stale 1616:attributes:DIV@data-empty
+PROBE layout | closeFirst=false | keepMounted=true | noAction idle | closed 32 | VT: 10ms[cb,cb-select,cb-close,INST] | late mutations in popup: none

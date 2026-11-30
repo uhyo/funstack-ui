@@ -1778,8 +1778,12 @@ is `false`, 2.2) does not leave that stage in uncontrolled mode:
    a Field's `validate` can make one invalid.
 9. **Controlled mode is unchanged.** The draft is cleared at the commit, the optimistic value
    shows during the action, and then the parent's `value` shows: adopted, or the previous one.
-10. **No action prop**: the same. An invalid draft stays a draft; nothing observable depends on
-    whether an action was passed.
+10. **No commit action**: the draft is kept in the same way, and **nothing is dispatched**:
+    there is no action to run and none to reject, so rule 1 has no case, no transition is
+    started and the control shows no `data-pending` (a transition with nothing in it would
+    still be held by any action pending elsewhere, 2.3 item 5). NumberField's step action
+    (`valueChangeAction`) still hears the number, with `valid: false`. The rule is the shared
+    hook's (`internal-hooks.md` 3.4), so TextField and NumberField cannot differ.
 
 **Why not the other controls.** Checkbox, Switch, RadioGroup, Select, Combobox, MultiSelect,
 CheckboxGroup and Slider have no draft: what the user entered is already the control's native
@@ -2589,7 +2593,7 @@ the cause is **this instance's own dispatch**:
 
 | `transition` | `<ViewTransition>` props |
 | --- | --- |
-| a string `c` other than `"none"` (`"auto"` included) | `default={{ [the owner's instance type]: c, default: "none" }}`, `enter={c}`, `exit={c}` |
+| a string `c` other than `"none"` (`"auto"` included) | in the render that changes what the part shows ("The string is live for one commit", below): `default={{ [the owner's instance type]: c, default: "none" }}`; in every other render: `default="none"`. Always `enter={c}`, `exit={c}` |
 | `"none"` | `default="none"` |
 | a type map | `default={map}`, nothing else: React's resolution, unchanged |
 
@@ -2625,6 +2629,53 @@ Collapsible next to the one that opens; a non-modal Dialog or a Popover rendered
 one that opens; the parent `Menu.Popup` when its submenu opens; and the Panel or Item
 **around** a nested Tabs or Accordion whenever the inner change alters its size. Each takes no
 pointer input while it plays. With the instance type only the owner's parts are named.
+
+**The string is live for one commit.** A type does not stay with the commit it was added
+for. While an async action is pending, react-dom keeps every type added by a transition that
+ends meanwhile and queues them again at the end of **each later transition**, until the last
+action settles (`entangledTransitionTypes` in `onStartTransitionFinish`, react-dom 19.3.1).
+On the awaited path that is invisible: everything started under a pending action commits once,
+when it settles. The urgent path (2.3) and deferred renders commit **during** the action, so a
+type they used comes back: an instance type that named a popup's close at the pick is in the
+commit that ends the save 1.5 s later, and a boundary keyed on it that the commit reaches
+starts a second view transition in which nothing of the part changes. Measured in Chromium and
+Firefox (`memo/architect/probes-251b/`): a Combobox pick with a 1.5 s `valueChangeAction` ran
+two view transitions with the same four types, at the close and at the settle; a Popover
+opened while a save was pending, followed by any other `startTransition` in the app, ran a
+second one when the save settled.
+
+So the type alone does not say "this commit is this instance's change", and the part adds the
+one thing it knows for certain, **whether the value its boundary shows changed in this
+render**:
+
+| Part | The value |
+| --- | --- |
+| the overlay Popups, `NavigationMenu.Popup`, `Collapsible.Root` and `Panel` | the owner's deferred `open` |
+| `Tabs.Panel` | the Tabs Root's deferred `value` |
+| `Accordion.Item`, `Accordion.Panel` | that item's deferred open state |
+| `Button` | its `pending` (the commit that ends a run is the one where it turns `false`) |
+
+`useTransitionBoundary(part, transition, instanceType, node, value)` keeps the value of the
+last commit in a `useState` (`applied`). The string's type map is rendered only while `value`
+differs from `applied`; a passive effect then sets `applied` to `value`, and that render passes
+`default="none"`. The effect is passive, not a layout effect and not `flushSync`: nothing
+synchronous runs inside the commit that starts the view transition (5.5), and the view
+transition has read its class by then. Cost: one more render of the part after each change of
+its value. A part that mounts with its value takes it as `applied`, so a mount is `enter`'s
+business, as before.
+
+What this gives, with the instance type kept as the key inside the live render:
+
+- One view transition per change, on both paths, idle or under a pending action; none in a
+  later commit that carries the types again (measured: the pick above ran one; picking and
+  then typing during the save ran two, the close and the re-open, and none at the settle).
+- Nothing else changes: an urgent controlled write still has no instance type and a string
+  still does not answer it; a fact still commits urgently.
+- **A type map is not gated.** It is the consumer's and may be keyed on another component's
+  types on purpose (5.2). Its `fsui-` keys can therefore answer the commit that ends a
+  pending action as well; the docs say so next to the type table (5.3), and a consumer's own
+  `<ViewTransition>` keyed on a library type has the same caveat. Only React can lift it; it
+  is recorded for the upstream report (#214).
 
 **Which boundaries a commit reaches** (react-dom 19.3.1; `memo/architect/242-notes.md`,
 probe `reach.browser.test.tsx`, Chromium and Firefox). Not "every boundary on the page":
@@ -2869,8 +2920,9 @@ the dispatch starts a companion transition in the same event that adds the types
 one state update of no visible effect. It is started whenever there are types to add: it starts
 no view transition of its own, idle or held, with a consumer's boundary nearby or not (CHANGELOG
 #206 spike S2). Measured in Chromium and Firefox, idle and with an action pending: the deferred
-commit ran one view transition with the types, and the later commit of the held companion ran
-none (spike S1). Two dispatches less than a frame apart may share one commit and its types, on
+commit ran one view transition with the types. The types are queued again for later commits
+while the action is pending, the commit that ends it included; a string `transition` does not
+answer them ("The string is live for one commit", above). Two dispatches less than a frame apart may share one commit and its types, on
 the awaited path as on this one: React queues types per root.
 
 ### 5.2 Consumer API: the `transition` prop
@@ -2908,6 +2960,13 @@ full props object through; it is not designed now.
 
 Each dispatch adds `fsui-<component>` and, when the change has a direction or kind,
 `fsui-<component>-<change>`.
+
+**A type can come back.** While an async action is pending, React queues the types added
+meanwhile again for later commits, the one that ends the action included (5.1, "The string is
+live for one commit"). A string `transition` is protected from that; a type map and a
+consumer's own `<ViewTransition>` keyed on one of these types are not, and may answer that
+later commit too when it reaches them. A map that must animate one instance's change only is
+what the string form is for.
 
 **One change name per meaning.** The kind is derived from the name of the state that changed,
 never from a synonym:

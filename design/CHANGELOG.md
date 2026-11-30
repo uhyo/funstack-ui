@@ -20120,3 +20120,116 @@ goes through `disabledButton` with `handlesClick: false`; rule 5 covers the part
 No implementation task follows from this entry: `dev/255` already matches the amended rule.
 The `testing.md` row "Unavailable click (sweep)" already asks for the pure triggers' pending
 rows; the held-commit rows are the existing "Re-entry (pure trigger)" ones.
+
+## 2026-12-01, #251: rulings on `dev/251`; a string `transition` is live for one commit
+
+Four deviations and findings of the implementation (`memo/developer/issue-251.md` on
+`dev/251`, head 98e73797). Probes, Chromium and Firefox: `memo/architect/probes-251b/`.
+
+**1. Two view transitions per pick: design changed (conventions 5.1, 5.3; `internal-hooks.md`
+3.4; `combobox.md` 11.4).**
+
+Confirmed: a pick with a 1.5 s `valueChangeAction` and `transition="fade"` on the Popup ran a
+view transition at the close and a second one at the settle, both with
+`fsui-combobox`, `-select`, `-close` and the instance type.
+
+Cause, read in react-dom 19.3.1 (`onStartTransitionFinish`): while an async action scope is
+open, the types of every transition that ends are added to `entangledTransitionTypes`, and
+that list is queued on the roots again at the end of **each later transition** until the last
+action settles. The value hook's own post-`await` `startTransition` is such a later
+transition, so the close's types are queued for the commit that ends the save, which reaches
+the Popup. It is not specific to the pick and not new with #251:
+
+| Scenario (string `transition`) | View transitions on `dev/251` |
+| --- | --- |
+| Pick, 1.5 s action | 2 (close, settle) |
+| Pick, then typing during the save (the listbox opens again) | 3 (close, open, settle) |
+| Popover opened while a save is pending, then any `startTransition` in the app | 2 (open, the save's settle) |
+| The same, the Popover opened before the save started | 1 |
+
+So #206 spike S1's "none at the commit that ends the unrelated action" holds only when no
+other transition ends in between; its rows had none.
+
+Options probed:
+
+| Option | Result | Verdict |
+| --- | --- | --- |
+| No companion; or types without the state update | no view transition at all when idle (as #206 found) | rejected |
+| Make the close request before the value dispatch, so the companion ends before the scope opens | one view transition for the pick, in both engines | not enough: an open or close made **during** the save (typing after a pick) is still inside the scope. Not adopted as a rule; no part relies on an order |
+| Start the companion outside the action's scope | not possible: `requestTransitionLane` and the type entangling apply to every `startTransition` while a scope is open, and the library cannot see the scope | rejected |
+| **Gate the string's type map on the part's own change**: live only in the render where the value the boundary shows differs from the committed one, reset to `"none"` after that commit | pick: 1; pick then typing: 2 (close, open); Popover under a save plus a later transition: 1; a close made during the scope still animates. Same result with the reset in a passive or a layout effect | **adopted**, with the passive effect (nothing synchronous in the commit that starts a view transition, 5.5) |
+
+With the gate on `Popover.Popup` and `Combobox.Popup` the jsdom suite passed (apart from
+`directives.test.ts`, which needs a build) and the browser suite passed in Chromium and
+Firefox except the Drawer touch-drag row (#232, the known load flake; not re-run alone).
+
+Not covered, by decision: a **type map** and a consumer's own `<ViewTransition>` keyed on a
+library type. They are the consumer's, may be keyed on another component's types on purpose,
+and can answer the returning types. Conventions 5.3 states it. For the human upstream report
+(#214): "while an async action is pending, transition types added by a transition that
+commits during the action are queued again for every later transition's commit, so a
+`<ViewTransition>` keyed on a type animates once per later commit that reaches it".
+
+**2. NumberField, an invalid typed draft with no `valueCommitAction` dispatches nothing:
+confirmed, and made the shared hook's rule.** Conventions 3.3.1 rule 10 said "the same
+[as with an action]"; it now says nothing is dispatched and nothing is pending. A transition
+with no action in it has nothing to show and would be held by any action pending elsewhere.
+`dev/251` did this in `useStepCommit` only; TextField still makes a stateless dispatch with
+no action (`text-field.tsx`), which starts such a transition. The rule moves into
+`useControllableAction` so the two cannot differ.
+
+**3. Slider and NumberField hand-over shows no frame of the old value: confirmed.** The
+reasoning is recorded in `slider.md` 2.3. This closes the open point of the design notes.
+
+**4. HoverCard, an open requested on a controlled Root without `openChangeAction` is dropped
+with the warning: confirmed.** It is 3.9.14 applied to one more owner of conventions 2.1;
+`hover-card.md` 11.4 says what the shape means there (a card the parent opens itself).
+
+**Implementation tasks** (on `dev/251`).
+
+1. `internal/transition-boundary.tsx`: a fifth argument `value`; `applied` in `useState`
+   (initially `value`); the string's map is `{ [instanceType]: c, default: "none" }` while
+   `!Object.is(applied, value)`, else `"none"`; a passive effect sets `applied`. `enter` and
+   `exit` unchanged; a type map and `"none"` unchanged.
+2. Every caller passes the value of the table in conventions 5.1: the overlay Popups (Dialog,
+   AlertDialog and Drawer through `dialog-popup.tsx`; Popover, HoverCard, Menu, Combobox,
+   MultiSelect, NavigationMenu) the deferred `open`; `Collapsible.Root` and `Panel` the
+   deferred `open`; `Tabs.Panel` the Root's deferred `value`; `Accordion.Item` and `Panel`
+   the item's deferred open state; `Button` its `pending`. A set-valued owner passes the
+   item's boolean, not the set (identity).
+3. `use-controllable-action.ts`: `dispatch(..., { stateless: true })` returns at once when
+   the action is `undefined`; remove the special case from `useStepCommit.commitStateless`
+   if the hook's rule makes it redundant (the step action must still run).
+4. `latest-intent.browser.test.tsx`: the pick row pins **exactly one** call through the
+   settle of the action (it pins call 1 only today).
+
+**Test rows.**
+
+Browser (Chromium, Firefox, WebKit), `transition="fade"`, `startViewTransition` spied until
+300 ms after the last action settled:
+
+- Combobox pick with a 1.5 s action: 1 call, before 300 ms, with `fsui-combobox-close` and
+  one instance type.
+- The same, then one keystroke 400 ms later: 2 calls (the second with `fsui-combobox-open`),
+  none after the settle.
+- A Popover opened 100 ms into a 1.5 s unrelated save, then `startTransition(() => setN(n +
+  1))` on its parent: 1 call. The same with the Popover closed again during the save: 2
+  calls (open, close), none at the settle.
+- `Tabs.Panel`, `Accordion.Item`, `Collapsible.Root` and `Dialog.Popup`, each: changed during
+  a pending unrelated save, then a later transition on the parent: 1 call.
+- `Button` with `transition`: a 300 ms action run during a 1.5 s unrelated save, then a later
+  transition on the parent: 1 call (at the end of the Button's run), none at the settle.
+- Contrast, a type map `{ "fsui-popover-open": "fade", default: "none" }` in the Popover
+  row: 2 calls (the documented caveat; the row pins it so a React change is noticed).
+- The existing rows of `not-held.browser.test.tsx` and the #242 instance rows unchanged.
+
+jsdom:
+
+- `transition-boundary.test.tsx`: the map is live in the render where `value` changed and
+  `"none"` in the next one; a mount is not live; a value that changes twice before the effect
+  stays live; `"none"` and a type map pass through whatever `value` does.
+- TextField and NumberField, uncontrolled, no `valueCommitAction`, an invalid typed draft
+  committed while an unrelated action is pending: no `data-pending`, the draft is kept;
+  NumberField's `valueChangeAction` is called with `valid: false`; with a
+  `valueCommitAction` the action still runs (rule 1).
+- HoverCard, controlled, no `openChangeAction`: hover and focus open nothing and warn once.

@@ -1,0 +1,14 @@
+## chromium, sticky
+PROBE openBeforeSave | later transition: parent | open=true | VT: 11ms[fsui-popover,fsui-popover-open,INST]
+PROBE openBeforeSave | later transition: sibling | open=true | VT: 3ms[fsui-popover,fsui-popover-open,INST]
+PROBE openBeforeSave | later transition: none | open=true | VT: 2ms[fsui-popover,fsui-popover-open,INST]
+PROBE openDuringSave | later transition: parent | open=true | VT: 118ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST]  1503ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST]
+PROBE openDuringSave | later transition: sibling | open=true | VT: 106ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST]  1506ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST]
+PROBE openDuringSave | later transition: none | open=true | VT: 108ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST]
+## firefox, sticky
+PROBE openBeforeSave | later transition: parent | open=true | VT: 24ms[fsui-popover,fsui-popover-open,INST]
+PROBE openBeforeSave | later transition: sibling | open=true | VT: 8ms[fsui-popover,fsui-popover-open,INST]
+PROBE openBeforeSave | later transition: none | open=true | VT: 6ms[fsui-popover,fsui-popover-open,INST]
+PROBE openDuringSave | later transition: parent | open=true | VT: 110ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST]  1619ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST]
+PROBE openDuringSave | later transition: sibling | open=true | VT: 111ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST]  1620ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST]
+PROBE openDuringSave | later transition: none | open=true | VT: 112ms[fsui-button,INST,fsui-popover,fsui-popover-open,INST]
