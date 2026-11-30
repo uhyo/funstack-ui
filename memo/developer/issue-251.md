@@ -40,8 +40,18 @@ Design: master 5c26c3f7 (CHANGELOG entry "#251, #253, #256", decided). Branch `d
   except the contrast/unchanged rows (sync action and controlled contrasts, details.reject
   close-part rows, Trigger-less no-warning rows, retyping-same-label, multiple, openChangeAction).
 
-## Open points / to check
+## Findings
 
-- R2 view transition types with a spy (browser).
+- R2 view transition types (spy, `latest-intent.browser.test.tsx`, Chromium and Firefox): a pick
+  with a 1.5 s action and `transition="fade"`: call 1 at 40 to 70 ms with
+  `["fsui-combobox","fsui-combobox-select","fsui-combobox-close","fsui-i-…"]`; call 2 at about
+  1535 ms with the same four types. The second comes from the close's companion transition,
+  entangled with the value's action: its update lands in the value's commit with its types, and
+  the Popup boundary (named by the instance type) takes part. Popup hidden: no popup animation,
+  but a document view transition (root cross-fade). Master: one call at the end. Reported, not
+  fixed (needs design). The row pins call 1 only.
+- Firefox userEvent typing is slow: a 1.5 s save started before `openListbox` could settle before
+  the pick. The R1 row starts the save after the typing, with a programmatic click (no light
+  dismiss).
 - HoverCard is not in the shared suite (no part closes); R3 there: an open requested on a
   controlled HoverCard without `openChangeAction` is now dropped with the warning.

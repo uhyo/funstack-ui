@@ -88,8 +88,8 @@ function CountryPicker() {
         Typing is urgent; the results come from the deferred <code>query</code> and a query-keyed
         cache read with <code>use()</code> under a <code>Suspense</code> boundary inside the list.
         While a search runs the old results stay, dimmed (<code>data-stale</code>,{" "}
-        <code>aria-busy</code>). Picking a country writes its name at once and keeps the list open
-        with the option pending until the 900 ms save settles. The result count is announced with{" "}
+        <code>aria-busy</code>). Picking a country writes its name at once and closes the list; the
+        input shows the pending save until the 900 ms save settles. The result count is announced with{" "}
         <code>ariaNotify</code> (default English message).
       </p>
       <label className="cb-toggle">
