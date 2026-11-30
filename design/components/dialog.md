@@ -732,10 +732,13 @@ export interface DialogPopupProps
    */
   experimental_closedBy?: boolean;
   /**
-   * Library mode only. Forwarded to the `<ViewTransition default>` around the dialog. Animates
-   * the opening commit, content changes while open, and every library-driven close (a Close
-   * part, a Form submit or settled action, a foreign close command, a controlled
-   * `open={false}`), in all engines; dismissals (Escape, a click outside) are the browser's and
+   * Library mode only. The class of the `<ViewTransition>` around the dialog. A string animates
+   * the commits the library dispatched (`fsui-dialog-open`, `fsui-dialog-close`): the opening
+   * commit and every close a part asks for (a Close part, a Form submit or settled action, a
+   * foreign close command), in all engines. A controlled `open` the parent changes in its own
+   * transition animates when that transition calls `addTransitionType("fsui-dialog-open")` (or
+   * `-close`). A type map is passed to React as `default` unchanged: end it with
+   * `default: "none"`, or every transition on the page runs a view transition; dismissals (Escape, a click outside) are the browser's and
    * animate with CSS only. Ignored (dev warning) in JS-free mode.
    *
    * Static: without `transition` the part renders no `<ViewTransition>`; changing it between
@@ -1526,9 +1529,11 @@ touch-scroll leak through `overflow: hidden` on the root is a known platform iss
 
 ### 10.3 `transition` (ViewTransition, library mode only)
 
-Popup renders `<ViewTransition default={transition}>` as the outermost node of its output,
-around the `<dialog>`, **only when `transition` is given** (conventions 5.1, #35); otherwise no
-boundary. Cost on open: **a plain open starts no document view transition**, with or without
+Popup renders a `<ViewTransition>` as the outermost node of its output, around the `<dialog>`,
+**only when `transition` is given** (conventions 5.1, #35); otherwise no boundary. A string is
+keyed on `fsui-dialog-open` and `fsui-dialog-close` (conventions 5.1, "The string is a type
+map", #242; Drawer: its own two types), so a closed, mounted dialog and an open one at rest
+start no view transition for anyone else's commit; a map is React's. Cost on open: **a plain open starts no document view transition**, with or without
 `transition`. The Popup's children mount *under* the `<dialog>` element, which is already in the
 DOM, and a host element shields nested boundaries from react-dom's enter tracking (research, "Host
 elements shield nested boundaries"). What does pay the 250 ms root cross-fade is a `<ViewTransition>`
@@ -1543,8 +1548,10 @@ What the boundary sees, and does not:
 | --- | --- | --- | --- |
 | Trigger's `data-open` flip on click, and its snap-back | sync (optimistic) | never | CSS transition on `[data-open]` |
 | Opening commit: children mount, then `showModal()` in the layout effect of the same commit | transition, `fsui-dialog-open` | yes: `update` on the dialog (hidden → shown in the top layer) and `enter` on the children; **the `::backdrop` is a pseudo-element and is not captured** | `transition` prop, **or** the CSS enter in 10.1, not both for the same open |
-| Content swap while open (a Suspense boundary inside the dialog resolving, a `children` change) | transition | yes | `transition` prop |
-| **Library-driven close** (Close part, Form submit or settle, foreign close command; `fsui-dialog-close`; a controlled close carries no types): children unmount and `close(returnValue)` in the same commit | transition | yes: the dialog's box as `old`, content included, in Chromium, Firefox and WebKit (CI, 13.3); **the `::backdrop` is not captured on its own**: it is part of the root snapshot, so it fades with the UA root cross-fade and vanishes at once if the page disables that cross-fade (conventions 5.1 page-policy CSS). The library cuts the dialog's CSS transition around the close, so a 10.1 CSS exit on the same dialog does not show as a live, fading copy next to the `old` image | `transition` prop |
+| Content swap while open (a Suspense boundary inside the dialog resolving, a `children` change) in a commit of its own | transition, no type | with a string: **no**, the boundary resolves `"none"` and no view transition starts; with a map: as its `default` entry says | the consumer's own `<ViewTransition>` inside the dialog, with a type map whose `default` is `"none"` |
+| An unrelated transition anywhere on the page, dialog closed or open | transition | with a string: **no** (#242; browser row, 13.3) | n/a |
+| A controlled open or close from the parent's own transition (`startTransition(() => setOpen(true))`, a keyboard shortcut) | transition, no type unless the parent adds one | with a string: only when the parent calls `addTransitionType("fsui-dialog-open")` / `("fsui-dialog-close")` in that transition | `transition` prop plus the type |
+| **Library-driven close** (Close part, Form submit or settle, foreign close command; `fsui-dialog-close`; a controlled close carries no types, see the last row): children unmount and `close(returnValue)` in the same commit | transition | yes: the dialog's box as `old`, content included, in Chromium, Firefox and WebKit (CI, 13.3); **the `::backdrop` is not captured on its own**: it is part of the root snapshot, so it fades with the UA root cross-fade and vanishes at once if the page disables that cross-fade (conventions 5.1 page-policy CSS). The library cuts the dialog's CSS transition around the close, so a 10.1 CSS exit on the same dialog does not show as a live, fading copy next to the `old` image | `transition` prop |
 | Dismissal (Escape, light dismiss): `close()` by the browser; a fact, one urgent commit | urgent, no type | never (conventions 3.9.8) | CSS exit in 10.1 (not in Firefox) |
 | Re-open of a dismissal a controlled parent refused | urgent | never | CSS enter in 10.1 |
 | `held` → `false` after a CSS exit | normal update (not a transition), no types | never: the children exit inside a hidden dialog; a transition here would start a second, invisible document view transition (4.4) | nothing |

@@ -235,7 +235,7 @@ export interface TabsPanelProps
    *   the content is in server-rendered HTML, and find-in-page or a text fragment selects the tab.
    */
   keepMounted?: boolean | "until-found";
-  /** Forwarded to the Panel's `<ViewTransition default>`. Default "none". */
+  /** The class of the Panel's `<ViewTransition>`. A string animates commits that carry `fsui-tabs` and the Panel's own mount and unmount; a map is React's (conventions 5.1). No boundary without it. */
   transition?: ViewTransitionClass;
   className?: StateValue<string | undefined, TabsPanelState>;
   style?: StateValue<CSSProperties | undefined, TabsPanelState>;
@@ -686,8 +686,12 @@ Consequences, stated so nobody is surprised:
 
 ### 10.2 Wiring
 
-- `Panel`: when rendered, `<div …/>` wrapped in `<ViewTransition default={transition}>` **only
-  when `transition` is given** (conventions 5.1, #35). This matters most here: a Panel with
+- `Panel`: when rendered, `<div …/>` wrapped in a `<ViewTransition>` **only
+  when `transition` is given** (conventions 5.1, #35). A string is keyed on `fsui-tabs`
+  (conventions 5.1, "The string is a type map", #242): a selected Panel at rest starts no view
+  transition for an unrelated commit, and content that changes inside it in a commit of its own
+  does not animate. A controlled `value` the parent changes in its own transition animates when
+  that transition calls `addTransitionType("fsui-tabs")`. This matters most here: a Panel with
   `keepMounted={false}` mounts on every switch and one with `keepMounted` is revealed by
   `<Activity>` on every switch; either would start the page cross-fade (measured about 300 ms per
   switch) if a boundary were present, so without the prop none is.

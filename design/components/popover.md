@@ -701,9 +701,11 @@ export interface PopoverPopupProps
    */
   initialFocus?: RefObject<HTMLElement | null> | string;
   /**
-   * Library mode only. Forwarded to the `<ViewTransition default>` around the popover element
-   * itself. Animates the opening commit, content changes while open, and every library-driven
-   * close (Trigger, Close, controlled `open={false}`), in all engines; dismissals (Escape,
+   * Library mode only. The class of the `<ViewTransition>` around the popover element itself.
+   * A string animates the commits the library dispatched (`fsui-popover-open`,
+   * `fsui-popover-close`: Trigger, Close), in all engines; a controlled `open` the parent changes
+   * in its own transition animates when that transition adds the type (`addTransitionType`). A
+   * type map is React's, unchanged (conventions 5.1); dismissals (Escape,
    * click outside) are the browser's, start no view transition and animate with CSS only. Ignored (dev warning) in JS-free
    * mode.
    *
@@ -1227,8 +1229,10 @@ because the children mount under the always-mounted popover element (the same sh
 `transition` on its Popup, or a nested Popup with `transition` mounting with outer content, pays
 the cross-fade. The page-policy CSS from conventions 5.1 (`::view-transition-old(root),
 ::view-transition-new(root) { animation: none }`, `::view-transition { pointer-events: none }`)
-is the consumer's choice; keep popover view transitions short, since the page receives no
-pointer events while one runs.
+is the consumer's choice; keep popover view transitions short (input during one: conventions
+5.1, "Input during a view transition"). With a string, a closed or resting Popup starts no view
+transition for an unrelated commit, and content that changes inside an open one does not
+animate (conventions 5.1, "The string is a type map", #242).
 
 ```tsx
 <Popover.Popup transition={{ "fsui-popover-open": "pop-in", "fsui-popover-close": "pop-out", default: "none" }}>

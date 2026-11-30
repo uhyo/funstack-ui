@@ -218,7 +218,7 @@ export interface CollapsibleRootProps
   disabled?: boolean;
   /** Renders `interpolate-size: allow-keywords` on the `<details>` so `::details-content` can animate to `height: auto`. Chromium only today. */
   experimental_interpolateSize?: boolean;
-  /** Library mode only. Forwarded to `<ViewTransition default>` around the `<details>`. */
+  /** Library mode only. The class of the `<ViewTransition>` around the `<details>`. A string animates commits that carry `fsui-collapsible-open` or `fsui-collapsible-close`, and the Collapsible's own mount and unmount; a map is React's (conventions 5.1). */
   transition?: ViewTransitionClass;
   className?: StateValue<string | undefined, CollapsibleRootState>;
   style?: StateValue<CSSProperties | undefined, CollapsibleRootState>;
@@ -440,8 +440,13 @@ Chromium only; elsewhere the height jumps. Same flag, same name and same meaning
 
 ### 8.3 `transition` (ViewTransition, library mode only)
 
-Root and Panel each render `<ViewTransition default={transition}>` as the outermost
+Root and Panel each render a `<ViewTransition>` as the outermost
 node **only when `transition` is given** (conventions 5.1, `internal/transition-boundary.tsx`).
+A string is keyed on `fsui-collapsible-open` and `fsui-collapsible-close` (conventions 5.1,
+"The string is a type map", #242): an open Collapsible at rest starts no view transition for an
+unrelated commit, content that changes inside it does not animate, and another Collapsible
+with a string that the change moved slides. A controlled `open` the parent changes in its own
+transition animates when that transition adds the type.
 The Trigger has no `transition` prop: everything it renders is optimistic.
 Transition types: `fsui-collapsible`, plus `fsui-collapsible-open` or
 `fsui-collapsible-close`: the kinds of every `open` state in the library (conventions 5.3),

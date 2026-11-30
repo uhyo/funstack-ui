@@ -18767,6 +18767,148 @@ Implementation notes (not rules), from the review of `dev/241`:
   object. A commit that unregisters and registers the same key (a keyed remount of a Panel)
   schedules two equal sets, and the Tabs do not re-render.
 
+## 2026-11-30, #242: a string `transition` is a type map of the part's own types
+
+Dogfood run 6 (F9, F4): `<Dialog.Popup transition={{ default: "fade" }}>` on a closed, mounted
+dialog made every transition on the page run a document view transition, during which clicks,
+drags and typed characters were lost. Probes, source reading and the comparison of the options
+against React's model: `memo/architect/242-notes.md`, `memo/architect/probes-242/`.
+
+**Cause (react-dom 19.3.1).** React decides to call `startViewTransition` when it names the
+elements of each boundary whose `update` class is not `"none"`, before it knows whether the
+boundary changed, in every transition, retry or idle-lane commit. The closed dialog is not
+special: a selected `Tabs.Panel`, an expanded `Accordion.Item` or an idle `Button` with a string
+`transition` did the same (measured: one call per unrelated commit, 257 to 354 ms). A
+`display: none` element counts. When nothing changed React hides the transition and lets it
+run. The library forwarded the string as `default`, which is the `update` class too.
+
+**Decided by the user.** Option (B) of the comparison: the string becomes a type map; typed
+entries and a map's `default` keep React's meaning; open siblings with a string slide in the
+commit (React's sibling rule); the upstream report is filed by a human.
+
+**Changed rules.**
+
+- **Conventions 5.1, "The string is a type map" (new).** A string `c` renders
+  `<ViewTransition default={{ [the part's types]: c, default: "none" }} enter={c} exit={c}>`;
+  `"none"` renders `default="none"`; a map is forwarded as `default` unchanged. A table lists
+  each part's types: `fsui-<c>-open` and `-close` for every open-state part, `fsui-tabs` for
+  `Tabs.Panel`, `fsui-button` for `Button`; never a base type that other dispatches carry.
+- **5.3.** New type `fsui-button`, added by Button in the transition of each `action` run. The
+  type names are public API: a controlled parent that changes the state in its own transition
+  calls `addTransitionType` with the part's type.
+- **5.2.** A map is forwarded as `default`; a string is the short form of the map plus the
+  part's own enter and exit.
+- **5.1, "Input during a view transition" (new)**, replacing the one-line CSS comment: an
+  animating element takes no pointer input in any engine (a CSS-named region included);
+  `::view-transition { pointer-events: none }` is needed in Firefox for the rest of the page
+  and does nothing for the animating element; react-dom can lose a typed character; later
+  transition commits wait.
+- **5.1 "Deferred renders", 5.5, the 5.1 table**: follow from the above. `testing.md` 10.1 gets
+  the unrelated-update browser rows.
+- **Components**: `dialog.md` 10.3 and 3.3, `popover.md`, `hover-card.md`, `combobox.md`
+  (decision 13, the Popup JSDoc, 11.4), `multi-select.md`, `tabs.md` 10.2, `accordion.md` 8.3
+  (siblings), `collapsible.md` 8.3, `button.md` 9.
+
+**Breaking (beta, for the release notes).** All three concern a **string** `transition`; a type
+map behaves exactly as before.
+
+1. A controlled change the parent makes in its own transition (`startTransition(() =>
+   setOpen(true))`) no longer animates by itself. Add the type in that transition:
+   `addTransitionType("fsui-dialog-open")` (the part's type names are on each component page).
+2. Content that changes inside a shown part in a commit of its own no longer animates through
+   the part (a Suspense reveal inside an open dialog, results in an open Combobox popup, a
+   control inside an Accordion panel), nor does a `useDeferredValue`-driven change or a
+   snap-back. Replacement: the consumer's own `<ViewTransition>` around the content, or a map
+   with a `default` entry and its page-wide cost.
+3. `Button`: a string animates the commit that ends a Button `action` (`fsui-button`), not any
+   update of the Button's content.
+
+Unchanged and worth a line in the notes: `transition="fade"` on a mounted part no longer makes
+unrelated transitions run a view transition; `{ default: "fade" }` still does, by React's rule.
+
+**Rejected.**
+
+- *An own-change gate* (the first version of this design: `update` carries the class only in
+  the render where the part's committed state changed, reset by a layout-effect `setState`).
+  Animates controlled changes with no consumer code, but redefines React's `update` ("any DOM
+  mutations inside it"), costs a render per change, and gives a map's `default` a private
+  meaning. Probed and working (`probes-242/gate.browser.test.tsx`), kept as a record.
+- *Keep React's semantics and document `default: "none"` maps.* Leaves `transition="fade"`,
+  the form every page shows, as the trap.
+- *Render the boundary only while the popup is open or animating.* A remount of the element,
+  the mount cost of #35, and no help for an open part.
+- *Map the string to `enter` and `exit` only.* A popup's open and close are `update`s.
+- *A development warning.* The library cannot see why React started a view transition.
+
+**Implementation tasks.**
+
+1. `internal/transition-boundary.tsx`: `useTransitionBoundary(part, transition, types, node)`.
+   String other than `"none"`: `default` is the map over `types` with `default: "none"`,
+   memoised on `transition`; `enter` and `exit` are the string. `"none"` and a map: forwarded
+   as `default`. No state, no effect. `types` is a module-level constant per part. Update the
+   file's comment and remove or adapt `transitionBoundary`.
+2. Pass the type list from each caller as the conventions 5.1 table says (`useDialogPopup`
+   takes it from the namespace: Dialog's for Dialog and AlertDialog, Drawer's for Drawer).
+3. `Button`: `addTransitionType("fsui-button")` in the transition of each `action` run, in the
+   sync prefix like every other emission; nothing for a Button without `action`, nothing in
+   `useActionTrigger` itself.
+4. Check a `Menu` submenu: its open carries `fsui-menu-open`, which the parent Popup's string
+   is keyed on; if the submenu's mount counts as a mutation inside the parent's boundary the
+   parent cross-fades (as it did before this change). Record the result in `menu.md`; if it
+   does, the submenu's dispatch needs its own kind.
+5. JSDoc of every `transition` prop as in the component designs: the types a string is keyed
+   on, the `addTransitionType` line for a controlled change, "a map is React's; end it with
+   `default: "none"`".
+6. Docs site, bundled Markdown and skill:
+   - Transitions page: the string as a type map, with the table of types per part; the
+     controlled-change recipe with `addTransitionType`; a map's `default` and its cost (every
+     transition on the page runs a view transition), so maps end with `default: "none"`; the
+     same advice for the consumer's own `<ViewTransition>`; siblings sliding in Accordion.
+   - Transitions page, input: replace the "in Firefox" comment with the four facts of
+     conventions 5.1 ("Input during a view transition"), including "do not put
+     `view-transition-name` on a region that holds controls" and what
+     `::view-transition { pointer-events: none }` does and does not do.
+   - Each component page with `transition`: the type names, stated as public API for
+     `addTransitionType`; `fsui-button` on the Button page. Combobox page: drop the
+     "use `default: "none"`" advice for the string, keep it for maps.
+   - `skills/funstack-ui-knowledge`, the `transition` bullet: a string animates the library's
+     own dispatches for that part; a parent's own transition needs
+     `addTransitionType("fsui-<component>-open")`; a map is React's and ends with
+     `default: "none"`; never `view-transition-name` on a region with controls.
+   - Release notes: the three breaking points.
+7. The upstream report (`memo/architect/242-upstream-report.md`) is filed by a human.
+
+**Tests.**
+
+- Browser, all three engines, shared `unrelatedUpdateRows` (`testing.md` 10.1), for every part
+  of the type table with `transition="fade"`:
+  - **a closed, mounted Popup and an unrelated transition: `startViewTransition` is called 0
+    times** (the #242 row; fails on master with 1);
+  - the part shown and at rest, unrelated transition: 0;
+  - content inside the shown part changes in a transition: 0;
+  - the library's dispatch (open, close, switch, a Button action): 1, with an animation on the
+    part's `::view-transition-new(…)` or `-old(…)` at `ready`;
+  - **a controlled change by the parent's own `startTransition` without a type: 0; with
+    `addTransitionType` of the part's type: 1**, with the same animation;
+  - an unrelated transition after the animation finished: 0;
+  - contrast: `transition={{ default: "fade" }}` and an unrelated transition: 1.
+- Browser: mount and unmount of a shown part inside an untyped transition, string: 1 call with
+  `new(…)` / `old(…)` (the `enter` and `exit` props).
+- Browser: `Accordion.Item transition="slide"` on two open items, a third opens above them:
+  both get a `::view-transition-group` animation; an open Item that did not move gets none.
+- Browser: `Menu.Popup transition="menu-in"` kept open by a `CheckboxItem` action: 0 calls
+  when it settles. `Combobox.Popup transition="pop"`, open, eight characters typed with real
+  keys: 0 calls after the opening one and the input holds all eight (Chromium and Firefox).
+- jsdom: the map built from a string keeps its identity across renders; `transition` absent
+  renders no boundary; the remount warning still fires; a Button `action` run adds
+  `fsui-button` and a Button without `action` adds nothing (spy on `addTransitionType`).
+- Existing rows to update: any row that expects a controlled change, a snap-back or a content
+  change inside a part with a string to start a view transition; the 5.3 type rows for Button.
+
+**Not probed.** The exact prop shape (`default` map plus `enter` / `exit` strings) in one
+boundary; its halves were (`probes-242/react.browser.test.tsx`, rows E and L). WebKit. The
+Menu submenu of task 4.
+
 ## 2026-11-30, #243: merged refs tolerate React-18-style callers (`dev/243`)
 
 Dogfood run 6, F1. `render={<Link to="/" />}` with react-router 8.5.3, the integration the

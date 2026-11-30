@@ -704,12 +704,17 @@ already provides, overridable through `announce(state)` (conventions 11).
 
 ## 9. ViewTransition
 
-`transition` wraps the Button's element in `<ViewTransition default={transition}>` through
-`useTransitionBoundary("Button", …)`, only when given (conventions 5.1). What it animates: the
+`transition` wraps the Button's element in a `<ViewTransition>` through
+`useTransitionBoundary("Button", …)`, only when given (conventions 5.1). A string is keyed on
+`fsui-button` (conventions 5.1, "The string is a type map", #242), so an idle Button starts no
+view transition for an unrelated commit; every Button with a string is named in a commit that
+ends any Button's action, and React animates the ones that changed. What it animates: the
 commit that ends the action, where `children(state)` keyed on `pending` swaps a spinner for the
 label (a pure trigger's only state, conventions 5.1), and a mount / unmount of the Button inside a transition. The click itself
-commits nothing. No `fsui-button` types: `useActionTrigger` attaches none, as for Toolbar
-(conventions 5.3). Reduced motion is the consumer's CSS.
+commits nothing. Types: `fsui-button`, added by Button in the transition of each `action` run
+(`useActionTrigger` itself attaches none, so the Close parts and `Menu.Item` emit nothing
+new; conventions 5.3). A Button without `action` emits none, and its string animates only its
+mount and unmount. Reduced motion is the consumer's CSS.
 
 ---
 

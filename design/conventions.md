@@ -2248,10 +2248,11 @@ The state object given to function props on the owner includes `pending`; on tri
 ### 5.1 Default wiring
 
 Every part whose mount, unmount or content is driven by **committed** library state (a Panel,
-a library-driven Popup) renders
-`<ViewTransition default={transition}>` as the **outermost node of its output**, before any DOM
-element, **only when `transition !== undefined`**. With the prop absent the part renders no
-boundary at all (`internal/transition-boundary.tsx`).
+a library-driven Popup) renders a `<ViewTransition>` as the **outermost node of its output**,
+before any DOM element, **only when `transition !== undefined`**. With the prop absent the part
+renders no boundary at all (`internal/transition-boundary.tsx`). A type map is forwarded as
+`default`; **a string is turned into a type map of the part's own transition types** ("The
+string is a type map", below).
 
 Why: react-dom starts a document view transition whenever a `<ViewTransition>` **mounts** in a
 transition-lane commit or is **revealed by `<Activity>`**, whatever `default`, `enter` or a type
@@ -2265,8 +2266,95 @@ element is shielded. So the only free "no animation" is no boundary
 // inside Tabs.Panel (mount strategy per `keepMounted`, section 3.7: not rendered, <Activity>,
 // or hidden="until-found"; when present, the boundary is the outermost node in every strategy)
 const panel = <div role="tabpanel" ...>{children}</div>;
-return transition === undefined ? panel : <ViewTransition default={transition}>{panel}</ViewTransition>;
+return useTransitionBoundary("Tabs.Panel", transition, TABS_TYPES, panel);
+// transition="fade":
+//   <ViewTransition default={{ "fsui-tabs": "fade", default: "none" }} enter="fade" exit="fade">{panel}</ViewTransition>
+// transition={map}:
+//   <ViewTransition default={map}>{panel}</ViewTransition>
 ```
+
+**The string is a type map (#242).** react-dom decides to start a document view transition in
+the before-mutation phase, when it writes `view-transition-name` on the elements of every
+boundary whose `update` class is not `"none"` for the commit's types. It does this before it
+knows whether anything in the boundary changed, for every boundary in the tree that has a DOM
+element, in every commit whose lanes are all transition, retry or idle lanes (a
+`useDeferredValue` render and a Suspense retry included). When nothing changed, React hides
+the transition after the fact but does not abort it. So one mounted boundary with a class as
+`default` turns **every** transition commit on the page into a view transition of 250 ms or more
+(the UA root animation, or the class's own duration if longer), whether the boundary's element
+is visible, `display: none` or a closed top-layer element. Each one holds the next transition
+commit until it finishes and costs input ("Input during a view transition", below).
+`memo/architect/242-notes.md` has the source reading and the measurements.
+
+A string `transition` therefore never reaches React as `default`. It is sugar for the map a
+consumer would write by hand, keyed on the **cause** of the change, which is what React's
+transition types are for:
+
+| `transition` | `<ViewTransition>` props |
+| --- | --- |
+| a string `c` other than `"none"` (`"auto"` included) | `default={{ [each of the part's types]: c, default: "none" }}`, `enter={c}`, `exit={c}` |
+| `"none"` | `default="none"` |
+| a type map | `default={map}`, nothing else: React's resolution, unchanged |
+
+`enter` and `exit` carry the class because a part's mount, unmount, or reveal and hide by an
+`<Activity>` can be caused by anything (a route change, a parent's transition), and those
+triggers fire only for the boundary itself.
+
+The part's types are the types of the dispatch that changes what the part shows (5.3):
+
+| Part | Types the string is keyed on |
+| --- | --- |
+| `Dialog.Popup`, `AlertDialog.Popup` | `fsui-dialog-open`, `fsui-dialog-close` |
+| `Drawer.Popup` | `fsui-drawer-open`, `fsui-drawer-close` |
+| `Popover.Popup` | `fsui-popover-open`, `fsui-popover-close` |
+| `HoverCard.Popup` | `fsui-hover-card-open`, `fsui-hover-card-close` |
+| `Menu.Popup` | `fsui-menu-open`, `fsui-menu-close` |
+| `Combobox.Popup` | `fsui-combobox-open`, `fsui-combobox-close` |
+| `MultiSelect.Popup` | `fsui-multi-select-open`, `fsui-multi-select-close` |
+| `NavigationMenu.Popup` | `fsui-navigation-menu-open`, `fsui-navigation-menu-close` |
+| `Tabs.Panel` | `fsui-tabs` |
+| `Accordion.Item`, `Accordion.Panel` | `fsui-accordion-open`, `fsui-accordion-close` |
+| `Collapsible.Root`, `Collapsible.Panel` | `fsui-collapsible-open`, `fsui-collapsible-close` |
+| `Button` | `fsui-button` |
+
+Never the base type of a component that has other dispatches: `fsui-menu` rides on every
+`CheckboxItem` and `RadioGroup` dispatch of a menu that stays open, `fsui-combobox` on every
+value dispatch.
+
+What follows for a consumer:
+
+- **A string animates the commits the library dispatched for that kind of part**, and the
+  part's own mount and unmount. An unrelated commit carries none of the types, resolves
+  `"none"` and calls no `startViewTransition`: a closed, mounted Popup with
+  `transition="fade"` is free.
+- **Types belong to the commit, not to an instance.** Every part of the kind with a string is
+  named in such a commit; React animates the ones that changed or moved and hides the rest.
+  This is React's sibling rule at work: the open items below an opening `Accordion.Item` slide
+  to their new place, and so does an open Accordion elsewhere on the page that the change moved.
+- **A change the library did not dispatch carries no type and does not animate with a
+  string**: a controlled parent that sets the state in its own transition, a snap-back, a
+  `useDeferredValue` render, a Suspense reveal or any other content change inside a shown part
+  (a Slider step inside an Accordion panel, Combobox results in an open popup). The parent
+  names the cause, as React intends:
+
+  ```tsx
+  startTransition(() => {
+    addTransitionType("fsui-dialog-open");
+    setOpen(true);
+  });
+  ```
+
+  The type names of 5.3 are public API for this, and each component page lists them. A change
+  with no transition to put the type in (`useDeferredValue`) needs a map with a `default`
+  entry.
+- **A map is React's, every entry of it.** A typed entry resolves in every commit that carries
+  the type. A `default` entry resolves in every other eligible commit on the page, which is
+  the cost described above: `{ default: "fade" }` on a mounted part is #242 by explicit choice,
+  and the docs say what it costs wherever they show a map. A map without a `default` entry
+  resolves React's `"auto"` (the browser's cross-fade) for commits that carry none of its
+  types, so **a map ends with `default: "none"`** unless the page-wide cost is wanted.
+- A consumer who wants content inside a part to animate puts their own `<ViewTransition>`
+  around that content, with a map whose `default` is `"none"`.
 
 Rules:
 
@@ -2285,9 +2373,37 @@ Rules:
   /* No page-wide cross-fade for any view transition on this page. */
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
   /* or */ :root { view-transition-name: none; }
-  /* Keep clicks working during the transition in Firefox (hit testing is suppressed otherwise). */
+  /* Firefox: keep clicks on content that is not animating (see "Input during a view transition"). */
   ::view-transition { pointer-events: none; }
   ```
+
+**Input during a view transition.** Measured in Chromium and Firefox with react-dom 19.3.1
+(`memo/architect/242-notes.md`); the consumer docs state all four:
+
+1. **An element that is animating takes no pointer input, in every engine, whatever the CSS.**
+   An element with a `view-transition-name` is painted as a snapshot for the length of the
+   transition and is not hit-tested, nor is anything inside it. A click there lands on the
+   pseudo-element (target `<html>`), or with `::view-transition { pointer-events: none }` on
+   whatever lies behind the element. This holds for a boundary React animates and for **any
+   element the consumer named in CSS** (`.main { view-transition-name: main }`): the browser
+   captures a CSS-named element in every view transition on the page, React's included, so the
+   whole region cross-fades and ignores clicks and drags each time.
+2. **Content that is not animating**: Chromium delivers clicks (React shrinks `::view-transition`
+   to 0 by 0 when nothing but named boundaries animates). In Firefox that override has no effect,
+   the overlay covers the viewport and a click is **lost, not delayed**;
+   `::view-transition { pointer-events: none }` restores it. The rule is therefore correct and
+   needed in Firefox, and does nothing for case 1.
+3. **A keystroke can be lost.** react-dom does not run `onChange` for an `input` event that
+   arrives between its `startViewTransition()` call and the update callback (about one frame),
+   and the commit then writes the stale `value` back: a controlled text input drops that
+   character. Nothing in CSS or in the library prevents it; what helps is not starting view
+   transitions while the user types.
+4. While a view transition runs, every later transition commit waits for it.
+
+So the only real mitigation is fewer and shorter view transitions: the string form above for
+the library's parts, type maps with `default: "none"` on the consumer's own boundaries, no
+CSS `view-transition-name` on a region that holds controls, short animations. What should be
+reported to React is drafted in `memo/architect/242-upstream-report.md`.
 
 **Parts without a `transition` prop.** "Every animatable part has `transition`" means every part
 whose mount, unmount or **committed** library state changes what it shows. Four kinds of part
@@ -2372,8 +2488,9 @@ Per kind of part:
 | Part renders | Animate with | Why |
 | --- | --- | --- |
 | Optimistic state (a checkable, `Tabs.Tab`, `Accordion.Trigger`, `Collapsible.Trigger`, `Tabs.Indicator`): no `transition` prop | CSS `transition` on the data attribute or on the anchored insets (`[data-pressed]`, `[data-selected]`, `position-anchor` following the optimistic tab) | The flip lands in a sync-lane commit; `<ViewTransition>` never fires for it, on click or on rollback. |
-| Committed state (`Tabs.Panel`, `Accordion.Panel`, `Popup` content driven by library state) | `transition` prop | The swap lands in the transition-lane commit that settles the action. Mount-prone parts (a Panel with `keepMounted={false}` or `true`) pay the page cross-fade on every mount or reveal once `transition` is set; with `"until-found"` only updates happen. A boundary that mounts *under a new DOM element* is shielded: Dialog's children mount under the `<dialog>` element on a plain open, so a plain open starts no view transition even with `transition` set; only a nested Popup mounting together with outer content, or a Root inserted by a transition, pays. |
-| `pending` leaving, a controlled snap-back, content the parent changes in the same transition | `transition` prop | Same commit as above (snap-backs carry no `fsui-*` types, section 5.3). |
+| Committed state (`Tabs.Panel`, `Accordion.Panel`, a library-driven `Popup`) | `transition` prop | The change lands in the transition-lane commit that settles the action, which carries the part's types. Mount-prone parts (a Panel with `keepMounted={false}` or `true`) pay the page cross-fade on every mount or reveal once `transition` is set; with `"until-found"` only updates happen. A boundary that mounts *under a new DOM element* is shielded: Dialog's children mount under the `<dialog>` element on a plain open, so a plain open starts no view transition even with `transition` set; only a nested Popup mounting together with outer content, or a Root inserted by a transition, pays. |
+| `pending` leaving (Button), content the parent changes in the same commit as the library's dispatch | `transition` prop | Same commit as above. |
+| A controlled change from the parent's own transition, a snap-back, content that changes inside the part in a commit of its own | `addTransitionType` with the part's type in the parent's transition; or a map with a `default` entry; or the consumer's own `<ViewTransition>` inside the part | The commit carries no `fsui-*` types (section 5.3), so a string resolves `"none"` and starts nothing. |
 | Any part with `transition` absent | nothing (no boundary rendered) | Baseline timing; a switch or open calls no `startViewTransition`. |
 
 `Tabs.Indicator` therefore follows optimistic selection, renders no `<ViewTransition>` and has no
@@ -2381,20 +2498,26 @@ Per kind of part:
 a plain CSS `transition` on the anchored insets (moves on click, snaps back on rejection). Any
 part that keys a `<ViewTransition>` on optimistic state is a bug, not a style choice.
 
-**Deferred renders animate too.** An update from `useDeferredValue` activates a boundary like a
-transition does (React rule). A part whose content re-renders from a deferred value inside an
-open boundary (Combobox's results inside `Combobox.Popup`) would run a document view transition
-per result change, so its docs recommend the type-map form with `default: "none"` and name the
-cost of a class on `default`.
+**Deferred renders.** An update from `useDeferredValue` is eligible for a view transition like
+a transition is (React rule), and so is a Suspense retry. Neither carries a type, so a part with
+a string `transition` does not answer one: Combobox's results re-rendering inside an open
+`Combobox.Popup` start nothing. A map with a class on `default`, and a consumer's own boundary,
+do answer them.
 
 ### 5.2 Consumer API: the `transition` prop
 
 One prop, `transition`, with exactly the type of React's `default` prop on `<ViewTransition>`:
-`"auto"`, `"none"`, a View Transition Class string, or a map from transition type to class. It is
-forwarded as `default`, so React's documented resolution rules apply unchanged.
+`"auto"`, `"none"`, a View Transition Class string, or a map from transition type to class. A
+map is forwarded as `default`, so React's documented resolution rules apply unchanged. A string
+is the short form of the map keyed on the part's own types, plus the part's own enter and exit
+(5.1, "The string is a type map"): it animates what the library dispatched for that part, not
+every update on the page.
 
 ```tsx
 <Tabs.Panel value="billing" transition="fade" />
+// the same as:
+<Tabs.Panel value="billing" transition={{ "fsui-tabs": "fade", default: "none" }} />
+// plus enter="fade" exit="fade" on the boundary
 
 <Tabs.Panel
   value="billing"
@@ -2437,7 +2560,7 @@ Every component has a row:
 
 | Component | Types |
 | --- | --- |
-| Button | none (`useActionTrigger`; `transition` animates the commit that ends the action) |
+| Button | `fsui-button` (each run of `action`; a Button without `action` emits none). No kind: a pure trigger has no state to name |
 | Toggle | `fsui-toggle`, `fsui-toggle-press`, `fsui-toggle-release` |
 | ToggleGroup | `fsui-toggle-group`, `fsui-toggle-group-press` (when `details.added` is non-empty), `fsui-toggle-group-release` (when `details.removed` is non-empty; an exclusive switch carries both) |
 | Toolbar | none (no state) |
@@ -2480,8 +2603,10 @@ prefix are collected into the same transition.
 Types are attached only to the commit that ends a dispatched action; an overlay's dismissal is a
 fact, not a dispatch, and carries none. A controlled snap-back (the
 parent did not adopt the value) and a boundary swap after a rejection carry **no** `fsui-*` types,
-so a type-map `transition` needs a `default` entry if rollbacks should animate; with
-`default: "none"` they do not. Overlapping dispatches contribute all of their types to the single
+so neither animates with a string `transition` (5.1). A controlled parent that changes the
+state in its own transition adds the type itself (`addTransitionType("fsui-dialog-open")`); the
+type names in this section are public API. (A rejection or a veto leaves committed state as it
+was, so a part that renders committed state has nothing to animate then.) Overlapping dispatches contribute all of their types to the single
 commit that ends them.
 
 ### 5.4 Reduced motion
@@ -2519,6 +2644,12 @@ Every `transition` example in the docs carries this block. No JS-level `matchMed
 - Render the boundary conditionally on `transition !== undefined` (5.1); never render
   `<ViewTransition default="none">` as a fallback, and never wrap a part that mounts in a
   transition commit in a boundary the consumer did not ask for.
+- **Never pass a consumer's string as `default` or `update`** (5.1, "The string is a type map",
+  #242). Every boundary goes through `useTransitionBoundary` with the part's type list; a part
+  that takes `transition` has a row in the 5.1 table, keyed on the kinds of its own dispatch
+  and never on a base type other dispatches carry. The map built from a string is memoised.
+- A new part with `transition` gets the browser row of `testing.md` 10.1 that counts
+  `startViewTransition` calls for an unrelated transition while the part is mounted.
 - `<ViewTransition>` renders no DOM and is safe in server-rendered trees; hydration is not a
   transition, so there is no enter animation on first paint. Streamed Suspense reveals inside a
   boundary may animate; this is unverified and not documented as a feature until a demo confirms it.
