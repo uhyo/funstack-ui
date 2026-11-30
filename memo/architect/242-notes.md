@@ -149,3 +149,11 @@ a type map" (per-part type lists replace the own-state table), 5.2, the Accordio
 `button.md` 9 and 5.3 (the `fsui-button` row), the test rows (a parent `startTransition`
 without the type: 0 calls; with `addTransitionType`: 1), and decision 3 goes back to the user.
 The input section and the unrelated-update row stay as written.
+
+## Outcome (2026-11-30)
+
+The user chose (B), revised decision 3 (siblings with a string slide in the commit) and kept
+React's meaning for typed entries and for a map's `default`. The design on `design/242` was
+rewritten: conventions 5.1 "The string is a type map", changelog entry "2026-11-30, #242: a
+string `transition` is a type map of the part's own types". The gate sections above are the
+record of the rejected (A).

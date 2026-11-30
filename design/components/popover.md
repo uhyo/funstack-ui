@@ -701,10 +701,11 @@ export interface PopoverPopupProps
    */
   initialFocus?: RefObject<HTMLElement | null> | string;
   /**
-   * Library mode only. The class of the `<ViewTransition>` around the popover element itself,
-   * for the popup's own changes (conventions 5.1; own state: committed `open`). Animates the
-   * opening commit and every library-driven
-   * close (Trigger, Close, controlled `open={false}`), in all engines; dismissals (Escape,
+   * Library mode only. The class of the `<ViewTransition>` around the popover element itself.
+   * A string animates the commits the library dispatched (`fsui-popover-open`,
+   * `fsui-popover-close`: Trigger, Close), in all engines; a controlled `open` the parent changes
+   * in its own transition animates when that transition adds the type (`addTransitionType`). A
+   * type map is React's, unchanged (conventions 5.1); dismissals (Escape,
    * click outside) are the browser's, start no view transition and animate with CSS only. Ignored (dev warning) in JS-free
    * mode.
    *
@@ -1229,9 +1230,9 @@ because the children mount under the always-mounted popover element (the same sh
 the cross-fade. The page-policy CSS from conventions 5.1 (`::view-transition-old(root),
 ::view-transition-new(root) { animation: none }`, `::view-transition { pointer-events: none }`)
 is the consumer's choice; keep popover view transitions short (input during one: conventions
-5.1, "Input during a view transition"). A closed or resting Popup starts no view transition for
-an unrelated commit, and content that changes inside an open one does not animate through
-`transition` (conventions 5.1, "Own changes only", #242).
+5.1, "Input during a view transition"). With a string, a closed or resting Popup starts no view
+transition for an unrelated commit, and content that changes inside an open one does not
+animate (conventions 5.1, "The string is a type map", #242).
 
 ```tsx
 <Popover.Popup transition={{ "fsui-popover-open": "pop-in", "fsui-popover-close": "pop-out", default: "none" }}>

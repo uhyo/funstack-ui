@@ -63,15 +63,18 @@ a switch or open calls `document.startViewTransition` zero times (spy on it befo
 interaction); with `transition="none"` it is called where the boundary is the top of the inserted
 subtree. Where a new DOM element shields the boundary (Dialog's plain open: children mount under
 the `<dialog>`), the row asserts zero calls in both cases. **Every part with `transition`**
-(the own-state table of conventions 5.1) also gets the **unrelated-update row** (#242), in all
-three engines, with `transition="fade"` and again with `transition={{ default: "fade" }}`: a
-transition that changes a sibling outside the part calls `document.startViewTransition` zero
-times while the part is at rest in each of its states (a Popup closed and mounted, and open; a
-Panel selected; an Item expanded; a Button idle), a transition that changes content inside the
-shown part also calls it zero times, the part's own change calls it once with an animation on
-the part's own `::view-transition-*` pseudo-elements, and an unrelated transition after that
-change has finished again calls it zero times. Shared as `unrelatedUpdateRows` in
-`src/__tests__/browser-helpers.ts`; the count is taken from the spy, never from timing. When a component depends on platform APIs
+(the type table of conventions 5.1) also gets the **unrelated-update rows** (#242), in all three
+engines, with `transition="fade"`: a transition that changes a sibling outside the part calls
+`document.startViewTransition` zero times while the part is at rest in each of its states (a
+Popup closed and mounted, and open; a Panel selected; an Item expanded; a Button idle); a
+transition that changes content inside the shown part calls it zero times; the library's own
+dispatch calls it once, with an animation on the part's own `::view-transition-*`
+pseudo-elements; a controlled change made by the parent's own `startTransition` calls it zero
+times without a type and once with `addTransitionType` of the part's type; an unrelated
+transition after the animation has finished calls it zero times. One contrast row per file
+pins React's meaning of a map: `transition={{ default: "fade" }}` and an unrelated transition
+give one call. Shared as `unrelatedUpdateRows` in `src/__tests__/browser-helpers.ts`; the count
+is taken from the spy, never from timing. When a component depends on platform APIs
 jsdom lacks (Popover, anchor positioning), the rows that need them go in a sibling
 `foo.browser.test.tsx`, which vitest runs in headless Chromium (browser mode, see `CLAUDE.md`);
 the jsdom file notes which rows moved there. Browser tests are slower, so they cover only what

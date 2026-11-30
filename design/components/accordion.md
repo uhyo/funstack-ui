@@ -416,7 +416,7 @@ export interface AccordionItemProps
   /** JS-free mode only: initial `open` attribute. Ignored (dev warning) in library mode; use Root `defaultValue`. */
   defaultOpen?: boolean;
   disabled?: boolean;
-  /** Library mode only. The class of the `<ViewTransition>` around the details, for this item's own changes (its committed `open`, its mount and unmount; conventions 5.1). */
+  /** Library mode only. The class of the `<ViewTransition>` around the details. A string animates commits that carry `fsui-accordion-open` or `fsui-accordion-close`, and the item's own mount and unmount; a map is React's (conventions 5.1). */
   transition?: ViewTransitionClass;
   className?: StateValue<string | undefined, AccordionItemState>;
   style?: StateValue<CSSProperties | undefined, AccordionItemState>;
@@ -752,15 +752,16 @@ inherited declaration on the Root covers every item.
 
 Item and Panel each render a `<ViewTransition>` as the outermost
 node of their output **only when `transition` is given** (conventions 5.1, #35; the Item's
-boundary wraps the `<details>`, the Panel's wraps its `<div>`; neither adds DOM). Both answer
-the item's own changes only (own state: the item's committed `open`; conventions 5.1, "Own
-changes only", #242). An expanded Item at rest starts no view transition for an unrelated
-commit, and a control inside its Panel (a Slider step, a Combobox keystroke) does not
-cross-fade the item. **Siblings**: with a string, the items below an opening one jump to their
-new place, because that commit is not their own change. A typed entry moves them, as it names
-every accordion commit: `transition={{ "fsui-accordion": "slide" }}` on each Item; the cost is
-that every open Item on the page (other Accordions' included) is captured in each such
-commit. The Trigger
+boundary wraps the `<details>`, the Panel's wraps its `<div>`; neither adds DOM). A string is
+keyed on `fsui-accordion-open` and `fsui-accordion-close` (conventions 5.1, "The string is a
+type map", #242). An expanded Item at rest starts no view transition for an unrelated commit,
+and a control inside its Panel (a Slider step, a Combobox keystroke) does not cross-fade the
+item. **Siblings move with the change**: types belong to the commit, so every Item with a
+string is named when any item opens or closes, and React animates the ones the change moved;
+the open items below an opening one slide to their new place (an open Item of another
+Accordion on the page too, if it moved). An item that neither changed nor moved is hidden by
+React and does not animate. A controlled `value` the parent changes in its own transition
+animates when that transition adds `fsui-accordion-open` or `-close` with `addTransitionType`. The Trigger
 has no `transition` prop and no boundary: everything it renders is optimistic. Static mode
 renders no boundary at all. Without the prop a Panel mounting in a transition, or an Item inserted
 by an action, starts no document view transition; with it, every such mount runs the page
