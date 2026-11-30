@@ -70,8 +70,9 @@ export function RenderPage() {
           unmount and a new mount.
         </li>
         <li>
-          <code>disabled</code> is owned: the element cannot re-enable a disabled part. A{" "}
-          <code>disabled</code> on the element disables the part, as if you had set it on the part.
+          On a part with a <code>disabled</code> prop, <code>disabled</code> is owned: the element
+          cannot re-enable a disabled part, and a <code>disabled</code> on the element disables the
+          part, as if you had set it on the part.
         </li>
       </ul>
 

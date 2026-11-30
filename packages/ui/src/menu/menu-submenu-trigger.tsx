@@ -114,7 +114,7 @@ export function MenuSubmenuTrigger({
   });
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (event.defaultPrevented || hasModifier(event) || disabled) return;
+    if (event.defaultPrevented || hasModifier(event) || avail.unavailable) return;
     const parentPopup = event.currentTarget.closest('[role="menu"]');
     const forward = parentPopup !== null && isRtl(parentPopup) ? "ArrowLeft" : "ArrowRight";
     if (event.key !== forward) return;
@@ -126,7 +126,7 @@ export function MenuSubmenuTrigger({
   // press-drag-release gesture of a context menu, whose captured pointer never enters this element
   // (context-menu.md 2.6).
   const hoverEnter = (native: Event) => {
-    if (disabled) return;
+    if (avail.unavailable) return;
     menu.timers.open(menu.delay, () => {
       menu.setOpenCause("none");
       menu.popover.requestOpen(native, "activate");

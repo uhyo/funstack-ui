@@ -295,11 +295,14 @@ function layer(under: AnyProps, over: AnyProps, overFirst: boolean, owned: boole
  * - `aria-labelledby` / `aria-describedby` / `aria-controls` / `aria-owns` are merged as token
  *   lists, the element's tokens first.
  * - `ref`s are all attached.
- * - `aria-disabled` and `data-disabled` in `partProps` survive an owned `undefined` (conventions
- *   3.6.2 rule 4): they are how an outer part of a composition marks the element, and the inner
- *   part computing none must not erase them. The element's values are still removed.
  * - `options.soleOnClick` (an unavailable part, conventions 3.6.2): `onClick` is dropped from
- *   `partProps` and `elementProps`, and `libraryProps.onClick` is the only one.
+ *   `partProps` and `elementProps`, and `libraryProps.onClick` is the only one. Then also
+ *   `aria-disabled` and `data-disabled` in `partProps` survive an owned `undefined` (rule 4):
+ *   they are how an outer part of a composition marks the element, and the inner part computing
+ *   none must not erase them. The element's values are still removed. Only while unavailable:
+ *   an outer part's real disablement always makes the inner part unavailable (it arrives as
+ *   `disabled` or `aria-disabled`), while a bare `data-disabled` (a disabled Tooltip or HoverCard
+ *   Root, which leaves the element the consumer's) must not mark an enabled part.
  */
 export function mergeProps<P extends AnyProps>(
   partProps: P,
@@ -313,7 +316,7 @@ export function mergeProps<P extends AnyProps>(
   // The render element's handlers and tokens come first in both layers.
   const result = layer(layer(part, element, true, false), libraryProps, false, true);
   for (const key of OUTER_MARKS) {
-    if (key in libraryProps && libraryProps[key] === undefined && part[key] !== undefined) {
+    if (sole && key in libraryProps && libraryProps[key] === undefined && part[key] !== undefined) {
       result[key] = part[key];
     }
   }

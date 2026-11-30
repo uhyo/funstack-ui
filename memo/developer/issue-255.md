@@ -59,7 +59,55 @@ the held window) makes an inner part refuse statically, so in that window
   form x source; `PENDING_ROWS`; composition rows; server-HTML row; exemptions).
   `UNAVAILABLE_PARTS: Record<DisabledPart, ...>` (render-parts.ts) fails the type check for a new
   part with `disabled`.
-- On master source (tests kept) 325 cases fail: every part row, every composition row.
+- On master source (tests kept): 322 of 426 fail (reviewer's count on `c950c9ff`; my first count,
+  325 on `66ad5e6e`, was off). The 104 that pass are the natively disabled cases (`none` / `host`
+  / submit-type `component`, source `prop`), where the platform already stops the click; every
+  non-native case and every composition row fails.
+
+## Review fixes (memo/reviewer/review-255.md on review/255)
+
+- S1: the outer marks (`aria-disabled`, `data-disabled` in the part's own props) survive only
+  under `soleOnClick`, i.e. while the inner part is unavailable. A disabled Tooltip / HoverCard
+  Root's bare `data-disabled` no longer marks the enabled Button or Menu.Item it renders (which
+  `isDisabledItem` / `edgeItem` skipped). Rows: "a disabled Tooltip or HoverCard Root does not
+  mark the part it renders".
+- S2: `Menu.Trigger` (ArrowDown / ArrowUp, Menubar hover switch), `Menu.SubmenuTrigger`
+  (ArrowRight, hover open) and NumberField's step buttons (press-and-hold) refuse on
+  `unavailable`, not only `disabled`. Rows: "an unavailable part's own key and pointer handlers
+  refuse too".
+- The 5 new rows fail without the two fixes.
+
+## Release notes: behaviour changes (#255)
+
+1. While a part is disabled and focusable (`aria-disabled`), or ignoring a pending action
+   (`whilePending="ignore"`), a click no longer runs the `render` element's `onClick` or one
+   passed to the part; the click is cancelled.
+2. Positive: a disabled `Button` / `Menu.Item` rendering a router `<Link>` no longer navigates on
+   the client (the Link's own `onClick` used to run first and saw no `defaultPrevented`).
+3. A disabled `Tabs.Tab` that is a link no longer navigates.
+4. `Tabs.Tab render={<button disabled />}` used to render a natively disabled, unfocusable tab; it
+   is now a focusable `aria-disabled` Tab.
+5. A `disabled` on the `render` element (`render={<button disabled />}`, `<Menu.Item disabled />`,
+   `<Button disabled />`) disables the part; before, the part re-enabled the element.
+6. In a composition `disabled` on either part stops both (no open, no inner action, no
+   `commandfor`). A Trigger rendering an ignoring Button does not react while the action is in
+   flight (a Popover does not toggle).
+7. Accepted edge of the held-commit window (conventions 3.6.2 rule 7):
+   `<Button whilePending="ignore" action render={<Popover.Trigger />}>` under an unrelated pending
+   action counts one click where it used to count three: the inner Trigger refuses on the Button's
+   still-rendered `aria-disabled`.
+8. A disabled part that is not natively disabled renders no `commandfor` / `command` /
+   `popovertarget`, including ones the consumer wrote on a disabled Tab, menu item, option or
+   Toggle in the focusable branch (they were live before).
+9. NumberField Increment / Decrement at min / max count as disabled: a `render` element's
+   `onClick` no longer runs there.
+10. A `render` element's `onClick` on a disabled Accordion / Collapsible `<summary>` Trigger no
+    longer runs, also for clicks on nested controls that bubble to it (the nested control's own
+    behaviour and handlers are unchanged).
+11. A hyphenated `aria-disabled="true"` written on a part stays rendered and makes the part refuse
+    the click, and its own keys (Menu.Trigger ArrowDown, a submenu's ArrowRight and hover, a
+    NumberField step press).
+12. `MultiSelect.Trigger` rendered as a link gets `aria-disabled`, not a `disabled` attribute.
 - Pending rows must settle their actions (`afterEach(settleAll)`): a never-settling action in the
   shared jsdom worker entangles every later transition and broke other files' `data-pending`.
 - Gates: build, typecheck, lint, format:check, test:jsdom (7113 passed), browser Chromium +

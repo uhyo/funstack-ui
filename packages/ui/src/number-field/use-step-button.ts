@@ -53,6 +53,7 @@ function inheritsDisabled(ctx: NumberFieldContextValue, element: HTMLElement): b
 export function useStepButton(
   ctx: NumberFieldContextValue,
   direction: StepDirection,
+  /** `availability`'s `unavailable` (conventions 3.6.2 rule 2): the press refuses too. */
   disabled: boolean,
 ): StepButtonHandlers {
   const active = useRef<ActiveHold | null>(null);
@@ -236,7 +237,7 @@ export function useStepButtonElement(
   const { disabled } = avail;
   const pending = ctx.pendingSource === direction;
   const buttonState: NumberFieldButtonState = { pending, disabled, readOnly: state.readOnly };
-  const handlers = useStepButton(ctx, direction, disabled);
+  const handlers = useStepButton(ctx, direction, avail.unavailable);
 
   useDevWarning(
     rest["aria-label"] === "",

@@ -8,7 +8,7 @@
 // #255 (conventions 3.6.2, testing.md "Unavailable click (sweep)"), the second half of the file:
 // every part that can be unavailable, in each element form, context and disabled source, clicked
 // while unavailable. `UNAVAILABLE_PARTS` is typed the same way (`DisabledPart`).
-import { act, fireEvent, render } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { createElement } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { renderToString } from "react-dom/server";
@@ -48,7 +48,8 @@ import { Toggle } from "../toggle/index.js";
 import { ToggleGroup } from "../toggle-group/index.js";
 import { Toolbar } from "../toolbar/index.js";
 import { Tooltip } from "../tooltip/index.js";
-import { flushTasks } from "./helpers.js";
+import { flushTasks, setupUser } from "./helpers.js";
+import { watchShow } from "./overlay-helpers.js";
 import { OldStyleRef, oldStyleNodes, sawNull, trackListeners } from "./old-style-ref.js";
 import type { DisabledPart, RenderPart } from "./render-parts.js";
 
@@ -1976,5 +1977,126 @@ describe("not parts of the rule (#255, asserted rather than skipped)", () => {
       fireEvent.click(document.querySelector<HTMLElement>("[data-p]")!);
     });
     expect(onClick).toHaveBeenCalledOnce();
+  });
+});
+describe("a disabled Tooltip or HoverCard Root does not mark the part it renders (#255 review S1)", () => {
+  it("a Button under a disabled Tooltip.Root has no data-disabled and runs its action", async () => {
+    const action = vi.fn();
+    render(
+      <Tooltip.Root disabled>
+        <Tooltip.Trigger render={<Button action={action} data-p="" />}>Save</Tooltip.Trigger>
+        <Tooltip.Popup>Saves the draft</Tooltip.Popup>
+      </Tooltip.Root>,
+    );
+    await flushTasks(2);
+    const element = document.querySelector<HTMLElement>("[data-p]")!;
+    expect(element).not.toHaveAttribute("data-disabled");
+    expect(element).not.toHaveAttribute("aria-disabled");
+    expect(element).toBeEnabled();
+    await act(async () => {
+      fireEvent.click(element);
+      await Promise.resolve();
+    });
+    expect(action).toHaveBeenCalledOnce();
+  });
+
+  it("a Menu.Item under a disabled Tooltip.Root is not skipped when the menu opens", async () => {
+    const action = vi.fn();
+    const { calls } = watchShow();
+    render(
+      <Menu.Root>
+        <Menu.Trigger data-testid="trigger">Actions</Menu.Trigger>
+        <Menu.Popup aria-label="Actions">
+          <Tooltip.Root disabled>
+            <Tooltip.Trigger render={<Menu.Item action={action} data-p="" />}>New</Tooltip.Trigger>
+            <Tooltip.Popup>Creates a file</Tooltip.Popup>
+          </Tooltip.Root>
+          <Menu.Item>Open</Menu.Item>
+        </Menu.Popup>
+      </Menu.Root>,
+    );
+    const trigger = document.querySelector<HTMLElement>('[data-testid="trigger"]')!;
+    trigger.focus();
+    await setupUser().keyboard("{ArrowDown}");
+    await flushTasks(2);
+    const item = document.querySelector<HTMLElement>("[data-p]")!;
+    expect(item).not.toHaveAttribute("data-disabled");
+    expect(item).not.toHaveAttribute("aria-disabled");
+    // `edgeItem` (open focus) picks the first item, not the one after it.
+    expect(calls[0]?.autofocus).toBe(item);
+  });
+});
+
+describe("an unavailable part's own key and pointer handlers refuse too (#255 review S2)", () => {
+  /** An outer part's mark (conventions 3.6.2 rule 4), written as a consumer would. */
+  const outer = { "aria-disabled": "true" } as const;
+
+  it("Menu.Trigger: ArrowDown does not open", async () => {
+    const open = vi.fn(() => undefined);
+    render(
+      <Menu.Root openChangeAction={open}>
+        <Menu.Trigger data-p="" {...outer}>
+          File
+        </Menu.Trigger>
+        <Menu.Popup aria-label="File">
+          <Menu.Item>New</Menu.Item>
+        </Menu.Popup>
+      </Menu.Root>,
+    );
+    const trigger = document.querySelector<HTMLElement>("[data-p]")!;
+    await act(async () => {
+      fireEvent.keyDown(trigger, { key: "ArrowDown" });
+      fireEvent.keyDown(trigger, { key: "ArrowUp" });
+      await Promise.resolve();
+    });
+    await flushTasks(2);
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("Menu.SubmenuTrigger: ArrowRight and hover do not open", async () => {
+    const open = vi.fn(() => undefined);
+    render(
+      inMenu(
+        <Menu.Root openChangeAction={open} delay={0}>
+          <Menu.SubmenuTrigger data-p="" {...outer}>
+            More
+          </Menu.SubmenuTrigger>
+          <Menu.Popup aria-label="More">
+            <Menu.Item>Inner</Menu.Item>
+          </Menu.Popup>
+        </Menu.Root>,
+      ),
+    );
+    await flushTasks(2);
+    const trigger = document.querySelector<HTMLElement>("[data-p]")!;
+    await act(async () => {
+      fireEvent.keyDown(trigger, { key: "ArrowRight" });
+      fireEvent.pointerEnter(trigger, { pointerType: "mouse" });
+      await Promise.resolve();
+    });
+    await flushTasks(3);
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("NumberField.Increment: a press does not step", async () => {
+    const change = vi.fn(() => undefined);
+    render(
+      <NumberField.Root defaultValue={5} valueChangeAction={change}>
+        <NumberField.Label>Count</NumberField.Label>
+        <NumberField.Input />
+        <NumberField.Increment data-p="" {...outer} />
+      </NumberField.Root>,
+    );
+    const button = document.querySelector<HTMLElement>("[data-p]")!;
+    let notCancelled = true;
+    await act(async () => {
+      notCancelled = fireEvent.pointerDown(button, { button: 0, isPrimary: true, pointerId: 1 });
+      fireEvent.pointerUp(button, { button: 0, isPrimary: true, pointerId: 1 });
+      await Promise.resolve();
+    });
+    await flushTasks(2);
+    expect(notCancelled).toBe(false);
+    expect(change).not.toHaveBeenCalled();
+    expect(screen.getByRole("textbox")).toHaveValue("5");
   });
 });
