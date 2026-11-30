@@ -510,3 +510,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-11-30 Merged #239, #240, #241 (all CI green). Releasing 0.1.0-beta.3. Next: dogfood run 6 (confirmation).
 2026-11-30 0.1.0-beta.3 RELEASED (latest=beta=beta.3). Dogfood run 6 (confirmation) started: Vite SPA 'Admin' at scratchpad/dogfood6/app.
 2026-11-30 Dogfood run 6 DONE (dogfood-6-friction.md): Vite SPA admin, all 34 subpaths, axe clean. Verdict: not yet — blockers F9/F4 (https://github.com/uhyo/funstack-ui/issues/242), F1 (https://github.com/uhyo/funstack-ui/issues/243); docs https://github.com/uhyo/funstack-ui/issues/244.
+2026-11-30 #243 MERGED (mergeRefs normalisation for old-style ref callers). #242 design B merged 618dab19 (user: type map, siblings slide), dev-242 implementing. #244 docs ready, merge after #242. Filed #246 (React upstream, human, user approved), #247 (Combobox defaultOpen in modal). Next: #242 merge, #244, beta.4, dogfood 7.
