@@ -20082,3 +20082,41 @@ Implemented 9.4.1 as designed, plus the review follow-up above. Notes for later 
   action comparing `next` with a string outside the union, a non-null setter on RadioGroup,
   `exclusive` ToggleGroup / Accordion or Combobox (reported on `value` first; fix: handle the
   `null`, or a nullable state), and `allowCustomValue` beside a narrowed Combobox value.
+
+## 2026-11-30, #255: rulings on the implementation's deviations (`dev/255`)
+
+The developer reported three deviations from conventions 3.6.2 (`memo/developer/issue-255.md`
+on `origin/dev/255`). All three are confirmed; the rule is amended to say what the code does.
+
+1. **Pending "ignore" is decided at the click: confirmed, and the design was wrong.** Rule 6
+   sketched `availability(…, { ignoring })`, fed from the rendered pending. Conventions 2.5.1
+   and button.md 5.2 make the in-flight counter the guard: after the action settles and while
+   React holds the commit, the trigger runs again although it still renders `data-pending`
+   and `aria-disabled="true"`. Swallowing by the rendered state would drop those clicks (two
+   existing Button rows pin them). New rule 7: `renderElement` takes `ignoresNow`, read in the
+   click; while it is `true`, no `onClick` runs and the click is cancelled. `availability` has
+   no `ignoring` option.
+   - **Invoker attributes stay during pending: confirmed.** Rule 5 now applies to a part that
+     is unavailable in the render (disabled, or an outer part's mark). Its reason was the
+     server HTML before hydration, where nothing is pending; afterwards the cancelled click
+     stops the command.
+   - **The composition edge is accepted and recorded in rule 7**: an outer ignoring Button's
+     rendered `aria-disabled` makes the inner part refuse statically, so `<Button
+     whilePending="ignore" render={<Dialog.Trigger />}>` does nothing in the held-commit
+     window where a plain Button would run again. It is the undocumented direction, the
+     element says unavailable throughout, and making it exact would need the outer part's
+     guard to reach the inner part through props.
+2. **`disabledButton` accepts a plain boolean: confirmed.** An internal signature; the React
+   Compiler lint needed it on `Combobox.Trigger`. Rule 6 mentions it.
+3. **The `<summary>` Triggers take only their Item's or Root's `disabled`: confirmed.** They
+   have no `disabled` prop, a `<summary>` cannot carry `disabled`, and no library part
+   composes onto one. Rule 6 says so; rules 3 and 4 are for parts with a `disabled` prop.
+
+Also confirmed from the notes: `Tabs.Tab` owns `disabled` as `undefined` (a `render` element's
+`disabled` disables the Tab and is never rendered), as the menu items do; `MultiSelect.Trigger`
+goes through `disabledButton` with `handlesClick: false`; rule 5 covers the parts outside
+`disabledButton`.
+
+No implementation task follows from this entry: `dev/255` already matches the amended rule.
+The `testing.md` row "Unavailable click (sweep)" already asks for the pure triggers' pending
+rows; the held-commit rows are the existing "Re-entry (pure trigger)" ones.
