@@ -23,20 +23,25 @@ export interface TabsContextValue {
   readonly disabled: boolean;
   /** Dispatches a change. No-op if `value` is the optimistic value. Never checks `disabled`. */
   readonly select: (value: string, event: Event | undefined, reason: ChangeReason) => void;
-  /**
-   * Stable. A Panel's element registers its `value` from a layout effect, so its Tab references
-   * it (`useKeyedPartPresence`; design 6, conventions 1.1.1).
-   */
-  readonly registerPanel: (value: string) => () => void;
 }
 
 export const TabsContext = createContext<TabsContextValue | null>(null);
 
 /**
  * Whether a Panel with this `value` is mounted (`true` for every value until the Root's first
- * commit). Read by `Tabs.Tab` only, so a presence change re-renders the Tabs and no Panel.
+ * commit). Read by `Tabs.Tab` only, so a presence change re-renders the Tabs and no Panel. The
+ * presence lives in `TabsPanelPresence`, below the Root's own render, so a change does not
+ * re-run the Root's function `children` either (design 6 "Mechanism").
  */
 export const TabsPanelPresenceContext = createContext<(value: string) => boolean>(() => true);
+
+/**
+ * Stable. A Panel's element registers its `value` from a layout effect, so its Tab references it
+ * (`useKeyedPartPresence`; design 6, conventions 1.1.1).
+ */
+export const TabsPanelRegisterContext = createContext<(value: string) => () => void>(
+  () => () => {},
+);
 
 /** What a Tabs.List tells its Tabs about `experimental_focusGroup`. */
 export interface TabsListContextValue {

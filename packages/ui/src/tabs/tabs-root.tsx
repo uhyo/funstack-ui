@@ -16,7 +16,7 @@ import { useControllableAction } from "../internal/action/use-controllable-actio
 import { useDevWarning } from "../internal/use-dev-warning.js";
 import { useKeyedPartPresence } from "../internal/use-part-presence.js";
 import { useRender } from "../internal/use-render.js";
-import { TabsContext, TabsPanelPresenceContext } from "./tabs-context.js";
+import { TabsContext, TabsPanelPresenceContext, TabsPanelRegisterContext } from "./tabs-context.js";
 import type { TabsActivationMode, TabsContextValue, TabsOrientation } from "./tabs-context.js";
 import { tabId } from "./tabs-ids.js";
 
@@ -175,12 +175,7 @@ export function TabsRoot({
         "panel is shown. Pass `defaultValue`, or `defaultValue={null}` to start with no selection.",
   );
 
-  // Which Panels are mounted, for the Tabs' `aria-controls` (design 6, conventions 1.1.1).
-  const panels = useKeyedPartPresence();
-  const registerPanel = panels.register;
-
-  // Memoised: `dispatch` and `registerPanel` are stable, so this changes only with the state and
-  // the props below. The panel presence has a context of its own (`TabsPanelPresenceContext`).
+  // Memoised: `dispatch` is stable, so this changes only with the state and the props below.
   const context = useMemo<TabsContextValue>(
     () => ({
       rootId,
@@ -196,20 +191,8 @@ export function TabsRoot({
         if (next === optimistic) return;
         dispatch(next, createActionDetails(event, { reason }));
       },
-      registerPanel,
     }),
-    [
-      rootId,
-      committed,
-      optimistic,
-      pending,
-      orientation,
-      activationMode,
-      loop,
-      disabled,
-      dispatch,
-      registerPanel,
-    ],
+    [rootId, committed, optimistic, pending, orientation, activationMode, loop, disabled, dispatch],
   );
 
   const state: TabsRootState = { value: optimistic, pending, orientation, disabled };
@@ -232,9 +215,24 @@ export function TabsRoot({
 
   return (
     <TabsContext value={context}>
-      <TabsPanelPresenceContext value={panels.has}>{element}</TabsPanelPresenceContext>
+      <TabsPanelPresence>{element}</TabsPanelPresence>
     </TabsContext>
   );
 }
 
 TabsRoot.displayName = "TabsRoot";
+
+/**
+ * Holds which Panels are mounted, for the Tabs' `aria-controls` (design 6, conventions 1.1.1).
+ * A component of its own below the Root's render: a presence change re-renders this component,
+ * which bails out on the unchanged `children` element, and the Tabs that read `has`. The Root's
+ * `children`, `render`, `className` and `style` functions do not run again, so no Panel does.
+ */
+function TabsPanelPresence({ children }: { children: ReactNode }) {
+  const { has, register } = useKeyedPartPresence();
+  return (
+    <TabsPanelRegisterContext value={register}>
+      <TabsPanelPresenceContext value={has}>{children}</TabsPanelPresenceContext>
+    </TabsPanelRegisterContext>
+  );
+}

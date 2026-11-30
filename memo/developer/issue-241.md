@@ -32,4 +32,16 @@ internal-hooks.md, CHANGELOG "2026-11-30, #241".
 - CSP default-mode snapshots unchanged (server HTML has every tab's aria-controls).
 - csp-strict browser row logs "Detected multiple renderers concurrently rendering the same
   context provider" 118 times on master, 120 with the new provider: pre-existing noise.
+
+## Review follow-up (review/241)
+
+- S1: presence moved into `TabsPanelPresence` (tabs-root.tsx), around the Root's element;
+  `register` via `TabsPanelRegisterContext`. Render-count rows (element / function children)
+  in part-references; the function row failed before (mount ["a","a"]).
+- N2: a functional updater comparing with current state does NOT work: React's eager state
+  computes the updater at call time (counts mid-commit), so the first of two updates sees `{}`.
+  Instead `has` is memoised on a content signature (sorted JSON of the keys).
+- N1: CHANGELOG entry "2026-11-30, #241: implementation notes (`review/241`)".
+- N4: Activity-around-Tabs row added.
+
 - WebKit could not launch locally (missing host libraries); Chromium and Firefox run.

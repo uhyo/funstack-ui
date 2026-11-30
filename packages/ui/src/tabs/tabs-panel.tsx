@@ -1,12 +1,12 @@
 "use client";
-import { Activity, useLayoutEffect } from "react";
+import { Activity, use, useLayoutEffect } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode, ViewTransitionClass } from "react";
 import { useTransitionBoundary } from "../internal/transition-boundary.js";
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useRender } from "../internal/use-render.js";
 import { useUntilFound } from "./use-until-found.js";
-import { useTabsContext } from "./tabs-context.js";
+import { TabsPanelRegisterContext, useTabsContext } from "./tabs-context.js";
 import type { TabsContextValue, TabsOrientation } from "./tabs-context.js";
 import { panelId, tabId } from "./tabs-ids.js";
 
@@ -120,7 +120,7 @@ function PanelElement({
   // Every `keepMounted` mode renders through here, so its Tab references it (design 6). An
   // unrendered default Panel never registers; a hidden `<Activity>` disconnects the effect
   // (conventions 1.1.1 "Hidden content").
-  const { registerPanel } = ctx;
+  const registerPanel = use(TabsPanelRegisterContext);
   useLayoutEffect(() => registerPanel(value), [registerPanel, value]);
 
   const untilFoundRef = useUntilFound<HTMLDivElement>({

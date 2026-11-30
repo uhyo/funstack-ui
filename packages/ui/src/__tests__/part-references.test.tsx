@@ -1212,6 +1212,60 @@ describe("Tabs Tab → Panel (conventions 1.1.1, tabs.md 6, #241)", () => {
     expectControls(["B"]);
   });
 
+  it("an <Activity> around the whole Tabs: hidden, nothing is asserted; shown again, the selected tab names its Panel", async () => {
+    const ui = (mode: "visible" | "hidden") => <Activity mode={mode}>{tabsUi()}</Activity>;
+    const { rerender } = render(ui("visible"));
+    await flushMicrotasks();
+    expectControls(["A"]);
+    await act(async () => rerender(ui("hidden")));
+    await flushTasks(2);
+    await act(async () => rerender(ui("visible")));
+    await flushTasks(2);
+    expectControls(["A"]);
+    await act(async () => tabEl("B").click());
+    await flushTasks(2);
+    expectControls(["B"]);
+  });
+
+  // tabs.md 6 "Mechanism": a presence change re-renders the Tabs and no Panel, whatever form the
+  // Root's `children` takes (#241 review S1). Same counts as before #241.
+  it.each([
+    ["element", false],
+    ["function", true],
+  ] as const)(
+    "%s children: the settling renders re-render no Panel content",
+    async (_name, asFunction) => {
+      const renders: string[] = [];
+      function Probe({ value }: { value: string }) {
+        renders.push(value);
+        return `Panel ${value}`;
+      }
+      const content = () => (
+        <>
+          <Tabs.List aria-label="Sections">
+            <Tabs.Tab value="a">A</Tabs.Tab>
+            <Tabs.Tab value="b">B</Tabs.Tab>
+          </Tabs.List>
+          <Tabs.Panel value="a">
+            <Probe value="a" />
+          </Tabs.Panel>
+          <Tabs.Panel value="b">
+            <Probe value="b" />
+          </Tabs.Panel>
+        </>
+      );
+      render(<Tabs.Root defaultValue="a">{asFunction ? content : content()}</Tabs.Root>);
+      await flushMicrotasks();
+      expect(renders).toEqual(["a"]);
+      renders.length = 0;
+      await act(async () => tabEl("B").click());
+      await flushTasks(2);
+      // Function children re-run for the optimistic render, which re-renders the old Panel.
+      expect(renders).toEqual(asFunction ? ["a", "b"] : ["b"]);
+      expectControls(["B"]);
+    },
+  );
+
   it("two Panels sharing a value: the tab keeps its reference while one is still mounted", async () => {
     let setSecond!: (on: boolean) => void;
     function Twice() {

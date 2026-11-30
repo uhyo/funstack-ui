@@ -18739,3 +18739,30 @@ For the user to decide (recommendations in the first place):
   not a flag cleared in the layout effect; the counter also bounds the refreshed label's shown
   text of task 3. The two `multiple` test rows are in `combobox-multiple.test.tsx`, not
   `combobox.test.tsx`.
+
+## 2026-11-30, #241: implementation notes (`review/241`)
+
+Implementation notes (not rules), from the review of `dev/241`:
+
+- **Where the presence lives.** Task 2 of the "2026-11-30, #241" entry put the keyed presence in
+  `tabs-root.tsx`'s Root render. Held there, each settling render re-ran the Root's function
+  `children` (and `render`, `className`, `style`), so with `children={(state) => …}` every
+  Panel re-rendered: a Panel's content rendered twice per mount and three times per switch,
+  against once and twice before #241. That broke tabs.md 6 "re-renders Tabs and no Panel".
+  `useKeyedPartPresence` now lives in `TabsPanelPresence`, a small component in `tabs-root.tsx`
+  that the Root renders around its element. It provides `has` (`TabsPanelPresenceContext`, read
+  by `Tabs.Tab`) and the stable `register` (`TabsPanelRegisterContext`, read by the Panel).
+  `TabsContext` carries neither. A settle re-renders that component, which bails out on the
+  unchanged element, and the Tabs. Pinned by render-count rows with element and function
+  children in `src/__tests__/part-references.test.tsx`.
+- **The mount render.** The "Cost" bullet of that entry says a Tabs mounted on the client
+  renders once more "when any Panel is unmounted". The implementation renders once more at
+  every client mount: before the first commit every key is assumed present, and the hook cannot
+  know which keys the Tabs will ask about. So the assumption always gives way to the real set,
+  even when every Tab has a mounted Panel (`keepMounted="until-found"`, or all panels visible).
+  The default `keepMounted={false}` always has an unmounted Panel, so this changes only the
+  all-mounted case. Avoiding it would need render-time bookkeeping of the keys asked about.
+  With the presence in its own component, the extra render covers the Tabs only.
+- **`has` identity.** `has` is memoised on the content of the present set, not on the state
+  object. A commit that unregisters and registers the same key (a keyed remount of a Panel)
+  schedules two equal sets, and the Tabs do not re-render.

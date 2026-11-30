@@ -125,4 +125,18 @@ describe("useKeyedPartPresence", () => {
     expect(seenHas[1]).toBe(seenHas[2]);
     expect(seenHas[0]).not.toBe(seenHas[1]);
   });
+
+  it("a keyed remount of a part (unregister and register in one commit) keeps has", () => {
+    const seenHas: ((key: string) => boolean)[] = [];
+    function Remount({ k }: { k: number }) {
+      const { has, register } = useKeyedPartPresence();
+      seenHas.push(has);
+      return <Part key={k} id="a" register={register} />;
+    }
+    const { rerender } = render(<Remount k={0} />);
+    const settled = seenHas.at(-1);
+    rerender(<Remount k={1} />);
+    expect(seenHas.at(-1)).toBe(settled);
+    expect(seenHas.at(-1)!("a")).toBe(true);
+  });
 });

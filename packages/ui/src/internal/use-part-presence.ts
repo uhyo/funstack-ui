@@ -76,6 +76,12 @@ function sameKeys(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
 
 const hasEveryKey = (): boolean => true;
 
+function presentKeys(counts: ReadonlyMap<string, number>): Set<string> {
+  const keys = new Set<string>();
+  for (const [key, count] of counts) if (count > 0) keys.add(key);
+  return keys;
+}
+
 /**
  * `usePartPresence` with one part per key: the Tabs Panels by `value`, which their Tabs reference
  * through `aria-controls` (conventions 1.1.1, #241). Registrations are counted per key, so two
@@ -90,8 +96,7 @@ export function useKeyedPartPresence(): KeyedPartPresence {
   const scheduledRef = useRef<PresentKeys>(EVERY_KEY);
   const [present, setPresent] = useState<PresentKeys>(EVERY_KEY);
   const sync = useCallback(() => {
-    const next = new Set<string>();
-    for (const [key, count] of countsRef.current) if (count > 0) next.add(key);
+    const next = presentKeys(countsRef.current);
     const scheduled = scheduledRef.current;
     if (scheduled !== EVERY_KEY && sameKeys(scheduled, next)) return;
     scheduledRef.current = next;
@@ -113,9 +118,14 @@ export function useKeyedPartPresence(): KeyedPartPresence {
   );
   // The owner's first commit: every part rendered with it has registered by now.
   useLayoutEffect(sync, [sync]);
-  const has = useMemo(
-    () => (present === EVERY_KEY ? hasEveryKey : (key: string) => present.has(key)),
-    [present],
-  );
+  // Keyed on the content of the set, not its identity: a commit that unregisters and registers
+  // the same key (a keyed remount) schedules two sets with equal content, and `has` (a context
+  // value) must keep its identity then, so the readers do not re-render.
+  const signature = present === EVERY_KEY ? null : JSON.stringify([...present].sort());
+  const has = useMemo(() => {
+    if (signature === null) return hasEveryKey;
+    const keys = new Set<string>(JSON.parse(signature) as string[]);
+    return (key: string) => keys.has(key);
+  }, [signature]);
   return { has, register };
 }

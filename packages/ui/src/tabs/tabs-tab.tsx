@@ -92,14 +92,16 @@ function movedWithinList(event: FocusEvent<HTMLElement>): boolean {
  * A `button[role=tab]`. Renders the optimistic selection (`aria-selected`, `data-selected`,
  * roving `tabindex`) and carries `anchor-name` for the Indicator. Names its Panel through
  * `aria-controls` only while a `Tabs.Panel` with its `value` is mounted, whatever the selection:
- * the target of a pending switch names it from the commit that mounts the Panel. No `transition` prop: everything
- * it renders is optimistic (conventions 5.1); animate the selection with a CSS `transition` on
- * `[data-selected]`, or wrap the content in your own `<ViewTransition>` keyed on `fsui-tabs`.
+ * the target of a pending switch names it from the commit that mounts the Panel. No `transition`
+ * prop: everything it renders is optimistic (conventions 5.1); animate the selection with a CSS
+ * `transition` on `[data-selected]`, or wrap the content in your own `<ViewTransition>` keyed on
+ * `fsui-tabs`.
  *
  * Owned keys (conventions 1.5): `role`, `type` (on a `<button>`), `id`, `aria-selected`,
- * `aria-controls` (token-merged, while its Panel is mounted), `aria-disabled`, `tabIndex`, `focusgroupstart` (on the
- * selected Tab with `experimental_focusGroup`, removed otherwise), `data-selected`, `data-pending`, `data-disabled`,
- * `data-orientation`, `onClick`, `onKeyDown`, `onFocus`.
+ * `aria-controls` (token-merged, while its Panel is mounted), `aria-disabled`, `tabIndex`,
+ * `focusgroupstart` (on the selected Tab with `experimental_focusGroup`, removed otherwise),
+ * `data-selected`, `data-pending`, `data-disabled`, `data-orientation`, `onClick`, `onKeyDown`,
+ * `onFocus`.
  *
  * @see https://ui.funstack.work/components/tabs
  */
