@@ -66,7 +66,12 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   setTypeTick((tick) => tick + 1); })`, in the same event, after the write, whenever there are
   types. It starts no view transition of its own, so no gate on whether a part has a
   `transition` is needed (CHANGELOG #206 spike S2). An empty transition (types and no state
-  update) is not enough: the type was attached only while an action was pending.
+  update) is not enough: the type was attached only while an action was pending. While an
+  action is pending React queues these types again at the end of every later transition
+  (conventions 5.1, "The string is live for one commit"); the order of the companion and an
+  awaited dispatch in one event changes that for that event only (measured), so no part
+  relies on an order, and `useTransitionBoundary`'s `value` gate is what keeps a string
+  `transition` to one view transition.
 - Errors follow 2.4: the latest dispatch's rejection is rethrown inside the transition while the
   owner is connected (`useConnected`); a superseded one, or the latest once the owner is gone,
   goes to `reportDropped` (`internal/action/report-dropped.ts`). The hook holds no error state, so it
@@ -84,7 +89,9 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   no uncontrolled write, not the in-flight intent, no burst entry. It counts for `pending` and,
   as the latest dispatch, for the error routing of 2.4, but a writing dispatch still in flight
   still commits when it resolves (the uncontrolled write has its own latest-dispatch guard,
-  which only writing dispatches and `adoptFact` advance). `onReject` (any dispatch) runs when
+  which only writing dispatches and `adoptFact` advance). **With no action it does nothing at
+  all** and returns before starting a transition (conventions 3.3.1 rule 10), controlled or
+  not: a caller need not check. `onReject` (any dispatch) runs when
   the action rejects, before the error takes its route. TextField dispatches through it
   directly; NumberField through `useStepCommit`'s `commitStateless`, which also runs the step
   action and sends the `"dismiss"` notice of number-field.md 4.1.

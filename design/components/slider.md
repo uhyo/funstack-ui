@@ -241,7 +241,10 @@ React's timing requires it.
 the gesture's commit resolves, not per step. **With no `valueCommitAction` on an uncontrolled
 Slider the commit is on the urgent path** (conventions 2.3): `useStepCommit` passes no wrapper
 to the hook, the value is written in the commit's own event, nothing can reject, and the
-Slider shows no `data-pending` for a save pending elsewhere. A `valueChangeAction` does not
+Slider shows no `data-pending` for a save pending elsewhere. No frame shows the old value at
+the hand-over: the commit clears `stepHeld` and writes the value in one batch, and that render
+is still `held` (the value is ahead of its deferred copy), so the thumb goes from `live` to
+the written value, which are equal. A `valueChangeAction` does not
 change that: it is the step channel, in its own transition (2.2), and the thumb never waited
 for it. Consequences of a `valueCommitAction`, documented on the component page:
 

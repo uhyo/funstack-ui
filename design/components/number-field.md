@@ -242,7 +242,8 @@ Field's mirror), used where React requires it.
 `useControllableAction`'s action is `valueCommitAction`, so the uncontrolled write happens when
 the gesture's commit resolves (Slider 2.3). With no `valueCommitAction` on an uncontrolled
 field the commit is on the urgent path, as Slider's (conventions 2.3); an invalid typed draft
-is still not written (4.1). Consequences of a `valueCommitAction`, documented on the component
+is still not written (4.1), and with no `valueCommitAction` its commit dispatches nothing and
+shows no `data-pending` (conventions 3.3.1 rule 10; `valueChangeAction` still hears it). Consequences of a `valueCommitAction`, documented on the component
 page:
 
 - A rejected `valueCommitAction` (a failed save) rolls the text and the hidden input back to the

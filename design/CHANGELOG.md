@@ -20181,3 +20181,185 @@ nine tasks of the decided entry are done as written, with the notes below.
   part close); its open on such a Root is dropped with the same warning. Browser:
   `src/__tests__/latest-intent.browser.test.tsx` (the probe table; every row but the contrast
   rows fails on master in Chromium and Firefox).
+
+## 2026-12-01, #251: rulings on `dev/251`; a string `transition` is live for one commit
+
+Four deviations and findings of the implementation (`memo/developer/issue-251.md` on
+`dev/251`, head 98e73797). Probes, Chromium and Firefox: `memo/architect/probes-251b/`.
+
+**1. Two view transitions per pick: design changed (conventions 5.1, 5.3; `internal-hooks.md`
+3.4; `combobox.md` 11.4).**
+
+Confirmed: a pick with a 1.5 s `valueChangeAction` and `transition="fade"` on the Popup ran a
+view transition at the close and a second one at the settle, both with
+`fsui-combobox`, `-select`, `-close` and the instance type.
+
+Cause, read in react-dom 19.3.1 (`onStartTransitionFinish`): while an async action scope is
+open, the types of every transition that ends are added to `entangledTransitionTypes`, and
+that list is queued on the roots again at the end of **each later transition** until the last
+action settles. The value hook's own post-`await` `startTransition` is such a later
+transition, so the close's types are queued for the commit that ends the save, which reaches
+the Popup. It is not specific to the pick and not new with #251:
+
+| Scenario (string `transition`) | View transitions on `dev/251` |
+| --- | --- |
+| Pick, 1.5 s action | 2 (close, settle) |
+| Pick, then typing during the save (the listbox opens again) | 3 (close, open, settle) |
+| Popover opened while a save is pending, then any `startTransition` in the app | 2 (open, the save's settle) |
+| The same, the Popover opened before the save started | 1 |
+
+So #206 spike S1's "none at the commit that ends the unrelated action" holds only when no
+other transition ends in between; its rows had none.
+
+Options probed:
+
+| Option | Result | Verdict |
+| --- | --- | --- |
+| No companion; or types without the state update | no view transition at all when idle (as #206 found) | rejected |
+| Make the close request before the value dispatch, so the companion ends before the scope opens | one view transition for the pick, in both engines | not enough: an open or close made **during** the save (typing after a pick) is still inside the scope. Not adopted as a rule; no part relies on an order |
+| Start the companion outside the action's scope | not possible: `requestTransitionLane` and the type entangling apply to every `startTransition` while a scope is open, and the library cannot see the scope | rejected |
+| **Gate the string's type map on the part's own change**: live only in the render where the value the boundary shows differs from the committed one, reset to `"none"` after that commit | pick: 1; pick then typing: 2 (close, open); Popover under a save plus a later transition: 1; a close made during the scope still animates. Same result with the reset in a passive or a layout effect | **adopted**, with the passive effect (nothing synchronous in the commit that starts a view transition, 5.5) |
+
+With the gate on `Popover.Popup` and `Combobox.Popup` the jsdom suite passed (apart from
+`directives.test.ts`, which needs a build) and the browser suite passed in Chromium and
+Firefox except the Drawer touch-drag row (#232, the known load flake; not re-run alone).
+
+Not covered, by decision: a **type map** and a consumer's own `<ViewTransition>` keyed on a
+library type. They are the consumer's, may be keyed on another component's types on purpose,
+and can answer the returning types. Conventions 5.3 states it. For the human upstream report
+(#214): "while an async action is pending, transition types added by a transition that
+commits during the action are queued again for every later transition's commit, so a
+`<ViewTransition>` keyed on a type animates once per later commit that reaches it".
+
+**2. NumberField, an invalid typed draft with no `valueCommitAction` dispatches nothing:
+confirmed, and made the shared hook's rule.** Conventions 3.3.1 rule 10 said "the same
+[as with an action]"; it now says nothing is dispatched and nothing is pending. A transition
+with no action in it has nothing to show and would be held by any action pending elsewhere.
+`dev/251` did this in `useStepCommit` only; TextField still makes a stateless dispatch with
+no action (`text-field.tsx`), which starts such a transition. The rule moves into
+`useControllableAction` so the two cannot differ.
+
+**3. Slider and NumberField hand-over shows no frame of the old value: confirmed.** The
+reasoning is recorded in `slider.md` 2.3. This closes the open point of the design notes.
+
+**4. HoverCard, an open requested on a controlled Root without `openChangeAction` is dropped
+with the warning: confirmed.** It is 3.9.14 applied to one more owner of conventions 2.1;
+`hover-card.md` 11.4 says what the shape means there (a card the parent opens itself).
+
+**Implementation tasks** (on `dev/251`).
+
+1. `internal/transition-boundary.tsx`: a fifth argument `value`; `applied` in `useState`
+   (initially `value`); the string's map is `{ [instanceType]: c, default: "none" }` while
+   `!Object.is(applied, value)`, else `"none"`; a passive effect sets `applied`. `enter` and
+   `exit` unchanged; a type map and `"none"` unchanged.
+2. Every caller passes the value of the table in conventions 5.1: the overlay Popups (Dialog,
+   AlertDialog and Drawer through `dialog-popup.tsx`; Popover, HoverCard, Menu, Combobox,
+   MultiSelect, NavigationMenu) the deferred `open`; `Collapsible.Root` and `Panel` the
+   deferred `open`; `Tabs.Panel` the Root's deferred `value`; `Accordion.Item` and `Panel`
+   the item's deferred open state; `Button` its `pending`. A set-valued owner passes the
+   item's boolean, not the set (identity).
+3. `use-controllable-action.ts`: `dispatch(..., { stateless: true })` returns at once when
+   the action is `undefined`; remove the special case from `useStepCommit.commitStateless`
+   if the hook's rule makes it redundant (the step action must still run).
+4. `latest-intent.browser.test.tsx`: the pick row pins **exactly one** call through the
+   settle of the action (it pins call 1 only today).
+
+**Test rows.**
+
+Browser (Chromium, Firefox, WebKit), `transition="fade"`, `startViewTransition` spied until
+300 ms after the last action settled:
+
+- Combobox pick with a 1.5 s action: 1 call, before 300 ms, with `fsui-combobox-close` and
+  one instance type.
+- The same, then one keystroke 400 ms later: 2 calls (the second with `fsui-combobox-open`),
+  none after the settle.
+- A Popover opened 100 ms into a 1.5 s unrelated save, then `startTransition(() => setN(n +
+  1))` on its parent: 1 call. The same with the Popover closed again during the save: 2
+  calls (open, close), none at the settle.
+- `Tabs.Panel`, `Accordion.Item`, `Collapsible.Root` and `Dialog.Popup`, each: changed during
+  a pending unrelated save, then a later transition on the parent: 1 call.
+- `Button` with `transition`: a 300 ms action run during a 1.5 s unrelated save, then a later
+  transition on the parent: 1 call (at the end of the Button's run), none at the settle.
+- Contrast, a type map `{ "fsui-popover-open": "fade", default: "none" }` in the Popover
+  row: 2 calls (the documented caveat; the row pins it so a React change is noticed).
+- The existing rows of `not-held.browser.test.tsx` and the #242 instance rows unchanged.
+
+jsdom:
+
+- `transition-boundary.test.tsx`: the map is live in the render where `value` changed and
+  `"none"` in the next one; a mount is not live; a value that changes twice before the effect
+  stays live; `"none"` and a type map pass through whatever `value` does.
+- TextField and NumberField, uncontrolled, no `valueCommitAction`, an invalid typed draft
+  committed while an unrelated action is pending: no `data-pending`, the draft is kept;
+  NumberField's `valueChangeAction` is called with `valid: false`; with a
+  `valueCommitAction` the action still runs (rule 1).
+- HoverCard, controlled, no `openChangeAction`: hover and focus open nothing and warn once.
+
+## 2026-12-01, #256: a change of the rendered value is an intent; rulings on the review of `dev/251`
+
+From `memo/reviewer/review-251.md` (`origin/review/251`).
+
+**S1 (R4), confirmed as a design gap; conventions 3.9.15 amended.** `latestIntent()` was
+written by requests and facts only, so the parent's own values were never an intent. With an
+unrelated action pending (the reviewer's jsdom probe):
+
+- a held open, an urgent `setOpen(true)` (shown, R4), then an urgent `setOpen(false)`: the
+  popover stayed shown, with `open={false}`, until the action settled;
+- a held close, an urgent `setOpen(false)` (hidden), then an urgent `setOpen(true)`: it stayed
+  hidden until the action settled.
+
+The reviewer's candidate is adopted as the rule: **a change of the rendered value is the
+latest intent**, recorded in the commit that changes it, before the apply effect reads it.
+Checked against every row of 3.9.15: the three rows that wait have an unchanged rendered
+value (the hydration open, the refused fact with a request in flight, the plain awaited
+close), so they still wait; the two R4 rows already passed and still do; the two new rows
+pass. When the held request lands, React replays the parent's updates in the order they were
+made, so the urgent value written last stays. Not probed by me; the reviewer's two sequences
+are the test rows.
+
+Refinement over the candidate (which put the write in the apply effect): the Root records it
+in an **insertion effect** keyed on `deferred`, skipping the mount. Insertion effects run
+before every layout effect of the commit, so the Popup's apply effect sees it, the ref stays
+in the Root with its other writers, and a Popup that remounts does not lose the previous
+value. Skipping the mount matters: at hydration the Popup's mount reconciliation writes the
+open request's intent first, and a mount-time write of `false` would then hide the popup the
+request is about.
+
+**S2, ruled: acceptable, the pick's close does not bypass `openChangeAction`.** With any
+`openChangeAction`, a synchronous one included, a Combobox pick's close is a request, React
+entangles it with the value's pending action, and the listbox closes when the save settles.
+That is the "any action prop" rule (#206 S3(f)) and the same cliff every owner has. A bypass
+would have to call `openChangeAction(false)` outside a transition, or not call it for picks;
+the first breaks the `Action` suffix, the second makes one cause of a close skip the channel
+all the others use. The docs overclaimed and are corrected by the writer. `combobox.md` 5.2
+now says: any `openChangeAction` makes the pick's close wait; `open` + `onOpenChange` alone
+closes at once; "keep the listbox open until saved" is a controlled `open` **with**
+`openChangeAction`; and loading the options belongs to the List under `<Suspense>` (6.1), not
+to an `openChangeAction`, because "load on open" in the action brings the #253 wait back.
+
+**N4, N5 (R5): as designed, a docs sentence each** (`combobox.md` 6.2): a parent that
+transforms the text in `onInputValueChange` ends the label rule at the pick; "together with
+`value`" means in one render.
+
+**Implementation tasks** (on `dev/251`, added to the entry above).
+
+5. `use-overlay-root.ts`: an insertion effect that sets `latestIntent` to `deferred` when it
+   differs from the previous commit's, not at mount.
+6. Docs and skill (writer): S2's four places, with the wording above; N2's parentheticals per
+   page; N4 and N5.
+7. Tests the review asks for (S3, N1) are the developer's; no design change.
+
+**Test rows.**
+
+- jsdom, `overlay-open-state-suite.tsx`, controlled with `openChangeAction={setOpen}`, an
+  unrelated action pending: the reviewer's two sequences, each asserting the DOM equals the
+  `open` prop after every step and that nothing changes when the unrelated action settles.
+- The three "still waits" rows unchanged; add to the hydration row that a commit which does
+  not change `deferred` (an unrelated re-render of the Root while the open request is held)
+  still hides nothing.
+- Browser, `latest-intent.browser.test.tsx`: the first sequence on a Dialog with real
+  `showModal()`: shown within 100 ms of the urgent `true`, closed within 100 ms of the urgent
+  `false`, both while the save is pending.
+- Combobox, jsdom: with `openChangeAction={() => {}}` and a pending `valueChangeAction` the
+  listbox closes when the save settles (the documented wait); with `open` + `onOpenChange`
+  alone it closes in the pick's event.
