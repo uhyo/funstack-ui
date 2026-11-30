@@ -1471,6 +1471,25 @@ describe("a submenu's open and the parent Popup's transition (#242)", () => {
           .map((pseudo) => pseudo.replace(/\(.*\)$/, ""))
           .sort();
       const seen = { names, parent: images(names.parent), sub: images(names.sub) };
+      // TEMP (#242 WebKit probe): every animation with its pseudo, name and keyframes.
+      if (browserName === "webkit") {
+        throw new Error(
+          "PROBE " +
+            JSON.stringify({
+              parentArg: typeof parent,
+              names,
+              anims: document
+                .getAnimations()
+                .map((animation) => [
+                  (animation.effect as KeyframeEffect).pseudoElement,
+                  (animation as CSSAnimation).animationName ?? "script",
+                  (animation.effect as KeyframeEffect)
+                    .getKeyframes()
+                    .map((k) => k["opacity"] ?? k["transform"] ?? ""),
+                ]),
+            }),
+        );
+      }
       await vt.transitions[0]!.finished;
       return seen;
     } finally {

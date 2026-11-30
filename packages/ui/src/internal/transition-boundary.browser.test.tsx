@@ -22,6 +22,7 @@ import { addTransitionType, startTransition, useState } from "react";
 import type { ReactNode, ViewTransitionClass } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { server } from "vitest/browser";
+import { browserName } from "../__tests__/engine.js";
 import { Accordion } from "../accordion/index.js";
 import { Dialog } from "../dialog/index.js";
 import { Tabs } from "../tabs/index.js";
@@ -331,6 +332,7 @@ describe("the string's prop shape on one boundary (#242)", () => {
   }
 
   /** The `fade` class's animations by pseudo-element kind, read at `ready`. */
+  let probeCalls = 0;
   async function fadesOf(transition: ViewTransition): Promise<string[]> {
     await transition.ready;
     const kinds = document
@@ -339,6 +341,23 @@ describe("the string's prop shape on one boundary (#242)", () => {
       .map((animation) =>
         ((animation.effect as KeyframeEffect).pseudoElement ?? "").replace(/\(.*\)$/, ""),
       );
+    // TEMP (#242 WebKit probe): every view-transition animation with its pseudo and name.
+    if (browserName === "webkit" && ++probeCalls >= 2) {
+      throw new Error(
+        "PROBE " +
+          JSON.stringify(
+            document
+              .getAnimations()
+              .map((animation) => [
+                (animation.effect as KeyframeEffect).pseudoElement,
+                (animation as CSSAnimation).animationName ?? "script",
+                (animation.effect as KeyframeEffect)
+                  .getKeyframes()
+                  .map((k) => k["opacity"] ?? k["transform"] ?? ""),
+              ]),
+          ),
+      );
+    }
     await transition.finished;
     return [...new Set(kinds)].sort();
   }
