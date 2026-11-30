@@ -305,7 +305,7 @@ export function DrawerPage() {
             name: "transition",
             type: "ViewTransitionClass",
             description:
-              "Library mode only. Forwarded to the `<ViewTransition>` around the dialog: animates the open and every library-driven close (Close, Form, a controlled close). A swipe, Escape and a backdrop press animate with CSS only. Types `fsui-drawer`, `fsui-drawer-open`, `fsui-drawer-close`.",
+              "Library mode only. The class of the `<ViewTransition>` around the dialog; without it no boundary is rendered. A string animates this drawer's own open and its library-driven closes (Close, Form) and its own mount and unmount, in all engines; nothing else (not another drawer, not an unrelated transition, not content that changes inside). A controlled `open` you change in your own transition needs a map keyed on `fsui-drawer-open` / `fsui-drawer-close` plus `addTransitionType` ([recipe](/concepts/transitions#controlled)). A type map is React's: it names every drawer that has it in every commit with its types, and each plays the class; end it with `default: \"none\"` ([Type maps](/concepts/transitions#type-maps)). A swipe, Escape and a backdrop press animate with CSS only.",
           },
           ...functionProps("DrawerPopupState"),
           renderProp("dialog", "DrawerPopupState"),
@@ -402,7 +402,7 @@ export function DrawerPage() {
       <BehaviourSection
         id="transition-types"
         summary={
-          "Library mode tags an open with `fsui-drawer` plus `fsui-drawer-open`, a Close or Form close with `fsui-drawer` plus `fsui-drawer-close`. Not Dialog's types: a drawer slides where a dialog fades, so a page-level `:active-view-transition-type()` rule can tell them apart. A swipe, Escape and a backdrop press are facts and carry none."
+          "Library mode tags an open with `fsui-drawer` plus `fsui-drawer-open`, a Close or Form close with `fsui-drawer` plus `fsui-drawer-close`. Not Dialog's types: a drawer slides where a dialog fades, so a page-level `:active-view-transition-type()` rule can tell them apart. A swipe, Escape and a backdrop press are facts and carry none. These types are public API: key a `transition` map on them, and add them with `addTransitionType` for a controlled change ([Transitions](/concepts/transitions#controlled)). A string `transition` is keyed on an internal per-instance type instead, which this component's own dispatch adds."
         }
       />
 

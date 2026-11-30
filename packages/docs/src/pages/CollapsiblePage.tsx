@@ -142,7 +142,7 @@ export function CollapsiblePage() {
             name: "transition",
             type: "ViewTransitionClass",
             description:
-              "Library mode only. Forwarded to the <ViewTransition> around the <details>; animates the open/close commit.",
+              "Library mode only. The class of the `<ViewTransition>` around the `<details>`. A string animates this Collapsible's own opens and closes (the commit that ends the action) and its own mount and unmount; another Collapsible, content that changes inside and an unrelated transition start none. A controlled `open` you change in your own transition needs a map keyed on `fsui-collapsible-open` / `-close` plus `addTransitionType`. A type map is React's: it names every Collapsible that has it in every commit with its types, and each plays the class; end it with `default: \"none\"` ([Type maps](/concepts/transitions#type-maps)).",
           },
           ...functionProps(
             "CollapsibleRootState",
@@ -191,7 +191,7 @@ export function CollapsiblePage() {
             name: "transition",
             type: "ViewTransitionClass",
             description:
-              "Library mode only. Animates content that mounts or changes in the commit that ends an action.",
+              "Library mode only. The class of the `<ViewTransition>` around the panel's `div`. A string animates content that mounts or changes in this Collapsible's own opens and closes, and the Panel's own mount and unmount. A type map is React's: it names every Panel that has it in every commit with its types, and each plays the class; end it with `default: \"none\"` ([Type maps](/concepts/transitions#type-maps)).",
           },
           ...functionProps(
             "CollapsiblePanelState",
@@ -270,7 +270,7 @@ export function CollapsiblePage() {
       <BehaviourSection
         id="transition-types"
         summary={
-          "Library mode: `fsui-collapsible` plus `fsui-collapsible-open` or `fsui-collapsible-close`, the kinds of every open state in the library. JS-free mode starts no transitions."
+          "Library mode: `fsui-collapsible` plus `fsui-collapsible-open` or `fsui-collapsible-close`, the kinds of every open state in the library. JS-free mode starts no transitions. These types are public API: key a `transition` map on them, and add them with `addTransitionType` for a controlled change ([Transitions](/concepts/transitions#controlled)). A string `transition` is keyed on an internal per-instance type instead, which this component's own dispatch adds."
         }
       />
 

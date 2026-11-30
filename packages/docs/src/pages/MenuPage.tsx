@@ -359,7 +359,7 @@ export function MenuPage() {
             name: "transition",
             type: "ViewTransitionClass",
             description:
-              "Forwarded to a `<ViewTransition>` around the popup element: animates the open and every library-driven close (an item's activation, the Trigger, ArrowLeft, a hover close, controlled) in every engine. Dismissals animate with CSS only. Keep it static: changing it remounts the popup. Any value, `\"none\"` included, makes a mount or `<Activity>` reveal of the Popup inside a transition run the page cross-fade; a plain open does not. While a view transition runs, the popup's CSS transitions are cut for the library's own show or hide (a `@keyframes` animation is not, and a dismissal keeps its CSS exit).",
+              "The class of the `<ViewTransition>` around the popup element; without it no boundary is rendered. A string animates this menu's own open and its library-driven closes (an item's activation, the Trigger, ArrowLeft, a hover close) and its own mount and unmount, in all engines; nothing else (not another menu, not an unrelated transition, not content that changes inside). A submenu is its own menu: its open does not animate the parent's string, while a map keyed on `fsui-menu-open` on the parent plays when a submenu opens, so use the string on menus with submenus. A controlled `open` you change in your own transition needs a map keyed on `fsui-menu-open` / `fsui-menu-close` plus `addTransitionType` ([recipe](/concepts/transitions#controlled)). A type map is React's: it names every menu that has it in every commit with its types, and each plays the class; end it with `default: \"none\"` ([Type maps](/concepts/transitions#type-maps)). Dismissals animate with CSS only.  Keep it static: changing it remounts the popup. Any value, `\"none\"` included, makes a mount or `<Activity>` reveal of the Popup inside a transition run the page cross-fade; a plain open does not. While a view transition runs, the popup's CSS transitions are cut for the library's own show or hide (a `@keyframes` animation is not, and a dismissal keeps its CSS exit).",
           },
           ...functionProps("MenuPopupState"),
           renderProp("div", "MenuPopupState"),
@@ -733,7 +733,7 @@ export function MenuPage() {
       <BehaviourSection
         id="transition-types"
         summary={
-          "Opens and closes: `fsui-menu` plus `fsui-menu-open` or `fsui-menu-close`. A CheckboxItem: `fsui-menu` plus `fsui-menu-check` or `fsui-menu-uncheck`. A RadioGroup: `fsui-menu` plus `fsui-menu-select`."
+          "Opens and closes: `fsui-menu` plus `fsui-menu-open` or `fsui-menu-close` (a submenu's too). A CheckboxItem: `fsui-menu` plus `fsui-menu-check` or `fsui-menu-uncheck`. A RadioGroup: `fsui-menu` plus `fsui-menu-select`. These types are public API: key a `transition` map on them, and add them with `addTransitionType` for a controlled change ([Transitions](/concepts/transitions#controlled)). A string `transition` is keyed on an internal per-instance type instead, which this component's own dispatch adds."
         }
       />
 
@@ -843,7 +843,14 @@ export function MenuPage() {
         <code>fsui-menu</code> plus <code>fsui-menu-open</code> or <code>fsui-menu-close</code>.
         Keep them short: the page takes no pointer events during a view transition.
       </p>
-      <CodeBlock>{`<Menu.Popup transition={{ "fsui-menu-open": "menu-in", "fsui-menu-close": "menu-out", default: "none" }}>`}</CodeBlock>
+      <CodeBlock>{`<Menu.Popup transition="menu-pop">`}</CodeBlock>
+      <p>
+        The string animates this menu&apos;s own opens and closes; a submenu is a menu of its own,
+        so its open does not animate the parent. Tell the open from the close in CSS with{" "}
+        <code>:active-view-transition-type(fsui-menu-open)</code>. A map keyed on{" "}
+        <code>fsui-menu-open</code> instead names every menu that has it in every menu&apos;s open,
+        a submenu&apos;s included, and the parent plays its class when a submenu opens.
+      </p>
       <p>
         Keep the CSS exit next to <code>transition</code>: it animates the dismissals. The library
         turns the popup&apos;s CSS transitions off for the moment of its own show and hide while a

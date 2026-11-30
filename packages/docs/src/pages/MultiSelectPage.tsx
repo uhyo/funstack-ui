@@ -362,7 +362,7 @@ export function MultiSelectPage() {
             name: "transition",
             type: "ViewTransitionClass",
             description:
-              "The `<ViewTransition default>` around the popover element: animates the library's opens and closes. Keep it static.",
+              "The class of the `<ViewTransition>` around the popup element; without it no boundary is rendered. A string animates this MultiSelect's own opens and closes that the library dispatched (the Trigger, the keys) and its own mount and unmount, in all engines; nothing else (not another MultiSelect, not an unrelated transition, not content that changes inside). A value dispatch that keeps the popup open starts none. A controlled `open` you change in your own transition needs a map keyed on `fsui-multi-select-open` / `fsui-multi-select-close` plus `addTransitionType` ([recipe](/concepts/transitions#controlled)). A type map is React's: it names every MultiSelect that has it in every commit with its types, and each plays the class; end it with `default: \"none\"` ([Type maps](/concepts/transitions#type-maps)). Dismissals animate with CSS only. Keep it static. Keep it static.",
           },
           ...functionProps("MultiSelectPopupState"),
           renderProp("div", "MultiSelectPopupState"),
@@ -573,7 +573,7 @@ export function MultiSelectPage() {
       <BehaviourSection
         id="transition-types"
         summary={
-          "Every value dispatch: `fsui-multi-select`, plus `fsui-multi-select-select` when something is added and `fsui-multi-select-deselect` when something is removed (a reset can carry both). Opens and closes: `fsui-multi-select` plus `fsui-multi-select-open` or `fsui-multi-select-close`."
+          "Every value dispatch: `fsui-multi-select`, plus `fsui-multi-select-select` when something is added and `fsui-multi-select-deselect` when something is removed (a reset can carry both). Opens and closes: `fsui-multi-select` plus `fsui-multi-select-open` or `fsui-multi-select-close`. These types are public API: key a `transition` map on them, and add them with `addTransitionType` for a controlled change ([Transitions](/concepts/transitions#controlled)). A string `transition` is keyed on an internal per-instance type instead, which this component's own dispatch adds."
         }
       />
 

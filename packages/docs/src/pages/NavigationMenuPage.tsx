@@ -344,7 +344,7 @@ export function NavigationMenuPage() {
             name: "transition",
             type: "ViewTransitionClass",
             description:
-              "Library mode only: a `<ViewTransition>` around the panel animates library-driven opens and closes (the Trigger, a followed Link, a controlled change). Dismissals animate with CSS. Keep it static: changing it remounts the popup. Any value, `\"none\"` included, makes a mount or `<Activity>` reveal of the Popup inside a transition run the page cross-fade; a plain open does not. While a view transition runs, the popup's CSS transitions are cut for the library's own show or hide (a `@keyframes` animation is not, and a dismissal keeps its CSS exit).",
+              "Library mode only. The class of the `<ViewTransition>` around the panel; without it no boundary is rendered. A string animates its own Item's opens and closes that the library dispatched (the Trigger, a followed Link) and its own mount and unmount, in all engines; nothing else (not another panel, not an unrelated transition, not content that changes inside). A controlled `open` you change in your own transition needs a map keyed on `fsui-navigation-menu-open` / `fsui-navigation-menu-close` plus `addTransitionType` ([recipe](/concepts/transitions#controlled)). A type map is React's: it names every panel that has it in every commit with its types, and each plays the class; end it with `default: \"none\"` ([Type maps](/concepts/transitions#type-maps)). Dismissals animate with CSS only.  Keep it static: changing it remounts the popup. Any value, `\"none\"` included, makes a mount or `<Activity>` reveal of the Popup inside a transition run the page cross-fade; a plain open does not. While a view transition runs, the popup's CSS transitions are cut for the library's own show or hide (a `@keyframes` animation is not, and a dismissal keeps its CSS exit).",
           },
           ...functionProps(
             "NavigationMenuPopupState",
@@ -449,7 +449,7 @@ export function NavigationMenuPage() {
       <BehaviourSection
         id="transition-types"
         summary={
-          "Library mode: `fsui-navigation-menu` plus `fsui-navigation-menu-open` or `fsui-navigation-menu-close` for the Trigger's toggle and a followed Link's close. Dismissals are facts and start no transition. JS-free mode starts none."
+          "Library mode: `fsui-navigation-menu` plus `fsui-navigation-menu-open` or `fsui-navigation-menu-close` for the Trigger's toggle and a followed Link's close. Dismissals are facts and start no transition. JS-free mode starts none. These types are public API: key a `transition` map on them, and add them with `addTransitionType` for a controlled change ([Transitions](/concepts/transitions#controlled)). A string `transition` is keyed on an internal per-instance type instead, which this component's own dispatch adds."
         }
       >
         <Callout kind="note" title="With a router's view transitions">

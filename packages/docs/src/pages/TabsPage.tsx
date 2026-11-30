@@ -204,7 +204,8 @@ export function TabsPage() {
           {
             name: "transition",
             type: "ViewTransitionClass",
-            description: "Forwarded to the Panel's <ViewTransition default>; animates the swap.",
+            description:
+              'The class of the Panel\'s `<ViewTransition>`; without it no boundary is rendered. A string animates this Tabs\' own switches and the Panel\'s own mount, unmount and `<Activity>` reveal (whatever caused them); not another Tabs, not an unrelated transition, not content that changes inside. A controlled `value` you change in your own transition needs a map keyed on `fsui-tabs` plus `addTransitionType("fsui-tabs")` ([recipe](/concepts/transitions#controlled)) for a `keepMounted="until-found"` Panel. A type map is React\'s: it names every Panel that has it in every commit with its types, and each plays the class; end it with `default: "none"` ([Type maps](/concepts/transitions#type-maps)).',
           },
           ...functionProps("TabsPanelState"),
           renderProp("div", "TabsPanelState"),
@@ -318,7 +319,7 @@ export function TabsPage() {
       <BehaviourSection
         id="transition-types"
         summary={
-          "`fsui-tabs` plus `fsui-tabs-next` or `fsui-tabs-prev`: the DOM order of the new tab relative to the committed one. Only `fsui-tabs` when the order cannot be determined (no committed tab, or a value with no rendered Tab)."
+          "`fsui-tabs` plus `fsui-tabs-next` or `fsui-tabs-prev`: the DOM order of the new tab relative to the committed one. Only `fsui-tabs` when the order cannot be determined (no committed tab, or a value with no rendered Tab). These types are public API: key a `transition` map on them, and add them with `addTransitionType` for a controlled change ([Transitions](/concepts/transitions#controlled)). A string `transition` is keyed on an internal per-instance type instead, which this component's own dispatch adds."
         }
       />
 

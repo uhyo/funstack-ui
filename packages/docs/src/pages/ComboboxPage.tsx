@@ -602,7 +602,7 @@ if (shownLocale !== locale) {
             name: "transition",
             type: "ViewTransitionClass",
             description:
-              'The `<ViewTransition default>` around the popover element. Animates library-driven opens and closes in every engine. A deferred results render activates it too, so use a map with `default: "none"` (below). Keep it static.',
+              "The class of the `<ViewTransition>` around the popup element; without it no boundary is rendered. A string animates this combobox's own opens and closes that the library dispatched and its own mount and unmount, in all engines; nothing else (not another combobox, not an unrelated transition, not content that changes inside). Results that change inside the open popup, value dispatches and keystrokes start no view transition with a string. A map with a class on `default` would cross-fade every results render, and typed characters can be lost then; never key a map on `fsui-combobox`, which every value dispatch carries. A controlled `open` you change in your own transition needs a map keyed on `fsui-combobox-open` / `fsui-combobox-close` plus `addTransitionType` ([recipe](/concepts/transitions#controlled)). A type map is React's: it names every combobox that has it in every commit with its types, and each plays the class; end it with `default: \"none\"` ([Type maps](/concepts/transitions#type-maps)). Dismissals animate with CSS only. Keep it static. Keep it static.",
           },
           ...functionProps("ComboboxPopupState"),
           renderProp("div", "ComboboxPopupState"),
@@ -984,7 +984,7 @@ if (shownLocale !== locale) {
       <BehaviourSection
         id="transition-types"
         summary={
-          'Every value dispatch: `fsui-combobox` and `fsui-combobox-select` (with `multiple`: `-select` when something is added, `fsui-combobox-deselect` when something is removed). Opens and closes: `fsui-combobox` plus `fsui-combobox-open` or `fsui-combobox-close`. A deferred results render carries no `fsui-*` type, so give the Popup\'s `transition` a map with `default: "none"`.'
+          'Every value dispatch: `fsui-combobox` and `fsui-combobox-select` (with `multiple`: `-select` when something is added, `fsui-combobox-deselect` when something is removed). Opens and closes: `fsui-combobox` plus `fsui-combobox-open` or `fsui-combobox-close`. A deferred results render carries no type: a string `transition` ignores it, and a map must end with `default: "none"`. These types are public API: key a `transition` map on them, and add them with `addTransitionType` for a controlled change ([Transitions](/concepts/transitions#controlled)). A string `transition` is keyed on an internal per-instance type instead, which this component\'s own dispatch adds.'
         }
       />
 
@@ -1091,13 +1091,16 @@ if (shownLocale !== locale) {
       <p>
         <code>transition</code> on the Popup animates the library's own opens and closes with a view
         transition in every engine (including the close after an accepted option, which shows the
-        pending option until it fades). A results change is a deferred render, and React runs a view
-        transition for it too, during which the page takes no pointer input. Unless every results
-        change should cross-fade, give it a type map:
+        pending option until it fades). A string animates nothing else: a results change (a deferred
+        render), a value dispatch and a keystroke start no view transition, so no typed character is
+        lost to one (<a href="/concepts/transitions#input">Input during a view transition</a>).
       </p>
-      <CodeBlock>{`<Combobox.Popup
-  transition={{ "fsui-combobox-open": "pop", "fsui-combobox-close": "pop", default: "none" }}
->`}</CodeBlock>
+      <CodeBlock>{`<Combobox.Popup transition="pop">`}</CodeBlock>
+      <p>
+        A hand-written map must end with <code>default: "none"</code>, or every results render
+        cross-fades, and must not be keyed on <code>fsui-combobox</code>, which every value dispatch
+        carries.
+      </p>
       <p>
         Types: every value dispatch adds <code>fsui-combobox</code> and{" "}
         <code>fsui-combobox-select</code>; opens and closes add <code>fsui-combobox-open</code> /{" "}

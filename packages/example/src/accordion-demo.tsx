@@ -256,6 +256,13 @@ function RejectingDemo() {
   );
 }
 
+/** Every Item named in each open and close, so the moved ones travel (the docs recipe, #242). */
+const GROW = {
+  "fsui-accordion-open": "fsui-grow",
+  "fsui-accordion-close": "fsui-grow",
+  default: "none",
+};
+
 function TransitionDemo() {
   return (
     <section>
@@ -263,11 +270,13 @@ function TransitionDemo() {
         <code>transition</code> prop (ViewTransition on each Item)
       </h3>
       <p>
-        <code>transition="fsui-grow"</code> on every Item animates each item's box in the commit
-        that ends the action, so the items below the opening one slide instead of jumping. This
-        section uses no <code>::details-content</code> transition (the two must not be combined for
-        the same change). Open DevTools to see <code>fsui-accordion-open</code> /{" "}
-        <code>-close</code> on <code>&lt;html&gt;</code> (a switch carries both).
+        A map keyed on <code>fsui-accordion-open</code> / <code>-close</code> on every Item names
+        every item in the commit that ends the action, so the items below the opening one slide
+        instead of jumping (a string would animate the changed item only). Its class sets only the
+        group's duration, so items that did not move show nothing. This section uses no{" "}
+        <code>::details-content</code> transition (the two must not be combined for the same
+        change). Open DevTools to see <code>fsui-accordion-open</code> / <code>-close</code> on{" "}
+        <code>&lt;html&gt;</code> (a switch carries both).
       </p>
       <Accordion.Root
         className="acc acc-vt"
@@ -278,7 +287,7 @@ function TransitionDemo() {
         {sections
           .filter((s) => !s.disabled)
           .map((s) => (
-            <Accordion.Item key={s.id} value={s.id} className="acc-item" transition="fsui-grow">
+            <Accordion.Item key={s.id} value={s.id} className="acc-item" transition={GROW}>
               <Accordion.Trigger className="acc-trigger">
                 {({ pending }) => (
                   <>

@@ -228,7 +228,7 @@ export function AlertDialogPage() {
             name: "transition",
             type: "ViewTransitionClass",
             description:
-              "Library mode only. Forwarded to the `<ViewTransition>` around the dialog: animates the open and every library-driven close (Cancel, Action, Form). Escape animates with CSS only. The transition types are Dialog's: `fsui-dialog`, `fsui-dialog-open`, `fsui-dialog-close`.",
+              "Library mode only. The class of the `<ViewTransition>` around the dialog; without it no boundary is rendered. A string animates this alert dialog's own open and its library-driven closes (Cancel, Action, Form) and its own mount and unmount, in all engines; nothing else (not another alert dialog, not an unrelated transition, not content that changes inside). A controlled `open` you change in your own transition needs a map keyed on `fsui-dialog-open` / `fsui-dialog-close` (Dialog's types) plus `addTransitionType` ([recipe](/concepts/transitions#controlled)). A type map is React's: it names every alert dialog that has it in every commit with its types, and each plays the class; end it with `default: \"none\"` ([Type maps](/concepts/transitions#type-maps)). Dismissals animate with CSS only.",
           },
           ...functionProps("AlertDialogPopupState"),
           renderProp("dialog", "AlertDialogPopupState"),
@@ -445,7 +445,7 @@ export function AlertDialogPage() {
       <BehaviourSection
         id="transition-types"
         summary={
-          "Dialog's, not an AlertDialog set: library mode tags an open with `fsui-dialog` plus `fsui-dialog-open`, a Cancel, Action or Form close with `fsui-dialog` plus `fsui-dialog-close`; Escape is a fact and carries none. To tell an alert dialog's open from a dialog's in a transition map, add your own type with `addTransitionType` in `openChangeAction`."
+          "Dialog's, not an AlertDialog set: library mode tags an open with `fsui-dialog` plus `fsui-dialog-open`, a Cancel, Action or Form close with `fsui-dialog` plus `fsui-dialog-close`; Escape is a fact and carries none. To tell an alert dialog's open from a dialog's in a transition map, add your own type with `addTransitionType` in `openChangeAction`. A string `transition` does not need either: it animates this alert dialog alone."
         }
       />
 

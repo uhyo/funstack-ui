@@ -190,7 +190,7 @@ export function AccordionPage() {
             name: "transition",
             type: "ViewTransitionClass",
             description:
-              "Library mode only. Forwarded to the <ViewTransition> around the <details>; animates the open/close commit.",
+              'Library mode only. The class of the `<ViewTransition>` around the `<details>`. A string animates this item\'s own opens and closes (the commit that ends the action) and its own mount and unmount; the other items are not named and cross-fade with the page. To make them slide, give every Item the map `{ "fsui-accordion-open": "auto", "fsui-accordion-close": "auto", default: "none" }` and keep the string on the Panel ([recipe](/concepts/transitions#siblings)). A controlled `value` you change in your own transition needs a map keyed on `fsui-accordion-open` / `-close` plus `addTransitionType`. A type map is React\'s: it names every Item that has it in every commit with its types, and each plays the class; end it with `default: "none"` ([Type maps](/concepts/transitions#type-maps)).',
           },
           ...functionProps("AccordionItemState"),
           renderProp("details", "AccordionItemState"),
@@ -236,7 +236,7 @@ export function AccordionPage() {
             name: "transition",
             type: "ViewTransitionClass",
             description:
-              "Library mode only. Animates content that mounts or changes in the commit that ends an action.",
+              "Library mode only. The class of the `<ViewTransition>` around the panel's `div`. A string animates content that mounts or changes in this item's own opens and closes, and the Panel's own mount and unmount; a control inside the Panel and another item's change start none. A type map is React's: it names every Panel that has it in every commit with its types, and each plays the class; end it with `default: \"none\"` ([Type maps](/concepts/transitions#type-maps)).",
           },
           ...functionProps(
             "AccordionPanelState",
@@ -325,7 +325,7 @@ export function AccordionPage() {
       <BehaviourSection
         id="transition-types"
         summary={
-          "Library mode: `fsui-accordion`, plus `fsui-accordion-open` when the change opened an item (`details.added` is non-empty) and `fsui-accordion-close` when it closed one (`details.removed` is non-empty); an exclusive switch carries both. JS-free mode starts no transitions."
+          "Library mode: `fsui-accordion`, plus `fsui-accordion-open` when the change opened an item (`details.added` is non-empty) and `fsui-accordion-close` when it closed one (`details.removed` is non-empty); an exclusive switch carries both. JS-free mode starts no transitions. These types are public API: key a `transition` map on them, and add them with `addTransitionType` for a controlled change ([Transitions](/concepts/transitions#controlled)). A string `transition` is keyed on an internal per-instance type instead, which this component's own dispatch adds."
         }
       />
 
@@ -407,7 +407,25 @@ export function AccordionPage() {
 </Accordion.Root>`}</CodeBlock>
       <p>
         Use either the <code>transition</code> prop or a <code>::details-content</code> CSS
-        transition for a given change, not both.
+        transition for a given change, not both. The string animates the item that opened or closed
+        only: the items below it are not named and cross-fade to their new place with the page.
+      </p>
+      <h4 id="move-siblings">Slide the other items with the change</h4>
+      <p>
+        To make the items below travel, name every Item with a map that uses <code>"auto"</code>{" "}
+        (the browser&apos;s move and resize) and keep the string on the Panel, which animates the
+        changed item&apos;s content alone:
+      </p>
+      <CodeBlock>{`const move = { "fsui-accordion-open": "auto", "fsui-accordion-close": "auto", default: "none" };
+
+<Accordion.Item value="a" transition={move}>
+  <Accordion.Trigger>Shipping</Accordion.Trigger>
+  <Accordion.Panel transition="fade">...</Accordion.Panel>
+</Accordion.Item>`}</CodeBlock>
+      <p>
+        A map with a class of your own that has motion makes every Item play it, changed or not, so
+        keep maps to <code>"auto"</code> here. Every named Item takes no clicks while the view
+        transition runs (<a href="/concepts/transitions#input">Input during a view transition</a>).
       </p>
     </DocPage>
   );

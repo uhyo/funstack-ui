@@ -7,7 +7,7 @@ export function TransitionsPage() {
   return (
     <DocPage
       title="Transitions & ViewTransition"
-      description="Every state change in FUNSTACK UI is a transition. Parts whose content is driven by library state take a transition prop that renders a <ViewTransition>, and changes are tagged with fsui-* transition types."
+      description="Every state change in FUNSTACK UI is a transition. Parts whose content is driven by library state take a transition prop that renders a <ViewTransition>: a class animates the instance's own changes, a type map keyed on the public fsui-* transition types follows React's rules."
     >
       <p className="page-intro">
         Every state change the library makes is a React transition. That is what lets React keep old
@@ -45,10 +45,33 @@ export function TransitionsPage() {
       <p>
         Each part whose mount, unmount or content is driven by library state has a{" "}
         <code>transition</code> prop. When you pass it, the part renders a{" "}
-        <code>&lt;ViewTransition default=&#123;transition&#125;&gt;</code> as the outermost node of
-        its output; without it, the part renders no boundary at all. The value has exactly React's
-        type: <code>"auto"</code>, <code>"none"</code>, a View Transition class, or a map from
-        transition type to class.
+        <code>&lt;ViewTransition&gt;</code> as the outermost node of its output; without it, the
+        part renders no boundary at all. The value has exactly React's type: <code>"auto"</code>,{" "}
+        <code>"none"</code>, a View Transition class, or a map from transition type to class. A
+        string and a map do different things:
+      </p>
+      <Table
+        head={["`transition`", "What animates"]}
+        rows={[
+          [
+            'a class (`"fade"`, `"auto"`)',
+            "this instance's own changes that the library dispatched (its open and close, its switch, its item opening, its action ending), and its own mount and unmount, whatever caused them. Nothing else: not an unrelated transition, not another part of the same kind, not content that changes inside it",
+          ],
+          [
+            '`"none"`',
+            "nothing; the boundary stays, so you can switch to a class without a remount",
+          ],
+          [
+            "a type map",
+            "React's rules, unchanged: each entry animates every commit that carries its type, on every part that has the map ([Type maps](#type-maps))",
+          ],
+        ]}
+      />
+      <p>
+        Under the hood the string is a type map keyed on an internal type that only this instance's
+        dispatch adds. You never write that type, and its text is not API, but you may see it (
+        <code>fsui-i-…</code>) in <code>:active-view-transition-type()</code> or in React's view
+        transition events.
       </p>
       <p>
         Treat <code>transition</code> as static. Changing it between <code>undefined</code> and a
@@ -62,8 +85,9 @@ export function TransitionsPage() {
       <ConceptExample component="Tabs" href="/components/tabs">
         <p>
           <code>Tabs.Panel</code> takes <code>transition</code>, which animates the swap from one
-          panel to the next. A class animates every swap; a type map picks a slide direction from
-          the Tabs transition types:
+          panel to the next. A class animates every switch of this Tabs; a type map picks a slide
+          direction from the Tabs transition types (for a Tabs that is alone on the page, see{" "}
+          <a href="#type-maps">Type maps</a>):
         </p>
         <CodeBlock>{`<Tabs.Panel value="billing" transition="fade">...</Tabs.Panel>
 
@@ -90,8 +114,8 @@ export function TransitionsPage() {
       <p>
         If you want only your own named animations, you can opt out of the page cross-fade with the
         CSS below. It is optional and applies to every view transition on the page, including your
-        router's. The last rule keeps clicks working during a transition in Firefox, which otherwise
-        suppresses hit testing.
+        router's. The last rule keeps clicks working, in Firefox, on content that is not animating (
+        <a href="#input">Input during a view transition</a>).
       </p>
       <CodeBlock language="css">{`::view-transition-old(root),
 ::view-transition-new(root) { animation: none; }
@@ -99,21 +123,108 @@ export function TransitionsPage() {
 
 ::view-transition { pointer-events: none; }`}</CodeBlock>
 
+      <h4 id="controlled">A controlled part changed by your own transition</h4>
+      <p>
+        A string answers only the library's own dispatches, so a change you make yourself, a
+        controlled <code>open</code> or <code>value</code> set in your own{" "}
+        <code>startTransition</code> (a keyboard shortcut, a route), does not animate through it,
+        even if you add a type. Pass a map keyed on the public type of the change and name the cause
+        in your transition with <code>addTransitionType</code>. The map also matches the library's
+        own dispatches, which carry the same types:
+      </p>
+      <CodeBlock>{`<Dialog.Popup transition={{ "fsui-dialog-open": "fade", "fsui-dialog-close": "fade", default: "none" }} />
+
+startTransition(() => {
+  addTransitionType("fsui-dialog-open");
+  setOpen(true);
+});`}</CodeBlock>
+      <p>
+        Each component page lists its types in its <strong>Transition types</strong> section; they
+        are public API for this. A type name of your own works too. A change with no transition to
+        put a type in (a <code>useDeferredValue</code> render) needs a map with a{" "}
+        <code>default</code> entry and its cost (below).
+      </p>
+
+      <h4 id="siblings">Moving the siblings: the Accordion recipe</h4>
+      <p>
+        Because a string names only its own instance, the items below an Accordion item that opens
+        are not part of its animation: they cross-fade to their new place with the page&apos;s root
+        cross-fade, or jump if you switched that off. To make them slide, name every Item with a map
+        that uses <code>"auto"</code> (the browser&apos;s move and resize, no class of yours) and
+        keep the string on the Panel, which animates only the item that changed:
+      </p>
+      <CodeBlock>{`const move = { "fsui-accordion-open": "auto", "fsui-accordion-close": "auto", default: "none" };
+
+<Accordion.Item value="a" transition={move}>
+  <Accordion.Trigger>Shipping</Accordion.Trigger>
+  <Accordion.Panel transition="fade">...</Accordion.Panel>
+</Accordion.Item>`}</CodeBlock>
+      <p>
+        Every Item is then named in every open and close of the Accordion: the ones that moved
+        travel, the others show nothing, and all of them take no clicks while it runs.
+      </p>
+
+      <h4 id="type-maps">Type maps</h4>
+      <p>
+        A map is passed to React as <code>default</code> unchanged, and React applies it to every
+        part that has it:
+      </p>
+      <ul>
+        <li>
+          A typed entry resolves in every commit that carries the type, on every part with the map,
+          changed or not. React keeps the class on all of them once one of them changes size, so
+          each plays it on two identical images: invisible for a fade, visible for a slide or a
+          scale. Use a class with motion in a map only on a part that is alone of its kind on the
+          page, or use <code>"auto"</code>.
+        </li>
+        <li>
+          A <code>default</code> entry resolves in <strong>every other</strong> transition commit on
+          the page, a <code>useDeferredValue</code> render and a Suspense retry included.{" "}
+          <code>{`{ default: "fade" }`}</code> on a mounted part, even a closed popup, turns every
+          transition anywhere into a view transition of 250 ms or more, with the input costs below.
+        </li>
+        <li>
+          A map without a <code>default</code> entry falls back to React&apos;s <code>"auto"</code>,
+          which has the same cost. So a map ends with <code>default: "none"</code>, and so does the
+          map of your own <code>&lt;ViewTransition&gt;</code> around content inside a part.
+        </li>
+      </ul>
+
       <h3 id="transition-types">Transition types</h3>
       <p>
         Each dispatch adds <code>fsui-&lt;component&gt;</code> and, where the change has a direction
         or kind, <code>fsui-&lt;component&gt;-&lt;change&gt;</code> through{" "}
-        <code>addTransitionType</code>. A few examples:
+        <code>addTransitionType</code>. They are public API: key your type maps on them, add them
+        yourself for a controlled change, and match them in CSS. The types of the parts that take{" "}
+        <code>transition</code>:
       </p>
       <Table
-        head={["Component", "Types"]}
+        head={["Part", "Types of the change"]}
         rows={[
-          ["Toggle", "`fsui-toggle`, `fsui-toggle-press`, `fsui-toggle-release`"],
+          ["`Dialog.Popup`, `AlertDialog.Popup`", "`fsui-dialog-open`, `fsui-dialog-close`"],
+          ["`Drawer.Popup`", "`fsui-drawer-open`, `fsui-drawer-close`"],
+          ["`Popover.Popup`", "`fsui-popover-open`, `fsui-popover-close`"],
+          ["`HoverCard.Popup`", "`fsui-hover-card-open`, `fsui-hover-card-close`"],
           [
-            "Tabs",
+            "`Menu.Popup`",
+            "`fsui-menu-open`, `fsui-menu-close` (a submenu's too: a map on a parent menu plays when its submenu opens; the string does not)",
+          ],
+          [
+            "`Combobox.Popup`",
+            "`fsui-combobox-open`, `fsui-combobox-close` (never `fsui-combobox`: every value dispatch carries it)",
+          ],
+          ["`MultiSelect.Popup`", "`fsui-multi-select-open`, `fsui-multi-select-close`"],
+          ["`NavigationMenu.Popup`", "`fsui-navigation-menu-open`, `fsui-navigation-menu-close`"],
+          [
+            "`Tabs.Panel`",
             "`fsui-tabs`, `fsui-tabs-next`, `fsui-tabs-prev` (DOM order of the new tab relative to the committed one)",
           ],
-          ["Dialog", "`fsui-dialog`, `fsui-dialog-open`, `fsui-dialog-close`"],
+          ["`Accordion.Item`, `Accordion.Panel`", "`fsui-accordion-open`, `fsui-accordion-close`"],
+          [
+            "`Collapsible.Root`, `Collapsible.Panel`",
+            "`fsui-collapsible-open`, `fsui-collapsible-close`",
+          ],
+          ["`Button`", "`fsui-button` (each `action` run)"],
         ]}
       />
       <p>
@@ -122,15 +233,55 @@ export function TransitionsPage() {
         transition add none: their commits are urgent, or their state belongs to the browser.
       </p>
       <p>
-        Use them in a <code>transition</code> map, or in CSS with{" "}
-        <code>:active-view-transition-type(fsui-tabs-next)</code>. Types you add yourself with{" "}
-        <code>addTransitionType</code> in the synchronous part of an action join the same
-        transition.
+        Match them in CSS with <code>:active-view-transition-type(fsui-tabs-next)</code>. Types you
+        add yourself with <code>addTransitionType</code> in the synchronous part of an action join
+        the same transition.
       </p>
       <p>
         Types are attached only to the commit that ends a dispatched action. A rollback after a
         rejection, or a controlled parent snapping the value back, carries no <code>fsui-*</code>{" "}
-        type: a type map needs a <code>default</code> entry if rollbacks should animate.
+        type: neither animates with a string, and a type map needs a <code>default</code> entry
+        (with its cost) if rollbacks should animate.
+      </p>
+
+      <h3 id="input">Input during a view transition</h3>
+      <p>
+        A view transition costs more than its animation. Measured in Chromium and Firefox with
+        react-dom 19.3:
+      </p>
+      <ol>
+        <li>
+          <strong>
+            An element that is animating takes no pointer input, in every engine, whatever your CSS.
+          </strong>{" "}
+          It is painted as a snapshot for the length of the transition and is not hit-tested, nor is
+          anything inside it: a click there lands on the pseudo-element, or with{" "}
+          <code>::view-transition {"{ pointer-events: none }"}</code> on whatever lies behind it.
+          This also holds for an element you named in CSS (
+          <code>.main {"{ view-transition-name: main }"}</code>): the browser captures it in every
+          view transition on the page, React&apos;s included, so the whole region ignores clicks and
+          drags each time. Do not put a <code>view-transition-name</code> on a region that holds
+          controls.
+        </li>
+        <li>
+          <strong>Content that is not animating</strong> gets clicks in Chromium. In Firefox the
+          transition&apos;s overlay covers the viewport and a click is lost, not delayed;{" "}
+          <code>::view-transition {"{ pointer-events: none }"}</code> restores it. That rule is
+          needed for Firefox and does nothing for point 1.
+        </li>
+        <li>
+          <strong>A keystroke can be lost.</strong> A character typed in the frame in which React
+          starts a view transition never reaches <code>onChange</code>, and the commit writes the
+          old value back into a controlled input. Nothing in CSS prevents it: do not start view
+          transitions while the user types (a string <code>transition</code> on a Combobox popup
+          starts none after the open).
+        </li>
+        <li>While a view transition runs, every later transition commit waits for it.</li>
+      </ol>
+      <p>
+        So the mitigation is fewer and shorter view transitions: strings on the library&apos;s
+        parts, maps that end with <code>default: "none"</code>, no CSS{" "}
+        <code>view-transition-name</code> on regions with controls, and short animations.
       </p>
 
       <h3 id="what-animates-when">What animates when</h3>
@@ -176,7 +327,8 @@ export function TransitionsPage() {
       <p>
         A popup in the top layer can close two ways. A close the library performs (a part's close, a
         controlled <code>open={"{false}"}</code>) happens in a commit, so the popup's{" "}
-        <code>transition</code> prop can animate it with a view transition in every engine. A{" "}
+        <code>transition</code> prop can animate it with a view transition in every engine (a
+        controlled close with a map and the type, <a href="#controlled">above</a>). A{" "}
         <a href="/concepts/browser-owned-state#dismissal">dismissal</a> happens in the browser
         before React hears about it, so only a CSS exit (<code>@starting-style</code>,{" "}
         <code>transition-behavior: allow-discrete</code>) can animate it; it is a fact, reported to{" "}

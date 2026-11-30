@@ -144,7 +144,7 @@ export function ButtonPage() {
             name: "transition",
             type: "ViewTransitionClass",
             description:
-              "Forwarded to the Button's `<ViewTransition default>`: animates the commit that ends the action (content keyed on `pending`), not the click.",
+              "The class of the Button's `<ViewTransition>`. A string animates the commit that ends this Button's own `action` (content keyed on `pending`), not the click, and the Button's own mount and unmount; another Button's action and an unrelated transition start none. A Button without `action` adds no type, so its string animates only its mount and unmount. A map keyed on `fsui-button` names every Button that has it whenever any Button's action ends.",
           },
           ...functionProps("ButtonState"),
           renderProp("button", "ButtonState"),
@@ -214,7 +214,7 @@ export function ButtonPage() {
       <BehaviourSection
         id="transition-types"
         summary={
-          "None: the Button adds no transition types. Its `transition` prop animates the commit that ends its action."
+          "Each `action` run adds `fsui-button` (none without `action`). Public API for a `transition` map or your own `<ViewTransition>`; a string `transition` is keyed on an internal per-instance type that the run adds with it."
         }
       />
 

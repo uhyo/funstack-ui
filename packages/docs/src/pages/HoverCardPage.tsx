@@ -308,7 +308,7 @@ export function HoverCardPage() {
             name: "transition",
             type: "ViewTransitionClass",
             description:
-              "Forwarded to a `<ViewTransition>` around the popover element: animates the opening commit, content swaps (a skeleton replaced by the content) and a controlled close. Closes the user causes are facts and animate with CSS only. Keep it static: changing it remounts the popup. Any value, `\"none\"` included, makes a mount or `<Activity>` reveal of the Popup inside a transition run the page cross-fade; a plain open does not. While a view transition runs, the popup's CSS transitions are cut for the library's own show or hide (a `@keyframes` animation is not, and a dismissal keeps its CSS exit).",
+              "The class of the `<ViewTransition>` around the popup element; without it no boundary is rendered. A string animates this card's own open (and the cancel of an open that has not appeared) and its own mount and unmount, in all engines; nothing else (not another card, not an unrelated transition, not content that changes inside). A controlled `open` you change in your own transition needs a map keyed on `fsui-hover-card-open` / `fsui-hover-card-close` plus `addTransitionType` ([recipe](/concepts/transitions#controlled)). A type map is React's: it names every card that has it in every commit with its types, and each plays the class; end it with `default: \"none\"` ([Type maps](/concepts/transitions#type-maps)). Closes the user causes are facts and animate with CSS only.  Keep it static: changing it remounts the popup. Any value, `\"none\"` included, makes a mount or `<Activity>` reveal of the Popup inside a transition run the page cross-fade; a plain open does not. While a view transition runs, the popup's CSS transitions are cut for the library's own show or hide (a `@keyframes` animation is not, and a dismissal keeps its CSS exit).",
           },
           ...functionProps(
             "HoverCardPopupState",
@@ -404,7 +404,7 @@ export function HoverCardPage() {
       <BehaviourSection
         id="transition-types"
         summary={
-          "`fsui-hover-card` plus `fsui-hover-card-open` for an open, and `fsui-hover-card-close` for the cancel of an open that has not appeared. Every close of a shown card is a fact and starts no transition."
+          "`fsui-hover-card` plus `fsui-hover-card-open` for an open, and `fsui-hover-card-close` for the cancel of an open that has not appeared. Every close of a shown card is a fact and starts no transition. These types are public API: key a `transition` map on them, and add them with `addTransitionType` for a controlled change ([Transitions](/concepts/transitions#controlled)). A string `transition` is keyed on an internal per-instance type instead, which this component's own dispatch adds."
         }
       >
         <p>

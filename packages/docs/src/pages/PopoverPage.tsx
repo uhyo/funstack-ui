@@ -141,7 +141,7 @@ export function PopoverPage() {
           [
             "`transition` on Popup",
             "no effect (development warning)",
-            "animates opens, content swaps and every library-driven close",
+            "animates its own opens and library-driven closes (a string: this instance only)",
           ],
         ]}
       />
@@ -356,7 +356,7 @@ export function PopoverPage() {
             name: "transition",
             type: "ViewTransitionClass",
             description:
-              "Library mode only. Forwarded to a `<ViewTransition>` around the popover element itself: animates the opening commit, content swaps, and every library-driven close (Trigger, Close, a controlled `open={false}`) in all engines. Dismissals are the browser's and animate with CSS. Default: no boundary. Keep it static: changing it remounts the popup. Any value, `\"none\"` included, makes a mount or `<Activity>` reveal of the Popup inside a transition run the page cross-fade; a plain open does not. While a view transition runs, the popup's CSS transitions are cut for the library's own show or hide (a `@keyframes` animation is not, and a dismissal keeps its CSS exit).",
+              "Library mode only. The class of the `<ViewTransition>` around the popup element; without it no boundary is rendered. A string animates this popover's own opens and closes that the library dispatched (the Trigger, a Close part) and its own mount and unmount, in all engines; nothing else (not another popover, not an unrelated transition, not content that changes inside). A controlled `open` you change in your own transition needs a map keyed on `fsui-popover-open` / `fsui-popover-close` plus `addTransitionType` ([recipe](/concepts/transitions#controlled)). A type map is React's: it names every popover that has it in every commit with its types, and each plays the class; end it with `default: \"none\"` ([Type maps](/concepts/transitions#type-maps)). Dismissals animate with CSS only.  Keep it static: changing it remounts the popup. Any value, `\"none\"` included, makes a mount or `<Activity>` reveal of the Popup inside a transition run the page cross-fade; a plain open does not. While a view transition runs, the popup's CSS transitions are cut for the library's own show or hide (a `@keyframes` animation is not, and a dismissal keeps its CSS exit).",
           },
           ...functionProps("PopoverPopupState"),
           renderProp("dialog", "PopoverPopupState"),
@@ -556,7 +556,7 @@ export function PopoverPage() {
       <BehaviourSection
         id="transition-types"
         summary={
-          "Library mode: `fsui-popover` plus `fsui-popover-open` or `fsui-popover-close`; a controlled close carries none, and a dismissal starts no transition at all. JS-free mode starts no transitions."
+          "Library mode: `fsui-popover` plus `fsui-popover-open` or `fsui-popover-close`; a controlled change carries none unless you add them, and a dismissal starts no transition at all. JS-free mode starts no transitions. These types are public API: key a `transition` map on them, and add them with `addTransitionType` for a controlled change ([Transitions](/concepts/transitions#controlled)). A string `transition` is keyed on an internal per-instance type instead, which this component's own dispatch adds."
         }
       >
         <h4>ViewTransition: an exit in every engine</h4>
@@ -569,6 +569,12 @@ export function PopoverPage() {
           popover's exit can animate in Firefox.
         </p>
         <CodeBlock>{`<Popover.Popup transition={{ "fsui-popover-open": "pop-in", "fsui-popover-close": "pop-out", default: "none" }}>`}</CodeBlock>
+        <p>
+          A map like this one names every Popup that has it whenever any popover opens or closes,
+          and each plays its class. On a page with several, give each <code>transition="pop"</code>{" "}
+          instead (it animates that popover alone) and tell the open from the close in CSS with{" "}
+          <code>:active-view-transition-type(fsui-popover-open)</code>.
+        </p>
         <CodeBlock language="css">{`::view-transition-new(.pop-in) { animation: 160ms ease-out both pop-in; }
 ::view-transition-old(.pop-out) { animation: 120ms ease-in both pop-out; }
 @media (prefers-reduced-motion: reduce) {

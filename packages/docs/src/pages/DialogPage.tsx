@@ -122,7 +122,7 @@ export function DialogPage() {
           [
             "`transition` on Popup",
             "no effect (development warning)",
-            "animates opens, content swaps and every library-driven close",
+            "animates its own opens and library-driven closes (a string: this instance only)",
           ],
         ]}
       />
@@ -306,7 +306,7 @@ export function DialogPage() {
             name: "transition",
             type: "ViewTransitionClass",
             description:
-              "Library mode only. Forwarded to the `<ViewTransition>` around the dialog; without it no boundary is rendered. Animates the opening commit, content swaps while open, and every library-driven close (a Close part, a Form submit or settled action, a foreign close command, a controlled `open={false}`) in all engines. Dismissals (Escape, a click outside) are the browser's and animate with CSS only. Keep it static: changing it remounts the popup. Any value, `\"none\"` included, makes a mount or `<Activity>` reveal of the Popup inside a transition run the page cross-fade; a plain open does not. While a view transition runs, the popup's CSS transitions are cut for the library's own show or hide (a `@keyframes` animation is not, and a dismissal keeps its CSS exit).",
+              "Library mode only. The class of the `<ViewTransition>` around the dialog; without it no boundary is rendered. A string animates this dialog's own opens and closes that the library dispatched (the Trigger, a Close part, a Form submit or settled action, a foreign close command) and its own mount and unmount, in all engines; nothing else (not another dialog, not an unrelated transition, not content that changes inside). A controlled `open` you change in your own transition needs a map keyed on `fsui-dialog-open` / `fsui-dialog-close` plus `addTransitionType` ([recipe](/concepts/transitions#controlled)). A type map is React's: it names every dialog that has it in every commit with its types, and each plays the class; end it with `default: \"none\"` ([Type maps](/concepts/transitions#type-maps)). Dismissals animate with CSS only.  Keep it static: changing it remounts the popup. Any value, `\"none\"` included, makes a mount or `<Activity>` reveal of the Popup inside a transition run the page cross-fade; a plain open does not. While a view transition runs, the popup's CSS transitions are cut for the library's own show or hide (a `@keyframes` animation is not, and a dismissal keeps its CSS exit).",
           },
           ...functionProps("DialogPopupState"),
           renderProp("dialog", "DialogPopupState"),
@@ -620,7 +620,7 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
       <BehaviourSection
         id="transition-types"
         summary={
-          "Library mode: `fsui-dialog` plus `fsui-dialog-open` or `fsui-dialog-close`; a controlled close carries none. JS-free mode starts no transitions."
+          "Library mode: `fsui-dialog` plus `fsui-dialog-open` or `fsui-dialog-close`; a dismissal and a controlled change carry none unless you add them. JS-free mode starts no transitions. These types are public API: key a `transition` map on them, and add them with `addTransitionType` for a controlled change ([Transitions](/concepts/transitions#controlled)). A string `transition` is keyed on an internal per-instance type instead, which this component's own dispatch adds."
         }
       >
         <h4>ViewTransition: an exit in every engine</h4>
@@ -633,7 +633,14 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
           <code>::view-transition-old</code> (with its content) on close. That is the only way a
           dialog's exit can animate in Firefox. The order example below uses it.
         </p>
-        <CodeBlock>{`<Dialog.Popup transition={{ "fsui-dialog-open": "pop", "fsui-dialog-close": "pop", default: "none" }}>`}</CodeBlock>
+        <CodeBlock>{`<Dialog.Popup transition="pop">`}</CodeBlock>
+        <p>
+          The string animates this dialog&apos;s own opens and closes only. A dialog you open or
+          close yourself in a transition (a keyboard shortcut) needs the map{" "}
+          <code>{`{ "fsui-dialog-open": "pop", "fsui-dialog-close": "pop", default: "none" }`}</code>{" "}
+          and <code>addTransitionType("fsui-dialog-open")</code> in that transition (
+          <a href="/concepts/transitions#controlled">recipe</a>).
+        </p>
         <CodeBlock language="css">{`::view-transition-new(.pop) { animation: 180ms ease-out both pop-in; }
 ::view-transition-old(.pop) { animation: 140ms ease-in both pop-out; }
 @media (prefers-reduced-motion: reduce) {
@@ -642,10 +649,10 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
         <ul>
           <li>
             Library-driven closes: a <code>Dialog.Close</code>, a <code>Dialog.Form</code> submit or
-            settled action, a foreign <code>request-close</code> / <code>close</code> command, a
-            controlled <code>open={"{false}"}</code>. Transition types: <code>fsui-dialog</code>{" "}
-            plus <code>fsui-dialog-open</code> or <code>fsui-dialog-close</code>; a controlled close
-            carries none.
+            settled action, a foreign <code>request-close</code> / <code>close</code> command; a
+            controlled <code>open={"{false}"}</code> with the map and the type above. Transition
+            types: <code>fsui-dialog</code> plus <code>fsui-dialog-open</code> or{" "}
+            <code>fsui-dialog-close</code>; a controlled close carries none unless you add it.
           </li>
           <li>
             Dismissals (Escape, a click outside) animate with the CSS exit only: keep it next to{" "}
