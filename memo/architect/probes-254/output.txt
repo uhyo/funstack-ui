@@ -1,0 +1,182 @@
+Received
+Button action | default | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Button action | host | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Button action | hostLink | a disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Button action | component | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Button focusableWhenDisabled | default | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Button focusableWhenDisabled | host | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Button focusableWhenDisabled | hostLink | a disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Button focusableWhenDisabled | component | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Button submit | default | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Button submit | host | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Button submit | hostLink | a disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Button submit | component | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Button in Toolbar | default | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Button in Toolbar | host | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Button in Toolbar | hostLink | a disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Button in Toolbar | component | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Button pending ignore | default | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Button pending ignore | host | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Button pending ignore | hostLink | a disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Button pending ignore | component | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Toggle | default | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Toggle | host | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Toggle | hostLink | a disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Toggle | component | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Toggle in Toolbar | default | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Toggle in Toolbar | host | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Toggle in Toolbar | hostLink | a disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Toggle in Toolbar | component | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+ToggleGroup.Item | default | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+ToggleGroup.Item | host | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+ToggleGroup.Item | hostLink | a disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+ToggleGroup.Item | component | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+ToggleGroup.Root disabled | default | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+ToggleGroup.Root disabled | host | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+ToggleGroup.Root disabled | hostLink | a disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+ToggleGroup.Root disabled | component | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Tabs.Tab | default | button disabled=false aria-disabled=true | cancelled=false | ran: pointerdown,mousedown,click,keydown,contextmenu
+Tabs.Tab | host | button disabled=false aria-disabled=true | cancelled=false | ran: pointerdown,mousedown,click,keydown,contextmenu
+Tabs.Tab | hostLink | a disabled=false aria-disabled=true | cancelled=false | ran: pointerdown,mousedown,click,keydown,contextmenu
+Tabs.Tab | component | button disabled=false aria-disabled=true | cancelled=false | ran: pointerdown,mousedown,click,keydown,contextmenu
+Accordion.Trigger (library) | default | summary disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Accordion.Trigger (library) | host | summary disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Accordion.Trigger (library) | component | summary disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Accordion.Trigger (JS-free) | default | summary disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Accordion.Trigger (JS-free) | host | summary disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Accordion.Trigger (JS-free) | component | summary disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Collapsible.Trigger | default | summary disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Collapsible.Trigger | host | summary disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Collapsible.Trigger | component | summary disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Menu.Trigger | default | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Menu.Trigger | host | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Menu.Trigger | hostLink | a disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Menu.Trigger | component | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Menu.Trigger in Menubar | default | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Menu.Trigger in Menubar | host | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Menu.Trigger in Menubar | hostLink | a disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Menu.Trigger in Menubar | component | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Menu.Item | default | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Menu.Item | host | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Menu.Item | hostLink | a disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Menu.Item | component | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Menu.CheckboxItem | default | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Menu.CheckboxItem | host | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Menu.CheckboxItem | hostLink | a disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Menu.CheckboxItem | component | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Menu.RadioItem | default | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Menu.RadioItem | host | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Menu.RadioItem | hostLink | a disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Menu.RadioItem | component | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Menu.SubmenuTrigger | default | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Menu.SubmenuTrigger | host | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Menu.SubmenuTrigger | hostLink | a disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Menu.SubmenuTrigger | component | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Menu.ContextTrigger | default | div disabled=false aria-disabled=null | cancelled=false | ran: pointerdown,mousedown,click,keydown,contextmenu
+Menu.ContextTrigger | host | div disabled=false aria-disabled=null | cancelled=false | ran: pointerdown,mousedown,click,keydown,contextmenu
+Menu.ContextTrigger | component | div disabled=false aria-disabled=null | cancelled=false | ran: pointerdown,mousedown,click,keydown,contextmenu
+Dialog.Trigger (library) | default | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Dialog.Trigger (library) | host | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Dialog.Trigger (library) | hostLink | a disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Dialog.Trigger (library) | component | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Dialog.Trigger (JS-free) | default | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Dialog.Trigger (JS-free) | host | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Dialog.Trigger (JS-free) | hostLink | a disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Dialog.Trigger (JS-free) | component | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Dialog.Close (library) | default | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Dialog.Close (library) | host | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Dialog.Close (library) | hostLink | a disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Dialog.Close (library) | component | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Dialog.Close (JS-free) | default | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Dialog.Close (JS-free) | host | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Dialog.Close (JS-free) | hostLink | a disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Dialog.Close (JS-free) | component | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+AlertDialog.Action | default | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+AlertDialog.Action | host | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+AlertDialog.Action | hostLink | a disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+AlertDialog.Action | component | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+AlertDialog.Cancel | default | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+AlertDialog.Cancel | host | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+AlertDialog.Cancel | hostLink | a disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+AlertDialog.Cancel | component | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Drawer.Trigger | default | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Drawer.Trigger | host | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Drawer.Trigger | hostLink | a disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Drawer.Trigger | component | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Popover.Trigger (library) | default | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Popover.Trigger (library) | host | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Popover.Trigger (library) | hostLink | a disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Popover.Trigger (library) | component | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Popover.Trigger (JS-free) | default | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Popover.Trigger (JS-free) | host | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Popover.Trigger (JS-free) | hostLink | a disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Popover.Trigger (JS-free) | component | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Popover.Close (library) | default | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Popover.Close (library) | host | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Popover.Close (library) | hostLink | a disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Popover.Close (library) | component | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+NavigationMenu.Trigger (JS-free) | default | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+NavigationMenu.Trigger (JS-free) | host | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+NavigationMenu.Trigger (JS-free) | hostLink | a disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+NavigationMenu.Trigger (JS-free) | component | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+NavigationMenu.Trigger (library) | default | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+NavigationMenu.Trigger (library) | host | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+NavigationMenu.Trigger (library) | hostLink | a disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+NavigationMenu.Trigger (library) | component | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Combobox.Trigger | default | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Combobox.Trigger | host | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Combobox.Trigger | hostLink | a disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Combobox.Trigger | component | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Combobox.Clear | default | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Combobox.Clear | host | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Combobox.Clear | hostLink | a disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Combobox.Clear | component | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Combobox.Option | default | div disabled=false aria-disabled=true | cancelled=false | ran: pointerdown,mousedown,click,keydown,contextmenu
+Combobox.Option | host | div disabled=false aria-disabled=true | cancelled=false | ran: pointerdown,mousedown,click,keydown,contextmenu
+Combobox.Option | component | div disabled=false aria-disabled=true | cancelled=false | ran: pointerdown,mousedown,click,keydown,contextmenu
+Combobox.ChipRemove | default | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Combobox.ChipRemove | host | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Combobox.ChipRemove | hostLink | a disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Combobox.ChipRemove | component | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+MultiSelect.Trigger | default | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+MultiSelect.Trigger | host | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+MultiSelect.Trigger | hostLink | a disabled=true aria-disabled=null | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+MultiSelect.Trigger | component | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+MultiSelect.Option | default | div disabled=false aria-disabled=true | cancelled=false | ran: pointerdown,mousedown,click,keydown,contextmenu
+MultiSelect.Option | host | div disabled=false aria-disabled=true | cancelled=false | ran: pointerdown,mousedown,click,keydown,contextmenu
+MultiSelect.Option | component | div disabled=false aria-disabled=true | cancelled=false | ran: pointerdown,mousedown,click,keydown,contextmenu
+NumberField.Increment | default | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+NumberField.Increment | host | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+NumberField.Increment | hostLink | a disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+NumberField.Increment | component | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Form.Submit | default | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Form.Submit | host | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Form.Submit | hostLink | a disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Form.Submit | component | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Toast.Action | default | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Toast.Action | host | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Toast.Action | hostLink | a disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Toast.Action | component | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Toast.Close | default | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Toast.Close | host | button disabled=true aria-disabled=null | cancelled=false | ran: pointerdown,keydown,contextmenu
+Toast.Close | hostLink | a disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Toast.Close | component | button disabled=false aria-disabled=true | cancelled=true | ran: pointerdown,mousedown,click,keydown,contextmenu
+Tooltip.Trigger (Root disabled) | default | button disabled=false aria-disabled=null | cancelled=false | ran: pointerdown,mousedown,click,keydown,contextmenu
+Tooltip.Trigger (Root disabled) | host | button disabled=false aria-disabled=null | cancelled=false | ran: pointerdown,mousedown,click,keydown,contextmenu
+Tooltip.Trigger (Root disabled) | hostLink | a disabled=false aria-disabled=null | cancelled=false | ran: pointerdown,mousedown,click,keydown,contextmenu
+Tooltip.Trigger (Root disabled) | component | button disabled=false aria-disabled=null | cancelled=false | ran: pointerdown,mousedown,click,keydown,contextmenu
+HoverCard.Trigger (Root disabled) | default | a disabled=false aria-disabled=null | cancelled=false | ran: pointerdown,mousedown,click,keydown,contextmenu
+HoverCard.Trigger (Root disabled) | host | a disabled=false aria-disabled=null | cancelled=false | ran: pointerdown,mousedown,click,keydown,contextmenu
+HoverCard.Trigger (Root disabled) | component | a disabled=false aria-disabled=null | cancelled=false | ran: pointerdown,mousedown,click,keydown,contextmenu
+Slider.Track | default | div disabled=false aria-disabled=null | cancelled=false | ran: pointerdown,mousedown,click,keydown,contextmenu
+Slider.Track | host | div disabled=false aria-disabled=null | cancelled=false | ran: pointerdown,mousedown,click,keydown,contextmenu
+Slider.Track | component | div disabled=false aria-disabled=null | cancelled=false | ran: pointerdown,mousedown,click,keydown,contextmenu
+Received
+Dialog.Trigger(library) > Menu.Item disabled | disabled=false aria-disabled=null commandfor=_r_1_ | cancelled=true | 1st: open true | 2nd:  | after: disabled=false aria-disabled=null commandfor=_r_1_
+Menu.Item disabled > Dialog.Trigger(library) | disabled=false aria-disabled=true commandfor=_r_3_ | cancelled=true | 1st: open true | 2nd:  | after: disabled=false aria-disabled=true commandfor=_r_3_
+Dialog.Trigger(library) > Button disabled focusableWhenDisabled | disabled=false aria-disabled=null commandfor=_r_4_ | cancelled=true | 1st: open true | 2nd:  | after: disabled=false aria-disabled=null commandfor=_r_4_
+Dialog.Trigger(JS-free) > Button disabled focusableWhenDisabled | disabled=false aria-disabled=null commandfor=_r_6_ | cancelled=false | 1st:  | 2nd:  | after: disabled=false aria-disabled=null commandfor=_r_6_
+Toolbar: Popover.Trigger(library) > Toggle disabled | disabled=false aria-disabled=null commandfor=null | cancelled=true | 1st: open true | 2nd: open false | after: disabled=false aria-disabled=null commandfor=null
+Dialog.Trigger(library) > Button pending ignore | disabled=false aria-disabled=null commandfor=_r_9_ | cancelled=true | 1st: open true | 2nd:  | after: disabled=false aria-disabled=true commandfor=_r_9_
+Dialog.Trigger(library) disabled > Button action | disabled=false aria-disabled=null commandfor=null | cancelled=true | 1st: button action | 2nd: button action | after: disabled=false aria-disabled=null commandfor=null
+Dialog.Trigger(library) > Tabs.Tab disabled | disabled=false aria-disabled=null commandfor=_r_e_ | cancelled=true | 1st: open true | 2nd:  | after: disabled=false aria-disabled=null commandfor=_r_e_

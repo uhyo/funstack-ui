@@ -116,23 +116,28 @@ export interface TabsValueChangeDetails extends ActionDetails {
   readonly reason: ChangeReason; // shared public type, conventions 2.2
 }
 
-export interface TabsRootState {
+export interface TabsRootState<V extends string = string> {
   /** Optimistic selected value, or null. Content rendered from it must not suspend. */
-  readonly value: string | null;
+  readonly value: V | null;
   /** An action dispatched through this Tabs is in flight. */
   readonly pending: boolean;
   readonly orientation: TabsOrientation;
   readonly disabled: boolean;
 }
 
-export interface TabsRootProps
+// `V` is the item value type (conventions 9.4.1): inferred from `value`, `defaultValue` or the
+// action's parameter, `string` otherwise. The function forms of `className`, `style`,
+// `children` and `render` receive `TabsRootState<V>`.
+// `next` is never `null`: a typed state setter is a valid action. `Tabs.Tab` and `Tabs.Panel`
+// are generic the same way (`<Tabs.Tab<Section> value=…>`); `Tabs.Indicator`'s state stays `string`.
+export interface TabsRootProps<V extends string = string>
   extends Omit<ComponentPropsWithRef<"div">, "className" | "style" | "children" | "defaultValue"> {
   /** Controlled selected value. `null` selects nothing; `undefined` means uncontrolled. */
-  value?: string | null;
+  value?: V | null;
   /** Initial value in uncontrolled mode. Defaults to `null` (no panel shown). */
-  defaultValue?: string | null;
+  defaultValue?: V | null;
   /** Runs inside the Root's transition whenever the user selects a tab. May be async. */
-  valueChangeAction?: ChangeAction<string, TabsValueChangeDetails>;
+  valueChangeAction?: ChangeAction<V, TabsValueChangeDetails>;
   /** Layout and arrow-key axis. Default "horizontal". */
   orientation?: TabsOrientation;
   /** "automatic": selection follows focus. "manual": Enter, Space or click selects. Default "automatic". */
@@ -178,8 +183,8 @@ Consumers label the list themselves (`aria-label` or `aria-labelledby`); both pa
 ### 3.3 `Tabs.Tab`
 
 ```ts
-export interface TabsTabState {
-  readonly value: string;
+export interface TabsTabState<V extends string = string> {
+  readonly value: V;
   /** Optimistic: true as soon as the user selects this tab, before the action settles. */
   readonly selected: boolean;
   /** The Root is pending and this tab is the optimistic target. */
@@ -188,15 +193,19 @@ export interface TabsTabState {
   readonly orientation: TabsOrientation;
 }
 
-export interface TabsTabProps
+export interface TabsTabProps<V extends string = string>
   extends Omit<
     ComponentPropsWithRef<"button">,
     | "onClick" | "onKeyDown" | "onFocus" | "id" | "value" | "role" | "type" | "tabIndex" | "focusgroupstart"
     | "aria-selected" | "aria-disabled" | "className" | "style" | "children"
   > {
   /** The value this tab selects. Must be unique within the Root. */
-  value: string;
-  /** Focusable but inert: `aria-disabled="true"`, never dispatches. */
+  value: V;
+  /**
+   * Focusable but inert: `aria-disabled="true"`, never dispatches. A click runs no `onClick`
+   * (the `render` element's included) and is cancelled, so a disabled Tab that is a link does
+   * not navigate (conventions 3.6.2).
+   */
   disabled?: boolean;
   className?: StateValue<string | undefined, TabsTabState>;
   style?: StateValue<CSSProperties | undefined, TabsTabState>;
@@ -212,8 +221,8 @@ redefines it.
 ### 3.4 `Tabs.Panel`
 
 ```ts
-export interface TabsPanelState {
-  readonly value: string;
+export interface TabsPanelState<V extends string = string> {
+  readonly value: V;
   /** Committed: true only once the action has resolved and the render has committed. */
   readonly selected: boolean;
   /** The Root's `orientation` (`data-orientation`). */
@@ -222,10 +231,10 @@ export interface TabsPanelState {
   readonly disabled: boolean;
 }
 
-export interface TabsPanelProps
+export interface TabsPanelProps<V extends string = string>
   extends Omit<ComponentPropsWithRef<"div">, "id" | "hidden" | "role" | "className" | "style" | "children"> {
   /** The tab value this panel belongs to. */
-  value: string;
+  value: V;
   /**
    * What happens while this panel is not the committed selection.
    * - `false` (default): the panel is not rendered.

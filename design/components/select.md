@@ -185,9 +185,9 @@ export interface SelectValueChangeDetails extends ActionDetails {
   readonly reason: ChangeReason;
 }
 
-export interface SelectRootState {
+export interface SelectRootState<V extends string = string> {
   /** Optimistic value. Content rendered from it must not suspend. */
-  readonly value: string;
+  readonly value: V;
   /** An action dispatched through this Select is in flight. */
   readonly pending: boolean;
   readonly disabled: boolean;
@@ -199,16 +199,22 @@ export interface SelectRootState {
 export type SelectTriggerState = SelectRootState;
 export type SelectValueState = SelectRootState;
 
-export interface SelectRootProps
+// `V` is the item value type (conventions 9.4.1): inferred from `value`, `defaultValue` or the
+// action's parameter, `string` otherwise. The function forms of `className`, `style`,
+// `children` and `render` receive `SelectRootState<V>`.
+// The parts that share the Root's state (`Trigger`, `Value`, `Group`, …) are not generic and
+// see `SelectRootState` (`string`). `Select.Option` is generic the same way. An option with
+// `value=""` (a placeholder) is a member of `V` like any other.
+export interface SelectRootProps<V extends string = string>
   extends Omit<
     ComponentPropsWithRef<"select">,
     | "value" | "defaultValue" | "onChange" | "multiple" | "size" | "disabled"
     | "className" | "style" | "children"
   > {
   /** Controlled value. `undefined` means uncontrolled. Use `""` for the placeholder option. */
-  value?: string;
+  value?: V;
   /** Initial value in uncontrolled mode. When omitted, the browser's choice (the first enabled option) is adopted at mount. */
-  defaultValue?: string;
+  defaultValue?: V;
   /**
    * Runs inside the Root's transition whenever the selected option changes. May be sync or
    * async; rejections reach the nearest Error Boundary and roll the selection back.
@@ -216,7 +222,7 @@ export interface SelectRootProps
    * native appearance), every press dispatches; the latest dispatch wins (section 9.4).
    * A `setState` after your own `await` is not a Transition update; wrap it in `startTransition`.
    */
-  valueChangeAction?: ChangeAction<string, SelectValueChangeDetails>;
+  valueChangeAction?: ChangeAction<V, SelectValueChangeDetails>;
   /** Native `disabled` (owned). Never set by the library while pending. */
   disabled?: boolean;
   className?: StateValue<string | undefined, SelectRootState>;
@@ -298,8 +304,8 @@ The part also owns the stale-content refresh (section 6.3).
 ### 3.4 `Select.Option`
 
 ```ts
-export interface SelectOptionState {
-  readonly value: string;
+export interface SelectOptionState<V extends string = string> {
+  readonly value: V;
   /** Optimistic: true as soon as the user picks this option, before the action settles. */
   readonly selected: boolean;
   /** The Root is pending and this option is the optimistic target. */
@@ -308,10 +314,10 @@ export interface SelectOptionState {
   readonly disabled: boolean;
 }
 
-export interface SelectOptionProps
+export interface SelectOptionProps<V extends string = string>
   extends Omit<ComponentPropsWithRef<"option">, "value" | "selected" | "className" | "style" | "children"> {
   /** The option's value. Required: React cannot infer a value from rich children. */
-  value: string;
+  value: V;
   /** Native `disabled`: not pickable, skipped by keyboard navigation. */
   disabled?: boolean;
   className?: StateValue<string | undefined, SelectOptionState>;

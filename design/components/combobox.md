@@ -362,9 +362,9 @@ export interface ComboboxOpenChangeDetails extends ActionDetails {
   readonly reason: ChangeReason;
 }
 
-export interface ComboboxRootState {
+export interface ComboboxRootState<V extends string = string> {
   /** Optimistic selection. Content rendered from it must not suspend. */
-  readonly value: string | null;
+  readonly value: V | null;
   /** The text in the input (urgent). */
   readonly inputValue: string;
   /** The deferred text the mounted results are for. */
@@ -372,7 +372,7 @@ export interface ComboboxRootState {
   /** `inputValue !== query`: the results shown are for an older text. */
   readonly stale: boolean;
   /** The value of the option `aria-activedescendant` points at, or `null`. */
-  readonly activeValue: string | null;
+  readonly activeValue: V | null;
   /** Optimistic open state. */
   readonly open: boolean;
   /** A `valueChangeAction` or `openChangeAction` dispatched through this Combobox is in flight. */
@@ -380,11 +380,18 @@ export interface ComboboxRootState {
   readonly disabled: boolean;
 }
 
-export interface ComboboxRootProps {
+// `V` is the item value type (conventions 9.4.1): inferred from `value`, `defaultValue` or the
+// action's parameter, `string` otherwise. The function forms of `className`, `style`,
+// `children` and `render` receive `ComboboxRootState<V>`.
+// With `allowCustomValue` the committed text is not an option's value, so `V` must be `string`
+// there: the prop next to a narrower `value` and action is a type error (conventions 9.4.1).
+// The signatures and the `multiple` variant are in 15.2. `Combobox.Option` and `Chip` are
+// generic the same way.
+export interface ComboboxRootProps<V extends string = string> {
   /** Controlled selection. `null`: nothing selected. `undefined`: uncontrolled. */
-  value?: string | null;
+  value?: V | null;
   /** Initial selection in uncontrolled mode. Default `null`. */
-  defaultValue?: string | null;
+  defaultValue?: V | null;
   /**
    * Runs inside the Root's transition when the user accepts an option, commits free text
    * (`allowCustomValue`), presses Clear, or the form resets. Awaited; the listbox closes in the
@@ -393,7 +400,7 @@ export interface ComboboxRootProps {
    * and the listbox closes, 5.5). May be a Server Function. A `setState` after your own `await`
    * needs `startTransition`.
    */
-  valueChangeAction?: ChangeAction<string | null, ComboboxValueChangeDetails>;
+  valueChangeAction?: ChangeAction<V | null, ComboboxValueChangeDetails>;
 
   /** Controlled input text. `undefined`: uncontrolled. */
   inputValue?: string;
@@ -615,8 +622,8 @@ export interface ComboboxListProps
   render?: RenderProp<ComponentPropsWithRef<"div">, ComboboxListState>;
 }
 
-export interface ComboboxOptionState {
-  readonly value: string;
+export interface ComboboxOptionState<V extends string = string> {
+  readonly value: V;
   /** Optimistic: this option's value is the (optimistic) selection. */
   readonly selected: boolean;
   /** `aria-activedescendant` points here (urgent). */
@@ -625,9 +632,9 @@ export interface ComboboxOptionState {
   readonly pending: boolean;
   readonly disabled: boolean;
 }
-export interface ComboboxOptionProps
+export interface ComboboxOptionProps<V extends string = string>
   extends Omit<ComponentPropsWithRef<"div">, "id" | "role" | "aria-selected" | "aria-disabled" | "onClick" | "onPointerDown" | "onMouseDown" | "onPointerMove" | "className" | "style" | "children"> {
-  value: string;
+  value: V;
   /** The text written into the input when this option is accepted. Default: the element's trimmed `textContent` at that moment. Not used for matching: the library filters nothing. */
   label?: string;
   /** `aria-disabled`: shown, skippable by arrows, never accepted. */
@@ -1580,7 +1587,7 @@ or without a reducer; a later change warns in development and is ignored).
 
 ```ts
 /** Details of `valueChangeAction` with `multiple`. */
-export interface ComboboxMultipleValueChangeDetails extends ActionDetails {
+export interface ComboboxMultipleValueChangeDetails<V extends string = string> extends ActionDetails {
   /** The control would be valid holding this value (conventions 2.2, field-form.md 7.5). */
   readonly valid: boolean;
   /**
@@ -1590,44 +1597,44 @@ export interface ComboboxMultipleValueChangeDetails extends ActionDetails {
    */
   readonly reason: ChangeReason;
   /** Values this dispatch added, in the order they join the value. */
-  readonly added: readonly string[];
+  readonly added: readonly V[];
   /** Values this dispatch removed, in value order. */
-  readonly removed: readonly string[];
+  readonly removed: readonly V[];
   /** `true` when `added` is free text committed under `allowCustomValue`. */
   readonly custom: boolean;
 }
 
 /** As `ComboboxRootState`, with the selection as a list. */
-export interface ComboboxMultipleRootState extends Omit<ComboboxRootState, "value"> {
+export interface ComboboxMultipleRootState<V extends string = string> extends Omit<ComboboxRootState<V>, "value"> {
   /** Optimistic selection, in pick order. Content rendered from it must not suspend. */
-  readonly value: readonly string[];
+  readonly value: readonly V[];
 }
 
 export interface ComboboxRootBaseProps { /* every prop of 3.1 except the five below */ }
 
-export interface ComboboxRootSingleProps extends ComboboxRootBaseProps {
+export interface ComboboxRootSingleProps<V extends string = string> extends ComboboxRootBaseProps {
   multiple?: false;
-  value?: string | null;
-  defaultValue?: string | null;
-  valueChangeAction?: ChangeAction<string | null, ComboboxValueChangeDetails>;
+  value?: V | null;
+  defaultValue?: V | null;
+  valueChangeAction?: ChangeAction<V | null, ComboboxValueChangeDetails>;
   announce?: (count: number, state: ComboboxRootState) => string | null;
   children?: StateValue<ReactNode, ComboboxRootState>;
 }
 
-export interface ComboboxRootMultipleProps extends ComboboxRootBaseProps {
+export interface ComboboxRootMultipleProps<V extends string = string> extends ComboboxRootBaseProps {
   /** The selection is a list of values, shown as chips. */
   multiple: true;
   /** Controlled selection. `[]`: nothing selected. `undefined`: uncontrolled. The order is the chip order; duplicates are ignored. */
-  value?: readonly string[];
+  value?: readonly V[];
   /** Initial selection in uncontrolled mode. Default `[]`. Also the form-reset target (latest value). */
-  defaultValue?: readonly string[];
+  defaultValue?: readonly V[];
   /**
    * Runs inside the Root's transition for every change of the selection. `next` is the whole
    * intended selection as a fresh array; `details.added` / `details.removed` say what this
    * dispatch changed. Awaited; a rejection rolls this change back (the chip, `data-selected`)
    * and nothing else. May be a Server Function. Persist the diff, not `next` (15.4).
    */
-  valueChangeAction?: ChangeAction<string[], ComboboxMultipleValueChangeDetails>;
+  valueChangeAction?: ChangeAction<InferredValue<V>[], ComboboxMultipleValueChangeDetails<InferredValue<V>>>;
   /**
    * The message `ariaNotify()` announces on the Input when chips are removed outside the
    * listbox (Backspace, Delete, `ChipRemove`, Clear), from the removed chips' labels.
@@ -1639,7 +1646,7 @@ export interface ComboboxRootMultipleProps extends ComboboxRootBaseProps {
   children?: StateValue<ReactNode, ComboboxMultipleRootState>;
 }
 
-export type ComboboxRootProps = ComboboxRootSingleProps | ComboboxRootMultipleProps; // <Component><Part><Variant>Props, conventions 9.4
+export type ComboboxRootProps<V extends string = string> = ComboboxRootSingleProps<V> | ComboboxRootMultipleProps<V>; // <Component><Part><Variant>Props, conventions 9.4
 
 export interface ComboboxChipsState { readonly value: readonly string[]; readonly pending: boolean; readonly disabled: boolean; }
 export interface ComboboxChipsProps
@@ -1651,17 +1658,17 @@ export interface ComboboxChipsProps
   render?: RenderProp<ComponentPropsWithRef<"div">, ComboboxChipsState>;
 }
 
-export interface ComboboxChipState {
-  readonly value: string;
+export interface ComboboxChipState<V extends string = string> {
+  readonly value: V;
   /** The text of the option with this value as the library last saw it; `undefined` if it never saw one. */
   readonly label: string | undefined;
   /** The Root's value action is pending and this value is not in the committed selection yet. */
   readonly pending: boolean;
   readonly disabled: boolean;
 }
-export interface ComboboxChipProps
+export interface ComboboxChipProps<V extends string = string>
   extends Omit<ComponentPropsWithRef<"div">, "role" | "tabIndex" | "className" | "style" | "children"> {
-  value: string;
+  value: V;
   /** The chip's text for the removal announcement. Default: `state.label`, else the element's trimmed `textContent`. */
   label?: string;
   className?: StateValue<string | undefined, ComboboxChipState>;

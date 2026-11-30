@@ -382,11 +382,10 @@ pending. 5.2 and 5.3 describe `whilePending="ignore"`.
 ### 5.1 The click handler
 
 ```ts
+// Never reached while unavailable (disabled, or ignoring while pending): the merge then leaves
+// `cancelClick` as the element's only `onClick` (conventions 3.6.2), so a disabled link does not
+// navigate and neither a `render` element's `onClick` nor a composed Trigger's runs.
 onClick: (event) => {
-  if (disabled) {
-    event.preventDefault();          // a disabled link must not navigate either
-    return;
-  }
   if (action === undefined) {
     // A native button: formAction, command, link, plain submit. Only the re-entry guard applies.
     if (ignoring && formPending) { event.preventDefault(); return; }  // my formAction submission is in flight
@@ -604,13 +603,24 @@ Conventions 1.2: the `render` element's handlers run first, then the part's pass
 then the library's. For `<Dialog.Trigger render={<Button action={a} />}>` the Trigger's library
 `onClick` is a pass-through prop of the Button and runs before the Button's; it has already
 `preventDefault()`ed (cancelling the `command`) and dispatched the open. The Button then runs `a`
-regardless of `defaultPrevented` (5.1). The Button's guard cannot stop the Trigger (it ran
-first), which is right: the Trigger's open has its own overlap rules.
+regardless of `defaultPrevented` (5.1).
+
+**An unavailable Button stops both** (conventions 3.6.2). While the Button is disabled, or
+ignoring while pending (`whilePending="ignore"`: it renders `aria-disabled="true"`), the
+merge drops every `onClick` on the element, the Trigger's included, and cancels the click: a
+disabled `<Dialog.Trigger render={<Button disabled focusableWhenDisabled />}>` does not open,
+and a `Popover.Trigger` that renders an ignoring Button does not toggle its popover on a
+second click while the action runs (Escape and a press outside still close it). In the
+default `"run"` mode the Button is never unavailable because of pending, and the Trigger
+handles every click. The union goes both ways: `disabled` on the Trigger reaches the Button
+as `disabled` or `aria-disabled` and stops its `action`, and `disabled` on the Button is read
+by the Trigger (its `state.disabled`, `data-disabled`, no `commandfor`).
 
 What the user sees depends on the Root (conventions 2.3). On the urgent path (uncontrolled, no
 `openChangeAction`) the dialog opens at once, whatever `a`
 does: the Button shows `data-pending` while `a` runs, and a second click while `a` pends is
-ignored by the Button and is a no-op for the Trigger (the dialog is open). On the awaited path
+ignored by the Button and is a no-op for the Trigger (the dialog is open; with
+`whilePending="ignore"` the click does not reach the Trigger at all). On the awaited path
 (a controlled Root, or an `openChangeAction`) the open is a Root
 transition entangled with the Button's pending action, so with an **awaited** `a` the Trigger
 shows `data-open` and `data-pending`, the Button shows `data-pending`, and `showModal()` runs
@@ -942,9 +952,12 @@ so a link does not navigate), exactly as `Button` does.
   pending) merge the conditions through `pendingAriaDisabled`.
 - **`aria-disabled` is owned only where the part computes it**:
   in the focusable branch, and always on the parts that render it for pending. A
-  host-button Toggle / Trigger outside the branch does not own the key, so a consumer's own
-  `aria-disabled` passes through as before (conventions 1.2: "a part that does not own a key in
-  some mode omits the key instead").
+  host-button Toggle / Trigger outside the branch does not own the key, so an `aria-disabled`
+  in the part's props passes through (conventions 1.2: "a part that does not own a key in
+  some mode omits the key instead"). Where the part does own the key, an `aria-disabled` in its
+  **own props** still stays when the part computes none (a `render` element's is removed):
+  it is how an outer part of a composition marks the element, and every part reads it as
+  "unavailable" (conventions 3.6.2 rule 4).
 - **An invoker in the focusable-disabled branch owns its invoker attributes (`popoverTarget`,
   `commandfor`, `command`) as `undefined`**: `aria-disabled` has no behaviour, so a disabled component render that
   spreads onto a real `<button commandfor command>` would be a live invoker in the server HTML
@@ -955,8 +968,16 @@ so a link does not navigate), exactly as `Button` does.
   `Menu.Trigger`, `Menu.SubmenuTrigger` (`use-popover-trigger.ts`), library-mode modal
   `Dialog.Trigger`, `Dialog.Close` and `Popover.Close`; harmless on a link render (an `<a>` is
   never an invoker).
-- The `onClick` guard is `if (disabled) { event.preventDefault(); return; }` in `Toggle`, the
-  Close parts and the Triggers, so a disabled link render does not navigate, as `Button`.
+- **No part writes its own click guard.** Each passes `unavailable` to `useRender`
+  (conventions 3.6.2 rule 6), from `availability(props, render, { disabled, ignoring })` in
+  `internal/render-element.ts`: the element's only `onClick` is then `cancelClick`, so a
+  disabled link render does not navigate and no `onClick` of the `render` element, of the
+  pass-through props or of a composed part runs. `availability` also reads the `render`
+  element's `disabled` and an outer part's `disabled` / `aria-disabled`, and `disabledButton`
+  takes its `disabled`.
+- **Every unavailable part in the focusable branch owns the invoker attributes as
+  `undefined`**, not only the invokers above: a disabled `Menu.Item` or `Button` under a
+  composed Trigger receives the Trigger's `commandfor` / `popoverTarget`.
 - No new prop: `focusableWhenDisabled` stays Button-only. The Toolbar context read is not:
   every part of this table that can be a Toolbar item (`Button`, `Toggle`, `ToggleGroup.Item`,
   the Menu, Popover, Dialog, AlertDialog and Drawer Triggers) passes

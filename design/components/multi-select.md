@@ -271,7 +271,7 @@ render: the lane table of combobox.md 2 loses its second and third rows.
 Shared types come from `packages/ui/src/internal/types.ts`.
 
 ```ts
-export interface MultiSelectValueChangeDetails extends ActionDetails {
+export interface MultiSelectValueChangeDetails<V extends string = string> extends ActionDetails {
   /** The control would be valid holding this value (conventions 2.2, field-form.md 7.5). */
   readonly valid: boolean;
   /**
@@ -281,9 +281,9 @@ export interface MultiSelectValueChangeDetails extends ActionDetails {
    */
   readonly reason: ChangeReason;
   /** Values this dispatch added, in the order they join the value. */
-  readonly added: readonly string[];
+  readonly added: readonly V[];
   /** Values this dispatch removed, in value order. */
-  readonly removed: readonly string[];
+  readonly removed: readonly V[];
 }
 
 export interface MultiSelectOpenChangeDetails extends ActionDetails {
@@ -296,10 +296,10 @@ export interface MultiSelectOpenChangeDetails extends ActionDetails {
   readonly reason: ChangeReason;
 }
 
-export interface MultiSelectRootState {
+export interface MultiSelectRootState<V extends string = string> {
   /** Optimistic selection, in pick order. Content rendered from it must not suspend. */
-  readonly value: readonly string[];
-  readonly activeValue: string | null;
+  readonly value: readonly V[];
+  readonly activeValue: V | null;
   /** Optimistic open state. */
   readonly open: boolean;
   /** A `valueChangeAction` or `openChangeAction` dispatched through this Root is in flight. */
@@ -307,18 +307,23 @@ export interface MultiSelectRootState {
   readonly disabled: boolean;
 }
 
-export interface MultiSelectRootProps {
+// `V` is the item value type (conventions 9.4.1): inferred from `value`, `defaultValue` or the
+// action's parameter, `string` otherwise. The function forms of `className`, `style`,
+// `children` and `render` receive `MultiSelectRootState<InferredValue<V>>`. An empty array literal infers nothing,
+// so the output positions name `InferredValue<V>` (`string` then).
+// `MultiSelect.Option` is generic the same way; `Trigger` and `Value` see `string`.
+export interface MultiSelectRootProps<V extends string = string> {
   /** Controlled selection. `[]`: nothing selected. `undefined`: uncontrolled. Duplicates are ignored. */
-  value?: readonly string[];
+  value?: readonly V[];
   /** Initial selection in uncontrolled mode. Default `[]`. Also the form-reset target (latest value). */
-  defaultValue?: readonly string[];
+  defaultValue?: readonly V[];
   /**
    * Runs inside the Root's transition for every change of the selection. `next` is the whole
    * intended selection as a fresh array; `details.added` / `details.removed` say what this
    * dispatch changed. Awaited; a rejection rolls this change back and nothing else. May be a
    * Server Function. Persist the diff, not `next` (B.6).
    */
-  valueChangeAction?: ChangeAction<string[], MultiSelectValueChangeDetails>;
+  valueChangeAction?: ChangeAction<InferredValue<V>[], MultiSelectValueChangeDetails<InferredValue<V>>>;
 
   open?: boolean;
   defaultOpen?: boolean;

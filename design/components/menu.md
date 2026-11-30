@@ -287,8 +287,9 @@ so Tab from the last item lands right after the Trigger), which is why ignoring 
 ```tsx
 // inside MenuItem (useActionTrigger is conventions 3.4)
 const { pending, run } = useActionTrigger({ openGeneration: rootMenu.openGeneration }); // the open this activation belongs to
+// A disabled item never gets here: the merge leaves `cancelClick` as its only `onClick`, so a
+// `render` element's `onClick` does not run either (conventions 3.6.2).
 const onClick = (event: MouseEvent) => {                             // Enter / Space arrive here too (5.3)
-  if (disabled) return;
   run(
     () => action?.(createActionDetails(event.nativeEvent, {})),
     () => { if (closeOnActivate) rootMenu.requestClose(event.nativeEvent, "activate"); },
@@ -577,7 +578,17 @@ export interface MenuItemProps
 Owned keys: `type` (on a `<button>`), `role`, `tabIndex` (`-1`; absent on the native
 `focusgroup` path), `aria-disabled`, `data-pending`, `data-disabled`, `onClick`, `onKeyDown`,
 `onPointerMove`. The native `disabled` attribute is omitted from the type (the prop maps to
-`aria-disabled`; a `render` element's `disabled` is removed, owned as `undefined`).
+`aria-disabled`); a `render` element's `disabled` disables the item and is never rendered as
+the attribute (conventions 3.6.2 rule 3).
+
+**A disabled item's click runs nothing** (conventions 3.6.2): not `action`, not the `onClick`
+of its `render` element (`<Menu.Item disabled render={<button onClick={open} />}>` does not
+call `open`), not the handler of a Trigger composed with it
+(`<Dialog.Trigger render={<Menu.Item disabled />}>` does not open the dialog, and the item is
+no invoker: `commandfor` and `command` are removed). The click is cancelled, so a disabled
+link item does not navigate. Enter and Space on a disabled item do not click it (5.3). The
+same holds for `CheckboxItem`, `RadioItem` and `SubmenuTrigger`, and for an item that is
+ignoring while pending (`whilePending="ignore"`).
 
 ### 3.5 `Menu.CheckboxItem`
 
@@ -614,28 +625,32 @@ platform word), `role="menuitemcheckbox"`, `aria-checked={optimistic}`, `data-ch
 ### 3.6 `Menu.RadioGroup`, `Menu.RadioItem`
 
 ```ts
-export interface MenuRadioGroupState { readonly value: string | null; readonly pending: boolean; }
+export interface MenuRadioGroupState<V extends string = string> { readonly value: V | null; readonly pending: boolean; }
 
 /** Always `"activate"`. */
 export interface MenuRadioGroupValueChangeDetails extends ActionDetails {
   readonly reason: ChangeReason;
 }
 
-export interface MenuRadioGroupProps extends Omit<ComponentPropsWithRef<"div">, "role" | "className" | "style" | "children"> {
-  value?: string | null;          // `null`: none selected; `undefined`: uncontrolled
-  defaultValue?: string | null;
+// `V` is the item value type (conventions 9.4.1): inferred from `value`, `defaultValue` or the
+// action's parameter, `string` otherwise. The function forms of `className`, `style`,
+// `children` and `render` receive `MenuRadioGroupState<V>`.
+// `next` is never `null`. `Menu.RadioItem` is generic the same way.
+export interface MenuRadioGroupProps<V extends string = string> extends Omit<ComponentPropsWithRef<"div">, "role" | "className" | "style" | "children"> {
+  value?: V | null;               // `null`: none selected; `undefined`: uncontrolled
+  defaultValue?: V | null;
   /** Receives the chosen item's `value`; a selected item re-activated dispatches nothing (with `closeOnActivate` the menu still closes). */
-  valueChangeAction?: ChangeAction<string, MenuRadioGroupValueChangeDetails>;
+  valueChangeAction?: ChangeAction<V, MenuRadioGroupValueChangeDetails>;
   className?: StateValue<string | undefined, MenuRadioGroupState>;
   style?: StateValue<CSSProperties | undefined, MenuRadioGroupState>;
   children?: StateValue<ReactNode, MenuRadioGroupState>;
   render?: RenderProp<ComponentPropsWithRef<"div">, MenuRadioGroupState>;
 }
 
-export interface MenuRadioItemState { readonly value: string; readonly checked: boolean; readonly pending: boolean; readonly disabled: boolean; }
+export interface MenuRadioItemState<V extends string = string> { readonly value: V; readonly checked: boolean; readonly pending: boolean; readonly disabled: boolean; }
 
-export interface MenuRadioItemProps extends Omit<MenuCheckboxItemProps, "checked" | "defaultChecked" | "checkedChangeAction" | "className" | "style" | "children" | "render"> {
-  value: string;
+export interface MenuRadioItemProps<V extends string = string> extends Omit<MenuCheckboxItemProps, "checked" | "defaultChecked" | "checkedChangeAction" | "className" | "style" | "children" | "render"> {
+  value: V;
   className?: StateValue<string | undefined, MenuRadioItemState>;
   style?: StateValue<CSSProperties | undefined, MenuRadioItemState>;
   children?: StateValue<ReactNode, MenuRadioItemState>;

@@ -137,23 +137,28 @@ export interface RadioGroupValueChangeDetails extends ActionDetails {
   readonly reason: ChangeReason;
 }
 
-export interface RadioGroupRootState {
+export interface RadioGroupRootState<V extends string = string> {
   /** Optimistic checked value, or `null`. Content rendered from it must not suspend. */
-  readonly value: string | null;
+  readonly value: V | null;
   /** An action dispatched through this group is in flight. */
   readonly pending: boolean;
   readonly disabled: boolean;
 }
 
-export interface RadioGroupRootProps
+// `V` is the item value type (conventions 9.4.1): inferred from `value`, `defaultValue` or the
+// action's parameter, `string` otherwise. The function forms of `className`, `style`,
+// `children` and `render` receive `RadioGroupRootState<V>`.
+// The public signature is `RadioGroupRoot<V extends {} = string>(props: RadioGroupRootProps<V & string>)`;
+// `RadioGroup.Item` is generic the same way, so `<RadioGroup.Item<Visibility> value=…>` checks one.
+export interface RadioGroupRootProps<V extends string = string>
   extends Omit<
     ComponentPropsWithRef<"fieldset">,
     "className" | "style" | "children" | "defaultValue" | "defaultChecked" | "name" | "disabled" | "form"
   > {
   /** Controlled checked value. `null` checks nothing; `undefined` means uncontrolled. */
-  value?: string | null;
+  value?: V | null;
   /** Initial value in uncontrolled mode. Defaults to `null` (nothing checked). */
-  defaultValue?: string | null;
+  defaultValue?: V | null;
   /**
    * Runs inside the Root's transition whenever the checked radio changes. May be sync or async;
    * rejections reach the nearest Error Boundary and roll the selection back.
@@ -163,7 +168,7 @@ export interface RadioGroupRootProps
    * Every arrow key press dispatches; the latest dispatch wins (section 9.4).
    * A `setState` after your own `await` is not a Transition update; wrap it in `startTransition`.
    */
-  valueChangeAction?: ChangeAction<string | null, RadioGroupValueChangeDetails>;
+  valueChangeAction?: ChangeAction<V | null, RadioGroupValueChangeDetails>;
   /**
    * The `name` shared by every radio in the group (form data key). Defaults to a `useId()`
    * value; pass a real name when the group is inside a `<form>` you submit. Must be unique
@@ -213,8 +218,8 @@ fieldset natively and cannot describe it.
 ### 3.3 `RadioGroup.Item`
 
 ```ts
-export interface RadioGroupItemState {
-  readonly value: string;
+export interface RadioGroupItemState<V extends string = string> {
+  readonly value: V;
   /** Optimistic: true as soon as the user checks this radio, before the action settles. */
   readonly checked: boolean;
   /** The Root is pending and this radio is the optimistic target. */
@@ -223,14 +228,14 @@ export interface RadioGroupItemState {
   readonly disabled: boolean;
 }
 
-export interface RadioGroupItemProps
+export interface RadioGroupItemProps<V extends string = string>
   extends Omit<
     ComponentPropsWithRef<"input">,
     | "type" | "name" | "value" | "checked" | "defaultChecked" | "defaultValue" | "form" | "required"
     | "readOnly" | "onChange" | "className" | "style" | "children"
   > {
   /** The value this radio checks. Must be unique within the Root. Submitted as the form value. */
-  value: string;
+  value: V;
   /** Native `disabled`: unfocusable, skipped by arrow keys, never dispatches. */
   disabled?: boolean;
   className?: StateValue<string | undefined, RadioGroupItemState>;

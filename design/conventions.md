@@ -293,6 +293,8 @@ Rules for the element passed to `render` (same as Base UI):
 - `className`: the library's and the element's are concatenated. `style`: merged, element wins.
 - Event handlers the library installs (for example `onClick` on a `Tab`): both run, the element's
   first, then the library's. v0 provides no way to cancel the library's handler from there.
+  **One exception: the click of an unavailable part** (disabled, or ignoring while pending)
+  runs no `onClick` at all, the element's included, and is cancelled (3.6.2).
 - **`type`** is set only where it applies: `type="button"` is emitted for a `<button>` and
   omitted for `render={<a href />}` or any other **host** element. A **component** `render`
   element (`render={<MyButton />}`) receives `type` too: the part cannot see what it renders, a
@@ -336,7 +338,9 @@ Rules for the element passed to `render` (same as Base UI):
     behaviour, and a disabled component render spreading onto a real `<button commandfor
     command>` would otherwise be a live invoker in the server HTML before hydration.
   - The part owns `aria-disabled` only where it computes it (that branch, or a pending pure
-    trigger); on a host button outside it the consumer's own `aria-disabled` passes through.
+    trigger); on a host button outside it an `aria-disabled` in the part's own props passes
+    through. Wherever it comes from, an `aria-disabled="true"` in the part's props makes the
+    part unavailable: it refuses the click (3.6.2 rule 4).
   - When `disabled` and a pending pure trigger's `aria-disabled` (3.6) meet on a natively
     disabled element, native `disabled` wins and no `aria-disabled` is rendered
     (`pendingAriaDisabled` in the same module).
@@ -354,8 +358,11 @@ Rules for the element passed to `render` (same as Base UI):
   attribute is removed rather than falling back to the element's value. A `render` element can
   therefore never re-introduce `name`, `data-open`, `aria-disabled`, `aria-pressed` and the like.
   **`disabled` is owned by every part that takes a `disabled` prop**: a `render` element cannot
-  re-enable a part the consumer disabled (nor disable one the library computed as enabled), so
-  the prop, the native attribute, `data-disabled` and the no-dispatch rule always agree.
+  re-enable a part the consumer disabled (`disabled={false}` there does nothing). It can
+  disable one: **a `render` element's `disabled` is read by the part and joins the part's own**
+  (3.6.2), so `render={<Menu.Item disabled />}` and `render={<button disabled />}` disable the
+  part. Either way the prop, the native attribute, `data-disabled`, `state.disabled` and the
+  no-dispatch rule always agree.
   Rationale: a second writer for a state attribute would leave stale ARIA that keyboard and AT
   navigation read (an `aria-disabled="true"` from the element outliving the library's
   `undefined`), and `name` on `<details>` would silently change exclusive-group membership.
@@ -671,7 +678,7 @@ Components whose close carries a platform result add it as a serialisable field 
 or form submitter, or the string passed to `requestClose()`), `undefined` on open.
 
 Components with a **set-valued state** describe what changed as a diff, `added: readonly
-string[]` and `removed: readonly string[]`, so that one shape covers a single item, a
+V[]` and `removed: readonly V[]` (`V` is the item value type, `string` by default; 9.4.1), so that one shape covers a single item, a
 multi-item trigger and a platform path, and a controlled "update on success" parent can apply
 it as a functional update instead of writing the whole set (section 2.5). **Every set-valued
 component uses it, with no other shape**: CheckboxGroup, ToggleGroup, Accordion, MultiSelect,
@@ -1928,7 +1935,7 @@ submitted. It has its own section, 3.6.1.
 
 However a part is disabled, natively or through `aria-disabled`, it emits `data-disabled` and
 never dispatches for user interaction (platform dispatches from the form owner are the
-exception, section 2.3 item 7).
+exception, section 2.3 item 7). Nor does a click on it run anyone else's `onClick`: 3.6.2.
 
 **Inherited `disabled`** (an ancestor `<fieldset disabled>`) is a platform
 fact that `data-disabled` and `state.disabled` do not see; where a part handles a pointer itself
@@ -2102,6 +2109,121 @@ The rules:
     `disabled` and `required`); outside a Field it is ordinary pass-through. The platform
     honours it on text-like inputs and a textarea only, and the part warns in development on any
     other element (a `<select>`, a checkbox: use the library's component).
+
+#### 3.6.2 An unavailable part runs no click handler
+
+A part is **unavailable** while it will not act on a click:
+
+- it is **disabled**: its own `disabled` prop, its owner's (a Root, a `Field.Root`), or its
+  `render` element's `disabled` (rule 3);
+- it is a pure trigger that **ignores while pending** (`whilePending: "ignore"`, 3.6);
+- an outer part of a composition says so (rule 4).
+
+An unavailable part renders native `disabled` or `aria-disabled="true"`, by the branches of 1.2
+and 3.6. The rules below hold in both.
+
+1. **The click does nothing, for anyone.** While a part is unavailable, a click on its element
+
+   - runs **no `onClick`**: not the `render` element's, not a pass-through one, not the handler
+     another library part merged onto the same element, not the part's own action;
+   - is **cancelled** (`preventDefault()`), so a link does not navigate, a submitter does not
+     submit, a `commandfor` or `popovertarget` does not run and a `<summary>` does not toggle;
+   - dispatches nothing (3.6).
+
+   This is what a native disabled button does, as far as a focusable element can do it: the
+   browser dispatches no `click` on a disabled button, and React calls no `onClick` for one.
+   What a focusable element cannot copy: the `click` event still exists. It reaches
+   `onClickCapture`, a native listener, and the `onClick` of an ancestor, already cancelled.
+   The part does not stop propagation: an ancestor (an outside-press check, a list that
+   delegates) must still see where the user clicked.
+
+   ```tsx
+   // `open` is not called while the item is disabled, for a pointer, Enter and Space alike.
+   <Menu.Item disabled={!canExport} render={<button onClick={open} />}>Export…</Menu.Item>
+
+   // The dialog does not open and `track` does not run while the Button is disabled.
+   <Dialog.Trigger render={<Button disabled focusableWhenDisabled render={<a onClick={track} />} />}>
+     Edit
+   </Dialog.Trigger>
+   ```
+
+2. **Only the click.** Every other handler of the element and of the pass-through props runs
+   as it does on an available part: `onPointerDown`, `onMouseDown`, `onKeyDown`, `onFocus`,
+   hover. A focusable disabled control exists to be reached (3.10, the Toolbar rule above), so
+   it must take focus, arrow keys and a Tooltip's listeners; and Chromium and Firefox deliver
+   pointer events to a natively disabled button too (3.6, "Inherited `disabled`"). The part's
+   **own** handlers for those events still refuse (3.6: `Tabs.Tab`'s Enter, Space and
+   focus-activation, a menu item's Enter and Space, `Menu.Trigger`'s keys, a Slider's pointer
+   handlers). Enter and Space on a native `<button aria-disabled="true">` produce a `click`,
+   which rule 1 covers. A consumer who needs the click of an unavailable part (analytics, a
+   "why is this disabled" hint) uses `onClickCapture` on the `render` element, or `ref` and
+   `addEventListener` (1.5).
+
+3. **A `render` element's `disabled` joins the part's.** The part is disabled when its prop
+   is set, or its owner's, or the `render` element's `disabled` prop is `true`, read after
+   `resolveRender` (1.2), for a host element and a component alike. Before, the part's owned `disabled: undefined` overwrote it,
+   so `<Dialog.Trigger render={<Menu.Item disabled />}>` rendered an enabled item. The function
+   form has no element to read.
+
+4. **In a composition the element is unavailable when either part is.** When one library part
+   renders another (`<Dialog.Trigger render={<Button />}>`), both write the same element, the
+   inner part last. Three rules make the result the union of the two:
+
+   - **Outer to inner, through the props the outer part already writes.** The inner part is
+     unavailable when its props carry `disabled={true}` (the outer part's native branch) or
+     `aria-disabled` `true` / `"true"` (its focusable branch, or its pending `"ignore"`). The
+     first is the inner part's own prop. The second is omitted from the props type of every
+     part that takes `disabled` (1.5), so in practice only a library part writes it; a
+     consumer's hyphenated `aria-disabled="true"` in JSX, which compiles (1.5), does what it
+     says: the part refuses the click.
+   - **The inner part does not erase the outer part's marks.** `aria-disabled` and
+     `data-disabled` in the part's own props stay when the part itself computes none; a
+     `render` element's values are still removed (1.2). So the element carries
+     `aria-disabled="true"` when either part is unavailable, and `data-disabled` when either
+     is disabled.
+   - **Inner to outer** is rule 3 for a `disabled` prop on the element. A disablement the
+     inner part takes from its own context (a `ToggleGroup.Item` in a disabled group, a
+     `Tabs.Tab` under a disabled Root) is not visible to the outer part: the element is
+     disabled and refuses the outer part's click all the same (rule 1 drops the outer
+     handler, which is a pass-through prop of the inner part), and only the outer part's
+     `state.disabled` stays `false`.
+
+   `state.disabled` and the part's own `data-disabled` are the part's disablement only: an
+   incoming `aria-disabled` that comes from an outer part's pending makes the inner part
+   refuse the click, and does not make it `disabled` (3.6: pending and disabled never look
+   alike).
+
+5. **An unavailable part in the `aria-disabled` branch owns the invoker attributes as
+   `undefined`** (`popoverTarget`, `commandfor`, `command`), whether or not it is an invoker
+   itself (1.2 has the rule for invokers). A disabled `Menu.Item` composed under a
+   `Dialog.Trigger` receives the Trigger's `commandfor`; without this it would be a live
+   invoker in the server HTML until hydration.
+
+6. **One mechanism, in the merge.** No part writes its own guard. `renderElement` (and so
+   `useRender`) takes `unavailable`:
+
+   ```ts
+   useRender({
+     …,
+     // `true`: the element's only `onClick` is `cancelClick`.
+     // A function: that function is the only `onClick` (the two `<summary>` Triggers, whose
+     // cancel leaves a click on a nested control alone).
+     unavailable: availability.unavailable,
+   });
+   ```
+
+   With it set, `mergeProps` drops `onClick` from the pass-through props and from the `render`
+   element, and the library layer's `onClick` is replaced. `availability(props, render, { disabled,
+   ignoring })` in `internal/render-element.ts` computes rules 3 and 4 for every part with a
+   `disabled` prop and returns `{ disabled, unavailable }`; `disabledButton` takes its result.
+   `src/__tests__/render-sweep.test.tsx` has the row that keeps it true for every part: each
+   part with `disabled`, in each of its `render` forms, clicked while disabled.
+
+**Not parts of this rule**, because their `disabled` turns an overlay off and leaves the
+element the consumer's: `Tooltip.Trigger` and `HoverCard.Trigger` (the Root's `disabled`), and
+`Menu.ContextTrigger` (the browser's own context menu shows). Their element's handlers run, a
+click included. Native inputs (`Checkbox`, `Switch`, the radio and checkbox items, `TextField`,
+`Select` and its options) are always natively disabled: the platform's rule, nothing to add.
 
 ### 3.7 `keepMounted` on content regions
 
@@ -3258,7 +3380,7 @@ import type { ChangeReason } from "@funstack/ui";                        // also
 
 - **What it exports**: the shared types of 9.4 (`Action`, `ActionDetails`, `ChangeAction`,
   `ChangeReason`, `UrgentChangeHandler`, `UrgentHandler`, `WhilePending`, `RenderProp`,
-  `StateValue`), and nothing else: every type in it is used by more than one component and
+  `StateValue`, `InferredValue`), and nothing else: every type in it is used by more than one component and
   belongs to none. A type that names one component stays on that component's subpath.
 - **Types only.** The entry has `export type` lines and no value, no directive and no
   platform-typings import (7.4 is for entries that render elements); its JavaScript output is
@@ -3329,19 +3451,180 @@ re-exports them.
   (section 2.6), `ChangeReason`, `RenderProp<Props, State>`,
   `StateValue<T, State> = T | ((state: State) => T)`,
   `WhilePending` (`"run" | "ignore"`, the pure triggers' `whilePending` prop, section 2.5.1,
-  one shared union, never a per-part one, so a later mode is added in one place). They are
+  one shared union, never a per-part one, so a later mode is added in one place),
+  `InferredValue<V>` (9.4.1). They are
   exported from `@funstack/ui/types` and the root entry (9.2), not from the component
   subpaths. The `transition` prop's type is React's own
   `ViewTransitionClass` (section 5.2), which the library does not re-export.
 - Props interfaces are `interface`s extending the element props (section 1.5); state objects are
-  `interface`s with readonly members. A set-valued prop is a `readonly string[]` (3.1).
+  `interface`s with readonly members. A set-valued prop is a `readonly V[]` (3.1; `V` is
+  `string` unless the consumer's types say more, 9.4.1).
 - A component whose value has two shapes may be **generic** with a default
   (`SliderRootProps<T extends SliderValue = number>`, inferred from `value` / `defaultValue`);
   the shape is fixed at mount (a switch warns in development, like a mode switch).
+- A component whose value is **picked from its items** is generic over the item value type
+  (`RadioGroupRootProps<V extends string = string>`): 9.4.1.
 - **Everything a public type names is exported**, with `export type`, from the component's
   `index.ts` and the root entry: the base and variant interfaces of a props union, and the type
   of every member (`NumberFieldSource`). A shared type is exported from the types subpath
   instead of the component's `index.ts` (9.2). Nothing else from `internal/` is public.
+
+#### 9.4.1 Value types: generic over the item value
+
+A value that is one of the component's item values is a `string` at runtime and may be a
+narrower type for the compiler. Every Root that owns such a value is generic over it, as
+`Slider.Root` is over its shape, so that an action receives the consumer's own type and needs
+no cast:
+
+```tsx
+type Visibility = "public" | "team" | "private";
+const [visibility, setVisibility] = useState<Visibility>("team");
+
+// V is inferred from `value`. `next` is `Visibility | null`: the `null` is real (see the table).
+<RadioGroup.Root
+  value={visibility}
+  valueChangeAction={async (next) => {
+    if (next === null) return;
+    await saveVisibility(next);
+    startTransition(() => setVisibility(next));
+  }}
+>
+
+// Tabs never dispatches `null`, so a typed state setter is the action.
+<Tabs.Root value={tab} valueChangeAction={setTab}>
+```
+
+**The generic Roots, and where `null` is.** `V extends string`, default `string`. `null` is in
+`next` exactly where the component can dispatch "nothing selected"; the generic neither adds
+nor removes it.
+
+| Root | `value` / `defaultValue` | `next` | Other places `V` appears |
+| --- | --- | --- | --- |
+| `RadioGroup.Root` | `V \| null` | `V \| null` (a form reset to no default) | `state.value` |
+| `Menu.RadioGroup` | `V \| null` | `V` | `state.value` |
+| `Tabs.Root` | `V \| null` | `V` | `state.value` |
+| `Select.Root` | `V` | `V` | `state.value` |
+| `ToggleGroup.Root`, `Accordion.Root` | `readonly V[]` | `V[]` | `details.added` / `removed`, `state.value` |
+| the same with `exclusive` | `V \| null` | `V \| null` (the item released or closed) | the same |
+| `CheckboxGroup.Root`, `MultiSelect.Root` | `readonly V[]` | `V[]` | `details.added` / `removed`, `state.value`, MultiSelect's `state.activeValue` |
+| `Combobox.Root` | `V \| null` | `V \| null` (Clear) | `state.value`, `state.activeValue` |
+| `Combobox.Root multiple` | `readonly V[]` | `V[]` | `details.added` / `removed`, `state.value` |
+
+A `null` in the consumer's own type is not part of `V`: `value={state}` with `state: Visibility
+| null` infers `V = Visibility`. Not generic: `Slider` (generic over its shape already),
+`NumberField`, `TextField` and `OTPField` (free values), the boolean owners, the overlay Roots,
+and `NavigationMenu` (each Item owns an `open`; there is no value).
+
+**`V` is a subtype of `string`, never another type.** Base UI and Headless UI let a value be
+any object. Here a value is the `value` attribute of an `<input>` or `<option>`, a `FormData`
+entry, the content of a hidden input, a member of a `details` diff that a Server Function
+receives, and what an Item in a Server Component and its Root in a Client Component are
+matched by. All of that is string equality. The generic is erased at build time: it changes no
+attribute, no serialised byte and no runtime check.
+
+**Inference.**
+
+| Written | `V` |
+| --- | --- |
+| `value={visibility}` or `defaultValue={visibility}`, a variable of a declared type | that type, without `null` / `undefined` |
+| a literal: `defaultValue="team"`, `value={cond ? "a" : "b"}`, `defaultValue={["a"]}`, `defaultValue={null}`, `defaultValue={[]}` | `string` |
+| nothing but an annotated action: `valueChangeAction={(next: Visibility \| null) => …}`, a Server Function with a typed parameter, a state setter | the parameter's type |
+| `<RadioGroup.Root<Visibility> defaultValue="team">` | `Visibility`; `defaultValue="teem"` is then an error |
+
+The second row is the reason for the signature below. With the obvious `<V extends string>`,
+TypeScript keeps a literal: `defaultValue="team"` would make `next` a `"team" | null`, and
+`if (next === "private")` in the action would be a type error in the most common uncontrolled
+usage. So the type parameter of the **function** has no primitive constraint, which makes
+TypeScript widen a literal to `string` while keeping a declared union, and the props are
+applied to `V & string`:
+
+```ts
+// One public signature over the unchanged implementation.
+export function RadioGroupRoot<V extends {} = string>(props: RadioGroupRootProps<V & string>): ReactNode;
+export function RadioGroupRoot(props: RadioGroupRootProps): ReactNode { … }
+
+export interface RadioGroupRootProps<V extends string = string> extends … {
+  value?: V | null;
+  defaultValue?: V | null;
+  valueChangeAction?: ChangeAction<V | null, RadioGroupValueChangeDetails>;
+  children?: StateValue<ReactNode, RadioGroupRootState<V>>;
+  …
+}
+```
+
+- `extends {}` keeps a literal `null` or `undefined` from becoming `V` (it falls back to the
+  constraint, and `{} & string` is `string`). A non-string (`value={1}`) is an error on
+  `value`.
+- **An empty array literal infers `never`**, so the props of a set-valued Root name `V` in
+  their output positions through `InferredValue<V>` (`[V] extends [never] ? string : V`,
+  exported from `@funstack/ui/types`): `ChangeAction<InferredValue<V>[],
+  CheckboxGroupValueChangeDetails<InferredValue<V>>>` and the `State`. Input positions
+  (`value`, `defaultValue`) stay a plain `readonly V[]`: a conditional type there stops the
+  widening.
+- **A Root whose props are a union** (`ToggleGroup`, `Accordion`, `Combobox`) has one
+  signature per variant, then the union for a consumer who spreads typed props:
+
+  ```ts
+  export function ToggleGroupRoot<V extends {} = string>(props: ToggleGroupRootExclusiveProps<V & string>): ReactNode;
+  export function ToggleGroupRoot<V extends {} = string>(props: ToggleGroupRootMultipleProps<V & string>): ReactNode;
+  export function ToggleGroupRoot<V extends string = string>(props: ToggleGroupRootProps<V>): ReactNode;
+  ```
+
+  With the union alone, `value={many}` without `exclusive` infers `V` from the exclusive
+  variant too and fails. A type error on such a Root is reported against the last signature,
+  which is the message it has today.
+- **`Combobox` with `allowCustomValue` requires `V = string`**: the committed text is not an
+  option's value. Each of its signatures intersects the props with `string extends
+  InferredValue<V> ? unknown : { allowCustomValue?: false }`, so `allowCustomValue` next to a
+  `value` and an action of a narrower type is a type error.
+- The props types keep `string` as the default, so `RadioGroupRootProps` without an argument,
+  `ComponentProps<typeof RadioGroup.Root>` and a wrapper that spreads them mean what they
+  meant. A details type is generic only where it names values
+  (`ToggleGroupValueChangeDetails<V extends string = string>`: `added`, `removed`).
+
+**Items: checked on request, never from the Root.** A part cannot know its Root's `V`: JSX
+children are `ReactNode`, no type flows from a parent element to a child or back, and the
+context that joins them is one module-level object. So an Item's `value` cannot constrain the
+Root, and the Root cannot check its Items. Every part that takes an item `value` is generic in
+the same way (`RadioGroup.Item`, `Menu.RadioItem`, `Select.Option`, `ToggleGroup.Item`,
+`Tabs.Tab`, `Tabs.Panel`, `Accordion.Item`, `Combobox.Option`, `Combobox.Chip`,
+`MultiSelect.Option`, `CheckboxGroup.Item`, and `CheckboxGroup.Parent`'s `values`), which
+checks nothing by default (`value="anything"` is a `string`) and checks the value when the
+consumer names the type:
+
+```tsx
+<RadioGroup.Item<Visibility> value="team" />
+<RadioGroup.Item<Visibility> value="teem" />   // error
+
+// Or once per file, at no runtime cost: an instantiation expression is the same function.
+const VisibilityItem = RadioGroup.Item<Visibility>;
+```
+
+| Checked by the compiler | Where |
+| --- | --- |
+| `value`, `defaultValue`, the action's `next`, `details.added` / `removed`, `state.value` agree with each other | the Root |
+| an Item's `value` is a `V` | the Item, only with an explicit type argument |
+| every Item of a Root has a value of the Root's `V`; the Items cover `V` | nowhere |
+| the value a Server Function receives is a `V` | nowhere: the parameter type is a claim about a request body, and the function validates it as it validates any input |
+
+The internal contexts, hooks and the option registry stay typed with `string`. There is no
+runtime check and no development warning: a value outside `V` is a value like any other.
+
+**Server Components.** A type argument and an instantiation expression are erased, so
+`<RadioGroup.Root<Visibility> defaultValue={v} valueChangeAction={setVisibility}>` in a Server
+Component passes the same props across the boundary as before, and the Server Function gets
+`(next, details)` with string values (2.2).
+
+**Prior art** (declarations read 2026-11-30). Radix: `string` and `string[]`, no generics.
+React Aria Components: `RadioGroup`'s value is a `string`, the collection components use `Key`
+(`string | number`), not generic. Headless UI 2.2: `RadioGroup` and `Listbox` are generic over
+an unconstrained `TType = string` (any object, compared with `by`); `Radio` and the options
+are generic separately. Base UI 1.9: `RadioGroup`, `Radio`, `Accordion.Root` and `Select.Root`
+are generic over an unconstrained `Value` (default `any`), `ToggleGroup` over `Value extends
+string`; `Tabs` (`any`) and `CheckboxGroup` (`string[]`) are not generic, and `Select.Item`'s
+`value` is `any`. None of them checks an item against its Root. This library takes the generic
+Root from Base UI and Headless UI, keeps the `string` constraint of Radix for the reasons above,
+and applies it to every value-bearing Root rather than some.
 
 ### 9.5 Errors and development warnings
 

@@ -19582,3 +19582,200 @@ issue. Changes, all on `dev/206`:
   the confirm runs closes the dialog at once. The work is not cancelled, and a later failure
   reaches `reportError` only, no Error Boundary. To keep the user in the dialog, make the Cancel
   unavailable while the work runs (alert-dialog.md 9.3).
+
+## 2026-11-30, #254 and #255: generic value types; an unavailable part runs no click handler
+
+Design only (`design/254`). Rules: conventions 9.4.1 (new), 9.2, 9.4, 2.2 for #254; conventions
+3.6.2 (new), 1.2, 3.6 for #255; `testing.md` 10.1 rows "Value types (type)" and "Unavailable
+click (sweep)"; `internal-hooks.md` (the `render-element.ts` line). Component designs: the type
+blocks of `radio-group.md`, `menu.md` (RadioGroup, RadioItem), `tabs.md`, `select.md`,
+`toggle-group.md`, `accordion.md`, `checkbox-group.md`, `multi-select.md`, `combobox.md`; the
+disabled text of `menu.md` (Item), `button.md` (5.1, 7.1, 17.2), `toggle.md`, `dialog.md`,
+`tabs.md`. Probes and their output: `memo/architect/254-255-notes.md`,
+`memo/architect/probes-254/`.
+
+### #254: what was decided
+
+- **Every Root whose value is picked from its items is generic over `V`, a subtype of
+  `string`**: RadioGroup, `Menu.RadioGroup`, Tabs, Select, ToggleGroup, Accordion,
+  CheckboxGroup, MultiSelect, Combobox. The issue names three; the other six had the same cast
+  (`setTab`, a typed `string[]` state). NavigationMenu has no value (each Item owns `open`).
+- **`null` is unchanged**: it is in `next` where the component dispatches "nothing selected"
+  (RadioGroup, exclusive ToggleGroup and Accordion, Combobox) and nowhere else. The cast
+  `next as Visibility` hid it; with the generic, `setVisibility` for a non-null state is a
+  type error on RadioGroup and compiles on Tabs.
+- **A literal does not narrow.** `<V extends string>` would type `next` as `"team" | null`
+  for `defaultValue="team"`, and `next === "private"` would then be error TS2367. The function's
+  type parameter is `V extends {} = string` and the props take `V & string`, which widens
+  literals, `null`, `undefined`, and keeps a declared union. `InferredValue<V>` turns the
+  `never` of an empty array literal into `string` in output positions. Union Roots have one
+  signature per variant plus the union.
+- **Items are generic too, for an explicit check only** (`<RadioGroup.Item<Visibility>>`, or
+  `const Item = RadioGroup.Item<Visibility>`). No type flows between a Root and its Items.
+- **Combobox with `allowCustomValue` requires `V = string`.**
+- **Runtime: nothing changes.** No attribute, no serialised value, no check, no warning.
+  Contexts and hooks keep `string`.
+- **Breaking: no API is removed and every props type keeps its meaning at the default.** New
+  type errors can appear in code that compiled: (a) a controlled `value` of a declared union
+  with an action that compares `next` to a string outside it, or passes it to a function that
+  takes another union; (b) `allowCustomValue` with a narrowed `value` and action. Both are
+  the error the cast used to hide. Code that passes `value` of type `string` is unaffected.
+
+Rejected: `V extends string` on the function (the literal problem above); `Value = any` as in
+Base UI and Headless UI (values are attributes, `FormData` entries and Flight-serialised
+`details`: strings); a typed factory `RadioGroup.typed<V>()` that binds Root and Items
+together (a runtime function for a compile-time fact, and a module-level object a Server
+Component would have to create; an instantiation expression gives the same binding per part
+at no cost); a development warning for a value outside the items (the type is not a runtime
+contract, and a late-mounting Item is legitimate).
+
+Measured (`memo/architect/probes-254/types.tsx`, TypeScript 7.0.2, 5.9.3 and 5.4.5, all rows
+on all three): the inference table of 9.4.1, the union Roots, the wrappers, the item check,
+`ComponentProps`, the Combobox restriction. Two things found on the way and designed around:
+a conditional type in an input position stops literal widening (so `InferredValue` is in
+output positions only), and TypeScript 5 infers `V` from both variants of a props union (so the
+last signature of a union Root is constrained, `V extends string`, and Combobox's restriction
+is stated for a narrowed `value` **and** action).
+
+### #255: the audit (master at `4004c37b`, jsdom, React 19.3)
+
+Each part rendered disabled with handlers on its `render` element (and, for the default
+element, as pass-through props), then `pointerdown`, `mousedown`, `click`, `keydown` (Enter)
+and `contextmenu` dispatched on it. "Runs" means the element's `onClick` was called.
+
+| Part | Default / host `<button>` | Host `<a href>` | Component render | Click cancelled |
+| --- | --- | --- | --- | --- |
+| `Button` (with or without `action`) | native `disabled`: no | `aria-disabled`: **runs** | `aria-disabled`: **runs** | yes |
+| `Button type="submit"`, `Form.Submit` | native: no | `aria-disabled`: **runs** | native `disabled` passed to the component: no (if it renders a button) | yes on the link |
+| `Button focusableWhenDisabled`; `Button` in a Toolbar | `aria-disabled`: **runs** | **runs** | **runs** | yes |
+| `Button whilePending="ignore"` while pending | `aria-disabled`: **runs** | **runs** | **runs** | yes |
+| `Toggle`, `ToggleGroup.Item` (own or the Root's `disabled`) | native: no | **runs** | **runs** | yes |
+| `Toggle` in a Toolbar | `aria-disabled`: **runs** | **runs** | **runs** | yes |
+| `Tabs.Tab` | `aria-disabled`: **runs** | **runs** | **runs** | **no**: a disabled Tab that is a link navigates |
+| `Accordion.Trigger` (JS-free and library), `Collapsible.Trigger` | `aria-disabled` on the `<summary>`: **runs** | n/a | **runs** | yes |
+| `Menu.Item`, `CheckboxItem`, `RadioItem`, `SubmenuTrigger` | `aria-disabled`: **runs** | **runs** | **runs** | yes |
+| `Menu.Trigger` | native: no | **runs** | **runs** | yes |
+| `Menu.Trigger` in a Menubar | `aria-disabled`: **runs** | **runs** | **runs** | yes |
+| `Dialog.Trigger`, `Drawer.Trigger`, `Popover.Trigger`, `NavigationMenu.Trigger`, library mode | native: no | **runs** | `aria-disabled`: **runs** | yes |
+| the same, JS-free mode | native: no | **runs** | native `disabled` passed: no | yes on the link |
+| `Dialog.Close`, `Popover.Close`, `AlertDialog.Cancel`, `AlertDialog.Action` | native: no | **runs** | **runs** | yes |
+| `Combobox.Trigger`, `Clear`, `ChipRemove`; `NumberField.Increment` / `Decrement`; `Toast.Action`, `Toast.Close` | native: no | **runs** | **runs** | yes |
+| `MultiSelect.Trigger` | native: no | renders `disabled` on the `<a>` and no `aria-disabled`: **runs** | native: no | yes |
+| `Combobox.Option`, `MultiSelect.Option` | `aria-disabled` on the `<div>`: **runs** | n/a | **runs** | no |
+| `Tooltip.Trigger`, `HoverCard.Trigger` (Root `disabled`), `Menu.ContextTrigger`, `Slider.Track` | no `disabled`, no `aria-disabled`: runs, by design (the overlay is off; the element is the consumer's) | | | no |
+| `Checkbox`, `Switch`, `RadioGroup.Item`, `CheckboxGroup.Item` / `Parent`, `TextField`, `Select` and its parts | always native `disabled` | | | |
+
+In every row the other handlers ran (`onPointerDown`, `onKeyDown`, `onContextMenu`; and
+`onMouseDown` except on a natively disabled button, where React withholds mouse handlers). So
+the leak is not Menu's: **every `aria-disabled` branch runs the element's `onClick`**, and the
+native branch does not. A disabled menu item's Enter and Space do not click it (the keydown
+returns first); on a native `<button aria-disabled>` outside a menu (a Toolbar `Toggle`) they
+do, through the browser's own click.
+
+Compositions (the audit's second finding: **`disabled` on one part of a composition is lost**):
+
+| Composition | Rendered | Click |
+| --- | --- | --- |
+| `<Dialog.Trigger render={<Menu.Item disabled />}>` | no `aria-disabled`, `commandfor` present: the Trigger's owned `disabled: undefined` overwrites the item's prop | the dialog opens |
+| `<Menu.Item disabled render={<Dialog.Trigger />}>` | `aria-disabled="true"`, `commandfor` present | the dialog opens (the Trigger's handler runs after the item's) |
+| `<Dialog.Trigger render={<Button disabled focusableWhenDisabled />}>`, `<Dialog.Trigger render={<Tabs.Tab disabled />}>` | no `aria-disabled` | the dialog opens |
+| `<Popover.Trigger render={<Toggle disabled />}>` in a Toolbar | no `aria-disabled` | the popover toggles |
+| `<Dialog.Trigger disabled render={<Button action />}>` | no `aria-disabled`: the Button's owned `aria-disabled: undefined` removes the Trigger's | the Button's action runs |
+| `<Dialog.Trigger render={<Button whilePending="ignore" action />}>`, clicked while pending | `aria-disabled="true"` | the Trigger handles it (a Popover would close) |
+
+### #255: what was decided
+
+One rule (conventions 3.6.2): **while a part is unavailable, a click on it runs no `onClick`
+and is cancelled.** Unavailable is disabled (the prop, the owner's, the `render` element's
+`disabled`), a pure trigger ignoring while pending, or an outer part of a composition saying
+so. Only the click: every other handler runs, as on a focusable control it must. The
+mechanism is the merge (`renderElement`'s `unavailable`), not a guard per part, and a sweep
+row keeps it true. A composition is unavailable when either part is: the `render` element's
+`disabled` joins the part's (1.2 said it could not), the inner part reads the outer part's
+`disabled` / `aria-disabled` and no longer erases its `aria-disabled` and `data-disabled`, and
+an unavailable part in the `aria-disabled` branch is no invoker.
+
+Behaviour changes for consumers:
+
+- The `onClick` of a `render` element (and a pass-through `onClick`) no longer runs while the
+  part is disabled in an `aria-disabled` branch, or ignoring while pending. The docs' advice
+  on the Menu page ("leave the handler out while the item is disabled") goes.
+- A disabled `Tabs.Tab` that is a link no longer navigates.
+- `render={<Menu.Item disabled />}`, `render={<Button disabled />}` and
+  `render={<button disabled />}` disable the part they are passed to. Before, the part
+  re-enabled the element.
+- A composed Trigger does not act while the Button, item or Tab it renders is unavailable,
+  pending `"ignore"` included; a disabled Trigger stops the action of the Button it renders.
+- `aria-disabled="true"` written on a part (it compiles as a hyphenated JSX attribute) makes
+  the part refuse the click.
+
+Rejected: leaving it to the consumer (the status quo: every `aria-disabled` branch differs
+from the native one for no reason a consumer can see, and #252's pattern needs the handler);
+running the library's handler first and letting it stop the rest (changes 1.2's order for
+every event of every part); a capture-phase `stopPropagation()` (it would hide the click from
+ancestors and from the library's own outside-press logic); swallowing pointer, mouse and key
+handlers as well (a focusable disabled control must take focus, arrows and a tooltip, and
+Chromium and Firefox deliver pointer events to a natively disabled button); reading
+`data-disabled` from an outer part (`Tooltip.Trigger` and `HoverCard.Trigger` write it for a
+disabled Root, which must not disable the button they render).
+
+### Decisions for the user
+
+| # | Question | Recommendation |
+| --- | --- | --- |
+| 1 | #254: all nine value Roots generic, or only the three of the issue? | All nine: one rule, and the other six have the same cast. |
+| 2 | #254: should a literal narrow `V` (`defaultValue="team"` types `next` as `"team" \| null`)? | No: literals are `string`, a declared type is kept. The cost is the `V extends {}` / `V & string` signature and `InferredValue`. |
+| 3 | #254: are the item parts generic (twelve parts), for an explicit check only? | Yes. It is type-only, and it is the only item check there can be. |
+| 4 | #254: is `allowCustomValue` beside a narrowed Combobox value a type error? | Yes. |
+| 5 | #254: accept the new type errors of the "Breaking" bullet in a beta? | Yes, documented in the release notes. |
+| 6 | #255: does a disabled part swallow the `render` element's `onClick`? | Yes, and only `onClick`. |
+| 7 | #255: does the same hold while a pure trigger ignores a pending action? This is the one case where a composed Trigger stops reacting during pending (a Popover.Trigger rendering an ignoring Button cannot be closed by a second click). | Yes: the part says `aria-disabled="true"`, and a click that still does something contradicts it. `"run"`, Button's default, is unaffected. |
+| 8 | #255: is a composition disabled when either part is, with a `render` element's `disabled` joining the part's (a reversal of "a `render` element cannot disable the part")? | Yes. The alternative keeps the reversal out and documents "put `disabled` on the outer part", but still has to stop the inner part erasing the outer one's `aria-disabled`. |
+
+### Implementation tasks
+
+#254 (types only; no runtime file changes behaviour):
+
+1. `internal/types.ts`: `InferredValue<V>`; export it from `types/index.ts` and the root entry.
+2. Per Root of 9.4.1: the props, state and (set-valued) details interfaces take
+   `<V extends string = string>`; the public signature(s) over the unchanged implementation;
+   the item parts likewise. Keep the internal contexts at `string`.
+3. `combobox/combobox-root.tsx`: the `allowCustomValue` restriction on the three signatures.
+4. Type rows per component (`testing.md` 10.1, "Value types (type)"); start from
+   `memo/architect/probes-254/types.tsx`. `src/__tests__/action-naming.test.ts` and
+   `render-parts.ts` read the exported props types: check that generic props still enumerate.
+5. Docs: the props tables of the nine components (the `V` column, where `null` is), a
+   "Typed values" section on the TypeScript or concepts page with the inference table, the
+   skill, and the release note for the "Breaking" bullet. Remove casts from the examples.
+6. Check the generated `.d.ts` (tsdown): the overloads and `V extends {}` survive, and the
+   docs' Markdown edition shows the signatures.
+
+#255:
+
+1. `internal/merge-props.ts`: an option that makes the library layer's `onClick` the only one
+   (drops the pass-through and element handlers); `aria-disabled` and `data-disabled` of the
+   **part's own props** survive an owned `undefined`, the element's do not. Rows in
+   `merge-props.test.ts`.
+2. `internal/render-element.ts`: `unavailable` on `renderElement` (`true`: `cancelClick`; a
+   function: that handler); `availability(props, render, { disabled, ignoring })` (the element's
+   `disabled`, an incoming `disabled` / `aria-disabled`); `disabledButton` owns the invoker
+   attributes as `undefined` for every unavailable part in the focusable branch.
+3. Every part of the audit table passes `unavailable` and drops its own guard: Button, Toggle,
+   `ToggleGroup.Item`, `Tabs.Tab` (which gains the cancel), the two `<summary>` Triggers (the
+   function form, keeping the nested-control exemption), `useMenuItem`, `usePopoverTrigger`,
+   `Dialog.Trigger`, `useOverlayClose`, `AlertDialog.Action`, Combobox `Trigger` / `Clear` /
+   `ChipRemove` / `Option`, MultiSelect `Trigger` / `Option`, `useStepButton`, `Form.Submit`,
+   Toast `Action` / `Close`.
+4. `MultiSelect.Trigger` must stay a `<button>` (multi-select.md B.3: a `render` dev
+   warning), but a host link render must still not receive a `disabled` attribute: route it
+   through `disabledButton` like the other parts.
+5. The sweep row (`testing.md` 10.1, "Unavailable click (sweep)") in
+   `src/__tests__/render-sweep.test.tsx`; the composition rows there too. A browser row is not
+   needed: nothing here depends on layout or the top layer. The pre-hydration claim of rule 5
+   is a markup row: a disabled `Menu.Item` under a `Dialog.Trigger` renders no `commandfor`.
+6. Owned-keys JSDoc of the parts that gain `commandfor` / `command` / `popoverTarget` as owned
+   `undefined` while unavailable; their props types already omit or pass these (1.5: a key the
+   part only removes in one branch stays in the type).
+7. Docs: the Render concept page (the one exception to "both handlers run"), the Menu page
+   (replace the "leave the handler out" bullet), the Button and Dialog pages (composition:
+   `disabled` on either part), the skill; the release note for the behaviour changes above.

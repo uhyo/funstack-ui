@@ -316,7 +316,7 @@ packages/ui/src/internal/
   transition-types.ts     # transitionTypes(component, change?) -> string[] (section 5.3)
   platform-attributes.ts  # the one `declare module "react"` (section 7.4)
   use-render.tsx          # resolves render / className / style / children against state
-  render-element.ts       # the directive-free half of use-render: renderElement, rendersButton, isHostButton, disabledButton, cancelClick, pendingAriaDisabled (1.2)
+  render-element.ts       # the directive-free half of use-render: renderElement (its `unavailable` option, 3.6.2), rendersButton, isHostButton, disabledButton, availability, cancelClick, pendingAriaDisabled (1.2)
   merge-props.ts          # mergeProps, mergeRefs, mergeTokenLists; directive-free
   use-merged-refs.ts      # useMergedRefs(...refs): the memoised ref merge of every part with a library ref (1.4)
   escape-key.ts           # the Escape rule of the JS handlers (section 15): isEscapeRequest(event) (no IME composition, not prevented, not consumed; an Escape first decides the earlier pending Escapes whose dispatch is over, #195), consumeEscape(event), decideEscapeLast(event, decide, options?) (record, then decide after every listener or after the dispatch; global layers first, then innermost first), createEscapeRecord() (a listener's holder of its pending decisions: record, cancel; a new Escape does not cancel an earlier one), isComposingKey(event); directive-free

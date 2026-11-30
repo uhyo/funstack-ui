@@ -245,21 +245,21 @@ import { setStyles } from "./actions"; // "use server"; (docId, next, details) =
 export type ToggleGroupOrientation = "horizontal" | "vertical";
 
 /** Details passed as the second argument of `valueChangeAction`, in both modes. */
-export interface ToggleGroupValueChangeDetails extends ActionDetails {
+export interface ToggleGroupValueChangeDetails<V extends string = string> extends ActionDetails {
   /** Always `"activate"` (no platform path); present on every change details type (conventions 2.2). */
   readonly reason: ChangeReason;
   /** Values this dispatch pressed (document order of their Items). Exclusive mode: `[next]` or `[]`. */
-  readonly added: readonly string[];
+  readonly added: readonly V[];
   /** Values this dispatch released. Exclusive mode: `[previous]` or `[]`. */
-  readonly removed: readonly string[];
+  readonly removed: readonly V[];
 }
 
-export interface ToggleGroupRootState {
+export interface ToggleGroupRootState<V extends string = string> {
   /**
    * Optimistic pressed values in document order of the Items (exclusive mode: `[value]` or `[]`,
    * so one state shape serves both modes). Content rendered from it must not suspend.
    */
-  readonly value: readonly string[];
+  readonly value: readonly V[];
   /** An action dispatched through this group is in flight. */
   readonly pending: boolean;
   readonly disabled: boolean;
@@ -267,7 +267,13 @@ export interface ToggleGroupRootState {
   readonly orientation: ToggleGroupOrientation;
 }
 
-interface ToggleGroupRootBaseProps
+// `V` is the item value type (conventions 9.4.1): inferred from `value`, `defaultValue` or the
+// action's parameter, `string` otherwise. The function forms of `className`, `style`,
+// `children` and `render` receive `ToggleGroupRootState<InferredValue<V>>`. An empty array literal infers nothing,
+// so the output positions name `InferredValue<V>` (`string` then).
+// Three public signatures (exclusive, multiple, the union): conventions 9.4.1.
+// `ToggleGroup.Item` is generic the same way.
+interface ToggleGroupRootBaseProps<V extends string = string>
   extends Omit<ComponentPropsWithRef<"div">, "role" | "focusgroup" | "onKeyDown" | "onFocus" | "onBlur" | "onPointerDown" | "defaultValue" | "className" | "style" | "children"> {
   /** Axis of the arrow keys and `data-orientation`. Default `"horizontal"`. Ignored inside a Toolbar (dev warning). */
   orientation?: ToggleGroupOrientation;
@@ -288,12 +294,12 @@ interface ToggleGroupRootBaseProps
   render?: RenderProp<ComponentPropsWithRef<"div">, ToggleGroupRootState>;
 }
 
-export interface ToggleGroupRootMultipleProps extends ToggleGroupRootBaseProps {
+export interface ToggleGroupRootMultipleProps<V extends string = string> extends ToggleGroupRootBaseProps<V> {
   exclusive?: false;
   /** Controlled pressed values. `[]` presses nothing; `undefined` means uncontrolled. Order is not significant; duplicates ignored. */
-  value?: readonly string[];
+  value?: readonly V[];
   /** Initial pressed values in uncontrolled mode. Default `[]`. */
-  defaultValue?: readonly string[];
+  defaultValue?: readonly V[];
   /**
    * Runs inside the Root's transition whenever the set of pressed Items changes. Sync or async (a
    * Server Function may be passed directly); rejections reach the nearest Error Boundary and roll
@@ -302,26 +308,26 @@ export interface ToggleGroupRootMultipleProps extends ToggleGroupRootBaseProps {
    * not a Transition update; wrap it in `startTransition`. Prefer a functional update keyed by
    * `added` / `removed` when controlled (2.3).
    */
-  valueChangeAction?: ChangeAction<string[], ToggleGroupValueChangeDetails>;
+  valueChangeAction?: ChangeAction<InferredValue<V>[], ToggleGroupValueChangeDetails<InferredValue<V>>>;
 }
 
-export interface ToggleGroupRootExclusiveProps extends ToggleGroupRootBaseProps {
+export interface ToggleGroupRootExclusiveProps<V extends string = string> extends ToggleGroupRootBaseProps<V> {
   /** At most one Item is pressed; `value` is `string | null`. */
   exclusive: true;
   /** Controlled pressed value. `null` presses nothing; `undefined` means uncontrolled. */
-  value?: string | null;
+  value?: V | null;
   /** Initial pressed value in uncontrolled mode. Default `null`. */
-  defaultValue?: string | null;
+  defaultValue?: V | null;
   /**
    * Whether pressing the pressed Item releases it (`next === null`). Default `true`. With
    * `false` that press is a no-op and dispatches nothing; `value` stays `string | null` because
    * the group may start with nothing pressed, but the action is then never called with `null`.
    */
   deselectable?: boolean;
-  valueChangeAction?: ChangeAction<string | null, ToggleGroupValueChangeDetails>;
+  valueChangeAction?: ChangeAction<V | null, ToggleGroupValueChangeDetails<V>>;
 }
 
-export type ToggleGroupRootProps = ToggleGroupRootMultipleProps | ToggleGroupRootExclusiveProps;
+export type ToggleGroupRootProps<V extends string = string> = ToggleGroupRootMultipleProps<V> | ToggleGroupRootExclusiveProps<V>;
 ```
 
 The variants are named `<Component><Part><Variant>Props` (conventions 9.4), as Accordion's
@@ -348,9 +354,9 @@ and everything else on `<div>` pass through.
 
 ```ts
 // packages/ui/src/toggle-group/toggle-group-item.tsx
-export interface ToggleGroupItemState {
+export interface ToggleGroupItemState<V extends string = string> {
   /** The Item's `value` prop (#113 API2: every item-like state carries its value). */
-  readonly value: string;
+  readonly value: V;
   /** Optimistic pressed state. */
   readonly pressed: boolean;
   /** The group's action is in flight and this Item's optimistic state differs from its committed one. */
@@ -360,10 +366,10 @@ export interface ToggleGroupItemState {
   readonly orientation: ToggleGroupOrientation;
 }
 
-export interface ToggleGroupItemProps
+export interface ToggleGroupItemProps<V extends string = string>
   extends Omit<ComponentPropsWithRef<"button">, "onClick" | "type" | "value" | "tabIndex" | "focusgroupstart" | "aria-pressed" | "aria-disabled" | "className" | "style" | "children"> {
   /** The value this Item presses. Unique within the group. */
-  value: string;
+  value: V;
   /**
    * Never dispatches. Standalone: a native disabled button, not in the arrow sequence. Inside a
    * `Toolbar.Root`: `aria-disabled="true"`, focusable and in the Toolbar's sequence (decision 13).

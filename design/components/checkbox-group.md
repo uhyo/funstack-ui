@@ -289,7 +289,7 @@ Shared types come from `packages/ui/src/internal/types.ts` (conventions 2.2, 9.4
 ### 3.1 `CheckboxGroup.Root`
 
 ```ts
-export interface CheckboxGroupValueChangeDetails extends ActionDetails {
+export interface CheckboxGroupValueChangeDetails<V extends string = string> extends ActionDetails {
   /** The control would be valid holding this value (conventions 2.2, field-form.md 7.5). */
   readonly valid: boolean;
   /**
@@ -300,12 +300,12 @@ export interface CheckboxGroupValueChangeDetails extends ActionDetails {
    */
   readonly reason: ChangeReason;
   /** Values this dispatch checked, in document order of their Items (a Parent's values with no Item last). */
-  readonly added: readonly string[];
+  readonly added: readonly V[];
   /** Values this dispatch unchecked, same order. */
-  readonly removed: readonly string[];
+  readonly removed: readonly V[];
 }
 
-export interface CheckboxGroupRootState {
+export interface CheckboxGroupRootState<V extends string = string> {
   /**
    * Optimistic checked values, in document order of the Items **as of the Root's last render**
    * (values with no Item last). Items reordered by a component that re-renders without the Root
@@ -313,21 +313,26 @@ export interface CheckboxGroupRootState {
    * `valueChangeAction` always read the current DOM order. The server render and the first
    * client render use the value's own order. Content rendered from it must not suspend.
    */
-  readonly value: readonly string[];
+  readonly value: readonly V[];
   /** An action dispatched through this group is in flight. */
   readonly pending: boolean;
   readonly disabled: boolean;
 }
 
-export interface CheckboxGroupRootProps
+// `V` is the item value type (conventions 9.4.1): inferred from `value`, `defaultValue` or the
+// action's parameter, `string` otherwise. The function forms of `className`, `style`,
+// `children` and `render` receive `CheckboxGroupRootState<InferredValue<V>>`. An empty array literal infers nothing,
+// so the output positions name `InferredValue<V>` (`string` then).
+// `CheckboxGroup.Item` and `Parent` (`values`) are generic the same way.
+export interface CheckboxGroupRootProps<V extends string = string>
   extends Omit<
     ComponentPropsWithRef<"fieldset">,
     "className" | "style" | "children" | "defaultValue" | "defaultChecked" | "name" | "disabled" | "form"
   > {
   /** Controlled checked values. `[]` checks nothing; `undefined` means uncontrolled. Order is not significant; duplicates are ignored. */
-  value?: readonly string[];
+  value?: readonly V[];
   /** Initial values in uncontrolled mode. Defaults to `[]`. Also the form-reset target (latest value). */
-  defaultValue?: readonly string[];
+  defaultValue?: readonly V[];
   /**
    * Runs inside the Root's transition whenever the set of checked boxes changes. May be sync or
    * async (also a Server Function); rejections reach the nearest Error Boundary and roll the
@@ -336,7 +341,7 @@ export interface CheckboxGroupRootProps
    * update; wrap it in `startTransition`. Prefer a functional update keyed by `added` / `removed`
    * when controlled (section 2.6).
    */
-  valueChangeAction?: ChangeAction<string[], CheckboxGroupValueChangeDetails>;
+  valueChangeAction?: ChangeAction<InferredValue<V>[], CheckboxGroupValueChangeDetails<InferredValue<V>>>;
   /** The `name` shared by every Item (form data key: `formData.getAll(name)`). Defaults to a `useId()` value. */
   name?: string;
   /** The `form` attribute, applied to the fieldset and to every Item. */
@@ -376,8 +381,8 @@ Identical to `RadioGroupLabelProps` with `CheckboxGroupRootState`. Must be Root'
 ### 3.3 `CheckboxGroup.Item`
 
 ```ts
-export interface CheckboxGroupItemState {
-  readonly value: string;
+export interface CheckboxGroupItemState<V extends string = string> {
+  readonly value: V;
   /** Optimistic: true as soon as the user checks this box, before the action settles. */
   readonly checked: boolean;
   /** The Root is pending and this box's optimistic state differs from its committed state. */
@@ -386,14 +391,14 @@ export interface CheckboxGroupItemState {
   readonly disabled: boolean;
 }
 
-export interface CheckboxGroupItemProps
+export interface CheckboxGroupItemProps<V extends string = string>
   extends Omit<
     ComponentPropsWithRef<"input">,
     | "type" | "name" | "value" | "checked" | "defaultChecked" | "defaultValue" | "form" | "required"
     | "aria-checked" | "readOnly" | "onChange" | "className" | "style" | "children"
   > {
   /** The value this box contributes when checked. Must be unique within the Root. */
-  value: string;
+  value: V;
   /**
    * Native `disabled`: unfocusable, never dispatches, barred from validation. A `Parent` leaves
    * a disabled Item's value alone and derives its state without it (section 6.2); a checked
@@ -418,8 +423,8 @@ contradict the Root's "at least one".
 ### 3.4 `CheckboxGroup.Parent`
 
 ```ts
-export interface CheckboxGroupParentState {
-  readonly values: readonly string[];
+export interface CheckboxGroupParentState<V extends string = string> {
+  readonly values: readonly V[];
   /** Every value in `values` is optimistically checked (`false` when `values` is empty). */
   readonly checked: boolean;
   /** Some but not all of `values` are optimistically checked. Never true together with `checked`. Not suspended while pending. */
@@ -429,7 +434,7 @@ export interface CheckboxGroupParentState {
   readonly disabled: boolean;
 }
 
-export interface CheckboxGroupParentProps
+export interface CheckboxGroupParentProps<V extends string = string>
   extends Omit<
     ComponentPropsWithRef<"input">,
     | "type" | "name" | "value" | "checked" | "defaultChecked" | "defaultValue" | "form" | "required"
@@ -446,7 +451,7 @@ export interface CheckboxGroupParentProps
    * the Parent acts on all of them (disable the Parent to make it inert). Before hydration the
    * server-rendered state counts disabled Items too; it settles when the Items register.
    */
-  values: readonly string[];
+  values: readonly V[];
   disabled?: boolean;
   className?: StateValue<string | undefined, CheckboxGroupParentState>;
   style?: StateValue<CSSProperties | undefined, CheckboxGroupParentState>;

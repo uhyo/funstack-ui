@@ -332,7 +332,13 @@ flips in one task fire once with the final state) and jsdom dispatches a plain `
 ### 3.1 `Accordion.Root`
 
 ```ts
-export interface AccordionRootBaseProps
+// `V` is the item value type (conventions 9.4.1): inferred from `value`, `defaultValue` or the
+// action's parameter, `string` otherwise. The function forms of `className`, `style`,
+// `children` and `render` receive `AccordionRootState<InferredValue<V>>`. An empty array literal infers nothing,
+// so the output positions name `InferredValue<V>` (`string` then).
+// Three public signatures (exclusive, multiple, the union): conventions 9.4.1.
+// `Accordion.Item` is generic the same way; `Trigger` and `Panel` see `string`.
+export interface AccordionRootBaseProps<V extends string = string>
   extends Omit<ComponentPropsWithRef<"div">, "onKeyDown" | "className" | "style" | "children"> {
   /** Disables every item. */
   disabled?: boolean;
@@ -346,37 +352,37 @@ export interface AccordionRootBaseProps
   render?: RenderProp<ComponentPropsWithRef<"div">, AccordionRootState>;
 }
 
-export interface AccordionRootMultipleProps extends AccordionRootBaseProps {
+export interface AccordionRootMultipleProps<V extends string = string> extends AccordionRootBaseProps<V> {
   exclusive?: false;
-  value?: readonly string[];
-  defaultValue?: readonly string[];
-  valueChangeAction?: ChangeAction<string[], AccordionValueChangeDetails>;
+  value?: readonly V[];
+  defaultValue?: readonly V[];
+  valueChangeAction?: ChangeAction<InferredValue<V>[], AccordionValueChangeDetails<InferredValue<V>>>;
 }
 
-export interface AccordionRootExclusiveProps extends AccordionRootBaseProps {
+export interface AccordionRootExclusiveProps<V extends string = string> extends AccordionRootBaseProps<V> {
   /** At most one item open. JS-free mode: `name` on each details. Library mode: value is a single id or null. */
   exclusive: true;
-  value?: string | null;
-  defaultValue?: string | null;
-  valueChangeAction?: ChangeAction<string | null, AccordionValueChangeDetails>;
+  value?: V | null;
+  defaultValue?: V | null;
+  valueChangeAction?: ChangeAction<V | null, AccordionValueChangeDetails<V>>;
 }
 
-export type AccordionRootProps = AccordionRootMultipleProps | AccordionRootExclusiveProps;
+export type AccordionRootProps<V extends string = string> = AccordionRootMultipleProps<V> | AccordionRootExclusiveProps<V>;
 
-export interface AccordionRootState {
+export interface AccordionRootState<V extends string = string> {
   /** The optimistic set of open items, always an array (one entry at most with `exclusive`), in document order. `[]` in JS-free mode. */
-  readonly value: readonly string[];
+  readonly value: readonly V[];
   readonly pending: boolean;
   readonly disabled: boolean;
 }
 
-export interface AccordionValueChangeDetails extends ActionDetails {
+export interface AccordionValueChangeDetails<V extends string = string> extends ActionDetails {
   /** Library-wide vocabulary (conventions 2.2). "activate": the user activated a Trigger. "platform": the browser changed `open` (find-in-page, pre-hydration click). */
   readonly reason: ChangeReason; // shared public type, conventions 2.2
   /** The items this change opened. */
-  readonly added: readonly string[];
+  readonly added: readonly V[];
   /** The items this change closed. With `exclusive`, the item that closed because another opened is listed here. */
-  readonly removed: readonly string[];
+  readonly removed: readonly V[];
 }
 ```
 
@@ -409,10 +415,10 @@ setters that plug straight into `valueChangeAction`. "None open" is `[]` or `nul
 ### 3.2 `Accordion.Item`
 
 ```ts
-export interface AccordionItemProps
+export interface AccordionItemProps<V extends string = string>
   extends Omit<ComponentPropsWithRef<"details">, "open" | "name" | "onToggle" | "className" | "style" | "children"> {
   /** Identifies the item in `value`. Required in both modes for one markup shape. */
-  value: string;
+  value: V;
   /** JS-free mode only: initial `open` attribute. Ignored (dev warning) in library mode; use Root `defaultValue`. */
   defaultOpen?: boolean;
   disabled?: boolean;
@@ -424,8 +430,8 @@ export interface AccordionItemProps
   render?: RenderProp<ComponentPropsWithRef<"details">, AccordionItemState>;
 }
 
-export interface AccordionItemState {
-  readonly value: string;
+export interface AccordionItemState<V extends string = string> {
+  readonly value: V;
   /** Optimistic open state. `false` in JS-free mode: the browser owns it and React holds no value (conventions 4.1 rule 3); style with `:open`. */
   readonly open: boolean;
   readonly pending: boolean;

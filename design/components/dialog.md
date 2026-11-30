@@ -682,8 +682,10 @@ not an invoker, so the JS-free mode gets `disabled` for free. The exception is a
 a `Toolbar.Root`, which is `aria-disabled` (the APG Toolbar's requirement, conventions 3.6):
 `disabledButton(..., { alwaysFocusable: toolbar !== null })`, which removes the invoker
 attributes and, in JS-free mode, installs the click canceller. `disabled` is owned (conventions
-1.2): a `render` element can neither re-enable a disabled Trigger (in JS-free mode the browser
-would run its command) nor disable an enabled one. Conventions 3.6 ("never disabled while
+1.2): a `render` element cannot re-enable a disabled Trigger (in JS-free mode the browser
+would run its command); its `disabled` disables the Trigger (conventions 3.6.2 rule 3), so
+`<Dialog.Trigger render={<Menu.Item disabled />}>` and `render={<Button disabled />}` do not
+open the dialog and render no `commandfor`. Conventions 3.6 ("never disabled while
 pending") still holds: the library never sets `disabled` itself.
 
 ### 3.3 `Dialog.Popup`

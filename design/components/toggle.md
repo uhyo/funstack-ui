@@ -393,9 +393,11 @@ dispatches. The one exception is `disabled`.
 
 Owned keys (conventions 1.2): `type` (only when the rendered element is a `<button>`),
 `aria-pressed`, `disabled`, `data-pressed`, `data-pending`, `data-disabled`, `onClick`. `disabled`
-is owned like on every part that takes the prop: a `render` element can neither re-enable a
-disabled Toggle nor disable an enabled one, so the prop, the native attribute, `data-disabled`
-and the no-dispatch rule always agree. (The 12.2 sketch predates the `libraryProps` split in
+is owned like on every part that takes the prop: a `render` element cannot re-enable a
+disabled Toggle, and its `disabled` disables the Toggle (conventions 3.6.2 rule 3), so the
+prop, the native attribute, `data-disabled` and the no-dispatch rule always agree. While
+disabled in the `aria-disabled` branch (a Toolbar, a link or component `render`) a click runs
+no `onClick`, the `render` element's included, and is cancelled (conventions 3.6.2). (The 12.2 sketch predates the `libraryProps` split in
 `useRender`; these keys go in `libraryProps`, the rest of `rest` in `props`.)
 
 ### 6.2 Sequence: sync action
