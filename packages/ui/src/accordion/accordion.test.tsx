@@ -1750,6 +1750,10 @@ describe("Accordion", () => {
       expect(messages).toHaveLength(2);
       expect(messages.join("\n")).toMatch(/Accordion\.Item: `transition` has no effect/);
       expect(messages.join("\n")).toMatch(/Accordion\.Panel: `transition` has no effect/);
+      // Both say how to select library mode (#244).
+      for (const message of messages) {
+        expect(message).toContain("To select library mode, pass `defaultValue={[]}`");
+      }
     });
 
     it("the Trigger has no transition prop (conventions 5.1: all optimistic)", () => {

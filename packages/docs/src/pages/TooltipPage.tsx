@@ -531,7 +531,7 @@ export function TooltipPage() {
         The native <code>interestfor</code> path only applies to buttons and links; any other
         element (a focusable <code>&lt;span tabIndex={"{0}"}&gt;</code>) always uses the JS path.
       </p>
-      <h4 id="toggle-trigger">Another library part as the Trigger</h4>
+      <h4 id="library-part-trigger">Another library part as the Trigger</h4>
       <CodeBlock>{`<ToggleGroup.Root aria-label="Text style" defaultValue={["bold"]} valueChangeAction={saveStyles}>
   <Tooltip.Root provides="name">
     <Tooltip.Trigger render={<ToggleGroup.Item value="bold" className="tool" />}>

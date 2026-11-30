@@ -2236,6 +2236,11 @@ describe("Popover", () => {
       expect(messages.some((m) => m.includes("`keepMounted={false}` cannot be honoured"))).toBe(
         true,
       );
+      // Both say how to select library mode (#244).
+      const hints = messages.filter((m) =>
+        m.includes("To select library mode, pass `defaultOpen={false}`"),
+      );
+      expect(hints).toHaveLength(2);
     });
 
     it("warns once shown when the popup has no accessible name", async () => {

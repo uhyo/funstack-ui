@@ -360,15 +360,16 @@ type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: De
         <li>
           <strong>A step that must paint while the action runs</strong> (a progress value, &quot;3
           of 5 uploaded&quot;): leave it a plain <code>setState</code>. Wrapped in{" "}
-          <code>startTransition</code> it is <a href="#what-waits">held until the action settles</a>
-          , so a progress bar stays at 0 and jumps to the end.
+          <code>startTransition</code> it is{" "}
+          <a href="#what-waits">held until every pending action settles</a>, so a progress bar stays
+          at 0 and jumps to the end.
         </li>
         <li>
           <strong>
             A first state, before the first <code>await</code>
           </strong>{" "}
-          (&quot;Preparing…&quot;): a <code>setState</code> there is in the synchronous part, so it
-          is a transition update and is held as well. Set it with{" "}
+          (&quot;Preparing…&quot;, the reverse case): a <code>setState</code> there is in the
+          synchronous part, so it is a transition update and is held as well. Set it with{" "}
           <a href="https://react.dev/reference/react/useOptimistic">
             <code>useOptimistic</code>
           </a>
@@ -467,25 +468,14 @@ type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: De
         reads your state in the meantime (a count, a button that acts on it) sees the old value
         until every pending action has settled.
       </p>
-      <p>For state that other UI reads at once, use one of two ways:</p>
-      <ul>
-        <li>
-          <strong>
-            Keep it in <code>useOptimistic</code> as well.
-          </strong>{" "}
-          In the action, set the optimistic value and the state. Readers use the optimistic value:
-          it shows at once, and when the held updates commit, the state has the same value.
-        </li>
-        <li>
-          <strong>Set it from an urgent event handler</strong>, where the part allows one: some
-          parts merge a DOM handler of their{" "}
-          <a href="/concepts/render">
-            <code>render</code> element
-          </a>{" "}
-          with their own (the part's Props section says so). A <code>setState</code> in that handler
-          is an <a href="#urgent-update">urgent update</a> and is not held.
-        </li>
-      </ul>
+      <p>
+        For state that other UI reads at once, keep it in{" "}
+        <a href="https://react.dev/reference/react/useOptimistic">
+          <code>useOptimistic</code>
+        </a>{" "}
+        as well. In the action, set the optimistic value and the state. Readers use the optimistic
+        value: it shows at once, and when the held updates commit, the state has the same value.
+      </p>
       <ConceptExample component="Checkbox" href="/components/checkbox">
         <p>
           Row selection in a table, with a bulk action that reads it. With a plain{" "}
@@ -504,19 +494,35 @@ function select(id: string, checked: boolean) {
   setCommitted(next); // committed with the held updates
 }
 
-<Checkbox checked={selected.has(user.id)} checkedChangeAction={(checked) => select(user.id, checked)} />
+<Checkbox
+  aria-label={\`Select \${user.name}\`}
+  checked={selected.has(user.id)}
+  checkedChangeAction={(checked) => select(user.id, checked)}
+/>
 <Button action={() => suspendUsers([...selected])}>Suspend selected</Button>`}</CodeBlock>
-        <p>
-          A Checkbox also merges an <code>onChange</code> on its <code>render</code> element, so the
-          urgent way is{" "}
-          <code>
-            {
-              "render={<input onChange={(event) => select(user.id, event.currentTarget.checked)} />}"
-            }
-          </code>{" "}
-          with a <code>select</code> that calls a plain <code>setState</code>.
-        </p>
       </ConceptExample>
+      <p>
+        The fallback, if the state must stay a plain <code>useState</code>: set it from an{" "}
+        <a href="#urgent-update">urgent</a> DOM event handler instead of from the action. Some parts
+        merge a handler on their{" "}
+        <a href="/concepts/render">
+          <code>render</code> element
+        </a>{" "}
+        with their own, and their Props section says so (a Checkbox merges <code>onChange</code>:{" "}
+        <code>
+          {"render={<input onChange={(event) => setChecked(event.currentTarget.checked)} />}"}
+        </code>
+        ). Then set the state only there: keep <code>checkedChangeAction</code> for other work, such
+        as a save, but do not set the same state in it too. What the fallback gives up:
+      </p>
+      <ul>
+        <li>No pending phase: the state changes at once, whether or not an action then runs.</li>
+        <li>No rollback: a rejected action does not undo the state the handler set.</li>
+        <li>
+          No call for a change the library cancels: a read-only Checkbox cancels the click, and no{" "}
+          <code>change</code> event fires.
+        </li>
+      </ul>
 
       <h4 id="await-only">Return the promise only when the UI must wait for it</h4>
       <p>

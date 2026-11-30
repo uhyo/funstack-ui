@@ -79,8 +79,8 @@ export function CollapsiblePanel({
     !isLibrary && transition !== undefined,
     isDev &&
       "Collapsible.Panel: `transition` has no effect in JS-free mode; the browser toggles the " +
-        "<details> outside any React transition. To use it, select library mode: pass " +
-        "`defaultOpen={false}` (or `open` / `openChangeAction`) to Collapsible.Root.",
+        "<details> outside any React transition. To select library mode, pass " +
+        "`defaultOpen={false}`, `open` or `openChangeAction` to Collapsible.Root.",
   );
 
   const state: CollapsiblePanelState = { open: root.committedOpen, disabled: root.disabled };

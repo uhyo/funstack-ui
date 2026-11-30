@@ -92,7 +92,7 @@ import { Form } from "@funstack/ui/form";
           . Write it once, unconditionally; its text is the browser's message, a server error, or
           what your function <code>children</code> return. An error that appears on blur can shift
           the layout, so a click right after typing (the click's press is the blur) may miss a
-          button that moved; reserve the error's space if that matters.
+          button that moved (see <a href="#reserve-error-space">Reserve space for the error</a>).
         </li>
         <li>
           <strong>The control references only the parts that are mounted</strong>: the{" "}

@@ -1131,8 +1131,8 @@ if (shownLocale !== locale) {
       <ol>
         <li>With the listbox open, the browser closes the listbox. The text stays.</li>
         <li>
-          With the listbox closed and the text edited, the Combobox puts the text back (as the APG
-          combobox pattern allows) and takes the key, so the Dialog stays open.
+          With the listbox closed and the text edited, the Combobox puts the committed text back
+          (the APG combobox pattern allows clearing it) and takes the key, so the Dialog stays open.
         </li>
         <li>With the text unchanged, the Escape reaches the Dialog, which closes.</li>
       </ol>
@@ -1144,13 +1144,19 @@ if (shownLocale !== locale) {
         and the Dialog then all leave the key alone. Then close the controlled Dialog with an{" "}
         <a href="/concepts/action-props#urgent-update">urgent</a> <code>setOpen(false)</code>.
       </p>
+      <p>
+        This is a deliberate exception to one Escape per layer. It uses the documented{" "}
+        <code>preventDefault()</code> contract (
+        <a href="/concepts/browser-owned-state#one-escape">One Escape closes one layer</a>), and it
+        fits a Dialog whose only content is the palette. The Combobox&apos;s own steps stay as the
+        APG pattern describes them.
+      </p>
       <CodeBlock>{`const [open, setOpen] = useState(false);
 
 <Dialog.Root open={open} openChangeAction={setOpen} onOpenChange={setOpen}>
   <Dialog.Popup className="palette" aria-label="Command palette">
     <Combobox.Root
       autoHighlight
-      defaultOpen
       valueChangeAction={async (command) => {
         if (command === null) return;
         await runCommand(command);
@@ -1163,7 +1169,9 @@ if (shownLocale !== locale) {
           <input
             onKeyDown={(event) => {
               // One Escape closes the palette, also while the listbox is open or the text edited.
-              if (event.key === "Escape" && !event.nativeEvent.isComposing) {
+              // Not an Escape that cancels an IME composition (WebKit reports it as keyCode 229).
+              const key = event.nativeEvent;
+              if (key.key === "Escape" && !key.isComposing && key.keyCode !== 229) {
                 event.preventDefault();
                 setOpen(false);
               }
@@ -1178,8 +1186,10 @@ if (shownLocale !== locale) {
   </Dialog.Popup>
 </Dialog.Root>`}</CodeBlock>
       <p>
-        The <code>isComposing</code> check leaves an Escape that cancels an IME composition to the
-        input method. Without the handler the palette keeps the three steps above.
+        The <code>isComposing</code> and <code>keyCode</code> checks leave an Escape that cancels an
+        IME composition to the input method: in WebKit that Escape has <code>isComposing</code>{" "}
+        false and <code>keyCode</code> 229. Without the handler the palette keeps the three steps
+        above.
       </p>
 
       <h3 id="browser-notes">Browser notes</h3>
