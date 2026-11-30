@@ -14,7 +14,7 @@ export function ComboboxPage() {
   return (
     <DocPage
       title="Combobox"
-      description="An editable combobox with list autocomplete: urgent typing, results from a deferred query inside Suspense, aria-activedescendant, an async valueChangeAction with the option pending, free text, multiple selection with chips, forms and ariaNotify."
+      description="An editable combobox with list autocomplete: urgent typing, results from a deferred query inside Suspense, aria-activedescendant, an async valueChangeAction with the Input pending and the listbox closed at once, free text, multiple selection with chips, forms and ariaNotify."
     >
       <p className="page-intro">
         A text input with a listbox of suggestions (the WAI-ARIA "editable combobox with list
@@ -116,11 +116,13 @@ export function ComboboxPage() {
       <p>Everything downstream of the text is a transition again:</p>
       <ul>
         <li>
-          <strong>The results</strong> render from <code>query</code>, which is{" "}
-          <code>useDeferredValue(inputValue)</code>. A slow search never blocks a keystroke; the
-          previous results stay on screen (no fallback flash) with <code>data-stale</code> and{" "}
+          <strong>The results</strong> render from <code>query</code>, a deferred copy of the text (
+          <code>useDeferredValue</code>). A slow search never blocks a keystroke; the previous
+          results stay on screen (no fallback flash) with <code>data-stale</code> and{" "}
           <code>aria-busy="true"</code> until the new ones are ready; and only the latest query is
-          ever rendered, so a slow response for "ja" cannot overwrite the results for "jap".
+          ever rendered, so a slow response for "ja" cannot overwrite the results for "jap". While
+          the input shows the selection's own label and the user has not edited it,{" "}
+          <code>query</code> is <code>""</code> (<a href="#query">below</a>).
         </li>
         <li>
           <strong>Opening</strong> is a request (<code>openChangeAction</code>): a transition when
@@ -130,8 +132,9 @@ export function ComboboxPage() {
           click outside, focus leaving) is a fact, reported to <code>onOpenChange</code>.
         </li>
         <li>
-          <strong>Choosing</strong> an option is a transition (<code>valueChangeAction</code>) with
-          an optimistic selection, exactly as every other value in the library.
+          <strong>Choosing</strong> an option closes the listbox in the same event. The value is a
+          transition (<code>valueChangeAction</code>) with an optimistic selection, exactly as every
+          other value in the library, pending on the Input.
         </li>
       </ul>
       <Callout title="Do not fetch in onInputValueChange">
@@ -154,28 +157,70 @@ export function ComboboxPage() {
         <code>openChangeAction</code>, makes the open a transition that waits for the save: the
         input shows <code>data-open</code> and <code>data-pending</code> meanwhile, and its{" "}
         <code>aria-expanded</code> turns <code>"true"</code> when the listbox is shown. An accepted
-        option shows its text in the input at once, but its commit (the value, and the close of the
-        listbox) waits for the save, with or without a <code>valueChangeAction</code>: the Combobox
-        commits through an action of its own (
-        <a href="https://github.com/uhyo/funstack-ui/issues/251">#251</a>).
+        option shows its text in the input at once and closes the listbox; with no{" "}
+        <code>valueChangeAction</code> on an uncontrolled Root its value is committed at once too,
+        and nothing is pending. With a <code>valueChangeAction</code> (or a controlled{" "}
+        <code>value</code>) the value waits for the save, with <code>data-pending</code> on the
+        Input.
       </p>
 
-      <h4>Accepting an option</h4>
+      <h4 id="accepting">Accepting an option</h4>
       <p>
         Enter on the active option, or a click: the input text becomes the option's label at once,
-        the option gets <code>data-selected</code> and <code>data-pending</code>, and{" "}
-        <code>valueChangeAction</code> runs in the Root's transition while the listbox stays open.
-        When it settles the listbox closes in the same commit. A rejection rolls the text and the
-        selection back, leaves the listbox open and reaches the nearest Error Boundary. Re-choosing
-        the selected option dispatches nothing and closes. If you type a new search while the save
-        runs, the listbox stays open when it settles.
+        the listbox closes in the same event, and <code>valueChangeAction</code> runs in the Root's
+        transition. Until it has settled the Input carries <code>data-pending</code>; if the listbox
+        is opened again meanwhile, the picked option shows <code>data-selected</code> and{" "}
+        <code>data-pending</code>. A rejection (a throw, or <code>details.reject()</code>) rolls the
+        text and the selection back; the listbox stays closed, and a throw reaches the nearest Error
+        Boundary. Re-choosing the selected option dispatches nothing and closes. Typing after a pick
+        opens the listbox again, also while the save runs; nothing of the value&apos;s closes it
+        afterwards.
+      </p>
+      <CodeBlock>{`// Autosave on pick: the listbox closes with the click, the input shows "Grace Hopper"
+// and data-pending while the save runs, and goes back to the previous author if it fails.
+<Combobox.Root
+  defaultValue={article.authorId}
+  defaultInputValue={article.authorName}
+  valueChangeAction={async (id, details) => {
+    try { await saveAuthor(article.id, id); }
+    catch { toast({ title: "Could not change the author" }); details.reject(); }
+  }}
+>`}</CodeBlock>
+      <CodeBlock language="css">{`.author-input[data-pending] { background-image: var(--spinner); }`}</CodeBlock>
+      <p>
+        Why the listbox does not wait for the save, as a menu waits for an item&apos;s action: the
+        Input is where the value lives, outside the popup, and it already shows the new text and the
+        pending state. A menu item&apos;s action has no such place, so a menu stays open. To keep
+        the listbox open until the save has settled, control <code>open</code>: the close is then
+        asked of your <code>openChangeAction</code> at the pick, and you adopt <code>false</code>{" "}
+        when you want.
       </p>
       <p>
         A controlled "update on success" parent (
         <code>{"startTransition(() => setValue(next))"}</code> after its <code>await</code>) works
-        as everywhere. A parent that refuses a value gets the text and the selection reverted; the
-        listbox closes anyway, because the close is part of the action's commit.
+        as everywhere. A parent that refuses a value gets the text and the selection reverted, with
+        the listbox closed, as after a rejection.
       </p>
+
+      <h4 id="query">The selection's label is not a search</h4>
+      <p>
+        After a pick the input holds "Japan" because Japan is selected, not because the user is
+        looking for it. So while the text is the selection&apos;s label and the user has not edited
+        it, <code>query</code> is <code>""</code>: the Trigger, ArrowDown and{" "}
+        <code>openOnClick</code> all open the full list, and a filter needs no special case. The
+        label counts when the library put it there (a pick, a rollback, the revert when focus leaves
+        or on Escape, the committed free text of <code>allowCustomValue</code>) or you gave it with
+        a value (<code>defaultInputValue</code> with <code>defaultValue</code>, a form reset, a
+        controlled parent changing <code>value</code> and <code>inputValue</code> together). Any
+        edit ends it, also retyping the same text; so does a controlled parent changing{" "}
+        <code>inputValue</code> alone. The raw text is <code>state.inputValue</code>. With{" "}
+        <code>multiple</code> the text is always the search.
+      </p>
+      <CodeBlock>{`<Combobox.List>
+  {({ query }) => countries
+    .filter((c) => c.name.toLowerCase().includes(query.toLowerCase()))
+    .map((c) => <Combobox.Option key={c.code} value={c.code}>{c.name}</Combobox.Option>)}
+</Combobox.List>`}</CodeBlock>
 
       <h4>Free text</h4>
       <Example file="ComboboxDrink.tsx" css="combobox.css">
@@ -356,7 +401,7 @@ if (shownLocale !== locale) {
             name: "valueChangeAction",
             type: "ChangeAction<string | null, ComboboxValueChangeDetails>; with multiple ChangeAction<string[], ComboboxMultipleValueChangeDetails>",
             description:
-              "Runs in the Root's transition when the user accepts an option, commits free text, presses Clear, or the form resets. Awaited; the listbox closes in the commit that ends it; a rejection rolls the text and the selection back and leaves the listbox open. May be a Server Function. A `setState` after your own `await` needs `startTransition`. With `multiple`: `ChangeAction<string[], ComboboxMultipleValueChangeDetails>`, called for every change (a pick, a removed chip, Clear, free text, a reset); the listbox does not close; a rejection undoes that change only.",
+              "Runs in the Root's transition when the user accepts an option, commits free text, presses Clear, or the form resets. Awaited, with `data-pending` on the Input; the listbox is asked to close in the pick's own event and does not wait for it ([Accepting an option](#accepting)). A rejection, or a controlled parent that does not adopt the value, rolls the text and the selection back. Without it (uncontrolled), the value is written at once and nothing is pending. May be a Server Function. A `setState` after your own `await` needs `startTransition`. With `multiple`: `ChangeAction<string[], ComboboxMultipleValueChangeDetails>`, called for every change (a pick, a removed chip, Clear, free text, a reset); the listbox does not close; a rejection undoes that change only.",
           },
           {
             name: "inputValue",
@@ -399,7 +444,7 @@ if (shownLocale !== locale) {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, ComboboxOpenChangeDetails>",
             description:
-              'Facts only: the listbox was closed without the library closing it on request. Always `false`. `details.reason`: `"dismiss"` (Escape, focus leaving the input, a click outside, a Clear click while open, another popover opening, script) or `"activate"` (a [foreign invoker](/concepts/browser-owned-state#foreign-invoker), whose press does not move focus out of the input, so the text is left as typed; a Trigger rendered as another element, pressed while open). Called synchronously in the browser\'s `toggle` event, outside any transition, and not awaited: nothing is pending and no view transition runs. In controlled mode set state directly here (`onOpenChange={setOpen}`), never in `startTransition` or after an `await`; a parent that keeps `open` gets the listbox shown again at once, with focus left where the dismissal put it. May return a promise (a Server Function); a rejection or a throw goes to `reportError`.',
+              'Facts only: the listbox was closed without the library closing it on request. Always `false`. `details.reason`: `"dismiss"` (Escape, focus leaving the input, a click outside, a Clear click while open, another popover opening, script) or `"activate"` (a [foreign invoker](/concepts/browser-owned-state#foreign-invoker), whose press does not move focus out of the input, so the text is left as typed; a Trigger rendered as another element, pressed while open). Called synchronously in the browser\'s `toggle` event, outside any transition, and not awaited: nothing is pending and no view transition runs. In controlled mode set state directly here (`onOpenChange={setOpen}`), never in `startTransition` or after an `await`; a parent that keeps `open` gets the listbox shown again at once, with focus left where the dismissal put it. May return a promise (a Server Function); a rejection or a throw goes to `reportError`. On a controlled Root with no `openChangeAction`, also a part\'s close (a Close part, an item, the Trigger while open): the library performs it at once and calls this with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
           },
           {
             name: "allowCustomValue",
@@ -476,7 +521,7 @@ if (shownLocale !== locale) {
       />
       <PartFacts
         state={
-          "`ComboboxRootState` is `{ value, inputValue, query, stale, activeValue, open, pending, disabled, readOnly }`; `value` and `open` are optimistic; `stale` is `inputValue !== query`; `pending` covers the value and the open transitions. `ComboboxMultipleRootState` is the same with `value: readonly string[]` (pick order)."
+          '`ComboboxRootState` is `{ value, inputValue, query, stale, activeValue, open, pending, disabled, readOnly }`; `value` and `open` are optimistic; `inputValue` is the raw text; `query` is the deferred search, `""` while the text is the selection\'s unedited label ([below](#query)); `stale`: the results shown are for an older search; `pending` covers the value and the open transitions. `ComboboxMultipleRootState` is the same with `value: readonly string[]` (pick order).'
         }
         owned={
           "none: the Root renders no element (no `ref`, `className` or `style`), only the hidden input(s) when `name` is given."
@@ -1108,10 +1153,10 @@ if (shownLocale !== locale) {
       </p>
       <p>
         <code>transition</code> on the Popup animates the library's own opens and closes with a view
-        transition in every engine (including the close after an accepted option, which shows the
-        pending option until it fades). A string animates nothing else: a results change (a deferred
-        render), a value dispatch and a keystroke start no view transition, so no typed character is
-        lost to one (<a href="/concepts/transitions#input">Input during a view transition</a>).
+        transition in every engine (including the close of an accepted option, in the pick's own
+        event). A string animates nothing else: a results change (a deferred render), a value
+        dispatch and a keystroke start no view transition, so no typed character is lost to one (
+        <a href="/concepts/transitions#input">Input during a view transition</a>).
       </p>
       <CodeBlock>{`<Combobox.Popup transition="pop">`}</CodeBlock>
       <p>
@@ -1155,11 +1200,11 @@ if (shownLocale !== locale) {
         that save.
       </p>
       <p>
-        Picking a command is what waits. The Combobox commits a pick through an action of its own (
-        <a href="https://github.com/uhyo/funstack-ui/issues/251">#251</a>), so a{" "}
-        <code>setOpen(false)</code> in the synchronous part of <code>valueChangeAction</code> is a
-        transition update: the palette stays open until every action pending in the app has settled.
-        In a test app with a 1.5 s save pending, Enter took about 1.3 s to close the palette.
+        Picking a command closes the listbox at once, but what you do in{" "}
+        <code>valueChangeAction</code> waits: a <code>setOpen(false)</code> in its synchronous part
+        is a transition update, so the palette stays open until every action pending in the app has
+        settled. In a test app with a 1.5 s save pending, Enter took about 1.3 s to close the
+        palette.
       </p>
       <p>
         To close the palette at once, queue the close and the command with{" "}
@@ -1173,9 +1218,9 @@ if (shownLocale !== locale) {
       </p>
       <ul>
         <li>
-          The Combobox&apos;s own commit: its value and <code>data-pending</code>. Nobody sees it,
-          because the closed Dialog unmounts its content (unless its Popup has{" "}
-          <code>keepMounted</code>).
+          The Combobox&apos;s own commit, since it has a <code>valueChangeAction</code>: its value
+          and <code>data-pending</code>. Nobody sees it, because the closed Dialog unmounts its
+          content (unless its Popup has <code>keepMounted</code>).
         </li>
         <li>
           Every transition the command starts. A navigation is one in most routers: React Router 8

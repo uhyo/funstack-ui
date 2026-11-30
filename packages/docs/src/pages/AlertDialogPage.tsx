@@ -191,7 +191,7 @@ export function AlertDialogPage() {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, AlertDialogOpenChangeDetails>",
             description:
-              'Facts only: Escape, Android back, an assistive-technology dismiss, a script `close()` / `requestClose()`. Always `false`, with `reason: "dismiss"` and `returnValue` as the browser left it (`""` for Escape). Called synchronously, outside any transition. In controlled mode set state directly here (`onOpenChange={setOpen}`). Selects library mode.',
+              'Facts only: Escape, Android back, an assistive-technology dismiss, a script `close()` / `requestClose()`. Always `false`, with `reason: "dismiss"` and `returnValue` as the browser left it (`""` for Escape). Called synchronously, outside any transition. In controlled mode set state directly here (`onOpenChange={setOpen}`). Selects library mode. On a controlled Root with no `openChangeAction`, also a part\'s close (a Close part, an item, the Trigger while open): the library performs it at once and calls this with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
           },
           {
             name: "children",
@@ -608,7 +608,8 @@ export function AlertDialogPage() {
 
 <Menu.Item render={<button onClick={() => setConfirming(true)} />}>Delete…</Menu.Item>
 
-<AlertDialog.Root open={confirming} openChangeAction={setConfirming} onOpenChange={setConfirming}>
+{/* The handler alone: Cancel, the Action's close and Escape all close at once. */}
+<AlertDialog.Root open={confirming} onOpenChange={setConfirming}>
   <AlertDialog.Popup>
     <AlertDialog.Title>Delete 3 files?</AlertDialog.Title>
     <AlertDialog.Description>They are moved to the trash.</AlertDialog.Description>
@@ -623,14 +624,36 @@ export function AlertDialogPage() {
         cases focus moves to Cancel, and Escape returns it to the menu&apos;s Trigger.
       </p>
       <p>
-        Closing is a different matter. Cancel asks the Root to close, and{" "}
-        <code>{"openChangeAction={setConfirming}"}</code> runs in the Root&apos;s transition, so
-        while a save is pending elsewhere Cancel waits for it too: about 1.4 s in the same test.
-        Escape is a <a href="/concepts/browser-owned-state#dismissal">dismissal</a>, reported to{" "}
-        <code>onOpenChange</code>, and closes at once. A click handler on Cancel&apos;s{" "}
-        <code>render</code> element does not shorten the wait: the dialog stays open until
-        Cancel&apos;s own request has committed (measured). Keep Cancel anyway: it is the part focus
-        moves to when the dialog opens.
+        Closing waits for nothing either. The Root has <code>open</code> and{" "}
+        <code>onOpenChange</code> and no <code>openChangeAction</code>, so there is nobody to ask:
+        Cancel, and the Action once its <code>action</code> resolved, close the dialog in the event
+        and tell <code>onOpenChange(false, {'{ reason: "activate", returnValue }'})</code>, where{" "}
+        <code>setConfirming</code> adopts it. Escape is a{" "}
+        <a href="/concepts/browser-owned-state#dismissal">dismissal</a>, reported the same way with{" "}
+        <code>"dismiss"</code>. What this shape costs:
+      </p>
+      <ul>
+        <li>
+          No veto: a parent that keeps <code>open</code> at <code>true</code> sees the dialog close
+          and open again.
+        </li>
+        <li>
+          The close animates with your CSS exit, not the Popup&apos;s <code>transition</code>.
+        </li>
+        <li>
+          A Cancel pressed while the Action&apos;s <code>action</code> runs closes the dialog; the
+          work goes on, and a later failure reaches <code>reportError</code> only. Make Cancel
+          unavailable while the work runs if the user must stay.
+        </li>
+        <li>
+          An <code>AlertDialog.Trigger</code> does nothing there (a development warning says so).
+        </li>
+      </ul>
+      <p>
+        With <code>{"openChangeAction={setConfirming}"}</code> added, Cancel asks the Root to close
+        and the request runs in the Root&apos;s transition, so while a save is pending elsewhere it
+        waits for it too: about 1.4 s in the same test, unless an urgent{" "}
+        <code>setConfirming(false)</code> of your own closes the dialog first.
       </p>
       <h4>Confirm before closing an editor</h4>
       <p>

@@ -197,7 +197,7 @@ export function MultiSelectPage() {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, MultiSelectOpenChangeDetails>",
             description:
-              'Facts only: the listbox was closed without the library closing it on request. Always `false`. `details.reason`: `"dismiss"` (Escape, a click outside, focus leaving the Trigger, another popover opening, script) or `"activate"` (a [foreign invoker](/concepts/browser-owned-state#foreign-invoker): a `popovertarget` / `commandfor` button of yours that toggles the listbox). Called synchronously, outside any transition, and not awaited. In controlled mode set state directly here (`onOpenChange={setOpen}`). May return a promise; a rejection or a throw goes to `reportError`.',
+              'Facts only: the listbox was closed without the library closing it on request. Always `false`. `details.reason`: `"dismiss"` (Escape, a click outside, focus leaving the Trigger, another popover opening, script) or `"activate"` (a [foreign invoker](/concepts/browser-owned-state#foreign-invoker): a `popovertarget` / `commandfor` button of yours that toggles the listbox). Called synchronously, outside any transition, and not awaited. In controlled mode set state directly here (`onOpenChange={setOpen}`). May return a promise; a rejection or a throw goes to `reportError`. On a controlled Root with no `openChangeAction`, also a part\'s close (a Close part, an item, the Trigger while open): the library performs it at once and calls this with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
           },
           {
             name: "loop",

@@ -426,14 +426,27 @@ type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: De
           or switches while a save is pending anywhere in the app. So does a Close part, or a
           closing menu item, without an <code>action</code> of its own. Measured in a test app with
           a 1.5 s save pending: a Combobox listbox, a Collapsible, a NavigationMenu panel and a
-          Menubar menu each showed within 40 ms, where each waited about 1.4 s before. Four changes
-          are held even without an action prop, because the part passes an action of its own:
-          picking a Combobox value, the commit of a Slider or NumberField gesture, and a Menu
-          checkbox or radio item.
+          Menubar menu each showed within 40 ms, where each waited about 1.4 s before. The same
+          holds for picking a Combobox value, the commit of a Slider or NumberField gesture, and a
+          Menu checkbox or radio item: with no action prop of yours, nothing is awaited.
+        </li>
+        <li>
+          <strong>
+            Not held: a part&apos;s close on a controlled overlay with no{" "}
+            <code>openChangeAction</code>.
+          </strong>{" "}
+          With <code>open</code> and <code>onOpenChange</code> alone there is nobody to ask, so the
+          library closes the popup in the click and tells{" "}
+          <code>onOpenChange(false, {'{ reason: "activate" }'})</code> (
+          <a href="#urgent-open">below</a>). And a value you set urgently yourself wins: an urgent{" "}
+          <code>setOpen(false)</code> closes the popup at once, even while a close request of the
+          same overlay is still held.
         </li>
         <li>
           <strong>Held: a part with an action prop</strong>, synchronous or async, and every{" "}
-          controlled part. The change is a transition, so it waits for every pending action. Its{" "}
+          controlled part with an action (a controlled overlay with{" "}
+          <code>openChangeAction={"{setOpen}"}</code>, its Close parts included). The change is a
+          transition, so it waits for every pending action. Its{" "}
           <a href="/concepts/pending-and-optimistic#trigger">trigger</a> still shows the{" "}
           <a href="/concepts/pending-and-optimistic#optimistic">optimistic value</a> at once, with{" "}
           <code>data-pending</code>; the{" "}
@@ -614,11 +627,31 @@ checkedChangeAction={async (checked) => {
         through a deferred render, so content that suspends keeps the popup closed, with{" "}
         <code>data-pending</code> on the Trigger, until it is ready; no Suspense fallback replaces
         what is on screen. Parts inside the overlay that are uncontrolled with no action are not
-        held either: in a command palette the Combobox's listbox opens at once. Picking an option is
-        held, though: the Combobox commits its value through an action of its own (
-        <a href="https://github.com/uhyo/funstack-ui/issues/251">#251</a>), so its value and{" "}
-        <code>data-pending</code> on its Root wait for a save pending elsewhere.
+        held either: in a command palette the Combobox's listbox opens at once, and picking an
+        option with no <code>valueChangeAction</code> closes it and commits the value at once.
       </p>
+      <p>
+        Give such an overlay <code>open</code> and <code>onOpenChange</code>, and no{" "}
+        <code>openChangeAction</code>. Then its Close parts close it in the click too: there is
+        nobody to ask, so the library closes the popup and tells{" "}
+        <code>onOpenChange(false, {'{ reason: "activate" }'})</code>, where your{" "}
+        <code>setOpen</code> adopts it urgently. What that shape costs:
+      </p>
+      <ul>
+        <li>
+          No veto: a parent that keeps <code>open</code> at <code>true</code> sees the popup go and
+          come back, as after Escape.
+        </li>
+        <li>
+          The close animates with your CSS exit, not with a <code>&lt;ViewTransition&gt;</code> (it
+          is not a transition).
+        </li>
+        <li>
+          Trigger parts and keys that open do nothing there (a development warning says so): open it
+          from your own handler. With a Trigger, add <code>openChangeAction={"{setOpen}"}</code>,
+          and then the Close parts are requests again, held while a save is pending.
+        </li>
+      </ul>
       <p>
         The same applies when another part&apos;s activation opens, closes or navigates: whatever
         you set inside that part&apos;s action is a transition update and waits. Make the update
@@ -633,12 +666,12 @@ checkedChangeAction={async (checked) => {
         (<a href="/components/combobox#command-palette">a command palette that closes on a pick</a>
         ). This takes the update out of the action only: a navigation that your router renders in a
         transition of its own still waits, wherever it starts. So does the close of a controlled
-        overlay through its own Close part: that is a request, which runs{" "}
-        <code>openChangeAction</code> in the Root&apos;s transition. A{" "}
+        overlay with an <code>openChangeAction</code> through its own Close part: that is a request,
+        which runs <code>openChangeAction</code> in the Root&apos;s transition. A{" "}
         <a href="/concepts/browser-owned-state#dismissal">dismissal</a> (Escape, a click outside)
-        closes it at once, and so does an urgent <code>setOpen(false)</code> of your own. A recipe
-        whose point is to wait for the action, such as closing a dialog after its save succeeded,
-        keeps the update in the action.
+        closes it at once, and so does an urgent <code>setOpen(false)</code> of your own, even while
+        that request is held. A recipe whose point is to wait for the action, such as closing a
+        dialog after its save succeeded, keeps the update in the action.
       </p>
       <ConceptExample component="Dialog" href="/components/dialog">
         <p>
@@ -657,7 +690,8 @@ useEffect(() => {
   return () => document.removeEventListener("keydown", onKeyDown);
 }, []);
 
-<Dialog.Root open={open} openChangeAction={setOpen} onOpenChange={setOpen}>`}</CodeBlock>
+// The handler alone: the Close part and Escape close it at once, too.
+<Dialog.Root open={open} onOpenChange={setOpen}>`}</CodeBlock>
       </ConceptExample>
 
       <h4 id="short-actions">Keep actions short</h4>

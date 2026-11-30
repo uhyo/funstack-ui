@@ -1,0 +1,354 @@
+// #251, #253, #256 (design/CHANGELOG.md, "one state's action holds one state"; the probe table of
+// memo/architect/probes-251): requests the library makes that no consumer action is behind do not
+// wait for a save pending elsewhere, and an urgent controlled value wins over a held request.
+// Next to `not-held.browser.test.tsx` (#206), with real `showModal()` / `showPopover()`, a real
+// pointer for the Combobox picks and a 1.5 s save: an awaited Button action, pending while the
+// row acts.
+//
+// The rows run outside React's act environment: the deferred render, the held transition and the
+// view transition land on their own schedule, which is what is measured. "At once" is asserted as
+// "before the save settled" (the discriminator) and within a frame budget far below the save.
+import { render, screen } from "@testing-library/react";
+import { useState } from "react";
+import type { ReactNode } from "react";
+import { userEvent } from "vitest/browser";
+import { describe, expect, it, vi } from "vitest";
+import { AlertDialog } from "../alert-dialog/index.js";
+import { Button } from "../button/index.js";
+import { Combobox } from "../combobox/index.js";
+import { Dialog } from "../dialog/index.js";
+import { Drawer } from "../drawer/index.js";
+import { Popover } from "../popover/index.js";
+import { leaveActEnvironment, sleep, spyViewTransitions } from "./browser-helpers.js";
+
+const SAVE_MS = 1500;
+/** "At once": far below the save, with room for a slow CI frame. */
+const AT_ONCE_MS = 300;
+
+const $ = (testId: string) => screen.queryByTestId(testId);
+const popoverOpen = (testId: string) => $(testId)?.matches(":popover-open") ?? false;
+const dialogOpen = (testId: string) => ($(testId) as HTMLDialogElement | null)?.open ?? false;
+
+/** Polls `check` once per frame; the time it first passed, or `null` after `timeout` ms. */
+async function within(check: () => boolean, timeout: number): Promise<number | null> {
+  const start = performance.now();
+  while (performance.now() - start < timeout) {
+    if (check()) return performance.now() - start;
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  }
+  return null;
+}
+
+/** Whether `check` held on every frame for `ms`. */
+async function holds(check: () => boolean, ms: number): Promise<boolean> {
+  const start = performance.now();
+  while (performance.now() - start < ms) {
+    if (!check()) return false;
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  }
+  return true;
+}
+
+const savePending = () => $("save")?.hasAttribute("data-pending") ?? false;
+
+/** Starts the unrelated save and waits until it shows pending. */
+async function startSave(): Promise<void> {
+  $("save")!.click();
+  expect(await within(savePending, 500)).not.toBeNull();
+}
+
+/** Leaves nothing pending for the next row: React's entangled action lane is module-wide. */
+async function settleSave(): Promise<void> {
+  await within(() => !savePending(), SAVE_MS + 1000);
+  await sleep(50);
+}
+
+/** The `types` of a `startViewTransition` call, or `null` for a callback-only call. */
+function typesOf(arg: unknown): string[] | null {
+  if (typeof arg !== "object" || arg === null || !("types" in arg)) return null;
+  const types = (arg as { types?: Iterable<string> }).types;
+  return types ? [...types] : null;
+}
+
+const COUNTRIES = ["Ada Lovelace", "Grace Hopper", "Alan Turing"];
+
+function Picker({
+  action,
+  transition,
+}: {
+  action?: (next: string | null) => unknown;
+  transition?: string;
+}) {
+  return (
+    <Combobox.Root {...(action === undefined ? {} : { valueChangeAction: action })}>
+      <Combobox.Input data-testid="input" aria-label="Author" />
+      <Combobox.Popup data-testid="popup" transition={transition}>
+        <Combobox.List>
+          {({ query }) =>
+            COUNTRIES.filter((name) => name.toLowerCase().includes(query.toLowerCase())).map(
+              (name) => (
+                <Combobox.Option key={name} value={name} data-testid={`opt-${name.split(" ")[0]}`}>
+                  {name}
+                </Combobox.Option>
+              ),
+            )
+          }
+        </Combobox.List>
+      </Combobox.Popup>
+    </Combobox.Root>
+  );
+}
+
+function SaveButton() {
+  return (
+    <Button data-testid="save" action={() => sleep(SAVE_MS)}>
+      Save
+    </Button>
+  );
+}
+
+/** Opens the listbox by typing and waits for it. */
+async function openListbox(text: string): Promise<void> {
+  await userEvent.click($("input")!);
+  await userEvent.keyboard(text);
+  expect(await within(() => popoverOpen("popup"), 1000)).not.toBeNull();
+}
+
+describe("#251: a Combobox pick with no valueChangeAction is not held", () => {
+  it("no data-pending on the Input while a save is pending elsewhere", async () => {
+    leaveActEnvironment();
+    const view = render(
+      <>
+        <SaveButton />
+        <Picker />
+      </>,
+    );
+    await sleep(50);
+    await openListbox("gr");
+    // Started after the typing (slow in Firefox), without a pointer (no light dismiss).
+    await startSave();
+    await userEvent.click($("opt-Grace")!);
+    expect(await within(() => !popoverOpen("popup"), AT_ONCE_MS)).not.toBeNull();
+    expect(($("input") as HTMLInputElement).value).toBe("Grace Hopper");
+    // Past the urgent write's own deferred render: nothing of the other save shows here.
+    await sleep(50);
+    const seen: string[] = [];
+    const ok = await holds(() => {
+      seen.push(`${savePending()}`);
+      return !$("input")!.hasAttribute("data-pending");
+    }, 400);
+    expect(ok, `Input pending; save pending per frame: ${seen.join(",")}`).toBe(true);
+    expect(savePending(), "the save is still pending").toBe(true);
+    await settleSave();
+    view.unmount();
+  });
+});
+
+describe("#253: a pick closes the listbox in its own event", () => {
+  it("with a 1.5 s valueChangeAction: closed at once, the Input pending for the action's duration", async () => {
+    leaveActEnvironment();
+    const view = render(<Picker action={() => sleep(SAVE_MS)} />);
+    await sleep(50);
+    await openListbox("gr");
+    const picked = performance.now();
+    await userEvent.click($("opt-Grace")!);
+    expect(await within(() => !popoverOpen("popup"), AT_ONCE_MS)).not.toBeNull();
+    expect($("input")).toHaveAttribute("data-pending");
+    expect(await holds(() => $("input")!.hasAttribute("data-pending"), SAVE_MS - 600)).toBe(true);
+    expect(await within(() => !$("input")!.hasAttribute("data-pending"), 1500)).not.toBeNull();
+    expect(performance.now() - picked).toBeGreaterThan(SAVE_MS - 100);
+    expect(popoverOpen("popup")).toBe(false);
+    view.unmount();
+  });
+
+  it("with transition: one view transition with fsui-combobox-close and the instance type, on the close's commit", async () => {
+    leaveActEnvironment();
+    const calls: { at: number; types: string[] | null }[] = [];
+    const view = render(<Picker action={() => sleep(SAVE_MS)} transition="fade" />);
+    await sleep(50);
+    await openListbox("gr");
+    await sleep(300);
+    const start = performance.now();
+    const spy = spyViewTransitions((arg) =>
+      calls.push({ at: performance.now() - start, types: typesOf(arg) }),
+    );
+    await userEvent.click($("opt-Grace")!);
+    expect(await within(() => !popoverOpen("popup"), AT_ONCE_MS + 300)).not.toBeNull();
+    await sleep(200);
+    // The close's commit, long before the value's action settles: one view transition, with the
+    // close's types and this combobox's instance type.
+    expect($("input")).toHaveAttribute("data-pending");
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.at).toBeLessThan(AT_ONCE_MS + 300);
+    const close = calls[0]!.types ?? [];
+    expect(close).toContain("fsui-combobox-close");
+    expect(close.filter((type) => type.startsWith("fsui-i-"))).toHaveLength(1);
+    // Not pinned: the commit that ends the value's action runs a second view transition in
+    // Chromium and Firefox (React 19.3), with the same types, because the close's held companion
+    // transition lands in it (memo/developer/issue-251.md).
+    await within(() => !$("input")!.hasAttribute("data-pending"), SAVE_MS + 1000);
+    spy.restore();
+    view.unmount();
+  });
+});
+
+type Kind = "Dialog" | "AlertDialog" | "Popover" | "Drawer";
+
+/**
+ * A controlled overlay the app opens itself (an urgent `setOpen(true)` from its own button), with
+ * the handler alone or with both props, and a Close part whose `render` element may also call
+ * `setOpen(false)` urgently.
+ */
+function OverlayScene({
+  kind,
+  withAction,
+  urgentToo,
+  onFact,
+}: {
+  kind: Kind;
+  withAction: boolean;
+  urgentToo: boolean;
+  onFact: (next: boolean, reason: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const closeRender = urgentToo ? (
+    <button type="button" onClick={() => setOpen(false)} />
+  ) : undefined;
+  const props = {
+    open,
+    ...(withAction ? { openChangeAction: setOpen } : {}),
+    onOpenChange: (next: boolean, details: { reason: string }) => {
+      onFact(next, details.reason);
+      setOpen(next);
+    },
+  };
+  let overlay: ReactNode;
+  if (kind === "Dialog") {
+    overlay = (
+      <Dialog.Root {...props}>
+        <Dialog.Popup data-testid="popup">
+          <Dialog.Title>Edit</Dialog.Title>
+          <Dialog.Close data-testid="close" render={closeRender}>
+            Close
+          </Dialog.Close>
+        </Dialog.Popup>
+      </Dialog.Root>
+    );
+  } else if (kind === "AlertDialog") {
+    overlay = (
+      <AlertDialog.Root {...props}>
+        <AlertDialog.Popup data-testid="popup">
+          <AlertDialog.Title>Delete?</AlertDialog.Title>
+          <AlertDialog.Description>Gone for good.</AlertDialog.Description>
+          <AlertDialog.Cancel data-testid="close" render={closeRender}>
+            Cancel
+          </AlertDialog.Cancel>
+          <AlertDialog.Action>Delete</AlertDialog.Action>
+        </AlertDialog.Popup>
+      </AlertDialog.Root>
+    );
+  } else if (kind === "Drawer") {
+    overlay = (
+      <Drawer.Root {...props}>
+        <Drawer.Popup data-testid="popup">
+          <Drawer.Title>Cart</Drawer.Title>
+          <Drawer.Close data-testid="close" render={closeRender}>
+            Close
+          </Drawer.Close>
+        </Drawer.Popup>
+      </Drawer.Root>
+    );
+  } else {
+    overlay = (
+      <Popover.Root {...props}>
+        <Popover.Popup data-testid="popup" side={null}>
+          <Popover.Title>Shortcuts</Popover.Title>
+          <Popover.Close data-testid="close" render={closeRender}>
+            Close
+          </Popover.Close>
+        </Popover.Popup>
+      </Popover.Root>
+    );
+  }
+  return (
+    <div>
+      <SaveButton />
+      <button type="button" data-testid="opener" onClick={() => setOpen(true)}>
+        Open
+      </button>
+      {overlay}
+    </div>
+  );
+}
+
+const kinds: readonly Kind[] = ["Dialog", "AlertDialog", "Popover", "Drawer"];
+
+describe("#256: a controlled overlay's Close part while a save is pending elsewhere", () => {
+  for (const kind of kinds) {
+    const isOpen = () => (kind === "Popover" ? popoverOpen("popup") : dialogOpen("popup"));
+
+    /** Renders, starts the save, opens through the app's urgent setState. */
+    async function setup(withAction: boolean, urgentToo: boolean) {
+      const facts: [boolean, string][] = [];
+      const view = render(
+        <OverlayScene
+          kind={kind}
+          withAction={withAction}
+          urgentToo={urgentToo}
+          onFact={(next, reason) => facts.push([next, reason])}
+        />,
+      );
+      await sleep(50);
+      await startSave();
+      $("opener")!.click();
+      // The app's urgent open: shown although the save is pending (#206).
+      expect(await within(isOpen, AT_ONCE_MS + 300)).not.toBeNull();
+      await sleep(50);
+      return { facts, view };
+    }
+
+    it(`${kind}, open + onOpenChange (no openChangeAction): closed at once, told "activate" (R3)`, async () => {
+      leaveActEnvironment();
+      const errors = vi.spyOn(console, "error");
+      const { facts, view } = await setup(false, false);
+      $("close")!.click();
+      expect(await within(() => !isOpen(), AT_ONCE_MS)).not.toBeNull();
+      expect(savePending()).toBe(true);
+      await sleep(50);
+      expect(facts).toEqual([[false, "activate"]]);
+      await settleSave();
+      expect(isOpen()).toBe(false);
+      // It opens again normally.
+      $("opener")!.click();
+      expect(await within(isOpen, AT_ONCE_MS + 300)).not.toBeNull();
+      expect(
+        errors.mock.calls.filter(([m]) => String(m).includes("an open was requested")),
+      ).toHaveLength(0);
+      view.unmount();
+    });
+
+    it(`${kind}, with openChangeAction={setOpen} (contrast): not closed before the save settles`, async () => {
+      leaveActEnvironment();
+      const { facts, view } = await setup(true, false);
+      $("close")!.click();
+      expect(await holds(isOpen, 600)).toBe(true);
+      expect(savePending()).toBe(true);
+      await settleSave();
+      expect(await within(() => !isOpen(), 1000)).not.toBeNull();
+      expect(facts).toEqual([]);
+      view.unmount();
+    });
+
+    it(`${kind}, with openChangeAction={setOpen} and an urgent setOpen(false) on the Close's render element: closed at once (R4)`, async () => {
+      leaveActEnvironment();
+      const { view } = await setup(true, true);
+      $("close")!.click();
+      expect(await within(() => !isOpen(), AT_ONCE_MS)).not.toBeNull();
+      expect(savePending()).toBe(true);
+      await settleSave();
+      // The held request lands on a hidden popup: it stays closed.
+      expect(await holds(() => !isOpen(), 300)).toBe(true);
+      view.unmount();
+    });
+  }
+});

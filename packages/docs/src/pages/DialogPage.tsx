@@ -191,7 +191,10 @@ export function DialogPage() {
                 <code>startTransition</code> or after an <code>await</code>; a parent that keeps{" "}
                 <code>open</code> gets the dialog shown again at once. May return a promise (a
                 Server Function); a rejection or a throw goes to <code>reportError</code>. Selects
-                library mode.
+                library mode. On a controlled Root with no <code>openChangeAction</code>, also a
+                part&apos;s close (a Close part, an item, the Trigger while open): the library
+                performs it at once and calls this with <code>"activate"</code> (
+                <a href="/concepts/action-props#urgent-open">nothing waits</a>).
               </>
             ),
           },
@@ -865,28 +868,45 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
       </p>
 
       <h3 id="recipes">Recipes</h3>
-      <h4>Controlled, opened without a Trigger</h4>
+      <h4 id="opened-by-the-app">Controlled, opened by your app</h4>
       <CodeBlock>{`const [open, setOpen] = useState(false);
 
-<Dialog.Root open={open} openChangeAction={setOpen} onOpenChange={setOpen}>
+// The handler alone: Escape and the Close part both close at once.
+<Dialog.Root open={open} onOpenChange={setOpen}>
   <Dialog.Popup>...</Dialog.Popup>
 </Dialog.Root>`}</CodeBlock>
       <p>
-        Open it with a plain <code>setOpen(true)</code> from your own event handler, not from
-        another part&apos;s action: state set in an action waits for every action pending in the app
-        (<a href="/concepts/action-props#urgent-open">Open your own controlled overlay urgently</a>;
+        For a dialog your app opens itself (a menu item, a shortcut, a route), pass{" "}
+        <code>open</code> and <code>onOpenChange</code> and no <code>openChangeAction</code>. Open
+        it with a plain <code>setOpen(true)</code> from your own event handler, not from another
+        part&apos;s action: state set in an action waits for every action pending in the app (
+        <a href="/concepts/action-props#urgent-open">Open your own controlled overlay urgently</a>;
         from a menu:{" "}
         <a href="/components/menu#open-from-item">Open a dialog or navigate from an item</a>).
       </p>
       <p>
-        A Close part is a request: with <code>{"openChangeAction={setOpen}"}</code> its close runs
-        in the Root&apos;s transition and waits for a save pending elsewhere (about 1.4 s with a 1.5
-        s save, Chromium and Firefox). Escape is a fact and closes at once. A plain{" "}
-        <code>{'<button type="button" onClick={() => setOpen(false)}>'}</code> in the Popup also
-        closes at once (measured within 20 ms), but it is no Close part: no{" "}
-        <code>data-pending</code>, no <code>returnValue</code>, and no <code>openChangeAction</code>{" "}
-        call.
+        With no <code>openChangeAction</code> there is nobody to ask, so a Close part (and a{" "}
+        <code>Dialog.Form</code> submission) closes the dialog in the click and tells{" "}
+        <code>onOpenChange(false, {'{ reason: "activate", returnValue }'})</code>, also while a save
+        is pending elsewhere: nothing waits, nothing is pending. What this shape costs:
       </p>
+      <ul>
+        <li>
+          No veto: a parent that keeps <code>open</code> at <code>true</code> sees the dialog close
+          and open again, as after Escape.
+        </li>
+        <li>
+          The close animates with your CSS exit, not the Popup&apos;s <code>transition</code>.
+        </li>
+        <li>
+          A <code>Dialog.Trigger</code> does nothing there (a development warning says so). For a
+          dialog with a Trigger, or a close you want to be asked about, add{" "}
+          <code>{"openChangeAction={setOpen}"}</code>: then a Close part is a request, runs in the
+          Root&apos;s transition and waits for a save pending elsewhere (about 1.4 s with a 1.5 s
+          save, Chromium and Firefox), while Escape still closes at once. An urgent{" "}
+          <code>setOpen(false)</code> of your own closes it at once even while that request is held.
+        </li>
+      </ul>
       <h4>Branch on how it closed</h4>
       <CodeBlock>{`<Dialog.Root
   defaultOpen={false}

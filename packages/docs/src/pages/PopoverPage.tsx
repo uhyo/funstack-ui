@@ -241,7 +241,10 @@ export function PopoverPage() {
                 never in <code>startTransition</code> or after an <code>await</code>; a parent that
                 keeps <code>open</code> gets the popover shown again at once. May return a promise
                 (a Server Function); a rejection or a throw goes to <code>reportError</code>.
-                Selects library mode.
+                Selects library mode. On a controlled Root with no <code>openChangeAction</code>,
+                also a part&apos;s close (a Close part, an item, the Trigger while open): the
+                library performs it at once and calls this with <code>"activate"</code> (
+                <a href="/concepts/action-props#urgent-open">nothing waits</a>).
               </>
             ),
           },
@@ -799,8 +802,9 @@ export function PopoverPage() {
     </form>
   </Popover.Popup>
 </Popover.Root>`}</CodeBlock>
-      <h4>Controlled, opened without a Trigger</h4>
-      <CodeBlock>{`<Popover.Root open={open} openChangeAction={setOpen} onOpenChange={setOpen}>
+      <h4 id="opened-by-the-app">Controlled, opened by your app</h4>
+      <CodeBlock>{`// The handler alone: Popover.Close, Escape and a click outside all close at once.
+<Popover.Root open={open} onOpenChange={setOpen}>
   <Popover.Popup side={null} className="popover centered">…</Popover.Popup>
 </Popover.Root>`}</CodeBlock>
       <p>
@@ -809,11 +813,19 @@ export function PopoverPage() {
         <code>setOpen(true)</code> from your own event handler, not from another part&apos;s action,
         which would wait for every action pending in the app (
         <a href="/concepts/action-props#urgent-open">Open your own controlled overlay urgently</a>).
-        Closing through <code>Popover.Close</code> is a request: it runs in the Root&apos;s
-        transition and waits for a save pending elsewhere (about 1.4 s with a 1.5 s save). Escape
-        and a click outside are facts and close at once, and so does a plain button in the Popup
-        that calls <code>setOpen(false)</code>, which has no pending state and makes no{" "}
-        <code>openChangeAction</code> call.
+      </p>
+      <p>
+        With no <code>openChangeAction</code> there is nobody to ask, so <code>Popover.Close</code>{" "}
+        closes the popover in the click and tells{" "}
+        <code>onOpenChange(false, {'{ reason: "activate" }'})</code>, also while a save is pending
+        elsewhere. What this shape costs: no veto (a parent that keeps <code>open</code> at{" "}
+        <code>true</code> sees it close and open again), the close animates with your CSS exit
+        rather than the Popup&apos;s <code>transition</code>, and a <code>Popover.Trigger</code>{" "}
+        does nothing there (a development warning says so). With{" "}
+        <code>{"openChangeAction={setOpen}"}</code> added, <code>Popover.Close</code> is a request:
+        it runs in the Root&apos;s transition and waits for a save pending elsewhere (about 1.4 s
+        with a 1.5 s save), while Escape and a click outside still close at once, and so does an
+        urgent <code>setOpen(false)</code> of your own, even while that request is held.
       </p>
       <h4>Nested popovers</h4>
       <CodeBlock>{`<Popover.Root defaultOpen={false}>

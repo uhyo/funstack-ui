@@ -20018,3 +20018,63 @@ save pending in each:
 action, and every update the consumer makes inside an action still wait for unrelated pending
 actions (decision 6). Detached triggers (a `Menu.Item` that opens an uncontrolled Dialog)
 would remove most controlled overlays and are a separate design.
+## 2026-11-30, #251, #253, #256: implementation notes (`dev/251`)
+
+Implementation notes (not rules), from `dev/251`; details in `memo/developer/issue-251.md`. The
+nine tasks of the decided entry are done as written, with the notes below.
+
+- **R3 driver.** `useOverlayRoot` takes a `hide(popup, ...closeArgs)` option: `usePopoverRoot`
+  passes one that calls `hidePopover()` when the popup matches `:popover-open` (so
+  `Popover.Popup`, a `<dialog popover>`, is hidden as a popover), Dialog passes
+  `close(returnValue)`. Whether the Root is "controlled with no `openChangeAction`" is read
+  from the last committed render, as the dispatch reads its props. The dropped open's warning is
+  a `console.error` in the handler (development only), once per Root. A popup found open at
+  hydration on such a Root is hidden by the apply effect's case 1 (the refused pre-hydration
+  open), so no extra code.
+- **R4.** `latestIntent()` is part of the Popup channel of the Root's value; the apply effect's
+  gate is `(!pending && latestInFlight() === null) || latestIntent() === deferred`. The three
+  "still waits" rows of 3.9.15 are the existing rows (platform path, the refused fact with a
+  request in flight, every awaited part close); all pass unchanged.
+- **R1, the stateless commit.** With no wrapper (uncontrolled, no `valueCommitAction`)
+  `useStepCommit.commitStateless` runs the step action as before and dispatches nothing: there
+  is no consumer commit action to run or reject, and a stateless dispatch is always on the
+  awaited path, so it would have put `data-pending` on the field for any save pending
+  elsewhere. The kept draft is the field's own state and is unchanged. Row:
+  `number-field.test.tsx`, "no action prop, a save pending elsewhere".
+- **R1, Slider and NumberField hand-over** (open point of the notes). `commit()` clears
+  `stepHeld` and the urgent write lands in the same batch; in that render `held` is still true
+  through `committed !== deferred`, so `shown` is `live` (the new value) and, one deferred
+  render later, the optimistic value (the same). No frame of the old value; the existing
+  continuous-control and browser Slider rows pass, and the commit-action suite has the new
+  "not held" rows.
+- **R1, Menu.** The checkable items call the close of `closeOnActivate` right after the
+  dispatch in the activation. Row: the close request is made while the activation's event is
+  still being dispatched (`event.eventPhase !== 0` in the Root's `openChangeAction`); it fails
+  on master, where the close followed the wrapper's `await`.
+- **R2 and the view transition types** (open point of the notes; spy, Chromium and Firefox,
+  React 19.3.1). A pick with a 1.5 s action and `transition="fade"` on the Popup: one
+  `startViewTransition` in the pick's deferred commit (40 to 70 ms), with the close's types and
+  the instance type. Its types also include `fsui-combobox-select` (React queues the types of
+  the event's two transitions on the root together). **A second `startViewTransition` runs at
+  the commit that ends the value's action** (about 1.5 s), with the same types: the close's
+  companion transition is entangled with the value's pending action, so its update and its
+  types land again in that commit, and the Popup's boundary, named by the instance type, takes
+  part in it. The popup is hidden then, so nothing of the popup animates, but the document
+  runs a view transition (the root's cross-fade, and later transitions wait for it). Not
+  pinned by a row (`latest-intent.browser.test.tsx` asserts the first one only). On master
+  there was one, at the end. Not designed here: a fix would have to keep the companion's update
+  out of the value's batch, or drop the instance type from it.
+- **R5.** `labelText` lives in `use-combobox-text.ts`: `writeText(next, reason, event, label)`
+  sets it to `next` for a label write and clears it for any other write; `markLabel` covers the
+  label cases with no write (the `allowCustomValue` commit, a form reset's text, a controlled
+  parent's `value` and `inputValue` changing in one render, detected during render in the
+  Root). With `multiple` nothing marks a label.
+- **Tests.** The 13 Combobox rows are rewritten, not deleted. `use-popover-hooks.test.tsx`'s
+  `onDispatch` row opened a controlled Root with no `openChangeAction` through `onDispatch`; it
+  now passes `openChangeAction={setOpen}` (R3 drops that open). The shared suites have a
+  `"handler-only"` harness mode (`overlay-open-state-suite.tsx`: part closes, the refused fact,
+  the Trigger warning, the Trigger-less Root; `overlay-close-part-suite.tsx`: a Close part with
+  and without `action`) and the latest-intent rows. HoverCard is not in the shared suite (no
+  part close); its open on such a Root is dropped with the same warning. Browser:
+  `src/__tests__/latest-intent.browser.test.tsx` (the probe table; every row but the contrast
+  rows fails on master in Chromium and Firefox).

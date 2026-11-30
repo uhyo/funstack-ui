@@ -259,7 +259,11 @@ export function NavigationMenuPage() {
                 <code>reason: "dismiss"</code>. Called synchronously, outside any transition, not
                 awaited. Controlled: set state directly here (
                 <code>onOpenChange={"{setOpen}"}</code>
-                ).
+                ). On a controlled Item with no <code>openChangeAction</code>, also a close by the
+                Trigger or a followed Link: the library performs it at once and calls this with{" "}
+                <code>"activate"</code> (
+                <a href="/concepts/action-props#urgent-open">nothing waits</a>); the Trigger does
+                not open it (a development warning says so).
               </>
             ),
           },

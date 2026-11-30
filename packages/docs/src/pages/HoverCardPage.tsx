@@ -193,7 +193,9 @@ export function HoverCardPage() {
                 <code>false</code>, with <code>reason: "dismiss"</code>. Called synchronously,
                 outside any transition, not awaited. In controlled mode set state directly here (
                 <code>onOpenChange={"{setOpen}"}</code>), never in <code>startTransition</code>. May
-                return a promise; a rejection or a throw goes to <code>reportError</code>.
+                return a promise; a rejection or a throw goes to <code>reportError</code>. On a
+                controlled Root with no <code>openChangeAction</code>, hover and focus do not open
+                the card (a development warning says so): open it from your own state.
               </>
             ),
           },
