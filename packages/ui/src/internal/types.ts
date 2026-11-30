@@ -100,6 +100,14 @@ export type ChangeReason = "activate" | "dismiss" | "platform" | "timeout";
  */
 export type WhilePending = "run" | "ignore";
 
+/**
+ * The item value type of a set-valued Root's output positions (conventions 9.4.1): `V`, or
+ * `string` when `V` is `never`. An empty array literal (`defaultValue={[]}`) infers `never`, so
+ * the action's `next`, `details.added` / `removed` and the state name `InferredValue<V>`; input
+ * positions (`value`, `defaultValue`) stay a plain `readonly V[]`.
+ */
+export type InferredValue<V> = [V] extends [never] ? string : V;
+
 /** A prop value that is either a plain value or a function of the part's state. */
 export type StateValue<T, State> = T | ((state: State) => T);
 

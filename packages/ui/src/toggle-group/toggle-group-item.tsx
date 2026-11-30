@@ -12,9 +12,9 @@ import type { ToggleGroupOrientation } from "./toggle-group-context.js";
  * State of `ToggleGroup.Item`, passed to the function forms of `className`, `style`, `children` and
  * `render`.
  */
-export interface ToggleGroupItemState {
+export interface ToggleGroupItemState<V extends string = string> {
   /** The Item's `value` prop. */
-  readonly value: string;
+  readonly value: V;
   /** Optimistic pressed state. */
   readonly pressed: boolean;
   /** The group's action is in flight and this Item's optimistic state differs from its committed one. */
@@ -30,7 +30,7 @@ export interface ToggleGroupItemState {
  *
  * @see https://ui.funstack.work/components/toggle-group
  */
-export interface ToggleGroupItemProps extends Omit<
+export interface ToggleGroupItemProps<V extends string = string> extends Omit<
   ComponentPropsWithRef<"button">,
   | "onClick"
   | "type"
@@ -44,7 +44,7 @@ export interface ToggleGroupItemProps extends Omit<
   | "children"
 > {
   /** The value this Item presses. Unique within the group. */
-  value: string;
+  value: V;
   /**
    * Never dispatches. Standalone: native `disabled` on a `<button>` (skipped by the arrow keys);
    * with a link or component `render`, `aria-disabled="true"` instead. Inside a `Toolbar.Root`
@@ -55,13 +55,13 @@ export interface ToggleGroupItemProps extends Omit<
    */
   disabled?: boolean;
   /** Class name, or a function of the part's state that returns one. */
-  className?: StateValue<string | undefined, ToggleGroupItemState>;
+  className?: StateValue<string | undefined, ToggleGroupItemState<V>>;
   /** Inline style, or a function of the part's state that returns one. */
-  style?: StateValue<CSSProperties | undefined, ToggleGroupItemState>;
+  style?: StateValue<CSSProperties | undefined, ToggleGroupItemState<V>>;
   /** Rendered from optimistic state; must not suspend. */
-  children?: StateValue<ReactNode, ToggleGroupItemState>;
+  children?: StateValue<ReactNode, ToggleGroupItemState<V>>;
   /** Must be, or render, a `<button>` (a toggle is a button). */
-  render?: RenderProp<ComponentPropsWithRef<"button">, ToggleGroupItemState>;
+  render?: RenderProp<ComponentPropsWithRef<"button">, ToggleGroupItemState<V>>;
 }
 
 /**
@@ -79,6 +79,9 @@ export interface ToggleGroupItemProps extends Omit<
  *
  * @see https://ui.funstack.work/components/toggle-group
  */
+export function ToggleGroupItem<V extends {} = string>(
+  props: ToggleGroupItemProps<V & string>,
+): ReactNode;
 export function ToggleGroupItem({
   value,
   disabled: disabledProp = false,

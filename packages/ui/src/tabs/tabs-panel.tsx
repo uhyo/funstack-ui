@@ -15,9 +15,9 @@ import { panelId, tabId } from "./tabs-ids.js";
  * State of `Tabs.Panel`, passed to the function forms of `className`, `style`, `children` and
  * `render`.
  */
-export interface TabsPanelState {
+export interface TabsPanelState<V extends string = string> {
   /** The Panel's `value` prop. */
-  readonly value: string;
+  readonly value: V;
   /**
    * The deferred committed selection (conventions 3.2): true once the action has resolved, or
    * the deferred render after an urgent switch, and the render has committed.
@@ -34,12 +34,12 @@ export interface TabsPanelState {
  *
  * @see https://ui.funstack.work/components/tabs
  */
-export interface TabsPanelProps extends Omit<
+export interface TabsPanelProps<V extends string = string> extends Omit<
   ComponentPropsWithRef<"div">,
   "id" | "hidden" | "role" | "className" | "style" | "children"
 > {
   /** The tab value this panel belongs to. */
-  value: string;
+  value: V;
   /**
    * What happens while this panel is not the committed selection.
    * - `false` (default): the panel is not rendered.
@@ -70,13 +70,13 @@ export interface TabsPanelProps extends Omit<
    */
   transition?: ViewTransitionClass;
   /** Class name, or a function of the part's state that returns one. */
-  className?: StateValue<string | undefined, TabsPanelState>;
+  className?: StateValue<string | undefined, TabsPanelState<V>>;
   /** Inline style, or a function of the part's state that returns one. */
-  style?: StateValue<CSSProperties | undefined, TabsPanelState>;
+  style?: StateValue<CSSProperties | undefined, TabsPanelState<V>>;
   /** Content, or a function of the part's state. */
-  children?: StateValue<ReactNode, TabsPanelState>;
+  children?: StateValue<ReactNode, TabsPanelState<V>>;
   /** Replace the default `<div>` (element form) or take over rendering (function form). */
-  render?: RenderProp<ComponentPropsWithRef<"div">, TabsPanelState>;
+  render?: RenderProp<ComponentPropsWithRef<"div">, TabsPanelState<V>>;
 }
 
 /**
@@ -89,6 +89,7 @@ export interface TabsPanelProps extends Omit<
  *
  * @see https://ui.funstack.work/components/tabs
  */
+export function TabsPanel<V extends {} = string>(props: TabsPanelProps<V & string>): ReactNode;
 export function TabsPanel(props: TabsPanelProps) {
   const ctx = useTabsContext("Tabs.Panel");
   const { value, keepMounted = false } = props;

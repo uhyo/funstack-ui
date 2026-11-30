@@ -23,7 +23,6 @@ describe("AccordionRootProps", () => {
     const multiple = (
       <Accordion.Root
         value={["a"]}
-        defaultValue={[]}
         valueChangeAction={(next, details) => {
           expectTypeOf(next).toEqualTypeOf<string[]>();
           expectTypeOf(details).toEqualTypeOf<AccordionValueChangeDetails & Rejectable>();
@@ -48,7 +47,16 @@ describe("AccordionRootProps", () => {
         }}
       />
     );
-    void [multiple, exclusive, explicitlyMultiple];
+    const emptyDefault = (
+      <Accordion.Root
+        defaultValue={[]}
+        valueChangeAction={(next, details) => {
+          expectTypeOf(next).toEqualTypeOf<string[]>();
+          expectTypeOf(details).toEqualTypeOf<AccordionValueChangeDetails & Rejectable>();
+        }}
+      />
+    );
+    void [multiple, exclusive, explicitlyMultiple, emptyDefault];
   });
 
   it("rejects the other variant's value shapes", () => {

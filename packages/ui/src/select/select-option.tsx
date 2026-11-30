@@ -13,9 +13,9 @@ import { useSelectPartRef } from "./select-dom.js";
  * State of `Select.Option`, passed to the function forms of `className`, `style`, `children` and
  * `render`.
  */
-export interface SelectOptionState {
+export interface SelectOptionState<V extends string = string> {
   /** The Option's `value` prop. */
-  readonly value: string;
+  readonly value: V;
   /** Optimistic: true as soon as the user picks this option, before the action settles. */
   readonly selected: boolean;
   /** The Root is pending and this option is the optimistic target. */
@@ -34,12 +34,12 @@ export interface SelectOptionState {
  *
  * @see https://ui.funstack.work/components/select
  */
-export interface SelectOptionProps extends Omit<
+export interface SelectOptionProps<V extends string = string> extends Omit<
   ComponentPropsWithRef<"option">,
   "value" | "selected" | "className" | "style" | "children"
 > {
   /** The option's value. Required: React cannot infer a value from rich children. */
-  value: string;
+  value: V;
   /**
    * Native `disabled`: not pickable, skipped by keyboard navigation.
    *
@@ -47,17 +47,17 @@ export interface SelectOptionProps extends Omit<
    */
   disabled?: boolean;
   /** Class name, or a function of the part's state that returns one. */
-  className?: StateValue<string | undefined, SelectOptionState>;
+  className?: StateValue<string | undefined, SelectOptionState<V>>;
   /** Inline style, or a function of the part's state that returns one. */
-  style?: StateValue<CSSProperties | undefined, SelectOptionState>;
+  style?: StateValue<CSSProperties | undefined, SelectOptionState<V>>;
   /**
    * The option's content. Keep it readable as plain text: engines without customizable select
    * (Firefox today) show only the text. Give icons `aria-hidden` and no text. Avoid the `label`
    * attribute (Chromium names the option from it but shows the content).
    */
-  children?: StateValue<ReactNode, SelectOptionState>;
+  children?: StateValue<ReactNode, SelectOptionState<V>>;
   /** Replace the rendered element. Must keep an `<option>`. */
-  render?: RenderProp<ComponentPropsWithRef<"option">, SelectOptionState>;
+  render?: RenderProp<ComponentPropsWithRef<"option">, SelectOptionState<V>>;
 }
 
 /**
@@ -71,6 +71,9 @@ export interface SelectOptionProps extends Omit<
  *
  * @see https://ui.funstack.work/components/select
  */
+export function SelectOption<V extends {} = string>(
+  props: SelectOptionProps<V & string>,
+): ReactNode;
 export function SelectOption({
   value,
   disabled: disabledProp = false,

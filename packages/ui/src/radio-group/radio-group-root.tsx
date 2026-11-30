@@ -47,9 +47,9 @@ export interface RadioGroupValueChangeDetails extends ActionDetails {
  * State of `RadioGroup.Root`, `RadioGroup.Label`, passed to the function forms of `className`,
  * `style`, `children` and `render`.
  */
-export interface RadioGroupRootState {
+export interface RadioGroupRootState<V extends string = string> {
   /** Optimistic checked value, or `null`. Content rendered from it must not suspend. */
-  readonly value: string | null;
+  readonly value: V | null;
   /** An action dispatched through this group is in flight. */
   readonly pending: boolean;
   /** The `disabled` prop (or the enclosing `Field.Root`'s). */
@@ -67,7 +67,7 @@ export interface RadioGroupRootState {
  *
  * @see https://ui.funstack.work/components/radio-group
  */
-export interface RadioGroupRootProps extends Omit<
+export interface RadioGroupRootProps<V extends string = string> extends Omit<
   ComponentPropsWithRef<"fieldset">,
   | "className"
   | "style"
@@ -89,14 +89,14 @@ export interface RadioGroupRootProps extends Omit<
    * `valueChangeAction` as usual; for a stable target remount the group with a `key` or use
    * `defaultValue`, whose latest value every Item mirrors.
    */
-  value?: string | null;
+  value?: V | null;
   /**
    * Initial value in uncontrolled mode. Also the value a
    * form reset returns to: the latest prop value is mirrored into the radios' `defaultChecked`.
    *
    * @defaultValue `null` (nothing checked)
    */
-  defaultValue?: string | null;
+  defaultValue?: V | null;
   /**
    * Runs inside the Root's transition whenever the checked radio changes. May be sync or async
    * (also a Server Function); rejections reach the nearest Error Boundary and roll the selection
@@ -108,7 +108,7 @@ export interface RadioGroupRootProps extends Omit<
    * own `await` is not a Transition update; wrap it in `startTransition` (React limitation).
    * `details.event.preventDefault()` is not a veto; use controlled mode to veto a change.
    */
-  valueChangeAction?: ChangeAction<string | null, RadioGroupValueChangeDetails>;
+  valueChangeAction?: ChangeAction<V | null, RadioGroupValueChangeDetails>;
   /**
    * The `name` shared by every radio in the group (form data key). Pass a real name when the group
    * is inside a `<form>` you submit. Must be unique within the form: react-dom throws if a
@@ -144,13 +144,13 @@ export interface RadioGroupRootProps extends Omit<
    */
   readOnly?: boolean;
   /** Class name, or a function of the part's state that returns one. */
-  className?: StateValue<string | undefined, RadioGroupRootState>;
+  className?: StateValue<string | undefined, RadioGroupRootState<V>>;
   /** Inline style, or a function of the part's state that returns one. */
-  style?: StateValue<CSSProperties | undefined, RadioGroupRootState>;
+  style?: StateValue<CSSProperties | undefined, RadioGroupRootState<V>>;
   /** The Label and Items. The function form receives the optimistic value; must not suspend. */
-  children?: StateValue<ReactNode, RadioGroupRootState>;
+  children?: StateValue<ReactNode, RadioGroupRootState<V>>;
   /** Replace the rendered element. Must keep a `<fieldset>`. */
-  render?: RenderProp<ComponentPropsWithRef<"fieldset">, RadioGroupRootState>;
+  render?: RenderProp<ComponentPropsWithRef<"fieldset">, RadioGroupRootState<V>>;
 }
 
 /**
@@ -188,6 +188,9 @@ function readGroup(
  *
  * @see https://ui.funstack.work/components/radio-group
  */
+export function RadioGroupRoot<V extends {} = string>(
+  props: RadioGroupRootProps<V & string>,
+): ReactNode;
 export function RadioGroupRoot({
   value,
   defaultValue,

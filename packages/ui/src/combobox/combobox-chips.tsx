@@ -158,9 +158,9 @@ ComboboxChips.displayName = "ComboboxChips";
  * State of `Combobox.Chip`, passed to the function forms of `className`, `style`, `children` and
  * `render`.
  */
-export interface ComboboxChipState {
+export interface ComboboxChipState<V extends string = string> {
   /** The Chip's `value` prop. */
-  readonly value: string;
+  readonly value: V;
   /**
    * The text of the option with this value as the library last saw it (written at the pick);
    * `undefined` if no Option for it was ever mounted (a preselected value before the listbox
@@ -180,12 +180,12 @@ export interface ComboboxChipState {
  *
  * @see https://ui.funstack.work/components/combobox
  */
-export interface ComboboxChipProps extends Omit<
+export interface ComboboxChipProps<V extends string = string> extends Omit<
   ComponentPropsWithRef<"div">,
   "role" | "tabIndex" | "className" | "style" | "children"
 > {
   /** The selected value this chip shows. */
-  value: string;
+  value: V;
   /**
    * The chip's text for the removal announcement.
    *
@@ -193,18 +193,18 @@ export interface ComboboxChipProps extends Omit<
    */
   label?: string;
   /** Class name, or a function of the part's state that returns one. */
-  className?: StateValue<string | undefined, ComboboxChipState>;
+  className?: StateValue<string | undefined, ComboboxChipState<V>>;
   /** Inline style, or a function of the part's state that returns one. */
-  style?: StateValue<CSSProperties | undefined, ComboboxChipState>;
+  style?: StateValue<CSSProperties | undefined, ComboboxChipState<V>>;
   /**
    * Content, or a function of the part's state. Rendered from optimistic state; must not
    * suspend.
    *
    * @defaultValue `label ?? value` (the state's `label`)
    */
-  children?: StateValue<ReactNode, ComboboxChipState>;
+  children?: StateValue<ReactNode, ComboboxChipState<V>>;
   /** Replace the default `<div>` (element form) or take over rendering (function form). */
-  render?: RenderProp<ComponentPropsWithRef<"div">, ComboboxChipState>;
+  render?: RenderProp<ComponentPropsWithRef<"div">, ComboboxChipState<V>>;
 }
 
 /**
@@ -217,6 +217,9 @@ export interface ComboboxChipProps extends Omit<
  *
  * @see https://ui.funstack.work/components/combobox
  */
+export function ComboboxChip<V extends {} = string>(
+  props: ComboboxChipProps<V & string>,
+): ReactNode;
 export function ComboboxChip({
   value,
   label,

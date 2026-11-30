@@ -8,6 +8,7 @@ import type {
   ActionDetails,
   ChangeAction,
   ChangeReason,
+  InferredValue,
   RenderProp,
   StateValue,
 } from "../internal/types.js";
@@ -33,7 +34,7 @@ import type { CheckboxGroupContextValue, CheckboxGroupPatch } from "./checkbox-g
 const isDev = process.env.NODE_ENV !== "production";
 
 /** Details passed as the second argument of `valueChangeAction`. */
-export interface CheckboxGroupValueChangeDetails extends ActionDetails {
+export interface CheckboxGroupValueChangeDetails<V extends string = string> extends ActionDetails {
   /**
    * `"activate"`: the user toggled an Item or a Parent (click, Space, label click; `event` is the
    * native `click`). `"platform"`: the browser changed the checked boxes itself: a form reset
@@ -42,9 +43,9 @@ export interface CheckboxGroupValueChangeDetails extends ActionDetails {
    */
   readonly reason: ChangeReason;
   /** Values this dispatch checked, in document order of their Items (values with no Item last). */
-  readonly added: readonly string[];
+  readonly added: readonly V[];
   /** Values this dispatch unchecked, same order. */
-  readonly removed: readonly string[];
+  readonly removed: readonly V[];
   /**
    * The group would be valid holding this value: `required` ("at least one") and, inside a
    * Field, `validate` for the next set. Not a server error. Information only: the change is
@@ -57,7 +58,7 @@ export interface CheckboxGroupValueChangeDetails extends ActionDetails {
  * State of `CheckboxGroup.Root`, `CheckboxGroup.Label`, passed to the function forms of
  * `className`, `style`, `children` and `render`.
  */
-export interface CheckboxGroupRootState {
+export interface CheckboxGroupRootState<V extends string = string> {
   /**
    * Optimistic checked values, in document order of the Items as of the Root's last render
    * (values with no Item last). Items reordered by a component that re-renders without the Root
@@ -65,7 +66,7 @@ export interface CheckboxGroupRootState {
    * `valueChangeAction` always read the current DOM order. The server render and the first client
    * render use the value's own order. Content rendered from it must not suspend.
    */
-  readonly value: readonly string[];
+  readonly value: readonly V[];
   /** An action dispatched through this group is in flight. */
   readonly pending: boolean;
   /** The `disabled` prop (or the enclosing `Field.Root`'s). */
@@ -83,7 +84,7 @@ export interface CheckboxGroupRootState {
  *
  * @see https://ui.funstack.work/components/checkbox-group
  */
-export interface CheckboxGroupRootProps extends Omit<
+export interface CheckboxGroupRootProps<V extends string = string> extends Omit<
   ComponentPropsWithRef<"fieldset">,
   | "className"
   | "style"
@@ -102,14 +103,14 @@ export interface CheckboxGroupRootProps extends Omit<
    * `defaultChecked` once, from the initial `checked`). The reset is offered to
    * `valueChangeAction` as a `"platform"` change; for a stable target use `defaultValue`.
    */
-  value?: readonly string[];
+  value?: readonly V[];
   /**
    * Initial values in uncontrolled mode. Also the values a form reset returns
    * to: the latest prop value is mirrored into the boxes' `defaultChecked`.
    *
    * @defaultValue `[]`
    */
-  defaultValue?: readonly string[];
+  defaultValue?: readonly V[];
   /**
    * Runs inside the Root's transition whenever the set of checked values changes. May be sync
    * or async (also a Server Function); rejections reach the nearest Error Boundary and roll the
@@ -123,7 +124,10 @@ export interface CheckboxGroupRootProps extends Omit<
    * wrap it in `startTransition` (React limitation). `details.event.preventDefault()` is not a
    * veto; use controlled mode to veto a change.
    */
-  valueChangeAction?: ChangeAction<string[], CheckboxGroupValueChangeDetails>;
+  valueChangeAction?: ChangeAction<
+    InferredValue<V>[],
+    CheckboxGroupValueChangeDetails<InferredValue<V>>
+  >;
   /**
    * The `name` shared by every Item (form data key: `formData.getAll(name)`). Pass a real name
    * when the group is inside a `<form>` you submit.
@@ -161,16 +165,16 @@ export interface CheckboxGroupRootProps extends Omit<
    */
   readOnly?: boolean;
   /** Class name, or a function of the part's state that returns one. */
-  className?: StateValue<string | undefined, CheckboxGroupRootState>;
+  className?: StateValue<string | undefined, CheckboxGroupRootState<InferredValue<V>>>;
   /** Inline style, or a function of the part's state that returns one. */
-  style?: StateValue<CSSProperties | undefined, CheckboxGroupRootState>;
+  style?: StateValue<CSSProperties | undefined, CheckboxGroupRootState<InferredValue<V>>>;
   /**
    * The Label, Parents and Items. The function form receives the optimistic value; must not
    * suspend.
    */
-  children?: StateValue<ReactNode, CheckboxGroupRootState>;
+  children?: StateValue<ReactNode, CheckboxGroupRootState<InferredValue<V>>>;
   /** Replace the rendered element. Must keep a `<fieldset>`. */
-  render?: RenderProp<ComponentPropsWithRef<"fieldset">, CheckboxGroupRootState>;
+  render?: RenderProp<ComponentPropsWithRef<"fieldset">, CheckboxGroupRootState<InferredValue<V>>>;
 }
 
 /** Value → "has an Item without its own `disabled`", over the registered Items. */
@@ -224,6 +228,9 @@ function readItems(fieldset: HTMLFieldSetElement | null, name: string): HTMLInpu
  *
  * @see https://ui.funstack.work/components/checkbox-group
  */
+export function CheckboxGroupRoot<V extends {} = string>(
+  props: CheckboxGroupRootProps<V & string>,
+): ReactNode;
 export function CheckboxGroupRoot({
   value,
   defaultValue,

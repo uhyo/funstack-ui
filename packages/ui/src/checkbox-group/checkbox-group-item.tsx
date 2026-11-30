@@ -1,6 +1,6 @@
 "use client";
 import { useLayoutEffect } from "react";
-import type { ComponentPropsWithRef, CSSProperties } from "react";
+import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
 import { groupMemberProps } from "../internal/form/group-member.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useNativeChecked } from "../internal/form/use-native-checked.js";
@@ -11,9 +11,9 @@ import { syncPresences } from "../internal/form/sync-presence.js";
 /**
  * State of `CheckboxGroup.Item`, passed to the function forms of `className`, `style` and `render`.
  */
-export interface CheckboxGroupItemState {
+export interface CheckboxGroupItemState<V extends string = string> {
   /** The Item's `value` prop. */
-  readonly value: string;
+  readonly value: V;
   /** Optimistic: true as soon as the user checks this box, before the action settles. */
   readonly checked: boolean;
   /** The Root is pending and this box's optimistic state differs from its committed state. */
@@ -29,7 +29,7 @@ export interface CheckboxGroupItemState {
  *
  * @see https://ui.funstack.work/components/checkbox-group
  */
-export interface CheckboxGroupItemProps extends Omit<
+export interface CheckboxGroupItemProps<V extends string = string> extends Omit<
   ComponentPropsWithRef<"input">,
   | "type"
   | "name"
@@ -48,7 +48,7 @@ export interface CheckboxGroupItemProps extends Omit<
   | "children"
 > {
   /** The value this box contributes when checked. Must be unique within the Root. */
-  value: string;
+  value: V;
   /**
    * Native `disabled`: unfocusable, never dispatches, barred from constraint validation. A
    * `Parent` leaves a disabled Item's value alone and derives its state without it; a checked
@@ -58,11 +58,11 @@ export interface CheckboxGroupItemProps extends Omit<
    */
   disabled?: boolean;
   /** Class name, or a function of the part's state that returns one. */
-  className?: StateValue<string | undefined, CheckboxGroupItemState>;
+  className?: StateValue<string | undefined, CheckboxGroupItemState<V>>;
   /** Inline style, or a function of the part's state that returns one. */
-  style?: StateValue<CSSProperties | undefined, CheckboxGroupItemState>;
+  style?: StateValue<CSSProperties | undefined, CheckboxGroupItemState<V>>;
   /** Replace the rendered element. Must keep an `<input>`; the library sets `type="checkbox"`. */
-  render?: RenderProp<ComponentPropsWithRef<"input">, CheckboxGroupItemState>;
+  render?: RenderProp<ComponentPropsWithRef<"input">, CheckboxGroupItemState<V>>;
 }
 
 /**
@@ -81,6 +81,9 @@ export interface CheckboxGroupItemProps extends Omit<
  *
  * @see https://ui.funstack.work/components/checkbox-group
  */
+export function CheckboxGroupItem<V extends {} = string>(
+  props: CheckboxGroupItemProps<V & string>,
+): ReactNode;
 export function CheckboxGroupItem({
   value,
   disabled: disabledProp = false,

@@ -28,9 +28,9 @@ const isDev = process.env.NODE_ENV !== "production";
  * State of `Accordion.Item`, passed to the function forms of `className`, `style`, `children` and
  * `render`.
  */
-export interface AccordionItemState {
+export interface AccordionItemState<V extends string = string> {
   /** The Item's `value` prop. */
-  readonly value: string;
+  readonly value: V;
   /**
    * Optimistic open state. `false` in JS-free mode: the browser owns it and React holds no value
    * (conventions 4.1 rule 3); style with `:open` there.
@@ -47,12 +47,12 @@ export interface AccordionItemState {
  *
  * @see https://ui.funstack.work/components/accordion
  */
-export interface AccordionItemProps extends Omit<
+export interface AccordionItemProps<V extends string = string> extends Omit<
   ComponentPropsWithRef<"details">,
   "open" | "name" | "onToggle" | "className" | "style" | "children"
 > {
   /** Identifies the item in the Root's `value`. Required in both modes. */
-  value: string;
+  value: V;
   /**
    * JS-free mode only: renders the initial `open` attribute; the browser owns it from then on.
    * Ignored (dev warning) in library mode, where the Root's `defaultValue` / `value` decide.
@@ -87,13 +87,13 @@ export interface AccordionItemProps extends Omit<
    */
   transition?: ViewTransitionClass;
   /** Class name, or a function of the part's state that returns one. */
-  className?: StateValue<string | undefined, AccordionItemState>;
+  className?: StateValue<string | undefined, AccordionItemState<V>>;
   /** Inline style, or a function of the part's state that returns one. */
-  style?: StateValue<CSSProperties | undefined, AccordionItemState>;
+  style?: StateValue<CSSProperties | undefined, AccordionItemState<V>>;
   /** Content, or a function of the part's state. */
-  children?: StateValue<ReactNode, AccordionItemState>;
+  children?: StateValue<ReactNode, AccordionItemState<V>>;
   /** Must render a `<details>` element. */
-  render?: RenderProp<ComponentPropsWithRef<"details">, AccordionItemState>;
+  render?: RenderProp<ComponentPropsWithRef<"details">, AccordionItemState<V>>;
 }
 
 /**
@@ -106,6 +106,9 @@ export interface AccordionItemProps extends Omit<
  *
  * @see https://ui.funstack.work/components/accordion
  */
+export function AccordionItem<V extends {} = string>(
+  props: AccordionItemProps<V & string>,
+): ReactNode;
 export function AccordionItem({
   value,
   defaultOpen = false,
