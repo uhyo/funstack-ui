@@ -23,6 +23,7 @@ import type {
   ActionDetails,
   ChangeAction,
   ChangeReason,
+  InferredValue,
   StateValue,
   UrgentChangeHandler,
 } from "../internal/types.js";
@@ -104,9 +105,9 @@ export interface ComboboxOpenChangeDetails extends ActionDetails {
 }
 
 /** State of `Combobox.Root`, passed to the function forms of `announce` and `children`. */
-export interface ComboboxRootState {
+export interface ComboboxRootState<V extends string = string> {
   /** Optimistic selection. Content rendered from it must not suspend. */
-  readonly value: string | null;
+  readonly value: V | null;
   /** The text in the input (urgent). */
   readonly inputValue: string;
   /** The deferred text the mounted results are for. */
@@ -114,7 +115,7 @@ export interface ComboboxRootState {
   /** `inputValue !== query`: the results shown are for an older text. */
   readonly stale: boolean;
   /** The value of the option `aria-activedescendant` points at, or `null`. */
-  readonly activeValue: string | null;
+  readonly activeValue: V | null;
   /** Optimistic open state. */
   readonly open: boolean;
   /** A `valueChangeAction` or `openChangeAction` dispatched through this Combobox is in flight. */
@@ -126,7 +127,9 @@ export interface ComboboxRootState {
 }
 
 /** Details passed as the second argument of `valueChangeAction` with `multiple` (design 15.2). */
-export interface ComboboxMultipleValueChangeDetails extends ActionDetails {
+export interface ComboboxMultipleValueChangeDetails<
+  V extends string = string,
+> extends ActionDetails {
   /**
    * `"activate"`: the user toggled an option (Enter, click), added free text
    * (`allowCustomValue`), removed a chip (Backspace or Delete: the `keydown`; `ChipRemove`: the
@@ -135,9 +138,9 @@ export interface ComboboxMultipleValueChangeDetails extends ActionDetails {
    */
   readonly reason: ChangeReason;
   /** Values this dispatch added, in the order they join the value. */
-  readonly added: readonly string[];
+  readonly added: readonly V[];
   /** Values this dispatch removed, in value order. */
-  readonly removed: readonly string[];
+  readonly removed: readonly V[];
   /** `true` when `added` is free text committed under `allowCustomValue`. */
   readonly custom: boolean;
   /**
@@ -149,9 +152,12 @@ export interface ComboboxMultipleValueChangeDetails extends ActionDetails {
 }
 
 /** State of `Combobox.Root multiple`: as `ComboboxRootState`, with the selection as a list. */
-export interface ComboboxMultipleRootState extends Omit<ComboboxRootState, "value"> {
+export interface ComboboxMultipleRootState<V extends string = string> extends Omit<
+  ComboboxRootState<V>,
+  "value"
+> {
   /** Optimistic selection, in pick order. Content rendered from it must not suspend. */
-  readonly value: readonly string[];
+  readonly value: readonly V[];
 }
 
 /** The props `Combobox.Root` has in both modes (design 15.2). */
@@ -272,7 +278,7 @@ export interface ComboboxRootBaseProps {
  *
  * @see https://ui.funstack.work/components/combobox
  */
-export interface ComboboxRootSingleProps extends ComboboxRootBaseProps {
+export interface ComboboxRootSingleProps<V extends string = string> extends ComboboxRootBaseProps {
   /**
    * `true` switches to multiple selection (see `ComboboxRootMultipleProps`). Fixed at mount.
    *
@@ -280,13 +286,13 @@ export interface ComboboxRootSingleProps extends ComboboxRootBaseProps {
    */
   multiple?: false;
   /** Controlled selection. `null`: nothing selected. `undefined`: uncontrolled. */
-  value?: string | null;
+  value?: V | null;
   /**
    * Initial selection in uncontrolled mode.
    *
    * @defaultValue `null`
    */
-  defaultValue?: string | null;
+  defaultValue?: V | null;
   /**
    * Runs inside the Root's transition when the user accepts an option, commits free text
    * (`allowCustomValue`), presses Clear, or the form resets. Awaited; the listbox closes in the
@@ -294,7 +300,7 @@ export interface ComboboxRootSingleProps extends ComboboxRootBaseProps {
    * the listbox open. May be a Server Function. A `setState` after your own `await` needs
    * `startTransition`.
    */
-  valueChangeAction?: ChangeAction<string | null, ComboboxValueChangeDetails>;
+  valueChangeAction?: ChangeAction<V | null, ComboboxValueChangeDetails>;
   /**
    * The message `ariaNotify()` announces on the List when the results settle, from the number
    * of mounted options. Override for localisation or a richer message; return `null` to announce
@@ -302,11 +308,11 @@ export interface ComboboxRootSingleProps extends ComboboxRootBaseProps {
    *
    * @defaultValue English: `"No results"`, `"1 result"`, `"N results"`
    */
-  announce?: (count: number, state: ComboboxRootState) => string | null;
+  announce?: (count: number, state: ComboboxRootState<InferredValue<V>>) => string | null;
   /** `multiple` only: a type error here (the union's excess-property check would let it through). */
   announceRemoved?: never;
   /** The parts, or a function of the Root's state. */
-  children?: StateValue<ReactNode, ComboboxRootState>;
+  children?: StateValue<ReactNode, ComboboxRootState<InferredValue<V>>>;
 }
 
 /**
@@ -315,20 +321,22 @@ export interface ComboboxRootSingleProps extends ComboboxRootBaseProps {
  *
  * @see https://ui.funstack.work/components/combobox
  */
-export interface ComboboxRootMultipleProps extends ComboboxRootBaseProps {
+export interface ComboboxRootMultipleProps<
+  V extends string = string,
+> extends ComboboxRootBaseProps {
   /** The selection is a list of values, shown as chips. Fixed at mount. */
   multiple: true;
   /**
    * Controlled selection. `[]`: nothing selected. `undefined`: uncontrolled. The order is the
    * chip order; duplicates are ignored.
    */
-  value?: readonly string[];
+  value?: readonly V[];
   /**
    * Initial selection in uncontrolled mode; also the form-reset target (the latest value).
    *
    * @defaultValue `[]`
    */
-  defaultValue?: readonly string[];
+  defaultValue?: readonly V[];
   /**
    * Runs inside the Root's transition for every change of the selection. `next` is the whole
    * intended selection as a fresh array; `details.added` / `details.removed` say what this
@@ -336,7 +344,10 @@ export interface ComboboxRootMultipleProps extends ComboboxRootBaseProps {
    * and nothing else. May be a Server Function. Persist the diff, not `next`: `next` can contain
    * an earlier change that fails later.
    */
-  valueChangeAction?: ChangeAction<string[], ComboboxMultipleValueChangeDetails>;
+  valueChangeAction?: ChangeAction<
+    InferredValue<V>[],
+    ComboboxMultipleValueChangeDetails<InferredValue<V>>
+  >;
   /**
    * The message `ariaNotify()` announces on the Input when chips are removed outside the
    * listbox (Backspace, Delete, `ChipRemove`, Clear), from the removed chips' labels. Return
@@ -344,11 +355,14 @@ export interface ComboboxRootMultipleProps extends ComboboxRootBaseProps {
    *
    * @defaultValue English: the labels joined with `", "`, then `" removed"`
    */
-  announceRemoved?: (labels: readonly string[], state: ComboboxMultipleRootState) => string | null;
+  announceRemoved?: (
+    labels: readonly string[],
+    state: ComboboxMultipleRootState<InferredValue<V>>,
+  ) => string | null;
   /** See {@link ComboboxRootSingleProps.announce}. */
-  announce?: (count: number, state: ComboboxMultipleRootState) => string | null;
+  announce?: (count: number, state: ComboboxMultipleRootState<InferredValue<V>>) => string | null;
   /** The parts, or a function of the Root's state. */
-  children?: StateValue<ReactNode, ComboboxMultipleRootState>;
+  children?: StateValue<ReactNode, ComboboxMultipleRootState<InferredValue<V>>>;
 }
 
 /**
@@ -356,7 +370,26 @@ export interface ComboboxRootMultipleProps extends ComboboxRootBaseProps {
  *
  * @see https://ui.funstack.work/components/combobox
  */
-export type ComboboxRootProps = ComboboxRootSingleProps | ComboboxRootMultipleProps;
+export type ComboboxRootProps<V extends string = string> =
+  | ComboboxRootSingleProps<V>
+  | ComboboxRootMultipleProps<V>;
+
+/**
+ * The `allowCustomValue` restriction of the public signatures (conventions 9.4.1): committed free
+ * text is not an option's value, so with a `value` or action narrower than `string` the prop
+ * must be absent or `false`.
+ */
+type CustomValueGuard<V> =
+  string extends InferredValue<V>
+    ? unknown
+    : {
+        /**
+         * Not available with a typed value: committed free text is not one of your values, so
+         * `allowCustomValue` needs `V = string`. Type `value` and the action as `string` (or
+         * `string | null`), or drop `allowCustomValue` (conventions 9.4.1).
+         */
+        allowCustomValue?: false;
+      };
 
 /** Both variants as one shape, for the implementation. */
 interface InternalProps extends ComboboxRootBaseProps {
@@ -413,6 +446,15 @@ interface TextRecord {
  *
  * @see https://ui.funstack.work/components/combobox
  */
+export function ComboboxRoot<V extends {} = string>(
+  props: ComboboxRootMultipleProps<V & string> & CustomValueGuard<V>,
+): ReactNode;
+export function ComboboxRoot<V extends {} = string>(
+  props: ComboboxRootSingleProps<V & string> & CustomValueGuard<V>,
+): ReactNode;
+export function ComboboxRoot<V extends string = string>(
+  props: ComboboxRootProps<V> & CustomValueGuard<V>,
+): ReactNode;
 export function ComboboxRoot(publicProps: ComboboxRootProps) {
   const props = publicProps as InternalProps;
   const {

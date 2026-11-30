@@ -26,6 +26,7 @@ import type {
   ActionDetails,
   ChangeAction,
   ChangeReason,
+  InferredValue,
   StateValue,
   UrgentChangeHandler,
 } from "../internal/types.js";
@@ -44,7 +45,7 @@ import { createMultiSelectKeyDown } from "./multi-select-keyboard.js";
 const NO_LABELS: ReadonlyMap<string, string> = new Map();
 
 /** Details passed as the second argument of `MultiSelect.Root`'s `valueChangeAction`. */
-export interface MultiSelectValueChangeDetails extends ActionDetails {
+export interface MultiSelectValueChangeDetails<V extends string = string> extends ActionDetails {
   /**
    * `"activate"`: the user toggled an option (Enter, Space, click; `details.event` is the
    * `keydown` or `click`).
@@ -52,9 +53,9 @@ export interface MultiSelectValueChangeDetails extends ActionDetails {
    */
   readonly reason: ChangeReason;
   /** Values this dispatch added, in the order they join the value. */
-  readonly added: readonly string[];
+  readonly added: readonly V[];
   /** Values this dispatch removed, in value order. */
-  readonly removed: readonly string[];
+  readonly removed: readonly V[];
   /**
    * The control would be valid holding this value: `required` ("not empty") and, inside a
    * Field, `validate` for the next selection. Not a server error. Information only: the change
@@ -75,11 +76,11 @@ export interface MultiSelectOpenChangeDetails extends ActionDetails {
 }
 
 /** State of `MultiSelect.Root`, passed to the function form of `children`. */
-export interface MultiSelectRootState {
+export interface MultiSelectRootState<V extends string = string> {
   /** Optimistic selection, in pick order. Content rendered from it must not suspend. */
-  readonly value: readonly string[];
+  readonly value: readonly V[];
   /** The value of the option `aria-activedescendant` points at, or `null`. */
-  readonly activeValue: string | null;
+  readonly activeValue: V | null;
   /** Optimistic open state. */
   readonly open: boolean;
   /** A `valueChangeAction` or `openChangeAction` dispatched through this Root is in flight. */
@@ -97,15 +98,15 @@ export interface MultiSelectRootState {
  *
  * @see https://ui.funstack.work/components/multi-select
  */
-export interface MultiSelectRootProps {
+export interface MultiSelectRootProps<V extends string = string> {
   /** Controlled selection. `[]`: nothing selected. `undefined`: uncontrolled. Duplicates are ignored. */
-  value?: readonly string[];
+  value?: readonly V[];
   /**
    * Initial selection in uncontrolled mode; also the form-reset target (the latest value).
    *
    * @defaultValue `[]`
    */
-  defaultValue?: readonly string[];
+  defaultValue?: readonly V[];
   /**
    * Runs inside the Root's transition for every change of the selection. `next` is the whole
    * intended selection as a fresh array; `details.added` / `details.removed` say what this
@@ -113,7 +114,10 @@ export interface MultiSelectRootProps {
    * Server Function. Persist the diff, not `next`: `next` can contain an earlier change that
    * fails later.
    */
-  valueChangeAction?: ChangeAction<string[], MultiSelectValueChangeDetails>;
+  valueChangeAction?: ChangeAction<
+    InferredValue<V>[],
+    MultiSelectValueChangeDetails<InferredValue<V>>
+  >;
 
   /** Controlled open state. `undefined`: uncontrolled. */
   open?: boolean;
@@ -171,7 +175,7 @@ export interface MultiSelectRootProps {
    */
   readOnly?: boolean;
   /** The parts, or a function of the Root's state. */
-  children?: StateValue<ReactNode, MultiSelectRootState>;
+  children?: StateValue<ReactNode, MultiSelectRootState<InferredValue<V>>>;
 }
 
 /**
@@ -184,6 +188,9 @@ export interface MultiSelectRootProps {
  *
  * @see https://ui.funstack.work/components/multi-select
  */
+export function MultiSelectRoot<V extends {} = string>(
+  props: MultiSelectRootProps<V & string>,
+): ReactNode;
 export function MultiSelectRoot(props: MultiSelectRootProps) {
   const {
     value,

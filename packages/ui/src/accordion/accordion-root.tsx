@@ -12,6 +12,7 @@ import type {
   ActionDetails,
   ChangeAction,
   ChangeReason,
+  InferredValue,
   RenderProp,
   StateValue,
 } from "../internal/types.js";
@@ -42,13 +43,13 @@ const INTERPOLATE_SIZE_RECIPE: readonly StyleRecipe[] = [INTERPOLATE_SIZE];
  * State of `Accordion.Root`, passed to the function forms of `className`, `style`, `children` and
  * `render`.
  */
-export interface AccordionRootState {
+export interface AccordionRootState<V extends string = string> {
   /**
    * The optimistic open items in document order, always an array (one entry at most with
    * `exclusive`), so one function of state serves both modes. `[]` in JS-free mode, where the
    * browser owns `open` (style with `:open`). Content rendered from it must not suspend.
    */
-  readonly value: readonly string[];
+  readonly value: readonly V[];
   /** An action dispatched through this Accordion is in flight (library mode only). */
   readonly pending: boolean;
   /** The Root's `disabled` prop. */
@@ -59,7 +60,7 @@ export interface AccordionRootState {
  * Details passed as the second argument of `valueChangeAction`: the set diff of every set-valued
  * component (conventions 2.2), computed against the optimistic set, in document order.
  */
-export interface AccordionValueChangeDetails extends ActionDetails {
+export interface AccordionValueChangeDetails<V extends string = string> extends ActionDetails {
   /**
    * The shared vocabulary (conventions 2.2); Accordion dispatches two of its values.
    * `"activate"`: the user activated a Trigger. `"platform"`: the browser changed `open` itself
@@ -68,12 +69,12 @@ export interface AccordionValueChangeDetails extends ActionDetails {
    */
   readonly reason: ChangeReason;
   /** The items this change opened. */
-  readonly added: readonly string[];
+  readonly added: readonly V[];
   /**
    * The items this change closed. With `exclusive`, the item that closed because another opened
    * is listed here: a switch from A to B is `added: ["b"]`, `removed: ["a"]`.
    */
-  readonly removed: readonly string[];
+  readonly removed: readonly V[];
 }
 
 /**
@@ -81,7 +82,7 @@ export interface AccordionValueChangeDetails extends ActionDetails {
  *
  * @see https://ui.funstack.work/components/accordion
  */
-export interface AccordionRootBaseProps extends Omit<
+export interface AccordionRootBaseProps<V extends string = string> extends Omit<
   ComponentPropsWithRef<"div">,
   // `defaultValue` is also a native HTMLAttributes member; the Accordion's own definition wins.
   "onKeyDown" | "defaultValue" | "className" | "style" | "children"
@@ -108,13 +109,13 @@ export interface AccordionRootBaseProps extends Omit<
    */
   experimental_interpolateSize?: boolean;
   /** Class name, or a function of the part's state that returns one. */
-  className?: StateValue<string | undefined, AccordionRootState>;
+  className?: StateValue<string | undefined, AccordionRootState<InferredValue<V>>>;
   /** Inline style, or a function of the part's state that returns one. */
-  style?: StateValue<CSSProperties | undefined, AccordionRootState>;
+  style?: StateValue<CSSProperties | undefined, AccordionRootState<InferredValue<V>>>;
   /** Content, or a function of the part's state. */
-  children?: StateValue<ReactNode, AccordionRootState>;
+  children?: StateValue<ReactNode, AccordionRootState<InferredValue<V>>>;
   /** Replace the default `<div>` (element form) or take over rendering (function form). */
-  render?: RenderProp<ComponentPropsWithRef<"div">, AccordionRootState>;
+  render?: RenderProp<ComponentPropsWithRef<"div">, AccordionRootState<InferredValue<V>>>;
 }
 
 /**
@@ -123,7 +124,9 @@ export interface AccordionRootBaseProps extends Omit<
  *
  * @see https://ui.funstack.work/components/accordion
  */
-export interface AccordionRootMultipleProps extends AccordionRootBaseProps {
+export interface AccordionRootMultipleProps<
+  V extends string = string,
+> extends AccordionRootBaseProps<V> {
   /**
    * Any number of items may be open.
    *
@@ -131,9 +134,9 @@ export interface AccordionRootMultipleProps extends AccordionRootBaseProps {
    */
   exclusive?: false;
   /** Controlled open items. `undefined` means uncontrolled; `[]` means none open. */
-  value?: readonly string[];
+  value?: readonly V[];
   /** Initial open items in uncontrolled library mode. */
-  defaultValue?: readonly string[];
+  defaultValue?: readonly V[];
   /**
    * Called with the next open items on every change. Runs inside the Root's transition; may be
    * sync or async (also a Server Function). Rejections reach the nearest Error Boundary.
@@ -148,7 +151,10 @@ export interface AccordionRootMultipleProps extends AccordionRootBaseProps {
    * A `setState` placed after your own `await` is not a Transition update; wrap it in
    * `startTransition` (React limitation).
    */
-  valueChangeAction?: ChangeAction<string[], AccordionValueChangeDetails>;
+  valueChangeAction?: ChangeAction<
+    InferredValue<V>[],
+    AccordionValueChangeDetails<InferredValue<V>>
+  >;
 }
 
 /**
@@ -157,16 +163,18 @@ export interface AccordionRootMultipleProps extends AccordionRootBaseProps {
  *
  * @see https://ui.funstack.work/components/accordion
  */
-export interface AccordionRootExclusiveProps extends AccordionRootBaseProps {
+export interface AccordionRootExclusiveProps<
+  V extends string = string,
+> extends AccordionRootBaseProps<V> {
   /**
    * At most one item open. JS-free mode: renders the same `name` on every `<details>` (the
    * platform's exclusive group). Library mode: the value is a single item or `null`.
    */
   exclusive: true;
   /** Controlled open item. `undefined` means uncontrolled; `null` means none open. */
-  value?: string | null;
+  value?: V | null;
   /** Initial open item in uncontrolled library mode. */
-  defaultValue?: string | null;
+  defaultValue?: V | null;
   /**
    * Called with the next open item (or `null`) on every change, inside the Root's transition; may
    * be sync or async (also a Server Function). Rejections reach the nearest Error Boundary. Also
@@ -179,7 +187,7 @@ export interface AccordionRootExclusiveProps extends AccordionRootBaseProps {
    * A `setState` placed after your own `await` is not a Transition update; wrap it in
    * `startTransition` (React limitation).
    */
-  valueChangeAction?: ChangeAction<string | null, AccordionValueChangeDetails>;
+  valueChangeAction?: ChangeAction<V | null, AccordionValueChangeDetails<V>>;
 }
 
 /**
@@ -192,7 +200,9 @@ export interface AccordionRootExclusiveProps extends AccordionRootBaseProps {
  *
  * @see https://ui.funstack.work/components/accordion
  */
-export type AccordionRootProps = AccordionRootMultipleProps | AccordionRootExclusiveProps;
+export type AccordionRootProps<V extends string = string> =
+  | AccordionRootMultipleProps<V>
+  | AccordionRootExclusiveProps<V>;
 
 type AccordionValue = string[] | string | null;
 type OpenSet = ValueSet;
@@ -268,6 +278,13 @@ const NO_LAYOUT: ItemLayout = { order: [] };
  *
  * @see https://ui.funstack.work/components/accordion
  */
+export function AccordionRoot<V extends {} = string>(
+  props: AccordionRootExclusiveProps<V & string>,
+): ReactNode;
+export function AccordionRoot<V extends {} = string>(
+  props: AccordionRootMultipleProps<V & string>,
+): ReactNode;
+export function AccordionRoot<V extends string = string>(props: AccordionRootProps<V>): ReactNode;
 export function AccordionRoot(props: AccordionRootProps) {
   const {
     exclusive: exclusiveProp = false,

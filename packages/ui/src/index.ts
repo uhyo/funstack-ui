@@ -518,6 +518,7 @@ export type {
   ActionDetails,
   ChangeAction,
   ChangeReason,
+  InferredValue,
   Rejectable,
   RenderProp,
   StateValue,

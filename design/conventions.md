@@ -2145,11 +2145,13 @@ A part is **unavailable** while it will not act on a click:
 
 - it is **disabled**: its own `disabled` prop, its owner's (a Root, a `Field.Root`), or its
   `render` element's `disabled` (rule 3);
-- it is a pure trigger that **ignores while pending** (`whilePending: "ignore"`, 3.6);
+- it is a pure trigger that **ignores the click** (`whilePending: "ignore"`, 2.5.1): its own
+  run is in flight **at the click**. This is the in-flight guard, not the rendered pending
+  (rule 7);
 - an outer part of a composition says so (rule 4).
 
-An unavailable part renders native `disabled` or `aria-disabled="true"`, by the branches of 1.2
-and 3.6. The rules below hold in both.
+A disabled part renders native `disabled` or `aria-disabled="true"`, by the branches of 1.2
+and 3.6, and an ignoring one `aria-disabled="true"` (3.6). The rules below hold in both.
 
 1. **The click does nothing, for anyone.** While a part is unavailable, a click on its element
 
@@ -2222,9 +2224,13 @@ and 3.6. The rules below hold in both.
    refuse the click, and does not make it `disabled` (3.6: pending and disabled never look
    alike).
 
-5. **An unavailable part in the `aria-disabled` branch owns the invoker attributes as
-   `undefined`** (`popoverTarget`, `commandfor`, `command`), whether or not it is an invoker
-   itself (1.2 has the rule for invokers). A disabled `Menu.Item` composed under a
+5. **A part that is unavailable in the render and not natively disabled owns the invoker
+   attributes as `undefined`** (`popoverTarget`, `commandfor`, `command`), whether or not it
+   is an invoker itself (1.2 has the rule for invokers), and whether or not it goes through
+   `disabledButton` (`Tabs.Tab`, the menu items, the options). "In the render" is disabled, or
+   an outer part's mark (rule 4); **not** a pure trigger's pending, which is decided at the
+   click (rule 7): the attributes stay while it ignores. Pending cannot be in server HTML,
+   and after hydration the cancelled click stops the command. A disabled `Menu.Item` composed under a
    `Dialog.Trigger` receives the Trigger's `commandfor`; without this it would be a live
    invoker in the server HTML until hydration.
 
@@ -2242,11 +2248,33 @@ and 3.6. The rules below hold in both.
    ```
 
    With it set, `mergeProps` drops `onClick` from the pass-through props and from the `render`
-   element, and the library layer's `onClick` is replaced. `availability(props, render, { disabled,
-   ignoring })` in `internal/render-element.ts` computes rules 3 and 4 for every part with a
-   `disabled` prop and returns `{ disabled, unavailable }`; `disabledButton` takes its result.
+   element, and the library layer's `onClick` is replaced. `availability(props, render, {
+   disabled })` in `internal/render-element.ts` computes rules 3 and 4 for every part with a
+   `disabled` prop and returns `{ disabled, unavailable }`; `disabledButton` takes its result,
+   or a plain boolean where a part has only that. The two `<summary>` Triggers have no
+   `disabled` prop and no element that can carry one: their `unavailable` is their Item's or
+   Root's `disabled`, without `availability`.
    `src/__tests__/render-sweep.test.tsx` has the row that keeps it true for every part: each
    part with `disabled`, in each of its `render` forms, clicked while disabled.
+
+7. **A pure trigger's "ignore" is read at the click.** `renderElement` also takes
+   `ignoresNow: () => boolean`, the trigger's in-flight guard (`useActionTrigger`'s counter;
+   for a `Button` with a function `formAction`, the form status). It is called in the click:
+   while it returns `true` the click runs no `onClick` and is cancelled, exactly as rule 1;
+   otherwise every merged handler runs. It cannot be the rendered `pending` /
+   `aria-disabled`: after the action has settled React may still hold the commit (an
+   unrelated action is pending), the element still shows `data-pending` and
+   `aria-disabled="true"`, and 2.5.1 says the trigger **runs again** in that window ("+1
+   clicked three times counts 3"). The guard is the counter, so the swallowing is too.
+
+   One consequence in a composition. The inner part of rule 4 reads the outer part's rendered
+   `aria-disabled`, which is static. So `<Button whilePending="ignore" render={<Dialog.Trigger
+   />}>` (the reverse of the documented direction) refuses the whole click in that held
+   window, where the Button alone would run again: the Trigger sees `aria-disabled="true"`
+   and drops every `onClick`, the Button's included. Accepted: the element says unavailable
+   and does nothing, and the window ends with the commit. The documented direction
+   (`<Dialog.Trigger render={<Button whilePending="ignore" />}>`) has the Button innermost
+   and follows the guard exactly.
 
 **Not parts of this rule**, because their `disabled` turns an overlay off and leaves the
 element the consumer's: `Tooltip.Trigger` and `HoverCard.Trigger` (the Root's `disabled`), and
@@ -3592,12 +3620,35 @@ export interface RadioGroupRootProps<V extends string = string> extends … {
 - `extends {}` keeps a literal `null` or `undefined` from becoming `V` (it falls back to the
   constraint, and `{} & string` is `string`). A non-string (`value={1}`) is an error on
   `value`.
-- **An empty array literal infers `never`**, so the props of a set-valued Root name `V` in
-  their output positions through `InferredValue<V>` (`[V] extends [never] ? string : V`,
-  exported from `@funstack/ui/types`): `ChangeAction<InferredValue<V>[],
-  CheckboxGroupValueChangeDetails<InferredValue<V>>>` and the `State`. Input positions
-  (`value`, `defaultValue`) stay a plain `readonly V[]`: a conditional type there stops the
-  widening.
+- **Two things `V` can be inferred as that are not a value**, both repaired by
+  `InferredValue<V>` (`[V] extends [never] ? string : Exclude<V, (...args: never[]) =>
+  unknown>`, exported from `@funstack/ui/types`) in **output positions only**:
+  - an empty array literal infers `never`, which becomes `string`;
+  - a state setter as the only inference site infers its parameter, `SetStateAction<T>`, whose
+    updater-function member survives `V & string` as `((prev: T) => T) & string`; it is
+    removed.
+
+  So **the function-form state of every Root is `State<InferredValue<V>>`**, single-valued and
+  set-valued, in every variant of a union; and a set-valued Root also names it in `next` and
+  the details (`ChangeAction<InferredValue<V>[],
+  CheckboxGroupValueChangeDetails<InferredValue<V>>>`). A single-valued Root's `next` stays a
+  plain `V`: it is the site the setter is inferred from, and an action that is a setter has
+  no `next` for the consumer to read. Input positions (`value`, `defaultValue`) stay plain
+  too: a conditional type there stops the widening. With `<Tabs.Root
+  valueChangeAction={setTab}>` the state is then `T`, though an editor's hover on the Root
+  still shows the raw `V`.
+- **`value={["a"]}` with `defaultValue={[]}` infers `"a"`**: the empty array contributes
+  nothing, so the literal array is the only candidate and is not widened. Accepted: a
+  controlled value plus a default is not a meaningful pair, and each alone, or either as a
+  conditional (`value={cond ? ["a"] : []}`), gives `string`.
+- **What a non-null setter on a nullable Root reports.** `<RadioGroup.Root value={tab}
+  valueChangeAction={setTab}>` with `tab: Visibility` is an error (the `null` is real), as on
+  `exclusive` ToggleGroup and Accordion and on Combobox. TypeScript reports it on `value`
+  first, with a `V` it picked from the union, and the true message second (`Type 'null' is
+  not assignable to type 'SetStateAction<Visibility>'`). The docs show both fixes next to
+  the rule: `valueChangeAction={(next) => { if (next !== null) setTab(next); }}`, or a
+  nullable state (`useState<Visibility | null>`), and say that the error can appear on
+  `value`.
 - **A Root whose props are a union** (`ToggleGroup`, `Accordion`, `Combobox`) has one
   signature per variant, then the union for a consumer who spreads typed props:
 

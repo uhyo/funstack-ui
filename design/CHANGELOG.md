@@ -20018,6 +20018,109 @@ save pending in each:
 action, and every update the consumer makes inside an action still wait for unrelated pending
 actions (decision 6). Detached triggers (a `Menu.Item` that opens an uncontrolled Dialog)
 would remove most controlled overlays and are a separate design.
+
+## 2026-11-30, #254: review follow-up (S1, S2, N6 of `review/254`)
+
+- **S1, decided as a type fix.** A state setter as the only inference site infers
+  `V = SetStateAction<T>`, and `V & string` keeps `((prev: T) => T) & string`, so the
+  function-form state of a single-valued Root (and of an `exclusive` variant) was
+  `T | (fn & string)`. Row 3 of the inference table in 9.4.1 stays as written. `InferredValue<V>`
+  now also removes function members (`Exclude<V, (...args: never[]) => unknown>`), and **every**
+  Root's function-form state is `State<InferredValue<V>>`, not only the set-valued ones. `next`
+  of a single-valued Root stays plain `V` (it is the inference site). `Extract<V, string>` in
+  the props position was not used: it stops literal widening, as the review re-checked.
+  Probe (`memo/architect/probes-254/setter.tsx`; TypeScript 7.0.2, 5.9.3, 5.4.5, all rows on
+  all three): a setter alone and with a literal `defaultValue` gives `state.value` exactly
+  `T | null` on a Tabs-shaped and a RadioGroup-shaped Root; `defaultValue="teem"` is still an
+  error; literals, `null`, no props and an explicit type argument are unchanged; plain and
+  generic wrappers still spread. Not repaired: the editor hover on the Root shows the raw `V`.
+- **N6.** `value={["a"]} defaultValue={[]}` infers `"a"`. Accepted, recorded in 9.4.1.
+- **S2.** The non-null setter on a nullable Root is reported on `value` first. 9.4.1 says
+  what the docs show: the two fixes, and that the error can appear on `value`.
+
+**Implementation tasks.**
+
+1. `internal/types.ts`: `InferredValue<V>` as above.
+2. RadioGroup, `Menu.RadioGroup`, Tabs, Select, single Combobox, and the `exclusive` variants
+   of ToggleGroup and Accordion: the function forms of `className`, `style`, `children` and
+   `render` take `State<InferredValue<V>>`.
+3. Type rows (`testing.md` 10.1, "Value types (type)"): the setter alone, and with a literal
+   `defaultValue`, per Root, asserting the exact state type.
+4. Docs: the "Typed values" bullet on `null` on the Action props page gains the two fixes and
+   the note about `value`; the same in the release note. No change to the inference table.
+
+## 2026-11-30, #254: implementation notes (`dev/254`)
+
+Implemented 9.4.1 as designed, plus the review follow-up above. Notes for later readers:
+
+- **Signatures.** The overloads sit in front of the unchanged implementations; the part's JSDoc
+  moved onto the first overload (what an editor shows). The built `.mjs` differs from master
+  only by that moved comment. tsdown emits `declare namespace X { var displayName }` between
+  the first and second overload; that compiles with `skipLibCheck: false` on TypeScript 5.4.5,
+  5.9.3 and 7.0.2. The Roots now return `ReactNode` (as `Slider.Root` did), not `JSX.Element`.
+- **Combobox's guard** is a non-exported `CustomValueGuard<V>` in `combobox-root.tsx`, local in
+  the `.d.ts`. Its `allowCustomValue?: false` carries a JSDoc saying why (review N1). The hover
+  shows it only when the call resolves (`allowCustomValue={false}` beside a typed value, the
+  JSDoc appended to the base prop's); on the error itself, `allowCustomValue` (true) next to a
+  narrowed value, the hover shows the base prop alone and the message stays "Type 'true' is not
+  assignable to type 'false'". TypeScript 5 accepts `multiple allowCustomValue value={many}`
+  without an action (review N3, sound).
+- **Editor hover after the S1 fix** (TypeScript 5.9 language service): the function-form state
+  parameter shows the clean type (`TabsRootState<"public" | "team" | "private">`, `value: … |
+  null`) for a setter alone and for a setter with a literal `defaultValue`; the hover on an
+  attribute of the Root (`valueChangeAction`) and the signature help show the raw `V`
+  (`TabsRootProps<SetStateAction<Vis> & string>`), as the follow-up entry expected.
+- **N6.** `value={["a"]} defaultValue={[]}` infers `V = "a"` (each alone gives `string`).
+  Accepted. The existing `accordion.types.test.tsx` row that used that pair was split into two
+  elements.
+- **Tests.** One `<component>.types.test.tsx` per Root (Accordion's new rows in
+  `accordion-value.types.test.tsx`, next to the older `accordion.types.test.tsx`). The setter
+  rows fail on the seven single-valued Roots and `exclusive` variants when `InferredValue` keeps
+  function members. Checked with TypeScript 7.0.2 (the repo's) and, outside the repo, 5.9.3 and
+  5.4.5 over `packages/ui`: no error in these files on any of them.
+- **Release note** (review N5, for the PO): new type errors where a typed `value` meets an
+  action comparing `next` with a string outside the union, a non-null setter on RadioGroup,
+  `exclusive` ToggleGroup / Accordion or Combobox (reported on `value` first; fix: handle the
+  `null`, or a nullable state), and `allowCustomValue` beside a narrowed Combobox value.
+
+## 2026-11-30, #255: rulings on the implementation's deviations (`dev/255`)
+
+The developer reported three deviations from conventions 3.6.2 (`memo/developer/issue-255.md`
+on `origin/dev/255`). All three are confirmed; the rule is amended to say what the code does.
+
+1. **Pending "ignore" is decided at the click: confirmed, and the design was wrong.** Rule 6
+   sketched `availability(…, { ignoring })`, fed from the rendered pending. Conventions 2.5.1
+   and button.md 5.2 make the in-flight counter the guard: after the action settles and while
+   React holds the commit, the trigger runs again although it still renders `data-pending`
+   and `aria-disabled="true"`. Swallowing by the rendered state would drop those clicks (two
+   existing Button rows pin them). New rule 7: `renderElement` takes `ignoresNow`, read in the
+   click; while it is `true`, no `onClick` runs and the click is cancelled. `availability` has
+   no `ignoring` option.
+   - **Invoker attributes stay during pending: confirmed.** Rule 5 now applies to a part that
+     is unavailable in the render (disabled, or an outer part's mark). Its reason was the
+     server HTML before hydration, where nothing is pending; afterwards the cancelled click
+     stops the command.
+   - **The composition edge is accepted and recorded in rule 7**: an outer ignoring Button's
+     rendered `aria-disabled` makes the inner part refuse statically, so `<Button
+     whilePending="ignore" render={<Dialog.Trigger />}>` does nothing in the held-commit
+     window where a plain Button would run again. It is the undocumented direction, the
+     element says unavailable throughout, and making it exact would need the outer part's
+     guard to reach the inner part through props.
+2. **`disabledButton` accepts a plain boolean: confirmed.** An internal signature; the React
+   Compiler lint needed it on `Combobox.Trigger`. Rule 6 mentions it.
+3. **The `<summary>` Triggers take only their Item's or Root's `disabled`: confirmed.** They
+   have no `disabled` prop, a `<summary>` cannot carry `disabled`, and no library part
+   composes onto one. Rule 6 says so; rules 3 and 4 are for parts with a `disabled` prop.
+
+Also confirmed from the notes: `Tabs.Tab` owns `disabled` as `undefined` (a `render` element's
+`disabled` disables the Tab and is never rendered), as the menu items do; `MultiSelect.Trigger`
+goes through `disabledButton` with `handlesClick: false`; rule 5 covers the parts outside
+`disabledButton`.
+
+No implementation task follows from this entry: `dev/255` already matches the amended rule.
+The `testing.md` row "Unavailable click (sweep)" already asks for the pure triggers' pending
+rows; the held-commit rows are the existing "Re-entry (pure trigger)" ones.
+
 ## 2026-11-30, #251, #253, #256: implementation notes (`dev/251`)
 
 Implementation notes (not rules), from `dev/251`; details in `memo/developer/issue-251.md`. The

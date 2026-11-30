@@ -19,9 +19,9 @@ import { anchorName, panelId, tabId } from "./tabs-ids.js";
  * State of `Tabs.Tab`, passed to the function forms of `className`, `style`, `children` and
  * `render`.
  */
-export interface TabsTabState {
+export interface TabsTabState<V extends string = string> {
   /** The Tab's `value` prop. */
-  readonly value: string;
+  readonly value: V;
   /** Optimistic: true as soon as the user selects this tab, before the action settles. */
   readonly selected: boolean;
   /** The Root is pending and this tab is the optimistic target. */
@@ -37,7 +37,7 @@ export interface TabsTabState {
  *
  * @see https://ui.funstack.work/components/tabs
  */
-export interface TabsTabProps extends Omit<
+export interface TabsTabProps<V extends string = string> extends Omit<
   ComponentPropsWithRef<"button">,
   | "onClick"
   | "onKeyDown"
@@ -55,7 +55,7 @@ export interface TabsTabProps extends Omit<
   | "children"
 > {
   /** The value this tab selects. Must be unique within the Root. */
-  value: string;
+  value: V;
   /**
    * Focusable but inert: `aria-disabled="true"`, never dispatches.
    *
@@ -63,13 +63,13 @@ export interface TabsTabProps extends Omit<
    */
   disabled?: boolean;
   /** Class name, or a function of the part's state that returns one. */
-  className?: StateValue<string | undefined, TabsTabState>;
+  className?: StateValue<string | undefined, TabsTabState<V>>;
   /** Inline style, or a function of the part's state that returns one. */
-  style?: StateValue<CSSProperties | undefined, TabsTabState>;
+  style?: StateValue<CSSProperties | undefined, TabsTabState<V>>;
   /** Rendered from optimistic state; must not suspend. */
-  children?: StateValue<ReactNode, TabsTabState>;
+  children?: StateValue<ReactNode, TabsTabState<V>>;
   /** Replace the default `<button>` (element form) or take over rendering (function form). */
-  render?: RenderProp<ComponentPropsWithRef<"button">, TabsTabState>;
+  render?: RenderProp<ComponentPropsWithRef<"button">, TabsTabState<V>>;
 }
 
 function isActivationKey(event: KeyboardEvent): boolean {
@@ -105,6 +105,7 @@ function movedWithinList(event: FocusEvent<HTMLElement>): boolean {
  *
  * @see https://ui.funstack.work/components/tabs
  */
+export function TabsTab<V extends {} = string>(props: TabsTabProps<V & string>): ReactNode;
 export function TabsTab({
   value,
   disabled: disabledProp = false,

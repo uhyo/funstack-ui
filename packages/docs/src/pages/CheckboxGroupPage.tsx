@@ -132,20 +132,20 @@ export function CheckboxGroupPage() {
         rows={[
           {
             name: "value",
-            type: "readonly string[]",
+            type: "readonly V[]",
             description:
-              "Controlled checked values; `[]` checks nothing. undefined means uncontrolled. Order is not significant; duplicates are ignored.",
+              "Controlled checked values; `[]` checks nothing. undefined means uncontrolled. Order is not significant; duplicates are ignored. `V` is the item value type: a declared union you pass is kept, a literal is `string` ([Typed values](/concepts/action-props#typed-values)).",
           },
           {
             name: "defaultValue",
-            type: "readonly string[]",
+            type: "readonly V[]",
             default: "[]",
             description:
               "Initial values in uncontrolled mode. Also what a form reset returns to: the latest value is mirrored into the boxes' `defaultChecked`.",
           },
           {
             name: "valueChangeAction",
-            type: "ChangeAction<string[], CheckboxGroupValueChangeDetails>",
+            type: "ChangeAction<V[], CheckboxGroupValueChangeDetails<V>>",
             description: (
               <>
                 Runs in the Root's transition whenever the set changes; sync, async or a Server
@@ -235,9 +235,9 @@ export function CheckboxGroupPage() {
         rows={[
           {
             name: "value",
-            type: "string",
+            type: "V",
             description:
-              "Required. The value this box contributes when checked; unique within the Root. Submitted as the form value.",
+              "Required. The value this box contributes when checked; unique within the Root. Submitted as the form value. `V` is `string` unless you pass a type argument, which checks the value ([Typed values](/concepts/action-props#typed-values)).",
           },
           {
             name: "disabled",
@@ -274,9 +274,9 @@ export function CheckboxGroupPage() {
         rows={[
           {
             name: "values",
-            type: "readonly string[]",
+            type: "readonly V[]",
             description:
-              "Required. The values this Parent controls, usually every Item's value. Values whose Items are disabled are left alone (see Click cycle); values with no Item are still added and removed.",
+              "Required. The values this Parent controls, usually every Item's value. Values whose Items are disabled are left alone (see Click cycle); values with no Item are still added and removed. `V` is `string` unless you pass a type argument, which checks the value ([Typed values](/concepts/action-props#typed-values)).",
           },
           {
             name: "disabled",

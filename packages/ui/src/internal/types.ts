@@ -100,6 +100,20 @@ export type ChangeReason = "activate" | "dismiss" | "platform" | "timeout";
  */
 export type WhilePending = "run" | "ignore";
 
+/**
+ * The item value type of a Root's output positions (conventions 9.4.1): `V`, or `string` when
+ * `V` is `never`. An empty array literal (`defaultValue={[]}`) infers `never`, so a set-valued
+ * Root's `next`, `details.added` / `removed` and state name `InferredValue<V>`; input positions
+ * (`value`, `defaultValue`) stay plain.
+ *
+ * It also drops function members: a state setter as the only inference site infers its
+ * parameter, `SetStateAction<T>`, whose updater survives `V & string` as `((prev: T) => T) &
+ * string`. So every Root's function-form state is `State<InferredValue<V>>`.
+ */
+export type InferredValue<V> = [V] extends [never]
+  ? string
+  : Exclude<V, (...args: never[]) => unknown>;
+
 /** A prop value that is either a plain value or a function of the part's state. */
 export type StateValue<T, State> = T | ((state: State) => T);
 

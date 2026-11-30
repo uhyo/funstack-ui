@@ -4,6 +4,7 @@ import type {
   Action,
   ActionDetails,
   ChangeAction,
+  InferredValue,
   Rejectable,
   UrgentChangeHandler,
   WhilePending,
@@ -96,5 +97,16 @@ describe("WhilePending", () => {
     const queue: WhilePending = "queue";
     void flag;
     void queue;
+  });
+});
+
+describe("InferredValue", () => {
+  it("is `V`, or `string` for the `never` of an empty array literal (conventions 9.4.1)", () => {
+    expectTypeOf<InferredValue<"a" | "b">>().toEqualTypeOf<"a" | "b">();
+    expectTypeOf<InferredValue<string>>().toEqualTypeOf<string>();
+    expectTypeOf<InferredValue<never>>().toEqualTypeOf<string>();
+    // A state setter alone infers `SetStateAction<T>`; its updater survives `V & string`.
+    type Setter = "a" | (((prev: "a") => "a") & string);
+    expectTypeOf<InferredValue<Setter>>().toEqualTypeOf<"a">();
   });
 });

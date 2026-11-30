@@ -63,20 +63,20 @@ export function TabsPage() {
         rows={[
           {
             name: "value",
-            type: "string | null",
+            type: "V | null",
             description:
-              "Controlled selected value. null selects nothing; undefined means uncontrolled.",
+              "Controlled selected value. null selects nothing; undefined means uncontrolled. `V` is the item value type: a declared union you pass is kept, a literal is `string` ([Typed values](/concepts/action-props#typed-values)).",
           },
           {
             name: "defaultValue",
-            type: "string | null",
+            type: "V | null",
             default: "null",
             description:
               "Initial value in uncontrolled mode. A development warning fires when neither value nor defaultValue is passed; pass defaultValue={null} to start empty on purpose.",
           },
           {
             name: "valueChangeAction",
-            type: "ChangeAction<string, TabsValueChangeDetails>",
+            type: "ChangeAction<V, TabsValueChangeDetails>",
             description: (
               <>
                 Runs inside the Root's transition whenever a tab is selected. Sync or async;
@@ -161,8 +161,9 @@ export function TabsPage() {
         rows={[
           {
             name: "value",
-            type: "string",
-            description: "Required. The value this tab selects; unique within the Root.",
+            type: "V",
+            description:
+              "Required. The value this tab selects; unique within the Root. `V` is `string` unless you pass a type argument, which checks the value ([Typed values](/concepts/action-props#typed-values)).",
           },
           {
             name: "disabled",
@@ -191,8 +192,9 @@ export function TabsPage() {
         rows={[
           {
             name: "value",
-            type: "string",
-            description: "Required. The tab this panel belongs to.",
+            type: "V",
+            description:
+              "Required. The tab this panel belongs to. `V` is `string` unless you pass a type argument, which checks the value ([Typed values](/concepts/action-props#typed-values)).",
           },
           {
             name: "keepMounted",

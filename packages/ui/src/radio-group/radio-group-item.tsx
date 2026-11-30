@@ -1,5 +1,5 @@
 "use client";
-import type { ComponentPropsWithRef, CSSProperties } from "react";
+import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
 import { groupMemberProps } from "../internal/form/group-member.js";
 import { syncPresences } from "../internal/form/sync-presence.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
@@ -10,9 +10,9 @@ import { useRadioGroupContext } from "./radio-group-context.js";
 /**
  * State of `RadioGroup.Item`, passed to the function forms of `className`, `style` and `render`.
  */
-export interface RadioGroupItemState {
+export interface RadioGroupItemState<V extends string = string> {
   /** The Item's `value` prop. */
-  readonly value: string;
+  readonly value: V;
   /** Optimistic: true as soon as the user checks this radio, before the action settles. */
   readonly checked: boolean;
   /** The Root is pending and this radio is the optimistic target. */
@@ -28,7 +28,7 @@ export interface RadioGroupItemState {
  *
  * @see https://ui.funstack.work/components/radio-group
  */
-export interface RadioGroupItemProps extends Omit<
+export interface RadioGroupItemProps<V extends string = string> extends Omit<
   ComponentPropsWithRef<"input">,
   | "type"
   | "name"
@@ -45,7 +45,7 @@ export interface RadioGroupItemProps extends Omit<
   | "children"
 > {
   /** The value this radio checks. Must be unique within the Root. Submitted as the form value. */
-  value: string;
+  value: V;
   /**
    * Native `disabled`: unfocusable, skipped by arrow keys, never dispatches.
    *
@@ -53,11 +53,11 @@ export interface RadioGroupItemProps extends Omit<
    */
   disabled?: boolean;
   /** Class name, or a function of the part's state that returns one. */
-  className?: StateValue<string | undefined, RadioGroupItemState>;
+  className?: StateValue<string | undefined, RadioGroupItemState<V>>;
   /** Inline style, or a function of the part's state that returns one. */
-  style?: StateValue<CSSProperties | undefined, RadioGroupItemState>;
+  style?: StateValue<CSSProperties | undefined, RadioGroupItemState<V>>;
   /** Replace the rendered element. Must keep an `<input>`; the library sets `type="radio"`. */
-  render?: RenderProp<ComponentPropsWithRef<"input">, RadioGroupItemState>;
+  render?: RenderProp<ComponentPropsWithRef<"input">, RadioGroupItemState<V>>;
 }
 
 /**
@@ -78,6 +78,9 @@ export interface RadioGroupItemProps extends Omit<
  *
  * @see https://ui.funstack.work/components/radio-group
  */
+export function RadioGroupItem<V extends {} = string>(
+  props: RadioGroupItemProps<V & string>,
+): ReactNode;
 export function RadioGroupItem({
   value,
   disabled: disabledProp = false,

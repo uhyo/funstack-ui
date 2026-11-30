@@ -9,6 +9,7 @@ import type {
   ActionDetails,
   ChangeAction,
   ChangeReason,
+  InferredValue,
   RenderProp,
   StateValue,
 } from "../internal/types.js";
@@ -39,9 +40,9 @@ export interface TabsValueChangeDetails extends ActionDetails {
  * State of `Tabs.Root`, passed to the function forms of `className`, `style`, `children` and
  * `render`.
  */
-export interface TabsRootState {
+export interface TabsRootState<V extends string = string> {
   /** Optimistic selected value, or `null`. Content rendered from it must not suspend. */
-  readonly value: string | null;
+  readonly value: V | null;
   /** An action dispatched through this Tabs is in flight. */
   readonly pending: boolean;
   /** The `orientation` prop. */
@@ -55,18 +56,18 @@ export interface TabsRootState {
  *
  * @see https://ui.funstack.work/components/tabs
  */
-export interface TabsRootProps extends Omit<
+export interface TabsRootProps<V extends string = string> extends Omit<
   ComponentPropsWithRef<"div">,
   "className" | "style" | "children" | "defaultValue"
 > {
   /** Controlled selected value. `null` selects nothing; `undefined` means uncontrolled. */
-  value?: string | null;
+  value?: V | null;
   /**
    * Initial value in uncontrolled mode.
    *
    * @defaultValue `null` (no panel shown)
    */
-  defaultValue?: string | null;
+  defaultValue?: V | null;
   /**
    * Runs inside the Root's transition whenever the user selects a tab. May be sync or async;
    * rejections reach the nearest Error Boundary and roll the selection back.
@@ -75,7 +76,7 @@ export interface TabsRootProps extends Omit<
    * action awaits a server round trip. A `setState` placed after your own `await` is not a
    * Transition update; wrap it in `startTransition` (React limitation).
    */
-  valueChangeAction?: ChangeAction<string, TabsValueChangeDetails>;
+  valueChangeAction?: ChangeAction<V, TabsValueChangeDetails>;
   /**
    * Layout and arrow-key axis.
    *
@@ -101,13 +102,13 @@ export interface TabsRootProps extends Omit<
    */
   disabled?: boolean;
   /** Class name, or a function of the part's state that returns one. */
-  className?: StateValue<string | undefined, TabsRootState>;
+  className?: StateValue<string | undefined, TabsRootState<InferredValue<V>>>;
   /** Inline style, or a function of the part's state that returns one. */
-  style?: StateValue<CSSProperties | undefined, TabsRootState>;
+  style?: StateValue<CSSProperties | undefined, TabsRootState<InferredValue<V>>>;
   /** Content, or a function of the part's state. */
-  children?: StateValue<ReactNode, TabsRootState>;
+  children?: StateValue<ReactNode, TabsRootState<InferredValue<V>>>;
   /** Replace the default `<div>` (element form) or take over rendering (function form). */
-  render?: RenderProp<ComponentPropsWithRef<"div">, TabsRootState>;
+  render?: RenderProp<ComponentPropsWithRef<"div">, TabsRootState<InferredValue<V>>>;
 }
 
 /** Looks up an element by id in the tree that contains `node` (document or shadow root). */
@@ -127,6 +128,7 @@ function findById(node: Node | null, id: string): Element | null {
  *
  * @see https://ui.funstack.work/components/tabs
  */
+export function TabsRoot<V extends {} = string>(props: TabsRootProps<V & string>): ReactNode;
 export function TabsRoot({
   value,
   defaultValue,

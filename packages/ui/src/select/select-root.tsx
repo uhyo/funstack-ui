@@ -8,6 +8,7 @@ import type {
   ActionDetails,
   ChangeAction,
   ChangeReason,
+  InferredValue,
   RenderProp,
   StateValue,
 } from "../internal/types.js";
@@ -55,9 +56,9 @@ export interface SelectValueChangeDetails extends ActionDetails {
  * `Select.Separator`, passed to the function forms of `className`, `style`, `children` and
  * `render`.
  */
-export interface SelectRootState {
+export interface SelectRootState<V extends string = string> {
   /** Optimistic value. Content rendered from it must not suspend. */
-  readonly value: string;
+  readonly value: V;
   /** An action dispatched through this Select is in flight. */
   readonly pending: boolean;
   /** The `disabled` prop (or the enclosing `Field.Root`'s). */
@@ -84,7 +85,7 @@ export type SelectSeparatorState = SelectRootState;
  *
  * @see https://ui.funstack.work/components/select
  */
-export interface SelectRootProps extends Omit<
+export interface SelectRootProps<V extends string = string> extends Omit<
   ComponentPropsWithRef<"select">,
   | "value"
   | "defaultValue"
@@ -98,7 +99,7 @@ export interface SelectRootProps extends Omit<
   | "children"
 > {
   /** Controlled value. `undefined` means uncontrolled. Use `""` for the placeholder option. */
-  value?: string;
+  value?: V;
   /**
    * Initial value in uncontrolled mode, and the value a form reset returns to (the latest prop is
    * mirrored into the options' `defaultSelected`). When omitted, the browser's choice (an option
@@ -108,7 +109,7 @@ export interface SelectRootProps extends Omit<
    *
    * @defaultValue the browser's choice
    */
-  defaultValue?: string;
+  defaultValue?: V;
   /**
    * Runs inside the Root's transition whenever the selected option changes. May be sync or async
    * (also a Server Function); rejections reach the nearest Error Boundary and roll the selection
@@ -119,7 +120,7 @@ export interface SelectRootProps extends Omit<
    * after your own `await` is not a Transition update; wrap it in `startTransition` (React
    * limitation). Controlled mode is the way to veto a change.
    */
-  valueChangeAction?: ChangeAction<string, SelectValueChangeDetails>;
+  valueChangeAction?: ChangeAction<V, SelectValueChangeDetails>;
   /**
    * Native `disabled`. Never set by the library while pending.
    *
@@ -137,15 +138,15 @@ export interface SelectRootProps extends Omit<
    */
   readOnly?: boolean;
   /** Class name, or a function of the part's state that returns one. */
-  className?: StateValue<string | undefined, SelectRootState>;
+  className?: StateValue<string | undefined, SelectRootState<InferredValue<V>>>;
   /** Inline style, or a function of the part's state that returns one. */
-  style?: StateValue<CSSProperties | undefined, SelectRootState>;
+  style?: StateValue<CSSProperties | undefined, SelectRootState<InferredValue<V>>>;
   /**
    * The options and the Trigger. The function form receives the optimistic value; must not suspend.
    */
-  children?: StateValue<ReactNode, SelectRootState>;
+  children?: StateValue<ReactNode, SelectRootState<InferredValue<V>>>;
   /** Replace the rendered element. Must keep a `<select>`. */
-  render?: RenderProp<ComponentPropsWithRef<"select">, SelectRootState>;
+  render?: RenderProp<ComponentPropsWithRef<"select">, SelectRootState<InferredValue<V>>>;
 }
 
 /**
@@ -160,6 +161,7 @@ export interface SelectRootProps extends Omit<
  *
  * @see https://ui.funstack.work/components/select
  */
+export function SelectRoot<V extends {} = string>(props: SelectRootProps<V & string>): ReactNode;
 export function SelectRoot({
   value,
   defaultValue,

@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
-import type { ChangeEvent, ComponentPropsWithRef, CSSProperties } from "react";
+import type { ChangeEvent, ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useHydratedMount } from "../internal/use-hydrated-mount.js";
@@ -15,9 +15,9 @@ import { syncPresences } from "../internal/form/sync-presence.js";
  * State of `CheckboxGroup.Parent`, passed to the function forms of `className`, `style` and
  * `render`.
  */
-export interface CheckboxGroupParentState {
+export interface CheckboxGroupParentState<V extends string = string> {
   /** The Parent's `values` prop: the Items it checks and unchecks. */
-  readonly values: readonly string[];
+  readonly values: readonly V[];
   /** Every value in `values` is optimistically checked (`false` when `values` is empty). */
   readonly checked: boolean;
   /**
@@ -38,7 +38,7 @@ export interface CheckboxGroupParentState {
  *
  * @see https://ui.funstack.work/components/checkbox-group
  */
-export interface CheckboxGroupParentProps extends Omit<
+export interface CheckboxGroupParentProps<V extends string = string> extends Omit<
   ComponentPropsWithRef<"input">,
   | "type"
   | "name"
@@ -68,7 +68,7 @@ export interface CheckboxGroupParentProps extends Omit<
    * (disable the Parent to make it inert). Before hydration the server-rendered state counts
    * disabled Items too; it settles when the Items hydrate.
    */
-  values: readonly string[];
+  values: readonly V[];
   /**
    * Native `disabled`: unfocusable, never dispatches.
    *
@@ -76,11 +76,11 @@ export interface CheckboxGroupParentProps extends Omit<
    */
   disabled?: boolean;
   /** Class name, or a function of the part's state that returns one. */
-  className?: StateValue<string | undefined, CheckboxGroupParentState>;
+  className?: StateValue<string | undefined, CheckboxGroupParentState<V>>;
   /** Inline style, or a function of the part's state that returns one. */
-  style?: StateValue<CSSProperties | undefined, CheckboxGroupParentState>;
+  style?: StateValue<CSSProperties | undefined, CheckboxGroupParentState<V>>;
   /** Replace the rendered element. Must keep an `<input>`; the library sets `type="checkbox"`. */
-  render?: RenderProp<ComponentPropsWithRef<"input">, CheckboxGroupParentState>;
+  render?: RenderProp<ComponentPropsWithRef<"input">, CheckboxGroupParentState<V>>;
 }
 
 /** `checked` / `indeterminate` of a Parent over `values` against `set` (design 6.1). */
@@ -108,6 +108,9 @@ function derive(values: readonly string[], set: ReadonlySet<string>) {
  *
  * @see https://ui.funstack.work/components/checkbox-group
  */
+export function CheckboxGroupParent<V extends {} = string>(
+  props: CheckboxGroupParentProps<V & string>,
+): ReactNode;
 export function CheckboxGroupParent({
   values,
   disabled: disabledProp = false,

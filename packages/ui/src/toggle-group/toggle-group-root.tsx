@@ -10,6 +10,7 @@ import type {
   ActionDetails,
   ChangeAction,
   ChangeReason,
+  InferredValue,
   RenderProp,
   StateValue,
 } from "../internal/types.js";
@@ -36,7 +37,7 @@ const isDev = process.env.NODE_ENV !== "production";
  * Details passed as the second argument of `valueChangeAction`, in both modes: the set diff of
  * every set-valued component (conventions 2.2).
  */
-export interface ToggleGroupValueChangeDetails extends ActionDetails {
+export interface ToggleGroupValueChangeDetails<V extends string = string> extends ActionDetails {
   /**
    * Always `"activate"`: a ToggleGroup has no platform path (no form reset, no find-in-page). The
    * field exists because every change details type has it (conventions 2.2), so one handler types
@@ -44,22 +45,22 @@ export interface ToggleGroupValueChangeDetails extends ActionDetails {
    */
   readonly reason: ChangeReason;
   /** Values this dispatch pressed (document order of their Items). Exclusive mode: `[next]` or `[]`. */
-  readonly added: readonly string[];
+  readonly added: readonly V[];
   /** Values this dispatch released. Exclusive mode: `[previous]` or `[]`. */
-  readonly removed: readonly string[];
+  readonly removed: readonly V[];
 }
 
 /**
  * State of `ToggleGroup.Root`, passed to the function forms of `className`, `style`, `children` and
  * `render`.
  */
-export interface ToggleGroupRootState {
+export interface ToggleGroupRootState<V extends string = string> {
   /**
    * Optimistic pressed values in document order of the Items (exclusive mode: `[value]` or `[]`,
    * so one state shape serves both modes). The server render and the first client render use the
    * value's own order. Content rendered from it must not suspend.
    */
-  readonly value: readonly string[];
+  readonly value: readonly V[];
   /** An action dispatched through this group is in flight. */
   readonly pending: boolean;
   /** The `disabled` prop. */
@@ -73,7 +74,7 @@ export interface ToggleGroupRootState {
  *
  * @see https://ui.funstack.work/components/toggle-group
  */
-export interface ToggleGroupRootBaseProps extends Omit<
+export interface ToggleGroupRootBaseProps<V extends string = string> extends Omit<
   ComponentPropsWithRef<"div">,
   | "role"
   | "onKeyDown"
@@ -114,13 +115,13 @@ export interface ToggleGroupRootBaseProps extends Omit<
    */
   experimental_focusGroup?: boolean;
   /** Class name, or a function of the part's state that returns one. */
-  className?: StateValue<string | undefined, ToggleGroupRootState>;
+  className?: StateValue<string | undefined, ToggleGroupRootState<InferredValue<V>>>;
   /** Inline style, or a function of the part's state that returns one. */
-  style?: StateValue<CSSProperties | undefined, ToggleGroupRootState>;
+  style?: StateValue<CSSProperties | undefined, ToggleGroupRootState<InferredValue<V>>>;
   /** Content, or a function of the part's state. */
-  children?: StateValue<ReactNode, ToggleGroupRootState>;
+  children?: StateValue<ReactNode, ToggleGroupRootState<InferredValue<V>>>;
   /** Replace the default `<div>` (element form) or take over rendering (function form). */
-  render?: RenderProp<ComponentPropsWithRef<"div">, ToggleGroupRootState>;
+  render?: RenderProp<ComponentPropsWithRef<"div">, ToggleGroupRootState<InferredValue<V>>>;
 }
 
 /**
@@ -129,7 +130,9 @@ export interface ToggleGroupRootBaseProps extends Omit<
  *
  * @see https://ui.funstack.work/components/toggle-group
  */
-export interface ToggleGroupRootMultipleProps extends ToggleGroupRootBaseProps {
+export interface ToggleGroupRootMultipleProps<
+  V extends string = string,
+> extends ToggleGroupRootBaseProps<V> {
   /**
    * `true` switches to exclusive mode (at most one Item pressed; see
    * `ToggleGroupRootExclusiveProps`).
@@ -141,13 +144,13 @@ export interface ToggleGroupRootMultipleProps extends ToggleGroupRootBaseProps {
    * Controlled pressed values. `[]` presses nothing; `undefined` means uncontrolled. Order is not
    * significant; duplicates ignored.
    */
-  value?: readonly string[];
+  value?: readonly V[];
   /**
    * Initial pressed values in uncontrolled mode.
    *
    * @defaultValue `[]`
    */
-  defaultValue?: readonly string[];
+  defaultValue?: readonly V[];
   /**
    * Runs inside the Root's transition whenever the set of pressed Items changes. Sync or async (a
    * Server Function may be passed directly); rejections reach the nearest Error Boundary and roll
@@ -156,7 +159,10 @@ export interface ToggleGroupRootMultipleProps extends ToggleGroupRootBaseProps {
    * not a Transition update; wrap it in `startTransition`. Prefer a functional update keyed by
    * `added` / `removed` when controlled.
    */
-  valueChangeAction?: ChangeAction<string[], ToggleGroupValueChangeDetails>;
+  valueChangeAction?: ChangeAction<
+    InferredValue<V>[],
+    ToggleGroupValueChangeDetails<InferredValue<V>>
+  >;
   /**
    * Exclusive mode only: a type error here (TypeScript's union excess-property check would let it
    * through otherwise).
@@ -170,17 +176,19 @@ export interface ToggleGroupRootMultipleProps extends ToggleGroupRootBaseProps {
  *
  * @see https://ui.funstack.work/components/toggle-group
  */
-export interface ToggleGroupRootExclusiveProps extends ToggleGroupRootBaseProps {
+export interface ToggleGroupRootExclusiveProps<
+  V extends string = string,
+> extends ToggleGroupRootBaseProps<V> {
   /** At most one Item is pressed; `value` is `string | null`. */
   exclusive: true;
   /** Controlled pressed value. `null` presses nothing; `undefined` means uncontrolled. */
-  value?: string | null;
+  value?: V | null;
   /**
    * Initial pressed value in uncontrolled mode.
    *
    * @defaultValue `null`
    */
-  defaultValue?: string | null;
+  defaultValue?: V | null;
   /**
    * Whether pressing the pressed Item releases it (`next === null`). With `false` that press is a
    * no-op and dispatches nothing; `value` stays `string | null` because the group may start with
@@ -193,7 +201,7 @@ export interface ToggleGroupRootExclusiveProps extends ToggleGroupRootBaseProps 
    * See {@link ToggleGroupRootMultipleProps.valueChangeAction}; `next` is the pressed value or
    * `null`.
    */
-  valueChangeAction?: ChangeAction<string | null, ToggleGroupValueChangeDetails>;
+  valueChangeAction?: ChangeAction<V | null, ToggleGroupValueChangeDetails<V>>;
 }
 
 /**
@@ -201,7 +209,9 @@ export interface ToggleGroupRootExclusiveProps extends ToggleGroupRootBaseProps 
  *
  * @see https://ui.funstack.work/components/toggle-group
  */
-export type ToggleGroupRootProps = ToggleGroupRootMultipleProps | ToggleGroupRootExclusiveProps;
+export type ToggleGroupRootProps<V extends string = string> =
+  | ToggleGroupRootMultipleProps<V>
+  | ToggleGroupRootExclusiveProps<V>;
 
 type GroupValue = readonly string[] | string | null;
 
@@ -238,6 +248,15 @@ const NO_LAYOUT: ToggleGroupLayout = { order: [], disabled: [] };
  *
  * @see https://ui.funstack.work/components/toggle-group
  */
+export function ToggleGroupRoot<V extends {} = string>(
+  props: ToggleGroupRootExclusiveProps<V & string>,
+): ReactNode;
+export function ToggleGroupRoot<V extends {} = string>(
+  props: ToggleGroupRootMultipleProps<V & string>,
+): ReactNode;
+export function ToggleGroupRoot<V extends string = string>(
+  props: ToggleGroupRootProps<V>,
+): ReactNode;
 export function ToggleGroupRoot(props: ToggleGroupRootProps) {
   const {
     exclusive = false,

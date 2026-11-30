@@ -93,20 +93,20 @@ export function SelectPage() {
         rows={[
           {
             name: "value",
-            type: "string",
+            type: "V",
             description:
-              'Controlled value. undefined means uncontrolled. `""` selects the placeholder option.',
+              'Controlled value. undefined means uncontrolled. `""` selects the placeholder option. `V` is the item value type: a declared union you pass is kept, a literal is `string` ([Typed values](/concepts/action-props#typed-values)).',
           },
           {
             name: "defaultValue",
-            type: "string",
+            type: "V",
             default: "the browser's choice",
             description:
               'Initial value in uncontrolled mode, and what a form reset returns to (the latest value is mirrored into the options\' `defaultSelected`). Without it (and without `value`) the Select follows the browser: an option with `value=""`, else the first enabled option, is adopted at mount without calling the action, and a reset returns to that adopted option (a disabled `""` placeholder included). Until a pick sets the value, options that load later behind a fallback are adopted again; after one, the pick is kept.',
           },
           {
             name: "valueChangeAction",
-            type: "ChangeAction<string, SelectValueChangeDetails>",
+            type: "ChangeAction<V, SelectValueChangeDetails>",
             description: (
               <>
                 Runs in the Root's transition whenever the selected option changes; sync, async or a
@@ -213,9 +213,9 @@ export function SelectPage() {
         rows={[
           {
             name: "value",
-            type: "string",
+            type: "V",
             description:
-              "Required (React cannot infer a value from rich content). Submitted as the form value.",
+              "Required (React cannot infer a value from rich content). Submitted as the form value. `V` is `string` unless you pass a type argument, which checks the value ([Typed values](/concepts/action-props#typed-values)).",
           },
           {
             name: "disabled",
