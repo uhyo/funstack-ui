@@ -100,3 +100,12 @@ The "Built" section above is superseded where it differs:
   sections; Dialog/Combobox/Menu examples moved to strings; Accordion recipe; skill bullet.
 - Gates (round 2): build, typecheck, lint, format:check, test:jsdom green; browser rows of the
   14 transition files green in Chromium and Firefox (1149 passed). WebKit not runnable here.
+
+## Round 3: review (S1-S4, N1-N5) and WebKit
+
+- WebKit: two CI rows failed on image pseudo-elements; probe in CI run 46347851379 (all engines). Engine difference, recorded in cross-engine.md "View transition images"; `imageGenerated` filter, menu map row branches on WebKit (old image generated, not animated: stays opaque under the new one).
+- S1: Tabs/Accordion unrelated rows put the `<output>` inside the Root (`besideBoundary`); the instance row nests the first instance inside the outer Panel (`secondWraps`), contrast back on. Verified with the pre-#242 implementation files checked out (Chromium): all string rows of Tabs/Accordion fail, kind-map rows and contrasts pass.
+- S2: Transitions #controlled and skill: a part that mounts, unmounts or is revealed still animates. Maps: "that the commit reaches", with the reach rule.
+- S3: Transitions page "Upgrading" section with the full list.
+- S4: first notes entry marked superseded where stale.
+- N1-N5 done; N2 (open then close while pending: one view transition) accepted and written in the changelog.

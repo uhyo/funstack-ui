@@ -22,13 +22,13 @@ import { addTransitionType, startTransition, useState } from "react";
 import type { ReactNode, ViewTransitionClass } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { server } from "vitest/browser";
-import { browserName } from "../__tests__/engine.js";
 import { Accordion } from "../accordion/index.js";
 import { Dialog } from "../dialog/index.js";
 import { Tabs } from "../tabs/index.js";
 import { silenceErrors } from "../__tests__/helpers.js";
 import {
   addStyle,
+  imageGenerated,
   leaveActEnvironment,
   onCleanup,
   spyViewTransitions,
@@ -331,48 +331,18 @@ describe("the string's prop shape on one boundary (#242)", () => {
     );
   }
 
-  /** The `fade` class's animations by pseudo-element kind, read at `ready`. */
-  let probeCalls = 0;
+  /**
+   * The `fade` class's animations by pseudo-element kind, read at `ready`, on the images the
+   * browser generated (WebKit also lists one for the side that has no capture: `imageGenerated`).
+   */
   async function fadesOf(transition: ViewTransition): Promise<string[]> {
     await transition.ready;
     const kinds = document
       .getAnimations()
       .filter((animation) => (animation as CSSAnimation).animationName?.startsWith("shape-"))
-      .map((animation) =>
-        ((animation.effect as KeyframeEffect).pseudoElement ?? "").replace(/\(.*\)$/, ""),
-      );
-    // TEMP (#242 WebKit probe): every view-transition animation with its pseudo and name.
-    if (++probeCalls >= 2) {
-      const name = /\((.*)\)/.exec(
-        document
-          .getAnimations()
-          .map((a) => (a.effect as KeyframeEffect).pseudoElement ?? "")
-          .find((p) => !p.endsWith("(root)") && p.includes("(")) ?? "",
-      )?.[1];
-      const computed: Record<string, string> = {};
-      for (const kind of ["old", "new", "group", "image-pair"]) {
-        const cs = getComputedStyle(document.documentElement, `::view-transition-${kind}(${name})`);
-        computed[kind] = `${cs.animationName}|${cs.opacity}|${cs.width}x${cs.height}|${cs.display}`;
-      }
-      throw new Error(
-        "PROBE " +
-          browserName +
-          " " +
-          JSON.stringify(computed) +
-          " " +
-          JSON.stringify(
-            document
-              .getAnimations()
-              .map((animation) => [
-                (animation.effect as KeyframeEffect).pseudoElement,
-                (animation as CSSAnimation).animationName ?? "script",
-                (animation.effect as KeyframeEffect)
-                  .getKeyframes()
-                  .map((k) => k["opacity"] ?? k["transform"] ?? ""),
-              ]),
-          ),
-      );
-    }
+      .map((animation) => (animation.effect as KeyframeEffect).pseudoElement ?? "")
+      .filter(imageGenerated)
+      .map((pseudo) => pseudo.replace(/\(.*\)$/, ""));
     await transition.finished;
     return [...new Set(kinds)].sort();
   }

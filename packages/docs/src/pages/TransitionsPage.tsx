@@ -63,7 +63,7 @@ export function TransitionsPage() {
           ],
           [
             "a type map",
-            "React's rules, unchanged: each entry animates every commit that carries its type, on every part that has the map ([Type maps](#type-maps))",
+            "React's rules, unchanged: each entry animates every commit that carries its type, on every part that has the map and that the commit reaches ([Type maps](#type-maps))",
           ],
         ]}
       />
@@ -86,7 +86,7 @@ export function TransitionsPage() {
         <p>
           <code>Tabs.Panel</code> takes <code>transition</code>, which animates the swap from one
           panel to the next. A class animates every switch of this Tabs; a type map picks a slide
-          direction from the Tabs transition types (for a Tabs that is alone on the page, see{" "}
+          direction from the Tabs transition types (what else such a map names:{" "}
           <a href="#type-maps">Type maps</a>):
         </p>
         <CodeBlock>{`<Tabs.Panel value="billing" transition="fade">...</Tabs.Panel>
@@ -127,10 +127,14 @@ export function TransitionsPage() {
       <p>
         A string answers only the library's own dispatches, so a change you make yourself, a
         controlled <code>open</code> or <code>value</code> set in your own{" "}
-        <code>startTransition</code> (a keyboard shortcut, a route), does not animate through it,
-        even if you add a type. Pass a map keyed on the public type of the change and name the cause
-        in your transition with <code>addTransitionType</code>. The map also matches the library's
-        own dispatches, which carry the same types:
+        <code>startTransition</code> (a keyboard shortcut, a route), does not update the part
+        through it, even if you add a type. A part that mounts, unmounts or is revealed by the
+        change still animates through the string: a <code>Tabs.Panel</code> with the default{" "}
+        <code>keepMounted</code> on a controlled switch, a part you render conditionally. For an
+        update (every Popup, an <code>Accordion.Item</code>, a <code>Collapsible.Root</code>), pass
+        a map keyed on the public type of the change and name the cause in your transition with{" "}
+        <code>addTransitionType</code>. The map also matches the library&apos;s own dispatches,
+        which carry the same types:
       </p>
       <CodeBlock>{`<Dialog.Popup transition={{ "fsui-dialog-open": "fade", "fsui-dialog-close": "fade", default: "none" }} />
 
@@ -167,15 +171,22 @@ startTransition(() => {
       <h4 id="type-maps">Type maps</h4>
       <p>
         A map is passed to React as <code>default</code> unchanged, and React applies it to every
-        part that has it:
+        part that has it and that the commit <strong>reaches</strong>. In react-dom 19.3 a commit
+        reaches every boundary around something it changes, and every boundary that hangs off the
+        changed path with no DOM element in between. So a Popup, a <code>Collapsible.Root</code> or
+        a <code>Button</code> (their boundary is the top of the component) is reached by almost any
+        commit near it, while a <code>Tabs.Panel</code> or an Accordion part (under the
+        component&apos;s own element) is reached only by a change inside that element, or by one
+        nested inside it:
       </p>
       <ul>
         <li>
-          A typed entry resolves in every commit that carries the type, on every part with the map,
-          changed or not. React keeps the class on all of them once one of them changes size, so
-          each plays it on two identical images: invisible for a fade, visible for a slide or a
-          scale. Use a class with motion in a map only on a part that is alone of its kind on the
-          page, or use <code>"auto"</code>.
+          A typed entry resolves in every commit that carries the type, on every reached part with
+          the map, changed or not. React keeps the class on all of them once one of them changes
+          size, so each plays it on two identical images: invisible for a fade, visible for a slide
+          or a scale (the other items of one Accordion, a parent menu when its submenu opens, an
+          outer Tabs around an inner one). Use a class with motion in a map only where no other
+          commit of its kind reaches the part, or use <code>"auto"</code>.
         </li>
         <li>
           A <code>default</code> entry resolves in <strong>every other</strong> transition commit on
@@ -284,6 +295,46 @@ startTransition(() => {
         <code>view-transition-name</code> on regions with controls, and short animations.
       </p>
 
+      <h3 id="upgrading">Upgrading: what a string no longer animates</h3>
+      <p>
+        Up to 0.1.0-beta.3 a string <code>transition</code> was passed to React as{" "}
+        <code>default</code>, so it answered every transition commit that reached the part. It now
+        answers this instance&apos;s own dispatches and its own mount and unmount only. Type maps
+        behave exactly as before. With a string, these no longer animate:
+      </p>
+      <ul>
+        <li>
+          A controlled change you make in your own transition that updates the part (a shortcut
+          opening a dialog), with or without <code>addTransitionType</code>: use a map keyed on the
+          public type plus <code>addTransitionType</code> (<a href="#controlled">recipe</a>). A part
+          that mounts or is revealed by the change still animates.
+        </li>
+        <li>
+          Content that changes inside a shown part in a transition of its own: a content swap in an
+          open Dialog or Popover, a Suspense reveal, Combobox results, a{" "}
+          <code>useDeferredValue</code> render, a control inside an Accordion or Tabs panel. Wrap
+          that content in your own <code>&lt;ViewTransition&gt;</code>, or use a map with a{" "}
+          <code>default</code> entry and its cost.
+        </li>
+        <li>
+          Other parts of the same kind when one changes: the other items of an Accordion (they no
+          longer slide; <a href="#siblings">recipe</a>), a parent <code>Menu.Popup</code> when its
+          submenu opens, an outer Tabs or Accordion around a nested one.
+        </li>
+        <li>
+          A <code>Button</code> whose content changes for any reason other than the end of its own{" "}
+          <code>action</code> (a parent&apos;s transition changing its label).
+        </li>
+        <li>
+          A rollback or a controlled snap-back: it carries no type. Use a map with a{" "}
+          <code>default</code> entry if it should animate.
+        </li>
+      </ul>
+      <p>
+        In return, a mounted part with a string (a closed command palette in the app shell) no
+        longer turns every transition on the page into a view transition.
+      </p>
+
       <h3 id="what-animates-when">What animates when</h3>
       <p>
         React starts a view transition only for commits made entirely of transition lanes (a lane is
@@ -302,7 +353,7 @@ startTransition(() => {
           ["committed state (a content region)", "the `transition` prop"],
           [
             "the end of pending, or a rollback",
-            "the `transition` prop of the part around it, or your own `<ViewTransition>` keyed on the component's types",
+            "the end of pending: the `transition` prop of the part around it when that part's own dispatch ends; a rollback (no type): a type map with a `default` entry, or your own `<ViewTransition>`",
           ],
           [
             "[browser-owned state](/concepts/browser-owned-state)",

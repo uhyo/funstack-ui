@@ -59,6 +59,7 @@ import type { MenuOpenChangeDetails, MenuPopupProps, MenuRootProps } from "./ind
 import {
   addStyle,
   flushFor,
+  imageGenerated,
   onCleanup,
   sleep,
   leaveActEnvironment,
@@ -1468,40 +1469,11 @@ describe("a submenu's open and the parent Popup's transition (#242)", () => {
           )
           .map((animation) => (animation.effect as KeyframeEffect).pseudoElement ?? "")
           .filter((pseudo) => name !== "none" && pseudo.endsWith(`(${name})`))
+          // WebKit also lists an animation for an image it did not generate (`imageGenerated`).
+          .filter(imageGenerated)
           .map((pseudo) => pseudo.replace(/\(.*\)$/, ""))
           .sort();
       const seen = { names, parent: images(names.parent), sub: images(names.sub) };
-      // TEMP (#242 WebKit probe): every animation with its pseudo, name and keyframes.
-      if (browserName !== "") {
-        const style = (pseudo: string) => {
-          const cs = getComputedStyle(document.documentElement, pseudo);
-          return `${cs.animationName}|${cs.opacity}|${cs.width}x${cs.height}|${cs.display}`;
-        };
-        const computed: Record<string, string> = {};
-        for (const name of [names.parent, names.sub]) {
-          for (const kind of ["old", "new", "group", "image-pair"]) {
-            computed[`${kind}(${name})`] = style(`::view-transition-${kind}(${name})`);
-          }
-        }
-        throw new Error(
-          "PROBE " +
-            JSON.stringify({
-              engine: browserName,
-              parentArg: typeof parent,
-              names,
-              computed,
-              anims: document
-                .getAnimations()
-                .map((animation) => [
-                  (animation.effect as KeyframeEffect).pseudoElement,
-                  (animation as CSSAnimation).animationName ?? "script",
-                  (animation.effect as KeyframeEffect)
-                    .getKeyframes()
-                    .map((k) => k["opacity"] ?? k["transform"] ?? ""),
-                ]),
-            }),
-        );
-      }
       await vt.transitions[0]!.finished;
       return seen;
     } finally {
@@ -1523,9 +1495,13 @@ describe("a submenu's open and the parent Popup's transition (#242)", () => {
       default: "none",
     });
     expect(seen.names.parent, JSON.stringify(seen)).not.toBe("none");
-    expect(seen.parent, JSON.stringify(seen)).toEqual([
-      "::view-transition-new",
-      "::view-transition-old",
-    ]);
+    // WebKit (Playwright 27.2, CI) generates the parent's old image with the class's
+    // `animation-name` but runs no animation on it: the old image stays opaque under the new one
+    // fading in (memo/developer/cross-engine.md, "View transition images").
+    expect(seen.parent, JSON.stringify(seen)).toEqual(
+      browserName === "webkit"
+        ? ["::view-transition-new"]
+        : ["::view-transition-new", "::view-transition-old"],
+    );
   });
 });

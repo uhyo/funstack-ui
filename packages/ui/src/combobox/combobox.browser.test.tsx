@@ -958,10 +958,10 @@ describe("Combobox (browser)", () => {
       expect(isOpen()).toBe(false);
     });
 
-    // #242: the string is the map keyed on fsui-combobox-open / -close (conventions 5.1), so a
-    // results render and every keystroke after the open start nothing, and no typed character is
-    // lost to a view transition starting in its frame (conventions 5.1, "Input during a view
-    // transition").
+    // #242: the string is keyed on the Root's instance type, which only its open and close add
+    // (conventions 5.1), so a results render and every keystroke after the open start nothing,
+    // and no typed character is lost to a view transition starting in its frame (conventions
+    // 5.1, "Input during a view transition").
     it('transition="pop": the open runs one; eight characters typed after it run none and all land', async () => {
       render(<Plain transition="pop" />);
       input().focus();

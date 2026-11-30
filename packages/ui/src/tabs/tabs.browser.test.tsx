@@ -328,7 +328,7 @@ describe("Tabs.List experimental_focusGroup", () => {
  * other strategies a switch mounts or reveals a panel, and `enter` / `exit` carry the string
  * whatever caused it (the row below).
  */
-function UnrelatedHarness({ transition, inside, shown }: UnrelatedUpdateHarnessProps) {
+function UnrelatedHarness({ transition, inside, shown, beside }: UnrelatedUpdateHarnessProps) {
   const rootProps =
     shown === undefined
       ? { defaultValue: "a" }
@@ -350,8 +350,10 @@ function UnrelatedHarness({ transition, inside, shown }: UnrelatedUpdateHarnessP
         transition={transition}
         data-testid="vt-panel-b"
       >
-        Beta
+        {/* Taller than panel a: a switch changes the size of a Panel around this Tabs. */}
+        <div style={{ height: 80 }}>Beta</div>
       </Tabs.Panel>
+      {beside}
     </Tabs.Root>
   );
 }
@@ -381,8 +383,12 @@ unrelatedUpdateRows("Tabs.Panel", {
   },
   isShown: vtSecondSelected,
   kind: "fsui-tabs",
-  secondContrast: false,
-  Second: ({ transition }) => (
+  // Inside the Root's element, next to the Panels, where react-dom reaches them (helper docs).
+  besideBoundary: true,
+  secondWraps: true,
+  // An outer Tabs whose selected Panel holds the first one: the inner switch changes the outer
+  // Panel's size, and the outer Panel is an ancestor of the change (conventions 5.1, reach).
+  Second: ({ transition, children }) => (
     <Tabs.Root defaultValue="a">
       <Tabs.List aria-label="Other">
         <Tabs.Tab value="a">A</Tabs.Tab>
@@ -393,11 +399,10 @@ unrelatedUpdateRows("Tabs.Panel", {
         transition={transition}
         data-testid="vt-second"
       >
-        Other
+        {children}
       </Tabs.Panel>
     </Tabs.Root>
   ),
-  contrast: "inside",
 });
 
 // #242: `enter` and `exit` carry the string, so a Panel that mounts or unmounts animates

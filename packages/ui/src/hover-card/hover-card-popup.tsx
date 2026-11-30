@@ -86,10 +86,10 @@ export interface HoverCardPopupProps extends Omit<
    * controlled `open` the parent changes in its own transition needs a map keyed on
    * `fsui-hover-card-open` / `-close` plus `addTransitionType("fsui-hover-card-open")` (or
    * `-close`) in that transition; the string alone does not answer it. A type map is React's,
-   * passed as `default` unchanged: it names every card that has it in every commit with its
-   * types, and each of them plays the class, so end it with `default: "none"` and use a class
-   * with motion only on a card that is alone on the page. Every close the user causes is a fact
-   * and animates with CSS only.
+   * passed as `default` unchanged: it names every card that has it and that a commit with its
+   * types reaches (conventions 5.1), and each of them plays the class, so end it with `default:
+   * "none"` and use a class with motion only on a card no other commit of its kind reaches. Every
+   * close the user causes is a fact and animates with CSS only.
    *
    * Static: setting or unsetting it remounts the element. Any value, `"none"` included, makes a
    * mount or `<Activity>` reveal of the Popup inside a transition start a document view

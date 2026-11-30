@@ -12,9 +12,12 @@ export function transitionTypes(
   return change ? [base, `${base}-${change}`] : [base];
 }
 
-/** Escapes what a CSS identifier cannot hold: `_<hex>_` per character outside `[A-Za-z0-9-]`. */
+/**
+ * Escapes every character outside `[A-Za-z0-9]` as `_<hex>_`: the result is a valid CSS
+ * identifier part, and it holds no `-`, so the `-` between the id and the key is unambiguous.
+ */
 function identPart(text: string): string {
-  return text.replace(/[^A-Za-z0-9-]/g, (c) => `_${c.codePointAt(0)!.toString(16)}_`);
+  return text.replace(/[^A-Za-z0-9]/g, (c) => `_${c.codePointAt(0)!.toString(16)}_`);
 }
 
 /**

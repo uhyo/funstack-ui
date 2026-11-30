@@ -175,7 +175,7 @@ describe("Accordion (browser)", () => {
 });
 
 /** The unrelated-update rows' harness (testing.md 10.1, #242): Item and Panel both with `transition`. */
-function UnrelatedHarness({ transition, inside, shown }: UnrelatedUpdateHarnessProps) {
+function UnrelatedHarness({ transition, inside, shown, beside }: UnrelatedUpdateHarnessProps) {
   const rootProps =
     shown === undefined
       ? { defaultValue: [] }
@@ -190,6 +190,7 @@ function UnrelatedHarness({ transition, inside, shown }: UnrelatedUpdateHarnessP
         <Accordion.Trigger>B</Accordion.Trigger>
         <Accordion.Panel transition={transition}>Beta</Accordion.Panel>
       </Accordion.Item>
+      {beside}
     </Accordion.Root>
   );
 }
@@ -207,16 +208,19 @@ unrelatedUpdateRows("Accordion.Item and Accordion.Panel", {
   dispatch: { name: "a Trigger's expand", run: expandVt },
   isShown: vtExpanded,
   kind: "fsui-accordion-open",
-  secondContrast: false,
-  Second: ({ transition }) => (
+  // Inside the Root's element, next to the Items, where react-dom reaches them (helper docs).
+  besideBoundary: true,
+  secondWraps: true,
+  // An outer Accordion whose open Item's Panel holds the first one: the inner expand changes the
+  // outer Item's size, and the outer Item is an ancestor of the change (conventions 5.1, reach).
+  Second: ({ transition, children }) => (
     <Accordion.Root defaultValue={["o"]}>
       <Accordion.Item value="o" transition={transition} data-testid="vt-second">
         <Accordion.Trigger>Other</Accordion.Trigger>
-        <Accordion.Panel>Other panel</Accordion.Panel>
+        <Accordion.Panel>{children}</Accordion.Panel>
       </Accordion.Item>
     </Accordion.Root>
   ),
-  contrast: "inside",
 });
 
 // #242, accordion.md 8.3, conventions 5.1 "The instance type". Items w (open, above), x (opens),

@@ -37,9 +37,10 @@ export interface CollapsiblePanelProps extends Omit<
    * internal instance type, so a change inside the Panel in a commit of its own starts no view
    * transition through it. A controlled `open` the parent changes in its own transition needs a
    * map keyed on `fsui-collapsible-open` / `-close` plus `addTransitionType`. A type map is
-   * React's, passed as `default` unchanged: it names every Panel that has it in every commit with
-   * its types, and each of them plays the class, so end it with `default: "none"` and use a class
-   * with motion only on a Panel that is alone on the page.
+   * React's, passed as `default` unchanged: it names every Panel that has it and that a commit
+   * with its types reaches (conventions 5.1), and each of them plays the class, so end it with
+   * `default: "none"` and use a class with motion only on a Panel no other commit of its kind
+   * reaches.
    *
    * Static: setting or unsetting it remounts the element. Any value, `"none"` included, makes a
    * mount or `<Activity>` reveal inside a transition start a document view transition (a ~250 ms

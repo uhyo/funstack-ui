@@ -173,6 +173,19 @@ export function spyViewTransitions(
   return { transitions, calls: () => calls, restore: () => spy.mockRestore() };
 }
 
+/**
+ * Whether the browser generated the view-transition image pseudo-element `pseudo`
+ * (`::view-transition-old(name)` / `-new(name)`) for the running view transition. A side with no
+ * capture (the old image of an entering element, the new one of an exiting element) is not
+ * generated, and its computed size stays at the UA defaults (`height: auto`). WebKit (Playwright
+ * 27.2, CI) still lists an animation for such a side in `getAnimations()` and reports its
+ * `animation-name` (memo/developer/cross-engine.md, "View transition images"), so a row that
+ * asks which images animate filters with this.
+ */
+export function imageGenerated(pseudo: string): boolean {
+  return getComputedStyle(document.documentElement, pseudo).height !== "auto";
+}
+
 /** What `unrelatedUpdateRows` passes to a part's harness. */
 export interface UnrelatedUpdateHarnessProps {
   /** The part's `transition`: `"fade"` in the rows, `{ default: "fade" }` in the contrast row. */
@@ -187,6 +200,11 @@ export interface UnrelatedUpdateHarnessProps {
    * when this is `true`, and the parent changes it in its own transition. Absent: uncontrolled.
    */
   readonly shown?: boolean;
+  /**
+   * With `besideBoundary`: the unrelated sibling, which the harness renders inside its Root's
+   * element next to the part's boundary (see `secondWraps` for why). Otherwise absent.
+   */
+  readonly beside?: ReactNode;
 }
 
 /** One part's configuration of `unrelatedUpdateRows`. */
@@ -215,14 +233,26 @@ export interface UnrelatedUpdateConfig {
    * boundary's element has `data-testid="vt-second"` (the instance row). Absent where two
    * instances cannot be shown together (auto popovers close each other).
    */
-  readonly Second?: ComponentType<{ readonly transition: ViewTransitionClass }>;
+  readonly Second?: ComponentType<{
+    readonly transition: ViewTransitionClass;
+    readonly children?: ReactNode;
+  }>;
   /**
-   * Run the instance row's contrast (a kind map names the second instance). Default `true`;
-   * `false` where react-dom does not reach the second instance's boundary in the dispatch's
-   * commit at all (Tabs, Accordion: below the Root's own element, see `contrast`), so the map
-   * cannot be shown to name it there. Accordion pins the map in its sibling row.
+   * `Second` renders the first instance as its `children`, inside its own boundary (Tabs: the
+   * outer Panel; Accordion: the outer Item's Panel), and the first one's change alters the
+   * outer boundary's size. react-dom 19.3.1 never reaches a Tabs or Accordion placed beside
+   * another one (conventions 5.1, "what a commit reaches": its boundary sits under its Root's
+   * element), but it always names a boundary that is an ancestor of the change, so the nested
+   * layout is the one where the instance keying matters: the instance row fails with the
+   * pre-#242 code and with kind keying, and its contrast (a kind map) passes.
    */
-  readonly secondContrast?: boolean;
+  readonly secondWraps?: boolean;
+  /**
+   * The harness renders the unrelated sibling (`beside`) next to the part's boundary inside its
+   * Root's element, where react-dom reaches the boundary in an unrelated commit (Tabs,
+   * Accordion), so the unrelated rows fail on master. Otherwise it sits outside the harness.
+   */
+  readonly besideBoundary?: boolean;
   /**
    * The change of the contrast row, which pins React's meaning of a map's `default`: an
    * unrelated transition (default), or content changing inside the shown part. react-dom 19.3.1
@@ -295,11 +325,22 @@ export function unrelatedUpdateRows(part: string, config: UnrelatedUpdateConfig)
         if (type !== undefined) addTransitionType(type);
         setShownState(next);
       });
+    const beside = config.besideBoundary === true;
+    const first = createElement(Harness, {
+      transition,
+      inside,
+      ...(controlled && { shown }),
+      ...(beside && { beside: createElement(Unrelated) }),
+    });
+    const outside = beside ? null : createElement(Unrelated);
+    if (second && Second !== undefined && config.secondWraps === true) {
+      return createElement("div", null, outside, createElement(Second, { transition }, first));
+    }
     return createElement(
       "div",
       null,
-      createElement(Unrelated),
-      createElement(Harness, { transition, inside, ...(controlled && { shown }) }),
+      outside,
+      first,
       second && Second !== undefined ? createElement(Second, { transition }) : null,
     );
   }
@@ -456,7 +497,7 @@ export function unrelatedUpdateRows(part: string, config: UnrelatedUpdateConfig)
         expect(animated).toBe(false);
       });
 
-      if (config.secondContrast ?? true) {
+      {
         it(`contrast: with a map keyed on "${kind}" (React's), the second instance is named and plays the class`, async () => {
           const { name, animated } = await secondDuringDispatch(kindMap);
           expect(name).not.toBe("none");

@@ -19172,7 +19172,8 @@ instance, not on the kind"; details in `memo/developer/issue-242.md`.
 
 - **Where the instance type lives.** `instanceTransitionType(id, key?)` in
   `internal/transition-types.ts` builds `fsui-i-<id>` with every character outside
-  `[A-Za-z0-9-]` escaped as `_<hex>_` (a `useId` holds `_` or `«»`), so the type is a valid
+  `[A-Za-z0-9]` escaped as `_<hex>_` (a `useId` holds `_` or `«»`; `-` is escaped too, so the
+  `-` before an Accordion item's key cannot be forged, review N5), so the type is a valid
   CSS identifier for `:active-view-transition-type()`. `useOverlayRoot` computes it from its
   `useId` and adds it in `transitionTypes` when `next !== prev` (the committed value), and
   exposes it as `instanceType` on the Root value, which every overlay Popup reads (a
@@ -19187,11 +19188,23 @@ instance, not on the kind"; details in `memo/developer/issue-242.md`.
   overlay's value dispatch and a `Menu.CheckboxItem`: never). The instance row of
   `unrelatedUpdateRows` (config `Second`) reads the second instance's `view-transition-name`
   at the `startViewTransition` call: `none` with a string. Its contrast (a kind map names the
-  second instance) runs for Dialog, Collapsible and Button; Tabs and Accordion skip it
-  (`secondContrast: false`), because react-dom does not reach a second Tabs or Accordion
-  below its Root's element in that commit (the reach finding of the first notes); the
-  Accordion sibling map row pins React's behaviour instead. Auto popovers close each other, so
-  the popover-like parts have no `Second`.
+  second instance) runs for every part with a `Second`. For Tabs and Accordion the second
+  instance is the outer one of a nested pair (`secondWraps`: the first instance inside the
+  outer Panel, whose size the inner change alters), the layout react-dom reaches (review
+  follow-up entry, "what a commit reaches"); side by side it never does, which made the first
+  version of these rows pass on the pre-#242 code (review S1). Their unrelated rows render the
+  unrelated `<output>` inside the Root's element (`besideBoundary`). Measured with the pre-#242
+  implementation (Chromium): every string row of Tabs and Accordion fails, the kind-map rows
+  and the contrasts pass. Auto popovers close each other, so the popover-like parts have no
+  `Second`.
+- **Open, then close while the open is pending** (review N2). Both dispatches go into one
+  burst and the open adds the instance type, so the commit that ends the burst carries it and
+  starts one view transition although the popup never showed (types are per commit). Rare and
+  cheap; accepted, not tested.
+- **WebKit image pseudo-elements.** WebKit lists an animation for an image side that has no
+  capture, and on an unchanged boundary named by a kind map it runs the new image's animation
+  only (`memo/developer/cross-engine.md`, "View transition images"). Rows filter with
+  `imageGenerated`, and the submenu map row branches on WebKit.
 - **Measured.** A string on four Accordion items: only the opening one is named and plays; the
   items below are part of the root snapshot, which runs the UA cross-fade. The `"auto"` map on
   the Items plus `transition="fade"` on the Panels: y and z move, w is static, only x's Panel

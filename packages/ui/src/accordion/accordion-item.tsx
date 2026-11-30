@@ -76,10 +76,10 @@ export interface AccordionItemProps extends Omit<
    * the map `{ "fsui-accordion-open": "auto", "fsui-accordion-close": "auto", default: "none" }`
    * and keep the string on the Panel. A controlled `value` the parent changes in its own
    * transition needs a map keyed on `fsui-accordion-open` / `-close` plus `addTransitionType`. A
-   * type map is React's, passed as `default` unchanged: it names every Item that has it in every
-   * commit with its types, and each of them plays the class, so end it with `default: "none"` and
-   * use a class with motion only on a Item that is alone on the page. Ignored (dev warning) in
-   * JS-free mode.
+   * type map is React's, passed as `default` unchanged: it names every Item that has it and that
+   * a commit with its types reaches (conventions 5.1), and each of them plays the class, so end
+   * it with `default: "none"` and use a class with motion only on a Item no other commit of its
+   * kind reaches. Ignored (dev warning) in JS-free mode.
    *
    * Static: setting or unsetting it remounts the element. Any value, `"none"` included, makes a
    * mount or `<Activity>` reveal inside a transition start a document view transition (a ~250 ms

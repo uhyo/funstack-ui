@@ -260,3 +260,28 @@ document keydown listener (JS path prevents). design/components/tabs.md and conv
   not seen in the next runs. The switched row now asserts no non-`<select>` violation at its
   end too, and every violation assertion prints the element or the HTML around the position, so
   a recurrence names its source.
+## View transition images (2026-11-30, #242)
+
+CI WebKit (Playwright 27.2) failed two #242 rows; a temporary probe (CI run 46347851379, all
+three engines) read `getAnimations()` and `getComputedStyle(html, "::view-transition-<kind>(name)")`
+at `ready`:
+
+- **An image with no capture.** For a boundary that only exits (old capture, no new) or only
+  enters, Chromium and Firefox list no animation for the missing side and report
+  `animation-name: none`. WebKit lists an animation for it and reports the class's
+  `animation-name`. In all three the missing side's computed size is the UA default
+  (`width: 100%`, `height: auto`): the pseudo-element is not generated, so nothing is painted.
+  Not visible. Rows that ask which images animate filter with `imageGenerated(pseudo)`
+  (`__tests__/browser-helpers.ts`: `height !== "auto"`), no engine branch.
+- **An unchanged named boundary (a kind map on a parent `Menu.Popup`, a submenu opens).**
+  Chromium and Firefox run the class on both images (old 1→0, new 0→1). WebKit generates both
+  images (170×66) and reports the class's `animation-name` on both, but runs only the new one:
+  `getAnimations()` has no animation for the old image and its computed opacity is 1 at
+  `ready`. The old image stays opaque under the new one fading in. With identical images (an
+  unchanged parent) that looks the same as the cross-fade; with different images the old one
+  shows through until the end instead of fading. A WebKit difference in a map's behaviour on
+  an unchanged boundary, not the library's (the string case does not name the parent). The
+  menu row branches on `browserName === "webkit"` (no feature check fits).
+- This matches the older note in `overlay-browser-suite.tsx` ("WebKit lists the animation of
+  its group under `::view-transition-new`"): WebKit's per-image animation bookkeeping differs,
+  so image-level assertions there stay Chromium/Firefox-only or go through `imageGenerated`.

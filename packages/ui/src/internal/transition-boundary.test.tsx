@@ -60,6 +60,9 @@ describe("useTransitionBoundary (conventions 5.1, #242)", () => {
     expect(TYPE).toBe("fsui-i-_5f_r_5f_1_5f_");
     expect(instanceTransitionType("_r_1_", "a b")).toBe("fsui-i-_5f_r_5f_1_5f_-a_20_b");
     expect(instanceTransitionType("«r1»")).toMatch(/^fsui-i-[A-Za-z0-9_-]+$/);
+    // `-` is escaped, so the id / key separator cannot be forged.
+    expect(instanceTransitionType("a-b")).not.toBe(instanceTransitionType("a", "b"));
+    expect(instanceTransitionType("a", "b-c")).not.toBe(instanceTransitionType("a-b", "c"));
   });
 
   it("returns the node itself when transition is undefined", () => {

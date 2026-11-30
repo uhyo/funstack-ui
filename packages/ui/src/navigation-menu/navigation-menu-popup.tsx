@@ -91,9 +91,10 @@ export interface NavigationMenuPopupProps extends Omit<
    * transition needs a map keyed on `fsui-navigation-menu-open` / `-close` plus
    * `addTransitionType("fsui-navigation-menu-open")` (or `-close`) in that transition; the string
    * alone does not answer it. A type map is React's, passed as `default` unchanged: it names
-   * every panel that has it in every commit with its types, and each of them plays the class, so
-   * end it with `default: "none"` and use a class with motion only on a panel that is alone on
-   * the page. Dismissals animate with CSS only. Ignored (dev warning) in JS-free mode.
+   * every panel that has it and that a commit with its types reaches (conventions 5.1), and each
+   * of them plays the class, so end it with `default: "none"` and use a class with motion only on
+   * a panel no other commit of its kind reaches. Dismissals animate with CSS only. Ignored (dev
+   * warning) in JS-free mode.
    *
    * Static: setting or unsetting it remounts the element. Any value, `"none"` included, makes a
    * mount or `<Activity>` reveal of the Popup inside a transition start a document view

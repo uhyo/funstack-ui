@@ -126,8 +126,8 @@ export interface ButtonProps extends Omit<
    * `fsui-button` by each run, so another Button's action, an unrelated commit and a content
    * change of its own start no view transition through it. A Button without `action` adds no
    * type, so its string animates only its mount and unmount. A map keyed on `fsui-button` names
-   * every Button that has it whenever any Button's action ends, and each plays the class: end a
-   * map with `default: "none"`.
+   * every Button that has it and that the commit reaches whenever any Button's action ends, and
+   * each plays the class: end a map with `default: "none"`.
    *
    * Static: setting or unsetting it remounts the element. Any value, `"none"` included, makes a
    * mount or `<Activity>` reveal inside a transition start a document view transition (a ~250 ms
