@@ -925,7 +925,11 @@ useEffect(() => {
         <a href="/concepts/action-props#await-only">
           Return the promise only when the UI must wait for it
         </a>
-        ). The menu then closes at once:
+        ). The menu then closes at once, unless another action is pending (
+        <a href="/concepts/action-props#pending-actions-hold-transitions">
+          Pending actions hold other transitions
+        </a>
+        ):
       </p>
       <CodeBlock>{`<Menu.Item
   action={() => {
@@ -945,8 +949,10 @@ useEffect(() => {
         </li>
         <li>
           An item that moves or removes the element focus returns to when the menu closes (a Trigger
-          inside the card it moves) leaves focus on <code>&lt;body&gt;</code>: focus the content in
-          its new place yourself once the change is committed. The menu does not take focus back
+          inside the card it moves) leaves focus on <code>&lt;body&gt;</code>. Focus the content in
+          its new place yourself once the change is committed, but only if focus is still on{" "}
+          <code>&lt;body&gt;</code> or inside the moved content: the save can finish a second after
+          the menu closed, when the user is typing somewhere else. The menu does not take focus back
           from an element outside it.
         </li>
         <li>

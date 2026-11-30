@@ -399,7 +399,7 @@ export function TabsPage() {
       />
 
       <h3 id="recipes">Recipes</h3>
-      <h4>Controlled by a router</h4>
+      <h4 id="router">Controlled by a router</h4>
       <CodeBlock>{`// \`section\` comes from the URL; navigating is the state update.
 <Tabs.Root value={section} valueChangeAction={(next) => navigate(\`/settings/\${next}\`)}>
   ...
@@ -411,12 +411,13 @@ export function TabsPage() {
       <p>
         Whether the Panel&apos;s <code>transition</code> animates a switch, and whether a pending
         action holds it, depends on how the router renders a navigation. A router that keeps its
-        state in an external store (TanStack Router) renders every navigation urgently, Back and
-        Forward included: the Panel switches with no view transition, and nothing holds it (
-        <a href="/concepts/transitions#urgent-controlled">
-          A controlled part changed by an urgent update
-        </a>
-        ).
+        state in an external store (TanStack Router) renders every navigation urgently: the Panel
+        switches in a synchronous commit, and nothing holds it. Back and Forward start no view
+        transition. A click or an arrow key does start one, when the Tabs&apos; action ends, but the
+        Panel has already switched, so it shows no useful animation and still has every cost of a
+        view transition. With such a router, leave <code>transition</code> off the Panels, or mirror
+        the value into React state (
+        <a href="/concepts/transitions#tanstack-router">Worked example: TanStack Router</a>).
       </p>
       <h4>Tabs as links</h4>
       <CodeBlock>{`<Tabs.Tab value="docs" render={<a href="/docs" />}>Docs</Tabs.Tab>`}</CodeBlock>

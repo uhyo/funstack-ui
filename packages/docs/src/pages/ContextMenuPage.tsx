@@ -272,10 +272,13 @@ export function ContextMenuPage() {
         An item whose action removes or moves its own region must place focus itself. A Delete that
         removes the card, or a "Move to" that renders it in another list (React mounts it again
         there, as a new element), leaves the menu nothing to return focus to: the element focused at
-        the open is gone, and focus ends on <code>&lt;body&gt;</code>. A keyboard user then starts
-        again from the top of the page. Focus the card in its new place, or a neighbour of the
-        removed one, once the change is committed (from a ref callback or an effect). The menu does
-        not take focus back from an element outside it.
+        the open is gone, and focus ends on <code>&lt;body&gt;</code>, so a keyboard user loses
+        their place. Focus the card in its new place, or a neighbour of the removed one, once the
+        change is committed (from a ref callback or an effect). When the change commits later than
+        the close (a save in the background), the user may be working elsewhere by then: move focus
+        only if it is still on <code>&lt;body&gt;</code> (
+        <code>document.activeElement === document.body</code>) or inside the card. The menu does not
+        take focus back from an element outside it.
       </p>
 
       <h4>Press-drag-release</h4>
