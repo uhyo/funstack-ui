@@ -2284,13 +2284,15 @@ return useTransitionBoundary("Tabs.Panel", transition, ctx.instanceType, panel);
 **The string is a type map (#242).** react-dom decides to start a document view transition in
 the before-mutation phase, when it writes `view-transition-name` on the elements of every
 boundary whose `update` class is not `"none"` for the commit's types. It does this before it
-knows whether anything in the boundary changed, for every boundary in the tree that has a DOM
-element, in every commit whose lanes are all transition, retry or idle lanes (a
-`useDeferredValue` render and a Suspense retry included). When nothing changed, React hides
-the transition after the fact but does not abort it. So one mounted boundary with a class as
-`default` turns **every** transition commit on the page into a view transition of 250 ms or more
-(the UA root animation, or the class's own duration if longer), whether the boundary's element
-is visible, `display: none` or a closed top-layer element. Each one holds the next transition
+knows whether anything in the boundary changed, for every boundary **it reaches** ("Which
+boundaries a commit reaches", below) that has a DOM element, in every commit whose lanes are
+all transition, retry or idle lanes (a `useDeferredValue` render and a Suspense retry
+included). When nothing changed, React hides the transition after the fact but does not abort
+it. So one mounted, reached boundary with a class as `default` turns that transition commit
+into a view transition of 250 ms or more (the UA root animation, or the class's own duration
+if longer), whether the boundary's element is visible, `display: none` or a closed top-layer
+element. A Dialog, Popover, Menu, Combobox, MultiSelect, Collapsible or Button rendered next
+to the app's content is reached by nearly every commit. Each one holds the next transition
 commit until it finishes and costs input ("Input during a view transition", below).
 `memo/architect/242-notes.md` has the source reading and the measurements.
 
@@ -2329,10 +2331,36 @@ changed, and react-dom does not drop the ones that did not change. Its root case
 names and hides groups only when **no** boundary changed size or was otherwise marked as
 affecting its parent; once one did (an item that opens, a popup that is shown), every other
 named boundary keeps its name and its class, and the class's keyframes play on two identical
-images. A fade hides that; a slide or a scale does not: an open item above the one that opens
-slides, the selected Panel of a second Tabs slides when the first Tabs switches, and each of
-them takes no pointer input while it plays. A submenu's open made the parent `Menu.Popup`
-play its class the same way. With the instance type only the owner's parts are named.
+images. A fade hides that; a slide or a scale does not. Among the boundaries the commit reaches
+(below), that is: an open item above the one that opens in the same Accordion; every other
+Button with a string in the same toolbar or form row when one Button's action ends; a
+Collapsible next to the one that opens; a non-modal Dialog or a Popover rendered next to the
+one that opens; the parent `Menu.Popup` when its submenu opens; and the Panel or Item
+**around** a nested Tabs or Accordion whenever the inner change alters its size. Each takes no
+pointer input while it plays. With the instance type only the owner's parts are named.
+
+**Which boundaries a commit reaches** (react-dom 19.3.1; `memo/architect/242-notes.md`,
+probe `reach.browser.test.tsx`, Chromium and Firefox). Not "every boundary on the page":
+
+1. **Every boundary that is an ancestor of something the commit changes**, at any depth.
+2. **Every boundary under a fiber that hangs off the changed path** (a child of an ancestor of
+   the change, with nothing of its own to commit), **as long as no DOM element lies between
+   that fiber and the boundary**. The fiber itself may be a DOM element; components, fragments
+   and context providers in between do not count. So next to a changed `<p>` in one `<div>`:
+   `<ViewTransition>`, `<div><ViewTransition>` and `<Wrapper><ViewTransition>` are reached;
+   `<div><div><ViewTransition>` and `<Wrapper><div><ViewTransition>` are not (a host element
+   clears the "has a boundary below" bit that the walk follows).
+
+For the library's parts:
+
+| Part | Boundary sits | Reached by a commit that changes |
+| --- | --- | --- |
+| The overlay Popups, `Collapsible.Root`, `Button` | at the top of the component's output (the Root renders no element, or the boundary wraps it) | anything whose changed path passes the part's parent, or the parent's parent element: in practice almost any commit near it |
+| `Tabs.Panel`, `Accordion.Item` and `Panel`, `NavigationMenu.Popup`, `Collapsible.Panel` | under the component's own root element | something **inside that root element** (another item, a badge in a Tab), or something inside the part itself; **not** a change elsewhere on the page, and not another instance next to it |
+
+So a second Tabs or Accordion beside the first is never named by the first one's change,
+with a string or with a map; nested ones are (rule 1). The instance type does not depend on
+any of this: it is the rule that stays right when the layout or React's walk changes.
 
 What follows for a consumer:
 
@@ -2354,10 +2382,17 @@ What follows for a consumer:
   </Accordion.Item>
   ```
 
-- **A change the library did not dispatch carries no instance type and does not animate with
-  a string**: a controlled parent that sets the state in its own transition, a snap-back, a
-  `useDeferredValue` render, a Suspense reveal or any other content change inside a shown part
-  (a Slider step inside an Accordion panel, Combobox results in an open popup). A controlled
+- **A change the library did not dispatch carries no instance type, so the string's `update`
+  class does not apply to it**: a controlled parent that sets the state in its own transition,
+  a snap-back, a `useDeferredValue` render, a Suspense reveal or any other content change
+  inside a shown part (a Slider step inside an Accordion panel, Combobox results in an open
+  popup). **`enter` and `exit` still do**: a part whose boundary mounts, unmounts, or is
+  revealed or hidden by an `<Activity>` in that commit animates with the string, whoever
+  caused it and with no type. That is a `Tabs.Panel` with `keepMounted` `false` or `true` on a
+  controlled switch (only `"until-found"` keeps the boundary and is an `update`), and any part
+  the consumer renders conditionally in the change. The parts whose own change is an `update`
+  are the ones that need the type: every Popup (the element stays mounted), `Accordion.Item`
+  and `Collapsible.Root` (the `<details>` stays), `Button`. A controlled
   parent uses a map keyed on the public kinds and names the cause, as React intends:
 
   ```tsx
@@ -2373,9 +2408,10 @@ What follows for a consumer:
   also matches the library's own dispatches (a Close part), which carry the same kinds. A
   consumer's own type name works as well. A change with no transition to put a type in
   (`useDeferredValue`) needs a map with a `default` entry.
-- **A map names every part that has it, in every commit that carries the type**, changed or
-  not, and each named part plays the class (above). So a class with motion in a map is for a
-  part that is alone of its kind on the page, or for `"auto"`.
+- **A map names every part that has it and that the commit reaches** ("Which boundaries a
+  commit reaches"), in every commit that carries the type, changed or not, and each named part
+  plays the class (above). So a class with motion in a map is for a part with no other part of
+  its kind in reach (the items of one Accordion always are), or for `"auto"`.
 - **A map is React's, every entry of it.** A typed entry resolves in every commit that carries
   the type. A `default` entry resolves in every other eligible commit on the page, which is
   the cost described above: `{ default: "fade" }` on a mounted part is #242 by explicit choice,
@@ -2519,7 +2555,7 @@ Per kind of part:
 | Optimistic state (a checkable, `Tabs.Tab`, `Accordion.Trigger`, `Collapsible.Trigger`, `Tabs.Indicator`): no `transition` prop | CSS `transition` on the data attribute or on the anchored insets (`[data-pressed]`, `[data-selected]`, `position-anchor` following the optimistic tab) | The flip lands in a sync-lane commit; `<ViewTransition>` never fires for it, on click or on rollback. |
 | Committed state (`Tabs.Panel`, `Accordion.Panel`, a library-driven `Popup`) | `transition` prop | The change lands in the transition-lane commit that settles the action, which carries the part's types. Mount-prone parts (a Panel with `keepMounted={false}` or `true`) pay the page cross-fade on every mount or reveal once `transition` is set; with `"until-found"` only updates happen. A boundary that mounts *under a new DOM element* is shielded: Dialog's children mount under the `<dialog>` element on a plain open, so a plain open starts no view transition even with `transition` set; only a nested Popup mounting together with outer content, or a Root inserted by a transition, pays. |
 | `pending` leaving (Button), content the parent changes in the same commit as the library's dispatch | `transition` prop | Same commit as above. |
-| A controlled change from the parent's own transition, a snap-back, content that changes inside the part in a commit of its own | a map keyed on the public kind plus `addTransitionType` with it in the parent's transition; or a map with a `default` entry; or the consumer's own `<ViewTransition>` inside the part | The commit carries no `fsui-*` types (section 5.3), so a string resolves `"none"` and starts nothing. |
+| A controlled change from the parent's own transition that is an `update` of the part (5.1: not one that mounts or reveals it), a snap-back, content that changes inside the part in a commit of its own | a map keyed on the public kind plus `addTransitionType` with it in the parent's transition; or a map with a `default` entry; or the consumer's own `<ViewTransition>` inside the part | The commit carries no `fsui-*` types (section 5.3), so a string resolves `"none"` and starts nothing. |
 | Any part with `transition` absent | nothing (no boundary rendered) | Baseline timing; a switch or open calls no `startViewTransition`. |
 
 `Tabs.Indicator` therefore follows optimistic selection, renders no `<ViewTransition>` and has no
@@ -2541,11 +2577,12 @@ map is forwarded as `default`, so React's documented resolution rules apply unch
 is the short form of a map keyed on the instance's own dispatch, plus the part's own enter and
 exit (5.1, "The string is a type map"): it animates what the library dispatched for **that
 instance**, not every update on the page and not every part of its kind. No map a consumer
-can write is equal to it; the nearest one names every Tabs on the page:
+can write is equal to it; the nearest one answers every Tabs switch whose commit reaches the
+Panel (5.1: a Tabs nested inside this Panel, for one):
 
 ```tsx
 <Tabs.Panel value="billing" transition="fade" />                                    // this Tabs
-<Tabs.Panel value="billing" transition={{ "fsui-tabs": "fade", default: "none" }} /> // any Tabs
+<Tabs.Panel value="billing" transition={{ "fsui-tabs": "fade", default: "none" }} /> // any Tabs switch that reaches it
 
 <Tabs.Panel
   value="billing"

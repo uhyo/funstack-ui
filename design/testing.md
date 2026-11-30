@@ -64,19 +64,30 @@ interaction); with `transition="none"` it is called where the boundary is the to
 subtree. Where a new DOM element shields the boundary (Dialog's plain open: children mount under
 the `<dialog>`), the row asserts zero calls in both cases. **Every part with `transition`**
 (the type table of conventions 5.1) also gets the **unrelated-update rows** (#242), in all three
-engines, with `transition="fade"`: a transition that changes a sibling outside the part calls
+engines, with `transition="fade"`: a transition that changes a sibling **React reaches the part from**
+(conventions 5.1, "Which boundaries a commit reaches": next to the part for the overlay
+Popups, `Collapsible.Root` and `Button`; **inside the component's root element** for
+`Tabs.Panel`, the Accordion parts, `NavigationMenu.Popup` and `Collapsible.Panel`) calls
 `document.startViewTransition` zero times while the part is at rest in each of its states (a
 Popup closed and mounted, and open; a Panel selected; an Item expanded; a Button idle); a
 transition that changes content inside the shown part calls it zero times; the library's own
 dispatch calls it once, with an animation on the part's own `::view-transition-*`
-pseudo-elements; **a second instance of the same component with the same string, when the
-first one changes, gets no `::view-transition-*` pseudo-element** (the instance row); a
-controlled change made by the parent's own `startTransition` calls it zero times with a string,
-with or without `addTransitionType` of the public kind, and once with a map keyed on that kind
-plus the `addTransitionType` call; an unrelated
+pseudo-elements; **a second instance of the same component with the same string, placed where
+the first one's change reaches it, gets no `::view-transition-*` pseudo-element** (the
+instance row: beside the first for the top-of-output parts; for Tabs and Accordion the first
+is **nested inside** the second's Panel and its change alters the Panel's size; the items of
+one Accordion are the row as they are); a controlled change made by the parent's own
+`startTransition` **that is an `update` of the part** calls it zero times with a string, with
+or without `addTransitionType` of the public kind, and once with a map keyed on that kind plus
+the `addTransitionType` call (every part but `Tabs.Panel` with `keepMounted` `false` or
+`true`, whose controlled switch mounts or reveals the Panel and runs one view transition
+through `enter` / `exit` with a string and no type: that row asserts 1); an unrelated
 transition after the animation has finished calls it zero times. One contrast row per file
-pins React's meaning of a map: `transition={{ default: "fade" }}` and an unrelated transition
-give one call. Shared as `unrelatedUpdateRows` in `src/__tests__/browser-helpers.ts`; the count
+pins React's meaning of a map, in the same layout as the row it contrasts with:
+`transition={{ default: "fade" }}` and the reaching unrelated transition give one call, and a
+map keyed on the public kind in the instance row's layout gives the second instance its
+pseudo-elements. A row and its contrast row must differ on the code before #242 as well: a
+layout React does not reach passes with any implementation and pins nothing. Shared as `unrelatedUpdateRows` in `src/__tests__/browser-helpers.ts`; the count
 is taken from the spy, never from timing. When a component depends on platform APIs
 jsdom lacks (Popover, anchor positioning), the rows that need them go in a sibling
 `foo.browser.test.tsx`, which vitest runs in headless Chromium (browser mode, see `CLAUDE.md`);

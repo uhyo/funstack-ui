@@ -58,3 +58,31 @@
 [242g] firefox layout div: closed+unrelated=0 | open(+unrelated during)=1 anims=[new(_t_0_):-ua-view-transition-fade-in] dur=269 n=2 | open+unrelated=0 | open+innerContent=0 | close=1 anims=[old(_t_0_):-ua-view-transition-fade-out] | unmountWhileOpen=1 anims=[old(_t_0_):-ua-view-transition-fade-out] errors=[]
 [242g] firefox passive dialog: closed+unrelated=0 | open(+unrelated during)=1 anims=[new(_t_3_):-ua-view-transition-fade-in] dur=271 n=2 | open+unrelated=0 | open+innerContent=0 | close=1 anims=[old(_t_3_):-ua-view-transition-fade-out] | unmountWhileOpen=1 anims=[old(_t_3_):-ua-view-transition-fade-out] errors=[]
 [242g] firefox passive div: closed+unrelated=0 | open(+unrelated during)=1 anims=[new(_t_2_):-ua-view-transition-fade-in] dur=270 n=2 | open+unrelated=0 | open+innerContent=0 | close=1 anims=[old(_t_2_):-ua-view-transition-fade-out] | unmountWhileOpen=1 anims=[old(_t_2_):-ua-view-transition-fade-out] errors=[]
+
+reach.browser.test.tsx (design/242c):
+[reach] chromium B(outer) > U  (ancestor): calls=1 named=[outer] images=2 hiddenGroups=0
+[reach] chromium B(outer) > div > B(inner) > U  (nested, no resize): calls=1 named=[outer,inner] images=3 hiddenGroups=1
+[reach] chromium B(outer) > div > B(inner) > U grows  (nested, inner resizes): calls=1 named=[outer,inner] images=4 hiddenGroups=0
+[reach] chromium B(outer) > div > div > U  (ancestor, deep): calls=1 named=[outer] images=2 hiddenGroups=0
+[reach] chromium div>[U, B]: calls=1 named=[b] images=1 hiddenGroups=1
+[reach] chromium div>[U, Fn>Fn>B]: calls=1 named=[b] images=1 hiddenGroups=1
+[reach] chromium div>[U, Fn>div>B]: calls=0 named=[] images=0 hiddenGroups=0
+[reach] chromium div>[U, div>B]: calls=1 named=[b] images=1 hiddenGroups=1
+[reach] chromium div>[U, div>Fn>B]: calls=1 named=[b] images=1 hiddenGroups=1
+[reach] chromium div>[U, div>div>B]: calls=0 named=[] images=0 hiddenGroups=0
+[reach] chromium div>[div>U, div>B]: calls=1 named=[b] images=1 hiddenGroups=1
+[reach] chromium div>[div>[U, div>B], x]  (U inside the same root element): calls=1 named=[b] images=1 hiddenGroups=1
+[reach] chromium div>[div>div>U, B]: calls=1 named=[b] images=1 hiddenGroups=1
+[reach] firefox B(outer) > U  (ancestor): calls=1 named=[outer] images=2 hiddenGroups=0
+[reach] firefox B(outer) > div > B(inner) > U  (nested, no resize): calls=1 named=[outer,inner] images=3 hiddenGroups=1
+[reach] firefox B(outer) > div > B(inner) > U grows  (nested, inner resizes): calls=1 named=[outer,inner] images=4 hiddenGroups=0
+[reach] firefox B(outer) > div > div > U  (ancestor, deep): calls=1 named=[outer] images=2 hiddenGroups=0
+[reach] firefox div>[U, B]: calls=1 named=[b] images=1 hiddenGroups=1
+[reach] firefox div>[U, Fn>Fn>B]: calls=1 named=[b] images=1 hiddenGroups=1
+[reach] firefox div>[U, Fn>div>B]: calls=0 named=[] images=0 hiddenGroups=0
+[reach] firefox div>[U, div>B]: calls=1 named=[b] images=1 hiddenGroups=1
+[reach] firefox div>[U, div>Fn>B]: calls=1 named=[b] images=1 hiddenGroups=1
+[reach] firefox div>[U, div>div>B]: calls=0 named=[] images=0 hiddenGroups=0
+[reach] firefox div>[div>U, div>B]: calls=1 named=[b] images=1 hiddenGroups=1
+[reach] firefox div>[div>[U, div>B], x]  (U inside the same root element): calls=1 named=[b] images=1 hiddenGroups=1
+[reach] firefox div>[div>div>U, B]: calls=1 named=[b] images=1 hiddenGroups=1
