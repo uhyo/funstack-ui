@@ -1006,6 +1006,15 @@ has no `transition` prop in v0 (its optimistic flip is a sync render, convention
 settle animates nothing visible), consistent with Toggle keeping `transition` only because its
 element can change content. Recorded as a conventions question (feedback 4).
 
+**A submenu and the parent's `transition` (#242).** A submenu's Root is its own owner
+(conventions 5.1): its open and close add its own instance type, so a string on the parent
+`Menu.Popup` is not named and does not play when a submenu opens, and a string on the submenu's
+Popup animates the submenu alone. A **map** keyed on `fsui-menu-open` / `fsui-menu-close`
+names every `Menu.Popup` that has it in every menu's open and close, the submenu's included, so
+the parent plays the class when its submenu opens (react-dom keeps the class on an unchanged
+boundary once another one changed size). There is no separate public kind for a submenu: use
+the string on menus that have submenus.
+
 ---
 
 ## 10. Async walkthroughs

@@ -53,7 +53,7 @@ and a hidden input that follows the optimistic value.
 | 10 | Positioning | Inline `position-area: self-block-end span-self-inline-end; position-try-fallbacks: flip-block; min-width: anchor-size(width)` on Popup (`self-*` logical keywords: the listbox follows the popup's own inherited direction, so a `dir="rtl"` container flips it as a page-level `dir="rtl"` does, 7.2; v1 used the plain `block-end span-inline-end`, which resolves against the root). No `side` / `align`: a listbox goes below or above its input. No `data-side`. `style` overrides. |
 | 11 | Announcements | `ariaNotify()` on the List when results settle (not while stale or loading; the counts are read through refs, 6.4); no live region. **A default English message ships** (`"No results"`, `"1 result"`, `"N results"`; user decision on question 6), overridable through `announce(count, state)` for localisation. The library's first built-in UI string; the convention it sets (built-in strings are English defaults, always overridable) is in conventions 11. |
 | 12 | Pending and state exposure | `data-pending` on Input (value or open in flight), Trigger (open in flight), the optimistic target Option; `data-open` on Input and Trigger; `data-selected`, `data-active`, `data-disabled` on Option; `data-stale` on Popup, List and Input; `aria-busy` on the List while stale or loading; `data-empty` on the List (no options), on the Input (no selection) and on `Chips` (no chips): the one word for "empty" (conventions 4.1). `data-invalid` on the Input inside a Field. Every attribute has its state field. |
-| 13 | ViewTransition | `transition` on `Combobox.Popup`, wrapping the `<div popover>` itself (conventions 5.1): library-driven opens and closes animate in every engine. A string is keyed on `fsui-combobox-open` / `-close` (conventions 5.1), so a deferred results render and a keystroke start no view transition; a map with a class on `default` does answer them. Types `fsui-combobox`, `fsui-combobox-open` / `-close`, `fsui-combobox-select`. |
+| 13 | ViewTransition | `transition` on `Combobox.Popup`, wrapping the `<div popover>` itself (conventions 5.1): library-driven opens and closes animate in every engine. A string is keyed on the Root's instance type, added by its open and close dispatches only (conventions 5.1), so a deferred results render, a value dispatch and a keystroke start no view transition; a map with a class on `default` does answer them. Types `fsui-combobox`, `fsui-combobox-open` / `-close`, `fsui-combobox-select`. |
 | 14 | Not in v1 | Inline autocompletion (`aria-autocomplete="both"`), virtualization, a built-in filter, `Separator`, `Combobox.Input` inside the popup (searchable select), context-menu-style anchors. Section 13. |
 | 15 | Files | Every part file is `"use client"`. Before hydration the Input is a plain text field (typing works and is adopted at mount); nothing opens. |
 | 16 | Multiple selection | `Combobox.Root multiple` (fixed at mount; single stays the default and is unchanged): `value` is `string[]` in pick order, `valueChangeAction(next, { added, removed, … })` under the set-valued rules (conventions 2.2, 2.5, 3.3: every resolved change is kept). A pick **toggles** the option, **clears the text** and **leaves the listbox open**; `aria-multiselectable` on the List. Chips render from the optimistic value (`Chips` / `Chip` / `ChipRemove`); Backspace in the empty input removes the last chip, the inline-start arrow at the caret's start moves focus into the chips. One hidden input per value; `required` on the Input means "at least one". Section 15. |
@@ -576,8 +576,8 @@ export interface ComboboxPopupProps
   /**
    * Forwarded to the `<ViewTransition default>` around the popover element itself. Animates
    * library-driven opens and closes (typing-open, Trigger, accepted option) in every engine;
-   * dismissals are the browser's (CSS only). A string is keyed on `fsui-combobox-open` and
-   * `fsui-combobox-close`, so results that change inside the open popup, and keystrokes, start
+   * dismissals are the browser's (CSS only). A string animates this
+   * Combobox's own opens and closes, so results that change inside the open popup, and keystrokes, start
    * no view transition. A type map is React's: end it with `default: "none"`, or every results
    * render cross-fades and typed characters can be lost. Static (conventions 5.1).
    */
@@ -1390,9 +1390,9 @@ controlled) animate in every engine (the Trigger's close included: it is an invo
 popup, so its press is not a light dismiss, 3.3). Three things specific to this component:
 
 - **Deferred results renders and the string.** React makes an update from `useDeferredValue`
-  eligible for a view transition. `transition="pop"` is the map
-  `{ "fsui-combobox-open": "pop", "fsui-combobox-close": "pop", default: "none" }` (conventions
-  5.1, "The string is a type map", #242), so it animates the open and the close and nothing
+  eligible for a view transition. `transition="pop"` is keyed on the Root's instance type,
+  which only its open and close dispatches add (conventions 5.1, "The string is a type map",
+  #242), so it animates the open and the close and nothing
   while the user types. This matters most here: react-dom can lose a character typed in the
   frame in which a view transition starts (conventions 5.1, "Input during a view transition").
   A hand-written map must end with `default: "none"` for the same reason, and must not be

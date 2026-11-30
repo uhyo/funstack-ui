@@ -18990,3 +18990,128 @@ NavigationMenu props table recommends, crashed on the first re-render.
   Against the first version, 7 of these fail. The setter row and the lifecycle rows already
   passed: the same merged ref moving to a new node was handled, and the bug needed two merged
   refs.
+
+## 2026-11-30, #242: a string `transition` is keyed on the instance, not on the kind
+
+Amends "2026-11-30, #242: a string `transition` is a type map of the part's own types" after
+its implementation (`dev/242`, `memo/developer/issue-242.md`). **Pending the user's decision**
+(end of this entry); written as the recommended rule.
+
+**What was wrong.** That entry keyed a string on the part's public kinds (`fsui-accordion-open`,
+`fsui-tabs`, `fsui-button`) and said that React "animates the ones that changed or moved and
+hides the rest" (conventions 5.1, `accordion.md` 8.3). react-dom 19.3.1 does not: in the root
+case of `commitAfterMutationEffectsOnFiber` the unchanged boundaries are restored and hidden
+only when no boundary changed size (`!viewTransitionContextChanged &&
+!rootViewTransitionAffected`); otherwise the list is dropped and each of them keeps its name
+and class, so the class plays on two identical images. I read that branch for the "nothing
+changed" case only. Measured by the developer: of four Accordion items with
+`transition="slide"`, opening one makes all four play the class, the open one above it
+included; and a submenu's open makes the parent `Menu.Popup` play its class. A fade hides it,
+a slide or a scale does not, and each playing part takes no pointer input.
+
+**Changed rules.**
+
+- **Conventions 5.1.** A string renders
+  `default={{ [the owner's instance type]: c, default: "none" }}` plus `enter` / `exit`. The
+  instance type (`fsui-i-<id>`, internal) is added next to the public types by the dispatch
+  that changes the owner's state: the Root for the overlay Popups (a submenu's Root is its own
+  owner), the Item for `NavigationMenu.Popup`, the Tabs Root for `Tabs.Panel`, the item for
+  `Accordion.Item` / `Panel` (each item in `details.added` / `details.removed`), the Root for
+  Collapsible, the Button for `Button`. The table of public kinds per part is replaced by the
+  table of owners.
+- **Siblings.** Parts of other instances are not named by a string. The items below an opening
+  `Accordion.Item` cross-fade with React's root cross-fade or jump. To move them: a map with
+  `"auto"` on the Item and the string on the Panel (snippet in 5.1). This reverses the revised
+  decision 3 ("open siblings with a string slide").
+- **Controlled changes.** `addTransitionType("fsui-dialog-open")` alone no longer makes a string
+  animate; the parent passes a map keyed on the public kind and adds the type. This changes
+  breaking point 1 of the earlier entry.
+- **Maps.** Unchanged: React's. The text now says that a map names every part that has it in
+  every commit with the type and that each plays the class.
+- **Menu (`menu.md` 9).** No separate kind for a submenu; the string is right by itself, a map
+  on the parent plays at a submenu's open (documented).
+- **5.2, 5.3, 5.5, `testing.md` 10.1** (the instance row; the controlled row), `accordion.md`
+  8.3, `collapsible.md` 8.3, `button.md` 9, `tabs.md` 10.2, `dialog.md`, `popover.md`,
+  `hover-card.md`, `combobox.md`, `multi-select.md`.
+- **5.5, Button.** A type added only in an action's sync prefix can be lost; Button adds its
+  types again after the action resolved (the developer's finding, already built).
+
+**Breaking, replacing point 1 of the earlier entry** (string form only):
+
+1. A controlled change the parent makes in its own transition does not animate with a string.
+   Use a map keyed on the public kind
+   (`{ "fsui-dialog-open": "fade", "fsui-dialog-close": "fade", default: "none" }`) and call
+   `addTransitionType("fsui-dialog-open")` in that transition.
+
+Points 2 and 3 stand. Relative to the release before #242 there is one more: other parts of
+the same kind no longer animate when one changes (Accordion siblings no longer slide with a
+string).
+
+**Rejected.**
+
+- *(a) Keep the kinds, recommend fade-like classes, warn about slide.* Leaves the documented
+  short form wrong for the classes people reach for first on Tabs, Drawer and Accordion, and
+  two Tabs on one page still animate each other.
+- *A submenu kind (`fsui-menu-submenu-open`).* Fixes one pair of instances; the same thing
+  happens between any two parts of a kind (two Tabs, a Popover inside a Dialog with the same
+  component nested, every Button). The instance type covers all of them.
+- *A neutral class for bystanders built into the string* (the instance type gives the class,
+  the kind gives a library class with no CSS, so moved siblings travel). React joins the
+  classes of every matching type, so the changed part would carry both; and it names every
+  part of the kind in every such commit again, with the input cost. Left to the consumer as
+  the Item-map recipe.
+- *The own-change gate of the first design.* It was instance-scoped by construction, but the
+  user rejected it for redefining `update`.
+
+**Implementation tasks.**
+
+1. `useTransitionBoundary(part, transition, instanceType, node)`: the string's map has the one
+   key. `openCloseTransitionTypes` and the per-part constants go.
+2. The instance type: one `useId`-based string per owner, in its context. Added wherever the
+   dispatch's public types are added (`transitionTypes` of `useControllableAction`): for the
+   overlay Roots only when `open` changes; Accordion: one per item in `details.added` and
+   `details.removed` (Root id plus the item's `value`); Tabs: the Root's; Button: next to
+   `fsui-button`, both adds.
+3. `menu.md` 9: the paragraph of this branch replaces the "Open:" paragraph `dev/242` added
+   there (the two branches touch the same place).
+4. JSDoc of every `transition` prop as in the component designs.
+5. Docs (Transitions page, component pages, skill bullet, release notes), in addition to the
+   earlier entry's list: "a string animates this instance"; the controlled recipe with a map;
+   the Accordion recipe for moving siblings; "a map names every part that has it, and each
+   plays the class: use `"auto"` or a part that is alone of its kind"; the instance type is
+   internal and may show up in `:active-view-transition-type()`.
+6. Add points 4 and 5 of `memo/architect/242-upstream-report.md` to the upstream report (#246).
+
+**Tests** (replacing the matching rows of the earlier entry).
+
+- Browser, shared rows, per part with `transition="slide"`: a second instance with the same
+  string has no `::view-transition-*` pseudo-element when the first changes; Accordion: of
+  items w (open, above), x (opens), y, z (open, below), only x has one.
+- Browser: parent `Menu.Popup transition="menu-in"`, a submenu opens: the parent has no
+  pseudo-element; the submenu's Popup with a string has `new(…)`.
+- Browser: controlled change from the parent's `startTransition`: string, with or without
+  `addTransitionType("fsui-dialog-open")`: 0 calls; map keyed on the kind plus the call: 1.
+- Browser: `Accordion.Item` with the `"auto"` map and `Accordion.Panel transition="fade"`:
+  y and z get a moving `::view-transition-group`, w a static one, x's Panel plays `fade`, no
+  other Panel does.
+- Browser: an Accordion item opens with a string and nothing else named: record what the items
+  below do (root cross-fade), so the docs sentence is measured.
+- jsdom: the dispatch adds the instance type exactly when the table says (an overlay's value
+  dispatch, a `Menu.CheckboxItem`: not), and the pinned rows of `dev/242` that assert "all four
+  play the class" for a string change to the rows above; the map rows keep that assertion as
+  React's behaviour.
+
+**Not probed by me.** Everything in this entry rests on the developer's probes and on the
+source; the instance-keyed string, the root cross-fade of unnamed siblings and the Item-map
+recipe are not measured yet.
+
+**For the user to decide (recommendations first).**
+
+1. The string keyed on the instance (this entry) against keeping the kinds and documenting
+   "fade only". Recommended: the instance.
+2. With the instance: Accordion siblings are not moved by a string, reversing the revised
+   decision 3. Recommended: accept, with the Item-map recipe in the docs.
+3. With the instance: a controlled parent needs a map, not just `addTransitionType`.
+   Recommended: accept.
+4. Submenu: no separate public kind. Recommended: none; a map on a parent menu plays at a
+   submenu's open, and the docs say so.

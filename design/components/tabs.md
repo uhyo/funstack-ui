@@ -687,11 +687,13 @@ Consequences, stated so nobody is surprised:
 ### 10.2 Wiring
 
 - `Panel`: when rendered, `<div …/>` wrapped in a `<ViewTransition>` **only
-  when `transition` is given** (conventions 5.1, #35). A string is keyed on `fsui-tabs`
-  (conventions 5.1, "The string is a type map", #242): a selected Panel at rest starts no view
+  when `transition` is given** (conventions 5.1, #35). A string is keyed on the Tabs Root's instance type
+  (conventions 5.1, "The string is a type map", #242; another Tabs on the page is not named): a selected Panel at rest starts no view
   transition for an unrelated commit, and content that changes inside it in a commit of its own
-  does not animate. A controlled `value` the parent changes in its own transition animates when
-  that transition calls `addTransitionType("fsui-tabs")`. This matters most here: a Panel with
+  does not animate. A controlled `value` the parent changes in its own transition needs a map keyed on
+  `fsui-tabs` and `addTransitionType("fsui-tabs")` in that transition (with `keepMounted` false
+  or true the Panel also mounts or is revealed, and `enter` / `exit` carry a string without
+  any type). This matters most here: a Panel with
   `keepMounted={false}` mounts on every switch and one with `keepMounted` is revealed by
   `<Activity>` on every switch; either would start the page cross-fade (measured about 300 ms per
   switch) if a boundary were present, so without the prop none is.

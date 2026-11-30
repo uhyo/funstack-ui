@@ -47,3 +47,31 @@ native input t dom="st"  -> onChange "st"
 Repro: `<input value={v} onChange={(e) => { setV(e.target.value); startTransition(() =>
 setQ(e.target.value)); }} />` plus any boundary with a class; typing "settings" with real key
 events gives "sttings", "settigs" and so on in about half the runs.
+
+## Addendum (2026-11-30), for the filed issue (#246)
+
+### 4. Unchanged boundaries keep their class once one boundary changed size
+
+In the root case of `commitAfterMutationEffectsOnFiber`, the names collected in
+`viewTransitionCancelableChildren` (boundaries that were named before mutation and turned out
+unchanged) are restored and hidden only inside
+`if (!viewTransitionContextChanged && !rootViewTransitionAffected)`. A boundary that changed
+size sets flag 32, which sets `viewTransitionContextChanged` on the way up; then the list is
+dropped (`viewTransitionCancelableChildren = null`) and every unchanged boundary stays named
+with its `view-transition-class`. The browser captures two identical images and the class's
+keyframes play on both. With the default cross-fade that is invisible, which may be the
+intent (keep those boxes out of the root cross-fade). With a custom class it is not: in a list
+of four boundaries with `default={{ "open": "slide", default: "none" }}`, opening one makes the
+other three play the slide, including one above it that did not move
+(`memo/developer/probes-242/siblings.browser.test.tsx` on `dev/242`, Chromium and Firefox).
+The docs say "it doesn't individually animate every `<ViewTransition>` on the page". Possible
+fix: keep the name for an unchanged boundary but not the class, or cancel the ones that
+neither changed nor moved.
+
+### 5. A transition type added in the sync prefix of an action can be lost
+
+Found by the developer (`memo/developer/issue-242.md` on `dev/242`, "Types lost"):
+`queueTransitionTypes` queues only on a root with a pending transition lane. In a
+`useTransition` action that schedules no transition update before its first `await`, the type
+goes to the entangled types and is re-queued only by a later `startTransition`; an action that
+never calls one ends in a commit without the type.
