@@ -634,7 +634,8 @@ export interface MenuRadioGroupValueChangeDetails extends ActionDetails {
 
 // `V` is the item value type (conventions 9.4.1): inferred from `value`, `defaultValue` or the
 // action's parameter, `string` otherwise. The function forms of `className`, `style`,
-// `children` and `render` receive `MenuRadioGroupState<V>`.
+// `children` and `render` receive `MenuRadioGroupState<InferredValue<V>>`
+// (a state setter as the only inference site would otherwise leave a function member in `V`).
 // `next` is never `null`. `Menu.RadioItem` is generic the same way.
 export interface MenuRadioGroupProps<V extends string = string> extends Omit<ComponentPropsWithRef<"div">, "role" | "className" | "style" | "children"> {
   value?: V | null;               // `null`: none selected; `undefined`: uncontrolled

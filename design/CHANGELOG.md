@@ -20018,3 +20018,33 @@ save pending in each:
 action, and every update the consumer makes inside an action still wait for unrelated pending
 actions (decision 6). Detached triggers (a `Menu.Item` that opens an uncontrolled Dialog)
 would remove most controlled overlays and are a separate design.
+
+## 2026-11-30, #254: review follow-up (S1, S2, N6 of `review/254`)
+
+- **S1, decided as a type fix.** A state setter as the only inference site infers
+  `V = SetStateAction<T>`, and `V & string` keeps `((prev: T) => T) & string`, so the
+  function-form state of a single-valued Root (and of an `exclusive` variant) was
+  `T | (fn & string)`. Row 3 of the inference table in 9.4.1 stays as written. `InferredValue<V>`
+  now also removes function members (`Exclude<V, (...args: never[]) => unknown>`), and **every**
+  Root's function-form state is `State<InferredValue<V>>`, not only the set-valued ones. `next`
+  of a single-valued Root stays plain `V` (it is the inference site). `Extract<V, string>` in
+  the props position was not used: it stops literal widening, as the review re-checked.
+  Probe (`memo/architect/probes-254/setter.tsx`; TypeScript 7.0.2, 5.9.3, 5.4.5, all rows on
+  all three): a setter alone and with a literal `defaultValue` gives `state.value` exactly
+  `T | null` on a Tabs-shaped and a RadioGroup-shaped Root; `defaultValue="teem"` is still an
+  error; literals, `null`, no props and an explicit type argument are unchanged; plain and
+  generic wrappers still spread. Not repaired: the editor hover on the Root shows the raw `V`.
+- **N6.** `value={["a"]} defaultValue={[]}` infers `"a"`. Accepted, recorded in 9.4.1.
+- **S2.** The non-null setter on a nullable Root is reported on `value` first. 9.4.1 says
+  what the docs show: the two fixes, and that the error can appear on `value`.
+
+**Implementation tasks.**
+
+1. `internal/types.ts`: `InferredValue<V>` as above.
+2. RadioGroup, `Menu.RadioGroup`, Tabs, Select, single Combobox, and the `exclusive` variants
+   of ToggleGroup and Accordion: the function forms of `className`, `style`, `children` and
+   `render` take `State<InferredValue<V>>`.
+3. Type rows (`testing.md` 10.1, "Value types (type)"): the setter alone, and with a literal
+   `defaultValue`, per Root, asserting the exact state type.
+4. Docs: the "Typed values" bullet on `null` on the Action props page gains the two fixes and
+   the note about `value`; the same in the release note. No change to the inference table.

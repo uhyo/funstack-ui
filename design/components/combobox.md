@@ -386,7 +386,8 @@ export interface ComboboxRootState<V extends string = string> {
 
 // `V` is the item value type (conventions 9.4.1): inferred from `value`, `defaultValue` or the
 // action's parameter, `string` otherwise. The function forms of `className`, `style`,
-// `children` and `render` receive `ComboboxRootState<V>`.
+// `children` and `render` receive `ComboboxRootState<InferredValue<V>>`
+// (a state setter as the only inference site would otherwise leave a function member in `V`).
 // With `allowCustomValue` the committed text is not an option's value, so `V` must be `string`
 // there: the prop next to a narrower `value` and action is a type error (conventions 9.4.1).
 // The signatures and the `multiple` variant are in 15.2. `Combobox.Option` and `Chip` are

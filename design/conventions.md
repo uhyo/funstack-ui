@@ -3592,12 +3592,35 @@ export interface RadioGroupRootProps<V extends string = string> extends … {
 - `extends {}` keeps a literal `null` or `undefined` from becoming `V` (it falls back to the
   constraint, and `{} & string` is `string`). A non-string (`value={1}`) is an error on
   `value`.
-- **An empty array literal infers `never`**, so the props of a set-valued Root name `V` in
-  their output positions through `InferredValue<V>` (`[V] extends [never] ? string : V`,
-  exported from `@funstack/ui/types`): `ChangeAction<InferredValue<V>[],
-  CheckboxGroupValueChangeDetails<InferredValue<V>>>` and the `State`. Input positions
-  (`value`, `defaultValue`) stay a plain `readonly V[]`: a conditional type there stops the
-  widening.
+- **Two things `V` can be inferred as that are not a value**, both repaired by
+  `InferredValue<V>` (`[V] extends [never] ? string : Exclude<V, (...args: never[]) =>
+  unknown>`, exported from `@funstack/ui/types`) in **output positions only**:
+  - an empty array literal infers `never`, which becomes `string`;
+  - a state setter as the only inference site infers its parameter, `SetStateAction<T>`, whose
+    updater-function member survives `V & string` as `((prev: T) => T) & string`; it is
+    removed.
+
+  So **the function-form state of every Root is `State<InferredValue<V>>`**, single-valued and
+  set-valued, in every variant of a union; and a set-valued Root also names it in `next` and
+  the details (`ChangeAction<InferredValue<V>[],
+  CheckboxGroupValueChangeDetails<InferredValue<V>>>`). A single-valued Root's `next` stays a
+  plain `V`: it is the site the setter is inferred from, and an action that is a setter has
+  no `next` for the consumer to read. Input positions (`value`, `defaultValue`) stay plain
+  too: a conditional type there stops the widening. With `<Tabs.Root
+  valueChangeAction={setTab}>` the state is then `T`, though an editor's hover on the Root
+  still shows the raw `V`.
+- **`value={["a"]}` with `defaultValue={[]}` infers `"a"`**: the empty array contributes
+  nothing, so the literal array is the only candidate and is not widened. Accepted: a
+  controlled value plus a default is not a meaningful pair, and each alone, or either as a
+  conditional (`value={cond ? ["a"] : []}`), gives `string`.
+- **What a non-null setter on a nullable Root reports.** `<RadioGroup.Root value={tab}
+  valueChangeAction={setTab}>` with `tab: Visibility` is an error (the `null` is real), as on
+  `exclusive` ToggleGroup and Accordion and on Combobox. TypeScript reports it on `value`
+  first, with a `V` it picked from the union, and the true message second (`Type 'null' is
+  not assignable to type 'SetStateAction<Visibility>'`). The docs show both fixes next to
+  the rule: `valueChangeAction={(next) => { if (next !== null) setTab(next); }}`, or a
+  nullable state (`useState<Visibility | null>`), and say that the error can appear on
+  `value`.
 - **A Root whose props are a union** (`ToggleGroup`, `Accordion`, `Combobox`) has one
   signature per variant, then the union for a consumer who spreads typed props:
 
