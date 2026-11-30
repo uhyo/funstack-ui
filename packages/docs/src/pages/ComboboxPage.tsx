@@ -1159,7 +1159,7 @@ if (shownLocale !== locale) {
         <a href="https://github.com/uhyo/funstack-ui/issues/251">#251</a>), so a{" "}
         <code>setOpen(false)</code> in the synchronous part of <code>valueChangeAction</code> is a
         transition update: the palette stays open until every action pending in the app has settled.
-        In a test app with a 1.5 s save pending, Enter took about 1.4 s to close the palette.
+        In a test app with a 1.5 s save pending, Enter took about 1.3 s to close the palette.
       </p>
       <p>
         To close the palette at once, queue the close and the command with{" "}
@@ -1183,8 +1183,8 @@ if (shownLocale !== locale) {
           <code>{"useTransitions={false}"}</code>, wherever <code>navigate()</code> is called (
           <a href="/concepts/react-router#use-transitions">React Router</a>). The palette closes at
           once, but the new route renders only when the save has settled. Passing{" "}
-          <code>{"useTransitions={false}"}</code> is the only way around it, and it applies to every
-          navigation in the app.
+          <code>{"useTransitions={false}"}</code> is the only way around it. It applies to every
+          navigation in the app, and route content that suspends then shows its Suspense fallback.
         </li>
       </ul>
       <p>
@@ -1239,7 +1239,8 @@ if (shownLocale !== locale) {
         // Out of the action's transition: urgent, not held by a save pending elsewhere.
         queueMicrotask(() => {
           setOpen(false);
-          runCommand(command).catch(showError); // runCommand returns a promise
+          // A synchronous command's throw becomes a rejection too.
+          Promise.resolve().then(() => runCommand(command)).catch(showError);
         });
       }}
     >

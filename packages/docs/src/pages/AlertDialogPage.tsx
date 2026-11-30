@@ -622,6 +622,16 @@ export function AlertDialogPage() {
         from the click handler, within 20 ms (Chromium and Firefox, click and Enter alike). In both
         cases focus moves to Cancel, and Escape returns it to the menu&apos;s Trigger.
       </p>
+      <p>
+        Closing is a different matter. Cancel asks the Root to close, and{" "}
+        <code>{"openChangeAction={setConfirming}"}</code> runs in the Root&apos;s transition, so
+        while a save is pending elsewhere Cancel waits for it too: about 1.4 s in the same test.
+        Escape is a <a href="/concepts/browser-owned-state#dismissal">dismissal</a>, reported to{" "}
+        <code>onOpenChange</code>, and closes at once. A click handler on Cancel&apos;s{" "}
+        <code>render</code> element does not shorten the wait: the dialog stays open until
+        Cancel&apos;s own request has committed (measured). Keep Cancel anyway: it is the part focus
+        moves to when the dialog opens.
+      </p>
       <h4>Confirm before closing an editor</h4>
       <p>
         The nested confirm of the <a href="/components/dialog#recipes">Dialog recipes</a>, with the

@@ -878,6 +878,15 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
         from a menu:{" "}
         <a href="/components/menu#open-from-item">Open a dialog or navigate from an item</a>).
       </p>
+      <p>
+        A Close part is a request: with <code>{"openChangeAction={setOpen}"}</code> its close runs
+        in the Root&apos;s transition and waits for a save pending elsewhere (about 1.4 s with a 1.5
+        s save, Chromium and Firefox). Escape is a fact and closes at once. A plain{" "}
+        <code>{'<button type="button" onClick={() => setOpen(false)}>'}</code> in the Popup also
+        closes at once (measured within 20 ms), but it is no Close part: no{" "}
+        <code>data-pending</code>, no <code>returnValue</code>, and no <code>openChangeAction</code>{" "}
+        call.
+      </p>
       <h4>Branch on how it closed</h4>
       <CodeBlock>{`<Dialog.Root
   defaultOpen={false}

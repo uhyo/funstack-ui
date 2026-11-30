@@ -77,7 +77,7 @@
   content: "";
   inline-size: 1em;
 }
-/* Generated text is part of the item's accessible name ("✓ Serif"). The empty alternative text
+/* Generated text is part of the item's accessible name ("✓Serif" in Chromium). The empty alternative text
    after "/" keeps these marks out of it: `aria-checked` already exposes the state. */
 .demo-menu [role="menuitemcheckbox"][data-checked]::before,
 .demo-menu [role="menuitemradio"][data-checked]::before {

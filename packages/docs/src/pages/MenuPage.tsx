@@ -1007,8 +1007,9 @@ useEffect(() => {
           uncontrolled with no <code>openChangeAction</code> closes in the same event.
         </li>
         <li>
-          The handler also runs on a <code>disabled</code> item, before the item cancels the click.
-          Leave the handler out while the item is disabled.
+          A click on a <code>disabled</code> item still runs the handler, before the item cancels
+          the click (Enter and Space on a disabled item do not click it). Leave the handler out
+          while the item is disabled.
         </li>
         <li>
           The link takes the navigation out of the item&apos;s action, not out of the router&apos;s

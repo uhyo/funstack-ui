@@ -424,6 +424,13 @@ export function TabsPage() {
         value into React state (
         <a href="/concepts/transitions#tanstack-router">Worked example: TanStack Router</a>).
       </p>
+      <p>
+        React Router 8 hands a navigation&apos;s new route to React in <code>startTransition</code>{" "}
+        unless the router has <code>{"useTransitions={false}"}</code> (
+        <a href="/concepts/react-router#use-transitions">React Router</a>). With the prop left out
+        or <code>true</code>, the Tab shows the new value at once with <code>data-pending</code>,
+        and the Panel switches when the new route renders, which a save pending elsewhere holds.
+      </p>
       <h4>Tabs as links</h4>
       <CodeBlock>{`<Tabs.Tab value="docs" render={<a href="/docs" />}>Docs</Tabs.Tab>`}</CodeBlock>
       <h4>Preserved panels and find-in-page</h4>

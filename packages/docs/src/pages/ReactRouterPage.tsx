@@ -57,10 +57,10 @@ export function ReactRouterPage() {
         <code>useTransitions</code>: a trade-off
       </h3>
       <p>
-        React Router&apos;s <code>useTransitions</code> flag is optional: the library works with and
-        without it. It makes React Router&apos;s own hooks read correctly while a library action is
-        pending, and its cost is that a slow navigation holds every popup and panel switch in the
-        app.
+        React Router&apos;s <code>useTransitions</code> prop decides whether the router uses React
+        transitions, and it has three settings. The library works with each of them. They differ in
+        what a pending library action holds, and in whether React Router&apos;s own hooks read
+        correctly while one is pending.
       </p>
       <CodeBlock>{`// app/entry.client.tsx
 import { startTransition, StrictMode } from "react";
@@ -71,70 +71,100 @@ startTransition(() => {
   hydrateRoot(
     document,
     <StrictMode>
-      <HydratedRouter useTransitions />
+      <HydratedRouter useTransitions />   {/* or useTransitions={false}, or leave it out */}
     </StrictMode>,
   );
 });`}</CodeBlock>
       <p>
-        React Router 8 still leaves it off by default, as React Router 7 did. On React Router 7 the
-        prop is stable from 7.15 (<code>unstable_useTransitions</code> from 7.10).{" "}
-        <a href="https://reactrouter.com/explanation/react-transitions">
-          React Router&apos;s React Transitions page
-        </a>{" "}
-        lists what it changes:
+        What each setting does, from the React Router 8.5.3 source and its{" "}
+        <a href="https://reactrouter.com/explanation/react-transitions">React Transitions page</a>{" "}
+        (on React Router 7 the prop is stable from 7.15, <code>unstable_useTransitions</code> from
+        7.10):
       </p>
       <ul>
         <li>
-          <code>&lt;Link&gt;</code> and <code>&lt;Form&gt;</code> navigations run in a transition
-          that lasts until the navigation is complete.
+          <strong>Left out (the default):</strong> the router hands every state change (a
+          navigation&apos;s new route, a fetcher&apos;s state) to React inside{" "}
+          <code>startTransition</code>. A pending library action holds them: the new route renders,
+          and <code>fetcher.state</code> and <code>useNavigation()</code> change, only when the
+          action has settled. The navigation itself is not one long transition, so it holds nothing
+          else while its loaders run.
         </li>
         <li>
-          During a transition, the router state of the navigation in progress and of every fetcher
-          is shown through <code>useOptimistic</code>: <code>useNavigation()</code>,{" "}
-          <code>useFetcher()</code>, <code>useRevalidator()</code> and <code>useActionData()</code>{" "}
-          report it while it happens. Without the flag, router state that changes inside a
-          transition does not show until the transition ends.
+          <strong>
+            <code>true</code>:
+          </strong>{" "}
+          the same, and in addition each <code>&lt;Link&gt;</code> and <code>&lt;Form&gt;</code>{" "}
+          navigation runs in a transition that lasts until the navigation is complete, and the
+          router state is passed through <code>useOptimistic</code>, so <code>useNavigation()</code>
+          , <code>useFetcher()</code>, <code>useRevalidator()</code> and{" "}
+          <code>useActionData()</code> report the navigation in progress while an action is pending.
+        </li>
+        <li>
+          <strong>
+            <code>false</code>:
+          </strong>{" "}
+          no transitions: the router sets its state with a plain <code>setState</code>. A pending
+          library action holds neither the new route nor the router&apos;s hooks. The cost is that
+          React&apos;s transition behaviour is gone for navigations: a route that suspends while it
+          renders shows its nearest Suspense fallback instead of keeping the previous page on screen
+          (
+          <a href="https://react.dev/reference/react/Suspense#preventing-already-revealed-content-from-hiding">
+            Suspense
+          </a>
+          ).
         </li>
       </ul>
       <p>
-        Leaving the prop out is not the same as <code>{"useTransitions={false}"}</code>. In the
-        React Router 8.5.3 source, the router hands each navigation&apos;s new state to React inside{" "}
-        <code>startTransition</code> unless the prop is <code>false</code> (the{" "}
-        <code>flushSync</code> navigation option aside); only <code>false</code> sets it with a
-        plain <code>setState</code>. So unless you pass <code>false</code>, a pending library action
-        holds the render of a navigation&apos;s new route wherever the navigation started: a{" "}
-        <code>&lt;Link&gt;</code>, a <code>navigate()</code> in a handler, a timer or a microtask.
-        The address bar changes when the route&apos;s loaders have finished, before the new route
-        renders.
+        In every setting the address bar changes when the route&apos;s loaders have finished, before
+        the new route renders, and a navigation started outside an action (a timer, a microtask, a
+        handler) is still held in the first two settings: what holds it is the router&apos;s own{" "}
+        <code>startTransition</code>, not where <code>navigate()</code> was called. The{" "}
+        <code>flushSync</code> navigation option does not change this: for a route with loaders, it
+        flushes only the &quot;loading&quot; state, not the new route.
       </p>
-      <p>Weigh the two points against each other:</p>
+      <p>Weigh the settings against each other:</p>
       <ul>
         <li>
-          <strong>For:</strong> a library action always runs inside a transition, so with the flag{" "}
-          <code>fetcher.state</code> and <code>useNavigation()</code> read correctly while an action
-          is pending. Without it they stay at their old values until the action settles. The
-          library&apos;s own pending and optimistic state do not depend on the flag: in the test
-          app, an action that returned <code>navigate()</code> (next section) behaved the same with
-          and without it.
+          <strong>
+            For <code>true</code>:
+          </strong>{" "}
+          a library action always runs inside a transition, so <code>fetcher.state</code> and{" "}
+          <code>useNavigation()</code> read correctly while it is pending; left out, they stay at
+          their old values until the action settles. The library&apos;s own pending and optimistic
+          state do not depend on the setting: in the test app, an action that returned{" "}
+          <code>navigate()</code> (next section) behaved the same with <code>true</code> and with
+          the prop left out.
         </li>
         <li>
-          <strong>Against:</strong> React holds every transition until the pending async ones have
-          settled (
+          <strong>
+            Against <code>true</code>:
+          </strong>{" "}
+          React holds every transition until the pending async ones have settled (
           <a href="/concepts/action-props#pending-actions-hold-transitions">
             Pending actions hold other transitions
           </a>
-          ). With the flag, every <code>&lt;Link&gt;</code> and <code>&lt;Form&gt;</code> navigation
-          is one of them, so while a slow navigation loads, every part with an action prop or
-          controlled state that the user opens waits for it, and a pending action holds the
-          navigation (an uncontrolled part with no action prop does not wait). In the test app, a
-          tab clicked 40 ms into a 700 ms <code>&lt;Link&gt;</code> navigation switched its panel at
-          799 ms with the flag, when the navigation ended, and at 133 ms without it.
+          ). With <code>true</code>, a slow <code>&lt;Link&gt;</code> or <code>&lt;Form&gt;</code>{" "}
+          navigation is one of them for as long as its loaders run, so every part with an action
+          prop or controlled state that the user opens meanwhile waits for it (an uncontrolled part
+          with no action prop does not). In the test app, a tab clicked 40 ms into a 700 ms{" "}
+          <code>&lt;Link&gt;</code> navigation switched its panel at 799 ms with <code>true</code>,
+          when the navigation ended, and at 133 ms with the prop left out.
+        </li>
+        <li>
+          <strong>
+            For <code>false</code>:
+          </strong>{" "}
+          the only setting in which a pending save holds no navigation and no router hook.{" "}
+          <strong>Against:</strong> route content that suspends shows a fallback, as above.
         </li>
       </ul>
       <p>
-        Turn it on when you read <code>fetcher.state</code> or <code>useNavigation()</code> inside
-        components that library actions update and your navigations are fast; leave it off when slow
-        navigations would hold the UI.
+        Use <code>true</code> when you read <code>fetcher.state</code> or{" "}
+        <code>useNavigation()</code> inside components that library actions update and your
+        navigations are fast. Leave it out when slow navigations would hold the UI. Use{" "}
+        <code>false</code> when a navigation must not wait for a pending save (a command palette
+        that navigates) and your routes do not suspend.
       </p>
 
       <h3 id="navigate-actions">Return the navigation from an action</h3>

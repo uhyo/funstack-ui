@@ -809,6 +809,11 @@ export function PopoverPage() {
         <code>setOpen(true)</code> from your own event handler, not from another part&apos;s action,
         which would wait for every action pending in the app (
         <a href="/concepts/action-props#urgent-open">Open your own controlled overlay urgently</a>).
+        Closing through <code>Popover.Close</code> is a request: it runs in the Root&apos;s
+        transition and waits for a save pending elsewhere (about 1.4 s with a 1.5 s save). Escape
+        and a click outside are facts and close at once, and so does a plain button in the Popup
+        that calls <code>setOpen(false)</code>, which has no pending state and makes no{" "}
+        <code>openChangeAction</code> call.
       </p>
       <h4>Nested popovers</h4>
       <CodeBlock>{`<Popover.Root defaultOpen={false}>

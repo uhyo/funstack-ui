@@ -632,9 +632,13 @@ checkedChangeAction={async (checked) => {
         synchronous part with <code>queueMicrotask</code>: the microtask runs outside the transition
         (<a href="/components/combobox#command-palette">a command palette that closes on a pick</a>
         ). This takes the update out of the action only: a navigation that your router renders in a
-        transition of its own still waits, wherever it starts. A recipe whose point is to wait for
-        the action, such as closing a dialog after its save succeeded, keeps the update in the
-        action.
+        transition of its own still waits, wherever it starts. So does the close of a controlled
+        overlay through its own Close part: that is a request, which runs{" "}
+        <code>openChangeAction</code> in the Root&apos;s transition. A{" "}
+        <a href="/concepts/browser-owned-state#dismissal">dismissal</a> (Escape, a click outside)
+        closes it at once, and so does an urgent <code>setOpen(false)</code> of your own. A recipe
+        whose point is to wait for the action, such as closing a dialog after its save succeeded,
+        keeps the update in the action.
       </p>
       <ConceptExample component="Dialog" href="/components/dialog">
         <p>
