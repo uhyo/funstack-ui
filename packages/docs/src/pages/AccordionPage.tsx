@@ -270,9 +270,9 @@ export function AccordionPage() {
       />
       <CodeBlock language="css">{`.trigger { list-style: none; }                 /* hide the UA marker */
 .trigger::-webkit-details-marker { display: none; }
-.trigger::before { content: "▸"; }
+.trigger::before { content: "▸" / ""; }  /* empty alt text: not in the name */
 .item:open > .trigger:not([data-pending])::before,
-.trigger[data-open]::before { content: "▾"; }  /* flips at once in library mode */
+.trigger[data-open]::before { content: "▾" / ""; }  /* flips at once in library mode */
 
 /* Open/close animation, every engine, both modes */
 .item::details-content {

@@ -615,8 +615,24 @@ checkedChangeAction={async (checked) => {
         <code>data-pending</code> on the Trigger, until it is ready; no Suspense fallback replaces
         what is on screen. Parts inside the overlay that are uncontrolled with no action are not
         held either: in a command palette the Combobox's listbox opens at once. Picking an option is
-        held, though: the Combobox commits its value through an action of its own, so its value and{" "}
+        held, though: the Combobox commits its value through an action of its own (
+        <a href="https://github.com/uhyo/funstack-ui/issues/251">#251</a>), so its value and{" "}
         <code>data-pending</code> on its Root wait for a save pending elsewhere.
+      </p>
+      <p>
+        The same applies when another part&apos;s activation opens, closes or navigates: whatever
+        you set inside that part&apos;s action is a transition update and waits. Make the update
+        urgent at its source instead. Where the part merges a click handler on its{" "}
+        <a href="/concepts/render">
+          <code>render</code> element
+        </a>
+        , set the state there and give the part no action (
+        <a href="/components/menu#open-from-item">a menu item that opens a dialog</a>). Where only
+        the action knows that the change happened, queue the update out of the action&apos;s
+        synchronous part with <code>queueMicrotask</code>: the microtask runs outside the transition
+        (<a href="/components/combobox#command-palette">a command palette that closes on a pick</a>
+        ). A recipe whose point is to wait for the action, such as closing a dialog after its save
+        succeeded, keeps the update in the action.
       </p>
       <ConceptExample component="Dialog" href="/components/dialog">
         <p>

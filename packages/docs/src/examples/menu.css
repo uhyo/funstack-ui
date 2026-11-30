@@ -77,18 +77,20 @@
   content: "";
   inline-size: 1em;
 }
+/* Generated text is part of the item's accessible name ("✓ Serif"). The empty alternative text
+   after "/" keeps these marks out of it: `aria-checked` already exposes the state. */
 .demo-menu [role="menuitemcheckbox"][data-checked]::before,
 .demo-menu [role="menuitemradio"][data-checked]::before {
-  content: "✓";
+  content: "✓" / "";
 }
 .demo-menu [role="menuitemcheckbox"][data-pending]::after,
 .demo-menu [role="menuitemradio"][data-pending]::after {
-  content: "…";
+  content: "…" / "";
   margin-inline-start: auto;
 }
 /* A submenu arrow; flipped by the writing direction. */
 .demo-menu [aria-haspopup="menu"]::after {
-  content: "›";
+  content: "›" / "";
   margin-inline-start: auto;
 }
 .demo-menu hr {

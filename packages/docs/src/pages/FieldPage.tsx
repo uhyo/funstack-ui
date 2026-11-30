@@ -778,7 +778,7 @@ export function Subscribe() {
       <CodeBlock language="css">{`.field[data-invalid] .control            { border-color: var(--danger); }
 .field:has(.control:user-valid) .control { border-color: var(--ok); }      /* no JS needed */
 .field[data-disabled]                    { opacity: .5; }
-.field[data-required] .label::after      { content: " *"; }
+.field[data-required] .label::after      { content: " *" / ""; }
 .error { color: var(--danger); opacity: 1; transition: opacity 150ms; @starting-style { opacity: 0; } }
 
 /* The control grows with its content: no auto-resize hook. */

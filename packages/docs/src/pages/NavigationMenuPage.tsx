@@ -524,10 +524,21 @@ export function NavigationMenuPage() {
         <a href="/components/collapsible">Collapsible</a>.
       </p>
       <h4>With a router</h4>
-      <CodeBlock>{`function NavLink({ to, children }) {
+      <p>
+        Render the router&apos;s link component through <code>render</code>. Its click then
+        navigates on the client, and the Link part still closes the panel. With <code>href</code>{" "}
+        alone the element is a plain <code>&lt;a&gt;</code>, and the browser loads a new document.
+        React Router:
+      </p>
+      <CodeBlock>{`import { Link, useLocation } from "react-router";
+
+function NavLink({ to, children }) {
   const { pathname } = useLocation();
   return (
-    <NavigationMenu.Link href={to} aria-current={pathname === to ? "page" : undefined}>
+    <NavigationMenu.Link
+      render={<Link to={to} />}
+      aria-current={pathname === to ? "page" : undefined}
+    >
       {children}
     </NavigationMenu.Link>
   );

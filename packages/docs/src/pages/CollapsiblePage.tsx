@@ -224,9 +224,9 @@ export function CollapsiblePage() {
       />
       <CodeBlock language="css">{`.c > summary { list-style: none; }                /* hide the UA marker */
 .c > summary::-webkit-details-marker { display: none; }
-.c > summary::before { content: "▸"; }
+.c > summary::before { content: "▸" / ""; }  /* empty alt text: not in the name */
 .c:open > summary:not([data-pending])::before,
-.c > summary[data-open]::before { content: "▾"; }   /* flips at once in library mode */
+.c > summary[data-open]::before { content: "▾" / ""; }   /* flips at once in library mode */
 
 /* Open/close animation, every engine, both modes */
 .c::details-content {
@@ -355,7 +355,7 @@ import { rememberOpen } from "./actions"; // "use server"
       <CodeBlock>{`"use client";
 const [open, setOpen] = useState(false);
 
-<Button action={() => setOpen(true)}>Show details</Button>
+<button type="button" onClick={() => setOpen(true)}>Show details</button>
 
 <Collapsible.Root open={open} openChangeAction={setOpen}>
   <Collapsible.Trigger>Details</Collapsible.Trigger>
@@ -365,6 +365,19 @@ const [open, setOpen] = useState(false);
         One setter serves both: the Trigger's click and a find-in-page reveal arrive through{" "}
         <code>openChangeAction</code>. The outside control is your own button; give it{" "}
         <code>aria-expanded</code> and <code>aria-controls</code> if it needs them.
+      </p>
+      <p>
+        Its <code>onClick</code> sets the state with an{" "}
+        <a href="/concepts/action-props#urgent-update">urgent update</a>, so the panel opens while a
+        save is pending elsewhere in the app. A <code>Button</code> with{" "}
+        <code>{"action={() => setOpen(true)}"}</code> would set it in a transition, which waits for
+        that save (1.4 s in a test with a 1.5 s save; the urgent click took under 20 ms). The
+        Trigger&apos;s own toggle goes through <code>openChangeAction</code> and waits too, because
+        the Root is controlled (
+        <a href="/concepts/action-props#pending-actions-hold-transitions">
+          Pending actions hold other transitions
+        </a>
+        ).
       </p>
       <h4>Animate the box with ViewTransition</h4>
       <CodeBlock>{`<Collapsible.Root defaultOpen={false} transition="grow">...</Collapsible.Root>`}</CodeBlock>

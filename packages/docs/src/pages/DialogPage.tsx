@@ -744,9 +744,11 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
           </p>
         </Callout>
         <p>
-          Library mode: an open also waits for any other action pending in the app (a JS-free dialog
-          does not). To open a controlled dialog from your own code while a save runs, a keyboard
-          shortcut for example, set <code>open</code> with an urgent update. See{" "}
+          Library mode, with <code>open</code> or an <code>openChangeAction</code>: an open also
+          waits for any other action pending in the app. An uncontrolled Root with no{" "}
+          <code>openChangeAction</code> does not wait, and neither does a JS-free dialog. To open a
+          controlled dialog from your own code while a save runs, a keyboard shortcut for example,
+          set <code>open</code> with an urgent update. See{" "}
           <a href="/concepts/action-props#urgent-open">Open your own controlled overlay urgently</a>
           .
         </p>
@@ -869,6 +871,13 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
 <Dialog.Root open={open} openChangeAction={setOpen} onOpenChange={setOpen}>
   <Dialog.Popup>...</Dialog.Popup>
 </Dialog.Root>`}</CodeBlock>
+      <p>
+        Open it with a plain <code>setOpen(true)</code> from your own event handler, not from
+        another part&apos;s action: state set in an action waits for every action pending in the app
+        (<a href="/concepts/action-props#urgent-open">Open your own controlled overlay urgently</a>;
+        from a menu:{" "}
+        <a href="/components/menu#open-from-item">Open a dialog or navigate from an item</a>).
+      </p>
       <h4>Branch on how it closed</h4>
       <CodeBlock>{`<Dialog.Root
   defaultOpen={false}

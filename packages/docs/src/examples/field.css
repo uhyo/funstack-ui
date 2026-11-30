@@ -26,8 +26,10 @@
   font-weight: 600;
   color: var(--color-text);
 }
+/* `/ ""`: the asterisk stays out of the control's accessible name; the control exposes
+   `required` itself. */
 .demo-fieldset[data-required] > .demo-label::after {
-  content: " *";
+  content: " *" / "";
   color: #dc2626;
 }
 

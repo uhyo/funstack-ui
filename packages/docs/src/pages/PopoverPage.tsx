@@ -805,7 +805,10 @@ export function PopoverPage() {
 </Popover.Root>`}</CodeBlock>
       <p>
         Without a Trigger there is no anchor: the popover is centred by the UA stylesheet unless you
-        position it, so use <code>side={"{null}"}</code>.
+        position it, so use <code>side={"{null}"}</code>. Open it with a plain{" "}
+        <code>setOpen(true)</code> from your own event handler, not from another part&apos;s action,
+        which would wait for every action pending in the app (
+        <a href="/concepts/action-props#urgent-open">Open your own controlled overlay urgently</a>).
       </p>
       <h4>Nested popovers</h4>
       <CodeBlock>{`<Popover.Root defaultOpen={false}>

@@ -654,9 +654,10 @@ export function MultiSelectPage() {
 .select [data-empty] { color: GrayText; }                 /* MultiSelect.Value: nothing chosen */
 .select[data-invalid] { border-color: var(--danger); }   /* inside a Field */
 
-.listbox { margin: 0; inset: auto; max-block-size: 20rem; overflow: auto; }
+.listbox { margin: 0; inset: auto; }                            /* the Popup */
+.listbox [role="listbox"] { max-block-size: 20rem; overflow: auto; }  /* the List scrolls */
 .listbox [role="option"][data-active] { background: var(--accent-weak); }
-.listbox [role="option"][data-selected]::before { content: "✓"; }
+.listbox [role="option"][data-selected]::before { content: "✓" / ""; }
 .listbox [role="option"][data-pending] { cursor: progress; }
 .listbox [role="option"][aria-disabled="true"] { color: GrayText; }
 
@@ -664,6 +665,13 @@ export function MultiSelectPage() {
 .listbox { opacity: 0; transition: opacity 120ms, display 120ms allow-discrete, overlay 120ms allow-discrete; }
 .listbox:popover-open { opacity: 1; }
 @starting-style { .listbox:popover-open { opacity: 0; } }`}</CodeBlock>
+      <p>
+        Put the scroll on the List (<code>[role="listbox"]</code>), not on the Popup. Nothing in a
+        scrolling Popup takes focus (the options are <code>aria-activedescendant</code> targets), so
+        axe reports the Popup as <code>scrollable-region-focusable</code>; with the scroll on the
+        List it reports nothing (checked in Chromium and Firefox). The active option is scrolled
+        into view either way.
+      </p>
       <p>
         <code>transition</code> on the Popup animates the library's own opens and closes with a view
         transition; dismissals are the CSS above. The library turns the popup's CSS transitions off

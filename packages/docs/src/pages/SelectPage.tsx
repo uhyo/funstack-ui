@@ -183,7 +183,7 @@ export function SelectPage() {
           '`type` (always `"button"`), `data-pending`, `data-disabled`, `data-readonly`, `data-invalid`.'
         }
         note={
-          "Must be the select's first child. Engines without customizable select do not render it, so a spinner inside it also needs a `select[data-pending]` style."
+          "Must be the select's first child. Engines without customizable select keep the `<button>` in the DOM but do not show it (they draw their native select), so a spinner inside it also needs a `select[data-pending]` style. Its `<selectedcontent>` stays empty there, so axe reports `button-name` on it (Firefox): exclude it from axe runs in those engines ([Browser notes](#browser-notes))."
         }
       />
 
@@ -625,7 +625,7 @@ selectedcontent .icon { inline-size: 1em; }          /* the copy, not the option
         head={["", "Chromium 135+", "Safari 27", "Firefox (default settings)"]}
         rows={[
           ["`appearance: base-select`", "styled picker", "styled picker", "ignored: native select"],
-          ["Trigger (`<button>`)", "replaces the UA button", "same", "parsed, not rendered"],
+          ["Trigger (`<button>`)", "replaces the UA button", "same", "in the DOM, not shown"],
           ["Value (`<selectedcontent>`)", "filled by the browser", "same", "stays empty"],
           [
             "Rich option content, GroupLabel",
@@ -648,6 +648,19 @@ selectedcontent .icon { inline-size: 1em; }          /* the copy, not the option
         <code>@media (pointer: fine)</code> if you need the wheel). Search, free text and async
         loading on open are <a href="/components/combobox">Combobox</a>'s job.
       </p>
+      <p>
+        Automated accessibility checks: in an engine without customizable select, the Trigger&apos;s{" "}
+        <code>&lt;button&gt;</code> is still in the DOM, with an empty{" "}
+        <code>&lt;selectedcontent&gt;</code> and no name, so axe-core reports{" "}
+        <code>button-name</code> on it (seen in Firefox). It is not shown there, and it generates no
+        box: the engine draws its native select instead. Exclude the Trigger from axe runs in those
+        engines only, so the check still covers it where it is shown:
+      </p>
+      <CodeBlock language="typescript">{`// Playwright with @axe-core/playwright
+const customizable = await page.evaluate(() => CSS.supports("appearance", "base-select"));
+let axe = new AxeBuilder({ page });
+if (!customizable) axe = axe.exclude("select > button"); // Select.Trigger, not shown here
+const { violations } = await axe.analyze();`}</CodeBlock>
 
       <h3 id="not-included">Not included</h3>
       <h4 id="several-values">Several values</h4>

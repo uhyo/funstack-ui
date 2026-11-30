@@ -123,8 +123,11 @@ export function ComboboxPage() {
           ever rendered, so a slow response for "ja" cannot overwrite the results for "jap".
         </li>
         <li>
-          <strong>Opening</strong> is a transition (<code>openChangeAction</code>). A dismissal
-          (Escape, a click outside, focus leaving) is a fact, reported to <code>onOpenChange</code>.
+          <strong>Opening</strong> is a request (<code>openChangeAction</code>): a transition when
+          the Root is controlled or has an <code>openChangeAction</code>; otherwise an urgent write,
+          with the listbox shown in a deferred render (
+          <a href="/concepts/action-props#no-action">no action prop</a>). A dismissal (Escape, a
+          click outside, focus leaving) is a fact, reported to <code>onOpenChange</code>.
         </li>
         <li>
           <strong>Choosing</strong> an option is a transition (<code>valueChangeAction</code>) with
@@ -145,9 +148,16 @@ export function ComboboxPage() {
         While any async action is pending in the app (this combobox's own slow save included), React
         holds every transition. Typing is unaffected (urgent), and so are the results: a deferred
         render is not held by a pending action (verified in Chromium and Firefox). Opening the
-        listbox while a save is pending is a transition, so it waits for the save: the input shows{" "}
-        <code>data-open</code> and <code>data-pending</code> meanwhile, and its{" "}
-        <code>aria-expanded</code> turns <code>"true"</code> when the listbox is shown.
+        listbox is not held either while the Root is uncontrolled with no{" "}
+        <code>openChangeAction</code>: in a test app with a 1.5 s save pending, the listbox showed
+        within 50 ms of the keystroke. A controlled <code>open</code>, or an{" "}
+        <code>openChangeAction</code>, makes the open a transition that waits for the save: the
+        input shows <code>data-open</code> and <code>data-pending</code> meanwhile, and its{" "}
+        <code>aria-expanded</code> turns <code>"true"</code> when the listbox is shown. An accepted
+        option shows its text in the input at once, but its commit (the value, and the close of the
+        listbox) waits for the save, with or without a <code>valueChangeAction</code>: the Combobox
+        commits through an action of its own (
+        <a href="https://github.com/uhyo/funstack-ui/issues/251">#251</a>).
       </p>
 
       <h4>Accepting an option</h4>
@@ -1077,10 +1087,11 @@ if (shownLocale !== locale) {
       </ul>
 
       <h3 id="styling">Styling</h3>
-      <CodeBlock language="css">{`.listbox { margin: 0; inset: auto; max-block-size: 20rem; overflow: auto; }
+      <CodeBlock language="css">{`.listbox { margin: 0; inset: auto; }                            /* the Popup */
+.listbox [role="listbox"] { max-block-size: 20rem; overflow: auto; }  /* the List scrolls */
 .listbox [role="listbox"][data-stale] { opacity: .6; }          /* old results while searching */
 .listbox [role="option"][data-active] { background: var(--accent-weak); }
-.listbox [role="option"][data-selected]::after { content: "✓"; }
+.listbox [role="option"][data-selected]::after { content: "✓" / ""; }
 .listbox [role="option"][data-pending] { cursor: progress; }
 .combobox-input:user-invalid { border-color: var(--danger); }
 
@@ -1088,6 +1099,13 @@ if (shownLocale !== locale) {
 .listbox { opacity: 0; transition: opacity 120ms, display 120ms allow-discrete, overlay 120ms allow-discrete; }
 .listbox:popover-open { opacity: 1; }
 @starting-style { .listbox:popover-open { opacity: 0; } }`}</CodeBlock>
+      <p>
+        Put the scroll on the List (<code>[role="listbox"]</code>), not on the Popup. Nothing in a
+        scrolling Popup takes focus (the options are <code>aria-activedescendant</code> targets), so
+        axe reports the Popup as <code>scrollable-region-focusable</code>; with the scroll on the
+        List it reports nothing (checked in Chromium and Firefox). The active option is scrolled
+        into view either way.
+      </p>
       <p>
         <code>transition</code> on the Popup animates the library's own opens and closes with a view
         transition in every engine (including the close after an accepted option, which shows the
@@ -1134,10 +1152,48 @@ if (shownLocale !== locale) {
           Pending actions hold other transitions
         </a>
         ). A controlled <code>open</code>, or one with an <code>openChangeAction</code>, waits for
-        that save. Picking an option is held while another save is pending, with or without a{" "}
-        <code>valueChangeAction</code>: the Combobox commits its value through an action of its own.
-        The command itself holds every other transition in the app for as long as you return its
-        promise: return it only when the palette must wait for the result.
+        that save.
+      </p>
+      <p>
+        Picking a command is what waits. The Combobox commits a pick through an action of its own (
+        <a href="https://github.com/uhyo/funstack-ui/issues/251">#251</a>), so a{" "}
+        <code>setOpen(false)</code> in the synchronous part of <code>valueChangeAction</code> is a
+        transition update: the palette stays open until every action pending in the app has settled.
+        In a test app with a 1.5 s save pending, Enter took about 1.4 s to close the palette.
+      </p>
+      <p>
+        To close the palette at once, queue the close and the command with{" "}
+        <code>queueMicrotask</code>. The microtask runs after the action&apos;s synchronous part has
+        returned, outside its transition, so <code>setOpen(false)</code> there is an{" "}
+        <a href="/concepts/action-props#urgent-update">urgent update</a>. In the same test app the
+        palette closed within 20 ms (Chromium and Firefox). <code>toast()</code> leaves an
+        action&apos;s transition the same way (<a href="/components/toast#how-it-works">Toast</a>).
+        A <code>setTimeout</code> works too; the microtask runs before the next paint. What still
+        waits:
+      </p>
+      <ul>
+        <li>
+          The Combobox&apos;s own commit: its value and <code>data-pending</code>. Nobody sees it,
+          because the closed Dialog unmounts its content (unless its Popup has{" "}
+          <code>keepMounted</code>).
+        </li>
+        <li>
+          Every transition the command starts, such as a navigation that your router runs in a
+          transition.
+        </li>
+      </ul>
+      <p>
+        Nothing awaits the command, so it shows no pending state, and a rejection reaches no Error
+        Boundary: catch it yourself. When the palette must show the result before it closes (an
+        error message inside it), await the command in the action and close after it with{" "}
+        <code>{"startTransition(() => setOpen(false))"}</code>. The palette then also waits for
+        every other pending action.
+      </p>
+      <p>
+        A click handler on an Option&apos;s <code>render</code> element is no substitute: Enter
+        accepts the active option from the input&apos;s keydown, with no click on the option. A
+        handler on the input would have to repeat the Combobox&apos;s rules for when Enter accepts.{" "}
+        <code>valueChangeAction</code> is called for every accepted option, however it was picked.
       </p>
       <p>
         By default, leaving the palette with the keyboard takes up to three Escapes, because{" "}
@@ -1173,10 +1229,13 @@ if (shownLocale !== locale) {
   <Dialog.Popup className="palette" aria-label="Command palette">
     <Combobox.Root
       autoHighlight
-      valueChangeAction={async (command) => {
+      valueChangeAction={(command) => {
         if (command === null) return;
-        await runCommand(command);
-        startTransition(() => setOpen(false));
+        // Out of the action's transition: urgent, not held by a save pending elsewhere.
+        queueMicrotask(() => {
+          setOpen(false);
+          runCommand(command).catch(showError); // runCommand returns a promise
+        });
       }}
     >
       <Combobox.Label>Command</Combobox.Label>

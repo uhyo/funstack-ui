@@ -55,8 +55,9 @@
 .demo-toast[data-pending] {
   cursor: progress;
 }
+/* `/ ""`: a decoration, kept out of the title's accessible name. */
 .demo-toast[data-pending] .demo-toast-title::after {
-  content: " ⏳";
+  content: " ⏳" / "";
 }
 .demo-toast[data-type="success"] {
   border-inline-start: 4px solid #16a34a;

@@ -57,8 +57,6 @@
   margin: 0;
   margin-block-start: 4px;
   inset: auto;
-  max-block-size: 16rem;
-  overflow: auto;
   padding: 4px;
   border: 1px solid var(--color-border);
   border-radius: 8px;
@@ -81,6 +79,12 @@
   }
 }
 
+/* The List scrolls, not the Popup: a scrolling Popup is a scrollable region with no focusable
+   content (axe `scrollable-region-focusable`). */
+.demo-combobox-popup [role="listbox"] {
+  max-block-size: 16rem;
+  overflow: auto;
+}
 /* Old results while the next ones load. */
 .demo-combobox-popup [role="listbox"][data-stale] {
   opacity: 0.55;
@@ -99,8 +103,9 @@
 .demo-combobox-popup [role="option"][data-active] {
   background: var(--color-bg-secondary);
 }
+/* `/ ""`: no "✓" in the option's accessible name; `aria-selected` exposes the state. */
 .demo-combobox-popup [role="option"][data-selected]::after {
-  content: "✓";
+  content: "✓" / "";
   color: var(--color-primary);
 }
 .demo-combobox-popup [role="option"][data-pending] {

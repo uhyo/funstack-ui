@@ -592,9 +592,21 @@ export function AlertDialogPage() {
 
       <h3 id="recipes">Recipes</h3>
       <h4>Controlled, opened from a menu</h4>
+      <p>
+        Open the dialog with an <a href="/concepts/action-props#urgent-update">urgent</a>{" "}
+        <code>setConfirming(true)</code> in a click handler on the item&apos;s <code>render</code>{" "}
+        element, and give the item no <code>action</code>. State set inside an action is a
+        transition update, so a dialog opened from the item&apos;s <code>action</code> waits for
+        every action pending in the app (
+        <a href="/concepts/action-props#pending-actions-hold-transitions">
+          Pending actions hold other transitions
+        </a>
+        ). The <a href="/components/menu#open-from-item">Menu recipe</a> explains the item&apos;s
+        side.
+      </p>
       <CodeBlock>{`const [confirming, setConfirming] = useState(false);
 
-<Menu.Item action={() => setConfirming(true)}>Delete…</Menu.Item>
+<Menu.Item render={<button onClick={() => setConfirming(true)} />}>Delete…</Menu.Item>
 
 <AlertDialog.Root open={confirming} openChangeAction={setConfirming} onOpenChange={setConfirming}>
   <AlertDialog.Popup>
@@ -604,6 +616,12 @@ export function AlertDialogPage() {
     <AlertDialog.Action action={moveToTrash}>Move to trash</AlertDialog.Action>
   </AlertDialog.Popup>
 </AlertDialog.Root>`}</CodeBlock>
+      <p>
+        Measured with a 1.5 s save pending elsewhere: opened from the item&apos;s{" "}
+        <code>action</code>, the dialog appeared after about 1.4 s, when the save settled; opened
+        from the click handler, within 20 ms (Chromium and Firefox, click and Enter alike). In both
+        cases focus moves to Cancel, and Escape returns it to the menu&apos;s Trigger.
+      </p>
       <h4>Confirm before closing an editor</h4>
       <p>
         The nested confirm of the <a href="/components/dialog#recipes">Dialog recipes</a>, with the

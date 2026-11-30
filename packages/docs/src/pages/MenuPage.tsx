@@ -136,6 +136,11 @@ export function MenuPage() {
           <code>closeOnActivate={"{false}"}</code> keeps the menu open (a "Refresh" item).
         </li>
         <li>
+          An item that opens a dialog sets its state from a click handler, not from{" "}
+          <code>action</code>: see{" "}
+          <a href="#open-from-item">Open a dialog or navigate from an item</a>.
+        </li>
+        <li>
           A <a href="/components/button">Button</a> inside a <code>Menu.Popup</code> is not a menu
           item: no <code>role="menuitem"</code>, not in the arrow-key set, and it does not close the
           menu. Use <code>Menu.Item</code> for actions in a menu.
@@ -788,9 +793,11 @@ export function MenuPage() {
           screen reader.
         </p>
         <p>
-          An open also waits for any other action pending in the app, even without an{" "}
-          <code>openChangeAction</code>: the Trigger shows <code>data-open</code> and{" "}
-          <code>data-pending</code>, and the menu is shown when that action settles. See{" "}
+          An open of a Root that is controlled or has an <code>openChangeAction</code>, as here,
+          also waits for any other action pending in the app: the Trigger shows{" "}
+          <code>data-open</code> and <code>data-pending</code>, and the menu is shown when that
+          action settles. An uncontrolled Root with no <code>openChangeAction</code> opens at once.
+          See{" "}
           <a href="/concepts/action-props#pending-actions-hold-transitions">
             Pending actions hold other transitions
           </a>
@@ -869,6 +876,14 @@ export function MenuPage() {
         rule (
         <a href="/concepts/transitions#css-exit">A popup with a CSS exit and a view transition</a>).
       </p>
+      <p>
+        Text generated with <code>content</code> on <code>::before</code> or <code>::after</code> is
+        part of the item&apos;s accessible name. A check mark drawn that way is read out by a screen
+        reader, and a test that looks for the radio item named exactly &quot;Serif&quot; does not
+        find it. Give a decorative mark empty alternative text after a slash;{" "}
+        <code>aria-checked</code> already exposes the state:
+      </p>
+      <CodeBlock language="css">{`[role="menuitemradio"][data-checked]::before { content: "✓" / ""; }`}</CodeBlock>
 
       <h3 id="recipes">Recipes</h3>
       <h4 id="shortcuts">Keyboard shortcuts</h4>
@@ -966,6 +981,52 @@ useEffect(() => {
           .
         </li>
       </ul>
+
+      <h4 id="open-from-item">Open a dialog or navigate from an item</h4>
+      <p>
+        State you set in an item&apos;s <code>action</code> is a transition update, so it waits for
+        every action pending in the app (
+        <a href="/concepts/action-props#held-local-state">State that other UI reads at once</a>). An
+        uncontrolled menu with no <code>openChangeAction</code> still closes at once, but a dialog
+        opened from the action appears only when a save pending elsewhere has settled. For an item
+        that opens something, set the state in a click handler on the item&apos;s{" "}
+        <code>render</code> element instead, and give the item no <code>action</code>. For an item
+        that navigates, render the router&apos;s link, with no <code>action</code> either:
+      </p>
+      <CodeBlock>{`// Urgent: the dialog opens while a save is pending elsewhere.
+<Menu.Item render={<button onClick={() => setConfirming(true)} />}>Delete…</Menu.Item>
+
+// A router's link: the link's own click navigates, outside any action.
+<Menu.Item render={<Link to="/settings" />}>Settings</Menu.Item>`}</CodeBlock>
+      <ul>
+        <li>
+          The element&apos;s handler runs before the item&apos;s own (
+          <a href="/concepts/render">merge rules</a>). Keyboard activation is the element&apos;s
+          click (<a href="#how-it-works">above</a>), so the handler runs for Enter and Space too.
+          With no <code>action</code>, the item then closes the menu, and a Root that is
+          uncontrolled with no <code>openChangeAction</code> closes in the same event.
+        </li>
+        <li>
+          The handler also runs on a <code>disabled</code> item, before the item cancels the click.
+          Leave the handler out while the item is disabled.
+        </li>
+        <li>
+          Whether the navigation itself waits depends on the router. A router that runs its
+          navigations in a transition holds them like any other transition (
+          <a href="/concepts/react-router#use-transitions">React Router</a> with{" "}
+          <code>useTransitions</code>, for example).
+        </li>
+        <li>
+          Keep an <code>action</code> when the menu should stay open until the work is done, with{" "}
+          <code>data-pending</code> on the item (
+          <a href="#how-it-works">Items, actions and closing</a>).
+        </li>
+      </ul>
+      <p>
+        Measured with a 1.5 s save pending elsewhere: an AlertDialog opened from the item&apos;s{" "}
+        <code>action</code> appeared after about 1.4 s, and from the click handler within 20 ms
+        (Chromium and Firefox).
+      </p>
 
       <h3 id="browser-notes">Browser notes</h3>
       <ul>
