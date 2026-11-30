@@ -525,3 +525,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-01 Merged #254, #255, design/251b (VT one-commit gate, R4 deferred intent, S2 no bypass). dev-251 implementing tasks 1-7. Then merge dev/251, release beta.6 (notes: #252 docs, #254, #255, #251/#253/#256).
 2026-12-01 #251/#253/#256 MERGED ff0fa397, closed. All five follow-ups done. NEXT: write notes-beta6 (from memo/developer/issue-251.md, issue-255.md, issue-254.md release-note lists + #252 docs) and release 0.1.0-beta.6.
 2026-12-01 Releasing 0.1.0-beta.6 (#251 #253 #254 #255 #256 + #252 docs).
+2026-12-01 0.1.0-beta.6 RELEASED (latest=beta=beta.6). Dogfooding loop complete (run 8 'would ship'); all follow-ups shipped. Open: human tasks #205 #235 #248 #246 #214 #234, Drawer device checks; #250 console.warn; #247 Combobox defaultOpen in modal; #245 Menubar flake recheck; #178; #162.
