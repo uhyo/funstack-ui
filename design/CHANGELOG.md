@@ -19418,3 +19418,119 @@ S7. **Every reader of `committed`.** List the parts that read `committed` today 
 **Not covered, and why.** A controlled owner, an action that returns a promise, and the
 consumer's own transitions still wait for unrelated pending actions. Only React can lift that
 (#214), or the opt-in of decision 3.
+
+## 2026-11-30, #206: spike results; any action prop keeps the awaited path
+
+The developer's answers to S1–S7 of the entry above, decision 2's fallback, and the corrections
+found while implementing (branch `dev/206`). Probes and their output:
+`memo/developer/probes-206/`; notes: `memo/developer/issue-206.md`.
+
+**Decision 2: fallback taken.** The narrower rule ("only an action that returned a promise is
+awaited") failed S3(f), the criterion the entry set. Rule now: an uncontrolled owner with **no
+action prop** takes the urgent path; **any** action prop, synchronous or async, and every
+controlled owner take the awaited path. Why: a synchronous action's `setState` is a transition
+update, which a pending action holds, while the library's own urgent write is not. Measured with
+an uncontrolled Tabs whose panel reads consumer state set in `valueChangeAction={(v) =>
+setFilter(v)}`: idle, the tab and the state commit together; with an unrelated action pending,
+the panel shows the new tab with the old state (`panel=b filter=a`) until that action settles,
+which is wrong content for the whole save, not one deferred render. Amended to match:
+conventions decisions 2 and 3, 2.3 (the code, the table, items 1, 2 and 5), 2.6, 3.3, 5.1, 5.3;
+`internal-hooks.md` 3.4 (the cases of `dispatch`, the companion, the two epochs, the urgent
+intent, the Close parts); `testing.md` 10.1 "Not held"; `button.md`, `menu.md`, `menubar.md`,
+`popover.md`, `combobox.md`. Vision principle 2 needs no change ("no action to await").
+
+**Spike answers.**
+
+S1. Types on the deferred commit: **yes**, with one caveat shared with the awaited path. One
+dispatch, idle and with an unrelated action pending, in Chromium and Firefox: exactly one
+view transition, carrying the public types and the instance type; none at the commit that
+ends the unrelated action (24 rows of `__tests__/not-held.browser.test.tsx`, eleven parts).
+Two owners in one task: one commit, one view transition carrying both dispatches' types.
+A second dispatch less than a frame after the first: its types may ride on the first
+dispatch's commit and its own commit carry none; the awaited path does the same (Firefox,
+one-frame gap), because React queues types per root. At 50 ms apart, both paths give each
+dispatch its own view transition with its own types. WebKit: S6.
+
+S2. The `animated` gate is **not needed**: with and without the companion, a consumer
+`<ViewTransition default="…">` around the owner saw the same view transitions, idle and busy
+(the one at the end of the unrelated action happens without the companion too and carries no
+types). Dropped; the companion is started whenever the dispatch has types.
+
+S3. (a) yes; (b) yes, the whole jsdom suite passed apart from the rows S5 names; (c) yes: a
+synchronous throw reached the boundary once and `reportError` not at all, `reject()` before
+the return wrote and reported nothing; (d) yes, the checkable suite's warning rows passed;
+(e) yes, no React warning; **(f) no**, see the fallback above.
+
+S4. Under the fallback a burst mixes only when the action prop comes and goes between renders.
+Rows in `use-controllable-action.test.tsx`: single-valued shows and keeps the urgent value,
+the older dispatch commits nothing and its rejection is reported; set-valued ends with both
+changes.
+
+S5. Button row 15: rewritten as two rows, urgent path (the dialog opens at once while the
+Button's action is pending) and awaited path (as before). `escape-last.browser.test.tsx`
+passes: not deferring facts (3.2) was the whole fix. The Drawer touch-drag row (#232) failed
+once in a full Chromium run (`33.33px` for `40px`) and passed 3/3 alone on the branch and 3/3
+on master's code: a load flake, not this change.
+
+S6. WebKit: CI run 46368378083 on `dev/206` (`gh workflow run ci.yml`), the whole suite
+including the "Not held" rows and the run 7 rows: passed on WebKit, Chromium and Firefox.
+
+S7. Readers of `committed`, and what each reads now:
+
+| Reader | Now | Why |
+| --- | --- | --- |
+| Overlay Popups (Popover, Menu, Combobox, MultiSelect, HoverCard, NavigationMenu, Dialog, AlertDialog, Drawer), their apply effect (`use-apply-open-state.ts`), the close hold, `Dialog.Title` / `Description` state | `deferred` | show, mount or reveal content (`showPopover()`, `showModal()`) |
+| Combobox and MultiSelect list presence, the active-option revalidation, Combobox's "open on its way" key checks and its status announcement, HoverCard's `active` | `deferred` | they ask whether the popup is shown |
+| `Tabs.Panel` | `deferred` | content |
+| Accordion Item (`<details open>`), its Panel state and re-apply effect, its pending flag; Collapsible likewise | `deferred` | content and its reveal; the mount reconciliation reads it in the first commit, where both are equal |
+| Tabs `transitionTypes` (`prev`) | `committed` | an id lookup |
+| Combobox's selection (`selection.committed`, text sync), ToggleGroup, CheckboxGroup Item and Parent, the multi-selection pending flags, Slider / NumberField `committedRef`, Select, RadioGroup, Toggle, Checkbox, Switch, TextField | `committed` | no content region: a value, a pending flag or a DOM sync of a control |
+
+`OverlayRootState.committed` was renamed `deferred`: it had no reader that needed the raw
+value. Hydration rows pass unchanged (`useDeferredValue` returns its argument on the first
+render).
+
+**Corrections found while implementing.**
+
+1. **Two epochs.** 3.4 had the urgent path advance "the epoch" and also used that epoch's lag
+   behind `useDeferredValue(epoch)` to make `deferred` equal `committed` for a fact. With one
+   counter every urgent write would skip its own deferred render. The hook keeps a drop epoch
+   (optimistic patches; urgent path and facts) and the fact count (`epoch`; facts only).
+2. **The urgent intent.** `latestInFlight()` reports an urgent write until a commit contains it.
+   Without it a second dispatch in the same task did not see the first: StrictMode's re-run of
+   a mount reconciliation dispatched twice (Checkbox, Switch and Menu hydration rows failed).
+3. **Select's adoption.** `useNativeSelectValue` kept an adopted default as the intent until a
+   microtask; an urgent mount-reconciliation dispatch then committed before it and the adopted
+   option was re-applied. A platform dispatch now clears it.
+4. **Always on the awaited path**, because the library always passes a wrapper as the action:
+   Combobox's value, the commit of Slider and NumberField, Menu's checkbox and radio items.
+   Their opens are covered; their value changes are not. A follow-up could pass `undefined`
+   when the consumer passed no action.
+5. A Close part's or closing `Menu.Item`'s pending for a request without an action is
+   `internal/action/use-owner-request.ts`: set in the event, dropped in the first render where
+   the owner is not pending.
+6. The shared overlay suite's harness always passed an `openChangeAction`, so it never ran an
+   urgent path; it has a mode `"urgent"` now, and the value suite has the same rows.
+
+**Behaviour changes for consumers (replaces the list in the entry above).**
+
+- An uncontrolled owner with no action prop shows its content while an unrelated action is
+  pending. Measured in Chromium and Firefox with a 1.5 s save pending (the run 7 rows): a
+  Combobox listbox, a Collapsible, a NavigationMenu panel and a Menubar menu showed in tens of
+  milliseconds, before the save settled; on master each waited for it (the rows fail there).
+- Such an owner's `data-pending` no longer shows someone else's save; it is on while its content
+  has not caught up (content that suspends). A Toggle or Checkbox without an action still shows
+  `data-pending` for the one render before its deferred commit, as it did for its transition.
+- A controlled overlay opened with a plain `setState` no longer shows a Suspense fallback: its
+  content keeps it closed with `data-pending` until ready.
+- A controlled part changed urgently (a router in an external store) switches its content in a
+  deferred commit, which a type map with a class on `default` animates (a string `transition`
+  does not: no types).
+- A Close part and a closing `Menu.Item` without `action` close an urgent-path Root in the
+  click's own event; the AlertDialog Cancel no longer waits for a pending Action there (with an
+  uncontrolled Root the Action then unmounts with the dialog, and its later rejection goes to
+  `reportError`).
+- `Dialog.Trigger render={<Button action={awaited} />}` opens its dialog at once on the urgent
+  path (it waited for the action before).
+- Unchanged: any action prop, synchronous included, and every controlled owner still wait for
+  unrelated pending actions.

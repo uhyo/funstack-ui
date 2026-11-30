@@ -710,8 +710,8 @@ during implementation (jsdom, Chromium 156, Firefox 157, browser row "typing whi
 pending"; React 19.3.1's `requestDeferredLane` claims a deferred lane directly, not through
 `requestTransitionLane`, which is where async-action entanglement happens). The listbox
 *opening* while a save is pending does not wait for it either when `open` is uncontrolled and
-has no `openChangeAction` (or one that returns no promise): the urgent path of conventions
-2.3. A controlled `open`, or an awaited `openChangeAction`, is a transition and waits;
+has no `openChangeAction`: the urgent path of conventions
+2.3. A controlled `open`, or an `openChangeAction`, is a transition and waits;
 walkthrough 10.6.
 
 ---
@@ -1227,7 +1227,7 @@ optimistic value, `A` = active value, `P` = Root pending. Uncontrolled, `default
    text is no longer "Jamaica", the user is searching again (5.2); the value still commits and
    `data-selected` moves to Jamaica. If the listbox had been closed, the open dispatch is on the
    urgent path (conventions 2.3) and the listbox opens with the keystroke. Only with a
-   controlled `open` or an awaited `openChangeAction` is it a transition held until `save`
+   controlled `open` or an `openChangeAction` is it a transition held until `save`
    settles: the input shows `data-open` /
    `data-pending` (`aria-expanded="false"`) and no popup until then (React entanglement; Menu walkthrough 11; documented).
 7. **Escape, then Tab.** Escape → the close watcher hides the popup; focus stays in the input;

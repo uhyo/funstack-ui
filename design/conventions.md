@@ -31,8 +31,8 @@ Ark UI, Headless UI), and a handful of React 19.3.1 behaviour probes recorded in
 | # | Topic | Decision |
 | --- | --- | --- |
 | 1 | Composition | Compound parts under a namespace (`Tabs.Root`, `Tabs.Tab`); single-element components are plain (`Toggle`). Element polymorphism via a `render` prop (element or `(props, state) => node`), never `asChild` or `as`. `ref` is a normal prop. `className`, `style`, `children` accept a value or a function of the part's state. |
-| 2 | Action props | `<state>ChangeAction` for state changes (`pressedChangeAction`, `valueChangeAction`), bare `action` for pure triggers. Signature `(next, details)`; sync or async; the library calls it in a transition and `await`s a returned promise inside the state owner's `useTransition`. An uncontrolled owner whose dispatch has nothing to await (no action prop, or an action that returned no promise) writes its value urgently, and its content regions follow in a deferred render (2.3, 3.3). Errors go to the nearest Error Boundary; an action that handled its own failure calls `details.reject()` instead, which has every effect of a rejection except the boundary (2.4.1). What a pure trigger does with an activation that arrives while its own action is pending is the prop `whilePending` (`"run"` | `"ignore"`); the default follows who owns the action: `"run"` for a user-owned trigger (`Button`), `"ignore"` for a part whose activation the library owns (a Close part); an ignoring part renders `aria-disabled="true"` while pending (2.5.1). **`fooAction` always means a handler the component runs in a transition**, and a **request**: a change the library can still roll back. A change the library cannot hold is reported to an `on*` handler instead (row 11): `on<State>Change` or `on<Event>`, never an action. A continuous control adds `<state>CommitAction` once per gesture (Slider). A component whose input is a command rather than an interaction (Toast) exports a function next to its namespace (`toast`), not an event prop. |
-| 3 | State model | `x` / `defaultX` / `xChangeAction`. The state owner holds committed state, optimistic state (`useOptimistic`, reducer form) and the transition. **Trigger parts render optimistic state; content regions render the deferred committed state** (`useDeferredValue`, 3.2). Uncontrolled state is committed after the action's promise resolves, or urgently in the dispatch when there is no promise (3.3); the latest dispatched action wins, and set-valued state without `exclusive` commits the changes whose actions resolved (3.3). "Transition by default" applies to library-owned state; browser-owned state (top layer, `<details open>`) is observed, not driven. An overlay's `open` has both: requests through `openChangeAction`, and facts (a dismissal) adopted urgently and reported to `onOpenChange`, which supersede every request in flight (3.4 `adoptFact`, 3.9). |
+| 2 | Action props | `<state>ChangeAction` for state changes (`pressedChangeAction`, `valueChangeAction`), bare `action` for pure triggers. Signature `(next, details)`; sync or async; the library `await`s it inside the state owner's `useTransition`. An uncontrolled owner whose dispatch has nothing to await (no action prop) writes its value urgently, and its content regions follow in a deferred render (2.3, 3.3). Errors go to the nearest Error Boundary; an action that handled its own failure calls `details.reject()` instead, which has every effect of a rejection except the boundary (2.4.1). What a pure trigger does with an activation that arrives while its own action is pending is the prop `whilePending` (`"run"` | `"ignore"`); the default follows who owns the action: `"run"` for a user-owned trigger (`Button`), `"ignore"` for a part whose activation the library owns (a Close part); an ignoring part renders `aria-disabled="true"` while pending (2.5.1). **`fooAction` always means a handler the component runs in a transition**, and a **request**: a change the library can still roll back. A change the library cannot hold is reported to an `on*` handler instead (row 11): `on<State>Change` or `on<Event>`, never an action. A continuous control adds `<state>CommitAction` once per gesture (Slider). A component whose input is a command rather than an interaction (Toast) exports a function next to its namespace (`toast`), not an event prop. |
+| 3 | State model | `x` / `defaultX` / `xChangeAction`. The state owner holds committed state, optimistic state (`useOptimistic`, reducer form) and the transition. **Trigger parts render optimistic state; content regions render the deferred committed state** (`useDeferredValue`, 3.2). Uncontrolled state is committed after the action resolves, or urgently in the dispatch when there is no action prop (3.3); the latest dispatched action wins, and set-valued state without `exclusive` commits the changes whose actions resolved (3.3). "Transition by default" applies to library-owned state; browser-owned state (top layer, `<details open>`) is observed, not driven. An overlay's `open` has both: requests through `openChangeAction`, and facts (a dismissal) adopted urgently and reported to `onOpenChange`, which supersede every request in flight (3.4 `adoptFact`, 3.9). |
 | 4 | Exposure | One vocabulary in three forms: `data-pending` / `state.pending` / docs. Every data attribute a part emits has a same-named member in that part's state (4.1). Booleans by attribute presence. Hover/focus/active come from CSS pseudo-classes, not attributes. |
 | 5 | ViewTransition | An animatable part renders `<ViewTransition default={transition}>` as its outermost node **only when `transition` is given**; with the prop absent it renders no boundary, because react-dom starts a document view transition for any boundary that mounts or is revealed in a transition commit, whatever `"none"` says. `transition` forwards React's own `default` shape and is static. For a top-layer part the boundary wraps **the top-layer element itself**, so a library-driven `showPopover()` / `hidePopover()` in a layout effect animates enter and exit in every engine. Library adds `fsui-<component>[-<change>]` transition types. Reduced motion handled in CSS. |
 | 6 | Suspense | Consumers own Suspense boundaries. Library content regions are keyed off the deferred committed state, in a transition or in a deferred render, so suspending children keep the old UI and show as `data-pending`. |
@@ -784,18 +784,15 @@ create an own enumerable property that would then be serialised.
 The library runs a dispatch like this (shared hook, section 3.4):
 
 ```ts
-// 1. The action is called in a transition, during the event. Its return value decides the rest.
-const result = pressedChangeAction?.(next, details);
-
-// 2a. It returned a promise, or the owner is controlled: the awaited path.
+// An action prop, or a controlled owner: the awaited path.
 startTransition(async () => {
   addTransitionType("fsui-toggle");   // section 5
   setOptimistic(next);                 // immediate feedback
-  await result;
+  await pressedChangeAction?.(next, details);
   // commit uncontrolled state (section 3)
 });
 
-// 2b. Uncontrolled and nothing to await (no action prop, or no promise returned): the urgent path.
+// Uncontrolled with no action prop, nothing to await: the urgent path.
 setInternal(next);                     // an urgent write, outside any transition (3.3)
 ```
 
@@ -809,24 +806,20 @@ a transition does and is not held by a pending action. What decides the path:
 | Owner | Action prop | Path |
 | --- | --- | --- |
 | uncontrolled | absent | urgent |
-| uncontrolled | returned no promise (`undefined`, any non-thenable) | urgent: the action ran in a transition, the library's own write is urgent |
-| uncontrolled | returned a promise (an `async` function always does) | awaited |
-| uncontrolled | threw synchronously, or called `details.reject()` before returning | no write; the error takes the route of 2.4 |
+| uncontrolled | present, synchronous or async | awaited: the action's own `setState` calls are transition updates, which a pending action holds; on the urgent path they would commit after the library's value, and content they drive would show the new value with stale consumer state for as long as the other action runs (measured, CHANGELOG #206 spike S3(f)) |
 | controlled | any | awaited: the value is the parent's state, and the parent's `setState` in the action is a transition update either way |
 
-The path is decided per dispatch, by what the action returned for it. An action that sometimes
-returns a promise is on the awaited path for those dispatches only.
+The path is decided per dispatch, from the props of the render the user acted on: an owner
+whose action prop comes and goes changes path with it (3.3 covers a burst that mixes both).
 
 What a consumer can rely on:
 
-1. **The action runs in a transition, and its promise is awaited inside the component's own
-   `useTransition`.** A rejection and a synchronous throw both reach the boundary through that
-   `useTransition` (2.4), never through the standalone `startTransition` import alone: that
-   would route errors to `reportError` and bypass boundaries.
-2. **A returned promise is awaited**, so the action may be sync or async. Pending state lasts
-   until the returned promise settles *and* the resulting render has committed (including any
-   Suspense wait on already-visible content). On the urgent path nothing is awaited: `pending`
-   is true only while the content regions have not caught up with the value (4.3).
+1. **The action runs inside the component's own `useTransition`.** Never the standalone
+   `startTransition` import: that would route errors to `reportError` and bypass boundaries.
+2. **The action is awaited**, so it may be sync or async. Pending state lasts until the returned
+   promise settles *and* the resulting render has committed (including any Suspense wait on
+   already-visible content). On the urgent path there is no action to await: `pending` is true
+   only while the content regions have not caught up with the value (4.3).
 3. **The synchronous prefix runs during the DOM event dispatch.** `details.event.preventDefault()`
    works there, and any `setState` in the prefix is a Transition update. It is **not a veto**: the
    action still runs and still commits. On a checkable native input (`Checkbox`, `Switch`,
@@ -864,16 +857,15 @@ What a consumer can rely on:
 
    **Not held by a pending action:** an uncontrolled owner's dispatch with nothing to await
    (the urgent path: a Menu, Tabs, Combobox listbox, Collapsible or library-mode overlay with
-   no action prop, or with one that returns no promise), every fact (3.9), every urgent state
-   (2.6), every optimistic value, and every deferred render (the content regions, Combobox's
-   results).
+   no action prop), a Close part or closing `Menu.Item` without `action` closing such an owner
+   (4.3), every fact (3.9), every urgent state (2.6), every optimistic value, and every deferred
+   render (the content regions, Combobox's results).
 
-   **Still held:** a dispatch whose action returned a promise (it waits for its own action,
-   and with it for every other pending one); a controlled owner whose parent writes its state
-   in the action (`openChangeAction={setOpen}`); the `setState` calls of a synchronous action
-   (they are the consumer's transition updates; the library's own value is not); the consumer's
-   own transitions (a router navigation); and the commit that clears `data-pending` of an
-   awaited dispatch. A controlled overlay the app must open while a save may be pending is
+   **Still held:** a dispatch with an action prop, synchronous or async (it waits for its own
+   action, and with it for every other pending one; the table above says why a synchronous one
+   is not urgent); a controlled owner whose parent writes its state in the action
+   (`openChangeAction={setOpen}`); the consumer's own transitions (a router navigation); and the
+   commit that clears `data-pending` of an awaited dispatch. A controlled overlay the app must open while a save may be pending is
    opened with a plain `setState` from the app's own handler; the content regions read the
    deferred value, so that urgent open shows no fallback either.
 
@@ -1307,8 +1299,8 @@ item 5); it is not needed to make every click count.
 
 ### 2.6 The "no handlers" rule and urgent updates
 
-The library offers **action props**, which always run in a transition (the library's own
-uncontrolled write is urgent when the action left nothing to await, 2.3). There is no `onClick`, no
+The library offers **action props**, which always run in a transition (an uncontrolled owner
+with no action prop writes its value urgently, 2.3). There is no `onClick`, no
 `onPress`, no `onChange`; the only handler-shaped props are the fact handlers of 2.1
 (`on<State>Change`, `on<Event>`), and they are handlers *because* they are not transitions.
 
@@ -1362,9 +1354,10 @@ Other urgent states, none of which has an `UrgentChangeHandler` prop or an `x` /
 pair, with one exception:
 
 - **An uncontrolled owner's value when its dispatch has nothing to await** (the urgent path of
-  2.3 and 3.3). It is the exception: it has `defaultX` and an action prop. The action stays a
-  transition, only the library's write is urgent, and everything the value drives that may
-  suspend reads it through `useDeferredValue` (3.2).
+  2.3 and 3.3). It is the exception: it has `defaultX` and an action prop, and passing the
+  action puts the dispatch back in a transition. Only the library's write without an action is
+  urgent, and everything the value drives that may suspend reads it through `useDeferredValue`
+  (3.2).
 
 - **A state that is urgent by design: the Toast queue.** A toast reports on an action that is
   pending elsewhere; a transition push would be held by that very action (2.3 item 5), so every
@@ -1615,8 +1608,8 @@ re-show.) The component doc says so explicitly.
 
 ### 3.3 When uncontrolled state is committed
 
-**On the urgent path** (2.3: no action prop, or the action returned no promise): in the
-dispatch itself, with an urgent `setState`, outside any transition.
+**On the urgent path** (2.3: uncontrolled, no action prop): in the dispatch itself, with an
+urgent `setState`, outside any transition.
 
 - Single-valued state: `next`. The write supersedes every dispatch still in flight exactly as a
   later awaited dispatch would (they no longer commit, and a later rejection of one is
@@ -1626,17 +1619,15 @@ dispatch itself, with an urgent `setState`, outside any transition.
   in flight keep their own entries of the burst and are replayed onto the new value when they
   settle (below); the changes are independent, so the order between an urgent change and an
   awaited one does not matter.
-- Nothing is rolled back, because nothing can reject: a synchronous throw or a
-  `details.reject()` before the action returned writes nothing in the first place.
+- Nothing is rolled back: there is no action to reject.
 - **The write must not be made inside a transition scope**, or React makes it a transition
   update and a pending action holds it. A part that makes a request from inside its own
   transition (a Close part with an `action`, a closing `Menu.Item` with one) makes it after
   that action's `await`, where React's scope has ended; a part with no `action` of its own
   opens no transition for the request (4.3).
-- The action's own `setState` calls are transition updates as always (2.3 item 3). On the
-  urgent path they no longer commit together with the library's value: the value is shown at
-  once, the consumer's update when its transition commits. An app that needs both in one
-  commit controls the owner, or returns a promise.
+- Until a commit contains the write, `latestInFlight()` reports it as the in-flight intent
+  (`internal-hooks.md` 3.4), so a second dispatch in the same task (StrictMode's re-run of a
+  mount reconciliation) builds on it as it builds on an awaited dispatch in flight.
 
 **On the awaited path**: after the action resolves, inside a re-wrapped `startTransition`.
 Which value is written depends on the shape of the state (section 2.5):
@@ -2688,11 +2679,12 @@ transition per dispatch that changes what a part with `transition` shows, carryi
 dispatch's types, also while an unrelated action is pending; none for a part without
 `transition`. Mechanism (`internal-hooks.md` 3.4): `addTransitionType` needs a transition, so
 the dispatch starts a companion transition in the same event that adds the types and makes
-one state update of no visible effect. It is started only when there are types to add and a
-part of the owner has a `transition`; otherwise the urgent path starts no transition at all.
-Measured with raw React in Chromium, idle and with an action pending: the deferred commit ran
-one view transition with the types, and the later commit of the held companion ran none with
-them (`memo/architect/pending-entanglement-206.md` section 6).
+one state update of no visible effect. It is started whenever there are types to add: it starts
+no view transition of its own, idle or held, with a consumer's boundary nearby or not (CHANGELOG
+#206 spike S2). Measured in Chromium and Firefox, idle and with an action pending: the deferred
+commit ran one view transition with the types, and the later commit of the held companion ran
+none (spike S1). Two dispatches less than a frame apart may share one commit and its types, on
+the awaited path as on this one: React queues types per root.
 
 ### 5.2 Consumer API: the `transition` prop
 
@@ -2791,10 +2783,7 @@ colon would need escaping there. Consumers' own `addTransitionType` calls in the
 prefix are collected into the same transition.
 
 Types are attached only to the commit that ends a dispatch: the transition commit of the
-awaited path, the deferred commit of the urgent path (5.1). A consumer's `addTransitionType` in
-the sync prefix of an action that returns no promise lands on the same deferred commit when the
-dispatch has a companion transition, and otherwise on the consumer's own transition updates.
-An overlay's dismissal is a fact, not a dispatch, and carries none. A controlled snap-back (the
+awaited path, the deferred commit of the urgent path (5.1). An overlay's dismissal is a fact, not a dispatch, and carries none. A controlled snap-back (the
 parent did not adopt the value) and a boundary swap after a rejection carry **no** `fsui-*` types,
 so neither animates with a string `transition` (5.1). A controlled parent that changes the
 state in its own transition passes a map keyed on the kind and adds the type itself

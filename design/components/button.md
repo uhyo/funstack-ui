@@ -137,10 +137,10 @@ so the buttons submit without JavaScript (React's progressive enhancement, uncha
 The Trigger's library click handler runs first (it cancels the native command and opens the
 dialog through the Root's transition); the Button's handler runs next and runs `action` although
 the click is already `defaultPrevented`. The action here does **not** await the prefetch.
-With an uncontrolled Root that has no `openChangeAction` (or one that returns no promise) it
+With an uncontrolled Root that has no `openChangeAction` it
 could: the open is on the urgent path (conventions 2.3), is dispatched by the Trigger before
 the Button's action starts, and is not held by it. With a controlled Root, or an
-`openChangeAction` that returns a promise, the open is a transition, and every transition
+`openChangeAction`, the open is a transition, and every transition
 started while an async action is pending is entangled with it (conventions 2.3 item 5): an
 **awaited** `action` then holds `showModal()` until it settles, with the Trigger showing
 `data-open` / `data-pending` meanwhile. That is React's rule, not the Button's; "await only
@@ -608,10 +608,10 @@ regardless of `defaultPrevented` (5.1). The Button's guard cannot stop the Trigg
 first), which is right: the Trigger's open has its own overlap rules.
 
 What the user sees depends on the Root (conventions 2.3). On the urgent path (uncontrolled, no
-`openChangeAction` or one that returns no promise) the dialog opens at once, whatever `a`
+`openChangeAction`) the dialog opens at once, whatever `a`
 does: the Button shows `data-pending` while `a` runs, and a second click while `a` pends is
 ignored by the Button and is a no-op for the Trigger (the dialog is open). On the awaited path
-(a controlled Root, or an `openChangeAction` that returns a promise) the open is a Root
+(a controlled Root, or an `openChangeAction`) the open is a Root
 transition entangled with the Button's pending action, so with an **awaited** `a` the Trigger
 shows `data-open` and `data-pending`, the Button shows `data-pending`, and `showModal()` runs
 in the commit that follows `a`'s settlement; with a **non-awaiting** `a` the dialog opens at

@@ -157,8 +157,9 @@ function valueOf(element: unknown): string {
  * opening and closing go through `showModal()` / `close()` only. Style it with `:open` and
  * `:modal`; it emits `data-modal` but no `data-open`.
  *
- * In library mode the children render from committed state, so content that suspends keeps the
- * dialog closed (and the Trigger pending) until it is ready; `showModal()` runs in the layout
+ * In library mode the children render from the deferred committed state (conventions 3.2), so
+ * content that suspends keeps the dialog closed (and the Trigger pending) until it is ready,
+ * whether the open was a transition or an urgent write; `showModal()` runs in the layout
  * effect of the commit that mounted them. A close a part asks for (Close, a `method="dialog"`
  * submit, a Form's settle close, a foreign close command) is cancelled and goes through the
  * Root: `openChangeAction(false)` is awaited and `close(returnValue)` runs in the layout effect

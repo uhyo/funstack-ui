@@ -1080,11 +1080,11 @@ Notation: `C` / `O` / `P` as in Popover. Uncontrolled root menu, `keepMounted={f
     limit.
 11. **Dismiss and re-open while an item action is pending.** Enter on "Archive" (slow Server
     Function) → `data-pending`; Escape → the platform hides the menu, the `"dismiss"` fact,
-    the items unmount; click the Trigger → open dispatch. With no `openChangeAction` (or one
-    that returns no promise) the Root is uncontrolled on the urgent path (conventions 2.3): the
+    the items unmount; click the Trigger → open dispatch. With no `openChangeAction` the
+    Root is uncontrolled on the urgent path (conventions 2.3): the
     menu re-opens at once, first item focused, while `archive` is still running; when it
     settles, the item's `then` finds the open generation changed and drops its close. On the
-    awaited path (a controlled Root, an `openChangeAction` that returns a promise) React
+    awaited path (a controlled Root, an `openChangeAction`) React
     entangles the re-open with the pending action: it does **not** commit until `archive`
     settles, so the Trigger shows `data-open` and `data-pending` (exposed collapsed, #121) with
     no menu visible until then (React behaviour, not a library choice; review L5, documented on
@@ -1192,7 +1192,7 @@ Submenu content that suspends holds the submenu's open with `data-pending` on th
 SubmenuTrigger.
 
 React entangles transitions with a pending async action. A Root on the urgent path
-(uncontrolled, no `openChangeAction` or one that returns no promise; conventions 2.3) is not
+(uncontrolled, no `openChangeAction`; conventions 2.3) is not
 affected: it opens and re-opens while an item's action is running. A Root on the awaited path
 is: a re-open dispatched while an item's action is still running commits only when that action
 settles (walkthrough 11). Until then the Trigger shows `data-open` and `data-pending` (exposed

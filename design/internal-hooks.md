@@ -22,7 +22,7 @@ and its comments are the reference for the algorithm; what the hook guarantees:
 
 ```ts
 const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adopt, adoptFact, epoch } =
-  useControllableAction({ controlled, defaultValue, initialValue, action, transitionTypes, reducer, animated, warn });
+  useControllableAction({ controlled, defaultValue, initialValue, action, transitionTypes, reducer, warn });
 ```
 
 - `committed` is `controlled` when it is not `undefined`, else the internal state (never `??`:
@@ -32,36 +32,36 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   `committed`; `pending` is the hook's own `useTransition`, or `!Object.is(committed, deferred)`.
   A part that reads `committed` needs a reason a reviewer can check: it shows nothing that may
   suspend (a no-op check, an id lookup for transition types).
-- `dispatch(next, details)` is the execution contract of 2.3. It decides the path per call:
-  1. **Controlled**: the awaited path as it always was (the own transition is entered first,
-     with the transition types and the optimistic update, and the action is called and awaited
-     inside it). Nothing about a controlled owner changes.
+- `dispatch(next, details)` is the execution contract of 2.3. It decides the path per call,
+  from the props of the last committed render:
+  1. **Controlled, or an action prop** (and every stateless dispatch): the awaited path as it
+     always was. The own transition is entered first, with the transition types and the
+     optimistic update, and the action is called and awaited inside it. Nothing about these
+     owners changes. A component that wraps the consumer's action passes `undefined` when the
+     consumer passed none; a wrapper that is always there (Combobox's value, the commit of
+     Slider and NumberField, the checkable Menu items) keeps those dispatches on this path.
   2. **Uncontrolled, no action prop**: the urgent path. No transition, no optimistic update.
-  3. **Uncontrolled, with an action**: the action is called first, during the event, inside a
-     synchronous standalone `startTransition` whose callback returns nothing (so the action's
-     `setState` calls are transition updates and React opens no async action scope), with the
-     call wrapped in a `try` so a synchronous throw is caught by the hook and not by React.
-     Then, still in the event:
-     - it returned a thenable: the own transition is entered with an async callback that adds
-       the types, makes the optimistic update and awaits that thenable; from there on the
-       awaited path is unchanged (rejection routing, latest-dispatch guard, burst replay);
-     - it threw, or `details.reject()` was called: nothing is written; a throw is rethrown
-       inside the own transition (a synchronous callback that throws) so it reaches the
-       boundary as before, or goes to `reportDropped` under the conditions of 2.4;
-     - anything else: the urgent path.
-  The urgent path is: advance the latest-dispatch counters; for single-valued state advance
-  the epoch (which drops the optimistic patches of dispatches in flight, as `adoptFact` does)
-  and `setInternal(next)`; with a `reducer`, `setInternal((value) => reducer(value, next,
-  details))` (or `next` for `{ whole: true }`); then the companion transition below. The write
-  is a plain `setState`: the caller must not be inside a transition scope (3.3), and library
-  code never calls `dispatch` from the synchronous part of a `startTransition` callback.
+  The urgent path is: advance the latest-dispatch counters (and the in-flight intent, if any
+  dispatch is in flight); record the write as the urgent intent; for single-valued state
+  (or `{ whole: true }`) advance the **drop epoch**, which drops the optimistic patches of
+  dispatches in flight as `adoptFact` does, and `setInternal(next)`; with a `reducer`,
+  `setInternal((value) => reducer(value, next, details))`; then the companion transition
+  below. The write is a plain `setState`: the caller must not be inside a transition scope
+  (3.3), and library code never calls `dispatch` from the synchronous part of a
+  `startTransition` callback.
+- The **drop epoch** and the fact count (`epoch`) are two counters. Both drop optimistic
+  patches, but only a fact makes `deferred` jump to `committed` (below): an urgent-path write
+  that advanced the fact count would skip its own deferred render.
+- `latestInFlight()` also reports an urgent-path write until a commit contains it (a counter
+  set with the write and read back through `useLatest`): a second dispatch in the same task,
+  before React rendered the first (StrictMode's re-run of a mount reconciliation), must see
+  it as the intent, as it sees an awaited dispatch in flight.
 - **The companion transition** (5.1) puts the dispatch's types on the deferred commit of the
   urgent path: `startTransition(() => { for (const type of types) addTransitionType(type);
-  setTypeTick((tick) => tick + 1); })`, in the same event, after the write. `animated` is the
-  owner's statement that one of its parts has a `transition` (the parts register through the
-  owner's context); without it, and with no types, no companion is started, so an owner
-  nobody animates starts no transition on the urgent path. An empty transition (types and no
-  state update) is not enough: the type was attached only while an action was pending.
+  setTypeTick((tick) => tick + 1); })`, in the same event, after the write, whenever there are
+  types. It starts no view transition of its own, so no gate on whether a part has a
+  `transition` is needed (CHANGELOG #206 spike S2). An empty transition (types and no state
+  update) is not enough: the type was attached only while an action was pending.
 - Errors follow 2.4: the latest dispatch's rejection is rethrown inside the transition while the
   owner is connected (`useConnected`); a superseded one, or the latest once the owner is gone,
   goes to `reportDropped` (`internal/action/report-dropped.ts`). The hook holds no error state, so it
@@ -110,8 +110,9 @@ a transition, and never calls the action. It:
   carries the `epoch` of its dispatch and the render's reducer ignores older ones);
 - writes the committed value urgently in uncontrolled mode, and makes `deferred` equal
   `committed` in that same commit (3.2): the hook returns `committed` as `deferred` while
-  `useDeferredValue(epoch)` lags behind `epoch`, so the content regions and the apply effects
-  see the fact at once and not one deferred render later;
+  `useDeferredValue(epoch)` lags behind `epoch` (the fact count, not the drop epoch), so the
+  content regions and the apply effects see the fact at once and not one deferred render
+  later;
 - advances `epoch`, which is part of the returned value, so a memoised context built on it
   re-renders its parts in the fact's commit even when a controlled parent keeps its value.
   That is how a refused dismissal is re-shown at once.
@@ -138,7 +139,8 @@ if (!started) event.preventDefault();                        // ignored while pe
 - **A part without an `action` of its own does not call `run`** (4.3: a Close part, a closing
   `Menu.Item`): it calls the owner's request directly from the event, outside any transition
   scope, so an owner on the urgent path writes urgently. It shows the owner's `pending` for
-  the request it made. `then` of a part with an `action` runs after `work`'s `await`, where
+  the request it made (`internal/action/use-owner-request.ts`: set in the event, dropped in
+  the first render where the owner is not pending). `then` of a part with an `action` runs after `work`'s `await`, where
   React's transition scope has ended, so the same holds for its request.
 - `ignoreWhilePending` (default `false`: the hook's baseline is React's): `run` returns
   `false` and starts nothing while a run is in flight, judged by the hook's synchronous
@@ -161,8 +163,8 @@ if (!started) event.preventDefault();                        // ignored while pe
   3.4). `Popover.Root`, `Dialog.Root` and `Menu.Root` all carry the counter.
 - React entangles transitions with a pending async action: a re-open dispatched while a run is
   still pending commits only when the run settles **if the re-open is on the awaited path** (a
-  controlled Root, or an `openChangeAction` that returns a promise). A Root on the urgent path
-  re-opens at once (2.3 item 5). Documented per component (Popover 3.4, Menu 12).
+  controlled Root, or one with an `openChangeAction`). A Root on the urgent path re-opens at
+  once (2.3 item 5). Documented per component (Popover 3.4, Menu 12).
 
 ## 3.8 Native checkable inputs: the shared machinery
 

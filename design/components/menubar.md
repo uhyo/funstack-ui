@@ -354,7 +354,7 @@ Everything is Menu's (menu.md 12), per Root. What a bar makes visible:
    superseded (`openChangeAction(false, "dismiss")`, never shown), View's open is requested with
    focus left on its Trigger. ArrowDown then enters View. If Edit's open was held by an async
    `openChangeAction(true)` that is still running, View opens at once when it is on the urgent
-   path (conventions 2.3: uncontrolled, no `openChangeAction` or one that returns no promise).
+   path (conventions 2.3: uncontrolled, no `openChangeAction`).
    When View's own open is awaited or controlled, React entangles it with Edit's action: View's
    Trigger shows `data-open` and `data-pending` and its menu appears when Edit's action
    settles. React's behaviour, not a rule of the bar.

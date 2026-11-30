@@ -92,8 +92,8 @@ export interface PopoverPopupHook {
   /** Callback ref for the popup element; pass as `useRender`'s `ref`. */
   readonly setElement: (element: HTMLElement) => () => void;
   /**
-   * Whether the children are shown: committed open, or held while the hide animates (4.4).
-   * Library mode only; JS-free mode always renders them.
+   * Whether the children are shown: deferred committed open (conventions 3.2), or held while
+   * the hide animates (4.4). Library mode only; JS-free mode always renders them.
    */
   readonly visible: boolean;
   /**
