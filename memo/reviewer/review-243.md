@@ -89,3 +89,68 @@ or note that it is defensive.
   `@remix-run/route-pattern` and `cookie-es`. Its `engines` asks for node `>=22.22`; CI uses 24.
 - Docs (RenderPage bullet), conventions 1.4 and the CHANGELOG entry match the code (except the
   claim that late cleanup costs nothing more than timing, see B1).
+
+## Round 2 (9dd6ba15, diffed against 7097c1da)
+
+Verdict: **acceptable**. There are no blocking or should-fix findings, and one nit is left.
+
+### Runs
+
+- My B1 repro (keyed HoverCard.Trigger under `OldStyleRef`) now matches a host `<a>`: 9
+  listeners on the new Trigger, and no "second Trigger" warning.
+- jsdom: 145 files, 6586 passed, 1 skipped. `pnpm typecheck` and `pnpm lint` are clean.
+- Browser tests (drawer, popover, hover-card, navigation-menu and menu) in Chromium and Firefox:
+  14 files, 495 passed, 21 skipped. The drawer file alone was green 3/3 in Chromium.
+- With the first version's `merge-props.ts`, exactly 7 of the new rows fail (4 unit rows and 3
+  in `old-style-ref.test.tsx`). That matches the CHANGELOG's claim.
+
+### Previous findings
+
+- B1: fixed. A real setup flushes every pending release first.
+- S1: fixed. `forEachThenThrow` runs the whole batch, then rethrows the first error.
+- N1: fixed. A failed attach releases the refs it had already acquired.
+- N2: pinned by a unit row in `internal/overlay/trigger-ref.test.tsx`.
+- S2: rows added. The Suspense row is weak (see N3).
+
+### Can an early flush reorder anything harmful?
+
+I checked the cases one by one:
+
+- **A release that a later re-attach would have cancelled.** It now runs a cleanup and then a
+  setup. Both run in the same layout phase, so the state they set (`setTriggerElement(null)`,
+  then the element) is batched and the end state is right. Listeners are removed and then
+  re-added. This is what React 19 itself does when a ref changes.
+- **Effects that run between the two in the layout phase.** They see the part detached for a
+  moment. React shows them the same thing when a ref changes, because it detaches in the
+  mutation phase and re-attaches at the part's position in the layout phase. That is not a new
+  hazard.
+- **One merged ref with several inner refs** (`[A real, B re-attach]` or the reverse). The counts
+  come out right in both orders: B either survives with count 1 or is set up again.
+- **Nested merges** (`useMergedRefs` inside `useRender`). A flush calls the inner merged cleanup,
+  which only releases. Re-entering `acquire` meets an empty queue.
+- **Re-entrancy.** A cleanup can only release (`releaseNow`); it never queues or acquires.
+  Setters called in the layout phase are batched, not rendered synchronously. So the flush cannot
+  recurse.
+- **Stale microtasks.** The microtask queued earlier finds an empty queue and returns early.
+
+### Error handling
+
+The error handling is sound:
+
+- The merged cleanup throws synchronously to React after releasing every inner ref, so React
+  reports it.
+- The microtask flush throws in the microtask, where it is reported as an uncaught error, after
+  completing the batch.
+- When a setup's flush fails, the setup still runs and the error is re-queued. It belongs to
+  another part, so this is the right call.
+- The rollback swallows its own errors in favour of the setup's error. Acceptable.
+
+### Nit
+
+N3. **The Suspense row cannot see the detach** (`old-style-ref.test.tsx`, "a Suspense re-suspend
+hides and restores the Trigger"). The row compares listener counts, and those stay 9/9/9 for the
+host case too. The Root is inside the hidden boundary, so its effects, which own those
+listeners, keep running. But the refs *are* detached and re-attached: a consumer `ref={vi.fn()}`
+on the Trigger records `node, null, node` for the host `<a>` and for `OldStyleRef` alike (I
+checked this by hand). Assert that call sequence against the host's to make the row observe the
+ref path. Keeping the row as an equivalence check is fine, so this does not block.
