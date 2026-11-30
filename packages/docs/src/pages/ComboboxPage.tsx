@@ -341,22 +341,22 @@ if (shownLocale !== locale) {
           },
           {
             name: "value",
-            type: "string | null; readonly string[] with multiple",
+            type: "V | null; readonly V[] with multiple",
             description:
-              "Controlled selection. `null`: nothing selected. `undefined` means uncontrolled. With `multiple`: `string[]`, `[]` for nothing; the order is the chip order, duplicates are ignored.",
+              "Controlled selection. `null`: nothing selected. `undefined` means uncontrolled. With `multiple`: `V[]`, `[]` for nothing; the order is the chip order, duplicates are ignored. `V` is the item value type: a declared union you pass is kept, a literal is `string` ([Typed values](/concepts/action-props#typed-values)). With `allowCustomValue`, `V` must be `string`.",
           },
           {
             name: "defaultValue",
-            type: "string | null; readonly string[] with multiple",
+            type: "V | null; readonly V[] with multiple",
             default: "null",
             description:
-              "Initial selection when uncontrolled; what a form reset returns to. With `multiple`: `string[]`, default `[]`.",
+              "Initial selection when uncontrolled; what a form reset returns to. With `multiple`: `V[]`, default `[]`.",
           },
           {
             name: "valueChangeAction",
-            type: "ChangeAction<string | null, ComboboxValueChangeDetails>; with multiple ChangeAction<string[], ComboboxMultipleValueChangeDetails>",
+            type: "ChangeAction<V | null, ComboboxValueChangeDetails>; with multiple ChangeAction<V[], ComboboxMultipleValueChangeDetails<V>>",
             description:
-              "Runs in the Root's transition when the user accepts an option, commits free text, presses Clear, or the form resets. Awaited; the listbox closes in the commit that ends it; a rejection rolls the text and the selection back and leaves the listbox open. May be a Server Function. A `setState` after your own `await` needs `startTransition`. With `multiple`: `ChangeAction<string[], ComboboxMultipleValueChangeDetails>`, called for every change (a pick, a removed chip, Clear, free text, a reset); the listbox does not close; a rejection undoes that change only.",
+              "Runs in the Root's transition when the user accepts an option, commits free text, presses Clear, or the form resets. Awaited; the listbox closes in the commit that ends it; a rejection rolls the text and the selection back and leaves the listbox open. May be a Server Function. A `setState` after your own `await` needs `startTransition`. With `multiple`: `ChangeAction<V[], ComboboxMultipleValueChangeDetails<V>>`, called for every change (a pick, a removed chip, Clear, free text, a reset); the listbox does not close; a rejection undoes that change only.",
           },
           {
             name: "inputValue",
@@ -657,9 +657,9 @@ if (shownLocale !== locale) {
         rows={[
           {
             name: "value",
-            type: "string",
+            type: "V",
             description:
-              "Required and unique within the Combobox; the option's id is derived from it, so it keeps its id across result sets.",
+              "Required and unique within the Combobox; the option's id is derived from it, so it keeps its id across result sets. `V` is `string` unless you pass a type argument, which checks the value ([Typed values](/concepts/action-props#typed-values)).",
           },
           {
             name: "label",
@@ -750,8 +750,9 @@ if (shownLocale !== locale) {
         rows={[
           {
             name: "value",
-            type: "string",
-            description: "Required: a value of the selection (development warns otherwise).",
+            type: "V",
+            description:
+              "Required: a value of the selection (development warns otherwise). `V` is `string` unless you pass a type argument, which checks the value ([Typed values](/concepts/action-props#typed-values)).",
           },
           {
             name: "label",

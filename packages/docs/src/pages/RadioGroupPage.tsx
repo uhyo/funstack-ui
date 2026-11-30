@@ -72,20 +72,20 @@ export function RadioGroupPage() {
         rows={[
           {
             name: "value",
-            type: "string | null",
+            type: "V | null",
             description:
-              "Controlled checked value; `null` checks nothing. undefined means uncontrolled.",
+              "Controlled checked value; `null` checks nothing. undefined means uncontrolled. `V` is the item value type: a declared union you pass is kept, a literal is `string` ([Typed values](/concepts/action-props#typed-values)).",
           },
           {
             name: "defaultValue",
-            type: "string | null",
+            type: "V | null",
             default: "null",
             description:
               "Initial value in uncontrolled mode. Also what a form reset returns to: the latest value is mirrored into the radios' `defaultChecked`. An unchecked group is the HTML default, so leaving both out is fine.",
           },
           {
             name: "valueChangeAction",
-            type: "ChangeAction<string | null, RadioGroupValueChangeDetails>",
+            type: "ChangeAction<V | null, RadioGroupValueChangeDetails>",
             description: (
               <>
                 Runs in the Root's transition whenever the checked radio changes; sync, async or a
@@ -174,9 +174,9 @@ export function RadioGroupPage() {
         rows={[
           {
             name: "value",
-            type: "string",
+            type: "V",
             description:
-              "Required. The value this radio checks, unique within the Root; submitted as the form value.",
+              "Required. The value this radio checks, unique within the Root; submitted as the form value. `V` is `string` unless you pass a type argument, which checks the value ([Typed values](/concepts/action-props#typed-values)).",
           },
           {
             name: "disabled",

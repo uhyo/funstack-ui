@@ -12,9 +12,9 @@ import { useMenuItem } from "./use-menu-item.js";
  * State of `Menu.RadioItem`, passed to the function forms of `className`, `style`, `children` and
  * `render`.
  */
-export interface MenuRadioItemState {
+export interface MenuRadioItemState<V extends string = string> {
   /** The item's `value` prop. */
-  readonly value: string;
+  readonly value: V;
   /** This item is the group's optimistic value (`aria-checked`). */
   readonly checked: boolean;
   /** The group's change to this item is in flight. */
@@ -28,7 +28,7 @@ export interface MenuRadioItemState {
  *
  * @see https://ui.funstack.work/components/menu
  */
-export interface MenuRadioItemProps extends Omit<
+export interface MenuRadioItemProps<V extends string = string> extends Omit<
   MenuCheckboxItemProps,
   | "checked"
   | "defaultChecked"
@@ -39,15 +39,15 @@ export interface MenuRadioItemProps extends Omit<
   | "render"
 > {
   /** The value the group's `valueChangeAction` receives when this item is chosen. */
-  value: string;
+  value: V;
   /** Class name, or a function of the part's state that returns one. */
-  className?: StateValue<string | undefined, MenuRadioItemState>;
+  className?: StateValue<string | undefined, MenuRadioItemState<V>>;
   /** Inline style, or a function of the part's state that returns one. */
-  style?: StateValue<CSSProperties | undefined, MenuRadioItemState>;
+  style?: StateValue<CSSProperties | undefined, MenuRadioItemState<V>>;
   /** Content, or a function of the part's state. */
-  children?: StateValue<ReactNode, MenuRadioItemState>;
+  children?: StateValue<ReactNode, MenuRadioItemState<V>>;
   /** Replace the default `<button>` (element form) or take over rendering (function form). */
-  render?: RenderProp<ComponentPropsWithRef<"button">, MenuRadioItemState>;
+  render?: RenderProp<ComponentPropsWithRef<"button">, MenuRadioItemState<V>>;
 }
 
 /**
@@ -60,6 +60,9 @@ export interface MenuRadioItemProps extends Omit<
  *
  * @see https://ui.funstack.work/components/menu
  */
+export function MenuRadioItem<V extends {} = string>(
+  props: MenuRadioItemProps<V & string>,
+): ReactNode;
 export function MenuRadioItem({
   value,
   closeOnActivate = false,

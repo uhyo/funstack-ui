@@ -19779,3 +19779,306 @@ disabled Root, which must not disable the button they render).
 7. Docs: the Render concept page (the one exception to "both handlers run"), the Menu page
    (replace the "leave the handler out" bullet), the Button and Dialog pages (composition:
    `disabled` on either part), the skill; the release note for the behaviour changes above.
+
+## 2026-11-30, #251, #253, #256: one state's action holds one state (decided)
+
+Design only, on `design/251`; no library code changed. Three issues from dogfood run 8
+(`memo/product-owner/dogfood-8-friction.md`, findings 2, 4, 5) and from writing #252, all
+about library-made requests that still wait, or feel held, after #206 option (d). Notes and
+option tables: `memo/architect/251-253-256-notes.md`. Probes (Chromium and Firefox, prototype
+diff, raw output): `memo/architect/probes-251/`.
+
+**Constraints kept (user decisions of #206).** (d) is adopted; any action prop of the
+consumer's keeps the awaited path (S3(f)); background actions are not designed here.
+
+**The one rule.** *A request waits only for an action the consumer passed for that request.*
+It has four consequences, one per finding:
+
+| # | Consequence | Issue | Where it is written |
+| --- | --- | --- | --- |
+| R1 | "Action prop" means the consumer's. A library wrapper around an absent action is not one: uncontrolled, no consumer action, the dispatch is on the urgent path | #251 | conventions 2.3; `internal-hooks.md` 3.4; `combobox.md` 2, 5.2; `menu.md` (checkable items); `slider.md` 2.3; `number-field.md` 2.3; testing 10.1 |
+| R2 | One state's action holds one state. The library's follow-up on another state is its own request, in the event, on that state's path. A Combobox pick asks the listbox to close at once; the Input shows `data-pending`. Exception: a popup that holds the only surface of the pending action (a `Menu.Item`, a Close part with `action`, a checkable Menu item with `closeOnActivate`) | #253 (a) | conventions 2.3, 4.3; `combobox.md` decisions 6 and 7, 5.2, 5.4 to 5.6, walkthroughs 3, 4, 6, 9, 11.4, 15.3 |
+| R3 | A controlled overlay with no `openChangeAction` holds no close: the library performs a part's close in the event and tells `onOpenChange(false, { reason: "activate" })`. An open requested there is dropped with a development warning | #256 (first half) | conventions 3.9.14 (new), 3.9.1, 3.9.2, 3.9.13, 4.3; `dialog.md` 2.3; `popover.md` 12.3; `alert-dialog.md` 3.1, 9.4 |
+| R4 | The DOM follows the latest intent: the apply effect applies the rendered value when it equals the `next` of the Root's latest request or fact, even while that request is still held. An urgent controlled value wins over a held request | #256 (second half) | conventions 3.9.15 (new), 3.9.4; `dialog.md` 2.5; `popover.md` 2.5 |
+
+And one rule that is not about waiting:
+
+| # | Rule | Issue | Where |
+| --- | --- | --- | --- |
+| R5 | The selection's own label is not a search: `query` is `""` while the input's text is a label put there for the current selection and the user has not edited it | #253 (b) | `combobox.md` decision 4, 2, 3.1, 6.2 |
+
+**Decided (user, 2026-11-30).** All six recommendations below are accepted; the rules in the
+documents are binding and the implementation tasks can start.
+
+1. R1 is adopted: a library wrapper is not an action prop.
+2. R2 is adopted: a Combobox pick closes the listbox by default, with no prop.
+3. R5 is adopted: the state-based rule (the selection's unedited label is not a search).
+4. R3 is adopted: a controlled overlay with no `openChangeAction` holds no close.
+5. R4 is adopted: the DOM follows the latest intent.
+6. What stays held keeps the #252 recipes (`queueMicrotask`, a DOM handler on `render`).
+   **Background actions are declined for now: no API is added.** The path for lifting the
+   remaining waits is upstream, React's per-action scopes (#214, a human report). No exported
+   escape helper and no `onValueChange` either.
+
+**The decisions as they were put to the user**, each with the recommendation (kept for the
+options and their costs).
+
+1. **R1, #251: do library wrappers stop counting as an action prop?** Recommended: **yes.**
+   It completes (d) and has no API. Measured: an uncontrolled Combobox with no
+   `valueChangeAction` showed `data-pending` on its Input for about 1.3 s after a pick while
+   another save ran (the listbox itself already closed in 13 to 26 ms, because its close is on
+   the urgent path); with R1 nothing is pending. Slider, NumberField and the checkable Menu
+   items lose the same false `data-pending` and their held commit. Cost: none found. With a
+   consumer action nothing changes (the constraint).
+2. **R2, #253 (a): does a Combobox pick close the listbox at once?** Recommended: **yes, as
+   the default, with no prop.** Options:
+   - (A) close in the pick's event; pending on the Input (recommended). A rejection rolls the
+     text back with the listbox closed. Matches Select (native picker) and Radix, Base UI and
+     React Aria. Costs: a behaviour change (13 jsdom rows assert "stays open until settled");
+     after a rejection the user is no longer in the list to pick again; "keep it open until
+     saved" needs a controlled `open`.
+   - (B) keep the hold, add an opt-in prop (`closeOnAccept`-like). No behaviour change; the
+     default stays the one the dogfood agent read as "my click didn't work", and every autosave
+     Combobox needs the prop.
+   - (C) keep. Documented, and consistent with `Menu.Item`, but the Input already shows the
+     optimistic text, so the open listbox contradicts it.
+   Menu is deliberately **not** changed: an item's action has no surface outside the menu, and
+   run 8 praised the menu that stays open with "Publishing…". The rule that separates the two
+   is in conventions 4.3.
+3. **R5, #253 (b): is `query` `""` for the selection's unedited label?** Recommended: **yes.**
+   Options: (A) the state-based rule above (recommended: the Trigger, ArrowDown and
+   `openOnClick` all show the full list, no filter needs a special case); (B) `query=""` only
+   for an open by the Trigger (ArrowDown on a selected field still shows one option); (C) a
+   state flag and leave it to every consumer's filter. Cost of (A): `query` is no longer
+   always the deferred `inputValue`; a consumer who wants the raw text reads
+   `state.inputValue`.
+4. **R3, #256: does a controlled Root with no `openChangeAction` close at once for its
+   parts?** Recommended: **yes.** Today such a Root's Close parts do nothing at all (probe row
+   E: never closed), so this gives meaning to a dead configuration and breaks no working one.
+   It makes `open` + `onOpenChange` the recipe for an overlay the app opens itself (from a
+   menu item, a shortcut, a route), where nothing then waits. Costs: that close animates with
+   the CSS exit, not `<ViewTransition>` (a fact); no veto (a refusing parent sees the re-open
+   of 3.9.4); the same Close button is a request under one Root and a fact under another; a
+   Cancel pressed while an `AlertDialog.Action` runs closes the dialog and the work goes on
+   (as on the urgent path today, `alert-dialog.md` 9.3). Not recommended: an urgent path for a
+   Close part when `openChangeAction` **is** passed. It would call an `Action` outside a
+   transition, and it is the S3(f) case (the consumer's `setState` in the action must stay a
+   transition update). Alternative if R3 is declined: a prop on the Close parts that makes
+   their close a dismissal; more API, same costs.
+5. **R4, #256: does an urgent controlled value win over a held request?** Recommended:
+   **yes.** It is a correction of the apply effect's gate, with no API. Measured: a Cancel
+   whose `render` element also calls `setOpen(false)` closed about 1.3 s late although the
+   parent's state was already `false`; with R4, at once.
+6. **What stays held, and background actions.** After R1 to R4 the only library-visible waits
+   are the consumer's own: an action the consumer passed, and every `setState` or navigation
+   made inside one. The palette of finding 2 is this case: its `valueChangeAction` closes a
+   controlled dialog and navigates, both transition updates, held about 1.3 s (probe: 1261 to
+   1278 ms in the action, 14 to 25 ms from `queueMicrotask`; R1 and R2 do not change it). The
+   same holds for `openChangeAction={setOpen}` and a `Menu.Item action` that opens a dialog.
+   Options: (A) the docs recipes of #252 (`queueMicrotask`, a DOM handler on `render`), as
+   today; (B) an exported helper that names that escape; (C) opt-in background actions
+   (`memo/architect/pending-entanglement-206.md` part 2, on `design/206b`), which remove the
+   source: a save marked as background holds nothing, so the plain recipes work; (D) a fact
+   handler for value picks (`onValueChange`), which conventions 2.1 rules out ("no form
+   control gets a second prop for its value"). Recommended: **(A) now, and take the deferred
+   decision on (C)**: #206 decision 3 was "decide after this ships and another dogfood run",
+   and run 8 is that run. Not (B): it would be API for a workaround that (C) removes. Not (D).
+   Outcome: (A); (C) declined for now, with #214 as the upstream path.
+
+**Consistency check** (the core principle: the same thing behaves the same everywhere).
+
+| Component | After a pick or activation | Pending shows on |
+| --- | --- | --- |
+| Select | the native picker closes with the pick | Root / Trigger (outside the picker) |
+| Combobox, single | the listbox is asked to close with the pick (R2) | Input (outside the popup) |
+| Combobox `multiple`, MultiSelect | stay open: picking several is the use case | option, chip, Input / Trigger |
+| Menu `Item` with `action`; Close part and `AlertDialog.Action` with `action` | the popup stays until the action resolved | the part itself (inside the popup; no other surface) |
+| Menu `CheckboxItem` / `RadioItem` | stay open; with `closeOnActivate`: after the action, or at once with no action (R1) | the item (inside) |
+| Any of them, uncontrolled, no consumer action | nothing is awaited; urgent write (R1) | nothing pending |
+| Overlay, controlled, no `openChangeAction` | a part's close is a fact (R3) | nothing pending |
+
+Against React's model: R1 to R4 put no consumer function outside a transition and await every
+action the consumer passed, so react.dev's "await it inside the transition" holds. They only
+stop the library from waiting where there is nothing of the consumer's to wait for, which is
+(d)'s own argument. Against the vision: principle 2's sentence "an update with no action to
+await is written urgently" already covers R1 and R2; R3 uses principle 3's fact channel as
+defined (the library performs the close, then tells); nothing in `docs/vision.md` changes.
+
+**Probes** (Chromium and Firefox; "at once" is within one polling interval).
+
+| Scenario, a 1.5 s save pending elsewhere | master | With the rule |
+| --- | --- | --- |
+| Combobox, no action: Input `data-pending` after a pick | about 1.3 s | none (R1) |
+| Combobox, awaited 1.5 s action, idle: listbox closes | 1511 to 1534 ms | 10 to 24 ms; Input pending for the 1.5 s (R2) |
+| The same, the action calls `details.reject()` | text back, listbox stays open | text back, listbox closed (R2) |
+| Dialog / AlertDialog / Popover, `open` + `onOpenChange`, Close part | never closes | at once, `onOpenChange(false, "activate")`, re-opens normally (R3) |
+| The same with `openChangeAction={setOpen}`, Close part | about 1.3 s | about 1.3 s (unchanged: an action) |
+| The same, the Close's `render` element also calls `setOpen(false)` | about 1.3 s | at once (R4) |
+| Palette (controlled Dialog + Combobox), close and run in the action | 1261 to 1278 ms | the same (decision 6) |
+
+With R3 and R4 prototyped as the default: the whole jsdom suite passed (apart from
+`directives.test.ts`, which needs a build the scratch worktree did not have), and the Chromium
+browser suite passed except the known Drawer touch-drag load flake (#232). With R1 and R2
+prototyped for Combobox: 13 rows of `combobox.test.tsx` fail, all of them rows that assert the
+listbox stays open until the action settled, or count on it for an overlap.
+
+**Implementation tasks** (after the decisions; one developer task per rule is possible, R1
+and R2 share the Combobox change).
+
+1. R1, `combobox-root.tsx`: pass `action: undefined` to `useControllableAction` when `value`
+   is `undefined` and `valueChangeAction` is absent; clear the per-dispatch text record on
+   that path (nothing can roll back).
+2. R1, `use-step-commit.ts`: pass no commit wrapper when uncontrolled with no `commitAction`.
+   Check that `held` / `stepHeld` still hand over to the urgent write without a frame of the
+   old value (Slider 2.2), and that a stateless commit (`number-field.md` 4.1) still runs.
+3. R1, `menu-checkbox-item.tsx`, `menu-radio-group.tsx`: the same; a `closeOnActivate` close
+   requested in the activation, after the dispatch.
+4. R2, `combobox-root.tsx`: `requestClose(event, "activate")` in the pick's event (the accept
+   and the free-text Enter of 5.3), after the value dispatch; remove the close from the value
+   wrapper, with `DispatchMeta.close`, `generation` and the typed-meanwhile check.
+5. R5, `combobox-root.tsx`: the `labelText` state of `combobox.md` 6.2; `search`, `query` and
+   `stale` derived from it; set by every label write of 2.2 and by a text given with a
+   non-null value, cleared by the Input's `input` handler.
+6. R3, `use-overlay-root.ts`: `requestClose` on a controlled Root with no `openChangeAction`
+   records the intent and hides the popup through a `hide` driver the Root is given
+   (`hidePopover()`; Dialog: `close(returnValue)`), and dispatches nothing; `requestOpen`
+   there warns once and returns; the mount reconciliation of a popup found open hides it.
+   Note for the Popover family: the popup of `Popover.Popup` is a `<dialog popover>`, so the
+   driver must pick `hidePopover()` by `:popover-open`, not by the element's type (the first
+   prototype closed nothing there).
+7. R4, `use-overlay-root.ts` and `use-apply-open-state.ts`: `latestIntent()` (a ref written by
+   `send` and `notifyClosed`, never cleared); the gate becomes "idle, or `deferred ===
+   latestIntent()`". It cannot be keyed on `latestInFlight()`: a synchronous action has
+   settled by the time the urgent value renders, while the Root is still pending.
+8. Docs site and skill (writer): the "what is held" lists (Action props, skill item 3) lose
+   the wrapper exceptions and gain R3 and R4; Combobox page (the pick closes at once, pending
+   on the Input, the label rule, the rollback with the listbox closed); controlled recipes of
+   Dialog, AlertDialog, Popover and Drawer use `open` + `onOpenChange` where the app opens the
+   overlay, and say what `openChangeAction` adds and costs; props tables for `query`.
+9. A `design/CHANGELOG.md` entry with the implementation notes, and the 13 Combobox rows
+   rewritten (not deleted): each becomes "closes with the pick, pending on the Input".
+
+**Test rows.**
+
+jsdom:
+
+- R1, in `value-action-suite.tsx` terms, for Combobox value, Slider commit, NumberField commit,
+  `Menu.CheckboxItem`, `Menu.RadioGroup`: uncontrolled, no action, an unrelated `useTransition`
+  action pending: the committed value is written in the event (form value, `state.value`), no
+  `data-pending` on the owner surface before the unrelated action settles; contrast rows with
+  a synchronous action and with a controlled value: held (`data-pending`).
+- R1, Menu: `closeOnActivate` with no action closes in the activation; with an action, after
+  it resolved; with `details.reject()`, not at all.
+- R1, Slider and NumberField: a rejected stateless commit and the `"dismiss"` step are
+  unchanged when a `valueCommitAction` is passed.
+- R2: Enter and click close the listbox in the event with an awaited `valueChangeAction`
+  (`:popover-open` in the browser half); the Input has `data-pending` until the action settled;
+  a rejection and `details.reject()` roll the text and `data-selected` back with the listbox
+  closed and never re-open it; a non-adopting controlled `value` parent the same; re-accepting
+  the selected option closes and dispatches nothing; with `openChangeAction` the close is
+  awaited (called with `false`, `"activate"`, the pick's event) and a refusing controlled
+  `open` keeps the listbox; typing after a pick opens the listbox while the save is pending;
+  overlap (pick, open, pick) follows the latest and reports the older rejection;
+  `allowCustomValue` Enter closes the same way; `multiple` is unchanged (stays open).
+- R5: with a selection and its label in the input, a Trigger click, ArrowDown, Alt+ArrowDown
+  and `openOnClick` each render the List with `query === ""` and not stale; one typed
+  character makes `query` the text; retyping the same label makes `query` the label; the
+  rollback, the focus-leaving revert and the Escape revert restore `""`; `defaultValue` with
+  `defaultInputValue` at mount and after a form reset; a controlled parent changing `value`
+  and `inputValue` together; a controlled parent changing `inputValue` alone ends it;
+  `allowCustomValue` committed text; `multiple` never; `state.inputValue` is the raw text.
+- R3, in `overlay-open-state-suite.tsx`, a harness mode `"handler-only"` (controlled, no
+  `openChangeAction`) for every owner of conventions 2.1: a part's close hides the popup in
+  the event and calls `onOpenChange(false, { reason: "activate", event })` once; Dialog's
+  carries the part's `returnValue`; no `data-pending` on Trigger or part; a refusing parent
+  gets the re-open of 3.9.4; a Close part with `action` runs it first and then closes as the
+  fact, a rejected one keeps the popup; a closing `Menu.Item`, a Trigger click while open and
+  a Combobox pick take the same path; a Trigger click while closed opens nothing and warns
+  once; no warning for a Trigger-less Root.
+- R4: controlled with `openChangeAction={setOpen}`, an unrelated action pending, a Close part
+  clicked, then an urgent `setOpen(false)`: hidden before the unrelated action settles, and
+  nothing happens when it settles; the mirror row for an awaited open and an urgent
+  `setOpen(true)`; the three "still waits" rows of the table in 3.9.15 (the pre-hydration
+  open, the refused fact with a request in flight, a plain awaited close).
+
+Browser (Chromium, Firefox, WebKit), next to `not-held.browser.test.tsx`, a 1.5 s unrelated
+save pending in each:
+
+- R1: a Combobox pick with no action: no `data-pending` on the Input.
+- R2: a Combobox pick with a 1.5 s action: `:popover-open` false within 100 ms, Input
+  `data-pending` for the action's duration; with `transition`, one view transition with
+  `fsui-combobox-close` and the instance type on the close's commit.
+- R3: Dialog, AlertDialog, Popover and Drawer, `open` + `onOpenChange`, the Close part: closed
+  within 100 ms; the same with `openChangeAction={setOpen}`: not before the save settles (the
+  contrast row).
+- R4: the row of the jsdom list with real `showModal()` / `showPopover()`: closed within
+  100 ms.
+
+**Not covered, and why.** A dispatch with a consumer action, a controlled owner written in an
+action, and every update the consumer makes inside an action still wait for unrelated pending
+actions (decision 6). Detached triggers (a `Menu.Item` that opens an uncontrolled Dialog)
+would remove most controlled overlays and are a separate design.
+
+## 2026-11-30, #254: review follow-up (S1, S2, N6 of `review/254`)
+
+- **S1, decided as a type fix.** A state setter as the only inference site infers
+  `V = SetStateAction<T>`, and `V & string` keeps `((prev: T) => T) & string`, so the
+  function-form state of a single-valued Root (and of an `exclusive` variant) was
+  `T | (fn & string)`. Row 3 of the inference table in 9.4.1 stays as written. `InferredValue<V>`
+  now also removes function members (`Exclude<V, (...args: never[]) => unknown>`), and **every**
+  Root's function-form state is `State<InferredValue<V>>`, not only the set-valued ones. `next`
+  of a single-valued Root stays plain `V` (it is the inference site). `Extract<V, string>` in
+  the props position was not used: it stops literal widening, as the review re-checked.
+  Probe (`memo/architect/probes-254/setter.tsx`; TypeScript 7.0.2, 5.9.3, 5.4.5, all rows on
+  all three): a setter alone and with a literal `defaultValue` gives `state.value` exactly
+  `T | null` on a Tabs-shaped and a RadioGroup-shaped Root; `defaultValue="teem"` is still an
+  error; literals, `null`, no props and an explicit type argument are unchanged; plain and
+  generic wrappers still spread. Not repaired: the editor hover on the Root shows the raw `V`.
+- **N6.** `value={["a"]} defaultValue={[]}` infers `"a"`. Accepted, recorded in 9.4.1.
+- **S2.** The non-null setter on a nullable Root is reported on `value` first. 9.4.1 says
+  what the docs show: the two fixes, and that the error can appear on `value`.
+
+**Implementation tasks.**
+
+1. `internal/types.ts`: `InferredValue<V>` as above.
+2. RadioGroup, `Menu.RadioGroup`, Tabs, Select, single Combobox, and the `exclusive` variants
+   of ToggleGroup and Accordion: the function forms of `className`, `style`, `children` and
+   `render` take `State<InferredValue<V>>`.
+3. Type rows (`testing.md` 10.1, "Value types (type)"): the setter alone, and with a literal
+   `defaultValue`, per Root, asserting the exact state type.
+4. Docs: the "Typed values" bullet on `null` on the Action props page gains the two fixes and
+   the note about `value`; the same in the release note. No change to the inference table.
+
+## 2026-11-30, #254: implementation notes (`dev/254`)
+
+Implemented 9.4.1 as designed, plus the review follow-up above. Notes for later readers:
+
+- **Signatures.** The overloads sit in front of the unchanged implementations; the part's JSDoc
+  moved onto the first overload (what an editor shows). The built `.mjs` differs from master
+  only by that moved comment. tsdown emits `declare namespace X { var displayName }` between
+  the first and second overload; that compiles with `skipLibCheck: false` on TypeScript 5.4.5,
+  5.9.3 and 7.0.2. The Roots now return `ReactNode` (as `Slider.Root` did), not `JSX.Element`.
+- **Combobox's guard** is a non-exported `CustomValueGuard<V>` in `combobox-root.tsx`, local in
+  the `.d.ts`. Its `allowCustomValue?: false` carries a JSDoc saying why (review N1). The hover
+  shows it only when the call resolves (`allowCustomValue={false}` beside a typed value, the
+  JSDoc appended to the base prop's); on the error itself, `allowCustomValue` (true) next to a
+  narrowed value, the hover shows the base prop alone and the message stays "Type 'true' is not
+  assignable to type 'false'". TypeScript 5 accepts `multiple allowCustomValue value={many}`
+  without an action (review N3, sound).
+- **Editor hover after the S1 fix** (TypeScript 5.9 language service): the function-form state
+  parameter shows the clean type (`TabsRootState<"public" | "team" | "private">`, `value: … |
+  null`) for a setter alone and for a setter with a literal `defaultValue`; the hover on an
+  attribute of the Root (`valueChangeAction`) and the signature help show the raw `V`
+  (`TabsRootProps<SetStateAction<Vis> & string>`), as the follow-up entry expected.
+- **N6.** `value={["a"]} defaultValue={[]}` infers `V = "a"` (each alone gives `string`).
+  Accepted. The existing `accordion.types.test.tsx` row that used that pair was split into two
+  elements.
+- **Tests.** One `<component>.types.test.tsx` per Root (Accordion's new rows in
+  `accordion-value.types.test.tsx`, next to the older `accordion.types.test.tsx`). The setter
+  rows fail on the seven single-valued Roots and `exclusive` variants when `InferredValue` keeps
+  function members. Checked with TypeScript 7.0.2 (the repo's) and, outside the repo, 5.9.3 and
+  5.4.5 over `packages/ui`: no error in these files on any of them.
+- **Release note** (review N5, for the PO): new type errors where a typed `value` meets an
+  action comparing `next` with a string outside the union, a non-null setter on RadioGroup,
+  `exclusive` ToggleGroup / Accordion or Combobox (reported on `value` first; fix: handle the
+  `null`, or a nullable state), and `allowCustomValue` beside a narrowed Combobox value.

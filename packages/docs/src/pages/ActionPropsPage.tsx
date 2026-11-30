@@ -135,6 +135,98 @@ type ChangeAction<T, Details extends ActionDetails = ActionDetails> =
 <Tabs.Root defaultValue="general" valueChangeAction={(tab) => analytics.track(tab)}>...</Tabs.Root>`}</CodeBlock>
       </ConceptExample>
 
+      <h3 id="typed-values">Typed values</h3>
+      <p>
+        A component whose value is picked from its items is generic over the item value type{" "}
+        <code>V</code>: RadioGroup, <code>Menu.RadioGroup</code>, Tabs, Select, ToggleGroup,
+        Accordion, CheckboxGroup, MultiSelect and Combobox. Pass a value of your own union type and
+        the action's <code>next</code>, <code>details.added</code> / <code>removed</code> and the
+        state's <code>value</code> have that type, with no cast:
+      </p>
+      <CodeBlock>{`type Visibility = "public" | "team" | "private";
+const [visibility, setVisibility] = useState<Visibility>("team");
+
+// next is Visibility | null: RadioGroup dispatches null when a form reset empties it.
+<RadioGroup.Root
+  value={visibility}
+  valueChangeAction={async (next) => {
+    if (next === null) return;
+    await saveVisibility(next);
+    startTransition(() => setVisibility(next));
+  }}
+>
+
+// Tabs never dispatches null, so a typed state setter is the action.
+<Tabs.Root value={tab} valueChangeAction={setTab}>`}</CodeBlock>
+      <Table
+        head={["Written", "V"]}
+        rows={[
+          [
+            "`value={visibility}` or `defaultValue={visibility}`, a variable of a declared type",
+            "that type, without `null` / `undefined`",
+          ],
+          [
+            '`defaultValue="team"`, `value={cond ? "a" : "b"}`, `defaultValue={["a"]}`, `defaultValue={null}`, `defaultValue={[]}`',
+            '`string`: a literal does not narrow, so `next === "private"` compiles',
+          ],
+          [
+            "only an annotated action: `valueChangeAction={(next: Visibility | null) => …}`, a Server Function with a typed parameter, a state setter",
+            "the parameter's type",
+          ],
+          [
+            '`<RadioGroup.Root<Visibility> defaultValue="team">`',
+            '`Visibility`; `defaultValue="teem"` is then a type error',
+          ],
+        ]}
+      />
+      <ul>
+        <li>
+          <strong>
+            <code>null</code> stays where the component can dispatch it
+          </strong>
+          : RadioGroup (a form reset), ToggleGroup and Accordion with <code>exclusive</code> (the
+          item released or closed) and Combobox (Clear). There a setter of a non-null state is a
+          type error; on Tabs, <code>Menu.RadioGroup</code> and Select it fits. TypeScript may
+          report it on <code>value</code> first (
+          <code>{`Type 'Visibility' is not assignable to type '"private" | null | undefined'`}</code>
+          , with a type it picked from your union); the real message is the one on the action:{" "}
+          <code>{`Type 'null' is not assignable to type 'SetStateAction<Visibility>'`}</code>. Fix
+          it by handling the <code>null</code>, or by keeping a nullable state:
+          <CodeBlock>{`// Ignore the null (a form reset to nothing checked):
+<RadioGroup.Root
+  value={visibility}
+  valueChangeAction={(next) => {
+    if (next !== null) setVisibility(next);
+  }}
+>
+
+// Or keep it:
+const [visibility, setVisibility] = useState<Visibility | null>("team");
+<RadioGroup.Root value={visibility} valueChangeAction={setVisibility}>`}</CodeBlock>
+        </li>
+        <li>
+          <strong>Items are checked only when you ask.</strong> No type flows between a Root and its
+          children, so <code>{`<RadioGroup.Item value="anything" />`}</code> takes any string. Name
+          the type to check one, or bind it once per file:{" "}
+          <code>{`<RadioGroup.Item<Visibility> value="team" />`}</code>,{" "}
+          <code>const VisibilityItem = RadioGroup.Item&lt;Visibility&gt;</code>.
+        </li>
+        <li>
+          <strong>
+            Combobox's <code>allowCustomValue</code> needs <code>string</code>
+          </strong>
+          : committed free text is not one of your values, so the prop next to a narrower{" "}
+          <code>value</code> and action is a type error.
+        </li>
+        <li>
+          Types only: a value is still a string at runtime (an attribute, a form entry), nothing is
+          checked, and a Server Function receives strings. Validate what it receives as any input.
+          The props types default to <code>string</code> (<code>RadioGroupRootProps</code> is{" "}
+          <code>RadioGroupRootProps&lt;string&gt;</code>), so wrappers written against them keep
+          compiling.
+        </li>
+      </ul>
+
       <h3 id="handlers">
         Requests and facts: <code>on*</code> handlers
       </h3>

@@ -97,22 +97,22 @@ export function AccordionPage() {
             type: "boolean",
             default: "false",
             description:
-              "At most one item open. Also decides the value type: string | null when exclusive, string[] otherwise. Fixed at mount: a later change is ignored (development warning).",
+              "At most one item open. Also decides the value type: `V | null` when exclusive, `V[]` otherwise. Fixed at mount: a later change is ignored (development warning).",
           },
           {
             name: "value",
-            type: "readonly string[]  |  string | null (exclusive)",
+            type: "readonly V[]  |  V | null (exclusive)",
             description:
-              "Controlled open items. undefined means uncontrolled; [] or null means none open. Selects library mode.",
+              "Controlled open items. undefined means uncontrolled; [] or null means none open. Selects library mode. `V` is the item value type: a declared union you pass is kept, a literal is `string` ([Typed values](/concepts/action-props#typed-values)).",
           },
           {
             name: "defaultValue",
-            type: "readonly string[]  |  string | null (exclusive)",
+            type: "readonly V[]  |  V | null (exclusive)",
             description: "Initial open items in uncontrolled library mode. Selects library mode.",
           },
           {
             name: "valueChangeAction",
-            type: "ChangeAction<string[] | string | null, AccordionValueChangeDetails>",
+            type: "ChangeAction<V[] | V | null, AccordionValueChangeDetails<V>>",
             description: (
               <>
                 Called with the next open items on every change, inside the Root's transition. Sync,
@@ -170,8 +170,9 @@ export function AccordionPage() {
         rows={[
           {
             name: "value",
-            type: "string",
-            description: "Required in both modes. Identifies the item in the Root's value.",
+            type: "V",
+            description:
+              "Required in both modes. Identifies the item in the Root's value. `V` is `string` unless you pass a type argument, which checks the value ([Typed values](/concepts/action-props#typed-values)).",
           },
           {
             name: "defaultOpen",

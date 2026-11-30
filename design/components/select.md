@@ -201,7 +201,8 @@ export type SelectValueState = SelectRootState;
 
 // `V` is the item value type (conventions 9.4.1): inferred from `value`, `defaultValue` or the
 // action's parameter, `string` otherwise. The function forms of `className`, `style`,
-// `children` and `render` receive `SelectRootState<V>`.
+// `children` and `render` receive `SelectRootState<InferredValue<V>>`
+// (a state setter as the only inference site would otherwise leave a function member in `V`).
 // The parts that share the Root's state (`Trigger`, `Value`, `Group`, …) are not generic and
 // see `SelectRootState` (`string`). `Select.Option` is generic the same way. An option with
 // `value=""` (a placeholder) is a member of `V` like any other.

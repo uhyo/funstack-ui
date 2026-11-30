@@ -147,7 +147,8 @@ export interface RadioGroupRootState<V extends string = string> {
 
 // `V` is the item value type (conventions 9.4.1): inferred from `value`, `defaultValue` or the
 // action's parameter, `string` otherwise. The function forms of `className`, `style`,
-// `children` and `render` receive `RadioGroupRootState<V>`.
+// `children` and `render` receive `RadioGroupRootState<InferredValue<V>>`
+// (a state setter as the only inference site would otherwise leave a function member in `V`).
 // The public signature is `RadioGroupRoot<V extends {} = string>(props: RadioGroupRootProps<V & string>)`;
 // `RadioGroup.Item` is generic the same way, so `<RadioGroup.Item<Visibility> value=…>` checks one.
 export interface RadioGroupRootProps<V extends string = string>

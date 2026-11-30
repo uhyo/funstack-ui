@@ -21,9 +21,9 @@ const isDev = process.env.NODE_ENV !== "production";
  * State of `MultiSelect.Option`, passed to the function forms of `className`, `style`, `children`
  * and `render`.
  */
-export interface MultiSelectOptionState {
+export interface MultiSelectOptionState<V extends string = string> {
   /** The Option's `value` prop. */
-  readonly value: string;
+  readonly value: V;
   /** Optimistic: this option's value is in the optimistic selection. */
   readonly selected: boolean;
   /** `aria-activedescendant` points here (urgent). */
@@ -39,7 +39,7 @@ export interface MultiSelectOptionState {
  *
  * @see https://ui.funstack.work/components/multi-select
  */
-export interface MultiSelectOptionProps extends Omit<
+export interface MultiSelectOptionProps<V extends string = string> extends Omit<
   ComponentPropsWithRef<"div">,
   | "id"
   | "role"
@@ -54,7 +54,7 @@ export interface MultiSelectOptionProps extends Omit<
   | "children"
 > {
   /** The value this option stands for. Unique within the MultiSelect; also its id fragment. */
-  value: string;
+  value: V;
   /**
    * The option's text for typeahead and for the label cache (`MultiSelect.Value`). Renders
    * nothing.
@@ -69,13 +69,13 @@ export interface MultiSelectOptionProps extends Omit<
    */
   disabled?: boolean;
   /** Class name, or a function of the part's state that returns one. */
-  className?: StateValue<string | undefined, MultiSelectOptionState>;
+  className?: StateValue<string | undefined, MultiSelectOptionState<V>>;
   /** Inline style, or a function of the part's state that returns one. */
-  style?: StateValue<CSSProperties | undefined, MultiSelectOptionState>;
+  style?: StateValue<CSSProperties | undefined, MultiSelectOptionState<V>>;
   /** Rendered from optimistic state; must not suspend. */
-  children?: StateValue<ReactNode, MultiSelectOptionState>;
+  children?: StateValue<ReactNode, MultiSelectOptionState<V>>;
   /** Replace the default `<div>` (element form) or take over rendering (function form). */
-  render?: RenderProp<ComponentPropsWithRef<"div">, MultiSelectOptionState>;
+  render?: RenderProp<ComponentPropsWithRef<"div">, MultiSelectOptionState<V>>;
 }
 
 const preventDefault = (event: { preventDefault(): void }) => event.preventDefault();
@@ -93,6 +93,9 @@ const preventDefault = (event: { preventDefault(): void }) => event.preventDefau
  *
  * @see https://ui.funstack.work/components/multi-select
  */
+export function MultiSelectOption<V extends {} = string>(
+  props: MultiSelectOptionProps<V & string>,
+): ReactNode;
 export function MultiSelectOption({
   value,
   label,

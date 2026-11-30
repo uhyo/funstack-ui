@@ -20,9 +20,9 @@ const isDev = process.env.NODE_ENV !== "production";
  * State of `Combobox.Option`, passed to the function forms of `className`, `style`, `children` and
  * `render`.
  */
-export interface ComboboxOptionState {
+export interface ComboboxOptionState<V extends string = string> {
   /** The Option's `value` prop. */
-  readonly value: string;
+  readonly value: V;
   /** Optimistic: this option's value is (in) the optimistic selection. */
   readonly selected: boolean;
   /** `aria-activedescendant` points here (urgent). */
@@ -41,7 +41,7 @@ export interface ComboboxOptionState {
  *
  * @see https://ui.funstack.work/components/combobox
  */
-export interface ComboboxOptionProps extends Omit<
+export interface ComboboxOptionProps<V extends string = string> extends Omit<
   ComponentPropsWithRef<"div">,
   | "id"
   | "role"
@@ -56,7 +56,7 @@ export interface ComboboxOptionProps extends Omit<
   | "children"
 > {
   /** The selection this option stands for. Unique within the Combobox; also its id fragment. */
-  value: string;
+  value: V;
   /**
    * The text written into the input when this option is accepted. Not used for matching: the
    * library filters nothing.
@@ -75,13 +75,13 @@ export interface ComboboxOptionProps extends Omit<
    */
   disabled?: boolean;
   /** Class name, or a function of the part's state that returns one. */
-  className?: StateValue<string | undefined, ComboboxOptionState>;
+  className?: StateValue<string | undefined, ComboboxOptionState<V>>;
   /** Inline style, or a function of the part's state that returns one. */
-  style?: StateValue<CSSProperties | undefined, ComboboxOptionState>;
+  style?: StateValue<CSSProperties | undefined, ComboboxOptionState<V>>;
   /** Rendered from optimistic state; must not suspend. */
-  children?: StateValue<ReactNode, ComboboxOptionState>;
+  children?: StateValue<ReactNode, ComboboxOptionState<V>>;
   /** Replace the default `<div>` (element form) or take over rendering (function form). */
-  render?: RenderProp<ComponentPropsWithRef<"div">, ComboboxOptionState>;
+  render?: RenderProp<ComponentPropsWithRef<"div">, ComboboxOptionState<V>>;
 }
 
 const preventDefault = (event: { preventDefault(): void }) => event.preventDefault();
@@ -98,6 +98,9 @@ const preventDefault = (event: { preventDefault(): void }) => event.preventDefau
  *
  * @see https://ui.funstack.work/components/combobox
  */
+export function ComboboxOption<V extends {} = string>(
+  props: ComboboxOptionProps<V & string>,
+): ReactNode;
 export function ComboboxOption({
   value,
   label,

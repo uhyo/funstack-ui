@@ -9,6 +9,7 @@ import type {
   ActionDetails,
   ChangeAction,
   ChangeReason,
+  InferredValue,
   RenderProp,
   StateValue,
 } from "../internal/types.js";
@@ -22,9 +23,9 @@ import type { MenuRadioGroupContextValue } from "./menu-context.js";
  * State of `Menu.RadioGroup`, passed to the function forms of `className`, `style`, `children` and
  * `render`.
  */
-export interface MenuRadioGroupState {
+export interface MenuRadioGroupState<V extends string = string> {
   /** Optimistic value; `null` when no item is selected. */
-  readonly value: string | null;
+  readonly value: V | null;
   /** `valueChangeAction` is in flight. */
   readonly pending: boolean;
 }
@@ -43,32 +44,32 @@ export interface MenuRadioGroupValueChangeDetails extends ActionDetails {
  *
  * @see https://ui.funstack.work/components/menu
  */
-export interface MenuRadioGroupProps extends Omit<
+export interface MenuRadioGroupProps<V extends string = string> extends Omit<
   ComponentPropsWithRef<"div">,
   "role" | "defaultValue" | "className" | "style" | "children"
 > {
   /** Controlled value; `null` selects nothing, `undefined` means uncontrolled. */
-  value?: string | null;
+  value?: V | null;
   /**
    * Initial value when uncontrolled.
    *
    * @defaultValue `null`
    */
-  defaultValue?: string | null;
+  defaultValue?: V | null;
   /**
    * Receives the chosen item's `value`, awaited inside the group's transition; the items'
    * `aria-checked` follow at once and roll back on rejection. Re-activating the selected item
    * dispatches nothing. May be a Server Function.
    */
-  valueChangeAction?: ChangeAction<string, MenuRadioGroupValueChangeDetails>;
+  valueChangeAction?: ChangeAction<V, MenuRadioGroupValueChangeDetails>;
   /** Class name, or a function of the part's state that returns one. */
-  className?: StateValue<string | undefined, MenuRadioGroupState>;
+  className?: StateValue<string | undefined, MenuRadioGroupState<InferredValue<V>>>;
   /** Inline style, or a function of the part's state that returns one. */
-  style?: StateValue<CSSProperties | undefined, MenuRadioGroupState>;
+  style?: StateValue<CSSProperties | undefined, MenuRadioGroupState<InferredValue<V>>>;
   /** The RadioItems and a GroupLabel. May be a function of the part's state. */
-  children?: StateValue<ReactNode, MenuRadioGroupState>;
+  children?: StateValue<ReactNode, MenuRadioGroupState<InferredValue<V>>>;
   /** Replace the default `<div>` (element form) or take over rendering (function form). */
-  render?: RenderProp<ComponentPropsWithRef<"div">, MenuRadioGroupState>;
+  render?: RenderProp<ComponentPropsWithRef<"div">, MenuRadioGroupState<InferredValue<V>>>;
 }
 
 /**
@@ -80,6 +81,9 @@ export interface MenuRadioGroupProps extends Omit<
  *
  * @see https://ui.funstack.work/components/menu
  */
+export function MenuRadioGroup<V extends {} = string>(
+  props: MenuRadioGroupProps<V & string>,
+): ReactNode;
 export function MenuRadioGroup({
   value,
   defaultValue,

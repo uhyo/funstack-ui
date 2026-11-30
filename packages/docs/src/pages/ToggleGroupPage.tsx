@@ -95,23 +95,23 @@ export function ToggleGroupPage() {
             name: "exclusive",
             type: "boolean",
             default: "false",
-            description: "At most one Item pressed; `value` becomes `string | null`.",
+            description: "At most one Item pressed; `value` becomes `V | null`.",
           },
           {
             name: "value",
-            type: "readonly string[] | (exclusive) string | null",
+            type: "readonly V[] | (exclusive) V | null",
             description:
-              "Controlled pressed values. `[]` / `null` presses nothing; `undefined` means uncontrolled. Order is not significant.",
+              "Controlled pressed values. `[]` / `null` presses nothing; `undefined` means uncontrolled. Order is not significant. `V` is the item value type: a declared union you pass is kept, a literal is `string` ([Typed values](/concepts/action-props#typed-values)).",
           },
           {
             name: "defaultValue",
-            type: "readonly string[] | (exclusive) string | null",
+            type: "readonly V[] | (exclusive) V | null",
             default: "[] / null",
             description: "Initial pressed values in uncontrolled mode.",
           },
           {
             name: "valueChangeAction",
-            type: "ChangeAction<string[] | (exclusive) string | null, ToggleGroupValueChangeDetails>",
+            type: "ChangeAction<V[] | (exclusive) V | null, ToggleGroupValueChangeDetails<V>>",
             description:
               'Runs inside the Root\'s transition on every change. `next` is a fresh array in document order (exclusive: the value or `null`); `details` is `{ reason, added, removed }` plus the virtual `event`; `reason` is always `"activate"` (a ToggleGroup has no platform path), and an exclusive switch lists the released Item in `removed`. Rejections roll the change back and reach the nearest Error Boundary.',
           },
@@ -175,8 +175,9 @@ export function ToggleGroupPage() {
         rows={[
           {
             name: "value",
-            type: "string",
-            description: "The value this Item presses. Unique within the group.",
+            type: "V",
+            description:
+              "The value this Item presses. Unique within the group. `V` is `string` unless you pass a type argument, which checks the value ([Typed values](/concepts/action-props#typed-values)).",
           },
           {
             name: "disabled",
