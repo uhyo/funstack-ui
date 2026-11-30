@@ -415,13 +415,21 @@ callback normalises that, so the inner refs (the library's cleanup-style callbac
 take `null`) only see real attach and detach transitions:
 
 - An attach of the element already attached does nothing.
-- `null` is a detach completed after the commit (a microtask). An attach of the same element
-  before then cancels it: a re-attach runs no cleanup and no setup, registers no second
-  Trigger and adds no listener.
-- An attach of another element first completes the old element's detach, at once (a pending
-  one included).
+- `null` is a pending detach. It completes in a microtask, or earlier, before the next real
+  setup of any ref. An attach of the same element before then cancels it: a re-attach runs no
+  cleanup and no setup, registers no second Trigger and adds no listener.
+- **Every real setup runs after all pending detaches**, as in a React commit (every detach,
+  then every setup). So a remounted part's old cleanup can never undo its successor's setup:
+  a keyed Trigger under the same Root, a state setter used as a ref, or a new inner ref on the
+  same element. The cost: a part that only re-attaches in the same commit as another part's
+  mount, after it, gets one cleanup and one setup, as React 19 gives a changed ref. That cannot
+  loop, because the follow-up render only re-attaches.
+- An attach of another element first completes the old element's detach, at once.
 - Each inner ref is called once per element, however many merged callbacks hold it there.
 - The cleanup that React 19 calls still detaches at once.
+- A throwing cleanup does not skip the others: all of them run, and the first error is
+  rethrown. When a setup's flush meets one, the error is rethrown in a microtask and the setup
+  still runs. A throwing inner ref leaves the refs before it detached.
 
 So no internal callback ref reaches an element unmerged when that element may be a component:
 `useMergedRefs` wraps even a single callback ref. Only object refs, and the consumer's and render

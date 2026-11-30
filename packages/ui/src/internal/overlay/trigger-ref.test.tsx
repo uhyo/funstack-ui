@@ -8,6 +8,7 @@ import { Combobox } from "../../combobox/index.js";
 import { Dialog } from "../../dialog/index.js";
 import { Menu } from "../../menu/index.js";
 import { Popover } from "../../popover/index.js";
+import { registerTrigger } from "./trigger-ref.js";
 
 type Case = {
   name: string;
@@ -163,5 +164,24 @@ describe.each(cases)("$name: one Trigger per Root", ({ part, root }) => {
       </>,
     );
     expect(secondTriggerWarnings(error, part)).toHaveLength(0);
+  });
+});
+
+// #243 review N2: a defensive guard (merged refs already coalesce re-attaches, conventions 1.4).
+describe("registerTrigger", () => {
+  it("registering the element already registered is a re-attach, not a second Trigger", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const triggerRef: { current: HTMLElement | null } = { current: null };
+    const element = document.createElement("button");
+    const first = registerTrigger(triggerRef, element, "Popover.Trigger");
+    const again = registerTrigger(triggerRef, element, "Popover.Trigger");
+    expect(error).not.toHaveBeenCalled();
+    expect(triggerRef.current).toBe(element);
+    again();
+    first();
+    expect(triggerRef.current).toBeNull();
+    registerTrigger(triggerRef, element, "Popover.Trigger");
+    registerTrigger(triggerRef, document.createElement("button"), "Popover.Trigger");
+    expect(error).toHaveBeenCalledTimes(1);
   });
 });

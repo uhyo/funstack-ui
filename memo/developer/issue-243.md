@@ -22,9 +22,16 @@ Branch `dev/243`. Dogfood run 6, F1.
 by the ref). Merged callback:
 - `node` already attached by this merged ref: no-op (returns the same cleanup);
 - `null`: `releaseLater` (deferred count, one shared microtask flush);
-- new node: acquire, which first completes pending deferred releases of *other* nodes for that
-  ref; same node with a pending release just bumps the count (the flush then decrements it);
+- new node: acquire. Same node already attached (possibly with a pending release) only bumps
+  the count (the flush then decrements it). A *real* setup (no entry) first flushes ALL pending
+  releases (review B1: keyed remount under the same Root — old cleanup ran after the new
+  setup and cleared `setTriggerElement`, false "second Trigger"). Per-ref flush removed.
 - returned cleanup (React 19 path): release at once.
+- Errors: flush and merged cleanup run everything, rethrow first; a setup's flush rethrows in a
+  microtask; a throwing inner ref releases the earlier ones (review S1, N1).
+- Review S2 lifecycle rows (StrictMode, Activity, Suspense re-suspend, unmount in the window)
+  pass; Suspense in jsdom keeps listener counts at 9/9/9 for host and old-style alike, so that
+  row compares with the host rather than asserting a detach.
 
 Why not a synchronous detach and re-attach: every setup would run on every render, and some set
 state (HoverCard `setTriggerElement`), which risks render loops.

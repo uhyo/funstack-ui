@@ -18948,3 +18948,45 @@ NavigationMenu props table recommends, crashed on the first re-render.
   count. The part list is typed from the package exports (`src/__tests__/render-parts.ts`), so
   a new part must be swept. `merge-props.test.ts` pins the transitions. All these rows fail
   before the fix: 16 of the 19 sweep rows fail, nearly all with a `null` TypeError.
+
+## 2026-11-30, #243: review follow-up (`review/243`)
+
+- **B1, rule changed (conventions 1.4 "Merged refs").** The entry above says a deferred detach
+  costs only "one microtask late". That was wrong. Detaches were coordinated per inner ref, and
+  a remounted part has new inner refs. So when a Trigger rendered through an old-style ref is
+  remounted under the same Root (a `key` change), the old cleanup ran after the new Trigger's
+  setup and undid it:
+  - a false "second HoverCard.Trigger" warning (the same for Popover);
+  - `setTriggerElement(null)` cleared the Root's state, so the new Trigger had no listeners.
+
+  The same applied to a state setter used as a ref, and to a new inner ref on the same element.
+  Now every real setup (an inner ref with no attachment on that node) first completes **all**
+  pending detaches, so a commit keeps React's order: every detach, then every setup. A
+  re-attach never reaches a real setup, so it still cancels its own detach unless another
+  part's setup came first in the commit. In that case the part gets one cleanup and one setup,
+  as React 19 gives a changed ref; this cannot loop.
+  - Chosen over the narrower variant (flush only nodes with `isConnected === false`), which
+    misses the new-ref-on-the-same-node case.
+  - Chosen over keying the attachments by node across refs, which cannot tell a part's two
+    refs apart.
+  - The per-ref "other node" flush of the first version is subsumed and removed.
+- **S1.** `flushPendingReleases` runs every release and rethrows the first error. A setup's
+  flush rethrows it in a microtask and still sets up. The merged cleanup runs every inner
+  release the same way.
+- **N1.** A throwing inner ref releases the inner refs the attach had already acquired, then
+  rethrows.
+- **N2.** `registerTrigger`'s same-element guard is defensive: merged refs make it unreachable.
+  It is pinned by a unit row in `internal/overlay/trigger-ref.test.tsx`.
+- **Tests (`src/__tests__/old-style-ref.test.tsx`, `merge-props.test.ts`).** New rows:
+  - keyed remounts: a HoverCard row (no warning; listener counts equal to a host `<a>`, none
+    left on the old element) and a Popover row (no warning; the new Trigger opens);
+  - a state setter as the part's ref, across a render element swap;
+  - an inner ref whose identity changes on the same element (a guarded registration survives);
+  - StrictMode, Activity hide and show, a Suspense re-suspend (counts equal to a host
+    Trigger's), and an unmount inside the microtask window;
+  - unit rows for the commit order, a re-attach after another part's flush, a throwing cleanup
+    in a batch, and a throwing inner ref.
+
+  Against the first version, 7 of these fail. The setter row and the lifecycle rows already
+  passed: the same merged ref moving to a new node was handled, and the bug needed two merged
+  refs.
