@@ -467,18 +467,19 @@ export function MenuPage() {
         rows={[
           {
             name: "value",
-            type: "string | null",
-            description: "Controlled value; null selects nothing, undefined means uncontrolled.",
+            type: "V | null",
+            description:
+              "Controlled value; null selects nothing, undefined means uncontrolled. `V` is the item value type: a declared union you pass is kept, a literal is `string` ([Typed values](/concepts/action-props#typed-values)).",
           },
           {
             name: "defaultValue",
-            type: "string | null",
+            type: "V | null",
             default: "null",
             description: "Initial value when uncontrolled.",
           },
           {
             name: "valueChangeAction",
-            type: "ChangeAction<string, MenuRadioGroupValueChangeDetails>",
+            type: "ChangeAction<V, MenuRadioGroupValueChangeDetails>",
             description:
               "Receives the chosen item's value, awaited in the group's transition. `details.reason` is `\"activate\"`. May be a Server Function.",
           },
@@ -501,8 +502,9 @@ export function MenuPage() {
         rows={[
           {
             name: "value",
-            type: "string",
-            description: "Required. The value this item selects.",
+            type: "V",
+            description:
+              "Required. The value this item selects. `V` is `string` unless you pass a type argument, which checks the value ([Typed values](/concepts/action-props#typed-values)).",
           },
           ...itemRows(
             "MenuRadioItemState",

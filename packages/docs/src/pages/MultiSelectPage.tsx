@@ -158,20 +158,20 @@ export function MultiSelectPage() {
         rows={[
           {
             name: "value",
-            type: "readonly string[]",
+            type: "readonly V[]",
             description:
-              "Controlled selection. `[]`: nothing selected. `undefined` means uncontrolled. Duplicates are ignored.",
+              "Controlled selection. `[]`: nothing selected. `undefined` means uncontrolled. Duplicates are ignored. `V` is the item value type: a declared union you pass is kept, a literal is `string` ([Typed values](/concepts/action-props#typed-values)).",
           },
           {
             name: "defaultValue",
-            type: "readonly string[]",
+            type: "readonly V[]",
             default: "[]",
             description:
               "Initial selection when uncontrolled; what a form reset returns to (the latest value).",
           },
           {
             name: "valueChangeAction",
-            type: "ChangeAction<string[], MultiSelectValueChangeDetails>",
+            type: "ChangeAction<V[], MultiSelectValueChangeDetails<V>>",
             description:
               "Runs in the Root's transition for every change of the selection (a pick, a form reset). `next` is the whole intended selection; `details.added` / `details.removed` say what this dispatch changed. Awaited; a rejection undoes that change only. May be a Server Function. A `setState` after your own `await` needs `startTransition`.",
           },
@@ -405,9 +405,9 @@ export function MultiSelectPage() {
         rows={[
           {
             name: "value",
-            type: "string",
+            type: "V",
             description:
-              "Required and unique within the MultiSelect; the option's id is derived from it.",
+              "Required and unique within the MultiSelect; the option's id is derived from it. `V` is `string` unless you pass a type argument, which checks the value ([Typed values](/concepts/action-props#typed-values)).",
           },
           {
             name: "label",
