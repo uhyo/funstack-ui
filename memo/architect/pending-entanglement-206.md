@@ -358,8 +358,8 @@ transition; content regions read `useDeferredValue(committed)`. No call site cha
   450 ms: no fallback, old panel stays, Tab selected, Root `data-pending`, in both engines; the
   panel arrived after 454–464 ms with a save pending (today: 1464–1470 ms). Principle 2 needs
   one sentence (part 1, section 4). The conventions already use urgency for this exact reason
-  in five places (Toast queue, virtual focus, the `shown` mirror, Field validity, Slider steps
-  without an action), so this generalises an existing rule.
+  in five places (Toast queue, virtual focus, the `shown` mirror, Field validity, Avatar's
+  load status; sections 2.6 and 3.2), so this generalises an existing rule.
 - **Breaking changes.** No API. Timing only: these commits no longer land together with other
   transition updates of the same event, and `data-pending` on such an owner no longer shows
   someone else's save.
