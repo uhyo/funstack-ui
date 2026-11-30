@@ -20233,3 +20233,72 @@ jsdom:
   NumberField's `valueChangeAction` is called with `valid: false`; with a
   `valueCommitAction` the action still runs (rule 1).
 - HoverCard, controlled, no `openChangeAction`: hover and focus open nothing and warn once.
+
+## 2026-12-01, #256: a change of the rendered value is an intent; rulings on the review of `dev/251`
+
+From `memo/reviewer/review-251.md` (`origin/review/251`).
+
+**S1 (R4), confirmed as a design gap; conventions 3.9.15 amended.** `latestIntent()` was
+written by requests and facts only, so the parent's own values were never an intent. With an
+unrelated action pending (the reviewer's jsdom probe):
+
+- a held open, an urgent `setOpen(true)` (shown, R4), then an urgent `setOpen(false)`: the
+  popover stayed shown, with `open={false}`, until the action settled;
+- a held close, an urgent `setOpen(false)` (hidden), then an urgent `setOpen(true)`: it stayed
+  hidden until the action settled.
+
+The reviewer's candidate is adopted as the rule: **a change of the rendered value is the
+latest intent**, recorded in the commit that changes it, before the apply effect reads it.
+Checked against every row of 3.9.15: the three rows that wait have an unchanged rendered
+value (the hydration open, the refused fact with a request in flight, the plain awaited
+close), so they still wait; the two R4 rows already passed and still do; the two new rows
+pass. When the held request lands, React replays the parent's updates in the order they were
+made, so the urgent value written last stays. Not probed by me; the reviewer's two sequences
+are the test rows.
+
+Refinement over the candidate (which put the write in the apply effect): the Root records it
+in an **insertion effect** keyed on `deferred`, skipping the mount. Insertion effects run
+before every layout effect of the commit, so the Popup's apply effect sees it, the ref stays
+in the Root with its other writers, and a Popup that remounts does not lose the previous
+value. Skipping the mount matters: at hydration the Popup's mount reconciliation writes the
+open request's intent first, and a mount-time write of `false` would then hide the popup the
+request is about.
+
+**S2, ruled: acceptable, the pick's close does not bypass `openChangeAction`.** With any
+`openChangeAction`, a synchronous one included, a Combobox pick's close is a request, React
+entangles it with the value's pending action, and the listbox closes when the save settles.
+That is the "any action prop" rule (#206 S3(f)) and the same cliff every owner has. A bypass
+would have to call `openChangeAction(false)` outside a transition, or not call it for picks;
+the first breaks the `Action` suffix, the second makes one cause of a close skip the channel
+all the others use. The docs overclaimed and are corrected by the writer. `combobox.md` 5.2
+now says: any `openChangeAction` makes the pick's close wait; `open` + `onOpenChange` alone
+closes at once; "keep the listbox open until saved" is a controlled `open` **with**
+`openChangeAction`; and loading the options belongs to the List under `<Suspense>` (6.1), not
+to an `openChangeAction`, because "load on open" in the action brings the #253 wait back.
+
+**N4, N5 (R5): as designed, a docs sentence each** (`combobox.md` 6.2): a parent that
+transforms the text in `onInputValueChange` ends the label rule at the pick; "together with
+`value`" means in one render.
+
+**Implementation tasks** (on `dev/251`, added to the entry above).
+
+5. `use-overlay-root.ts`: an insertion effect that sets `latestIntent` to `deferred` when it
+   differs from the previous commit's, not at mount.
+6. Docs and skill (writer): S2's four places, with the wording above; N2's parentheticals per
+   page; N4 and N5.
+7. Tests the review asks for (S3, N1) are the developer's; no design change.
+
+**Test rows.**
+
+- jsdom, `overlay-open-state-suite.tsx`, controlled with `openChangeAction={setOpen}`, an
+  unrelated action pending: the reviewer's two sequences, each asserting the DOM equals the
+  `open` prop after every step and that nothing changes when the unrelated action settles.
+- The three "still waits" rows unchanged; add to the hydration row that a commit which does
+  not change `deferred` (an unrelated re-render of the Root while the open request is held)
+  still hides nothing.
+- Browser, `latest-intent.browser.test.tsx`: the first sequence on a Dialog with real
+  `showModal()`: shown within 100 ms of the urgent `true`, closed within 100 ms of the urgent
+  `false`, both while the save is pending.
+- Combobox, jsdom: with `openChangeAction={() => {}}` and a pending `valueChangeAction` the
+  listbox closes when the save settles (the documented wait); with `open` + `onOpenChange`
+  alone it closes in the pick's event.

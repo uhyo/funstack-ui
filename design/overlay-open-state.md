@@ -372,9 +372,15 @@ The apply effect (`internal/overlay/use-apply-open-state.ts`) makes the DOM foll
 in two cases:
 
 1. **Nothing is in flight**: the Root is not pending and no dispatch is unsettled. As before.
-2. **The value now rendered is the latest intent**: `deferred` equals the `next` of the Root's
-   latest request or fact (`latestIntent()`, a ref in `use-overlay-root.ts` written by every
-   request and every fact, never cleared), even while the Root is still pending.
+2. **The value now rendered is the latest intent**, even while the Root is still pending.
+   The latest intent (`latestIntent()`, a ref in `use-overlay-root.ts`, never cleared) is the
+   most recent of three things:
+   - a request: its `next`, written when it is made;
+   - a fact: its value, written when it is adopted;
+   - **a change of the rendered value itself**: when `deferred` differs from the `deferred` of
+     the previous commit, it becomes the latest intent in that commit, before the apply
+     effect reads it. Whoever changed it (the parent's urgent write, a request that landed)
+     decided, and the DOM follows. Not at mount: the first render is not a change.
 
 Case 2 is what lets **an urgent controlled value win over a held request**. A Close part asked
 `openChangeAction={setOpen}` for `false`; React holds that transition behind another action;
@@ -394,6 +400,19 @@ intent, and they are unchanged:
 | An awaited close | `true` | `false` | shown | nothing to do |
 | An awaited close, then an urgent `open={false}` from the parent | `false` | `false` | shown | **hides now** |
 | An awaited open, then an urgent `open={true}` from the parent | `true` | `true` | hidden | **shows now** |
+| The row above, then an urgent `open={false}` while the open is still held | `false` | `false` (the change) | shown | **hides now** |
+| A held close, an urgent `open={false}`, then an urgent `open={true}` | `true` | `true` (the change) | hidden | **shows now** |
+
+The last two rows are why a change of the rendered value is an intent: without it the parent's
+second urgent value would differ from the held request's `next`, and the prop and the DOM
+would disagree until the unrelated action settled. The three rows that wait are untouched by
+it, because in each of them the rendered value does not change. When the held request lands
+later, the parent's updates replay in the order they were made, the urgent ones last, so the
+value stays what the parent last wrote and nothing more happens.
+
+Where the change is recorded: an insertion effect of the Root keyed on `deferred` (skipping
+the mount), which runs before every layout effect of the commit, the Popup's apply effect
+included. A layout effect in the Root would run after the Popup's.
 
 "The Root is still pending" covers a request whose action has already returned: a synchronous
 `openChangeAction={setOpen}` settles in the click, but its transition stays pending for as

@@ -792,9 +792,17 @@ holds one state"):
 3. **The listbox** is asked to close: `openChangeAction(false, { reason: "activate" })`.
    Uncontrolled `open` with no `openChangeAction` (the usual Combobox): the urgent path, the
    popup hides in the deferred commit of the same event, with the `<ViewTransition>` exit if
-   `transition` is set. A controlled `open` or an `openChangeAction`: the awaited path, which
-   the value's own pending action also holds (conventions 2.3 item 5), so there the listbox
-   closes when the save has settled.
+   `transition` is set. A controlled `open` with `openChangeAction`, or **any
+   `openChangeAction`, a synchronous one included**: the awaited path (conventions 2.3: an
+   action prop makes the change a request), which the value's own pending action also holds
+   (item 5), so there the listbox closes when the save has settled. The pick's close is not
+   exempt: it is a request like every other, `openChangeAction(false)` is called for it in a
+   transition, and calling it any other way would break what the `Action` suffix promises. A
+   controlled `open` with `onOpenChange` alone closes at once (conventions 3.9.14).
+
+   So an `openChangeAction` is the wrong place to load the options: it turns every pick's
+   close into a wait for the save. Loading belongs to the List, which suspends on its data
+   under the consumer's `<Suspense>` (6.1) and needs no action on `open`.
 
 ```tsx
 // Autosave on pick: the listbox closes with the click, the input shows "Grace Hopper" and
@@ -836,8 +844,9 @@ shows for the failure (the boundary, a toast). It is not re-opened: the results 
 gone, and a popup that opens by itself over a page the user has moved on from is worse than a
 value that went back.
 
-**To keep the listbox open until the save has settled**, control `open`: the parent is asked
-at the pick and adopts `false` when it wants.
+**To keep the listbox open until the save has settled**, control `open` and pass an
+`openChangeAction`: the parent is asked at the pick and adopts `false` when it wants. (`open`
+with `onOpenChange` alone is not asked: the pick closes it at once.)
 
 Re-accepting the already-selected option dispatches nothing (conventions 2.3 item 8) and
 closes. The close is one request per pick, made in the event: it needs no open-generation
@@ -1052,6 +1061,12 @@ consumer filter given `query="Japan"` shows one option. So `search` is `""` whil
   rule holds for), written in the same batch as the text by the writes of rule 1 and cleared
   by the Input's `input` handler; `search = labelText !== null && labelText === inputValue ?
   "" : inputValue`. A controlled parent that changes `inputValue` alone therefore ends it too.
+- Two consequences for a controlled text, both as designed and both stated in the docs. A
+  parent whose `onInputValueChange` **changes the text it is given** (trims it, changes its
+  case) ends the rule at the pick: the text it renders is not the label the library wrote,
+  so `query` is that text. And "together with `value`" means in one render: a parent that
+  sets `value` in a transition and `inputValue` urgently from the same handler renders the
+  text first, alone, which ends the rule.
 
 ### 6.3 `Empty`
 
