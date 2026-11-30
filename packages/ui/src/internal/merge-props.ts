@@ -25,8 +25,7 @@ function isObjectRef<T>(ref: unknown): ref is { current: T | null } {
   return typeof ref === "object" && ref !== null && "current" in ref;
 }
 
-function attachRef<T>(ref: Ref<T> | undefined, node: T): (() => void) | undefined {
-  if (ref === null || ref === undefined) return undefined;
+function attachRef<T>(ref: Ref<T>, node: T): (() => void) | undefined {
   if (typeof ref === "function") {
     const cleanup = ref(node);
     return typeof cleanup === "function" ? cleanup : () => ref(null);
@@ -34,23 +33,176 @@ function attachRef<T>(ref: Ref<T> | undefined, node: T): (() => void) | undefine
   if (isObjectRef<T>(ref)) {
     ref.current = node;
     return () => {
-      ref.current = null;
+      // Another node may hold the ref by now (a pending detach completed after it attached).
+      if (ref.current === node) ref.current = null;
     };
   }
   return undefined;
 }
 
 /**
- * Merges several refs into one callback ref. The callback returns a cleanup function (React 19),
- * so each inner ref is detached through its own cleanup (callback refs that returned one) or by
- * being set to `null`.
+ * One inner ref attached to one node (conventions 1.4 "Merged refs"): the ref is called once
+ * however many merged refs attach it there (`count`), and detached through its cleanup when the
+ * last lets go. `deferred` counts the detaches waiting for the microtask (`releaseLater`).
+ */
+interface Attachment {
+  count: number;
+  deferred: number;
+  cleanup: (() => void) | undefined;
+}
+
+type InnerRef = NonNullable<Ref<unknown>>;
+
+const attachments = new WeakMap<InnerRef, Map<unknown, Attachment>>();
+
+/**
+ * Runs `step` for every item, even when one throws, then rethrows the first error: a throwing
+ * cleanup must not leave the others attached (React does the same for a commit's cleanups).
+ */
+function forEachThenThrow<I>(items: readonly I[], step: (item: I) => void): void {
+  let failure: { error: unknown } | undefined;
+  for (const item of items) {
+    try {
+      step(item);
+    } catch (error) {
+      failure ??= { error };
+    }
+  }
+  if (failure !== undefined) throw failure.error;
+}
+
+function acquire(ref: InnerRef, node: unknown): void {
+  const existing = attachments.get(ref)?.get(node);
+  if (existing !== undefined) {
+    // A re-attach (a pending detach of this node is cancelled by the count): no setup.
+    existing.count++;
+    return;
+  }
+  // A real setup. Every detach still waiting for the microtask completes first, so that, as in a
+  // React commit, all detaches run before any setup: a remounted Trigger's old cleanup cannot
+  // undo its successor's registration, and a ref that moves to another node, or a new ref on the
+  // same node, is set up after the old one is gone. A failing cleanup there belongs to another
+  // ref and does not stop this setup; it is rethrown in a microtask.
+  try {
+    flushPendingReleases();
+  } catch (error) {
+    queueMicrotask(() => {
+      throw error;
+    });
+  }
+  let byNode = attachments.get(ref);
+  if (byNode === undefined) {
+    byNode = new Map();
+    attachments.set(ref, byNode);
+  }
+  const entry: Attachment = { count: 1, deferred: 0, cleanup: undefined };
+  byNode.set(node, entry);
+  try {
+    entry.cleanup = attachRef(ref as Ref<unknown>, node);
+  } catch (error) {
+    byNode.delete(node);
+    throw error;
+  }
+}
+
+function releaseNow(ref: InnerRef, node: unknown): void {
+  const byNode = attachments.get(ref);
+  const entry = byNode?.get(node);
+  if (byNode === undefined || entry === undefined) return;
+  entry.count--;
+  if (entry.count > 0) return;
+  byNode.delete(node);
+  entry.cleanup?.();
+}
+
+let pendingReleases: [InnerRef, unknown][] = [];
+
+/** Completes every pending detach; a throwing cleanup does not drop the rest (rethrown after). */
+function flushPendingReleases(): void {
+  if (pendingReleases.length === 0) return;
+  const pending = pendingReleases;
+  pendingReleases = [];
+  forEachThenThrow(pending, ([ref, node]) => {
+    const entry = attachments.get(ref)?.get(node);
+    if (entry === undefined || entry.deferred === 0) return;
+    entry.deferred--;
+    releaseNow(ref, node);
+  });
+}
+
+/**
+ * A detach announced by a `null` call: completed in a microtask, after the commit, or earlier,
+ * before the next real setup of any ref (`acquire`). An attach of the same node in between
+ * cancels it (the ref is neither cleaned up nor set up again).
+ */
+function releaseLater(ref: InnerRef, node: unknown): void {
+  const entry = attachments.get(ref)?.get(node);
+  if (entry === undefined) return;
+  entry.deferred++;
+  if (pendingReleases.length === 0) queueMicrotask(flushPendingReleases);
+  pendingReleases.push([ref, node]);
+}
+
+/**
+ * Merges several refs into one callback ref (conventions 1.4 "Merged refs"). The callback returns
+ * a cleanup function (React 19), so each inner ref is detached through its own cleanup (callback
+ * refs that returned one) or by being set to `null`.
+ *
+ * It also tolerates a caller that drops the cleanup and calls it with `null` instead: a render
+ * element whose component merges refs React-18-style (a new function on every render, no
+ * cleanup; react-router's `Link`), which React detaches with `null` and attaches again with the
+ * same node on every render. The inner refs (the library's cleanup-style ones) only ever see
+ * real transitions:
+ *
+ * - `null` is a pending detach, completed in a microtask or before the next real setup of any
+ *   ref, whichever comes first; an attach of the same node before then cancels it, so a
+ *   re-attach runs no cleanup and no setup.
+ * - An attach of an already attached node does nothing.
+ * - Every real setup runs after all pending detaches (a commit's order: detaches, then setups).
+ * - An attach of another node detaches the previous one first, at once.
+ * - Each inner ref is called once per node however many merged refs hold it there.
+ * - A throwing inner ref leaves nothing acquired; a throwing cleanup does not skip the others.
  */
 export function mergeRefs<T>(...refs: readonly (Ref<T> | undefined)[]): RefCallback<T> {
-  return (node: T) => {
-    const cleanups = refs.map((ref) => attachRef(ref, node));
-    return () => {
-      for (const cleanup of cleanups) cleanup?.();
+  const inner = refs.filter((ref): ref is NonNullable<Ref<T>> => ref != null) as InnerRef[];
+  let current: { readonly node: T; readonly cleanup: () => void } | null = null;
+  return (node: T | null) => {
+    if (node === null) {
+      if (current === null) return undefined;
+      const previous = current.node;
+      current = null;
+      for (const ref of inner) releaseLater(ref, previous);
+      return undefined;
+    }
+    if (current !== null) {
+      if (current.node === node) return current.cleanup;
+      current.cleanup();
+    }
+    const acquired: InnerRef[] = [];
+    try {
+      for (const ref of inner) {
+        acquire(ref, node);
+        acquired.push(ref);
+      }
+    } catch (error) {
+      // Nothing stays half attached: the merged ref has no `current` to release it later.
+      try {
+        forEachThenThrow(acquired, (ref) => releaseNow(ref, node));
+      } catch {
+        // The setup's own error is the one reported.
+      }
+      throw error;
+    }
+    const attached = {
+      node,
+      cleanup: () => {
+        if (current !== attached) return;
+        current = null;
+        forEachThenThrow(inner, (ref) => releaseNow(ref, node));
+      },
     };
+    current = attached;
+    return attached.cleanup;
   };
 }
 

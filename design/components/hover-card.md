@@ -498,9 +498,10 @@ export interface HoverCardPopupProps
    */
   experimental_hint?: boolean;
   /**
-   * The class of the `<ViewTransition>` around the popover element. A string animates the
-   * commits that carry `fsui-hover-card-open` or `fsui-hover-card-close` (the opening commit;
-   * a controlled close when the parent's transition adds the type); a map is React's
+   * The class of the `<ViewTransition>` around the popover element. A string animates this
+   * card's own library-dispatched open (and the cancel of a pending one); a controlled change
+   * from the parent's transition needs a map keyed on `fsui-hover-card-open` / `-close` plus
+   * `addTransitionType`; a map is React's
    * (conventions 5.1). Closes the user causes
    * are facts and animate with CSS only (section 9).
    */

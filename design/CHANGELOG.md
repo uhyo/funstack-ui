@@ -18908,6 +18908,7 @@ unrelated transitions run a view transition; `{ default: "fade" }` still does, b
 **Not probed.** The exact prop shape (`default` map plus `enter` / `exit` strings) in one
 boundary; its halves were (`probes-242/react.browser.test.tsx`, rows E and L). WebKit. The
 Menu submenu of task 4.
+
 ## 2026-11-30, #242: implementation notes (`dev/242`)
 
 Implementation notes (not rules), from `dev/242`; details and probes in
@@ -18947,3 +18948,210 @@ Implementation notes (not rules), from `dev/242`; details and probes in
 - **Prop shape probed** (the "Not probed" item of the #242 entry): one boundary with the type
   map as `default` and the class on `enter` / `exit` behaves as its halves did, with no React
   warning, in Chromium and Firefox (`transition-boundary.browser.test.tsx`).
+
+## 2026-11-30, #243: merged refs tolerate React-18-style callers (`dev/243`)
+
+Dogfood run 6, F1. `render={<Link to="/" />}` with react-router 8.5.3, the integration the
+NavigationMenu props table recommends, crashed on the first re-render.
+
+- **Root cause (confirmed).** react-router's `Link` merges its forwarded ref with its own through
+  a React-18-style `mergeRefs`: a new function on every render, no cleanup. React therefore
+  detaches it with `null` and attaches it again on every commit, and calls the part's merged ref
+  the same way. The old `mergeRefs` passed `null` straight to every inner ref, so the library's
+  cleanup-style callbacks threw (`addEventListener`, `tabIndex`, `toggleAttribute`,
+  `compareDocumentPosition`, ... of `null`). Their cleanups were never called (the caller drops
+  the return value), so each re-attach also ran setup again: the "a second … Trigger mounted"
+  warnings were a Trigger registering over its own earlier registration. The new sweep showed
+  this broke nearly every part with `render`, not only the three in the report. `Avatar.Image`
+  also passed its listener ref unmerged: `useMergedRefs` returned a single ref as it was.
+- **Rule added (conventions 1.4 "Merged refs").** `mergeRefs` keeps one attachment per inner
+  ref and element, with a count. `null` is a detach that completes in a microtask, and an attach
+  of the same element before then cancels it. An attach of another element completes the old
+  detach first. The cleanup React 19 calls still detaches at once. `useMergedRefs` now wraps a
+  single callback ref too. `registerTrigger` also no longer warns when the element it is given
+  is the one already registered.
+- **Why a microtask, not a synchronous detach and attach.** A synchronous cycle would re-run
+  every setup on every render. Some setups update state (`HoverCard.Trigger`'s
+  `setTriggerElement`), so this risks a render loop with a component that re-renders on every
+  commit. React runs the detach and the attach of one commit synchronously, in the mutation and
+  layout phases, so the microtask always comes after both. The cost: under such a caller, a real
+  unmount runs the part's cleanups one microtask late.
+- **Not normalised.** On a part with no library ref, `mergeRenderRef` still passes a single
+  consumer or element ref through as it is (it is unmemoised, and wrapping it would detach and
+  re-attach the consumer's ref on every render). That ref and the element are both the
+  consumer's.
+- **Tests.** `src/__tests__/old-style-ref.test.tsx` has the jsdom rows for NavigationMenu.Link,
+  HoverCard.Trigger, Popover.Trigger, Menu.Item and Tooltip.Trigger with a faithful fake
+  (`OldStyleRef`), and a row with the real react-router `Link` (now a devDependency of
+  `packages/ui`). `src/__tests__/render-sweep.test.tsx` renders every public part with `render`
+  under `OldStyleRef`, re-renders it and checks for no throw, no warning and a stable listener
+  count. The part list is typed from the package exports (`src/__tests__/render-parts.ts`), so
+  a new part must be swept. `merge-props.test.ts` pins the transitions. All these rows fail
+  before the fix: 16 of the 19 sweep rows fail, nearly all with a `null` TypeError.
+
+## 2026-11-30, #243: review follow-up (`review/243`)
+
+- **B1, rule changed (conventions 1.4 "Merged refs").** The entry above says a deferred detach
+  costs only "one microtask late". That was wrong. Detaches were coordinated per inner ref, and
+  a remounted part has new inner refs. So when a Trigger rendered through an old-style ref is
+  remounted under the same Root (a `key` change), the old cleanup ran after the new Trigger's
+  setup and undid it:
+  - a false "second HoverCard.Trigger" warning (the same for Popover);
+  - `setTriggerElement(null)` cleared the Root's state, so the new Trigger had no listeners.
+
+  The same applied to a state setter used as a ref, and to a new inner ref on the same element.
+  Now every real setup (an inner ref with no attachment on that node) first completes **all**
+  pending detaches, so a commit keeps React's order: every detach, then every setup. A
+  re-attach never reaches a real setup, so it still cancels its own detach unless another
+  part's setup came first in the commit. In that case the part gets one cleanup and one setup,
+  as React 19 gives a changed ref; this cannot loop.
+  - Chosen over the narrower variant (flush only nodes with `isConnected === false`), which
+    misses the new-ref-on-the-same-node case.
+  - Chosen over keying the attachments by node across refs, which cannot tell a part's two
+    refs apart.
+  - The per-ref "other node" flush of the first version is subsumed and removed.
+- **S1.** `flushPendingReleases` runs every release and rethrows the first error. A setup's
+  flush rethrows it in a microtask and still sets up. The merged cleanup runs every inner
+  release the same way.
+- **N1.** A throwing inner ref releases the inner refs the attach had already acquired, then
+  rethrows.
+- **N2.** `registerTrigger`'s same-element guard is defensive: merged refs make it unreachable.
+  It is pinned by a unit row in `internal/overlay/trigger-ref.test.tsx`.
+- **Tests (`src/__tests__/old-style-ref.test.tsx`, `merge-props.test.ts`).** New rows:
+  - keyed remounts: a HoverCard row (no warning; listener counts equal to a host `<a>`, none
+    left on the old element) and a Popover row (no warning; the new Trigger opens);
+  - a state setter as the part's ref, across a render element swap;
+  - an inner ref whose identity changes on the same element (a guarded registration survives);
+  - StrictMode, Activity hide and show, a Suspense re-suspend (counts equal to a host
+    Trigger's), and an unmount inside the microtask window;
+  - unit rows for the commit order, a re-attach after another part's flush, a throwing cleanup
+    in a batch, and a throwing inner ref.
+
+  Against the first version, 7 of these fail. The setter row and the lifecycle rows already
+  passed: the same merged ref moving to a new node was handled, and the bug needed two merged
+  refs.
+
+## 2026-11-30, #242: a string `transition` is keyed on the instance, not on the kind
+
+Amends "2026-11-30, #242: a string `transition` is a type map of the part's own types" after
+its implementation (`dev/242`, `memo/developer/issue-242.md`). **Pending the user's decision**
+(end of this entry); written as the recommended rule.
+
+**What was wrong.** That entry keyed a string on the part's public kinds (`fsui-accordion-open`,
+`fsui-tabs`, `fsui-button`) and said that React "animates the ones that changed or moved and
+hides the rest" (conventions 5.1, `accordion.md` 8.3). react-dom 19.3.1 does not: in the root
+case of `commitAfterMutationEffectsOnFiber` the unchanged boundaries are restored and hidden
+only when no boundary changed size (`!viewTransitionContextChanged &&
+!rootViewTransitionAffected`); otherwise the list is dropped and each of them keeps its name
+and class, so the class plays on two identical images. I read that branch for the "nothing
+changed" case only. Measured by the developer: of four Accordion items with
+`transition="slide"`, opening one makes all four play the class, the open one above it
+included; and a submenu's open makes the parent `Menu.Popup` play its class. A fade hides it,
+a slide or a scale does not, and each playing part takes no pointer input.
+
+**Changed rules.**
+
+- **Conventions 5.1.** A string renders
+  `default={{ [the owner's instance type]: c, default: "none" }}` plus `enter` / `exit`. The
+  instance type (`fsui-i-<id>`, internal) is added next to the public types by the dispatch
+  that changes the owner's state: the Root for the overlay Popups (a submenu's Root is its own
+  owner), the Item for `NavigationMenu.Popup`, the Tabs Root for `Tabs.Panel`, the item for
+  `Accordion.Item` / `Panel` (each item in `details.added` / `details.removed`), the Root for
+  Collapsible, the Button for `Button`. The table of public kinds per part is replaced by the
+  table of owners.
+- **Siblings.** Parts of other instances are not named by a string. The items below an opening
+  `Accordion.Item` cross-fade with React's root cross-fade or jump. To move them: a map with
+  `"auto"` on the Item and the string on the Panel (snippet in 5.1). This reverses the revised
+  decision 3 ("open siblings with a string slide").
+- **Controlled changes.** `addTransitionType("fsui-dialog-open")` alone no longer makes a string
+  animate; the parent passes a map keyed on the public kind and adds the type. This changes
+  breaking point 1 of the earlier entry.
+- **Maps.** Unchanged: React's. The text now says that a map names every part that has it in
+  every commit with the type and that each plays the class.
+- **Menu (`menu.md` 9).** No separate kind for a submenu; the string is right by itself, a map
+  on the parent plays at a submenu's open (documented).
+- **5.2, 5.3, 5.5, `testing.md` 10.1** (the instance row; the controlled row), `accordion.md`
+  8.3, `collapsible.md` 8.3, `button.md` 9, `tabs.md` 10.2, `dialog.md`, `popover.md`,
+  `hover-card.md`, `combobox.md`, `multi-select.md`.
+- **5.5, Button.** A type added only in an action's sync prefix can be lost; Button adds its
+  types again after the action resolved (the developer's finding, already built).
+
+**Breaking, replacing point 1 of the earlier entry** (string form only):
+
+1. A controlled change the parent makes in its own transition does not animate with a string.
+   Use a map keyed on the public kind
+   (`{ "fsui-dialog-open": "fade", "fsui-dialog-close": "fade", default: "none" }`) and call
+   `addTransitionType("fsui-dialog-open")` in that transition.
+
+Points 2 and 3 stand. Relative to the release before #242 there is one more: other parts of
+the same kind no longer animate when one changes (Accordion siblings no longer slide with a
+string).
+
+**Rejected.**
+
+- *(a) Keep the kinds, recommend fade-like classes, warn about slide.* Leaves the documented
+  short form wrong for the classes people reach for first on Tabs, Drawer and Accordion, and
+  two Tabs on one page still animate each other.
+- *A submenu kind (`fsui-menu-submenu-open`).* Fixes one pair of instances; the same thing
+  happens between any two parts of a kind (two Tabs, a Popover inside a Dialog with the same
+  component nested, every Button). The instance type covers all of them.
+- *A neutral class for bystanders built into the string* (the instance type gives the class,
+  the kind gives a library class with no CSS, so moved siblings travel). React joins the
+  classes of every matching type, so the changed part would carry both; and it names every
+  part of the kind in every such commit again, with the input cost. Left to the consumer as
+  the Item-map recipe.
+- *The own-change gate of the first design.* It was instance-scoped by construction, but the
+  user rejected it for redefining `update`.
+
+**Implementation tasks.**
+
+1. `useTransitionBoundary(part, transition, instanceType, node)`: the string's map has the one
+   key. `openCloseTransitionTypes` and the per-part constants go.
+2. The instance type: one `useId`-based string per owner, in its context. Added wherever the
+   dispatch's public types are added (`transitionTypes` of `useControllableAction`): for the
+   overlay Roots only when `open` changes; Accordion: one per item in `details.added` and
+   `details.removed` (Root id plus the item's `value`); Tabs: the Root's; Button: next to
+   `fsui-button`, both adds.
+3. `menu.md` 9: the paragraph of this branch replaces the "Open:" paragraph `dev/242` added
+   there (the two branches touch the same place).
+4. JSDoc of every `transition` prop as in the component designs.
+5. Docs (Transitions page, component pages, skill bullet, release notes), in addition to the
+   earlier entry's list: "a string animates this instance"; the controlled recipe with a map;
+   the Accordion recipe for moving siblings; "a map names every part that has it, and each
+   plays the class: use `"auto"` or a part that is alone of its kind"; the instance type is
+   internal and may show up in `:active-view-transition-type()`.
+6. Add points 4 and 5 of `memo/architect/242-upstream-report.md` to the upstream report (#246).
+
+**Tests** (replacing the matching rows of the earlier entry).
+
+- Browser, shared rows, per part with `transition="slide"`: a second instance with the same
+  string has no `::view-transition-*` pseudo-element when the first changes; Accordion: of
+  items w (open, above), x (opens), y, z (open, below), only x has one.
+- Browser: parent `Menu.Popup transition="menu-in"`, a submenu opens: the parent has no
+  pseudo-element; the submenu's Popup with a string has `new(…)`.
+- Browser: controlled change from the parent's `startTransition`: string, with or without
+  `addTransitionType("fsui-dialog-open")`: 0 calls; map keyed on the kind plus the call: 1.
+- Browser: `Accordion.Item` with the `"auto"` map and `Accordion.Panel transition="fade"`:
+  y and z get a moving `::view-transition-group`, w a static one, x's Panel plays `fade`, no
+  other Panel does.
+- Browser: an Accordion item opens with a string and nothing else named: record what the items
+  below do (root cross-fade), so the docs sentence is measured.
+- jsdom: the dispatch adds the instance type exactly when the table says (an overlay's value
+  dispatch, a `Menu.CheckboxItem`: not), and the pinned rows of `dev/242` that assert "all four
+  play the class" for a string change to the rows above; the map rows keep that assertion as
+  React's behaviour.
+
+**Not probed by me.** Everything in this entry rests on the developer's probes and on the
+source; the instance-keyed string, the root cross-fade of unnamed siblings and the Item-map
+recipe are not measured yet.
+
+**For the user to decide (recommendations first).**
+
+1. The string keyed on the instance (this entry) against keeping the kinds and documenting
+   "fade only". Recommended: the instance.
+2. With the instance: Accordion siblings are not moved by a string, reversing the revised
+   decision 3. Recommended: accept, with the Item-map recipe in the docs.
+3. With the instance: a controlled parent needs a map, not just `addTransitionType`.
+   Recommended: accept.
+4. Submenu: no separate public kind. Recommended: none; a map on a parent menu plays at a
+   submenu's open, and the docs say so.

@@ -69,8 +69,11 @@ engines, with `transition="fade"`: a transition that changes a sibling outside t
 Popup closed and mounted, and open; a Panel selected; an Item expanded; a Button idle); a
 transition that changes content inside the shown part calls it zero times; the library's own
 dispatch calls it once, with an animation on the part's own `::view-transition-*`
-pseudo-elements; a controlled change made by the parent's own `startTransition` calls it zero
-times without a type and once with `addTransitionType` of the part's type; an unrelated
+pseudo-elements; **a second instance of the same component with the same string, when the
+first one changes, gets no `::view-transition-*` pseudo-element** (the instance row); a
+controlled change made by the parent's own `startTransition` calls it zero times with a string,
+with or without `addTransitionType` of the public kind, and once with a map keyed on that kind
+plus the `addTransitionType` call; an unrelated
 transition after the animation has finished calls it zero times. One contrast row per file
 pins React's meaning of a map: `transition={{ default: "fade" }}` and an unrelated transition
 give one call. Shared as `unrelatedUpdateRows` in `src/__tests__/browser-helpers.ts`; the count

@@ -405,6 +405,39 @@ const tabRef = useRef<HTMLButtonElement>(null);
 
 Parts that render no DOM (`Tooltip.Root`) do not accept `ref`.
 
+**Merged refs.** The ref a part puts on its element (the library's own refs, the consumer's `ref`
+and a `render` element's ref) is one callback built by `mergeRefs` (`internal/merge-props.ts`):
+by `useRender`, `useMergedRefs` (`internal/use-merged-refs.ts`) or `mergeRenderRef`. It is
+handed to the `render` element, and a component there may call it React-18-style: react-router's
+`Link` merges refs with a new function on every render and returns no cleanup, so React calls
+the part's ref with `null` and then with the same element on every re-render (#243). The merged
+callback normalises that, so the inner refs (the library's cleanup-style callbacks, which never
+take `null`) only see real attach and detach transitions:
+
+- An attach of the element already attached does nothing.
+- `null` is a pending detach. It completes in a microtask, or earlier, before the next real
+  setup of any ref. An attach of the same element before then cancels it: a re-attach runs no
+  cleanup and no setup, registers no second Trigger and adds no listener.
+- **Every real setup runs after all pending detaches**, as in a React commit (every detach,
+  then every setup). So a remounted part's old cleanup can never undo its successor's setup:
+  a keyed Trigger under the same Root, a state setter used as a ref, or a new inner ref on the
+  same element. The cost: a part that only re-attaches in the same commit as another part's
+  mount, after it, gets one cleanup and one setup, as React 19 gives a changed ref. That cannot
+  loop, because the follow-up render only re-attaches.
+- An attach of another element first completes the old element's detach, at once.
+- Each inner ref is called once per element, however many merged callbacks hold it there.
+- The cleanup that React 19 calls still detaches at once.
+- A throwing cleanup does not skip the others: all of them run, and the first error is
+  rethrown. When a setup's flush meets one, the error is rethrown in a microtask and the setup
+  still runs. A throwing inner ref leaves the refs before it detached.
+
+So no internal callback ref reaches an element unmerged when that element may be a component:
+`useMergedRefs` wraps even a single callback ref. Only object refs, and the consumer's and render
+element's own refs on a part that has no library ref (`mergeRenderRef`), pass through as they
+are. Calling a ref with `null` is still legal in React 19. Every part with `render` is swept with
+such a component in `src/__tests__/render-sweep.test.tsx`; the real react-router `Link` rows are
+in `src/__tests__/old-style-ref.test.tsx`.
+
 ### 1.5 Native prop pass-through
 
 A part's props type is the rendered element's props (`ComponentPropsWithRef<"button">`) minus the
@@ -2226,7 +2259,7 @@ Every part whose mount, unmount or content is driven by **committed** library st
 a library-driven Popup) renders a `<ViewTransition>` as the **outermost node of its output**,
 before any DOM element, **only when `transition !== undefined`**. With the prop absent the part
 renders no boundary at all (`internal/transition-boundary.tsx`). A type map is forwarded as
-`default`; **a string is turned into a type map of the part's own transition types** ("The
+`default`; **a string is turned into a type map keyed on the instance's own dispatch** ("The
 string is a type map", below).
 
 Why: react-dom starts a document view transition whenever a `<ViewTransition>` **mounts** in a
@@ -2241,9 +2274,9 @@ element is shielded. So the only free "no animation" is no boundary
 // inside Tabs.Panel (mount strategy per `keepMounted`, section 3.7: not rendered, <Activity>,
 // or hidden="until-found"; when present, the boundary is the outermost node in every strategy)
 const panel = <div role="tabpanel" ...>{children}</div>;
-return useTransitionBoundary("Tabs.Panel", transition, TABS_TYPES, panel);
+return useTransitionBoundary("Tabs.Panel", transition, ctx.instanceType, panel);
 // transition="fade":
-//   <ViewTransition default={{ "fsui-tabs": "fade", default: "none" }} enter="fade" exit="fade">{panel}</ViewTransition>
+//   <ViewTransition default={{ [ctx.instanceType]: "fade", default: "none" }} enter="fade" exit="fade">{panel}</ViewTransition>
 // transition={map}:
 //   <ViewTransition default={map}>{panel}</ViewTransition>
 ```
@@ -2261,13 +2294,13 @@ is visible, `display: none` or a closed top-layer element. Each one holds the ne
 commit until it finishes and costs input ("Input during a view transition", below).
 `memo/architect/242-notes.md` has the source reading and the measurements.
 
-A string `transition` therefore never reaches React as `default`. It is sugar for the map a
-consumer would write by hand, keyed on the **cause** of the change, which is what React's
-transition types are for:
+A string `transition` therefore never reaches React as `default`. It is sugar for a type
+map keyed on the **cause** of the change, which is what React's transition types are for, and
+the cause is **this instance's own dispatch**:
 
 | `transition` | `<ViewTransition>` props |
 | --- | --- |
-| a string `c` other than `"none"` (`"auto"` included) | `default={{ [each of the part's types]: c, default: "none" }}`, `enter={c}`, `exit={c}` |
+| a string `c` other than `"none"` (`"auto"` included) | `default={{ [the owner's instance type]: c, default: "none" }}`, `enter={c}`, `exit={c}` |
 | `"none"` | `default="none"` |
 | a type map | `default={map}`, nothing else: React's resolution, unchanged |
 
@@ -2275,53 +2308,74 @@ transition types are for:
 `<Activity>` can be caused by anything (a route change, a parent's transition), and those
 triggers fire only for the boundary itself.
 
-The part's types are the types of the dispatch that changes what the part shows (5.3):
+**The instance type.** Next to the public types of 5.3, every dispatch that changes what a
+part with `transition` shows adds one more type that names the **owner of the state that
+changed**: `fsui-i-<id>`, built from the owner's `useId`. It is internal: its text is not API,
+it is listed in no docs table, and a consumer never writes it (it does appear in
+`:active-view-transition-type()` and in the `types` of React's view transition events).
 
-| Part | Types the string is keyed on |
-| --- | --- |
-| `Dialog.Popup`, `AlertDialog.Popup` | `fsui-dialog-open`, `fsui-dialog-close` |
-| `Drawer.Popup` | `fsui-drawer-open`, `fsui-drawer-close` |
-| `Popover.Popup` | `fsui-popover-open`, `fsui-popover-close` |
-| `HoverCard.Popup` | `fsui-hover-card-open`, `fsui-hover-card-close` |
-| `Menu.Popup` | `fsui-menu-open`, `fsui-menu-close` |
-| `Combobox.Popup` | `fsui-combobox-open`, `fsui-combobox-close` |
-| `MultiSelect.Popup` | `fsui-multi-select-open`, `fsui-multi-select-close` |
-| `NavigationMenu.Popup` | `fsui-navigation-menu-open`, `fsui-navigation-menu-close` |
-| `Tabs.Panel` | `fsui-tabs` |
-| `Accordion.Item`, `Accordion.Panel` | `fsui-accordion-open`, `fsui-accordion-close` |
-| `Collapsible.Root`, `Collapsible.Panel` | `fsui-collapsible-open`, `fsui-collapsible-close` |
-| `Button` | `fsui-button` |
+| Part | Owner whose instance type the string is keyed on | Added by the dispatch that |
+| --- | --- | --- |
+| `Dialog.Popup`, `AlertDialog.Popup`, `Drawer.Popup`, `Popover.Popup`, `HoverCard.Popup`, `Menu.Popup`, `Combobox.Popup`, `MultiSelect.Popup` | its Root (a submenu's Root is its own owner) | opens or closes that Root (never a value, check or select dispatch) |
+| `NavigationMenu.Popup` | its Item | opens or closes that Item |
+| `Tabs.Panel` | its Tabs Root | switches that Tabs (the leaving and the entering Panel share it) |
+| `Accordion.Item`, `Accordion.Panel` | the item (Root id plus the item's `value`) | has that item in `details.added` or `details.removed` |
+| `Collapsible.Root`, `Collapsible.Panel` | the Collapsible Root | opens or closes it |
+| `Button` | the Button | ends a run of its `action` |
 
-Never the base type of a component that has other dispatches: `fsui-menu` rides on every
-`CheckboxItem` and `RadioGroup` dispatch of a menu that stays open, `fsui-combobox` on every
-value dispatch.
+Why not the public kinds (`fsui-accordion-open`, `fsui-tabs`), which the first #242 design
+used: a type belongs to the commit, so every part of the kind was named whenever one of them
+changed, and react-dom does not drop the ones that did not change. Its root case restores
+names and hides groups only when **no** boundary changed size or was otherwise marked as
+affecting its parent; once one did (an item that opens, a popup that is shown), every other
+named boundary keeps its name and its class, and the class's keyframes play on two identical
+images. A fade hides that; a slide or a scale does not: an open item above the one that opens
+slides, the selected Panel of a second Tabs slides when the first Tabs switches, and each of
+them takes no pointer input while it plays. A submenu's open made the parent `Menu.Popup`
+play its class the same way. With the instance type only the owner's parts are named.
 
 What follows for a consumer:
 
-- **A string animates the commits the library dispatched for that kind of part**, and the
-  part's own mount and unmount. An unrelated commit carries none of the types, resolves
-  `"none"` and calls no `startViewTransition`: a closed, mounted Popup with
-  `transition="fade"` is free.
-- **Types belong to the commit, not to an instance.** Every part of the kind with a string is
-  named in such a commit; React animates the ones that changed or moved and hides the rest.
-  This is React's sibling rule at work: the open items below an opening `Accordion.Item` slide
-  to their new place, and so does an open Accordion elsewhere on the page that the change moved.
-- **A change the library did not dispatch carries no type and does not animate with a
-  string**: a controlled parent that sets the state in its own transition, a snap-back, a
-  `useDeferredValue` render, a Suspense reveal or any other content change inside a shown part
-  (a Slider step inside an Accordion panel, Combobox results in an open popup). The parent
-  names the cause, as React intends:
+- **A string animates this instance's own library dispatches**, and the part's own mount and
+  unmount. No other commit carries the type: an unrelated transition, another instance of the
+  same component, a submenu of this menu. A closed, mounted Popup with `transition="fade"` is
+  free.
+- **Other parts are not named, so they do not move with the change.** The items below an
+  opening `Accordion.Item` are part of the page: they cross-fade to their new place with
+  React's root cross-fade (which runs when the changed part changed size), or jump if the page
+  switched that off. To move them, name them with a map, which is React's sibling rule and
+  the consumer's explicit choice; the usual split is a map on the outer part and the string on
+  the inner one:
 
   ```tsx
+  const move = { "fsui-accordion-open": "auto", "fsui-accordion-close": "auto", default: "none" };
+  <Accordion.Item value="a" transition={move}>      {/* every item: its box moves and resizes */}
+    <Accordion.Panel transition="fade">…</Accordion.Panel>  {/* this item's content only */}
+  </Accordion.Item>
+  ```
+
+- **A change the library did not dispatch carries no instance type and does not animate with
+  a string**: a controlled parent that sets the state in its own transition, a snap-back, a
+  `useDeferredValue` render, a Suspense reveal or any other content change inside a shown part
+  (a Slider step inside an Accordion panel, Combobox results in an open popup). A controlled
+  parent uses a map keyed on the public kinds and names the cause, as React intends:
+
+  ```tsx
+  <Dialog.Popup transition={{ "fsui-dialog-open": "fade", "fsui-dialog-close": "fade", default: "none" }} />
+
   startTransition(() => {
     addTransitionType("fsui-dialog-open");
     setOpen(true);
   });
   ```
 
-  The type names of 5.3 are public API for this, and each component page lists them. A change
-  with no transition to put the type in (`useDeferredValue`) needs a map with a `default`
-  entry.
+  The type names of 5.3 are public API for this, and each component page lists them; the map
+  also matches the library's own dispatches (a Close part), which carry the same kinds. A
+  consumer's own type name works as well. A change with no transition to put a type in
+  (`useDeferredValue`) needs a map with a `default` entry.
+- **A map names every part that has it, in every commit that carries the type**, changed or
+  not, and each named part plays the class (above). So a class with motion in a map is for a
+  part that is alone of its kind on the page, or for `"auto"`.
 - **A map is React's, every entry of it.** A typed entry resolves in every commit that carries
   the type. A `default` entry resolves in every other eligible commit on the page, which is
   the cost described above: `{ default: "fade" }` on a mounted part is #242 by explicit choice,
@@ -2465,7 +2519,7 @@ Per kind of part:
 | Optimistic state (a checkable, `Tabs.Tab`, `Accordion.Trigger`, `Collapsible.Trigger`, `Tabs.Indicator`): no `transition` prop | CSS `transition` on the data attribute or on the anchored insets (`[data-pressed]`, `[data-selected]`, `position-anchor` following the optimistic tab) | The flip lands in a sync-lane commit; `<ViewTransition>` never fires for it, on click or on rollback. |
 | Committed state (`Tabs.Panel`, `Accordion.Panel`, a library-driven `Popup`) | `transition` prop | The change lands in the transition-lane commit that settles the action, which carries the part's types. Mount-prone parts (a Panel with `keepMounted={false}` or `true`) pay the page cross-fade on every mount or reveal once `transition` is set; with `"until-found"` only updates happen. A boundary that mounts *under a new DOM element* is shielded: Dialog's children mount under the `<dialog>` element on a plain open, so a plain open starts no view transition even with `transition` set; only a nested Popup mounting together with outer content, or a Root inserted by a transition, pays. |
 | `pending` leaving (Button), content the parent changes in the same commit as the library's dispatch | `transition` prop | Same commit as above. |
-| A controlled change from the parent's own transition, a snap-back, content that changes inside the part in a commit of its own | `addTransitionType` with the part's type in the parent's transition; or a map with a `default` entry; or the consumer's own `<ViewTransition>` inside the part | The commit carries no `fsui-*` types (section 5.3), so a string resolves `"none"` and starts nothing. |
+| A controlled change from the parent's own transition, a snap-back, content that changes inside the part in a commit of its own | a map keyed on the public kind plus `addTransitionType` with it in the parent's transition; or a map with a `default` entry; or the consumer's own `<ViewTransition>` inside the part | The commit carries no `fsui-*` types (section 5.3), so a string resolves `"none"` and starts nothing. |
 | Any part with `transition` absent | nothing (no boundary rendered) | Baseline timing; a switch or open calls no `startViewTransition`. |
 
 `Tabs.Indicator` therefore follows optimistic selection, renders no `<ViewTransition>` and has no
@@ -2484,15 +2538,14 @@ do answer them.
 One prop, `transition`, with exactly the type of React's `default` prop on `<ViewTransition>`:
 `"auto"`, `"none"`, a View Transition Class string, or a map from transition type to class. A
 map is forwarded as `default`, so React's documented resolution rules apply unchanged. A string
-is the short form of the map keyed on the part's own types, plus the part's own enter and exit
-(5.1, "The string is a type map"): it animates what the library dispatched for that part, not
-every update on the page.
+is the short form of a map keyed on the instance's own dispatch, plus the part's own enter and
+exit (5.1, "The string is a type map"): it animates what the library dispatched for **that
+instance**, not every update on the page and not every part of its kind. No map a consumer
+can write is equal to it; the nearest one names every Tabs on the page:
 
 ```tsx
-<Tabs.Panel value="billing" transition="fade" />
-// the same as:
-<Tabs.Panel value="billing" transition={{ "fsui-tabs": "fade", default: "none" }} />
-// plus enter="fade" exit="fade" on the boundary
+<Tabs.Panel value="billing" transition="fade" />                                    // this Tabs
+<Tabs.Panel value="billing" transition={{ "fsui-tabs": "fade", default: "none" }} /> // any Tabs
 
 <Tabs.Panel
   value="billing"
@@ -2579,8 +2632,9 @@ Types are attached only to the commit that ends a dispatched action; an overlay'
 fact, not a dispatch, and carries none. A controlled snap-back (the
 parent did not adopt the value) and a boundary swap after a rejection carry **no** `fsui-*` types,
 so neither animates with a string `transition` (5.1). A controlled parent that changes the
-state in its own transition adds the type itself (`addTransitionType("fsui-dialog-open")`); the
-type names in this section are public API. (A rejection or a veto leaves committed state as it
+state in its own transition passes a map keyed on the kind and adds the type itself
+(`addTransitionType("fsui-dialog-open")`); the type names in this section are public API. The
+instance type of 5.1 is added by the same dispatches and is not. (A rejection or a veto leaves committed state as it
 was, so a part that renders committed state has nothing to animate then.) Overlapping dispatches contribute all of their types to the single
 commit that ends them.
 
@@ -2620,9 +2674,14 @@ Every `transition` example in the docs carries this block. No JS-level `matchMed
   `<ViewTransition default="none">` as a fallback, and never wrap a part that mounts in a
   transition commit in a boundary the consumer did not ask for.
 - **Never pass a consumer's string as `default` or `update`** (5.1, "The string is a type map",
-  #242). Every boundary goes through `useTransitionBoundary` with the part's type list; a part
-  that takes `transition` has a row in the 5.1 table, keyed on the kinds of its own dispatch
-  and never on a base type other dispatches carry. The map built from a string is memoised.
+  #242). Every boundary goes through `useTransitionBoundary` with the owner's instance type; a
+  part that takes `transition` has a row in the 5.1 table. The instance type is added wherever
+  the dispatch's public types are, by the same code path, and only by the dispatch the table
+  names. The map built from a string is memoised.
+- A type added only in the sync prefix of an action that schedules no transition update is
+  lost (react-dom queues types on a root with a pending transition lane): a pure trigger that
+  needs its type in the commit that ends the action adds it again after the action resolved,
+  in a `startTransition` of its own (Button).
 - A new part with `transition` gets the browser row of `testing.md` 10.1 that counts
   `startViewTransition` calls for an unrelated transition while the part is mounted.
 - `<ViewTransition>` renders no DOM and is safe in server-rendered trees; hydration is not a

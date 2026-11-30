@@ -702,9 +702,9 @@ export interface PopoverPopupProps
   initialFocus?: RefObject<HTMLElement | null> | string;
   /**
    * Library mode only. The class of the `<ViewTransition>` around the popover element itself.
-   * A string animates the commits the library dispatched (`fsui-popover-open`,
-   * `fsui-popover-close`: Trigger, Close), in all engines; a controlled `open` the parent changes
-   * in its own transition animates when that transition adds the type (`addTransitionType`). A
+   * A string animates this popover's own opens and closes that the library dispatched (Trigger,
+   * Close), in all engines; a controlled `open` the parent changes in its own transition needs a
+   * map keyed on `fsui-popover-open` / `-close` and `addTransitionType` in that transition. A
    * type map is React's, unchanged (conventions 5.1); dismissals (Escape,
    * click outside) are the browser's, start no view transition and animate with CSS only. Ignored (dev warning) in JS-free
    * mode.

@@ -157,3 +157,21 @@ React's meaning for typed entries and for a map's `default`. The design on `desi
 rewritten: conventions 5.1 "The string is a type map", changelog entry "2026-11-30, #242: a
 string `transition` is a type map of the part's own types". The gate sections above are the
 record of the rejected (A).
+
+## After the implementation (2026-11-30, `design/242b`)
+
+My claim "React hides the rest" was wrong: I read the root case of
+`commitAfterMutationEffectsOnFiber` for the nothing-changed path and missed that the
+cancelable list is only used inside `if (!viewTransitionContextChanged &&
+!rootViewTransitionAffected)`. Flag 32 on any boundary (size change) sets the first, and the
+list is then dropped. Lesson: a claim about what React does to *other* boundaries needs a row
+with a boundary that changes, not only rows where nothing does.
+
+The developer's "topology-dependent" finding has a likely cause I did not verify:
+`commitNestedViewTransitions` descends only through fibers whose `subtreeFlags` carry the
+ViewTransition bit, and a host component clears that bit in `completeWork` (the shield of the
+#35 research), so a boundary two host elements down is not reached.
+
+Amended design: the string is keyed on an internal per-owner instance type. Changelog entry
+"2026-11-30, #242: a string `transition` is keyed on the instance, not on the kind". Upstream
+report: points 4 and 5 added.
