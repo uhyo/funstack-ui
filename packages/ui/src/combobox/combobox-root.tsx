@@ -385,15 +385,9 @@ const VALUE_TRANSITION_TYPES = transitionTypes("combobox", "select");
 
 const isDev = process.env.NODE_ENV !== "production";
 
-/** What a value dispatch carries for the Root's own follow-up (by `details` identity). */
+/** What a value dispatch carries for the Root's own rollback (by `details` identity). */
 interface DispatchMeta {
   readonly id: number;
-  /** The open this dispatch belongs to (Popover 3.4): a newer open drops the close. */
-  readonly generation: number;
-  /** Close the listbox once the action settled (an accepted option, Enter on free text). */
-  readonly close: boolean;
-  /** The text the library wrote with the dispatch: typing since then keeps the listbox open. */
-  readonly text: string | undefined;
 }
 
 /** The text the library wrote for a user dispatch, reverted if the value does not land. */
@@ -491,7 +485,6 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
   // --- Refs the handlers read after an `await` or from a timer ------------------------------
 
   const propsRef = useLatest(props);
-  const popoverRef = useLatest(popover);
 
   const inputRef = useRef<HTMLInputElement | null>(null);
   const listRef = useRef<HTMLElement | null>(null);
@@ -513,11 +506,29 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
 
   // --- Text: the urgent lane (design 4) ------------------------------------------------------
 
-  const { text, query, stale, textRef, writeText, writeCountRef } = useComboboxText({
+  const { text, query, stale, textRef, writeText, markLabel, writeCountRef } = useComboboxText({
     inputValue: inputValueProp,
     defaultInputValue,
     onInputValueChange: props.onInputValueChange,
+    // Design 6.2 rule 1: the text given with a non-null value at mount is its label.
+    initialLabel: !multiple && (value !== undefined ? value : (defaultValue ?? null)) !== null,
   });
+  // Design 6.2 rule 1: a controlled parent that changes `value` and `inputValue` together gives
+  // the selection's label; one that changes the text alone ends the rule (`search` compares).
+  // Adjusted during render (React's "storing information from previous renders").
+  const [prevControlled, setPrevControlled] = useState({ value, text: inputValueProp });
+  if (!Object.is(prevControlled.value, value) || prevControlled.text !== inputValueProp) {
+    setPrevControlled({ value, text: inputValueProp });
+    if (
+      !multiple &&
+      value != null &&
+      inputValueProp !== undefined &&
+      !Object.is(prevControlled.value, value) &&
+      prevControlled.text !== inputValueProp
+    ) {
+      markLabel(inputValueProp);
+    }
+  }
 
   // --- Labels (design 2.3) -------------------------------------------------------------------
 
@@ -587,32 +598,25 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
       if (meta !== undefined && record !== null && record.id === meta.id) {
         textRecord.current = null;
         if (textRef.current === record.text) {
-          writeText(labelFor(committedRef.current), "dismiss", undefined);
+          writeText(labelFor(committedRef.current), "dismiss", undefined, true);
         }
       }
       throw error;
     }
+    // The listbox does not wait for this (design 5.2: one state's action holds one state).
     const record = textRecord.current;
     if (meta !== undefined && record !== null && record.id === meta.id) record.settled = true;
-    // Menu decision 3: close in the commit that ends the action, unless a newer dispatch took
-    // over, the user dismissed and re-opened meanwhile, or the user is typing a new search.
-    const current = popoverRef.current;
-    if (
-      meta !== undefined &&
-      meta.close &&
-      meta.id === dispatchSeq.current &&
-      current.openGeneration() === meta.generation &&
-      (meta.text === undefined || textRef.current === meta.text)
-    ) {
-      current.requestClose(details.event, "activate");
-    }
   };
 
+  // Conventions 2.3, "Action prop means the consumer's": the wrapper above is the library's.
+  // Uncontrolled with no `valueChangeAction` the hook gets none, and the value is written on the
+  // urgent path (nothing to await, nothing to roll back).
+  const wrapsValue = value !== undefined || valueChangeAction !== undefined;
   const selection = useControllableAction<string | null, ComboboxValueChangeDetails>({
     controlled: value,
     defaultValue,
     initialValue: null,
-    action: runValueAction,
+    action: wrapsValue ? runValueAction : undefined,
     transitionTypes: () => VALUE_TRANSITION_TYPES,
     warn: { component: "Combobox.Root", prop: "value" },
   });
@@ -621,27 +625,27 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
 
   /** The next change of the optimistic selection comes from the user (a dispatch). */
   const userEdit = useRef(false);
+  /**
+   * One value dispatch. `text`: what the library wrote with it, rolled back if the value does not
+   * land. The listbox's close is the caller's, a request of its own (design 5.2).
+   */
   const dispatchValue = (
     next: string | null,
     event: Event | undefined,
     fields: { reason: ChangeReason; custom: boolean },
-    options: { close: boolean; text: string | undefined },
+    text: string | undefined,
   ): void => {
     const details = createActionDetails(event, {
       ...fields,
       valid: validOf(next === null ? [] : [next]),
     });
     const dispatchId = ++dispatchSeq.current;
-    dispatchMeta.set(details, {
-      id: dispatchId,
-      generation: popover.openGeneration(),
-      close: options.close,
-      text: options.text,
-    });
+    dispatchMeta.set(details, { id: dispatchId });
+    // The urgent path (no wrapper) has nothing to roll back.
     textRecord.current =
-      options.text === undefined
+      text === undefined || !wrapsValue
         ? null
-        : { id: dispatchId, value: next, text: options.text, settled: false };
+        : { id: dispatchId, value: next, text, settled: false };
     if (next !== selection.optimistic) userEdit.current = true;
     selection.dispatch(next, details);
   };
@@ -792,7 +796,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     ) {
       textRecord.current = null;
       if (selection.committed !== record.value && textRef.current === record.text) {
-        writeText(labelFor(selection.committed), "dismiss", undefined);
+        writeText(labelFor(selection.committed), "dismiss", undefined, true);
       }
     }
     if (prevCommitted.current !== selection.committed) {
@@ -859,6 +863,13 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     hiddenRef,
     textRef,
     writeText,
+    // Design 6.2 rule 1: the reset's text is the label of a non-null reset value.
+    markLabel: (resetText) =>
+      markLabel(
+        !multiple && ((resetTarget as string | null | undefined) ?? null) !== null
+          ? resetText
+          : null,
+      ),
     resetValue: (event) => {
       if (multiple) {
         multi.reset(toSet((resetTarget as readonly string[] | undefined) ?? []), event);
@@ -866,12 +877,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
       }
       const next = (resetTarget as string | null | undefined) ?? null;
       if (next === selection.optimistic) return;
-      dispatchValue(
-        next,
-        event,
-        { reason: "platform", custom: false },
-        { close: false, text: undefined },
-      );
+      dispatchValue(next, event, { reason: "platform", custom: false }, undefined);
     },
   });
 
@@ -1041,18 +1047,15 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     labels.set(optionValue, label);
     pendingEdgeRef.current = null;
     if (activeRef.current !== optionValue) setActive(optionValue);
-    writeText(label, "activate", event);
-    // Re-accepting the selected option dispatches nothing and closes (conventions 2.3 item 8).
-    if (optionValue === selection.optimistic) {
-      popover.requestClose(event, "activate");
-      return;
+    writeText(label, "activate", event, true);
+    // Re-accepting the selected option dispatches nothing (conventions 2.3 item 8).
+    if (optionValue !== selection.optimistic) {
+      dispatchValue(optionValue, event, { reason: "activate", custom: false }, label);
     }
-    dispatchValue(
-      optionValue,
-      event,
-      { reason: "activate", custom: false },
-      { close: true, text: label },
-    );
+    // Design 5.2: the close is a request of its own, made in the pick's event on `open`'s own
+    // path; it does not wait for the value's action (conventions 2.3, "One state's action holds
+    // one state").
+    popover.requestClose(event, "activate");
   };
 
   /** A pick with `multiple` (design 15.3): toggle, clear the text, leave the listbox open. */
@@ -1089,12 +1092,11 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     const next = typed === "" ? null : typed;
     if (next === current) return false;
     if (next !== null) labels.set(next, typed);
-    dispatchValue(
-      next,
-      event,
-      { reason: "activate", custom: next !== null },
-      { close, text: typed },
-    );
+    // Design 6.2 rule 1: the committed free text is the selection's label.
+    markLabel(typed);
+    dispatchValue(next, event, { reason: "activate", custom: next !== null }, typed);
+    // Enter (design 5.3): the close is the pick's own request, as for an option (5.2).
+    if (close) popover.requestClose(event, "activate");
     return true;
   };
 
@@ -1124,7 +1126,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
         changeValues({ added: [], removed }, { reason: "activate", custom: false }, event);
       }
     } else if (selection.optimistic !== null) {
-      dispatchValue(null, event, { reason: "activate", custom: false }, { close: false, text: "" });
+      dispatchValue(null, event, { reason: "activate", custom: false }, "");
     }
     inputRef.current?.focus();
   };
@@ -1174,7 +1176,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
   const revertText = (event: Event | undefined): boolean => {
     const target = multiple ? "" : labelFor(selection.optimistic);
     if (textRef.current === target) return false;
-    writeText(target, "dismiss", event);
+    writeText(target, "dismiss", event, !multiple);
     return true;
   };
 
@@ -1219,7 +1221,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
       commitText(event, false);
       return;
     }
-    if (textRef.current !== label) writeText(label, "dismiss", event);
+    if (textRef.current !== label) writeText(label, "dismiss", event, true);
   };
   const { focusIn, focusOut } = useDeferredLeave({
     surfaceRef: inputRef,

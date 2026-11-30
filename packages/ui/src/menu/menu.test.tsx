@@ -64,6 +64,7 @@ import {
   popoverLikeDriver,
 } from "../__tests__/overlay-open-state-suite.js";
 import { MenuContext } from "./menu-context.js";
+import { unrelatedAction } from "../__tests__/unrelated-action.js";
 
 type OpenAction = (next: boolean, details: MenuOpenChangeDetails) => unknown;
 
@@ -3141,4 +3142,172 @@ describeStrictStyle(
       },
     ];
   })(),
+);
+// #251 (conventions 2.3, "Action prop means the consumer's"; menu.md 2.2): the wrapper that adds
+// `closeOnActivate`'s close is the library's. An uncontrolled checkable item or group with no
+// action of its own writes on the urgent path, and its close is requested in the activation.
+describe.each(["checkbox", "radio"] as const)(
+  "Menu checkable items (%s): not held by an unrelated pending action (#251)",
+  (kind) => {
+    type Mode = "none" | "sync" | "controlled";
+    function Checkable({
+      mode,
+      closeOnActivate,
+      action,
+      before,
+      root,
+    }: {
+      mode: Mode;
+      closeOnActivate?: boolean;
+      action?: (next: unknown, details: Rejectable) => unknown;
+      before?: ReactNode;
+      root?: Partial<MenuRootProps>;
+    }) {
+      const [checked, setChecked] = useState(false);
+      const [value, setValue] = useState<string | null>("a");
+      const content =
+        kind === "checkbox" ? (
+          <Menu.CheckboxItem
+            data-testid="target"
+            closeOnActivate={closeOnActivate}
+            {...(mode === "controlled"
+              ? { checked, checkedChangeAction: setChecked }
+              : mode === "sync"
+                ? { checkedChangeAction: action ?? (() => {}) }
+                : {})}
+          >
+            Compact
+          </Menu.CheckboxItem>
+        ) : (
+          <Menu.RadioGroup
+            data-testid="group"
+            {...(mode === "controlled"
+              ? { value, valueChangeAction: setValue }
+              : mode === "sync"
+                ? { defaultValue: "a", valueChangeAction: action ?? (() => {}) }
+                : { defaultValue: "a" })}
+          >
+            <Menu.RadioItem value="a">A</Menu.RadioItem>
+            <Menu.RadioItem data-testid="target" value="b" closeOnActivate={closeOnActivate}>
+              B
+            </Menu.RadioItem>
+          </Menu.RadioGroup>
+        );
+      return (
+        <>
+          {before}
+          <Harness root={root} popup={{ keepMounted: true }} content={content} />
+        </>
+      );
+    }
+    /** The owner surfaces: the item, and a radio item's group. */
+    const owners = () => (kind === "checkbox" ? [item("target")] : [item("target"), item("group")]);
+
+    it("uncontrolled, no action: checked in the activation, nothing pending, the menu stays open", async () => {
+      const user = setupUser();
+      const unrelated = unrelatedAction();
+      render(<Checkable mode="none" before={<unrelated.Unrelated />} />);
+      await unrelated.start(user);
+      await openMenu(user);
+      await user.click(item("target"));
+      await flushTasks(2);
+      expect(unrelated.busy()).toBe(true);
+      expect(item("target")).toHaveAttribute("aria-checked", "true");
+      for (const owner of owners()) expectNotPending(owner);
+      expect(isOpen()).toBe(true);
+      await unrelated.settle();
+      expect(item("target")).toHaveAttribute("aria-checked", "true");
+    });
+
+    for (const mode of ["sync", "controlled"] as const)
+      it(`contrast, ${mode === "sync" ? "a synchronous action" : "controlled"}: optimistic and pending until the unrelated action settles`, async () => {
+        const user = setupUser();
+        const unrelated = unrelatedAction();
+        render(<Checkable mode={mode} before={<unrelated.Unrelated />} />);
+        await unrelated.start(user);
+        await openMenu(user);
+        await user.click(item("target"));
+        await flushTasks(2);
+        expect(item("target")).toHaveAttribute("aria-checked", "true");
+        for (const owner of owners()) expectPending(owner);
+        await unrelated.settle();
+        await flushTasks(2);
+        expect(item("target")).toHaveAttribute("aria-checked", "true");
+        for (const owner of owners()) expectNotPending(owner);
+      });
+
+    it("closeOnActivate, no action: the menu closes in the activation, before the unrelated action settles", async () => {
+      const user = setupUser();
+      const unrelated = unrelatedAction();
+      render(<Checkable mode="none" closeOnActivate before={<unrelated.Unrelated />} />);
+      await unrelated.start(user);
+      await openMenu(user);
+      await user.click(item("target"));
+      await flushTasks(2);
+      expect(unrelated.busy()).toBe(true);
+      expect(isOpen()).toBe(false);
+      expect(item("target")).toHaveAttribute("aria-checked", "true");
+      await unrelated.settle();
+      expect(isOpen()).toBe(false);
+    });
+
+    it("closeOnActivate, no action: the close is requested in the activation's own event", async () => {
+      const user = setupUser();
+      // Whether the request was made while its event was still being dispatched (the sync part
+      // of the activation), not in a continuation after it.
+      const duringEvent: boolean[] = [];
+      render(
+        <Checkable
+          mode="none"
+          closeOnActivate
+          root={{
+            openChangeAction: (next, details) => {
+              if (!next)
+                duringEvent.push(details.event !== undefined && details.event.eventPhase !== 0);
+            },
+          }}
+        />,
+      );
+      await openMenu(user);
+      await user.click(item("target"));
+      await flushTasks(2);
+      expect(duringEvent).toEqual([true]);
+      expect(isOpen()).toBe(false);
+    });
+
+    it("closeOnActivate with an action: the menu closes after it resolved", async () => {
+      const user = setupUser();
+      const work = deferred();
+      render(<Checkable mode="sync" closeOnActivate action={() => work.promise} />);
+      await openMenu(user);
+      await user.click(item("target"));
+      await flushTasks(2);
+      expect(isOpen()).toBe(true);
+      expectPending(item("target"));
+      await act(async () => work.resolve());
+      await flushTasks(2);
+      expect(isOpen()).toBe(false);
+    });
+
+    it("closeOnActivate with details.reject(): the menu stays open and the item rolls back", async () => {
+      const user = setupUser();
+      const work = deferred();
+      render(
+        <Checkable
+          mode="sync"
+          closeOnActivate
+          action={async (_next, details) => {
+            await work.promise;
+            details.reject();
+          }}
+        />,
+      );
+      await openMenu(user);
+      await user.click(item("target"));
+      await act(async () => work.resolve());
+      await flushTasks(2);
+      expect(isOpen()).toBe(true);
+      expect(item("target")).toHaveAttribute("aria-checked", "false");
+    });
+  },
 );

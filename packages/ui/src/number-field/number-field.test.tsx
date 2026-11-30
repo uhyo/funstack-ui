@@ -49,6 +49,7 @@ import { Dialog } from "../dialog/index.js";
 import { Field } from "../field/index.js";
 import { Form } from "../form/index.js";
 import { isEscapeRequest } from "../internal/escape-key.js";
+import { unrelatedAction } from "../__tests__/unrelated-action.js";
 import type { Rejectable } from "../internal/types.js";
 import { NumberField } from "./index.js";
 import { describeStrictStyle } from "../__tests__/strict-style-suite.js";
@@ -2184,6 +2185,31 @@ describe("NumberField: an invalid typed value stays a draft (#220)", () => {
     await flushMicrotasks();
     expect(seen.at(-1)).toMatchObject({ value: 3, text: "3" });
     expect(hidden().value).toBe("3");
+  });
+
+  // #251 (conventions 2.3, "Action prop means the consumer's"): with no `valueCommitAction`
+  // there is no commit to run for an invalid draft, so nothing is pending for a save elsewhere.
+  it("no action prop, a save pending elsewhere: the invalid draft is kept and nothing is pending", async () => {
+    const unrelated = unrelatedAction();
+    const user = setupUser();
+    const seen: NumberFieldState[] = [];
+    render(
+      <>
+        <unrelated.Unrelated />
+        <Inline seen={seen} />
+      </>,
+    );
+    await unrelated.start(user);
+    input().focus();
+    typeText("0");
+    blur();
+    await flushMicrotasks(2);
+    expect(unrelated.busy()).toBe(true);
+    expect(input().value).toBe("0");
+    expect(seen.at(-1)).toMatchObject({ value: 5, text: "0", pending: false });
+    expectNotPending(screen.getByTestId("root"));
+    await unrelated.settle();
+    expect(input().value).toBe("0");
   });
 
   // The preview channel ends on the shown value (design 4.1): a kept draft whose number

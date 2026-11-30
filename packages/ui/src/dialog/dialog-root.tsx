@@ -108,6 +108,14 @@ const dialogDetails = (
 const isDialogOpen = (dialog: HTMLDialogElement): boolean => dialog.open;
 
 /**
+ * A part's close on a controlled Root with no `openChangeAction` (conventions 3.9.14): `close()`,
+ * not `requestClose()` (no `cancel` veto, as for any part close), with the part's `returnValue`.
+ */
+const closeDialog = (dialog: HTMLDialogElement, returnValue: string): void => {
+  dialog.close(returnValue);
+};
+
+/**
  * Owns the ids, the mode, the open state and the context. Renders no DOM, so it has no `ref`,
  * `className` or `style`; `pending` is exposed through `children(state)` and the Trigger.
  *
@@ -159,6 +167,7 @@ export function useDialogRoot(
     onOpenChange,
     details: dialogDetails,
     isShown: isDialogOpen,
+    hide: closeDialog,
   });
   const { mode, intended, latestInFlight, optimistic, requestClose: closeRoot } = root;
 

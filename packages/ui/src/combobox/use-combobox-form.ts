@@ -16,6 +16,11 @@ export interface ComboboxFormOptions {
   readonly textRef: RefObject<string>;
   readonly writeText: (next: string, reason: ChangeReason, event: Event | undefined) => void;
   /**
+   * A form reset put `text` in the input: the Root marks it as the selection's label, or ends
+   * the mark, by the reset value (design 6.2 rule 1).
+   */
+  readonly markLabel: (text: string) => void;
+  /**
    * Dispatches the value's reset target (`"platform"`) unless there is nothing to change. The
    * Root computes the target per mode (design 11.1, 15.8).
    */
@@ -64,6 +69,7 @@ export function useComboboxForm(options: ComboboxFormOptions): void {
       if (inputDefaultValue !== textRef.current) {
         writeText(inputDefaultValue, "platform", event);
       }
+      options.markLabel(inputDefaultValue);
       // A controlled parent that does not adopt the text gets the DOM re-synced.
       setResync((n) => n + 1);
       options.resetValue(event);

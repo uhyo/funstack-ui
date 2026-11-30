@@ -62,6 +62,7 @@ import {
 } from "../__tests__/overlay-open-state-suite.js";
 import { ComboboxContext } from "./combobox-context.js";
 import type { Rejectable } from "../internal/types.js";
+import { unrelatedAction } from "../__tests__/unrelated-action.js";
 
 type ValueAction = (
   next: string | null,
@@ -614,7 +615,10 @@ describe("Combobox", () => {
       );
       await typeText(user, "j");
       await user.keyboard("{ArrowDown}{Enter}");
-      expect(option("jp")).toHaveAttribute("data-pending", "");
+      await flushTasks(2);
+      // #253: the listbox closed with the pick; the Input shows the pending save.
+      expect(isOpen()).toBe(false);
+      expectPending(input());
       // Transitions are now held by the pending save.
       await user.click(screen.getByTestId("probe"));
       expect(screen.getByTestId("probe")).toHaveTextContent("true");
@@ -743,18 +747,24 @@ describe("Combobox", () => {
       render(<Harness root={{ valueChangeAction: () => save.promise }} />);
       await typeText(user, "j");
       await user.keyboard("{ArrowDown}{Enter}");
-      expect(option("jp")).toHaveAttribute("data-pending", "");
+      await flushTasks(2);
+      // #253: closed with the pick, the save pending on the Input.
+      expect(isOpen()).toBe(false);
+      expectPending(input());
       await user.clear(input());
       await user.keyboard("fr");
       await flushTasks(2);
-      // The deferred render ran although the save still holds every transition.
+      // Typing opens the listbox again at once (the open is on the urgent path), and the
+      // deferred render ran although the save still holds every transition.
+      expect(isOpen()).toBe(true);
       expect(optionTexts()).toEqual(["France"]);
       expect(list()).not.toHaveAttribute("data-stale");
-      expect(isOpen()).toBe(true);
+      expectPending(input());
       await act(async () => save.resolve());
       await flushTasks(2);
-      // The user typed a new search meanwhile: the accepted option's close is dropped.
+      // Nothing of the value's closes the listbox afterwards.
       expect(isOpen()).toBe(true);
+      expectNotPending(input());
     });
   });
 
@@ -1001,7 +1011,10 @@ describe("Combobox", () => {
   });
 
   renderBoth("accept", (mode) => {
-    it("Enter: text at once, dispatch with the keydown, pending option, close after settle", async () => {
+    // #253 (conventions 2.3, "One state's action holds one state"): the listbox closes in the
+    // pick's own event; the save shows on the Input, and on the picked option if the listbox is
+    // opened again while it runs.
+    it("Enter: text at once, dispatch with the keydown, closed at once, the Input pending until settle", async () => {
       const save = deferred();
       const action = vi.fn<ValueAction>(() => save.promise);
       const texts = vi.fn<TextAction>();
@@ -1028,21 +1041,30 @@ describe("Combobox", () => {
       expect(details.custom).toBe(false);
       expect(details.event?.type).toBe("keydown");
       expect(JSON.stringify(details)).toBe('{"reason":"activate","custom":false,"valid":true}');
+      await flushTasks(2);
+      expect(isOpen()).toBe(false);
+      expect(hide).toHaveBeenCalledTimes(1);
+      expectPending(input());
+      expect(input()).not.toHaveAttribute("data-empty");
+      expect(hidden()!.value).toBe("jm");
+      if (mode === "controlled")
+        expect(screen.getByTestId("parent-value")).toHaveTextContent("null");
+      // Opened again while the save runs: the picked option carries the pending state.
+      await user.click(trigger());
+      await flushTasks(2);
+      expect(isOpen()).toBe(true);
       expect(option("jm")).toHaveAttribute("aria-selected", "true");
       expect(option("jm")).toHaveAttribute("data-selected", "");
       expectPending(option("jm"));
       expectNotPending(option("jp"));
-      expectPending(input());
-      expect(input()).not.toHaveAttribute("data-empty");
-      expect(hidden()!.value).toBe("jm");
-      expect(isOpen()).toBe(true);
-      expect(hide).not.toHaveBeenCalled();
-      if (mode === "controlled")
-        expect(screen.getByTestId("parent-value")).toHaveTextContent("null");
+      act(() => popup().hidePopover());
+      await flushTasks(2);
+      expect(isOpen()).toBe(false);
       await act(async () => save.resolve());
       await flushTasks(2);
-      expect(hide).toHaveBeenCalledTimes(1);
+      // Nothing of the value's opens or closes the listbox (the second hide is the dismissal).
       expect(isOpen()).toBe(false);
+      expect(hide).toHaveBeenCalledTimes(2);
       expectNotPending(input());
       expect(input()).not.toHaveAttribute("data-empty");
       expect(hidden()!.value).toBe("jm");
@@ -1227,9 +1249,9 @@ describe("Combobox", () => {
     });
   });
 
-  // #207 (conventions 2.4.1): a handled rejection rolls the text back like a thrown one (and
-  // keeps the popup open: the close is the continuation of a resolved selection).
-  it("details.reject(): the selection and text roll back, the popup stays open, no boundary", async () => {
+  // #207 (conventions 2.4.1): a handled rejection rolls the text back like a thrown one. #253:
+  // the listbox closed with the pick and is not re-opened.
+  it("details.reject(): the selection and text roll back with the listbox closed, no boundary", async () => {
     const reportError = vi.fn();
     vi.stubGlobal("reportError", reportError);
     const save = deferred();
@@ -1258,6 +1280,9 @@ describe("Combobox", () => {
     await flushTasks(2);
     await user.keyboard("{ArrowDown}{Enter}");
     expect(input().value).toBe("Japan");
+    await flushTasks(2);
+    expect(isOpen()).toBe(false);
+    expectPending(input());
     await act(async () => save.resolve());
     await flushTasks(2);
     expect(caught).not.toHaveBeenCalled();
@@ -1265,7 +1290,8 @@ describe("Combobox", () => {
     expect(texts).toHaveBeenLastCalledWith("France", expect.anything());
     expect(texts.mock.lastCall![1].reason).toBe("dismiss");
     expect(hidden()!.value).toBe("fr");
-    expect(isOpen()).toBe(true);
+    expect(isOpen()).toBe(false);
+    expectNotPending(input());
   });
 
   it("a controlled parent that refuses the value: text and selection revert", async () => {
@@ -1294,13 +1320,13 @@ describe("Combobox", () => {
     expect(texts.mock.lastCall![1].reason).toBe("dismiss");
     expect(hidden()!.value).toBe("fr");
     expect(input()).not.toHaveAttribute("data-empty");
-    // The close is part of the action's commit: adoption cannot be known before it, so the
-    // listbox closes (unlike a rejection, which skips the close).
+    // #253: closed by the pick, and it stays closed (5.5).
     expect(isOpen()).toBe(false);
   });
 
   renderBoth("overlap", (mode) => {
-    it("follows the latest accept; closes once after the latest settles", async () => {
+    // #253: pick, open again, pick: each pick closes the listbox in its own event.
+    it("follows the latest accept; each pick closes the listbox at once", async () => {
       const first = deferred();
       const second = deferred();
       const queue = [first, second];
@@ -1315,15 +1341,31 @@ describe("Combobox", () => {
       );
       await typeText(user, "j");
       await user.click(option("jp"));
+      await flushTasks(2);
+      expect(isOpen()).toBe(false);
+      expect(hide).toHaveBeenCalledTimes(1);
+      await user.click(trigger());
+      await flushTasks(2);
+      expect(isOpen()).toBe(true);
+      expectPending(option("jp"));
       await user.click(option("jm"));
+      await flushTasks(2);
+      expect(isOpen()).toBe(false);
+      expect(hide).toHaveBeenCalledTimes(2);
       expect(input().value).toBe("Jamaica");
+      expectPending(input());
+      await user.click(trigger());
+      await flushTasks(2);
       expectPending(option("jm"));
       expectNotPending(option("jp"));
+      act(() => popup().hidePopover());
+      await flushTasks(2);
       await act(async () => second.resolve());
       await flushTasks(2);
       await act(async () => first.resolve());
       await flushTasks(2);
-      expect(hide).toHaveBeenCalledTimes(1);
+      expect(isOpen()).toBe(false);
+      expectNotPending(input());
       expect(input()).not.toHaveAttribute("data-empty");
       if (mode === "controlled") {
         // "Update on success" parents land writes in completion order (conventions 2.5): the
@@ -1356,7 +1398,11 @@ describe("Combobox", () => {
       );
       await typeText(user, "j");
       await user.click(option("jp"));
+      await flushTasks(2);
+      await user.click(trigger());
+      await flushTasks(2);
       await user.click(option("jm"));
+      await flushTasks(2);
       if (newerFirst) {
         await act(async () => second.resolve());
         await flushTasks(2);
@@ -3156,13 +3202,16 @@ describe("Combobox", () => {
       );
       await typeText(user, "a");
       await user.keyboard("{ArrowDown}{Enter}");
+      await flushTasks(2);
+      // #253: the pick closed the listbox; the save is pending on the Input. The text is the
+      // selection's label, so the search is "" (design 6.2).
       expect(seen.root).toEqual({
         value: "a",
         inputValue: "A",
-        query: "A",
+        query: "",
         stale: false,
-        activeValue: "a",
-        open: true,
+        activeValue: null,
+        open: false,
         pending: true,
         disabled: false,
         readOnly: false,
@@ -3171,7 +3220,7 @@ describe("Combobox", () => {
         value: "a",
         values: ["a"],
         inputValue: "A",
-        open: true,
+        open: false,
         pending: true,
         stale: false,
         empty: false,
@@ -3181,7 +3230,7 @@ describe("Combobox", () => {
         required: false,
       });
       expect(seen.trigger).toEqual({
-        open: true,
+        open: false,
         pending: false,
         disabled: false,
         readOnly: false,
@@ -3193,12 +3242,15 @@ describe("Combobox", () => {
         disabled: false,
         readOnly: false,
       });
-      expect(seen.popup).toEqual({ open: true, stale: false, query: "A" });
-      expect(seen.list).toEqual({ query: "A", stale: false, empty: false });
+      // Opened again while the save runs: the picked option is pending.
+      await user.click(screen.getByRole("button", { name: "t" }));
+      await flushTasks(2);
+      expect(seen.popup).toEqual({ open: true, stale: false, query: "" });
+      expect(seen.list).toEqual({ query: "", stale: false, empty: false });
       expect(seen.option).toEqual({
         value: "a",
         selected: true,
-        active: true,
+        active: false,
         pending: true,
         disabled: false,
       });
@@ -4323,5 +4375,474 @@ describe("Combobox: the label cache learns the consumer's text (#239)", () => {
         expect(action.mock.calls[0]![1].custom).toBe(true);
       });
     });
+  });
+});
+// #251 (conventions 2.3, "Action prop means the consumer's"): the Root's value wrapper is the
+// library's. Uncontrolled with no `valueChangeAction`, a pick is written on the urgent path.
+describe("Combobox: a pick is not held by an unrelated pending action (#251)", () => {
+  it("uncontrolled, no valueChangeAction: the value is written in the pick's event, nothing pending, closed", async () => {
+    const user = setupUser();
+    const unrelated = unrelatedAction();
+    const states: ComboboxRootState[] = [];
+    render(
+      <>
+        <unrelated.Unrelated />
+        <Combobox.Root name="country">
+          {(state: ComboboxRootState) => {
+            states.push(state);
+            return (
+              <>
+                <Combobox.Label>Country</Combobox.Label>
+                <Combobox.Input data-testid="input" />
+                <Combobox.Popup data-testid="popup">
+                  <Combobox.List data-testid="list">
+                    {({ query }) => <Options query={query} />}
+                  </Combobox.List>
+                </Combobox.Popup>
+              </>
+            );
+          }}
+        </Combobox.Root>
+      </>,
+    );
+    await unrelated.start(user);
+    await typeText(user, "ja");
+    await user.click(option("jm"));
+    await flushTasks(2);
+    expect(unrelated.busy()).toBe(true);
+    expect(hidden()!.value).toBe("jm");
+    expect(input().value).toBe("Jamaica");
+    expect(states.at(-1)).toMatchObject({ value: "jm", pending: false, open: false });
+    expectNotPending(input());
+    expect(isOpen()).toBe(false);
+    await unrelated.settle();
+    expect(hidden()!.value).toBe("jm");
+    expectNotPending(input());
+  });
+
+  for (const mode of ["sync", "controlled"] as const)
+    it(`contrast, ${mode === "sync" ? "a synchronous valueChangeAction" : "controlled"}: optimistic, the Input pending until the unrelated action settles`, async () => {
+      const user = setupUser();
+      const unrelated = unrelatedAction();
+      render(
+        <>
+          <unrelated.Unrelated />
+          {mode === "sync" ? (
+            <Harness root={{ name: "country", valueChangeAction: () => {} }} />
+          ) : (
+            <ControlledValue root={{ name: "country" }} />
+          )}
+        </>,
+      );
+      await unrelated.start(user);
+      await typeText(user, "ja");
+      await user.click(option("jm"));
+      await flushTasks(2);
+      expect(hidden()!.value).toBe("jm");
+      expectPending(input());
+      // The listbox's `open` is on its own path (uncontrolled, no `openChangeAction`).
+      expect(isOpen()).toBe(false);
+      await unrelated.settle();
+      await flushTasks(2);
+      expect(hidden()!.value).toBe("jm");
+      expectNotPending(input());
+    });
+});
+
+// #253 (a) (design 5.2; conventions 2.3, "One state's action holds one state"): a pick asks the
+// listbox to close in its own event; the save is pending on the Input.
+describe("Combobox: a pick closes the listbox in its own event (#253)", () => {
+  renderBoth("click", (mode) => {
+    it("closed in the click with an awaited valueChangeAction; the Input pending until it settled", async () => {
+      const save = deferred();
+      const user = setupUser();
+      render(<ValueHarness mode={mode} action={() => save.promise} root={{ name: "country" }} />);
+      await typeText(user, "ja");
+      await user.click(option("jm"));
+      await flushTasks(2);
+      expect(isOpen()).toBe(false);
+      expect(input().value).toBe("Jamaica");
+      expect(hidden()!.value).toBe("jm");
+      expectPending(input());
+      await act(async () => save.resolve());
+      await flushTasks(2);
+      expectNotPending(input());
+      expect(isOpen()).toBe(false);
+      expect(hidden()!.value).toBe("jm");
+    });
+  });
+
+  it("details.reject(): text and data-selected back with the listbox closed, never re-opened by the library", async () => {
+    const save = deferred();
+    const user = setupUser();
+    render(
+      <Harness
+        root={{
+          defaultValue: "fr",
+          defaultInputValue: "France",
+          name: "country",
+          valueChangeAction: async (_next, details) => {
+            await save.promise;
+            details.reject();
+          },
+        }}
+        results={() => <Options query="" />}
+      />,
+    );
+    await user.click(trigger());
+    await flushTasks(2);
+    await user.click(option("jp"));
+    await flushTasks(2);
+    expect(isOpen()).toBe(false);
+    await act(async () => save.resolve());
+    await flushTasks(2);
+    expect(isOpen()).toBe(false);
+    expect(input().value).toBe("France");
+    expect(hidden()!.value).toBe("fr");
+    // Open again by the user: the selection is the old one.
+    await user.click(trigger());
+    await flushTasks(2);
+    expect(option("fr")).toHaveAttribute("data-selected", "");
+    expect(option("jp")).not.toHaveAttribute("data-selected");
+  });
+
+  it("with an openChangeAction the close is that request: (false, activate, the pick's event), awaited", async () => {
+    const opening = vi.fn<OpenAction>();
+    const closing = deferred();
+    const user = setupUser();
+    render(
+      <Harness
+        root={{
+          openChangeAction: (next, details) => {
+            opening(next, details);
+            if (!next) return closing.promise;
+          },
+        }}
+      />,
+    );
+    await typeText(user, "ja");
+    await flushTasks(2);
+    expect(isOpen()).toBe(true);
+    opening.mockClear();
+    await user.click(option("jm"));
+    await flushTasks(2);
+    expect(opening).toHaveBeenCalledTimes(1);
+    const [next, details] = opening.mock.calls[0]!;
+    expect(next).toBe(false);
+    expect(details.reason).toBe("activate");
+    expect(details.event?.type).toBe("click");
+    expect(input().value).toBe("Jamaica");
+    // Awaited: still shown until the close request settles.
+    expect(isOpen()).toBe(true);
+    await act(async () => closing.resolve());
+    await flushTasks(2);
+    expect(isOpen()).toBe(false);
+  });
+
+  it("a controlled open that refuses the close keeps the listbox; the value still lands", async () => {
+    const user = setupUser();
+    render(
+      <Harness
+        root={{
+          open: true,
+          openChangeAction: () => {},
+          onOpenChange: () => {},
+          name: "country",
+        }}
+        results={() => <Options query="" />}
+      />,
+    );
+    await flushTasks(2);
+    expect(isOpen()).toBe(true);
+    await user.click(option("jm"));
+    await flushTasks(2);
+    expect(isOpen()).toBe(true);
+    expect(input().value).toBe("Jamaica");
+    expect(hidden()!.value).toBe("jm");
+    expect(option("jm")).toHaveAttribute("data-selected", "");
+  });
+
+  it("allowCustomValue: Enter on free text closes at once, the save pending on the Input", async () => {
+    const save = deferred();
+    const action = vi.fn<ValueAction>(() => save.promise);
+    const user = setupUser();
+    render(<Harness root={{ allowCustomValue: true, valueChangeAction: action }} />);
+    await typeText(user, "Atlantis");
+    expect(isOpen()).toBe(true);
+    await user.keyboard("{Enter}");
+    await flushTasks(2);
+    expect(action).toHaveBeenCalledWith("Atlantis", expect.objectContaining({ custom: true }));
+    expect(isOpen()).toBe(false);
+    expectPending(input());
+    await act(async () => save.resolve());
+    await flushTasks(2);
+    expectNotPending(input());
+    expect(isOpen()).toBe(false);
+  });
+});
+
+// #253 (b) (design 6.2): the selection's own label is not a search. `query` is "" while the text
+// is a label put there for the current selection and the user has not edited it.
+describe("Combobox: the selection's label is not a search (#253)", () => {
+  /** The Harness with the List's `query` and `stale` recorded per render. */
+  function renderRecorded(
+    root: Partial<ComboboxRootSingleProps>,
+    wrap?: (ui: ReactNode) => ReactNode,
+  ) {
+    const queries: string[] = [];
+    const ui = (
+      <Harness
+        root={root}
+        results={(query) => {
+          queries.push(query);
+          return <Options query={query} />;
+        }}
+      />
+    );
+    const result = render(<>{wrap ? wrap(ui) : ui}</>);
+    return { queries, result };
+  }
+  const SELECTED = { defaultValue: "fr", defaultInputValue: "France" } as const;
+  const ALL = ["Japan", "Jamaica", "Jersey", "France"];
+
+  const opens: readonly (readonly [
+    string,
+    (user: ReturnType<typeof setupUser>) => Promise<void>,
+    Partial<ComboboxRootSingleProps>?,
+  ])[] = [
+    ["the Trigger", (user) => user.click(trigger())],
+    [
+      "ArrowDown",
+      async (user) => {
+        input().focus();
+        await user.keyboard("{ArrowDown}");
+      },
+    ],
+    [
+      "Alt+ArrowDown",
+      async (user) => {
+        input().focus();
+        await user.keyboard("{Alt>}{ArrowDown}{/Alt}");
+      },
+    ],
+    ["a click with openOnClick", (user) => user.click(input()), { openOnClick: true }],
+  ];
+  for (const [name, open, extra] of opens)
+    it(`a selected field opened by ${name}: query "" and the full list, not stale`, async () => {
+      const user = setupUser();
+      const { queries } = renderRecorded({ ...SELECTED, ...extra });
+      await open(user);
+      await flushTasks(2);
+      expect(isOpen()).toBe(true);
+      expect(input().value).toBe("France");
+      expect(queries.at(-1)).toBe("");
+      expect(optionTexts()).toEqual(ALL);
+      expect(list()).not.toHaveAttribute("data-stale");
+    });
+
+  it("one typed character makes the query the text; state.inputValue stays the raw text", async () => {
+    const user = setupUser();
+    const states: ComboboxRootState[] = [];
+    render(
+      <Combobox.Root {...SELECTED} openOnClick>
+        {(state: ComboboxRootState) => {
+          states.push(state);
+          return (
+            <>
+              <Combobox.Label>Country</Combobox.Label>
+              <Combobox.Input data-testid="input" />
+              <Combobox.Popup data-testid="popup">
+                <Combobox.List data-testid="list">
+                  {({ query }) => <Options query={query} />}
+                </Combobox.List>
+              </Combobox.Popup>
+            </>
+          );
+        }}
+      </Combobox.Root>,
+    );
+    expect(states.at(-1)).toMatchObject({ inputValue: "France", query: "", stale: false });
+    await user.click(input());
+    await user.keyboard("{Backspace}");
+    await flushTasks(2);
+    expect(states.at(-1)).toMatchObject({ inputValue: "Franc", query: "Franc", stale: false });
+    expect(optionTexts()).toEqual(["France"]);
+  });
+
+  it("retyping the same label is a search for it", async () => {
+    const user = setupUser();
+    const { queries } = renderRecorded(SELECTED);
+    await user.click(input());
+    await user.keyboard("{Backspace}e");
+    await flushTasks(2);
+    expect(input().value).toBe("France");
+    expect(queries.at(-1)).toBe("France");
+    expect(optionTexts()).toEqual(["France"]);
+  });
+
+  it("the label written by a pick is not a search", async () => {
+    const user = setupUser();
+    const { queries } = renderRecorded({});
+    await typeText(user, "ja");
+    await user.click(option("jm"));
+    await flushTasks(2);
+    expect(input().value).toBe("Jamaica");
+    await user.click(trigger());
+    await flushTasks(2);
+    expect(queries.at(-1)).toBe("");
+    expect(optionTexts()).toEqual(ALL);
+  });
+
+  it('the rollback of a rejected pick restores the label, and with it query ""', async () => {
+    const user = setupUser();
+    const { queries } = renderRecorded({
+      ...SELECTED,
+      valueChangeAction: (_next, details) => details.reject(),
+    });
+    await user.click(input());
+    await user.clear(input());
+    await typeText(user, "ja");
+    await user.click(option("jp"));
+    await flushTasks(2);
+    expect(input().value).toBe("France");
+    await user.click(trigger());
+    await flushTasks(2);
+    expect(queries.at(-1)).toBe("");
+    expect(optionTexts()).toEqual(ALL);
+  });
+
+  it('the focus-leaving revert restores query ""', async () => {
+    const user = setupUser();
+    const { queries } = renderRecorded(SELECTED);
+    await typeText(user, "{Backspace}");
+    expect(queries.at(-1)).toBe("Franc");
+    await user.click(screen.getByTestId("next"));
+    await flushTasks(2);
+    expect(input().value).toBe("France");
+    await user.click(trigger());
+    await flushTasks(2);
+    expect(queries.at(-1)).toBe("");
+  });
+
+  it('the Escape revert restores query ""', async () => {
+    const user = setupUser();
+    const { queries } = renderRecorded(SELECTED);
+    await typeText(user, "{Backspace}");
+    act(() => popup().hidePopover());
+    await flushTasks(2);
+    await user.keyboard("{Escape}");
+    await flushTasks(2);
+    expect(input().value).toBe("France");
+    await user.click(trigger());
+    await flushTasks(2);
+    expect(queries.at(-1)).toBe("");
+  });
+
+  it("defaultValue with defaultInputValue at mount, and after a form reset", async () => {
+    const user = setupUser();
+    const { queries } = renderRecorded({ ...SELECTED, name: "country" }, (ui) => (
+      <form data-testid="form">{ui}</form>
+    ));
+    await user.click(input());
+    await user.clear(input());
+    await typeText(user, "ja");
+    await user.click(option("jp"));
+    await flushTasks(2);
+    await act(async () => (screen.getByTestId("form") as HTMLFormElement).reset());
+    await flushTasks(2);
+    expect(input().value).toBe("France");
+    expect(hidden()!.value).toBe("fr");
+    await user.click(trigger());
+    await flushTasks(2);
+    expect(queries.at(-1)).toBe("");
+    expect(optionTexts()).toEqual(ALL);
+  });
+
+  it("a controlled parent changing value and inputValue together gives a label; inputValue alone ends it", async () => {
+    const user = setupUser();
+    const queries: string[] = [];
+    function Parent() {
+      const [value, setValue] = useState<string | null>(null);
+      const [text, setText] = useState("");
+      return (
+        <>
+          <button
+            type="button"
+            data-testid="both"
+            onClick={() => {
+              setValue("jp");
+              setText("Japan");
+            }}
+          />
+          <button type="button" data-testid="text-only" onClick={() => setText("Jap")} />
+          <Harness
+            root={{
+              value,
+              inputValue: text,
+              valueChangeAction: (next) => setValue(next),
+              onInputValueChange: setText,
+            }}
+            results={(query) => {
+              queries.push(query);
+              return <Options query={query} />;
+            }}
+          />
+        </>
+      );
+    }
+    render(<Parent />);
+    await user.click(screen.getByTestId("both"));
+    await user.click(trigger());
+    await flushTasks(2);
+    expect(input().value).toBe("Japan");
+    expect(queries.at(-1)).toBe("");
+    expect(optionTexts()).toEqual(ALL);
+    act(() => popup().hidePopover());
+    await user.click(screen.getByTestId("text-only"));
+    await user.click(trigger());
+    await flushTasks(2);
+    expect(input().value).toBe("Jap");
+    expect(queries.at(-1)).toBe("Jap");
+    expect(optionTexts()).toEqual(["Japan"]);
+  });
+
+  it("allowCustomValue: the committed free text is not a search", async () => {
+    const user = setupUser();
+    const { queries } = renderRecorded({ allowCustomValue: true });
+    await typeText(user, "Fra");
+    act(() => popup().hidePopover());
+    await flushTasks(2);
+    await user.keyboard("{Enter}");
+    await flushTasks(2);
+    await user.click(trigger());
+    await flushTasks(2);
+    expect(input().value).toBe("Fra");
+    expect(queries.at(-1)).toBe("");
+    expect(optionTexts()).toEqual(ALL);
+  });
+});
+describe("Combobox multiple: the text is always the search (#253, design 6.2)", () => {
+  it("a selection with text: query is the text", async () => {
+    const queries: string[] = [];
+    const user = setupUser();
+    render(
+      <Combobox.Root multiple defaultValue={["jp"]} defaultInputValue="Ja">
+        <Combobox.Label>Country</Combobox.Label>
+        <Combobox.Input data-testid="input" />
+        <Combobox.Trigger data-testid="trigger" aria-label="Show all" />
+        <Combobox.Popup data-testid="popup">
+          <Combobox.List data-testid="list">
+            {({ query }) => {
+              queries.push(query);
+              return <Options query={query} />;
+            }}
+          </Combobox.List>
+        </Combobox.Popup>
+      </Combobox.Root>,
+    );
+    await user.click(trigger());
+    await flushTasks(2);
+    expect(queries.at(-1)).toBe("Ja");
+    expect(optionTexts()).toEqual(["Japan", "Jamaica"]);
   });
 });

@@ -4,7 +4,7 @@
 // `requestClose`, and `whileShown` (Menu and Combobox). Popover's own behaviour is covered by
 // src/popover/popover.test.tsx.
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { startTransition, useState } from "react";
+import { useState } from "react";
 import type { ComponentPropsWithRef, Ref, ViewTransitionClass } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { onCleanup } from "../../__tests__/cleanups.js";
@@ -19,6 +19,7 @@ import { usePopoverTrigger } from "./use-popover-trigger.js";
 
 function Mini({
   open,
+  openChangeAction,
   onOpenChange,
   onDispatch,
   resolve,
@@ -29,6 +30,7 @@ function Mini({
 }: {
   /** Controlled open state (with `onOpenChange`); default uncontrolled. */
   open?: boolean;
+  openChangeAction?: (next: boolean) => unknown;
   onOpenChange?: (next: boolean, details: OverlayDetails) => void;
   onDispatch?: (next: boolean, details: OverlayDetails) => void;
   resolve?: (popup: HTMLElement) => HTMLElement | QuietFocusTarget | null;
@@ -45,7 +47,7 @@ function Mini({
     mode: "library",
     open,
     defaultOpen: undefined,
-    openChangeAction: undefined,
+    openChangeAction,
     onOpenChange,
     details: popoverDetails,
     onDispatch,
@@ -319,11 +321,10 @@ describe("shared popover hooks: Menu's extension points", () => {
             facts.push(details);
             setOpen(next);
           }}
+          openChangeAction={setOpen}
           onDispatch={(next, details) => {
             order.push(`dispatch ${String(next)} ${details.reason}`);
             dispatched.push(details);
-            // No `openChangeAction`: the parent adopts a requested open itself.
-            if (next) startTransition(() => setOpen(true));
           }}
         />
       );

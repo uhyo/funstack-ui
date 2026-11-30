@@ -14,6 +14,7 @@ import type {
 } from "../internal/types.js";
 import { useControllableAction } from "../internal/action/use-controllable-action.js";
 import { useGroupLabel } from "../internal/use-group-label.js";
+import { useLatest } from "../internal/use-latest.js";
 import { useRender } from "../internal/use-render.js";
 import { MenuGroupContext, MenuRadioGroupContext } from "./menu-context.js";
 import type { MenuRadioGroupContextValue } from "./menu-context.js";
@@ -94,6 +95,11 @@ export function MenuRadioGroup({
   // The work to run after a dispatch's action resolved (an item's `closeOnActivate`), keyed by
   // the dispatch's details object.
   const after = useRef(new WeakMap<object, () => void>());
+  // Conventions 2.3, "Action prop means the consumer's": the wrapper that adds an item's close
+  // is the library's. Uncontrolled with no `valueChangeAction` the hook gets none (the urgent
+  // path) and the close is requested in the activation itself (menu.md 2.2).
+  const wraps = value !== undefined || valueChangeAction !== undefined;
+  const wrapsRef = useLatest(wraps);
 
   const { optimistic, pending, dispatch } = useControllableAction<
     string | null,
@@ -102,15 +108,18 @@ export function MenuRadioGroup({
     controlled: value,
     defaultValue,
     initialValue: null,
-    action: async (next, details) => {
-      // Through `callAction`: a `details.reject()` must skip the close too (conventions 2.4.1).
-      if (next !== null) {
-        await (valueChangeAction === undefined
-          ? undefined
-          : callAction("Menu.RadioGroup", details, (d) => valueChangeAction(next, d)));
-      }
-      after.current.get(details)?.();
-    },
+    action: wraps
+      ? async (next, details) => {
+          // Through `callAction`: a `details.reject()` must skip the close too (conventions
+          // 2.4.1).
+          if (next !== null) {
+            await (valueChangeAction === undefined
+              ? undefined
+              : callAction("Menu.RadioGroup", details, (d) => valueChangeAction(next, d)));
+          }
+          after.current.get(details)?.();
+        }
+      : undefined,
     transitionTypes: () => transitionTypes("menu", "select"),
     warn: { component: "Menu.RadioGroup", prop: "value" },
   });
@@ -122,11 +131,14 @@ export function MenuRadioGroup({
       pending,
       select: (next, event, then) => {
         const details = createActionDetails(event, { reason: "activate" as const });
-        if (then !== undefined) after.current.set(details, then);
+        const wrapped = wrapsRef.current;
+        if (then !== undefined && wrapped) after.current.set(details, then);
         dispatch(next, details);
+        // The urgent path: nothing to wait for, so the close follows the dispatch in the event.
+        if (!wrapped) then?.();
       },
     }),
-    [optimistic, pending, dispatch],
+    [optimistic, pending, dispatch, wrapsRef],
   );
 
   const state: MenuRadioGroupState = { value: optimistic, pending };

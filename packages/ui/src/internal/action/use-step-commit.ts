@@ -220,11 +220,17 @@ export function useStepCommit<T, V, S, F extends object>(
     }
   };
 
+  // Conventions 2.3, "Action prop means the consumer's": `runCommit` is the library's wrapper (the
+  // `"dismiss"` step of a rollback). Uncontrolled with no `commitAction` the hook gets none and
+  // the commit is written on the urgent path, in the commit's own event (slider.md 2.3,
+  // number-field.md 2.3): nothing can reject, nothing is pending for a save elsewhere. The hand-
+  // over from `live` is in one batch: `setStepHeld(false)` and the urgent write land together.
+  const wraps = controlled !== undefined || commitAction !== undefined;
   const commitState = useControllableAction<T, F & ActionDetails>({
     controlled,
     defaultValue,
     initialValue,
-    action: runCommit,
+    action: wraps ? runCommit : undefined,
     transitionTypes: () => commitTypes,
     warn,
   });
@@ -255,6 +261,7 @@ export function useStepCommit<T, V, S, F extends object>(
     onCommit: options.onCommit,
     runStep,
     warnName: warn.component,
+    wraps,
   });
 
   const step = useCallback(
@@ -350,6 +357,9 @@ export function useStepCommit<T, V, S, F extends object>(
           );
         });
       }
+      // No consumer commit action (uncontrolled): nothing to run, nothing to reject, and nothing
+      // to hold pending for (conventions 2.3). The kept draft is the caller's.
+      if (!latest.current.wraps) return;
       const commitDetails = createActionDetails(event, fields);
       statelessCommits.current.set(commitDetails, { seq: commitSeq.current, onReject });
       dispatch(fromShown(next), commitDetails, { stateless: true });

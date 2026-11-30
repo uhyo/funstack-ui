@@ -21,9 +21,11 @@ import {
   expectPending,
   flushMicrotasks,
   hydrateFromServer,
+  setupUser,
   silenceErrors,
 } from "./helpers.js";
 import type { Rejectable } from "../internal/types.js";
+import { unrelatedAction } from "./unrelated-action.js";
 
 /** The details fields the suite reads from both channels. */
 export interface ChannelDetails {
@@ -863,6 +865,79 @@ export function describeCommitAction<V, C extends ChannelDetails, M extends Chan
         driver.expectShown(values[1]);
         expectNotPending(root());
       });
+    });
+  });
+
+  // #251 (conventions 2.3, "Action prop means the consumer's"; testing.md 10.1 "Not held"): the
+  // commit wrapper is the library's, so an uncontrolled control with no `valueCommitAction`
+  // writes the commit on the urgent path, whatever is pending elsewhere.
+  describe(`${driver.name}: the commit is not held by an unrelated pending action (#251)`, () => {
+    it("uncontrolled, no valueCommitAction: committed in the gesture's event, nothing pending", async () => {
+      const unrelated = unrelatedAction();
+      const user = setupUser();
+      render(
+        <>
+          <unrelated.Unrelated />
+          <Fixture mode="uncontrolled" initial={values[0]} />
+        </>,
+      );
+      await unrelated.start(user);
+      // Recorded from the first mutation on: the owner never shows the other save as its own.
+      const seen: (string | null)[] = [];
+      const observer = new MutationObserver(() => seen.push(root().getAttribute("data-pending")));
+      observer.observe(root(), { attributes: true, attributeFilter: ["data-pending"] });
+      await gesture(0);
+      await flushMicrotasks();
+      observer.disconnect();
+      expect(unrelated.busy()).toBe(true);
+      driver.expectShown(values[1]);
+      for (const element of driver.pendingOn(0)) expectNotPending(element);
+      // At most the one commit of the urgent write's own deferred render (conventions 4.3).
+      expect(seen.filter((v) => v !== null).length).toBeLessThanOrEqual(1);
+      await unrelated.settle();
+      driver.expectShown(values[1]);
+      for (const element of driver.pendingOn(0)) expectNotPending(element);
+    });
+
+    it("uncontrolled with a synchronous valueCommitAction: optimistic, pending until the unrelated action settles", async () => {
+      const unrelated = unrelatedAction();
+      const user = setupUser();
+      const onCommit = vi.fn<CommitFn>();
+      render(
+        <>
+          <unrelated.Unrelated />
+          <Fixture mode="uncontrolled" initial={values[0]} onCommit={onCommit} />
+        </>,
+      );
+      await unrelated.start(user);
+      await gesture(0);
+      expect(onCommit).toHaveBeenCalledTimes(1);
+      driver.expectShown(values[1]);
+      expectPending(root());
+      await unrelated.settle();
+      await flushMicrotasks();
+      driver.expectShown(values[1]);
+      expectNotPending(root());
+    });
+
+    it("controlled: pending until the unrelated action settles", async () => {
+      const unrelated = unrelatedAction();
+      const user = setupUser();
+      render(
+        <>
+          <unrelated.Unrelated />
+          <Fixture mode="commit" initial={values[0]} />
+        </>,
+      );
+      await unrelated.start(user);
+      await gesture(0);
+      driver.expectShown(values[1]);
+      expectPending(root());
+      expect(parent()).toHaveTextContent(String(values[0]));
+      await unrelated.settle();
+      await flushMicrotasks();
+      expect(parent()).toHaveTextContent(String(values[1]));
+      expectNotPending(root());
     });
   });
 }

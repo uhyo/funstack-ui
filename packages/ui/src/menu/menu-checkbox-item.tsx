@@ -104,6 +104,10 @@ export function MenuCheckboxItem({
   const menu = useMenuContext("Menu.CheckboxItem");
   // The close to run after a dispatch's action resolved, keyed by the dispatch's details.
   const after = useRef(new WeakMap<object, () => void>());
+  // Conventions 2.3, "Action prop means the consumer's": the wrapper that adds the close is the
+  // library's. Uncontrolled with no `checkedChangeAction` the hook gets none (the urgent path)
+  // and the close is requested in the activation itself (menu.md 2.2).
+  const wraps = checked !== undefined || checkedChangeAction !== undefined;
   const { optimistic, pending, dispatch } = useControllableAction<
     boolean,
     MenuCheckboxItemCheckedChangeDetails
@@ -111,13 +115,16 @@ export function MenuCheckboxItem({
     controlled: checked,
     defaultValue: defaultChecked,
     initialValue: false,
-    action: async (next, details) => {
-      // Through `callAction`: a `details.reject()` must skip the close too (conventions 2.4.1).
-      await (checkedChangeAction === undefined
-        ? undefined
-        : callAction("Menu.CheckboxItem", details, (d) => checkedChangeAction(next, d)));
-      after.current.get(details)?.();
-    },
+    action: wraps
+      ? async (next, details) => {
+          // Through `callAction`: a `details.reject()` must skip the close too (conventions
+          // 2.4.1).
+          await (checkedChangeAction === undefined
+            ? undefined
+            : callAction("Menu.CheckboxItem", details, (d) => checkedChangeAction(next, d)));
+          after.current.get(details)?.();
+        }
+      : undefined,
     transitionTypes: (next) => transitionTypes("menu", next ? "check" : "uncheck"),
     warn: { component: "Menu.CheckboxItem", prop: "checked" },
   });
@@ -129,8 +136,11 @@ export function MenuCheckboxItem({
     label,
     activate: (event) => {
       const details = createActionDetails(event, { reason: "activate" as const });
-      if (closeOnActivate) after.current.set(details, closeStackLater(menu, event));
+      const close = closeOnActivate ? closeStackLater(menu, event) : undefined;
+      if (close !== undefined && wraps) after.current.set(details, close);
       dispatch(!optimistic, details);
+      // The urgent path: nothing to wait for, so the close follows the dispatch in the event.
+      if (!wraps) close?.();
     },
   });
 

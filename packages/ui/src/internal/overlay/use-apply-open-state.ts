@@ -13,7 +13,7 @@ import type { OverlayRootValue } from "./use-overlay-root.js";
 /** What the apply effect reads from the Root (both Popups' contexts have it). */
 export type ApplyOpenStateContext<Popup extends HTMLElement> = Pick<
   OverlayRootValue<Popup, never[]>,
-  "mode" | "deferred" | "pending" | "latestInFlight" | "recordCloseIntent"
+  "mode" | "deferred" | "pending" | "latestInFlight" | "latestIntent" | "recordCloseIntent"
 > & { readonly popupRef: RefObject<Popup | null> };
 
 export interface ApplyOpenStateOptions<Popup extends HTMLElement> {
@@ -34,8 +34,9 @@ export interface ApplyOpenStateOptions<Popup extends HTMLElement> {
 
 /**
  * The apply effect (design 2.5): a dependency-free layout effect that, after every commit that
- * re-renders the Popup, once nothing is in flight, makes the DOM follow the deferred committed
- * state (conventions 3.2). One effect covers the normal open, `defaultOpen`, a controlled open or
+ * re-renders the Popup, once nothing is in flight or when the rendered value is the latest
+ * intent (conventions 3.9.15), makes the DOM follow the deferred committed state (conventions
+ * 3.2). One effect covers the normal open, `defaultOpen`, a controlled open or
  * close, a library-driven close after `openChangeAction(false)` settled, the re-open of a dismissal a controlled parent refused
  * (in the fact's own commit, or once the requests it superseded settled: conventions 3.9.4), and
  * the close after a refused or failed pre-hydration open. The Root's value is memoised, so an
@@ -60,7 +61,11 @@ export function useApplyOpenState<Popup extends HTMLElement>(
     // The fact was adopted (or anything else closed the popup in state): a later show is a new
     // open, with initial focus.
     if (!ctx.deferred) flags.factAdopted();
-    if (!ctx.pending && ctx.latestInFlight() === null) {
+    // Conventions 3.9.15: when nothing is in flight, or when the value rendered is what the
+    // latest request or fact asked for, even while that request is still held (an urgent
+    // controlled value wins over a held request). Not keyed on `latestInFlight()`: a synchronous
+    // `openChangeAction` has settled while React still holds its transition.
+    if ((!ctx.pending && ctx.latestInFlight() === null) || ctx.latestIntent() === ctx.deferred) {
       const shown = isShown(element);
       if (ctx.deferred && !shown) {
         // Hidden, but its `toggle` / `close` event has not arrived yet: wait for it.

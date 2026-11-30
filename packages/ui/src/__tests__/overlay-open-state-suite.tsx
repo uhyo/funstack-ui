@@ -44,9 +44,10 @@ import { spyHide, spyShow } from "./overlay-helpers.js";
 
 /**
  * `"static"`: no open-state props, JS-free mode (Dialog, Popover). `"urgent"`: `defaultOpen` and
- * no `openChangeAction`, the urgent path of conventions 2.3 (#206).
+ * no `openChangeAction`, the urgent path of conventions 2.3 (#206). `"handler-only"`: `open` and
+ * `onOpenChange` with no `openChangeAction` (conventions 3.9.14, #256).
  */
-export type OverlayHarnessMode = ControlMode | "static" | "urgent";
+export type OverlayHarnessMode = ControlMode | "static" | "urgent" | "handler-only";
 
 /** What every overlay's `openChangeAction` details have (Dialog's add `returnValue`). */
 export interface OverlayDetailsLike {
@@ -163,7 +164,9 @@ export function createOverlayHarness<D, P extends object>(
           ? { open, openChangeAction, ...handler }
           : mode === "urgent"
             ? { defaultOpen: initialOpen, ...handler }
-            : { defaultOpen: initialOpen, openChangeAction, ...handler };
+            : mode === "handler-only"
+              ? { open, ...handler }
+              : { defaultOpen: initialOpen, openChangeAction, ...handler };
 
     let overlay = renderRoot(rootProps, rest as unknown as P);
     if (boundary) overlay = <ErrorCatcher onError={boundary}>{overlay}</ErrorCatcher>;
@@ -1798,6 +1801,202 @@ export function describeOverlayOpenState<D extends OverlayDetailsLike>(
       expect(isOpen()).toBe(true);
       expect(screen.getByTestId("suspender")).toHaveTextContent("Order details");
       expectNotPending(trigger());
+    });
+  });
+  // #256 (conventions 3.9.14): a controlled Root with no `openChangeAction` has nobody to ask, so
+  // the library performs a part's close in the event and tells `onOpenChange(false, "activate")`
+  // as a fact. An open requested there is dropped with a development warning.
+  describe(`${config.name} open state: a controlled Root without openChangeAction holds no close (#256)`, () => {
+    /**
+     * The handler-only harness with an unrelated action pending (started first: a click outside
+     * light-dismisses a popover-like popup), opened by the parent's own urgent `setOpen(true)`.
+     */
+    async function renderHandlerOnly(
+      user: User,
+      props: Omit<OverlaySuiteHarnessProps<D>, "mode" | "outside" | "outsideUrgent">,
+    ): Promise<Deferred<void>> {
+      const unrelated = deferred();
+      render(
+        <Harness
+          mode="handler-only"
+          {...props}
+          outside={() => <Unrelated until={unrelated.promise} />}
+          outsideUrgent={(setOpen) => (
+            <button type="button" data-testid="app-open" onClick={() => setOpen(true)}>
+              Open
+            </button>
+          )}
+        />,
+      );
+      await user.click(screen.getByTestId("unrelated"));
+      expect(screen.getByTestId("unrelated")).toHaveAttribute("data-busy", "");
+      await user.click(screen.getByTestId("app-open"));
+      await flushTasks(2);
+      expect(isOpen()).toBe(true);
+      return unrelated;
+    }
+    const openRequestedWarnings = (errors: MockInstance) =>
+      errors.mock.calls.filter(([m]) => String(m).includes("an open was requested"));
+
+    for (const part of partCloses)
+      it(`a part's close is performed in the event and told to onOpenChange(false, "activate"); nothing pending${partName(part)}`, async () => {
+        const user = setupUser();
+        const fact = vi.fn<Action>();
+        const unrelated = await renderHandlerOnly(user, { fact });
+        const close = spyClose();
+        await part.close(user);
+        // Performed in the event, not held by the unrelated action, nothing pending anywhere.
+        expect(close).toHaveBeenCalledTimes(1);
+        expect(close).toHaveBeenCalledWith(...part.closeArgs);
+        expect(isOpen()).toBe(false);
+        expect(document.querySelector("[data-pending]")).toBeNull();
+        await flushTasks(2);
+        expect(fact).toHaveBeenCalledTimes(1);
+        const [next, details] = fact.mock.calls[0]!;
+        expect(next).toBe(false);
+        expect(details.reason).toBe("activate");
+        expect(details.event?.type).toBe("click");
+        if (hasReturnValue) expect(returnValueOf(details)).toBe(part.closeArgs[0]);
+        expect(committedText()).toBe("false");
+        expect(screen.getByTestId("unrelated")).toHaveAttribute("data-busy", "");
+        expect(document.querySelector("[data-pending]")).toBeNull();
+        if (config.popoverTarget || !config.triggerToggles)
+          expect(trigger()).not.toHaveAttribute("data-open");
+        await act(async () => unrelated.resolve());
+        await flushTasks(2);
+        expect(isOpen()).toBe(false);
+        expect(fact).toHaveBeenCalledTimes(1);
+      });
+
+    for (const part of partCloses)
+      it(`a refusing parent gets the re-open of a fact (3.9.4)${partName(part)}`, async () => {
+        const user = setupUser();
+        const fact = vi.fn<Action>();
+        const unrelated = await renderHandlerOnly(user, { fact, refuseClose: true });
+        await part.close(user);
+        await flushTasks(2);
+        expect(fact).toHaveBeenCalledTimes(1);
+        expect(isOpen()).toBe(true);
+        expect(committedText()).toBe("true");
+        await act(async () => unrelated.resolve());
+      });
+
+    it("a Trigger click while closed opens nothing and warns once", async () => {
+      const user = setupUser();
+      const errors = silenceErrors();
+      const fact = vi.fn<Action>();
+      render(<Harness mode="handler-only" fact={fact} />);
+      await flushTasks(1);
+      expect(openRequestedWarnings(errors)).toHaveLength(0);
+      await user.click(trigger());
+      await flushTasks(2);
+      expect(isOpen()).toBe(false);
+      expect(trigger()).not.toHaveAttribute("data-open");
+      expectNotPending(trigger());
+      expect(committedText()).toBe("false");
+      await user.click(trigger());
+      await flushTasks(2);
+      expect(isOpen()).toBe(false);
+      const warnings = openRequestedWarnings(errors);
+      expect(warnings).toHaveLength(1);
+      expect(String(warnings[0]![0])).toContain("openChangeAction={setOpen}");
+      expect(String(warnings[0]![0])).toContain("setOpen(true)");
+      expect(fact).not.toHaveBeenCalled();
+    });
+
+    it("no warning for a Trigger-less Root opened and closed by the app", async () => {
+      const user = setupUser();
+      const errors = silenceErrors();
+      const fact = vi.fn<Action>();
+      const unrelated = await renderHandlerOnly(user, { fact, trigger: false });
+      await act(async () => dismiss());
+      await flushTasks(2);
+      expect(isOpen()).toBe(false);
+      expect(fact).toHaveBeenCalledTimes(1);
+      expect(fact.mock.calls[0]![1].reason).toBe("dismiss");
+      expect(openRequestedWarnings(errors)).toHaveLength(0);
+      expect(
+        errors.mock.calls.filter(([m]) => String(m).includes("without `onOpenChange`")),
+      ).toHaveLength(0);
+      await act(async () => unrelated.resolve());
+    });
+  });
+
+  // #256 (conventions 3.9.15): the apply effect follows the latest intent, so an urgent controlled
+  // value wins over a request React still holds. The cases that must still wait are pinned by the
+  // rows above: the pre-hydration open ("platform path"), the refused fact with a request in flight
+  // ("controlled refusal and veto") and a plain awaited close (every awaited part-close row).
+  describe(`${config.name} open state: the DOM follows the latest intent (#256)`, () => {
+    async function renderHeld(user: User, initialOpen: boolean) {
+      const unrelated = deferred();
+      const action = vi.fn<Action>();
+      render(
+        <Harness
+          mode="controlled"
+          initialOpen={initialOpen}
+          action={action}
+          fact={() => {}}
+          outside={() => <Unrelated until={unrelated.promise} />}
+          outsideUrgent={(setOpen) => (
+            <>
+              <button type="button" data-testid="app-open" onClick={() => setOpen(true)}>
+                Open
+              </button>
+              <button type="button" data-testid="app-close" onClick={() => setOpen(false)}>
+                Close
+              </button>
+            </>
+          )}
+        />,
+      );
+      await flushTasks(2);
+      expect(isOpen()).toBe(initialOpen);
+      // A click outside would light-dismiss a popover-like popup: fired without a pointer.
+      await act(async () => fireEvent.click(screen.getByTestId("unrelated")));
+      expect(screen.getByTestId("unrelated")).toHaveAttribute("data-busy", "");
+      return { unrelated, action };
+    }
+
+    for (const part of partCloses)
+      it(`a part's close held behind an unrelated action, then an urgent open={false}: hidden at once${partName(part)}`, async () => {
+        const user = setupUser();
+        const { unrelated, action } = await renderHeld(user, true);
+        const close = spyClose();
+        await part.close(user);
+        await flushTasks(2);
+        expect(action).toHaveBeenCalledTimes(1);
+        // The request is held: still shown (conventions 2.3 item 5).
+        expect(isOpen()).toBe(true);
+        await act(async () => fireEvent.click(screen.getByTestId("app-close")));
+        await flushTasks(2);
+        expect(screen.getByTestId("unrelated")).toHaveAttribute("data-busy", "");
+        expect(isOpen()).toBe(false);
+        expect(close).toHaveBeenCalledTimes(1);
+        await act(async () => unrelated.resolve());
+        await flushTasks(2);
+        // The held request lands on a hidden popup: nothing more happens.
+        expect(isOpen()).toBe(false);
+        expect(close).toHaveBeenCalledTimes(1);
+        expect(committedText()).toBe("false");
+      });
+
+    it("an open held behind an unrelated action, then an urgent open={true}: shown at once", async () => {
+      const user = setupUser();
+      const { unrelated, action } = await renderHeld(user, false);
+      const open = spyOpen();
+      await user.click(trigger());
+      await flushTasks(2);
+      expect(action).toHaveBeenCalledTimes(1);
+      expect(isOpen()).toBe(false);
+      await act(async () => fireEvent.click(screen.getByTestId("app-open")));
+      await flushTasks(2);
+      expect(screen.getByTestId("unrelated")).toHaveAttribute("data-busy", "");
+      expect(isOpen()).toBe(true);
+      expect(open).toHaveBeenCalledTimes(1);
+      await act(async () => unrelated.resolve());
+      await flushTasks(2);
+      expect(isOpen()).toBe(true);
+      expect(open).toHaveBeenCalledTimes(1);
     });
   });
 }
