@@ -915,6 +915,49 @@ useEffect(() => {
         </li>
       </ul>
 
+      <h4 id="background-save">Close now, save in the background</h4>
+      <p>
+        An item whose action returns a promise keeps its menu open until the promise settles, with{" "}
+        <code>data-pending</code> on the item (
+        <a href="#how-it-works">Items, actions and closing</a>). That is right when the user should
+        see the outcome in the menu, such as a Delete that can fail with a message. For a save the
+        user does not need to wait for (a "Move to" item), start the promise and return nothing (
+        <a href="/concepts/action-props#await-only">
+          Return the promise only when the UI must wait for it
+        </a>
+        ). The menu then closes at once:
+      </p>
+      <CodeBlock>{`<Menu.Item
+  action={() => {
+    void moveIssue(issue.id, "done").catch(() => {
+      toast({ title: \`Could not move \${issue.id}\`, priority: "high" });
+    });
+  }}
+>
+  Move to Done
+</Menu.Item>`}</CodeBlock>
+      <ul>
+        <li>
+          The library never sees the promise: the item shows no <code>data-pending</code>, nothing
+          rolls back, and a rejection reaches no Error Boundary. Show progress on the content being
+          saved (an attribute of your own) and report a failure yourself, as the <code>.catch</code>{" "}
+          above does with a <a href="/components/toast">toast</a>.
+        </li>
+        <li>
+          An item that moves or removes the element focus returns to when the menu closes (a Trigger
+          inside the card it moves) leaves focus on <code>&lt;body&gt;</code>: focus the content in
+          its new place yourself once the change is committed. The menu does not take focus back
+          from an element outside it.
+        </li>
+        <li>
+          If the save&apos;s result moves content while the user may be typing elsewhere, see{" "}
+          <a href="/concepts/transitions#background-updates">
+            Background updates while the user types
+          </a>
+          .
+        </li>
+      </ul>
+
       <h3 id="browser-notes">Browser notes</h3>
       <ul>
         <li>

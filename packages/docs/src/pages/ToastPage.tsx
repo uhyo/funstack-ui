@@ -246,6 +246,29 @@ toast({ title: "Link copied" });`}</CodeBlock>
     }
   },
 });`}</CodeBlock>
+      <p>
+        An Undo toast waits in the queue like any other. When <code>limit</code> toasts are already
+        visible (three "Card moved" toasts, say), it is not rendered until one of them leaves, and
+        the user cannot reach its Undo in the meantime. Its timer has not started, so the Undo
+        window is not used up while it waits. To keep low-value toasts from hiding it:
+      </p>
+      <ul>
+        <li>
+          give repeated success toasts one <code>id</code>, so a new one updates the visible toast
+          in place instead of queueing;
+        </li>
+        <li>
+          give them a short <code>duration</code>, or close them with <code>toast.dismiss(id)</code>{" "}
+          before you show the Undo toast;
+        </li>
+        <li>
+          render <code>state.queued</code> in the Viewport ("+2 more"), so the user knows that more
+          is waiting;
+        </li>
+        <li>
+          raise <code>limit</code>.
+        </li>
+      </ul>
 
       <h4>Timers</h4>
       <p>

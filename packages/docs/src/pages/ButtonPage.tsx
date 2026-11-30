@@ -144,7 +144,7 @@ export function ButtonPage() {
             name: "transition",
             type: "ViewTransitionClass",
             description:
-              "The class of the Button's `<ViewTransition>`. A string animates the commit that ends this Button's own `action` (content keyed on `pending`), not the click, and the Button's own mount and unmount; another Button's action and an unrelated transition start none. A Button without `action` adds no type, so its string animates only its mount and unmount. A map keyed on `fsui-button` names every Button that has it and that the commit reaches whenever any Button's action ends.",
+              "The class of the Button's `<ViewTransition>`. A string animates the commit that ends this Button's own `action` (content keyed on `pending`), not the click, and the Button's own mount and unmount when the Button is the top of what is inserted or removed: not when an element around it is removed with it ([Mount and unmount](/concepts/transitions#mount-unmount)). Another Button's action and an unrelated transition start none. A Button without `action` adds no type, so its string animates only its mount and unmount. A map keyed on `fsui-button` names every Button that has it and that the commit reaches whenever any Button's action ends.",
           },
           ...functionProps("ButtonState"),
           renderProp("button", "ButtonState"),

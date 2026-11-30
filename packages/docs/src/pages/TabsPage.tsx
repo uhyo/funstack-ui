@@ -39,6 +39,14 @@ export function TabsPage() {
   <Tabs.Panel value="billing">...</Tabs.Panel>
 </Tabs.Root>`}</CodeBlock>
       <p>
+        The Indicator ships no styles and is an empty span. The library sets its{" "}
+        <code>position-anchor</code> to the selected Tab; your CSS positions it against that Tab
+        with CSS Anchor Positioning. The least CSS for an underline (class names are yours):
+      </p>
+      <CodeBlock language="css">{`.list { position: relative; display: flex; }
+.indicator { position: absolute; bottom: 0; left: anchor(left); width: anchor-size(width);
+             height: 3px; background: royalblue; }`}</CodeBlock>
+      <p>
         Ids and <code>aria-controls</code> / <code>aria-labelledby</code> are wired from{" "}
         <code>value</code>; Tabs and Panels do not need to be registered or kept in the same order.
         A Tab names its Panel in <code>aria-controls</code> only while that Panel is mounted: an
@@ -399,6 +407,16 @@ export function TabsPage() {
       <p>
         A controlled <code>value</code> that matches no tab is allowed (a sub-route without a tab):
         nothing is selected and a development warning explains it.
+      </p>
+      <p>
+        Whether the Panel&apos;s <code>transition</code> animates a switch, and whether a pending
+        action holds it, depends on how the router renders a navigation. A router that keeps its
+        state in an external store (TanStack Router) renders every navigation urgently, Back and
+        Forward included: the Panel switches with no view transition, and nothing holds it (
+        <a href="/concepts/transitions#urgent-controlled">
+          A controlled part changed by an urgent update
+        </a>
+        ).
       </p>
       <h4>Tabs as links</h4>
       <CodeBlock>{`<Tabs.Tab value="docs" render={<a href="/docs" />}>Docs</Tabs.Tab>`}</CodeBlock>
