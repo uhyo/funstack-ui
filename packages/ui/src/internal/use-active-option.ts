@@ -11,8 +11,8 @@ import type { OptionRegistry, OrderedOption } from "./use-option-registry.js";
 export type PendingEdge = "first" | "last" | ((enabled: readonly OrderedOption[]) => string | null);
 
 export interface ActiveOptionOptions {
-  /** The Root's popover (`PopoverRootValue`): its committed open state and the intent. */
-  readonly popover: { readonly committed: boolean; readonly intended: () => boolean };
+  /** The Root's popover (`PopoverRootValue`): its shown (deferred) open state and the intent. */
+  readonly popover: { readonly deferred: boolean; readonly intended: () => boolean };
   readonly orderedOptions: OptionRegistry["orderedOptions"];
   /** The Root's `autoHighlight`. */
   readonly autoHighlight: boolean;
@@ -67,7 +67,7 @@ export function useActiveOption({
   // Revalidation (design 6.5): urgent, in a layout effect after every commit; never dispatches.
   useLayoutEffect(() => {
     const current = activeRef.current;
-    if (!popover.committed) {
+    if (!popover.deferred) {
       // Keep the edge of an open that is on its way (the optimistic commit comes first).
       if (!popover.intended()) pendingEdgeRef.current = null;
       autoArmedRef.current = true;

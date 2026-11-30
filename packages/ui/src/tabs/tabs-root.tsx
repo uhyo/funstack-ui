@@ -144,7 +144,7 @@ export function TabsRoot({
   const rootId = useId();
   const rootRef = useRef<HTMLElement | null>(null);
 
-  const { committed, optimistic, pending, dispatch } = useControllableAction<
+  const { deferred, optimistic, pending, dispatch } = useControllableAction<
     string | null,
     TabsValueChangeDetails
   >({
@@ -184,7 +184,7 @@ export function TabsRoot({
   const context = useMemo<TabsContextValue>(
     () => ({
       rootId,
-      committed,
+      deferred,
       optimistic,
       pending,
       orientation,
@@ -197,7 +197,7 @@ export function TabsRoot({
         dispatch(next, createActionDetails(event, { reason }));
       },
     }),
-    [rootId, committed, optimistic, pending, orientation, activationMode, loop, disabled, dispatch],
+    [rootId, deferred, optimistic, pending, orientation, activationMode, loop, disabled, dispatch],
   );
 
   const state: TabsRootState = { value: optimistic, pending, orientation, disabled };

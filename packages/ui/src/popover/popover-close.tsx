@@ -130,6 +130,7 @@ export function PopoverClose({
     popupId: ctx.ids.popup,
     command: "hide-popover",
     openGeneration: ctx.openGeneration,
+    ownerPending: ctx.pending,
     action,
     whilePending,
     details: (event) => createActionDetails(event, {}),

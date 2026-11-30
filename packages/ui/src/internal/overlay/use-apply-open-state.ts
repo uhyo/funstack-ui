@@ -13,7 +13,7 @@ import type { OverlayRootValue } from "./use-overlay-root.js";
 /** What the apply effect reads from the Root (both Popups' contexts have it). */
 export type ApplyOpenStateContext<Popup extends HTMLElement> = Pick<
   OverlayRootValue<Popup, never[]>,
-  "mode" | "committed" | "pending" | "latestInFlight" | "recordCloseIntent"
+  "mode" | "deferred" | "pending" | "latestInFlight" | "recordCloseIntent"
 > & { readonly popupRef: RefObject<Popup | null> };
 
 export interface ApplyOpenStateOptions<Popup extends HTMLElement> {
@@ -34,7 +34,7 @@ export interface ApplyOpenStateOptions<Popup extends HTMLElement> {
 
 /**
  * The apply effect (design 2.5): a dependency-free layout effect that, after every commit that
- * re-renders the Popup, once nothing is in flight, makes the DOM follow committed state. One
+ * re-renders the Popup, once nothing is in flight, makes the DOM follow the deferred committed state (conventions 3.2). One
  * effect covers the normal open, `defaultOpen`, a controlled open or close, a library-driven close
  * after `openChangeAction(false)` settled, the re-open of a dismissal a controlled parent refused
  * (in the fact's own commit, or once the requests it superseded settled: conventions 3.9.4), and
@@ -59,13 +59,13 @@ export function useApplyOpenState<Popup extends HTMLElement>(
     if (element === null || !element.isConnected) return;
     // The fact was adopted (or anything else closed the popup in state): a later show is a new
     // open, with initial focus.
-    if (!ctx.committed) flags.factAdopted();
+    if (!ctx.deferred) flags.factAdopted();
     if (!ctx.pending && ctx.latestInFlight() === null) {
       const shown = isShown(element);
-      if (ctx.committed && !shown) {
+      if (ctx.deferred && !shown) {
         // Hidden, but its `toggle` / `close` event has not arrived yet: wait for it.
         if (!flags.awaitingClose()) show(element);
-      } else if (!ctx.committed && shown) {
+      } else if (!ctx.deferred && shown) {
         // The library's own hide: the `toggle` / `close` listener recognises it by the echo
         // marker and reports nothing.
         ctx.recordCloseIntent(undefined);
@@ -74,9 +74,9 @@ export function useApplyOpenState<Popup extends HTMLElement>(
       }
     }
     // Content that unmounted while the popup stays open (not a close): forget it.
-    if (ctx.committed && isShown(element)) probe.forget();
+    if (ctx.deferred && isShown(element)) probe.forget();
     // A hold the close commit set (or a fact's commit) that no exit animation is going to
     // release: the popup is hidden and its close event has been handled.
-    exit.releaseIfIdle(ctx.committed, flags.awaitingClose(), isShown(element));
+    exit.releaseIfIdle(ctx.deferred, flags.awaitingClose(), isShown(element));
   });
 }

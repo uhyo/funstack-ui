@@ -729,10 +729,41 @@ describe("AlertDialog", () => {
   });
 
   describe("Cancel while the confirm is pending (design 7 walkthroughs 3, 4)", () => {
-    it("library mode: the Cancel stays active; its close is entangled with the pending action and commits when it settles", async () => {
+    // #206: a Root on the urgent path (uncontrolled, an `openChangeAction` that returns no
+    // promise) closes at once; on the awaited path the close is entangled with the Action's
+    // pending transition (conventions 2.3 item 5).
+    it("library mode, urgent path: the Cancel closes at once while the confirm is pending", async () => {
       const user = setupUser();
       const work = deferred();
-      const request = vi.fn<AlertActionFn>();
+      const close = spyClose();
+      render(
+        <Confirm root={{ defaultOpen: false }}>
+          <AlertDialog.Cancel data-testid="close">Cancel</AlertDialog.Cancel>
+          <AlertDialog.Action data-testid="confirm" action={() => work.promise}>
+            Delete
+          </AlertDialog.Action>
+        </Confirm>,
+      );
+      await openThroughTrigger(user);
+      await user.click(confirm());
+      expectPending(confirm());
+      expect(cancel()).not.toHaveAttribute("aria-disabled");
+      await user.click(cancel());
+      await flushTasks(2);
+      // Not held by the Action's pending transition.
+      expect(popup().open).toBe(false);
+      expect(close).toHaveBeenCalledExactlyOnceWith("");
+      expectNotPending(trigger());
+      await act(async () => work.resolve());
+      await flushTasks(2);
+      expect(popup().open).toBe(false);
+      expect(close).toHaveBeenCalledTimes(1);
+    });
+
+    it("library mode, awaited path: the Cancel stays active; its close is entangled with the pending action and commits when it settles", async () => {
+      const user = setupUser();
+      const work = deferred();
+      const request = vi.fn<AlertActionFn>(async () => {});
       const close = spyClose();
       render(
         <Confirm root={{ defaultOpen: false, openChangeAction: request }}>
@@ -772,13 +803,47 @@ describe("AlertDialog", () => {
       expect(request).toHaveBeenCalledTimes(1);
     });
 
-    it("library mode: Cancel while pending and the action rejects: the dialog closes, the error reaches the boundary", async () => {
+    it("library mode, urgent path: Cancel while pending, then the action rejects: the dialog closed at once, the Action is gone and the error goes to reportError", async () => {
+      silenceErrors();
+      const user = setupUser();
+      const work = deferred();
+      const boundary = vi.fn();
+      const reported = vi.fn();
+      vi.stubGlobal("reportError", reported);
+      render(
+        <AlertDialog.Root defaultOpen={false}>
+          <AlertDialog.Trigger data-testid="trigger">Delete</AlertDialog.Trigger>
+          <AlertDialog.Popup data-testid="popup">
+            <AlertDialog.Title>Delete?</AlertDialog.Title>
+            <AlertDialog.Description>This cannot be undone.</AlertDialog.Description>
+            <AlertDialog.Cancel data-testid="close">Cancel</AlertDialog.Cancel>
+            <ErrorCatcher onError={boundary}>
+              <AlertDialog.Action data-testid="confirm" action={() => work.promise}>
+                Delete
+              </AlertDialog.Action>
+            </ErrorCatcher>
+          </AlertDialog.Popup>
+        </AlertDialog.Root>,
+      );
+      await openThroughTrigger(user);
+      await user.click(confirm());
+      await user.click(cancel());
+      await flushTasks(2);
+      expect(popup().open).toBe(false);
+      await act(async () => work.reject(new Error("nope")));
+      await flushTasks(2);
+      expect(popup().open).toBe(false);
+      expect(boundary).not.toHaveBeenCalled();
+      expect(reported).toHaveBeenCalledTimes(1);
+    });
+
+    it("library mode, awaited path: Cancel while pending and the action rejects: the dialog closes, the error reaches the boundary", async () => {
       silenceErrors();
       const user = setupUser();
       const work = deferred();
       const boundary = vi.fn();
       render(
-        <AlertDialog.Root defaultOpen={false}>
+        <AlertDialog.Root defaultOpen={false} openChangeAction={async () => {}}>
           <AlertDialog.Trigger data-testid="trigger">Delete</AlertDialog.Trigger>
           <AlertDialog.Popup data-testid="popup">
             <AlertDialog.Title>Delete?</AlertDialog.Title>

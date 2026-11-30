@@ -1111,7 +1111,13 @@ describe("Menu.Item actions", () => {
       expect(openChange.mock.calls.filter(([next]) => !next)).toHaveLength(1);
       expect(hide).toHaveBeenCalledTimes(1);
       expect(isOpen()).toBe(false);
-      expect(archive).not.toHaveAttribute("aria-disabled");
+      // The close is on the urgent path (#206): the deferred commit unmounts the item, which may
+      // come before the commit that ends the item's own transition. A re-opened menu has a
+      // fresh, idle item.
+      expect(archive).not.toBeInTheDocument();
+      await openMenu(user);
+      expect(item("archive")).not.toHaveAttribute("aria-disabled");
+      expectNotPending(item("archive"));
     });
 
     it("two activations in one task call the action once", async () => {

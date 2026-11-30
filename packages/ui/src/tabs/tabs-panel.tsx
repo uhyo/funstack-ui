@@ -18,7 +18,10 @@ import { panelId, tabId } from "./tabs-ids.js";
 export interface TabsPanelState {
   /** The Panel's `value` prop. */
   readonly value: string;
-  /** Committed: true only once the action has resolved and the render has committed. */
+  /**
+   * The deferred committed selection (conventions 3.2): true once the action has resolved, or
+   * the deferred render after an urgent switch, and the render has committed.
+   */
   readonly selected: boolean;
   /** The Root's `orientation` (`data-orientation`). */
   readonly orientation: TabsOrientation;
@@ -77,8 +80,9 @@ export interface TabsPanelProps extends Omit<
 }
 
 /**
- * A `div[role=tabpanel]`. Renders the **committed** selection, so a newly selected panel that
- * suspends keeps the current panel on screen while the Root shows `data-pending`.
+ * A `div[role=tabpanel]`. Renders the **deferred committed** selection (conventions 3.2), so a
+ * newly selected panel that suspends keeps the current panel on screen while the Root shows
+ * `data-pending`, whether the switch was a transition or an urgent write.
  *
  * Owned keys (conventions 1.5): `role`, `id`, `aria-labelledby` (token-merged), `data-selected`,
  * `data-orientation`, `data-disabled`, `hidden`.
@@ -88,14 +92,14 @@ export interface TabsPanelProps extends Omit<
 export function TabsPanel(props: TabsPanelProps) {
   const ctx = useTabsContext("Tabs.Panel");
   const { value, keepMounted = false } = props;
-  const selected = ctx.committed === value;
+  const selected = ctx.deferred === value;
 
   if (keepMounted === false) {
     return selected ? <PanelElement {...props} ctx={ctx} selected untilFound={false} /> : null;
   }
   if (keepMounted === true) {
-    // The mode only changes when `committed` does, i.e. inside the Root's transition, so the
-    // nested `<ViewTransition>` gets enter / exit (conventions 5.5).
+    // The mode only changes when `deferred` does, i.e. in the Root's transition or in the
+    // deferred render, so the nested `<ViewTransition>` gets enter / exit (conventions 5.5).
     return (
       <Activity mode={selected ? "visible" : "hidden"}>
         <PanelElement {...props} ctx={ctx} selected={selected} untilFound={false} />

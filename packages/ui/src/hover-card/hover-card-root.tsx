@@ -135,7 +135,7 @@ export function HoverCardRoot({
     disabled,
     interestForRequested,
     suppressed,
-    active: popover.optimistic || popover.committed,
+    active: popover.optimistic || popover.deferred,
   });
 
   const context = useMemo<HoverCardContextValue>(

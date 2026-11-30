@@ -346,7 +346,7 @@ export function MenuPopup({
   );
 
   const state: MenuPopupState = {
-    open: popover.committed,
+    open: popover.deferred,
     side,
     align: resolvedAlign,
     submenu,

@@ -15,8 +15,8 @@ const isDev = process.env.NODE_ENV !== "production";
 
 /**
  * "static": JS-free mode, the browser owns open and close through Invoker Commands. "library":
- * opening and part-initiated closing are library-owned requests (transitions keyed on committed
- * state, `openChangeAction`); dismissals are the browser's facts, adopted urgently and reported to
+ * opening and part-initiated closing are library-owned requests (`openChangeAction`; the Popup is
+ * keyed on the deferred committed state); dismissals are the browser's facts, adopted urgently and reported to
  * `onOpenChange` (design/components/popover.md section 2, conventions 3.9).
  */
 export type OverlayMode = "static" | "library";
@@ -49,11 +49,19 @@ export interface OverlayRootState {
    * changes `open`, and the key of a string `transition` on its Popup.
    */
   readonly instanceType: string;
-  /** Committed open state (library mode); `false` in JS-free mode. */
-  readonly committed: boolean;
+  /**
+   * The deferred committed open state (library mode; `useDeferredValue`, conventions 3.2): what
+   * the Popup shows and applies to the DOM, and every content reader's value. `false` in JS-free
+   * mode. An urgent-path open (conventions 2.3) reaches it one deferred render after the
+   * Trigger's `optimistic`; a fact reaches it in the fact's own commit.
+   */
+  readonly deferred: boolean;
   /** Optimistic open state (library mode); `false` in JS-free mode. */
   readonly optimistic: boolean;
-  /** The Root's transition is pending (library mode). */
+  /**
+   * The Root's transition is pending, or `deferred` has not caught up with the committed value
+   * (library mode; conventions 4.3).
+   */
   readonly pending: boolean;
   /**
    * Grows with every fact (`notifyClosed`). No part reads it: it is part of the memoised value so
@@ -297,7 +305,7 @@ export function useOverlayRoot<
   // Hooks cannot be conditional: JS-free mode calls the hook too and never dispatches.
   const id = useId();
   const instanceType = useMemo(() => instanceTransitionType(id), [id]);
-  const { committed, optimistic, pending, dispatch, latestInFlight, adoptFact, epoch } =
+  const { deferred, optimistic, pending, dispatch, latestInFlight, adoptFact, epoch } =
     useControllableAction<boolean, Details>({
       controlled: isLibrary ? open : undefined,
       defaultValue: isLibrary ? defaultOpen : undefined,
@@ -404,7 +412,7 @@ export function useOverlayRoot<
       mode,
       ids,
       instanceType,
-      committed: isLibrary && committed,
+      deferred: isLibrary && deferred,
       optimistic: isLibrary && optimistic,
       pending: isLibrary && pending,
       epoch,
@@ -425,7 +433,7 @@ export function useOverlayRoot<
       ids,
       instanceType,
       isLibrary,
-      committed,
+      deferred,
       optimistic,
       pending,
       epoch,

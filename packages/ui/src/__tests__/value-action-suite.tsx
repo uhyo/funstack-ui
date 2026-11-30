@@ -7,7 +7,7 @@
 // driver (src/__tests__/drivers/) and calls `describeValueAction`; its `*-transition-types.test.tsx`
 // calls `describeValueTransitionTypes`. Component-specific rows stay in the component files.
 import { act, render, screen } from "@testing-library/react";
-import { Profiler, Suspense, startTransition, useState } from "react";
+import { Profiler, Suspense, startTransition, useState, useTransition } from "react";
 import type { ReactNode, ViewTransitionClass } from "react";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -21,7 +21,7 @@ import {
   setupUser,
   silenceErrors,
 } from "./helpers.js";
-import type { ControlMode } from "./helpers.js";
+import type { ControlMode, Deferred } from "./helpers.js";
 import type { Rejectable } from "../internal/types.js";
 import { addTransitionTypeSpy, recordedTransitionTypes } from "./transition-type-spy.js";
 
@@ -888,6 +888,75 @@ export function describeValueAction<V, D extends { readonly event: Event | undef
         await driver.gesture(setupUser(), 0);
         rerender(<>{driver.render({ defaultValue: values[1] })}</>);
         expect(consoleError).not.toHaveBeenCalled();
+      });
+    });
+  });
+
+  // #206, testing.md 10.1 "Not held": with an unrelated async action pending, an uncontrolled
+  // owner with no action prop (the urgent path, conventions 2.3) commits gesture 0 at once; one
+  // with an action, or a controlled one, waits for the unrelated action (the awaited path).
+  describe(`${driver.label ?? driver.name}: not held by an unrelated pending action (#206)`, () => {
+    async function startUnrelated(user: UserEvent): Promise<Deferred<void>> {
+      await user.click(screen.getByTestId("unrelated"));
+      expect(screen.getByTestId("unrelated")).toHaveAttribute("data-busy", "");
+      return unrelatedWork!;
+    }
+    let unrelatedWork: Deferred<void> | undefined;
+    function Busy() {
+      const [busy, start] = useTransition();
+      return (
+        <button
+          type="button"
+          data-testid="unrelated"
+          data-busy={busy ? "" : undefined}
+          onClick={() => start(() => unrelatedWork!.promise)}
+        >
+          Unrelated
+        </button>
+      );
+    }
+
+    it("urgent path (no action prop): the gesture commits before the unrelated action settles", async () => {
+      const user = setupUser();
+      unrelatedWork = deferred();
+      render(
+        <>
+          <Busy />
+          {driver.render({ defaultValue: values[0] })}
+        </>,
+      );
+      const unrelated = await startUnrelated(user);
+      await driver.gesture(user, 0);
+      expect(screen.getByTestId("unrelated")).toHaveAttribute("data-busy", "");
+      driver.expectShown(values[1]);
+      driver.expectCommitted?.(values[1]);
+      expectNonePending(0);
+      await act(async () => unrelated.resolve());
+      driver.expectShown(values[1]);
+      driver.expectCommitted?.(values[1]);
+    });
+
+    renderBoth("awaited path (with an action prop)", (mode) => {
+      it("the gesture shows optimistically and is pending until the unrelated action settles", async () => {
+        const user = setupUser();
+        unrelatedWork = deferred();
+        const action = vi.fn();
+        render(
+          <>
+            <Busy />
+            <ValueHarness driver={driver} mode={mode} action={action} />
+          </>,
+        );
+        const unrelated = await startUnrelated(user);
+        await driver.gesture(user, 0);
+        expect(action).toHaveBeenCalledTimes(1);
+        driver.expectShown(values[1]);
+        driver.expectCommitted?.(values[0]);
+        expectAllPending(0);
+        await act(async () => unrelated.resolve());
+        driver.expectShown(values[1]);
+        expectCommittedValue(values[1]);
+        expectNonePending(0);
       });
     });
   });

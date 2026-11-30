@@ -1484,7 +1484,10 @@ describe("Button", () => {
       expect((screen.getByTestId("popup") as HTMLDialogElement).open).toBe(true);
     });
 
-    it('"ignore", Dialog.Trigger render={<Button action />}: one click runs the action and opens', async () => {
+    // #206, design/components/button.md 5 and 16: on the urgent path (an uncontrolled Root with
+    // no `openChangeAction`) the open is not held by the Button's pending action; on the
+    // awaited path it is entangled with it.
+    it('"ignore", Dialog.Trigger render={<Button action />}, urgent path: one click runs the action and the dialog opens at once', async () => {
       const d = deferred();
       const a = vi.fn(() => d.promise);
       const clicks = recordClicks();
@@ -1502,10 +1505,40 @@ describe("Button", () => {
       expect(a).toHaveBeenCalledTimes(1);
       // The Trigger cancelled the click (its command) before the Button's handler ran.
       expect(clicks).toEqual([true]);
-      // The open is dispatched in the same event as `a`, so React entangles the two transitions:
-      // the Trigger shows the optimistic `data-open` at once, but `showModal()` waits for the
-      // commit, which waits for `a` (design row 15 expected the dialog open while `a` pends;
-      // recorded in memo/developer/button.md).
+      expect(button("Edit")).toHaveAttribute("data-open", "");
+      // The Button's own action is still pending; the dialog is open already.
+      expectPending(button("Edit"));
+      expect((screen.getByTestId("popup") as HTMLDialogElement).open).toBe(true);
+      // While `a` pends, a second click does not run it again (and the open is intended).
+      click(screen.getByText("Edit", { selector: "button" }));
+      expect(a).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        d.resolve();
+      });
+      await flush();
+      expect((screen.getByTestId("popup") as HTMLDialogElement).open).toBe(true);
+    });
+
+    it('"ignore", Dialog.Trigger render={<Button action />}, awaited path: the open waits for the action', async () => {
+      const d = deferred();
+      const a = vi.fn(() => d.promise);
+      const clicks = recordClicks();
+      render(
+        <Dialog.Root defaultOpen={false} openChangeAction={async () => {}}>
+          <Dialog.Trigger render={<Button action={a} whilePending="ignore" />}>Edit</Dialog.Trigger>
+          <Dialog.Popup data-testid="popup">
+            <Dialog.Title>Edit</Dialog.Title>
+          </Dialog.Popup>
+        </Dialog.Root>,
+      );
+      const user = setupUser();
+      await user.click(button("Edit"));
+      await flush();
+      expect(a).toHaveBeenCalledTimes(1);
+      expect(clicks).toEqual([true]);
+      // The open is a transition dispatched in the same event as `a`, so React entangles the
+      // two: the Trigger shows the optimistic `data-open` at once, but `showModal()` waits for
+      // the commit, which waits for `a` (recorded in memo/developer/button.md).
       expect(button("Edit")).toHaveAttribute("data-open", "");
       expectPending(button("Edit"));
       expect((screen.getByTestId("popup") as HTMLDialogElement).open).toBe(false);

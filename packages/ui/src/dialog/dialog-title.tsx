@@ -51,7 +51,7 @@ export function useDialogTitle(
   // The Popup's `aria-labelledby` names it only while it is mounted (#218).
   const { registerTitle } = ctx.parts;
   useLayoutEffect(registerTitle, [registerTitle]);
-  const state: DialogTitleState = { open: ctx.committed, modal: ctx.modal };
+  const state: DialogTitleState = { open: ctx.deferred, modal: ctx.modal };
   return useRender<ComponentPropsWithRef<"h2">, DialogTitleState>({
     defaultElement: "h2",
     render,

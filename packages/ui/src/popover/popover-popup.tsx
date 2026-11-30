@@ -190,7 +190,7 @@ export function PopoverPopup({
   const { side, align } = placement;
   const ref = useMergedRefs(setElement, placement.ref);
 
-  const state: PopoverPopupState = { open: ctx.committed, side, align };
+  const state: PopoverPopupState = { open: ctx.deferred, side, align };
 
   const content = (s: PopoverPopupState): ReactNode => (
     <PopoverPopupContext value={s}>

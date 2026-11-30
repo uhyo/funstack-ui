@@ -51,7 +51,7 @@ export function useDialogDescription(
   // The Popup's `aria-describedby` names it only while it is mounted (#218).
   const { registerDescription } = ctx.parts;
   useLayoutEffect(registerDescription, [registerDescription]);
-  const state: DialogDescriptionState = { open: ctx.committed, modal: ctx.modal };
+  const state: DialogDescriptionState = { open: ctx.deferred, modal: ctx.modal };
   return useRender<ComponentPropsWithRef<"p">, DialogDescriptionState>({
     defaultElement: "p",
     render,

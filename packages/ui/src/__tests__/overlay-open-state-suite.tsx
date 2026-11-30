@@ -42,8 +42,11 @@ import {
 import type { ControlMode, Deferred } from "./helpers.js";
 import { spyHide, spyShow } from "./overlay-helpers.js";
 
-/** `"static"`: no open-state props, JS-free mode (Dialog, Popover). */
-export type OverlayHarnessMode = ControlMode | "static";
+/**
+ * `"static"`: no open-state props, JS-free mode (Dialog, Popover). `"urgent"`: `defaultOpen` and
+ * no `openChangeAction`, the urgent path of conventions 2.3 (#206).
+ */
+export type OverlayHarnessMode = ControlMode | "static" | "urgent";
 
 /** What every overlay's `openChangeAction` details have (Dialog's add `returnValue`). */
 export interface OverlayDetailsLike {
@@ -155,7 +158,9 @@ export function createOverlayHarness<D, P extends object>(
         ? {}
         : mode === "controlled"
           ? { open, openChangeAction, ...handler }
-          : { defaultOpen: initialOpen, openChangeAction, ...handler };
+          : mode === "urgent"
+            ? { defaultOpen: initialOpen, ...handler }
+            : { defaultOpen: initialOpen, openChangeAction, ...handler };
 
     let overlay = renderRoot(rootProps, rest as unknown as P);
     if (boundary) overlay = <ErrorCatcher onError={boundary}>{overlay}</ErrorCatcher>;
@@ -1675,5 +1680,90 @@ export function describeOverlayOpenState<D extends OverlayDetailsLike>(
         expect(action.mock.calls.map(([n]) => n)).toEqual([true, true]);
       });
     }
+  });
+  // #206, testing.md 10.1 "Not held": with an unrelated async action pending, an uncontrolled Root
+  // with no `openChangeAction` (the urgent path, conventions 2.3) opens and closes at once; a Root
+  // with an action, or a controlled one, waits for the unrelated action (the awaited path).
+  describe(`${config.name} open state: not held by an unrelated pending action (#206)`, () => {
+    /** Renders the harness with the unrelated action next to it and starts that action. */
+    async function renderBusy(
+      user: User,
+      props: Omit<OverlaySuiteHarnessProps<D>, "outside">,
+    ): Promise<Deferred<void>> {
+      const unrelated = deferred();
+      render(<Harness {...props} outside={() => <Unrelated until={unrelated.promise} />} />);
+      await user.click(screen.getByTestId("unrelated"));
+      expect(screen.getByTestId("unrelated")).toHaveAttribute("data-busy", "");
+      return unrelated;
+    }
+
+    it("urgent path (no openChangeAction): a Trigger click shows the popup before the unrelated action settles", async () => {
+      const user = setupUser();
+      const unrelated = await renderBusy(user, { mode: "urgent" });
+      await user.click(trigger());
+      await flushTasks(2);
+      expect(screen.getByTestId("unrelated")).toHaveAttribute("data-busy", "");
+      expect(isOpen()).toBe(true);
+      expect(content()).not.toBeNull();
+      expect(trigger()).toHaveAttribute("data-open", "");
+      // No pending state for someone else's save once the content is shown (conventions 4.3).
+      expectNotPending(trigger());
+      await act(async () => unrelated.resolve());
+      expect(isOpen()).toBe(true);
+    });
+
+    for (const part of partCloses)
+      it(`urgent path: a part close closes before the unrelated action settles${partName(part)}`, async () => {
+        const user = setupUser();
+        // Started first: a click outside light-dismisses a popover-like popup.
+        const unrelated = await renderBusy(user, { mode: "urgent" });
+        await openThroughTrigger(user);
+        await part.close(user);
+        await flushTasks(2);
+        expect(screen.getByTestId("unrelated")).toHaveAttribute("data-busy", "");
+        expect(isOpen()).toBe(false);
+        expect(trigger()).not.toHaveAttribute("data-open");
+        expectNotPending(trigger());
+        await act(async () => unrelated.resolve());
+        expect(isOpen()).toBe(false);
+      });
+
+    for (const mode of ["uncontrolled", "controlled"] as const)
+      it(`awaited path (${mode}, with openChangeAction): the open waits for the unrelated action`, async () => {
+        const user = setupUser();
+        const action = vi.fn<Action>();
+        const unrelated = await renderBusy(user, { mode, action });
+        await user.click(trigger());
+        await flushTasks(2);
+        expect(action).toHaveBeenCalledTimes(1);
+        // Optimistic and pending at once; the popup waits (conventions 2.3 item 5).
+        expect(trigger()).toHaveAttribute("data-open", "");
+        expectPending(trigger());
+        expect(isOpen()).toBe(false);
+        await act(async () => unrelated.resolve());
+        await flushTasks(2);
+        expect(isOpen()).toBe(true);
+        expectNotPending(trigger());
+      });
+
+    it("urgent path: content that suspends keeps the popup closed and the Trigger pending, with no fallback", async () => {
+      const user = setupUser();
+      const open = spyOpen();
+      const suspender = createSuspender();
+      render(<Harness mode="urgent" suspense content={<suspender.Suspender value="details" />} />);
+      await user.click(trigger());
+      await flushTasks(2);
+      expect(open).not.toHaveBeenCalled();
+      expect(isOpen()).toBe(false);
+      expect(trigger()).toHaveAttribute("data-open", "");
+      expectPending(trigger());
+      expect(screen.queryByTestId("fallback")).toBeNull();
+      await act(async () => suspender.resolve("details", "Order details"));
+      await flushTasks(2);
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(isOpen()).toBe(true);
+      expect(screen.getByTestId("suspender")).toHaveTextContent("Order details");
+      expectNotPending(trigger());
+    });
   });
 }

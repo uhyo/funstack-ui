@@ -11,6 +11,7 @@ import type {
   WhilePending,
 } from "../internal/types.js";
 import { usePureTrigger } from "../internal/action/use-pure-trigger.js";
+import { useOwnerRequest } from "../internal/action/use-owner-request.js";
 import { rendersButton, useRender } from "../internal/use-render.js";
 import { useMenuContext } from "./menu-context.js";
 import { useMenuItem } from "./use-menu-item.js";
@@ -130,7 +131,10 @@ export function MenuItem({
     defaultWhilePending: closeOnActivate ? "ignore" : "run",
     openGeneration: menu.root.popover.openGeneration,
   });
-  const { pending } = trigger;
+  // A closing item without `action` opens no transition (conventions 4.3): it shows the Root's
+  // `pending` for the close it requested.
+  const request = useOwnerRequest(menu.root.popover.pending);
+  const pending = trigger.pending || request.pending;
 
   const { libraryProps } = useMenuItem({
     part: "Menu.Item",
@@ -143,10 +147,12 @@ export function MenuItem({
       // nothing and is cancelled (the hook's guard): a link does not navigate, a composed
       // command does not run. Enter / Space reach here through the element's click, their keydown is cancelled.
       if (action === undefined && closeOnActivate) {
-        // As a Close part without `action` (use-overlay-close.ts): the request is made
-        // synchronously in the activation, inside the item's own transition, so the
-        // synchronous prefix of `openChangeAction(false)` runs during the event dispatch.
-        trigger.runActivation(event, () => menu.root.popover.requestClose(event, "activate"));
+        // As a Close part without `action` (use-overlay-close.ts): no transition of the item's
+        // own; the request is made synchronously in the activation, outside any transition
+        // scope, so the synchronous prefix of `openChangeAction(false)` runs during the event
+        // dispatch and an urgent-path close is not held by an action pending elsewhere.
+        request.requested();
+        menu.root.popover.requestClose(event, "activate");
         return;
       }
       trigger.runActivation(
@@ -175,7 +181,7 @@ export function MenuItem({
       // `data-disabled` (the `disabled` prop), so a pending item is still an enabled item.
       // `libraryProps` stands in for a `disabledButton` result: its `disabled` (always
       // `undefined`) and `aria-disabled` (the `disabled` prop) are the item's disabled branch.
-      ...trigger.pendingProps(libraryProps),
+      ...trigger.pendingProps(libraryProps, pending),
     },
   });
 }

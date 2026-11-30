@@ -192,7 +192,7 @@ export function NavigationMenuPopup({
   const { side, align } = placement;
   const ref = useMergedRefs<HTMLElement>(checkSecond, setElement, placement.ref, self);
 
-  const state: NavigationMenuPopupState = { open: ctx.committed, side, align };
+  const state: NavigationMenuPopupState = { open: ctx.deferred, side, align };
 
   const content = (s: NavigationMenuPopupState): ReactNode => (
     <NavigationMenuPopupContext value={ctx}>

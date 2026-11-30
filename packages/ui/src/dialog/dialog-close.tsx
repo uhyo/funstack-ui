@@ -172,6 +172,7 @@ export function useDialogClose(
     popupId: ctx.ids.popup,
     command: "request-close",
     openGeneration: ctx.openGeneration,
+    ownerPending: ctx.pending,
     action,
     whilePending,
     details: (event) => createActionDetails(event, { returnValue: value ?? "" }),

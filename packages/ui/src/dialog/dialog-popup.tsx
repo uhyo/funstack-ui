@@ -250,7 +250,7 @@ export function useDialogPopup(
   const initialFocusTarget = useInitialFocusTarget(part, "dialog");
 
   // `held`: children stay mounted while the close animates (design 4.4).
-  const exit = useCloseHold(ctx.committed, isLibrary, transition);
+  const exit = useCloseHold(ctx.deferred, isLibrary, transition);
 
   // Whether the content unmounted while holding focus since the dialog was last shown: a close
   // with `transition` removes the focused Close part before `close()` runs (design 6.2 rule 2).
@@ -533,14 +533,14 @@ export function useDialogPopup(
   // shown.
   useShownNameWarning(
     dialog,
-    !isLibrary || ctx.committed,
+    !isLibrary || ctx.deferred,
     isDev &&
       `${part}: the dialog has no accessible name. Render a ${namespace}.Title, or give the ` +
         "Popup an `aria-label`.",
   );
 
-  const state: DialogPopupState = { open: ctx.committed, modal };
-  const visible = ctx.committed || exit.held;
+  const state: DialogPopupState = { open: ctx.deferred, modal };
+  const visible = ctx.deferred || exit.held;
 
   const content = (s: DialogPopupState): ReactNode =>
     renderOverlayContent({ isLibrary, keepMounted, visible, wrapContent }, () =>

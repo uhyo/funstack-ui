@@ -324,10 +324,16 @@ export function AccordionRoot(props: AccordionRootProps) {
   // that item's Item and Panel.
   const id = useId();
   const instanceTypeOf = useCallback((item: string) => instanceTransitionType(id, item), [id]);
-  const { committed, optimistic, pending, dispatch, latestInFlight } = useControllableAction<
-    OpenSet,
-    AccordionValueChangeDetails
-  >({
+  // Every reader below shows, reveals or re-applies the open set, so it reads the deferred
+  // committed value (conventions 3.2); `committed` here names it. The mount reconciliation reads
+  // it in the first commit, where the two are equal.
+  const {
+    deferred: committed,
+    optimistic,
+    pending,
+    dispatch,
+    latestInFlight,
+  } = useControllableAction<OpenSet, AccordionValueChangeDetails>({
     controlled: controlledSet,
     defaultValue: defaultSet,
     initialValue: EMPTY_SET,

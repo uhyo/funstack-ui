@@ -12,8 +12,8 @@ export type TabsActivationMode = "automatic" | "manual";
 
 export interface TabsContextValue {
   readonly rootId: string;
-  /** Committed value: Panels render this. */
-  readonly committed: string | null;
+  /** The deferred committed value (conventions 3.2): Panels render this. */
+  readonly deferred: string | null;
   /** Optimistic value: Tabs and the Indicator render this. */
   readonly optimistic: string | null;
   readonly pending: boolean;

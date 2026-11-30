@@ -167,7 +167,7 @@ export function HoverCardPopup({
   const { side, align } = placement;
   const ref = useMergedRefs(setElement, placement.ref, ctx.setPopupElement);
 
-  const state: HoverCardPopupState = { open: ctx.committed, side, align };
+  const state: HoverCardPopupState = { open: ctx.deferred, side, align };
 
   const libraryProps: ComponentPropsWithRef<"div"> & DataAttributes = {
     id: ids.popup,

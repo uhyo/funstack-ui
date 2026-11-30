@@ -151,7 +151,7 @@ export function ComboboxPopup({
   const ref = useMergedRefs(setElement, devRef);
 
   const state: ComboboxPopupState = {
-    open: popover.committed,
+    open: popover.deferred,
     stale: ctx.stale,
     query: ctx.query,
   };

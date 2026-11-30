@@ -730,7 +730,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
   // (conventions 1.1.1, #236): closed, the Popup renders no children.
   // Seeded with the open state: a closed Popup renders no List, on the server too, so the server
   // HTML of a closed Root has no dangling `aria-controls`; hydration reads the same state.
-  const { present: listPresent, register: registerList } = usePartPresence(popover.committed);
+  const { present: listPresent, register: registerList } = usePartPresence(popover.deferred);
   // A value that joined the selection from outside (a controlled parent, a reset) takes the
   // cache's entry, if an Option for it was ever mounted.
   useLayoutEffect(() => {
@@ -826,7 +826,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
 
   const lastAnnounced = useRef<string | null>(null);
   useEffect(() => {
-    if (!popover.committed) {
+    if (!popover.deferred) {
       lastAnnounced.current = null;
       return;
     }

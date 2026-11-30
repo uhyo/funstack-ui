@@ -432,7 +432,7 @@ describe("Popover", () => {
       const seen: [boolean, boolean, boolean][] = [];
       function Probe() {
         const ctx = use(PopoverContext)!;
-        seen.push([ctx.committed, ctx.pending, ctx.shown]);
+        seen.push([ctx.deferred, ctx.pending, ctx.shown]);
         return null;
       }
       render(

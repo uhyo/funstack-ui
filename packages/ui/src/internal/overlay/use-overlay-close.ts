@@ -12,6 +12,7 @@ import type {
 import { useElementCheck } from "../use-element-check.js";
 import { usePureTrigger } from "../action/use-pure-trigger.js";
 import { callAction } from "../action/call-action.js";
+import { useOwnerRequest } from "../action/use-owner-request.js";
 import { cancelClick, disabledButton, rendersButton, useRender } from "../use-render.js";
 import type { DataAttributes } from "../use-render.js";
 
@@ -21,8 +22,9 @@ const isDev = process.env.NODE_ENV !== "production";
 export interface OverlayCloseState {
   /**
    * From the click until the close this part asked for has committed: the `action` in flight,
-   * then the Root's close (an awaited `openChangeAction(false)`, or an async action the close is
-   * entangled with), with or without `action` (conventions 4.3).
+   * then the Root's close (an awaited `openChangeAction(false)`, an async action an awaited close
+   * is entangled with, or the deferred render of an urgent close), with or without `action`
+   * (conventions 4.3).
    */
   readonly pending: boolean;
   readonly disabled: boolean;
@@ -38,6 +40,8 @@ export interface OverlayCloseOptions<Details extends ActionDetails> {
   readonly popupId: string;
   readonly command: "hide-popover" | "request-close";
   readonly openGeneration: () => number;
+  /** The Root's `pending`: shown for a close this part requested without an `action` (4.3). */
+  readonly ownerPending: boolean;
   readonly action: Action<[details: Details & Rejectable]> | undefined;
   /**
    * The part's `whilePending` prop; `"ignore"` when omitted, and `"run"` whatever it says
@@ -63,10 +67,12 @@ export interface OverlayCloseOptions<Details extends ActionDetails> {
  * dialog.md 3.4): `<button type="button" commandfor command>` without `action`, a plain
  * `<button type="button">` with one (#182). In JS-free mode without `action`
  * the browser runs the command. Otherwise the click is cancelled, refused while disabled, and
- * `close` runs, after the `action` when there is one, inside this part's own transition, so the
- * part is pending until that close has committed (conventions 4.3). Without `action` the close
- * is requested synchronously in the click and a second click requests it again (`whilePending`
- * resolves to `"run"`: no pending `aria-disabled`). With one, a second click meanwhile starts
+ * `close` runs, after the `action` when there is one (after its `await`, outside the part's own
+ * transition scope), and the part is pending until that close has committed (conventions 4.3).
+ * Without `action` the part opens no transition: the close is requested synchronously in the
+ * click, outside any transition scope, so a Root on the urgent path closes in that event
+ * (conventions 2.3); the part shows the Root's `pending` for it, and a second click requests it
+ * again (`whilePending` resolves to `"run"`: no pending `aria-disabled`). With one, a second click meanwhile starts
  * nothing (`whilePending`, default `"ignore"`) or runs the action again (`"run"`; the close
  * happens once, after the last run and only if the latest one resolved), and a close whose open
  * was superseded by a
@@ -87,7 +93,8 @@ export function useOverlayClose<Details extends ActionDetails>(
     defaultWhilePending: "ignore",
     openGeneration: options.openGeneration,
   });
-  const { pending } = trigger;
+  const request = useOwnerRequest(options.ownerPending);
+  const pending = trigger.pending || request.pending;
   const installClick = isLibrary || action !== undefined;
   // JS-free mode without `action` is the browser's command, which only native `disabled` stops.
   const disabledProps = disabledButton(render, disabled, { handlesClick: installClick });
@@ -109,10 +116,12 @@ export function useOverlayClose<Details extends ActionDetails>(
     if (disabled) return;
     const native = event.nativeEvent;
     if (action === undefined) {
-      // In the part's own transition, so it shows `data-pending` until the close commits
-      // (conventions 4.3). The request is made synchronously in the click: the synchronous
-      // prefix of `openChangeAction` still runs during the event dispatch (2.3 item 3).
-      trigger.run(() => options.close(native));
+      // No transition of the part's own (conventions 4.3): the request is made synchronously in
+      // the click, outside any transition scope, so the synchronous prefix of `openChangeAction`
+      // runs during the event dispatch (2.3 item 3) and an urgent-path close is not held by an
+      // action pending elsewhere. The part shows the Root's `pending` for it.
+      request.requested();
+      options.close(native);
       return;
     }
     const details = options.details(native);
@@ -140,7 +149,7 @@ export function useOverlayClose<Details extends ActionDetails>(
     // Exactly while `data-pending` when ignoring: a Close that will not act is unavailable to
     // AT; one that runs again is not; native `disabled` wins. Owned, so an idle Close removes a
     // render element's own.
-    ...trigger.pendingProps(disabledProps.props),
+    ...trigger.pendingProps(disabledProps.props, pending),
     "data-disabled": dataAttr(disabled),
   };
 

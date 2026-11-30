@@ -3,7 +3,7 @@
 // rules (reportError, not the boundary; every one of a burst; unmount; the console fallback) and
 // the uncontrolled reducer commit (#150) also have direct rows here.
 import { act, render } from "@testing-library/react";
-import { Activity, useState } from "react";
+import { Activity, useLayoutEffect, useState, useTransition } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { deferred, ErrorCatcher, silenceErrors } from "../../__tests__/helpers.js";
 import type { ActionDetails, ChangeAction, Rejectable } from "../types.js";
@@ -19,7 +19,7 @@ function Probe({
   onHook,
 }: {
   controlled?: string;
-  action: (next: string) => unknown;
+  action: ((next: string) => unknown) | undefined;
   onHook: (hook: Hook) => void;
 }) {
   const hook = useControllableAction<string, ActionDetails>({
@@ -876,5 +876,281 @@ describe("useControllableAction: stateless dispatches", () => {
     expect(value()).toBe("p|p|true");
     await act(async () => runs[0]!.resolve());
     expect(value()).toBe("p|p|false");
+  });
+});
+// #206 (conventions 2.3, 3.2, 3.3; internal-hooks.md 3.4): an uncontrolled dispatch with no action
+// prop writes urgently and is not held by an action pending elsewhere; the content regions read
+// `deferred`, which follows in a deferred render (and equals `committed` in a fact's commit).
+describe("useControllableAction: the urgent path (#206)", () => {
+  type Frame = { committed: string; deferred: string; optimistic: string; pending: boolean };
+
+  function UrgentProbe({
+    controlled,
+    action,
+    onHook,
+    frames,
+  }: {
+    controlled?: string;
+    action?: (next: string) => unknown;
+    onHook: (hook: Hook) => void;
+    frames: Frame[];
+  }) {
+    const hook = useControllableAction<string, ActionDetails>({
+      controlled,
+      defaultValue: controlled === undefined ? "a" : undefined,
+      initialValue: "",
+      action,
+      warn: { component: "Probe", prop: "value" },
+    });
+    onHook(hook);
+    const { committed, deferred, optimistic, pending } = hook;
+    useLayoutEffect(() => {
+      frames.push({ committed, deferred, optimistic, pending });
+    });
+    return (
+      <output data-testid="value">
+        {committed}|{deferred}|{optimistic}|{String(pending)}
+      </output>
+    );
+  }
+
+  /** An unrelated `useTransition` action, pending until `work` settles (conventions 2.3 item 5). */
+  function Busy({ work }: { work: Promise<void> }) {
+    const [pending, start] = useTransition();
+    return (
+      <button
+        data-testid="busy"
+        data-pending={pending || undefined}
+        onClick={() => start(() => work)}
+      >
+        busy
+      </button>
+    );
+  }
+
+  function setupUrgent(props: { controlled?: string; action?: (next: string) => unknown }) {
+    let hook!: Hook;
+    const frames: Frame[] = [];
+    const work = deferred();
+    const view = render(
+      <>
+        <Busy work={work.promise} />
+        <UrgentProbe {...props} frames={frames} onHook={(h) => (hook = h)} />
+      </>,
+    );
+    return {
+      hook: () => hook,
+      frames,
+      work,
+      value: () => view.getByTestId("value").textContent,
+      busy: () => act(async () => view.getByTestId("busy").click()),
+    };
+  }
+
+  it("no action prop: the write is urgent, `deferred` follows in its own commit, `pending` only until it does", () => {
+    const { hook, frames, value } = setupUrgent({});
+    frames.length = 0;
+    act(() => {
+      hook().dispatch("b", {} as ActionDetails);
+    });
+    expect(frames).toEqual([
+      // The urgent commit: the trigger value at once, the content one render behind.
+      { committed: "b", deferred: "a", optimistic: "b", pending: true },
+      // The deferred commit.
+      { committed: "b", deferred: "b", optimistic: "b", pending: false },
+    ]);
+    expect(value()).toBe("b|b|b|false");
+  });
+
+  it("no action prop: not held by an unrelated pending action", async () => {
+    const { hook, value, busy, work } = setupUrgent({});
+    await busy();
+    act(() => {
+      hook().dispatch("b", {} as ActionDetails);
+    });
+    expect(value()).toBe("b|b|b|false");
+    await act(async () => work.resolve());
+    expect(value()).toBe("b|b|b|false");
+  });
+
+  it("with an action prop (even one that returns no promise): the awaited path, held by an unrelated pending action", async () => {
+    const action = vi.fn();
+    const { hook, value, busy, work } = setupUrgent({ action });
+    await busy();
+    act(() => {
+      hook().dispatch("b", {} as ActionDetails);
+    });
+    expect(action).toHaveBeenCalledExactlyOnceWith("b", expect.anything());
+    // Optimistic and pending at once; committed (and with it `deferred`) waits for the other action.
+    expect(value()).toBe("a|a|b|true");
+    await act(async () => work.resolve());
+    expect(value()).toBe("b|b|b|false");
+  });
+
+  it("controlled: the awaited path, held by an unrelated pending action", async () => {
+    let setValue!: (v: string) => void;
+    function Parent({ work }: { work: Promise<void> }) {
+      const [v, set] = useState("a");
+      setValue = set;
+      return (
+        <>
+          <Busy work={work} />
+          <UrgentProbe
+            controlled={v}
+            action={(next) => set(next)}
+            frames={[]}
+            onHook={(h) => (hook = h)}
+          />
+        </>
+      );
+    }
+    let hook!: Hook;
+    const work = deferred();
+    const view = render(<Parent work={work.promise} />);
+    await act(async () => view.getByTestId("busy").click());
+    act(() => {
+      hook.dispatch("b", {} as ActionDetails);
+    });
+    expect(view.getByTestId("value").textContent).toBe("a|a|b|true");
+    await act(async () => work.resolve());
+    expect(view.getByTestId("value").textContent).toBe("b|b|b|false");
+    // A controlled parent's own urgent write reaches `deferred` one deferred render later.
+    await act(async () => setValue("c"));
+    expect(view.getByTestId("value").textContent).toBe("c|c|c|false");
+  });
+
+  it("a fact is not deferred: `deferred` equals `committed` in the fact's own commit", () => {
+    const { hook, frames } = setupUrgent({});
+    frames.length = 0;
+    act(() => {
+      hook().adoptFact("z");
+    });
+    expect(frames[0]).toEqual({ committed: "z", deferred: "z", optimistic: "z", pending: false });
+    expect(hook().epoch).toBe(1);
+  });
+
+  it("an urgent write is the in-flight intent until a commit contains it", () => {
+    const { hook } = setupUrgent({});
+    let seen: { readonly next: string } | null = null;
+    act(() => {
+      hook().dispatch("b", {} as ActionDetails);
+      // Same task, before React rendered: what a second dispatch must build on.
+      seen = hook().latestInFlight();
+    });
+    expect(seen).toEqual({ next: "b" });
+    expect(hook().latestInFlight()).toBeNull();
+  });
+
+  it("the latest dispatch's types ride on a companion transition (one per urgent dispatch)", () => {
+    let hook!: Hook;
+    function TypesProbe() {
+      hook = useControllableAction<string, ActionDetails>({
+        controlled: undefined,
+        defaultValue: "a",
+        initialValue: "",
+        action: undefined,
+        transitionTypes: () => ["fsui-probe"],
+        warn: { component: "Probe", prop: "value" },
+      });
+      return null;
+    }
+    render(<TypesProbe />);
+    // No assertion on React's queue (browser rows do that, testing 10.1): the dispatch must not
+    // throw, and `addTransitionType` outside a transition would.
+    act(() => {
+      hook.dispatch("b", {} as ActionDetails);
+    });
+    expect(hook.committed).toBe("b");
+  });
+});
+
+// #206 S4: a mixed burst. An awaited dispatch is in flight, then the owner loses its action prop
+// and dispatches on the urgent path.
+describe("useControllableAction: a mixed burst (#206 S4)", () => {
+  it("single-valued: the urgent value shows and stays; the older dispatch commits nothing and its rejection is reported", async () => {
+    silenceErrors();
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const caught = vi.fn();
+    const d = deferred();
+    let hook!: Hook;
+    const onHook = (h: Hook) => (hook = h);
+    const view = render(
+      <ErrorCatcher onError={caught}>
+        <Probe action={() => d.promise} onHook={onHook} />
+      </ErrorCatcher>,
+    );
+    act(() => {
+      hook.dispatch("x", {} as ActionDetails);
+    });
+    expect(view.getByTestId("value").textContent).toBe("|x|true");
+    view.rerender(
+      <ErrorCatcher onError={caught}>
+        <Probe action={undefined as never} onHook={onHook} />
+      </ErrorCatcher>,
+    );
+    act(() => {
+      hook.dispatch("u", {} as ActionDetails);
+    });
+    // The urgent write drops the in-flight optimistic value; the older action still runs.
+    expect(view.getByTestId("value").textContent).toBe("u|u|true");
+    const err = new Error("older");
+    await act(async () => d.reject(err));
+    expect(view.getByTestId("value").textContent).toBe("u|u|false");
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(err);
+    expect(caught).not.toHaveBeenCalled();
+  });
+
+  it("single-valued: the older dispatch resolving afterwards commits nothing", async () => {
+    const d = deferred();
+    let hook!: Hook;
+    const onHook = (h: Hook) => (hook = h);
+    const view = render(<Probe action={() => d.promise} onHook={onHook} />);
+    act(() => {
+      hook.dispatch("x", {} as ActionDetails);
+    });
+    view.rerender(<Probe action={undefined as never} onHook={onHook} />);
+    act(() => {
+      hook.dispatch("u", {} as ActionDetails);
+    });
+    await act(async () => d.resolve());
+    expect(view.getByTestId("value").textContent).toBe("u|u|false");
+  });
+
+  it("set-valued: the set ends with both changes", async () => {
+    interface Item extends ActionDetails {
+      readonly item: string;
+    }
+    type SetHook = ControllableAction<readonly string[], Item>;
+    const add = (prev: readonly string[], details: Item) => [...prev, details.item].sort();
+    const d = deferred();
+    let hook!: SetHook;
+    function SetProbe({ action }: { action: (() => Promise<void>) | undefined }) {
+      hook = useControllableAction<readonly string[], Item>({
+        controlled: undefined,
+        defaultValue: undefined,
+        initialValue: [],
+        action,
+        reducer: (prev, _next, details) => add(prev, details),
+        warn: { component: "SetProbe", prop: "value" },
+      });
+      return (
+        <output data-testid="value">
+          {hook.committed.join(",")}|{hook.optimistic.join(",")}
+        </output>
+      );
+    }
+    const view = render(<SetProbe action={() => d.promise} />);
+    const toggle = (item: string) => {
+      const details = { event: undefined, item } as Item;
+      hook.dispatch(add(hook.optimistic, details), details);
+    };
+    act(() => toggle("a"));
+    view.rerender(<SetProbe action={undefined} />);
+    act(() => toggle("b"));
+    // The urgent change is committed; the awaited one is still optimistic only.
+    expect(view.getByTestId("value").textContent).toBe("b|a,b");
+    await act(async () => d.resolve());
+    expect(view.getByTestId("value").textContent).toBe("a,b|a,b");
   });
 });

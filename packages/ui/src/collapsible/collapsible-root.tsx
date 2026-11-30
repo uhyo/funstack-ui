@@ -190,10 +190,16 @@ export function CollapsibleRoot({
   // and the Panel, added to every dispatch that changes `open`.
   const id = useId();
   const instanceType = useMemo(() => instanceTransitionType(id), [id]);
-  const { committed, optimistic, pending, dispatch, latestInFlight } = useControllableAction<
-    boolean,
-    CollapsibleOpenChangeDetails
-  >({
+  // Every reader below shows, reveals or re-applies the open state, so it reads the deferred
+  // committed value (conventions 3.2); `committed` here names it. The mount reconciliation reads
+  // it in the first commit, where the two are equal.
+  const {
+    deferred: committed,
+    optimistic,
+    pending,
+    dispatch,
+    latestInFlight,
+  } = useControllableAction<boolean, CollapsibleOpenChangeDetails>({
     controlled: open,
     defaultValue: defaultOpen,
     initialValue: false,

@@ -3,6 +3,7 @@ import {
   addTransitionType,
   startTransition,
   useCallback,
+  useDeferredValue,
   useMemo,
   useOptimistic,
   useRef,
@@ -23,7 +24,11 @@ export interface UseControllableActionOptions<T, Details extends ActionDetails> 
   defaultValue: T | undefined;
   /** Initial uncontrolled value when neither `x` nor `defaultX` is given. */
   initialValue: T;
-  /** The `xChangeAction` prop. Awaited inside this hook's transition. */
+  /**
+   * The `xChangeAction` prop. Called and awaited inside this hook's transition (conventions 2.3:
+   * the awaited path). `undefined` on an uncontrolled owner puts every dispatch on the urgent
+   * path, so a wrapper must pass `undefined` when the consumer passed no action.
+   */
   action: ChangeAction<T, Details> | undefined;
   /**
    * View Transition types to attach to the commit that ends a dispatch. Receives the previous
@@ -51,16 +56,29 @@ export interface UseControllableActionOptions<T, Details extends ActionDetails> 
 
 export interface ControllableAction<T, Details extends ActionDetails> {
   /**
-   * Committed value (`x` when it is not `undefined`, else internal state). Content regions
-   * render this.
+   * Committed value (`x` when it is not `undefined`, else internal state). No content region
+   * renders it: a reader needs a reason that it shows nothing that may suspend (a no-op check,
+   * an id lookup).
    */
   readonly committed: T;
+  /**
+   * `useDeferredValue(committed)` (conventions 3.2): what every content region, and every DOM
+   * write that reveals one, reads. In a transition render it is `committed`; after an urgent
+   * write it follows in a deferred render, which keeps old content while new content suspends.
+   * Equal to `committed` in the commit that adopts a fact (`adoptFact`).
+   */
+  readonly deferred: T;
   /** Optimistic value; trigger parts render this. */
   readonly optimistic: T;
-  /** An action dispatched through this hook is in flight. */
+  /**
+   * An awaited dispatch is in flight (the hook's own transition), or the content regions have not
+   * caught up with the value (`committed` and `deferred` differ; conventions 4.3).
+   */
   readonly pending: boolean;
   /**
-   * Runs the action inside the hook's transition with optimistic feedback. `options.whole`
+   * Runs a dispatch on the path of conventions 2.3, decided per call: controlled, or with an
+   * action prop, in the hook's transition with optimistic feedback (the awaited path);
+   * uncontrolled with no action prop, an urgent write (the urgent path). `options.whole`
    * (internal, never part of a public details type): `next` replaces the value instead of going
    * through `reducer`, in the optimistic step and in the uncontrolled replay of the burst. For a
    * dispatch whose `next` is absolute rather than a per-item step (CheckboxGroup's form reset,
@@ -144,11 +162,11 @@ export function intendedValue<T>(
 }
 
 /**
- * The one place the state model of conventions section 3 is implemented: committed state,
- * optimistic state (`useOptimistic`, reducer form), the component's own transition, the
- * post-`await` write of uncontrolled state, the latest-dispatch guard, and the reporting of the
- * rejections React would drop: superseded ones, and the latest one once the owner left
- * (conventions 2.4).
+ * The one place the state model of conventions section 3 is implemented: committed, deferred
+ * and optimistic state (`useOptimistic`, reducer form), the component's own transition, the two
+ * paths of a dispatch (conventions 2.3: awaited and urgent), the post-`await` write of
+ * uncontrolled state, the latest-dispatch guard, and the reporting of the rejections React would
+ * drop: superseded ones, and the latest one once the owner left (conventions 2.4).
  */
 export function useControllableAction<T, Details extends ActionDetails = ActionDetails>(
   options: UseControllableActionOptions<T, Details>,
@@ -161,25 +179,49 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
   );
   const isControlled = controlled !== undefined;
   const committed = isControlled ? controlled : internal;
-  // The fact epoch (`adoptFact`): urgent state. A patch carries the epoch of its dispatch and the
-  // reducer of the render ignores it once the render's epoch is newer: React re-applies pending
-  // optimistic updates on every render with that render's reducer, so one urgent `setEpoch` drops
-  // every patch of a superseded dispatch in the fact's own commit (probed, issue-148 memo). The
-  // passthrough stays the plain committed value: an object passthrough (`{ value, epoch }`, the
-  // design's sketch) defeats React's bailout of a render whose state did not change, which an
-  // inline ref re-run on every render turns into an update loop.
+  // The drop epoch: urgent state. A patch carries the epoch of its dispatch and the reducer of
+  // the render ignores it once the render's epoch is newer: React re-applies pending optimistic
+  // updates on every render with that render's reducer, so one urgent `setDropEpoch` drops every
+  // patch of a superseded dispatch in that urgent commit (probed, issue-148 memo). Advanced by a
+  // fact and by a single-valued urgent-path write (conventions 3.3). The passthrough stays the
+  // plain committed value: an object passthrough (`{ value, epoch }`, the design's sketch)
+  // defeats React's bailout of a render whose state did not change, which an inline ref re-run
+  // on every render turns into an update loop.
+  const [dropEpoch, setDropEpoch] = useState(0);
+  const dropEpochRef = useRef(0);
+  // How many facts were adopted (`epoch`, returned). Kept apart from the drop epoch: an
+  // urgent-path write must not make `deferred` jump to `committed`, a fact must (below).
   const [epoch, setEpoch] = useState(0);
   const epochRef = useRef(0);
+  // Conventions 3.2: content regions read the deferred value. In the commit of a fact the
+  // deferred epoch lags behind `epoch` and `committed` stands in for it ("a fact is not
+  // deferred"): hiding cannot suspend, and the apply effects compare the DOM with the fact's
+  // value in that commit. On the first render both return their argument (hydration).
+  const deferredCommitted = useDeferredValue(committed);
+  const deferredEpoch = useDeferredValue(epoch);
+  const deferred = deferredEpoch === epoch ? deferredCommitted : committed;
   const [optimistic, setOptimistic] = useOptimistic(
     committed,
     (prev: T, patch: { next: T; details: Details; epoch: number; whole: boolean }) =>
-      patch.epoch < epoch
+      patch.epoch < dropEpoch
         ? prev
         : reducer && !patch.whole
           ? reducer(prev, patch.next, patch.details)
           : patch.next,
   );
-  const [pending, startOwnTransition] = useTransition();
+  const [transitionPending, startOwnTransition] = useTransition();
+  const pending = transitionPending || !Object.is(committed, deferred);
+  // The companion transition's state update (`internal-hooks.md` 3.4): no visible effect, it
+  // gives the transition types of an urgent-path dispatch a transition to ride on.
+  const [, setTypeTick] = useState(0);
+  // Urgent-path writes, counted, so `latestInFlight` reports one until a commit contains it: a
+  // second dispatch in the same task (StrictMode's re-run of a mount reconciliation, a
+  // pre-hydration reconciliation followed by a click) must see the first one as the intent,
+  // as it sees an awaited dispatch in flight.
+  const [written, setWritten] = useState(0);
+  const committedWritten = useLatest(written);
+  const urgentIntent = useRef<{ readonly next: T; readonly serial: number } | null>(null);
+  const urgentSerial = useRef(0);
   /** The latest dispatch, for the error routing of 2.4 (stateless ones included). */
   const latest = useRef(0);
   /** The latest writing dispatch, for the uncontrolled write (stateless ones excluded). */
@@ -192,9 +234,9 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
   useModeWarnings(isControlled, defaultValue !== undefined, warn);
 
   // The functions below keep one identity for the hook's lifetime, so the returned object changes
-  // only with `committed`, `optimistic` and `pending`, and the components' memoised context values
-  // are reused across renders that change none of them. They read the props of the last
-  // committed render through `props`; they run from handlers, actions and effects, never render.
+  // only with its state, and the components' memoised context values are reused across renders
+  // that change none of it. They read the props of the last committed render through `props`;
+  // they run from handlers, actions and effects, never render.
   const props = useLatest({
     committed,
     isControlled,
@@ -241,9 +283,49 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
         reducer,
         component,
       } = props.current;
+
+      // The urgent path (conventions 2.3, 3.3): uncontrolled with no action prop, nothing to
+      // await. Any action prop, even one that returns no promise, takes the awaited path below:
+      // its `setState` calls are transition updates that a pending action holds, and content
+      // they drive would show the new value with stale consumer state meanwhile (#206 S3(f)).
+      // A stateless dispatch writes nothing and has no urgent path.
+      if (!isControlled && !stateless && action === undefined) {
+        // Supersede every dispatch in flight as a later awaited dispatch would: none of them
+        // commits, and a later rejection of one is reported (2.4). Their settles still count.
+        latest.current += 1;
+        latestWrite.current += 1;
+        if (inFlight.current.count > 0) inFlight.current.next = next;
+        urgentSerial.current += 1;
+        urgentIntent.current = { next, serial: urgentSerial.current };
+        setWritten(urgentSerial.current);
+        if (reducer && !whole) {
+          // Set-valued: the change applies to the current value; the dispatches in flight keep
+          // their burst entries and are replayed onto it when they settle.
+          setInternal((value) => reducer(value, next, details));
+        } else {
+          // Single-valued, or a whole dispatch: the optimistic values of the dispatches in
+          // flight are dropped in this write's own commit, so the trigger shows `next`.
+          if (reducer) burst.current = [];
+          dropEpochRef.current += 1;
+          setDropEpoch(dropEpochRef.current);
+          setInternal(next);
+        }
+        // The companion transition (conventions 5.1): the dispatch's types on the deferred
+        // commit. Started whenever there are types: it starts no view transition of its own,
+        // idle or held, a consumer's boundary nearby included (#206 S2).
+        const types = transitionTypes?.(next, prev, details) ?? [];
+        if (types.length > 0) {
+          startTransition(() => {
+            for (const type of types) addTransitionType(type);
+            setTypeTick((tick) => tick + 1);
+          });
+        }
+        return;
+      }
+
       const id = ++latest.current;
       const writeId = stateless ? null : ++latestWrite.current;
-      const dispatchEpoch = epochRef.current;
+      const dispatchEpoch = dropEpochRef.current;
       if (!stateless) {
         inFlight.current.count += 1;
         inFlight.current.next = next;
@@ -254,6 +336,8 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
           ? { next, details, reducer, whole, resolved: false }
           : null;
       if (entry) burst.current.push(entry);
+      // The awaited path: controlled, an action prop, or stateless. The action is called here,
+      // inside the own transition, and its result awaited.
       startOwnTransition(async () => {
         if (!stateless) {
           for (const type of transitionTypes?.(next, prev, details) ?? []) addTransitionType(type);
@@ -289,8 +373,13 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
 
   const latestInFlight = useCallback((): { readonly next: T } | null => {
     const { count, next } = inFlight.current;
-    return count > 0 ? { next: next as T } : null;
-  }, []);
+    if (count > 0) return { next: next as T };
+    // An urgent write that no commit contains yet (`committedWritten` is updated in the
+    // insertion effect of the commit that rendered it).
+    const urgent = urgentIntent.current;
+    if (urgent !== null && urgent.serial > committedWritten.current) return { next: urgent.next };
+    return null;
+  }, [committedWritten]);
 
   const adopt = useCallback(
     (next: T): void => {
@@ -307,6 +396,8 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       latestWrite.current += 1;
       if (inFlight.current.count > 0) inFlight.current.next = next;
       burst.current = [];
+      dropEpochRef.current += 1;
+      setDropEpoch(dropEpochRef.current);
       epochRef.current += 1;
       setEpoch(epochRef.current);
       if (!props.current.isControlled) setInternal(next);
@@ -315,7 +406,17 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
   );
 
   return useMemo(
-    () => ({ committed, optimistic, pending, dispatch, latestInFlight, adopt, adoptFact, epoch }),
-    [committed, optimistic, pending, dispatch, latestInFlight, adopt, adoptFact, epoch],
+    () => ({
+      committed,
+      deferred,
+      optimistic,
+      pending,
+      dispatch,
+      latestInFlight,
+      adopt,
+      adoptFact,
+      epoch,
+    }),
+    [committed, deferred, optimistic, pending, dispatch, latestInFlight, adopt, adoptFact, epoch],
   );
 }

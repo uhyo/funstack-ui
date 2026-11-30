@@ -233,7 +233,12 @@ export function useNativeSelectValue(
       return select === null ? intended(latest.current) : readResetValue(select);
     },
     base: () => intended(latest.current),
-    onPlatformChange: (next, event) => latest.current.onPlatformChange(next, event),
+    onPlatformChange: (next, event) => {
+      // The dispatch supersedes the adoption as the intent: on the urgent path (conventions
+      // 2.3) it is in no commit yet and not in flight either once its own render committed.
+      adopted.current = null;
+      latest.current.onPlatformChange(next, event);
+    },
     readOnly: options.readOnly,
     restore: () => {
       const select = ref.current;

@@ -28,5 +28,5 @@ export const PopoverPopupContext = createContext<PopoverPopupState | null>(null)
  * `aria-labelledby` allows) the Root's committed open state with the default placement.
  */
 export function usePopoverPopupState(ctx: PopoverRootValue): PopoverPopupState {
-  return use(PopoverPopupContext) ?? { open: ctx.committed, side: "bottom", align: "center" };
+  return use(PopoverPopupContext) ?? { open: ctx.deferred, side: "bottom", align: "center" };
 }

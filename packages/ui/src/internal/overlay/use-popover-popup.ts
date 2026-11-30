@@ -184,7 +184,7 @@ export function usePopoverPopup(
   };
 
   // `held`: children stay mounted while the hide animates (design 4.4).
-  const exit = useCloseHold(ctx.committed, isLibrary, transition);
+  const exit = useCloseHold(ctx.deferred, isLibrary, transition);
 
   // Whether the content unmounted while holding focus since the popup was last shown.
   const contentProbe = useContentFocusProbe(popupRef);
@@ -529,14 +529,14 @@ export function usePopoverPopup(
   // popup is (or can be) shown.
   useShownNameWarning(
     popupRef,
-    !isLibrary || ctx.committed,
+    !isLibrary || ctx.deferred,
     isDev &&
       `${part}: the popup has no accessible name. Render a Title, or give the Popup an ` +
         "`aria-label`.",
     needsName,
   );
 
-  const visible = ctx.committed || exit.held;
+  const visible = ctx.deferred || exit.held;
   const renderContent = (children: () => ReactNode): ReactNode =>
     renderOverlayContent(
       { isLibrary, keepMounted: options.keepMounted, visible, wrapContent },

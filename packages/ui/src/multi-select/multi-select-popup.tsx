@@ -139,7 +139,7 @@ export function MultiSelectPopup({
   );
   const ref = useMergedRefs(setElement, devRef);
 
-  const state: MultiSelectPopupState = { open: popover.committed };
+  const state: MultiSelectPopupState = { open: popover.deferred };
 
   const libraryProps: ComponentPropsWithRef<"div"> & DataAttributes = {
     id: popover.ids.popup,

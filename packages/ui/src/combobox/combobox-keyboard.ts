@@ -15,7 +15,7 @@ export interface ComboboxKeyboardOptions {
   readonly allowCustomValue: boolean;
   readonly popover: Pick<
     PopoverRootValue,
-    "popupRef" | "requestOpen" | "requestClose" | "intended" | "committed"
+    "popupRef" | "requestOpen" | "requestClose" | "intended" | "deferred"
   >;
   readonly options: Pick<OptionRegistry, "registry" | "orderedOptions">;
   readonly active: Pick<ActiveOption, "activeRef" | "setActive" | "pendingEdgeRef">;
@@ -173,7 +173,7 @@ export function createComboboxKeyDown({
           // pick, so Enter is prevented and the text is kept (design 15.6). Not after Escape:
           // there the committed state is still open until the `toggle` fact runs, and Enter
           // keeps the closed rules below (design 8).
-          if (popover.intended() && !popover.committed) {
+          if (popover.intended() && !popover.deferred) {
             event.preventDefault();
             return true;
           }
@@ -239,7 +239,7 @@ export function createComboboxKeyDown({
       case "Escape":
         // Shown: the listbox's close watcher takes it and the text stays (design 8).
         if (isOpen || !isEscapeRequest(event)) return false;
-        if (popover.intended() && !popover.committed) {
+        if (popover.intended() && !popover.deferred) {
           // An open on its way (the keystroke's own open still rendering, a slow
           // `openChangeAction`): the Escape is the listbox's as if it were shown. The open is
           // cancelled by a close request (nothing was shown, so no dismissal), the text stays,
