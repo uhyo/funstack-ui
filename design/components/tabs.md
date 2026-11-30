@@ -688,7 +688,7 @@ Consequences, stated so nobody is surprised:
 
 - `Panel`: when rendered, `<div …/>` wrapped in a `<ViewTransition>` **only
   when `transition` is given** (conventions 5.1, #35). A string is keyed on the Tabs Root's instance type
-  (conventions 5.1, "The string is a type map", #242; another Tabs on the page is not named): a selected Panel at rest starts no view
+  (conventions 5.1, "The string is a type map", #242; a Tabs nested inside this Panel does not name it; a Tabs beside this one never did, React does not reach it): a selected Panel at rest starts no view
   transition for an unrelated commit, and content that changes inside it in a commit of its own
   does not animate. A controlled `value` the parent changes in its own transition needs a map keyed on
   `fsui-tabs` and `addTransitionType("fsui-tabs")` in that transition (with `keepMounted` false

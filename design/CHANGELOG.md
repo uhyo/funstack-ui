@@ -18912,7 +18912,10 @@ Menu submenu of task 4.
 ## 2026-11-30, #242: implementation notes (`dev/242`)
 
 Implementation notes (not rules), from `dev/242`; details and probes in
-`memo/developer/issue-242.md`.
+`memo/developer/issue-242.md`. Written for the kind-keyed design of round 1; the bullets marked
+*superseded* no longer describe the branch (both entries are new on `dev/242`, so they are
+corrected here rather than by a later entry). Still true: the Button double add (now with the
+instance type, conventions 5.5), the Tabs controlled-mount bullet and the prop shape.
 
 - **Button re-adds `fsui-button` after the action.** react-dom 19.3.1 queues a transition's
   types on a root only while that root has a transition-lane update pending. At the end of a
@@ -18924,17 +18927,24 @@ Implementation notes (not rules), from `dev/242`; details and probes in
   it is still entangled, which queues the type on the pending reset. The sync-prefix call
   stays (5.3). A rejected action does not reach the second call, so its commit carries no type,
   as for a boundary swap (5.3).
-- **Open point 4, the submenu: it cross-fades.** Recorded in `menu.md` 9. A parent Popup with
+- *Superseded by "a string `transition` is keyed on the instance" and the notes after it: a
+  submenu's Root is its own owner and a string on the parent is not named (`menu.md` 9).* **Open
+  point 4, the submenu: it cross-fades.** Recorded in `menu.md` 9. A parent Popup with
   a string cross-fades on a submenu's open (one view transition, the parent's `old` and `new`
   with the class), as before #242. A kind of its own for the submenu's dispatch is not decided.
-- **Siblings are not hidden.** The 5.1 bullet "React animates the ones that changed or moved
+- *Superseded in part: the measurement stands for a map keyed on the kind; with the instance
+  keying a string names only the item that changed, and the rule text was decided in the
+  instance entry.* **Siblings are not hidden.** The 5.1 bullet "React animates the ones that changed or moved
   and hides the rest" and accordion.md 8.3 "An item that neither changed nor moved is hidden by
   React" do not hold in react-dom 19.3.1: names are restored and groups hidden only in a commit
   where no boundary changed. When one item opens, every named Item plays the class on its
   identical old and new images (Chromium, Firefox), the open item above it included; the items
   below move. The browser row pins the measured behaviour; the rule text is unchanged pending
   a decision.
-- **A map's `default` and the reach of an unrelated commit.** `{ default: "fade" }` plus an
+- *Superseded by the review follow-up entry (what a commit reaches): the rule is written in
+  conventions 5.1, and the Tabs and Accordion rows now put the unrelated change inside the Root's
+  element instead of using `contrast: "inside"`.* **A map's `default` and the reach of an
+  unrelated commit.** `{ default: "fade" }` plus an
   unrelated transition gives one call for Dialog, Popover, Menu, Combobox, MultiSelect,
   Collapsible and Button next to the changed sibling, and none for Tabs, Accordion,
   NavigationMenu and HoverCard in the same layout: react-dom names an unchanged subtree's
@@ -19192,3 +19202,71 @@ instance, not on the kind"; details in `memo/developer/issue-242.md`.
   the docs recipe does; a string row for it would start no view transition.
 - **Playground.** The Accordion transition section uses a map keyed on the kinds with its
   `fsui-grow` class (a group duration only), so the items below still slide.
+
+## 2026-11-30, #242: review follow-up (`review/242`): what a commit reaches, and controlled mounts
+
+Two corrections to conventions 5.1 and `testing.md` 10.1 from the review of `dev/242` (S1, S2).
+No change to the rule: a string stays keyed on the instance.
+
+**S1. The motivating example was wrong; the reach rule is now written down.** 5.1 said "the
+selected Panel of a second Tabs slides when the first Tabs switches". It does not: react-dom
+19.3.1 never reaches a Tabs beside another one. Two earlier entries carry the same error and
+are corrected here: "a string `transition` is a type map of the part's own types" said a
+selected `Tabs.Panel` or an expanded `Accordion.Item` with a class started a view transition
+for every unrelated commit (only for a change inside the component's root element), and 5.1
+said "for every boundary in the tree".
+
+The rule, from the source and `memo/architect/probes-242/reach.browser.test.tsx` (13 layouts,
+Chromium and Firefox agree):
+
+1. Every boundary that is an ancestor of something the commit changes is named.
+2. Every boundary under a fiber that hangs off the changed path is named, as long as no DOM
+   element lies between that fiber and the boundary; the fiber itself may be an element.
+   Measured next to a changed `<p>`: `div>[U, B]`, `div>[U, div>B]`, `div>[U, Fn>Fn>B]`,
+   `div>[U, div>Fn>B]`: reached; `div>[U, div>div>B]`, `div>[U, Fn>div>B]`: not.
+
+Source: `commitBeforeMutationEffects` walks down while `subtreeFlags` carry a commit flag,
+calls `commitNestedViewTransitions` on each fiber where they stop, and that function follows
+only children whose `subtreeFlags` carry the ViewTransition bit, which `completeWork` clears
+on every host component.
+
+Consequences now in 5.1 (a table per part): the overlay Popups, `Collapsible.Root` and
+`Button` have their boundary at the top of the component's output and are reached by almost
+any commit near them. `Tabs.Panel`, the Accordion parts, `NavigationMenu.Popup` and
+`Collapsible.Panel` sit under the component's own root element and are reached only by a
+change inside that element or inside the part. The cases the instance type exists for are
+restated as: items of one Accordion; Buttons side by side; Collapsibles side by side;
+non-modal Dialogs or Popovers side by side; a submenu's parent Popup; and the Panel or Item
+around a **nested** Tabs or Accordion when the inner change alters its size (measured: the
+outer boundary plays both images; it is hidden when the inner one keeps its size).
+
+**S2. "A controlled change does not animate with a string" is scoped.** It holds for a change
+that is an `update` of the part: every Popup, `Accordion.Item`, `Collapsible.Root`, `Button`.
+A part whose boundary mounts, unmounts or is revealed or hidden by an `<Activity>` in the
+commit animates through `enter` / `exit`, which carry the string and need no type:
+`Tabs.Panel` with `keepMounted` `false` or `true` on a controlled switch, and any part the
+consumer renders conditionally in the change. 5.1's bullet, the 5.1 table row and the
+controlled row of 10.1 say so; `tabs.md` 10.2 already did.
+
+**`testing.md` 10.1.**
+
+- The unrelated row changes a sibling React reaches the part from: inside the component's
+  root element for Tabs, Accordion, NavigationMenu and `Collapsible.Panel`.
+- The instance row for Tabs and Accordion nests the first instance inside the second's Panel
+  and makes the inner change alter its size.
+- The controlled row asserts 1 for `Tabs.Panel` with `keepMounted` `false` or `true`.
+- A row and its contrast row must differ on the code before #242 too.
+
+**For the developer.**
+
+1. Tabs and Accordion harnesses: put the unrelated `<output>` inside `Tabs.Root` /
+   `Accordion.Root`; turn `secondContrast` back on with the nested layout (inner Tabs inside
+   the outer Panel, panels of different heights; inner Accordion inside the outer Panel). With
+   a map keyed on the kind the outer part has pseudo-elements, with a string none.
+2. Docs (Transitions page `#controlled`, the skill bullet): add the clause "a part that
+   mounts, unmounts or is revealed by the change still animates through the string".
+3. Docs, where they say other instances animate with a map: say "that the commit reaches",
+   with the two-line version of the rule, or drop the two-Tabs example.
+
+**Not probed.** The nested Tabs and Accordion layouts with the real parts (the pure-React
+shape `B > div > B` was). WebKit.

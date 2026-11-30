@@ -175,3 +175,19 @@ ViewTransition bit, and a host component clears that bit in `completeWork` (the 
 Amended design: the string is keyed on an internal per-owner instance type. Changelog entry
 "2026-11-30, #242: a string `transition` is keyed on the instance, not on the kind". Upstream
 report: points 4 and 5 added.
+
+## Reach rule (2026-11-30, `design/242c`)
+
+`probes-242/reach.browser.test.tsx`, results appended to `probes-242/output.txt`. Confirms the
+guess above: `commitNestedViewTransitions` is called on each fiber where the before-mutation
+walk stops (no commit flags below), and from there follows only children that are a
+ViewTransition or whose `subtreeFlags` carry the ViewTransition bit; `completeWork` clears the
+bit on host components. So the fiber the walk stops at may be a host element, but none may lie
+below it on the way to the boundary. The telling pair: `div>[U, div>B]` reached,
+`div>[U, Fn>div>B]` not. Ancestors of the change are always named (the `ViewTransition` case
+of `commitBeforeMutationEffects_complete`). Nested, same type: the outer boundary plays when
+the inner one changed size (4 images, no hidden group), and is hidden when it did not.
+
+Second wrong claim of mine in this issue ("every boundary in the tree", "a second Tabs
+slides"): both were generalised from one layout. The first probe had the boundary as a direct
+sibling of the changed node, which is the most exposed layout there is.
