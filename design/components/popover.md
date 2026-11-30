@@ -335,8 +335,9 @@ the action rejects, the apply effect hides it. Focus is not moved when the conte
 
 ### 2.5 Controlled `open`, the apply effect and the re-open race
 
-The Popup re-applies committed state to the DOM in a layout effect after every commit, only
-while nothing is in flight (Dialog 2.5):
+The Popup re-applies committed state to the DOM in a layout effect after every commit, while
+nothing is in flight or when the rendered value is the latest intent (Dialog 2.5, conventions
+3.9.15):
 
 - **Show** (committed `true`, popup hidden, no `toggle` outstanding: `awaitingClose`):
   - initial focus (6.1): the `initialFocus` target gets `autofocus` for the duration of the
@@ -1409,7 +1410,7 @@ Firefox too.
 "use client";
 const [open, setOpen] = useState(false);
 
-<Popover.Root open={open} openChangeAction={(next) => { setOpen(next); }} onOpenChange={setOpen}>
+<Popover.Root open={open} onOpenChange={setOpen}>
   <Popover.Popup side={null} className="popover popover-centered">
     <Popover.Title>Keyboard shortcuts</Popover.Title>
     <ShortcutList />
@@ -1420,7 +1421,11 @@ const [open, setOpen] = useState(false);
 
 No Trigger, so no anchor (`side={null}`, positioned by the stylesheet) and no focus return
 target of the library's; the platform returns focus to whatever was focused when the popup
-opened. A `useEffect` elsewhere may `startTransition(() => setOpen(true))` (a keyboard shortcut).
+opened. No `openChangeAction` either: nothing asks to open, and with the handler alone the
+Close part's close is performed in the click and told to `onOpenChange` (conventions 3.9.14),
+so it does not wait for a save pending elsewhere. The shortcut's handler opens it with a plain
+`setOpen(true)` (urgent; the content regions read the deferred value, so content that suspends
+shows no fallback).
 
 ### 12.4 Submit, then close (controlled)
 

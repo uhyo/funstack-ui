@@ -197,7 +197,9 @@ JS-free mode, a library-owned close through the Root in library mode (`openChang
 keeps `action` and `whilePending` because it is the same part; a Cancel rarely needs them.
 Like every Close part it shows `data-pending` (`state.pending`) from the click until its close
 has committed, without an `action` too (conventions 4.3): that is the feedback for a Cancel
-whose close waits behind a pending Action (7.4).
+whose close waits behind a pending Action (7.4). On a controlled Root with no
+`openChangeAction` the Cancel closes in the click, as a fact, and nothing is pending
+(conventions 3.9.14; 9.4).
 
 Its `value` defaults to `""`, which is also what Escape leaves in `returnValue`: by default
 "the user pressed Cancel" and "the user pressed Escape" read the same, and both mean that
@@ -641,9 +643,12 @@ Escape still closes the dialog (section 4).
 ```tsx
 const [confirming, setConfirming] = useState(false);
 
-<Menu.Item action={() => setConfirming(true)}>Delete…</Menu.Item>
+{/* An urgent open: a DOM handler on the render element, not `action` (a transition update
+    would wait for any save pending elsewhere, conventions 2.3 item 5). */}
+<Menu.Item render={<button onClick={() => setConfirming(true)} />}>Delete…</Menu.Item>
 …
-<AlertDialog.Root open={confirming} openChangeAction={setConfirming} onOpenChange={setConfirming}>
+{/* The handler alone: Cancel, the Action's close and Escape all close at once (conventions 3.9.14). */}
+<AlertDialog.Root open={confirming} onOpenChange={setConfirming}>
   <AlertDialog.Popup>
     <AlertDialog.Title>Delete 3 files?</AlertDialog.Title>
     <AlertDialog.Description>They are moved to the trash.</AlertDialog.Description>

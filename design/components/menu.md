@@ -716,7 +716,14 @@ section says Space on a `menuitemcheckbox` changes the state without closing, th
 explainer lists close-on-toggle as an open question, and the use case (toggle three view
 options) wants the menu to stay. Radix and Base UI close by default; macOS does too; consumers
 who want that pass `closeOnActivate`, which then closes the whole stack after the change action
-settles, through the root Root, as `Item` does. Enter on a checkbox item behaves like Space
+settles, through the root Root, as `Item` does (the item is the only surface of its pending
+action, so the menu waits for it: conventions 4.3).
+
+**With no `checkedChangeAction` / `valueChangeAction` on an uncontrolled item or group** the
+dispatch is on the urgent path (conventions 2.3: the wrapper that adds the close is the
+library's, not an action). The value is written in the event, the item shows no `data-pending`
+for a save pending elsewhere, and a `closeOnActivate` close is requested directly in the same
+event, after the dispatch, as an `Item` without `action` requests it (2.2). Enter on a checkbox item behaves like Space
 (APG lists Enter as "activates the item", which for a checkable item is the toggle; the only
 difference the APG draws is that Enter may close, and `closeOnActivate` is where that lives).
 
@@ -724,8 +731,8 @@ difference the APG draws is that Enter may close, and `closeOnActivate` is where
 optimistic value, conventions 2.3 item 8), but with `closeOnActivate` it still closes the menu:
 activating the current choice of a close-on-select menu closes it (deviation 3); on another
 item it dispatches the group's `valueChangeAction(value)`,
-with `data-pending` on the chosen item and the group, and the previous item's `aria-checked`
-flipping to `false` at once. Overlapping radio dispatches: latest intent wins for uncontrolled
+with `data-pending` on the chosen item and the group while that action runs, and the previous
+item's `aria-checked` flipping to `false` at once. Overlapping radio dispatches: latest intent wins for uncontrolled
 state (the shared hook); a controlled parent follows "update on success" with the usual caveat.
 
 Keyboard focus is unaffected by the state change: the item keeps focus, so a user can toggle and

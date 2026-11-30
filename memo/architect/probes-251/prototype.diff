@@ -1,0 +1,108 @@
+diff --git a/packages/ui/src/combobox/combobox-root.tsx b/packages/ui/src/combobox/combobox-root.tsx
+index c6dc7431..cb671fa7 100644
+--- a/packages/ui/src/combobox/combobox-root.tsx
++++ b/packages/ui/src/combobox/combobox-root.tsx
+@@ -598,6 +598,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
+     // over, the user dismissed and re-opened meanwhile, or the user is typing a new search.
+     const current = popoverRef.current;
+     if (
++      (globalThis as { __probeAccept?: boolean }).__probeAccept === false &&
+       meta !== undefined &&
+       meta.close &&
+       meta.id === dispatchSeq.current &&
+@@ -612,7 +613,12 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
+     controlled: value,
+     defaultValue,
+     initialValue: null,
+-    action: runValueAction,
++    action:
++      (globalThis as { __probeAccept?: boolean }).__probeAccept !== false &&
++      value === undefined &&
++      valueChangeAction === undefined
++        ? undefined
++        : runValueAction,
+     transitionTypes: () => VALUE_TRANSITION_TYPES,
+     warn: { component: "Combobox.Root", prop: "value" },
+   });
+@@ -643,7 +649,10 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
+         ? null
+         : { id: dispatchId, value: next, text: options.text, settled: false };
+     if (next !== selection.optimistic) userEdit.current = true;
++    const PROBE = (globalThis as { __probeAccept?: boolean }).__probeAccept !== false;
++    if (PROBE && value === undefined && valueChangeAction === undefined) textRecord.current = null;
+     selection.dispatch(next, details);
++    if (PROBE && options.close) popover.requestClose(event, "activate");
+   };
+ 
+   // `multiple` (design 15.4): the set-valued selection. Idle in single mode, as the hook above is
+diff --git a/packages/ui/src/internal/overlay/use-apply-open-state.ts b/packages/ui/src/internal/overlay/use-apply-open-state.ts
+index e7aa9f1d..e87829fe 100644
+--- a/packages/ui/src/internal/overlay/use-apply-open-state.ts
++++ b/packages/ui/src/internal/overlay/use-apply-open-state.ts
+@@ -60,7 +60,14 @@ export function useApplyOpenState<Popup extends HTMLElement>(
+     // The fact was adopted (or anything else closed the popup in state): a later show is a new
+     // open, with initial focus.
+     if (!ctx.deferred) flags.factAdopted();
+-    if (!ctx.pending && ctx.latestInFlight() === null) {
++    const inFlight = ctx.latestInFlight();
++    const PROBE_GATE = (globalThis as { __probeGate?: boolean }).__probeGate !== false;
++    if (
++      (!ctx.pending && inFlight === null) ||
++      (PROBE_GATE &&
++        (globalThis as { __intent?: WeakMap<object, boolean> }).__intent?.get(ctx.latestInFlight) ===
++          ctx.deferred)
++    ) {
+       const shown = isShown(element);
+       if (ctx.deferred && !shown) {
+         // Hidden, but its `toggle` / `close` event has not arrived yet: wait for it.
+diff --git a/packages/ui/src/internal/overlay/use-overlay-root.ts b/packages/ui/src/internal/overlay/use-overlay-root.ts
+index 528e4823..83f45e0b 100644
+--- a/packages/ui/src/internal/overlay/use-overlay-root.ts
++++ b/packages/ui/src/internal/overlay/use-overlay-root.ts
+@@ -329,6 +329,7 @@ export function useOverlayRoot<
+   // `details`, `onDispatch` and `isShown` are usually inline functions: read the committed render's
+   // through a ref so that the functions below, and with them the returned value, stay stable.
+   const callbacks = useLatest({ details, onDispatch, onOpenChange, isShown: options.isShown });
++  const propsRef = useLatest({ open, openChangeAction });
+   const generation = useRef(0);
+   const openGeneration = useCallback(() => generation.current, []);
+   const nextOpenGeneration = useCallback(() => {
+@@ -363,6 +364,7 @@ export function useOverlayRoot<
+     (next: boolean, event: Event | undefined, reason: ChangeReason, args: CloseArgs | []): void => {
+       const { details, onDispatch } = callbacks.current;
+       const built = details(event, reason, ...args);
++      ((globalThis as { __intent?: WeakMap<object, boolean> }).__intent ??= new WeakMap()).set(latestInFlight, next);
+       if (next) nextOpenGeneration();
+       onDispatch?.(next, built);
+       dispatch(next, built);
+@@ -381,9 +383,21 @@ export function useOverlayRoot<
+   const requestClose = useCallback(
+     (event: Event | undefined, reason: ChangeReason, ...args: CloseArgs): void => {
+       if (!isLibrary || !intended()) return;
++      const PROBE_FACT = (globalThis as { __probeFact?: boolean }).__probeFact !== false;
++      if (PROBE_FACT && propsRef.current.open !== undefined && propsRef.current.openChangeAction === undefined) {
++        const popup = popupRef.current;
++        if (popup !== null && callbacks.current.isShown(popup)) {
++          recordCloseIntent({ reason, event });
++          if (popup instanceof HTMLDialogElement && !popup.matches(":popover-open")) popup.close();
++          else {
++            popup.hidePopover();
++          }
++        }
++        return;
++      }
+       send(false, event, reason, args);
+     },
+-    [isLibrary, intended, send],
++    [isLibrary, intended, send, propsRef, callbacks, recordCloseIntent],
+   );
+ 
+   const notifyClosed = useCallback(
+@@ -394,6 +408,7 @@ export function useOverlayRoot<
+       onDispatch?.(false, built);
+       // Supersede the requests in flight and write committed `false` (urgent), then tell the
+       // consumer; both in the platform event, so one discrete commit follows (design 2.3).
++      ((globalThis as { __intent?: WeakMap<object, boolean> }).__intent ??= new WeakMap()).set(latestInFlight, false);
+       adoptFact(false);
+       callUrgentHandler(onOpenChange, false, built);
+     },

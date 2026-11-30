@@ -590,7 +590,7 @@ prop, section 1.5):
 | --- | --- | --- |
 | `onInputValueChange` | `Combobox.Root` | the text of the input changed (2.6) |
 | `onValueChange` | `OTPField.Root` | the text of its input changed (2.6): an edit, a reset, text adopted at hydration, a WebOTP fill. The state is called `value` because it is the field's only state and its form value |
-| `onOpenChange` | the nine owners of an overlay's `open`: `Popover.Root`, `Menu.Root`, `Combobox.Root`, `MultiSelect.Root`, `Dialog.Root`, `AlertDialog.Root`, `Drawer.Root`, `HoverCard.Root`, `NavigationMenu.Item` | the popup was closed by something other than a request: Escape, light dismiss, focus leaving, script, … (always `false`; 3.9) |
+| `onOpenChange` | the nine owners of an overlay's `open`: `Popover.Root`, `Menu.Root`, `Combobox.Root`, `MultiSelect.Root`, `Dialog.Root`, `AlertDialog.Root`, `Drawer.Root`, `HoverCard.Root`, `NavigationMenu.Item` | the popup was closed by something other than a request: Escape, light dismiss, focus leaving, script, …, and a part's close on a controlled owner that has no `openChangeAction` to ask (3.9.14) (always `false`; 3.9) |
 | `onClose` | a toast (`ToastOptions`) | the toast left, with `details.reason` |
 
 For a state with a handler the triple reads `inputValue` / `defaultInputValue` /
@@ -819,6 +819,24 @@ a transition does and is not held by a pending action. What decides the path:
 The path is decided per dispatch, from the props of the render the user acted on: an owner
 whose action prop comes and goes changes path with it (3.3 covers a burst that mixes both).
 
+**"Action prop" means the consumer's.** What the library wraps around it does not count. A
+part that passes its own function to the shared hook, to add a follow-up or a rollback of
+another state (Combobox's value: the text rollback; the commit of Slider and NumberField: the
+`"dismiss"` step; Menu's `CheckboxItem` and `RadioGroup`: the close of `closeOnActivate`),
+passes `undefined` when the owner is uncontrolled and the consumer passed no action for that
+dispatch, and does what its wrapper did after the action directly in the event. With no
+consumer action there is nothing to reject, so a wrapper has no rollback to run.
+
+**One state's action holds one state.** When a dispatch on one state is followed by the
+library's own request on another (a pick, then the close of its listbox), the second is a
+separate request on its own owner, made in the event, on that owner's path. It is not chained
+behind the first state's action. The one exception is a popup that contains the only surface
+of the pending action: a pure trigger inside it (`Menu.Item`, a Close part or
+`AlertDialog.Action` with `action`) and a checkable Menu item with `closeOnActivate` keep the
+popup open until their action resolves, because their `data-pending` has nowhere else to show
+(4.3). A value whose owner surface is outside the popup (Combobox's Input, a Select's Trigger)
+shows the optimistic value and `data-pending` there, and the popup closes at once.
+
 What a consumer can rely on:
 
 1. **The action runs inside the component's own `useTransition`.** Never the standalone
@@ -864,15 +882,26 @@ What a consumer can rely on:
 
    **Not held by a pending action:** an uncontrolled owner's dispatch with nothing to await
    (the urgent path: a Menu, Tabs, Combobox listbox, Collapsible or library-mode overlay with
-   no action prop), a Close part or closing `Menu.Item` without `action` closing such an owner
-   (4.3), every fact (3.9), every urgent state (2.6), every optimistic value, and every deferred
-   render (the content regions, Combobox's results).
+   no action prop; a Combobox pick, a Slider or NumberField commit and a checkable Menu item
+   with no action prop of their own), a Close part or closing `Menu.Item` without `action`
+   closing such an owner (4.3), the close of a Combobox listbox after a pick when its `open`
+   is on the urgent path, a part's close of a controlled overlay that has no
+   `openChangeAction` (a fact, 3.9.14), every other fact (3.9), every urgent state (2.6),
+   every optimistic value, and every deferred render (the content regions, Combobox's
+   results). A controlled value written urgently by the parent is applied to the DOM at once
+   even while a request of the same owner is still held (3.9.15).
 
    **Still held:** a dispatch with an action prop, synchronous or async (it waits for its own
    action, and with it for every other pending one; the table above says why a synchronous one
    is not urgent); a controlled owner whose parent writes its state in the action
-   (`openChangeAction={setOpen}`); the consumer's own transitions (a router navigation); and the
-   commit that clears `data-pending` of an awaited dispatch. A controlled overlay the app must open while a save may be pending is
+   (`openChangeAction={setOpen}`), a Close part's request on it included; every `setState`
+   the consumer makes inside an action, whatever the part (closing a controlled dialog and
+   navigating from a Combobox's `valueChangeAction`, opening a dialog from a `Menu.Item`'s
+   `action`); the consumer's own transitions (a router navigation); and the commit that clears
+   `data-pending` of an awaited dispatch. The library cannot lift these: the update is the
+   consumer's, and inside an action it is a transition update. The consumer leaves the
+   action's scope for an update that must not wait (`queueMicrotask`, or a DOM handler on the
+   `render` element), and the docs recipes show it. A controlled overlay the app must open while a save may be pending is
    opened with a plain `setState` from the app's own handler; the content regions read the
    deferred value, so that urgent open shows no fallback either.
 
@@ -1615,8 +1644,8 @@ re-show.) The component doc says so explicitly.
 
 ### 3.3 When uncontrolled state is committed
 
-**On the urgent path** (2.3: uncontrolled, no action prop): in the dispatch itself, with an
-urgent `setState`, outside any transition.
+**On the urgent path** (2.3: uncontrolled, no action prop of the consumer's): in the dispatch
+itself, with an urgent `setState`, outside any transition.
 
 - Single-valued state: `next`. The write supersedes every dispatch still in flight exactly as a
   later awaited dispatch would (they no longer commit, and a later rejection of one is
@@ -2454,10 +2483,18 @@ alternative.
   `openChangeAction`'s synchronous prefix still runs during the event dispatch (2.3 item 3)
   and a Root on the urgent path closes in that event, whatever is pending elsewhere (3.3).
   Such a part shows the owner's `pending` from its activation until the owner's `pending`
-  ends (it remembers that it made the latest request). A
+  ends (it remembers that it made the latest request). On a controlled Root with no
+  `openChangeAction` the close is a fact (3.9.14) and the part shows no `pending` at all. A
   close that ends up not happening (a controlled parent that does not adopt it, a fact that
   superseded it, 3.9.5) ends the part's `pending` when the request settles. JS-free mode
   without `action` has no pending state: the browser closes at once.
+- **A popup is kept open for an action only when the action's `data-pending` is inside it**
+  (2.3, "One state's action holds one state"). A pure trigger in a popup (`Menu.Item`, a
+  Close part with `action`) has no other surface, so the popup stays until its action
+  resolved. A value control's owner surface is outside its popup (Combobox's Input, with the
+  optimistic text; a Select's Trigger), so the popup closes with the pick and the surface
+  outside shows `data-pending` for the save. The option the user picked still carries
+  `data-pending` if the listbox is opened again while the save runs.
 - **Panels** do not get `data-pending`; a panel is either committed-visible or not, and an
   overlay's Popup is a panel: a stylesheet that wants the whole popup to react selects on
   the part inside it (`.dialog:has([data-pending])`). Consumers who
