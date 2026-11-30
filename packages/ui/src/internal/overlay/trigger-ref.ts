@@ -17,8 +17,9 @@ export function registerTrigger(
   part: string,
 ): () => void {
   // A Trigger's own cleanup clears the ref first (a remount, StrictMode, a ref change), so a
-  // registered element here is another, still mounted Trigger.
-  if (isDev && triggerRef.current !== null) {
+  // registered element here is another, still mounted Trigger. The same element again is a
+  // re-attach, not a second Trigger (merged refs coalesce those, conventions 1.4).
+  if (isDev && triggerRef.current !== null && triggerRef.current !== element) {
     if (!warned.has(triggerRef)) {
       warned.add(triggerRef);
       console.error(

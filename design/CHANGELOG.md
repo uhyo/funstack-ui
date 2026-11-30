@@ -18766,3 +18766,43 @@ Implementation notes (not rules), from the review of `dev/241`:
 - **`has` identity.** `has` is memoised on the content of the present set, not on the state
   object. A commit that unregisters and registers the same key (a keyed remount of a Panel)
   schedules two equal sets, and the Tabs do not re-render.
+
+## 2026-11-30, #243: merged refs tolerate React-18-style callers (`dev/243`)
+
+Dogfood run 6, F1. `render={<Link to="/" />}` with react-router 8.5.3, the integration the
+NavigationMenu props table recommends, crashed on the first re-render.
+
+- **Root cause (confirmed).** react-router's `Link` merges its forwarded ref with its own through
+  a React-18-style `mergeRefs`: a new function on every render, no cleanup. React therefore
+  detaches it with `null` and attaches it again on every commit, and calls the part's merged ref
+  the same way. The old `mergeRefs` passed `null` straight to every inner ref, so the library's
+  cleanup-style callbacks threw (`addEventListener`, `tabIndex`, `toggleAttribute`,
+  `compareDocumentPosition`, ... of `null`). Their cleanups were never called (the caller drops
+  the return value), so each re-attach also ran setup again: the "a second … Trigger mounted"
+  warnings were a Trigger registering over its own earlier registration. The new sweep showed
+  this broke nearly every part with `render`, not only the three in the report. `Avatar.Image`
+  also passed its listener ref unmerged: `useMergedRefs` returned a single ref as it was.
+- **Rule added (conventions 1.4 "Merged refs").** `mergeRefs` keeps one attachment per inner
+  ref and element, with a count. `null` is a detach that completes in a microtask, and an attach
+  of the same element before then cancels it. An attach of another element completes the old
+  detach first. The cleanup React 19 calls still detaches at once. `useMergedRefs` now wraps a
+  single callback ref too. `registerTrigger` also no longer warns when the element it is given
+  is the one already registered.
+- **Why a microtask, not a synchronous detach and attach.** A synchronous cycle would re-run
+  every setup on every render. Some setups update state (`HoverCard.Trigger`'s
+  `setTriggerElement`), so this risks a render loop with a component that re-renders on every
+  commit. React runs the detach and the attach of one commit synchronously, in the mutation and
+  layout phases, so the microtask always comes after both. The cost: under such a caller, a real
+  unmount runs the part's cleanups one microtask late.
+- **Not normalised.** On a part with no library ref, `mergeRenderRef` still passes a single
+  consumer or element ref through as it is (it is unmemoised, and wrapping it would detach and
+  re-attach the consumer's ref on every render). That ref and the element are both the
+  consumer's.
+- **Tests.** `src/__tests__/old-style-ref.test.tsx` has the jsdom rows for NavigationMenu.Link,
+  HoverCard.Trigger, Popover.Trigger, Menu.Item and Tooltip.Trigger with a faithful fake
+  (`OldStyleRef`), and a row with the real react-router `Link` (now a devDependency of
+  `packages/ui`). `src/__tests__/render-sweep.test.tsx` renders every public part with `render`
+  under `OldStyleRef`, re-renders it and checks for no throw, no warning and a stable listener
+  count. The part list is typed from the package exports (`src/__tests__/render-parts.ts`), so
+  a new part must be swept. `merge-props.test.ts` pins the transitions. All these rows fail
+  before the fix: 16 of the 19 sweep rows fail, nearly all with a `null` TypeError.

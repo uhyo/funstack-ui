@@ -405,6 +405,31 @@ const tabRef = useRef<HTMLButtonElement>(null);
 
 Parts that render no DOM (`Tooltip.Root`) do not accept `ref`.
 
+**Merged refs.** The ref a part puts on its element (the library's own refs, the consumer's `ref`
+and a `render` element's ref) is one callback built by `mergeRefs` (`internal/merge-props.ts`):
+by `useRender`, `useMergedRefs` (`internal/use-merged-refs.ts`) or `mergeRenderRef`. It is
+handed to the `render` element, and a component there may call it React-18-style: react-router's
+`Link` merges refs with a new function on every render and returns no cleanup, so React calls
+the part's ref with `null` and then with the same element on every re-render (#243). The merged
+callback normalises that, so the inner refs (the library's cleanup-style callbacks, which never
+take `null`) only see real attach and detach transitions:
+
+- An attach of the element already attached does nothing.
+- `null` is a detach completed after the commit (a microtask). An attach of the same element
+  before then cancels it: a re-attach runs no cleanup and no setup, registers no second
+  Trigger and adds no listener.
+- An attach of another element first completes the old element's detach, at once (a pending
+  one included).
+- Each inner ref is called once per element, however many merged callbacks hold it there.
+- The cleanup that React 19 calls still detaches at once.
+
+So no internal callback ref reaches an element unmerged when that element may be a component:
+`useMergedRefs` wraps even a single callback ref. Only object refs, and the consumer's and render
+element's own refs on a part that has no library ref (`mergeRenderRef`), pass through as they
+are. Calling a ref with `null` is still legal in React 19. Every part with `render` is swept with
+such a component in `src/__tests__/render-sweep.test.tsx`; the real react-router `Link` rows are
+in `src/__tests__/old-style-ref.test.tsx`.
+
 ### 1.5 Native prop pass-through
 
 A part's props type is the rendered element's props (`ComponentPropsWithRef<"button">`) minus the
