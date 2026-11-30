@@ -7,10 +7,7 @@ import type {
   ViewTransitionClass,
 } from "react";
 import type { AnchorAlign, AnchorSide } from "../internal/overlay/anchor-position.js";
-import {
-  openCloseTransitionTypes,
-  useTransitionBoundary,
-} from "../internal/transition-boundary.js";
+import { useTransitionBoundary } from "../internal/transition-boundary.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useJsFreePropWarnings } from "../internal/overlay/overlay-popup.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
@@ -20,9 +17,6 @@ import { resolveStateValue, useRender } from "../internal/use-render.js";
 import { titleDescriptionRefs } from "../internal/use-title-description.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import { PopoverPopupContext, usePopoverContext } from "./popover-context.js";
-
-/** The types a string `transition` is keyed on (conventions 5.1, "The string is a type map"). */
-const TRANSITION_TYPES = openCloseTransitionTypes("popover");
 
 /** `inline-start` / `inline-end` follow the popup's `direction` (conventions 13.1). */
 export type PopoverSide = AnchorSide;
@@ -111,15 +105,17 @@ export interface PopoverPopupProps extends Omit<
    */
   initialFocus?: RefObject<HTMLElement | null> | string;
   /**
-   * Library mode only. The class of the `<ViewTransition>` around the popover element itself.
-   * A string animates the commits the library dispatched, which carry `fsui-popover-open` or
-   * `fsui-popover-close` (Trigger, Close), in all engines, plus the Popup's own mount and
-   * unmount; an unrelated commit or a content change inside the open popover starts no view
-   * transition through it. A controlled `open` the parent changes in its own transition animates
-   * when that transition calls `addTransitionType("fsui-popover-open")` (or `-close`). A type map
-   * is React's, passed as `default` unchanged: end it with `default: "none"`, or every transition
-   * on the page runs a view transition. Dismissals (Escape, click outside) are the browser's and
-   * animate with CSS only. Ignored (dev warning) in JS-free mode.
+   * Library mode only. The class of the `<ViewTransition>` around the popup element. A string
+   * animates this popover's own opens and closes that the library dispatched, in all engines, and
+   * its own mount and unmount: it is keyed on the Root's internal instance type, so another
+   * popover, an unrelated commit and a content change inside the open popup start no view
+   * transition through it. A controlled `open` the parent changes in its own transition needs a
+   * map keyed on `fsui-popover-open` / `-close` plus `addTransitionType("fsui-popover-open")` (or
+   * `-close`) in that transition; the string alone does not answer it. A type map is React's,
+   * passed as `default` unchanged: it names every popover that has it in every commit with its
+   * types, and each of them plays the class, so end it with `default: "none"` and use a class
+   * with motion only on a popover that is alone on the page. Dismissals (Escape, a click outside)
+   * are the browser's and animate with CSS only. Ignored (dev warning) in JS-free mode.
    *
    * Static: setting or unsetting it remounts the element. Any value, `"none"` included, makes a
    * mount or `<Activity>` reveal of the Popup inside a transition start a document view
@@ -234,7 +230,7 @@ export function PopoverPopup({
   return useTransitionBoundary(
     "Popover.Popup",
     isLibrary ? transition : undefined,
-    TRANSITION_TYPES,
+    ctx.instanceType,
     element,
   );
 }

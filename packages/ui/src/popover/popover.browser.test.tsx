@@ -1853,5 +1853,5 @@ unrelatedUpdateRows("Popover.Popup", {
   show: openVtPopover,
   dispatch: { name: "the Trigger's open", run: openVtPopover },
   isShown: vtShown,
-  controlledType: "fsui-popover-open",
+  kind: "fsui-popover-open",
 });

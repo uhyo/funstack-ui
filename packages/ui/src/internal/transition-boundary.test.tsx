@@ -24,7 +24,8 @@ import { Accordion } from "../accordion/index.js";
 import { Button } from "../button/index.js";
 import { Dialog } from "../dialog/index.js";
 import { Tabs } from "../tabs/index.js";
-import { openCloseTransitionTypes, useTransitionBoundary } from "./transition-boundary.js";
+import { useTransitionBoundary } from "./transition-boundary.js";
+import { instanceTransitionType } from "./transition-types.js";
 
 let calls: Mock<() => never>;
 
@@ -40,12 +41,12 @@ afterEach(() => {
 });
 
 describe("useTransitionBoundary (conventions 5.1, #242)", () => {
-  const TYPES = openCloseTransitionTypes("thing");
+  const TYPE = instanceTransitionType("_r_1_");
   type BoundaryProps = { default: unknown; enter?: unknown; exit?: unknown; children: unknown };
   let rendered: ReactNode[] = [];
   const node = <span />;
   function Part({ transition, tick: _tick }: { transition?: ViewTransitionClass; tick?: number }) {
-    const out = useTransitionBoundary("Thing.Part", transition, TYPES, node);
+    const out = useTransitionBoundary("Thing.Part", transition, TYPE, node);
     rendered.push(out);
     return out;
   }
@@ -55,8 +56,10 @@ describe("useTransitionBoundary (conventions 5.1, #242)", () => {
     rendered = [];
   });
 
-  it("openCloseTransitionTypes gives the open and close kinds, never the base type", () => {
-    expect(TYPES).toEqual(["fsui-thing-open", "fsui-thing-close"]);
+  it("instanceTransitionType escapes what a CSS identifier cannot hold", () => {
+    expect(TYPE).toBe("fsui-i-_5f_r_5f_1_5f_");
+    expect(instanceTransitionType("_r_1_", "a b")).toBe("fsui-i-_5f_r_5f_1_5f_-a_20_b");
+    expect(instanceTransitionType("«r1»")).toMatch(/^fsui-i-[A-Za-z0-9_-]+$/);
   });
 
   it("returns the node itself when transition is undefined", () => {
@@ -65,17 +68,13 @@ describe("useTransitionBoundary (conventions 5.1, #242)", () => {
   });
 
   it.each(["fade", "auto"])(
-    "a string %j is a type map of the part's types plus enter and exit",
+    "a string %j is a type map keyed on the owner's instance type, plus enter and exit",
     (transition) => {
       render(<Part transition={transition} />);
       const el = last();
       expect(isValidElement(el)).toBe(true);
       expect(el.type).toBe(ViewTransition);
-      expect(el.props.default).toEqual({
-        "fsui-thing-open": transition,
-        "fsui-thing-close": transition,
-        default: "none",
-      });
+      expect(el.props.default).toEqual({ [TYPE]: transition, default: "none" });
       expect(el.props.enter).toBe(transition);
       expect(el.props.exit).toBe(transition);
       expect(el.props.children).toBe(node);
@@ -103,11 +102,7 @@ describe("useTransitionBoundary (conventions 5.1, #242)", () => {
     expect(last().props.default).toBe(first);
     rerender(<Part transition="slide" tick={2} />);
     expect(last().props.default).not.toBe(first);
-    expect(last().props.default).toEqual({
-      "fsui-thing-open": "slide",
-      "fsui-thing-close": "slide",
-      default: "none",
-    });
+    expect(last().props.default).toEqual({ [TYPE]: "slide", default: "none" });
   });
 });
 

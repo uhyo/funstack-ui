@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffectEvent, useLayoutEffect, useMemo, useRef } from "react";
+import { useCallback, useEffectEvent, useId, useLayoutEffect, useMemo, useRef } from "react";
 import type {
   ComponentPropsWithRef,
   CSSProperties,
@@ -20,11 +20,8 @@ import {
   useDetailsCheck,
   writeOpen,
 } from "../internal/details-summary.js";
-import {
-  openCloseTransitionTypes,
-  useTransitionBoundary,
-} from "../internal/transition-boundary.js";
-import { transitionTypes } from "../internal/transition-types.js";
+import { useTransitionBoundary } from "../internal/transition-boundary.js";
+import { instanceTransitionType, transitionTypes } from "../internal/transition-types.js";
 import type {
   ActionDetails,
   ChangeAction,
@@ -40,9 +37,6 @@ import { useRender } from "../internal/use-render.js";
 import { CollapsibleContext } from "./collapsible-context.js";
 
 import type { CollapsibleContextValue } from "./collapsible-context.js";
-
-/** The types a string `transition` is keyed on (conventions 5.1, "The string is a type map"). */
-const TRANSITION_TYPES = openCloseTransitionTypes("collapsible");
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -132,14 +126,16 @@ export interface CollapsibleRootProps extends Omit<
   experimental_interpolateSize?: boolean;
   /**
    * Library mode only. The class of the `<ViewTransition>` around the `<details>`. A string
-   * animates the commits that carry `fsui-collapsible-open` or `fsui-collapsible-close` (the
-   * commit that ends an action: the `open` attribute flip, not the optimistic `data-open` flip)
-   * and the Collapsible's own mount and unmount; content that changes inside it and an
-   * unrelated commit start no view transition through it. A controlled `open` the parent
-   * changes in its own transition animates when that transition calls
-   * `addTransitionType("fsui-collapsible-open")` (or `-close`). A type map is React's, passed
-   * as `default` unchanged: end it with `default: "none"`, or every transition on the page runs
-   * a view transition. Ignored (dev warning) in JS-free mode.
+   * animates this Collapsible's own opens and closes that the library dispatched (the commit that
+   * ends an action: the `open` attribute flip, not the optimistic `data-open` flip) and its own
+   * mount and unmount: it is keyed on the Root's internal instance type, so another Collapsible,
+   * content that changes inside it and an unrelated commit start no view transition through it. A
+   * controlled `open` the parent changes in its own transition needs a map keyed on
+   * `fsui-collapsible-open` / `-close` plus `addTransitionType`. A type map is React's, passed as
+   * `default` unchanged: it names every Collapsible that has it in every commit with its types,
+   * and each of them plays the class, so end it with `default: "none"` and use a class with
+   * motion only on a Collapsible that is alone on the page. Ignored (dev warning) in JS-free
+   * mode.
    *
    * Static: setting or unsetting it remounts the element. Any value, `"none"` included, makes a
    * mount or `<Activity>` reveal inside a transition start a document view transition (a ~250 ms
@@ -190,6 +186,10 @@ export function CollapsibleRoot({
         "between JS-free and library mode is not supported.",
   );
 
+  // The Root's instance type (conventions 5.1): the key of a string `transition` on the Root
+  // and the Panel, added to every dispatch that changes `open`.
+  const id = useId();
+  const instanceType = useMemo(() => instanceTransitionType(id), [id]);
   const { committed, optimistic, pending, dispatch, latestInFlight } = useControllableAction<
     boolean,
     CollapsibleOpenChangeDetails
@@ -199,7 +199,10 @@ export function CollapsibleRoot({
     initialValue: false,
     action: openChangeAction,
     // `open` / `close`: the kinds of every open state in the library (conventions 5.3).
-    transitionTypes: (next) => transitionTypes("collapsible", next ? "open" : "close"),
+    transitionTypes: (next, prev) => [
+      ...transitionTypes("collapsible", next ? "open" : "close"),
+      ...(next !== prev ? [instanceType] : []),
+    ],
     // Single-valued: no reducer, latest dispatch wins (design 4.1).
     warn: { component: "Collapsible.Root", prop: "open" },
   });
@@ -308,8 +311,17 @@ export function CollapsibleRoot({
       committedOpen,
       optimisticOpen,
       dispatch: dispatchActivate,
+      instanceType,
     }),
-    [isLibrary, disabled, rootPending, committedOpen, optimisticOpen, dispatchActivate],
+    [
+      isLibrary,
+      disabled,
+      rootPending,
+      committedOpen,
+      optimisticOpen,
+      dispatchActivate,
+      instanceType,
+    ],
   );
 
   const element = useRender<ComponentPropsWithRef<"details">, CollapsibleRootState>({
@@ -344,7 +356,7 @@ export function CollapsibleRoot({
   return useTransitionBoundary(
     "Collapsible.Root",
     isLibrary ? transition : undefined,
-    TRANSITION_TYPES,
+    instanceType,
     <CollapsibleContext value={context}>{element}</CollapsibleContext>,
   );
 }

@@ -23,8 +23,8 @@
 import { act, render, screen } from "@testing-library/react";
 import { userEvent } from "vitest/browser";
 import { useState } from "react";
-import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ReactNode, ViewTransitionClass } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { expectInvokerExpanded } from "../__tests__/ax-tree.js";
 import { centre, mouse } from "../__tests__/browser-commands.js";
 import { user } from "../__tests__/browser-user.js";
@@ -1412,47 +1412,89 @@ unrelatedUpdateRows("Menu.Popup", {
   show: openVtMenu,
   dispatch: { name: "the Trigger's open", run: openVtMenu },
   isShown: vtShown,
-  controlledType: "fsui-menu-open",
+  kind: "fsui-menu-open",
 });
 
-// #242 open point 4 (design/components/menu.md 13.2): a submenu's open carries `fsui-menu-open`,
-// the type the parent Popup's string is keyed on, and it changes DOM inside the parent's boundary
-// (the submenu's content, the SubmenuTrigger's pending flag), so the parent cross-fades in that
-// commit, as it did before #242. Pinned so a change is noticed; see the design note.
-describe("a submenu's open and the parent Popup's string transition (#242)", () => {
+// #242 (menu.md 9, conventions 5.1 "The instance type"): a submenu's Root is its own owner, so
+// its open adds its own instance type. A string on the parent Popup is not named and does not
+// play; a string on the submenu's Popup animates the submenu. A map keyed on `fsui-menu-open`
+// on the parent names it in every menu's open, the submenu's included, and it plays (React's
+// behaviour, documented).
+describe("a submenu's open and the parent Popup's transition (#242)", () => {
   beforeEach(() => {
     leaveActEnvironment();
     addStyle(`
-      ::view-transition-old(.fade) { animation: 80ms both submenu-vt-out; }
-      ::view-transition-new(.fade) { animation: 80ms both submenu-vt-in; }
+      ::view-transition-old(.menu-in) { animation: 80ms both submenu-vt-out; }
+      ::view-transition-new(.menu-in) { animation: 80ms both submenu-vt-in; }
       @keyframes submenu-vt-out { to { opacity: 0; } }
       @keyframes submenu-vt-in { from { opacity: 0; } }
     `);
   });
+  afterEach(async () => {
+    await viewTransitionFinished();
+  });
 
-  it('transition="fade" on the parent only: the submenu open runs one view transition that animates the parent', async () => {
+  /** Opens the root menu, then the submenu, and reads the two popups' images at `ready`. */
+  async function openSubmenu(parent: ViewTransitionClass) {
     render(
-      <Basic popup={{ transition: "fade" }}>
-        <Submenu />
+      <Basic popup={{ transition: parent }}>
+        <Menu.Item data-testid="rename">Rename</Menu.Item>
+        <Menu.Root>
+          <Menu.SubmenuTrigger data-testid="move">Move to</Menu.SubmenuTrigger>
+          <Menu.Popup data-testid="subpopup" style={popupStyle} transition="menu-in">
+            <Menu.Item data-testid="inbox">Inbox</Menu.Item>
+          </Menu.Popup>
+        </Menu.Root>
       </Basic>,
     );
     trigger().click();
     await expect.poll(() => isOpen()).toBe(true);
     await viewTransitionFinished();
-    const vt = spyViewTransitions();
+    const names = { parent: "", sub: "" };
+    const vt = spyViewTransitions(() => {
+      names.parent = getComputedStyle(popup()).getPropertyValue("view-transition-name");
+      names.sub = getComputedStyle(sub()).getPropertyValue("view-transition-name");
+    });
     try {
       item("move").click();
       await expect.poll(() => isOpen(sub())).toBe(true);
       expect(vt.calls()).toBe(1);
       await vt.transitions[0]!.ready;
-      const names = document
-        .getAnimations()
-        .map((animation) => (animation as CSSAnimation).animationName ?? "");
+      const images = (name: string) =>
+        document
+          .getAnimations()
+          .filter((animation) =>
+            (animation as CSSAnimation).animationName?.startsWith("submenu-vt"),
+          )
+          .map((animation) => (animation.effect as KeyframeEffect).pseudoElement ?? "")
+          .filter((pseudo) => name !== "none" && pseudo.endsWith(`(${name})`))
+          .map((pseudo) => pseudo.replace(/\(.*\)$/, ""))
+          .sort();
+      const seen = { names, parent: images(names.parent), sub: images(names.sub) };
       await vt.transitions[0]!.finished;
-      // The parent's old and new images cross-fade (the submenu has no boundary of its own).
-      expect(names).toEqual(expect.arrayContaining(["submenu-vt-out", "submenu-vt-in"]));
+      return seen;
     } finally {
       vt.restore();
     }
+  }
+
+  it('transition="menu-in" on both: the parent is not named; the submenu\'s Popup plays new', async () => {
+    const seen = await openSubmenu("menu-in");
+    expect(seen.names.parent, JSON.stringify(seen)).toBe("none");
+    expect(seen.parent).toEqual([]);
+    expect(seen.sub, JSON.stringify(seen)).toContain("::view-transition-new");
+  });
+
+  it("a map keyed on fsui-menu-open on the parent (React's): the parent is named and plays its class", async () => {
+    const seen = await openSubmenu({
+      "fsui-menu-open": "menu-in",
+      "fsui-menu-close": "menu-in",
+      default: "none",
+    });
+    expect(seen.names.parent, JSON.stringify(seen)).not.toBe("none");
+    expect(seen.parent, JSON.stringify(seen)).toEqual([
+      "::view-transition-new",
+      "::view-transition-old",
+    ]);
   });
 });

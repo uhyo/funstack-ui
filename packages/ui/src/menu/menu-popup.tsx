@@ -19,10 +19,7 @@ import { listenInvokerPresses } from "../internal/overlay/invokers.js";
 import { isPopoverOpen } from "../internal/overlay/popover-open.js";
 import { capturePointer } from "../internal/pointer-capture.js";
 import { FSUI_PRECEDENCE } from "../internal/shipped-styles.js";
-import {
-  openCloseTransitionTypes,
-  useTransitionBoundary,
-} from "../internal/transition-boundary.js";
+import { useTransitionBoundary } from "../internal/transition-boundary.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useElementCheck } from "../internal/use-element-check.js";
 import { useLatest } from "../internal/use-latest.js";
@@ -39,9 +36,6 @@ import { scheduleHoverClose } from "./menu-hover.js";
 import { listenOutside } from "./menu-outside.js";
 import { MENU_POINT_HREF, MENU_POINT_RULES, pointStyle } from "./menu-point.js";
 import { useMenuKeyboard } from "./use-menu-keyboard.js";
-
-/** The types a string `transition` is keyed on (conventions 5.1, "The string is a type map"). */
-const TRANSITION_TYPES = openCloseTransitionTypes("menu");
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -140,17 +134,19 @@ export interface MenuPopupProps extends Omit<
    */
   experimental_focusGroup?: boolean;
   /**
-   * The class of the `<ViewTransition>` around the popup element. A string animates the commits
-   * that carry `fsui-menu-open` or `fsui-menu-close`: the opening commit and every
-   * library-driven close (an item's activation, the Trigger, ArrowLeft, hover leaving a
-   * submenu) in all engines, plus the Popup's own mount and unmount. A `CheckboxItem` or
-   * `RadioGroup` dispatch in an open menu carries neither and starts no view transition through
-   * it; a submenu's open carries `fsui-menu-open`, so a parent Popup with a string animates then
-   * too. A controlled `open` the parent changes in its own transition animates when that
-   * transition calls `addTransitionType("fsui-menu-open")` (or `-close`). A type map is React's,
-   * passed as `default` unchanged: end it with `default: "none"`, or every transition on the page
-   * runs a view transition. Dismissals (Escape, a click outside, Tab) animate with CSS only.
-   * Without it the part renders no `<ViewTransition>`.
+   * The class of the `<ViewTransition>` around the popup element. A string animates this menu's
+   * own opens and closes that the library dispatched, in all engines, and its own mount and
+   * unmount: it is keyed on the Root's internal instance type, so another menu, an unrelated
+   * commit and a content change inside the open popup start no view transition through it. A
+   * submenu's Root is its own owner, so a submenu's open does not name the parent Popup; a map
+   * keyed on `fsui-menu-open` does, and the parent plays its class then. A controlled `open` the
+   * parent changes in its own transition needs a map keyed on `fsui-menu-open` / `-close` plus
+   * `addTransitionType("fsui-menu-open")` (or `-close`) in that transition; the string alone does
+   * not answer it. A type map is React's, passed as `default` unchanged: it names every menu that
+   * has it in every commit with its types, and each of them plays the class, so end it with
+   * `default: "none"` and use a class with motion only on a menu that is alone on the page.
+   * Dismissals (Escape, a click outside, Tab) animate with CSS only. Without it the part renders
+   * no `<ViewTransition>`.
    *
    * Static: setting or unsetting it remounts the element. Any value, `"none"` included, makes a
    * mount or `<Activity>` reveal of the Popup inside a transition start a document view
@@ -448,7 +444,7 @@ export function MenuPopup({
     ref,
   });
 
-  return useTransitionBoundary("Menu.Popup", transition, TRANSITION_TYPES, element);
+  return useTransitionBoundary("Menu.Popup", transition, popover.instanceType, element);
 }
 
 MenuPopup.displayName = "MenuPopup";

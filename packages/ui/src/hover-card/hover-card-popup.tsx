@@ -4,10 +4,7 @@ import type { AnchorAlign, AnchorSide } from "../internal/overlay/anchor-positio
 import { eventSource } from "../internal/overlay/invokers.js";
 import { usePopoverPopup } from "../internal/overlay/use-popover-popup.js";
 import { useAnchoredPlacement } from "../internal/overlay/use-resolved-placement.js";
-import {
-  openCloseTransitionTypes,
-  useTransitionBoundary,
-} from "../internal/transition-boundary.js";
+import { useTransitionBoundary } from "../internal/transition-boundary.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
 import { useRender } from "../internal/use-render.js";
@@ -15,9 +12,6 @@ import type { DataAttributes } from "../internal/use-render.js";
 import { resolveStateValue } from "../internal/use-render.js";
 import { useHoverCardContext } from "./hover-card-context.js";
 import { blurFocusInside } from "./use-hover-card-interest.js";
-
-/** The types a string `transition` is keyed on (conventions 5.1, "The string is a type map"). */
-const TRANSITION_TYPES = openCloseTransitionTypes("hover-card");
 
 /** `inline-start` / `inline-end` follow the popup's `direction` (conventions 13.1). */
 export type HoverCardSide = AnchorSide;
@@ -85,15 +79,17 @@ export interface HoverCardPopupProps extends Omit<
    */
   experimental_hint?: boolean;
   /**
-   * The class of the `<ViewTransition>` around the popover element. A string animates the
-   * commits that carry `fsui-hover-card-open` or `fsui-hover-card-close` (the opening commit; a
-   * controlled open or close when the parent's transition calls
-   * `addTransitionType("fsui-hover-card-open")` or `-close`), plus the Popup's own mount and
-   * unmount. A content change inside the open card in a commit of its own (a skeleton swapped
-   * for the content) starts no view transition through it; wrap that content in your own
-   * `<ViewTransition>` to animate it. A type map is React's, passed as `default` unchanged: end
-   * it with `default: "none"`, or every transition on the page runs a view transition. Every
-   * close the user causes is a fact and animates with CSS only.
+   * The class of the `<ViewTransition>` around the popup element. A string animates this card's
+   * own opens and closes that the library dispatched, in all engines, and its own mount and
+   * unmount: it is keyed on the Root's internal instance type, so another card, an unrelated
+   * commit and a content change inside the open popup start no view transition through it. A
+   * controlled `open` the parent changes in its own transition needs a map keyed on
+   * `fsui-hover-card-open` / `-close` plus `addTransitionType("fsui-hover-card-open")` (or
+   * `-close`) in that transition; the string alone does not answer it. A type map is React's,
+   * passed as `default` unchanged: it names every card that has it in every commit with its
+   * types, and each of them plays the class, so end it with `default: "none"` and use a class
+   * with motion only on a card that is alone on the page. Every close the user causes is a fact
+   * and animates with CSS only.
    *
    * Static: setting or unsetting it remounts the element. Any value, `"none"` included, makes a
    * mount or `<Activity>` reveal of the Popup inside a transition start a document view
@@ -195,7 +191,7 @@ export function HoverCardPopup({
     ref,
   });
 
-  return useTransitionBoundary("HoverCard.Popup", transition, TRANSITION_TYPES, element);
+  return useTransitionBoundary("HoverCard.Popup", transition, ctx.instanceType, element);
 }
 
 HoverCardPopup.displayName = "HoverCardPopup";

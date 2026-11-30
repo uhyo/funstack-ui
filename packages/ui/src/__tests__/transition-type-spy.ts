@@ -26,7 +26,19 @@ export function withTransitionTypeSpy<R extends { addTransitionType: (type: stri
   };
 }
 
-/** The types recorded since the last `mockClear()`, in order. */
+/**
+ * The public types recorded since the last `mockClear()`, in order. The internal instance types
+ * (`fsui-i-…`, conventions 5.1) are left out: `recordedInstanceTypes` has them.
+ */
 export function recordedTransitionTypes(): string[] {
-  return addTransitionTypeSpy.mock.calls.map(([type]) => type);
+  return addTransitionTypeSpy.mock.calls
+    .map(([type]) => type)
+    .filter((type) => !type.startsWith("fsui-i-"));
+}
+
+/** The internal instance types (`fsui-i-…`) recorded since the last `mockClear()`, in order. */
+export function recordedInstanceTypes(): string[] {
+  return addTransitionTypeSpy.mock.calls
+    .map(([type]) => type)
+    .filter((type) => type.startsWith("fsui-i-"));
 }

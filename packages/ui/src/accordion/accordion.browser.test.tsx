@@ -5,6 +5,7 @@
 // Chromium through vitest browser mode.
 import { act, render, screen } from "@testing-library/react";
 import { useState } from "react";
+import type { ViewTransitionClass } from "react";
 import { user } from "../__tests__/browser-user.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -205,37 +206,73 @@ unrelatedUpdateRows("Accordion.Item and Accordion.Panel", {
   show: expandVt,
   dispatch: { name: "a Trigger's expand", run: expandVt },
   isShown: vtExpanded,
-  controlledType: "fsui-accordion-open",
+  kind: "fsui-accordion-open",
+  secondContrast: false,
+  Second: ({ transition }) => (
+    <Accordion.Root defaultValue={["o"]}>
+      <Accordion.Item value="o" transition={transition} data-testid="vt-second">
+        <Accordion.Trigger>Other</Accordion.Trigger>
+        <Accordion.Panel>Other panel</Accordion.Panel>
+      </Accordion.Item>
+    </Accordion.Root>
+  ),
   contrast: "inside",
 });
 
-// #242, accordion.md 8.3: types belong to the commit, so every Item with a string is named when
-// any item opens, and the open items below the opening one slide to their new place. What the
-// design says of an item that neither changed nor moved ("hidden by React") does not hold in
-// react-dom 19.3.1: React hides unchanged boundaries only in a commit where no boundary changed,
-// so the item above keeps its name and plays the class on identical old and new images (same
-// with a hand-written map). Pinned so a React change is noticed (memo/developer/issue-242.md).
-describe("Accordion siblings with a string transition (#242)", () => {
+// #242, accordion.md 8.3, conventions 5.1 "The instance type". Items w (open, above), x (opens),
+// y and z (open, below). A string is keyed on the item's own instance type: only x is named. A
+// map keyed on the public kind names every item that has it, and react-dom 19.3.1 keeps the
+// class on each of them once one changed size, so all four play it (React's behaviour). The
+// documented recipe to move the siblings: the "auto" map on the Item, the string on the Panel.
+describe("Accordion siblings and transition (#242)", () => {
+  const ITEMS = ["w", "x", "y", "z"] as const;
+  const KIND_MAP: ViewTransitionClass = {
+    "fsui-accordion-open": "slide",
+    "fsui-accordion-close": "slide",
+    default: "none",
+  };
+  const MOVE: ViewTransitionClass = {
+    "fsui-accordion-open": "auto",
+    "fsui-accordion-close": "auto",
+    default: "none",
+  };
+
   beforeEach(() => {
     leaveActEnvironment();
     addStyle(`
       ::view-transition-old(.slide) { animation: 80ms both sibling-out; }
       ::view-transition-new(.slide) { animation: 80ms both sibling-in; }
+      ::view-transition-old(.fade) { animation: 80ms both panel-out; }
+      ::view-transition-new(.fade) { animation: 80ms both panel-in; }
       @keyframes sibling-out { to { opacity: 0; } }
       @keyframes sibling-in { from { opacity: 0; } }
+      @keyframes panel-out { to { opacity: 0; } }
+      @keyframes panel-in { from { opacity: 0; } }
     `);
   });
   afterEach(async () => {
     await viewTransitionFinished();
   });
 
-  it('transition="slide" on every Item: opening one names every item; the open items below it move, the one above does not move but plays the class', async () => {
+  interface Seen {
+    /** Each item's and each panel's `view-transition-name` when React started the transition. */
+    readonly names: Map<string, string>;
+    /** The keys (`w`, `panel-x`, …) whose group's UA animation changes the transform. */
+    readonly moved: string[];
+    /** The keys whose `new` image plays `keyframes`. */
+    readonly playing: (keyframes: string) => string[];
+    /** The animation names on the root's images. */
+    readonly root: string[];
+  }
+
+  /** Renders the four items, opens x and reads what animates at `ready`. */
+  async function openX(item: ViewTransitionClass, panel?: ViewTransitionClass): Promise<Seen> {
     render(
       <Accordion.Root defaultValue={["w", "y", "z"]}>
-        {(["w", "x", "y", "z"] as const).map((v) => (
-          <Accordion.Item key={v} value={v} data-testid={`item-${v}`} transition="slide">
+        {ITEMS.map((v) => (
+          <Accordion.Item key={v} value={v} data-testid={`item-${v}`} transition={item}>
             <Accordion.Trigger data-testid={`trigger-${v}`}>{v}</Accordion.Trigger>
-            <Accordion.Panel>
+            <Accordion.Panel data-testid={`panel-${v}`} transition={panel}>
               <div style={{ height: 40 }}>{`panel ${v}`}</div>
             </Accordion.Panel>
           </Accordion.Item>
@@ -244,11 +281,17 @@ describe("Accordion siblings with a string transition (#242)", () => {
     );
     await viewTransitionFinished();
     // React writes each named boundary's `view-transition-name` before it calls
-    // startViewTransition: read them there to tell the items' groups apart.
+    // startViewTransition: read them there to tell the groups apart.
     const names = new Map<string, string>();
     const vt = spyViewTransitions(() => {
-      for (const v of ["w", "x", "y", "z"]) {
-        names.set(v, getComputedStyle(item(v)).getPropertyValue("view-transition-name"));
+      for (const v of ITEMS) {
+        names.set(v, getComputedStyle(item_(v)).getPropertyValue("view-transition-name"));
+        names.set(
+          `panel-${v}`,
+          getComputedStyle(screen.getByTestId(`panel-${v}`)).getPropertyValue(
+            "view-transition-name",
+          ),
+        );
       }
     });
     try {
@@ -256,39 +299,80 @@ describe("Accordion siblings with a string transition (#242)", () => {
       await expect.poll(() => vt.calls()).toBe(1);
       await vt.transitions[0]!.ready;
       const animations = document.getAnimations();
-      /** The items whose group's UA animation changes the transform (it moves). */
-      const moved = ["w", "x", "y", "z"].filter((v) =>
-        animations.some((animation) => {
-          if (
-            (animation as CSSAnimation).animationName !==
-            `-ua-view-transition-group-anim-${names.get(v)}`
-          ) {
-            return false;
-          }
-          const frames = (animation.effect as KeyframeEffect).getKeyframes();
-          return frames[0]?.["transform"] !== frames.at(-1)?.["transform"];
-        }),
-      );
-      /** The items whose images play the `slide` class. */
-      const playing = ["w", "x", "y", "z"].filter((v) =>
-        animations.some(
-          (animation) =>
-            (animation as CSSAnimation).animationName === "sibling-in" &&
-            (animation.effect as KeyframeEffect).pseudoElement ===
-              `::view-transition-new(${names.get(v)})`,
+      const named = (key: string) => {
+        const name = names.get(key);
+        return name !== undefined && name !== "none" ? name : null;
+      };
+      const keys = [...names.keys()];
+      const seen: Seen = {
+        names,
+        moved: keys.filter((key) =>
+          animations.some((animation) => {
+            const name = named(key);
+            if (
+              name === null ||
+              (animation as CSSAnimation).animationName !== `-ua-view-transition-group-anim-${name}`
+            ) {
+              return false;
+            }
+            const frames = (animation.effect as KeyframeEffect).getKeyframes();
+            return frames[0]?.["transform"] !== frames.at(-1)?.["transform"];
+          }),
         ),
-      );
-      const seen = JSON.stringify({ names: [...names], moved, playing });
+        playing: (keyframes) =>
+          keys.filter((key) =>
+            animations.some(
+              (animation) =>
+                named(key) !== null &&
+                (animation as CSSAnimation).animationName === keyframes &&
+                (animation.effect as KeyframeEffect).pseudoElement ===
+                  `::view-transition-new(${named(key)})`,
+            ),
+          ),
+        root: animations
+          .filter((animation) =>
+            ((animation.effect as KeyframeEffect).pseudoElement ?? "").endsWith("(root)"),
+          )
+          .map((animation) => (animation as CSSAnimation).animationName ?? "script"),
+      };
       await vt.transitions[0]!.finished;
-      // Every item with the string was named in the commit (the types are the commit's).
-      for (const v of ["w", "x", "y", "z"]) expect(names.get(v), seen).not.toBe("none");
-      expect(moved, seen).toEqual(expect.arrayContaining(["y", "z"]));
-      expect(moved, seen).not.toContain("w");
-      // react-dom 19.3.1: not hidden (see the note above the describe block).
-      expect(playing, seen).toEqual(["w", "x", "y", "z"]);
       expect(vt.calls()).toBe(1);
+      return seen;
     } finally {
       vt.restore();
     }
+  }
+  const item_ = (v: string) => screen.getByTestId(`item-${v}`);
+  const describeSeen = (seen: Seen) =>
+    JSON.stringify({ names: [...seen.names], moved: seen.moved, root: seen.root });
+
+  it('transition="slide" on every Item: only the opening item is named and plays; the items below move with the root cross-fade', async () => {
+    const seen = await openX("slide");
+    const info = describeSeen(seen);
+    for (const v of ["w", "y", "z"]) expect(seen.names.get(v), info).toBe("none");
+    expect(seen.names.get("x"), info).not.toBe("none");
+    expect(seen.playing("sibling-in"), info).toEqual(["x"]);
+    // What the unnamed items below do (the docs sentence): they are part of the root snapshot,
+    // which cross-fades with the UA animation because x changed size.
+    expect(seen.root, info).toEqual(expect.arrayContaining(["-ua-view-transition-fade-in"]));
+  });
+
+  it("a map keyed on fsui-accordion-open on every Item (React's): every item is named and plays the class; y and z move, w does not", async () => {
+    const seen = await openX(KIND_MAP);
+    const info = describeSeen(seen);
+    for (const v of ITEMS) expect(seen.names.get(v), info).not.toBe("none");
+    expect(seen.moved, info).toEqual(expect.arrayContaining(["y", "z"]));
+    expect(seen.moved, info).not.toContain("w");
+    expect(seen.playing("sibling-in"), info).toEqual(["w", "x", "y", "z"]);
+  });
+
+  it('the recipe: the "auto" map on the Item and transition="fade" on the Panel: y and z move, w is static, only x\'s Panel plays fade', async () => {
+    const seen = await openX(MOVE, "fade");
+    const info = describeSeen(seen);
+    for (const v of ITEMS) expect(seen.names.get(v), info).not.toBe("none");
+    expect(seen.moved, info).toEqual(expect.arrayContaining(["y", "z"]));
+    expect(seen.moved, info).not.toContain("w");
+    expect(seen.playing("panel-in"), info).toEqual(["panel-x"]);
+    for (const v of ["w", "y", "z"]) expect(seen.names.get(`panel-${v}`), info).toBe("none");
   });
 });

@@ -6,10 +6,7 @@ import { listenInvokerPresses } from "../internal/overlay/invokers.js";
 import { useJsFreePropWarnings } from "../internal/overlay/overlay-popup.js";
 import { usePopoverPopup } from "../internal/overlay/use-popover-popup.js";
 import { useAnchoredPlacement } from "../internal/overlay/use-resolved-placement.js";
-import {
-  openCloseTransitionTypes,
-  useTransitionBoundary,
-} from "../internal/transition-boundary.js";
+import { useTransitionBoundary } from "../internal/transition-boundary.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useElementCheck } from "../internal/use-element-check.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
@@ -19,9 +16,6 @@ import {
   NavigationMenuPopupContext,
   useNavigationMenuItemContext,
 } from "./navigation-menu-context.js";
-
-/** The types a string `transition` is keyed on (conventions 5.1, "The string is a type map"). */
-const TRANSITION_TYPES = openCloseTransitionTypes("navigation-menu");
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -89,14 +83,17 @@ export interface NavigationMenuPopupProps extends Omit<
    */
   keepMounted?: boolean;
   /**
-   * Library mode only. The class of the `<ViewTransition>` around the popover element. A string
-   * animates the commits that carry `fsui-navigation-menu-open` or `fsui-navigation-menu-close`
-   * (the Trigger, a followed Link), plus the Popup's own mount and unmount. A controlled `open`
-   * the parent changes in its own transition animates when that transition calls
-   * `addTransitionType("fsui-navigation-menu-open")` (or `-close`). A type map is React's,
-   * passed as `default` unchanged: end it with `default: "none"`, or every transition on the
-   * page runs a view transition. Dismissals animate with CSS only. Ignored (dev warning) in
-   * JS-free mode.
+   * Library mode only. The class of the `<ViewTransition>` around the popup element. A string
+   * animates this Item's own opens and closes (the Trigger, a followed Link) that the library
+   * dispatched, in all engines, and its own mount and unmount: it is keyed on its Item's internal
+   * instance type, so another panel, an unrelated commit and a content change inside the open
+   * popup start no view transition through it. A controlled `open` the parent changes in its own
+   * transition needs a map keyed on `fsui-navigation-menu-open` / `-close` plus
+   * `addTransitionType("fsui-navigation-menu-open")` (or `-close`) in that transition; the string
+   * alone does not answer it. A type map is React's, passed as `default` unchanged: it names
+   * every panel that has it in every commit with its types, and each of them plays the class, so
+   * end it with `default: "none"` and use a class with motion only on a panel that is alone on
+   * the page. Dismissals animate with CSS only. Ignored (dev warning) in JS-free mode.
    *
    * Static: setting or unsetting it remounts the element. Any value, `"none"` included, makes a
    * mount or `<Activity>` reveal of the Popup inside a transition start a document view
@@ -226,7 +223,7 @@ export function NavigationMenuPopup({
   return useTransitionBoundary(
     "NavigationMenu.Popup",
     isLibrary ? transition : undefined,
-    TRANSITION_TYPES,
+    ctx.instanceType,
     element,
   );
 }

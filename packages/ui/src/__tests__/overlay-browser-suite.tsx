@@ -77,6 +77,11 @@ export interface OverlayViewTransitionClose {
   readonly name: string;
   /** Render `Plain` controlled (Dialog: a parent's `open={false}`). */
   readonly controlled?: boolean;
+  /**
+   * The `transition` of the rows (default `"pop"`). A controlled close needs a map keyed on the
+   * public kinds: a string answers only the Root's own dispatches (conventions 5.1, #242).
+   */
+  readonly transition?: ViewTransitionClass;
   readonly close: () => void;
   /** Extra checks once the close's view transition finished (Dialog's `returnValue`). */
   readonly afterClose?: () => void | Promise<void>;
@@ -615,7 +620,9 @@ export function describeOverlayInBrowser<D extends OverlayDetailsLike>(
       it.each(partCloses.map((close) => [close.name, close] as const))(
         'transition="pop": the open and %s each run one view transition',
         async (_, partClose) => {
-          render(<Plain transition="pop" controlled={partClose.controlled} />);
+          render(
+            <Plain transition={partClose.transition ?? "pop"} controlled={partClose.controlled} />,
+          );
           trigger().click();
           // Not waiting for the popup first: shown later than the update callback must fail.
           await expect.poll(() => vt.calls.length).toBe(1);
@@ -685,7 +692,13 @@ export function describeOverlayInBrowser<D extends OverlayDetailsLike>(
         'transition="pop" plus a CSS exit: %s has the old image only, no live new image; the content is not re-mounted',
         async (_, partClose) => {
           addExitStyle("fade", "200ms", { openPseudo });
-          render(<Plain transition="pop" className="fade" controlled={partClose.controlled} />);
+          render(
+            <Plain
+              transition={partClose.transition ?? "pop"}
+              className="fade"
+              controlled={partClose.controlled}
+            />,
+          );
           await vt.open();
           await animationsFinished(popup()); // the enter fade
           const style = popup().getAttribute("style");

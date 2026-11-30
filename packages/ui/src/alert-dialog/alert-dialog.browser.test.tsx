@@ -298,5 +298,5 @@ unrelatedUpdateRows("AlertDialog.Popup", {
   dispatch: { name: "the Trigger's open", run: openVtAlertDialog },
   isShown: () => vtPopup().open,
   // Dialog's types (alert-dialog.md 8).
-  controlledType: "fsui-dialog-open",
+  kind: "fsui-dialog-open",
 });

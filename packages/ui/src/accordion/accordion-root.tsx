@@ -7,7 +7,7 @@ import type { ArrowMove } from "../internal/arrow-keys.js";
 import { dataAttr } from "../internal/data-attr.js";
 import { noteOpen, writeOpen } from "../internal/details-summary.js";
 import { compareDocumentOrder, sortByDocumentOrder } from "../internal/dom-order.js";
-import { transitionTypes } from "../internal/transition-types.js";
+import { instanceTransitionType, transitionTypes } from "../internal/transition-types.js";
 import type {
   ActionDetails,
   ChangeAction,
@@ -319,6 +319,11 @@ export function AccordionRoot(props: AccordionRootProps) {
     sortByDocumentOrder([...items.current], ([element]) => element);
   const registeredValues = () => sortedItems().map(([, v]) => v);
 
+  // Each item's instance type (conventions 5.1): the Root id plus the item's `value`, added for
+  // every item in `details.added` and `details.removed`; the key of a string `transition` on
+  // that item's Item and Panel.
+  const id = useId();
+  const instanceTypeOf = useCallback((item: string) => instanceTransitionType(id, item), [id]);
   const { committed, optimistic, pending, dispatch, latestInFlight } = useControllableAction<
     OpenSet,
     AccordionValueChangeDetails
@@ -333,6 +338,8 @@ export function AccordionRoot(props: AccordionRootProps) {
       ...transitionTypes("accordion"),
       ...(details.added.length > 0 ? ["fsui-accordion-open"] : []),
       ...(details.removed.length > 0 ? ["fsui-accordion-close"] : []),
+      ...details.added.map(instanceTypeOf),
+      ...details.removed.map(instanceTypeOf),
     ],
     // Multiple: the dispatch's diff (one item for a click or a reveal), re-based on the committed
     // set; it is also how the uncontrolled commit is folded over the resolved dispatches (#150). Exclusive is
@@ -473,7 +480,6 @@ export function AccordionRoot(props: AccordionRootProps) {
     duplicateMessage: false,
   });
 
-  const id = useId();
   const name = !isLibrary && exclusive ? id : undefined;
   const rootPending = isLibrary && pending;
   const state: AccordionRootState = { value: renderedValue, pending: rootPending, disabled };
@@ -495,6 +501,7 @@ export function AccordionRoot(props: AccordionRootProps) {
       dispatchFromDom,
       registerItem,
       registerTrigger,
+      instanceTypeOf,
     }),
     [
       mode,
@@ -508,6 +515,7 @@ export function AccordionRoot(props: AccordionRootProps) {
       dispatchFromDom,
       registerItem,
       registerTrigger,
+      instanceTypeOf,
     ],
   );
 

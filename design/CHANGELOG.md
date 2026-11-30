@@ -19155,3 +19155,40 @@ recipe are not measured yet.
    Recommended: accept.
 4. Submenu: no separate public kind. Recommended: none; a map on a parent menu plays at a
    submenu's open, and the docs say so.
+## 2026-11-30, #242: implementation notes for the instance keying (`dev/242`)
+
+Implementation notes (not rules) for "2026-11-30, #242: a string `transition` is keyed on the
+instance, not on the kind"; details in `memo/developer/issue-242.md`.
+
+- **Where the instance type lives.** `instanceTransitionType(id, key?)` in
+  `internal/transition-types.ts` builds `fsui-i-<id>` with every character outside
+  `[A-Za-z0-9-]` escaped as `_<hex>_` (a `useId` holds `_` or `«»`), so the type is a valid
+  CSS identifier for `:active-view-transition-type()`. `useOverlayRoot` computes it from its
+  `useId` and adds it in `transitionTypes` when `next !== prev` (the committed value), and
+  exposes it as `instanceType` on the Root value, which every overlay Popup reads (a
+  NavigationMenu Item and a submenu Root run their own `useOverlayRoot`, so they own theirs).
+  Tabs derives it from `rootId` in the Root's `transitionTypes` and in the Panel. Accordion
+  keys it on the Root id plus the item's `value` (`instanceTypeOf` on the Root context, the
+  item's on the Item context for the Panel). Collapsible: the Root's `useId`, on its context.
+  Button: its own `useId`, added with `fsui-button` in both places.
+- **Tests.** `recordedTransitionTypes()` now leaves the `fsui-i-` types out, so every
+  `*-transition-types` file keeps pinning the public types; `recordedInstanceTypes()` and
+  `internal/instance-transition-types.test.tsx` pin when the instance type is added (an
+  overlay's value dispatch and a `Menu.CheckboxItem`: never). The instance row of
+  `unrelatedUpdateRows` (config `Second`) reads the second instance's `view-transition-name`
+  at the `startViewTransition` call: `none` with a string. Its contrast (a kind map names the
+  second instance) runs for Dialog, Collapsible and Button; Tabs and Accordion skip it
+  (`secondContrast: false`), because react-dom does not reach a second Tabs or Accordion
+  below its Root's element in that commit (the reach finding of the first notes); the
+  Accordion sibling map row pins React's behaviour instead. Auto popovers close each other, so
+  the popover-like parts have no `Second`.
+- **Measured.** A string on four Accordion items: only the opening one is named and plays; the
+  items below are part of the root snapshot, which runs the UA cross-fade. The `"auto"` map on
+  the Items plus `transition="fade"` on the Panels: y and z move, w is static, only x's Panel
+  plays. A submenu's open with strings on both Popups: the parent is not named, the submenu's
+  Popup plays `new`; with a `fsui-menu-open` map on the parent, the parent plays `old` and
+  `new`. Chromium and Firefox; WebKit does not launch on the development machine.
+- **The overlay suite's controlled close** (Dialog) now renders the map keyed on the kinds, as
+  the docs recipe does; a string row for it would start no view transition.
+- **Playground.** The Accordion transition section uses a map keyed on the kinds with its
+  `fsui-grow` class (a group duration only), so the items below still slide.

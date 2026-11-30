@@ -706,5 +706,5 @@ unrelatedUpdateRows("Drawer.Popup", {
   dispatch: { name: "the Trigger's open", run: openVtDrawer },
   isShown: () => vtPopup().open,
   // The Drawer's own types (drawer.md decision 14), not Dialog's.
-  controlledType: "fsui-drawer-open",
+  kind: "fsui-drawer-open",
 });

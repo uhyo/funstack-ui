@@ -34,7 +34,7 @@ import {
   viewTransitionFinished,
 } from "../__tests__/browser-helpers.js";
 import type { ViewTransitionSpy } from "../__tests__/browser-helpers.js";
-import { openCloseTransitionTypes, useTransitionBoundary } from "./transition-boundary.js";
+import { useTransitionBoundary } from "./transition-boundary.js";
 
 let vt: ViewTransitionSpy;
 
@@ -302,16 +302,16 @@ describe("Dialog open", () => {
   });
 });
 
-// #242 task 3: the exact shape a string renders, `default={{ [types]: c, default: "none" }}`
+// #242 task 3: the exact shape a string renders, `default={{ [instance type]: c, default: "none" }}`
 // plus `enter={c}` and `exit={c}` on one boundary (its halves were probed separately). Through
-// `useTransitionBoundary` itself, on a test part keyed on `fsui-shape-open`.
+// `useTransitionBoundary` itself, on a test part keyed on the instance type `fsui-i-shape`.
 describe("the string's prop shape on one boundary (#242)", () => {
-  const TYPES = openCloseTransitionTypes("shape");
+  const TYPE = "fsui-i-shape";
   let set: (next: { shown: boolean; text: string }, type?: string) => void = () => {};
   let bumpUnrelated: () => void = () => {};
 
   function Part({ text }: { text: string }) {
-    return useTransitionBoundary("Shape.Part", "fade", TYPES, <div data-testid="part">{text}</div>);
+    return useTransitionBoundary("Shape.Part", "fade", TYPE, <div data-testid="part">{text}</div>);
   }
   function App() {
     const [state, setState] = useState({ shown: true, text: "one" });
@@ -371,7 +371,7 @@ describe("the string's prop shape on one boundary (#242)", () => {
     await expect.poll(part).toBe("two");
     expect(vt.calls()).toBe(0);
 
-    set({ shown: true, text: "three" }, "fsui-shape-open");
+    set({ shown: true, text: "three" }, TYPE);
     await expect.poll(() => vt.calls()).toBe(1);
     expect(await fadesOf(vt.transitions[0]!)).toEqual([
       "::view-transition-new",
@@ -379,8 +379,8 @@ describe("the string's prop shape on one boundary (#242)", () => {
     ]);
     expect(part()).toBe("three");
 
-    // A type of another kind (the base type) resolves `default: "none"`.
-    set({ shown: true, text: "four" }, "fsui-shape");
+    // Any other type (a public kind) resolves `default: "none"`.
+    set({ shown: true, text: "four" }, "fsui-shape-open");
     await expect.poll(part).toBe("four");
     expect(vt.calls()).toBe(1);
 

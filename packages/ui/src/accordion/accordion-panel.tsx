@@ -1,18 +1,12 @@
 "use client";
 import { use } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode, ViewTransitionClass } from "react";
-import {
-  openCloseTransitionTypes,
-  useTransitionBoundary,
-} from "../internal/transition-boundary.js";
+import { useTransitionBoundary } from "../internal/transition-boundary.js";
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
 import { useRender } from "../internal/use-render.js";
 import { AccordionItemContext } from "./accordion-context.js";
-
-/** The types a string `transition` is keyed on (conventions 5.1, "The string is a type map"). */
-const TRANSITION_TYPES = openCloseTransitionTypes("accordion");
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -40,13 +34,14 @@ export interface AccordionPanelProps extends Omit<
 > {
   /**
    * Library mode only. The class of the `<ViewTransition>` around the panel's `div`. A string
-   * animates content that mounts or changes in the commits that carry `fsui-accordion-open` or
-   * `fsui-accordion-close` (the commit that ends an action), and the Panel's own mount and
-   * unmount; a change inside the Panel in a commit of its own (a Slider step) starts no view
-   * transition through it. A controlled `value` the parent changes in its own transition
-   * animates when that transition calls `addTransitionType("fsui-accordion-open")` (or
-   * `-close`). A type map is React's, passed as `default` unchanged: end it with
-   * `default: "none"`.
+   * animates content that mounts or changes in this item's own opens and closes (the commit that
+   * ends the action), and the Panel's own mount and unmount; it is keyed on the item's internal
+   * instance type, so another item's change and a change inside the Panel in a commit of its own
+   * (a Slider step) start no view transition through it. A controlled `value` the parent changes
+   * in its own transition needs a map keyed on `fsui-accordion-open` / `-close` plus
+   * `addTransitionType`. A type map is React's, passed as `default` unchanged: it names every
+   * Panel that has it in every commit with its types, and each of them plays the class, so end it
+   * with `default: "none"` and use a class with motion only on a Panel that is alone on the page.
    *
    * Static: setting or unsetting it remounts the element. Any value, `"none"` included, makes a
    * mount or `<Activity>` reveal inside a transition start a document view transition (a ~250 ms
@@ -119,7 +114,7 @@ export function AccordionPanel({
   return useTransitionBoundary(
     "Accordion.Panel",
     isLibrary ? transition : undefined,
-    TRANSITION_TYPES,
+    item?.instanceType ?? "",
     element,
   );
 }

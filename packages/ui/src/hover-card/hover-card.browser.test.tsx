@@ -457,7 +457,7 @@ describe("HoverCard unrelated updates", () => {
     show: openVtCard,
     dispatch: { name: "the hover open", run: openVtCard },
     isShown: isOpen,
-    controlledType: "fsui-hover-card-open",
+    kind: "fsui-hover-card-open",
     contrast: "inside",
   });
 });

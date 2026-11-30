@@ -510,6 +510,6 @@ unrelatedUpdateRows("NavigationMenu.Popup", {
   show: openVtNav,
   dispatch: { name: "the Trigger's open", run: openVtNav },
   isShown: () => suiteOpen(),
-  controlledType: "fsui-navigation-menu-open",
+  kind: "fsui-navigation-menu-open",
   contrast: "inside",
 });

@@ -380,7 +380,23 @@ unrelatedUpdateRows("Tabs.Panel", {
     },
   },
   isShown: vtSecondSelected,
-  controlledType: "fsui-tabs",
+  kind: "fsui-tabs",
+  secondContrast: false,
+  Second: ({ transition }) => (
+    <Tabs.Root defaultValue="a">
+      <Tabs.List aria-label="Other">
+        <Tabs.Tab value="a">A</Tabs.Tab>
+      </Tabs.List>
+      <Tabs.Panel
+        value="a"
+        keepMounted="until-found"
+        transition={transition}
+        data-testid="vt-second"
+      >
+        Other
+      </Tabs.Panel>
+    </Tabs.Root>
+  ),
   contrast: "inside",
 });
 

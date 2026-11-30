@@ -368,4 +368,11 @@ unrelatedUpdateRows("Button", {
   show: async () => {},
   dispatch: { name: "an action run (fsui-button)", run: runVtAction },
   isShown: () => false,
+  kind: "fsui-button",
+  controlled: false,
+  Second: ({ transition }) => (
+    <Button data-testid="vt-second" transition={transition} action={() => {}}>
+      Other
+    </Button>
+  ),
 });

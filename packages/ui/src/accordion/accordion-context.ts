@@ -26,6 +26,8 @@ export interface AccordionRootContextValue {
   readonly registerItem: (value: string, element: HTMLDetailsElement) => () => void;
   /** Triggers register their `<summary>` for arrow-key navigation (design section 5). */
   readonly registerTrigger: (element: HTMLElement) => () => void;
+  /** An item's instance type (conventions 5.1), from its `value` (stable). */
+  readonly instanceTypeOf: (item: string) => string;
 }
 
 export const AccordionRootContext = createContext<AccordionRootContextValue | null>(null);
@@ -48,6 +50,8 @@ export interface AccordionItemContextValue {
   readonly dispatch: AccordionRootContextValue["dispatch"] | undefined;
   /** The Root's `registerTrigger` (stable); `undefined` outside a Root. */
   readonly registerTrigger: AccordionRootContextValue["registerTrigger"] | undefined;
+  /** This item's instance type (conventions 5.1): the key of a string `transition`. */
+  readonly instanceType: string;
 }
 
 export const AccordionItemContext = createContext<AccordionItemContextValue | null>(null);

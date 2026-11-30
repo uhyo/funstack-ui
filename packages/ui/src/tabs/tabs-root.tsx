@@ -4,7 +4,7 @@ import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
 import { createActionDetails } from "../internal/action/action-details.js";
 import { dataAttr } from "../internal/data-attr.js";
 import { compareDocumentOrder } from "../internal/dom-order.js";
-import { transitionTypes } from "../internal/transition-types.js";
+import { instanceTransitionType, transitionTypes } from "../internal/transition-types.js";
 import type {
   ActionDetails,
   ChangeAction,
@@ -157,12 +157,17 @@ export function TabsRoot({
         ? undefined
         : (next, details) => valueChangeAction(next as string, details),
     transitionTypes: (next, prev) => {
+      if (next === prev) return transitionTypes("tabs");
+      // A switch also names this Tabs (conventions 5.1, "The instance type"): the key of a
+      // string `transition` on its Panels.
+      const instance = instanceTransitionType(rootId);
       // Direction is relative to the committed tab (design 10.2), by DOM order of the two tabs.
-      if (next === null || prev === null || next === prev) return transitionTypes("tabs");
+      if (next === null || prev === null) return [...transitionTypes("tabs"), instance];
       const prevTab = findById(rootRef.current, tabId(rootId, prev));
       const nextTab = findById(rootRef.current, tabId(rootId, next));
-      if (prevTab === null || nextTab === null) return transitionTypes("tabs");
-      return transitionTypes("tabs", compareDocumentOrder(prevTab, nextTab) < 0 ? "next" : "prev");
+      if (prevTab === null || nextTab === null) return [...transitionTypes("tabs"), instance];
+      const direction = compareDocumentOrder(prevTab, nextTab) < 0 ? "next" : "prev";
+      return [...transitionTypes("tabs", direction), instance];
     },
     warn: { component: "Tabs.Root", prop: "value" },
   });

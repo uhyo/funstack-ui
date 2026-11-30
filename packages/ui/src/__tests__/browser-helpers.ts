@@ -204,10 +204,25 @@ export interface UnrelatedUpdateConfig {
   /** Whether the part shows (the controlled rows wait for it). */
   readonly isShown: () => boolean;
   /**
-   * The type a controlled parent adds for the change to shown (`fsui-dialog-open`). Absent: the
-   * part has no controlled state (Button) and no controlled rows.
+   * The public kind the dispatch carries (`fsui-dialog-open`, `fsui-tabs`, `fsui-button`): what a
+   * controlled parent adds with `addTransitionType`, and the key of the rows' kind maps.
    */
-  readonly controlledType?: string;
+  readonly kind: string;
+  /** The part has a controlled state the parent changes (`shown`). Default `true`; Button: `false`. */
+  readonly controlled?: boolean;
+  /**
+   * A second instance of the component, rendered after the first and already shown, whose
+   * boundary's element has `data-testid="vt-second"` (the instance row). Absent where two
+   * instances cannot be shown together (auto popovers close each other).
+   */
+  readonly Second?: ComponentType<{ readonly transition: ViewTransitionClass }>;
+  /**
+   * Run the instance row's contrast (a kind map names the second instance). Default `true`;
+   * `false` where react-dom does not reach the second instance's boundary in the dispatch's
+   * commit at all (Tabs, Accordion: below the Root's own element, see `contrast`), so the map
+   * cannot be shown to name it there. Accordion pins the map in its sibling row.
+   */
+  readonly secondContrast?: boolean;
   /**
    * The change of the contrast row, which pins React's meaning of a map's `default`: an
    * unrelated transition (default), or content changing inside the shown part. react-dom 19.3.1
@@ -238,14 +253,17 @@ function fadeAnimations(): string[] {
 
 /**
  * The unrelated-update rows of `testing.md` 10.1 (#242), registered in a describe block of the
- * calling file, for a part whose string `transition` is a type map of its own types
+ * calling file, for a part whose string `transition` is keyed on its owner's instance type
  * (conventions 5.1). Counts come from the `startViewTransition` spy, never from timing: an
  * eligible commit calls it before its DOM changes, so once the change is in the DOM a missing
  * call is final. Rows update in-page outside `act` (a view transition commits in its callback,
  * after any `act` scope).
  */
 export function unrelatedUpdateRows(part: string, config: UnrelatedUpdateConfig): void {
-  const { Harness, rests, show, dispatch, isShown, controlledType } = config;
+  const { Harness, Second, rests, show, dispatch, isShown, kind } = config;
+  const controllable = config.controlled ?? true;
+  /** The map a consumer writes on the public kind (conventions 5.1). */
+  const kindMap: ViewTransitionClass = { [kind]: "fade", default: "none" };
   const contrast = config.contrast ?? "unrelated";
   let bumpUnrelated: () => void = () => {};
   let bumpInside: () => void = () => {};
@@ -265,9 +283,11 @@ export function unrelatedUpdateRows(part: string, config: UnrelatedUpdateConfig)
   function Host({
     transition,
     controlled,
+    second,
   }: {
     transition: ViewTransitionClass;
     controlled: boolean;
+    second: boolean;
   }) {
     const [shown, setShownState] = useState(false);
     setShown = (next, type) =>
@@ -280,6 +300,7 @@ export function unrelatedUpdateRows(part: string, config: UnrelatedUpdateConfig)
       null,
       createElement(Unrelated),
       createElement(Harness, { transition, inside, ...(controlled && { shown }) }),
+      second && Second !== undefined ? createElement(Second, { transition }) : null,
     );
   }
 
@@ -296,8 +317,12 @@ export function unrelatedUpdateRows(part: string, config: UnrelatedUpdateConfig)
     bumpInside();
     await expect.poll(() => text("vt-inside")).not.toBe(before);
   }
-  async function renderHost(transition: ViewTransitionClass, controlled = false): Promise<void> {
-    render(createElement(Host, { transition, controlled }));
+  async function renderHost(
+    transition: ViewTransitionClass,
+    controlled = false,
+    second = false,
+  ): Promise<void> {
+    render(createElement(Host, { transition, controlled, second }));
     await viewTransitionFinished();
   }
   /** The `startViewTransition` calls `run` makes, counted once any view transition finished. */
@@ -329,7 +354,7 @@ export function unrelatedUpdateRows(part: string, config: UnrelatedUpdateConfig)
     }
   }
 
-  describe(`${part}: unrelated updates (#242, conventions 5.1 "The string is a type map")`, () => {
+  describe(`${part}: unrelated updates (#242, conventions 5.1 "The instance type")`, () => {
     beforeEach(() => {
       leaveActEnvironment();
       addStyle(UNRELATED_FADE_CSS);
@@ -359,8 +384,8 @@ export function unrelatedUpdateRows(part: string, config: UnrelatedUpdateConfig)
       expect(await count(unrelated)).toBe(0);
     });
 
-    if (controlledType !== undefined) {
-      it(`transition="fade", controlled: the parent's own transition starts none without a type, one with addTransitionType("${controlledType}")`, async () => {
+    if (controllable) {
+      it(`transition="fade", controlled: the parent's own transition starts none, with or without addTransitionType("${kind}")`, async () => {
         await renderHost("fade", true);
         expect(
           await count(async () => {
@@ -374,11 +399,70 @@ export function unrelatedUpdateRows(part: string, config: UnrelatedUpdateConfig)
             await expect.poll(isShown).toBe(false);
           }),
         ).toBe(0);
+        expect(
+          await count(async () => {
+            setShown(true, kind);
+            await expect.poll(isShown).toBe(true);
+          }),
+        ).toBe(0);
+      });
+
+      it(`a map keyed on "${kind}", controlled: the parent's transition with addTransitionType runs one`, async () => {
+        await renderHost(kindMap, true);
         await expectOneFade(async () => {
-          setShown(true, controlledType);
+          setShown(true, kind);
           await expect.poll(isShown).toBe(true);
         });
       });
+    }
+
+    if (Second !== undefined) {
+      /**
+       * Runs the dispatch with a second, shown instance on the page and returns that instance's
+       * `view-transition-name` when React started the view transition (it names every boundary
+       * it will capture before that call) and whether a `::view-transition-*` of it animated.
+       */
+      async function secondDuringDispatch(
+        transition: ViewTransitionClass,
+      ): Promise<{ name: string; animated: boolean }> {
+        await renderHost(transition, false, true);
+        let name = "";
+        const vt = spyViewTransitions(() => {
+          const element = document.querySelector('[data-testid="vt-second"]');
+          if (element === null) throw new Error("no vt-second element");
+          name = getComputedStyle(element).getPropertyValue("view-transition-name");
+        });
+        try {
+          await dispatch.run();
+          await expect.poll(() => vt.calls()).toBe(1);
+          await vt.transitions[0]!.ready;
+          const animated = document
+            .getAnimations()
+            .some((animation) =>
+              ((animation.effect as KeyframeEffect | null)?.pseudoElement ?? "").endsWith(
+                `(${name})`,
+              ),
+            );
+          await vt.transitions[0]!.finished;
+          return { name, animated };
+        } finally {
+          vt.restore();
+        }
+      }
+
+      it("the instance row: a second instance with the same string is not named and does not animate when the first changes", async () => {
+        const { name, animated } = await secondDuringDispatch("fade");
+        expect(name).toBe("none");
+        expect(animated).toBe(false);
+      });
+
+      if (config.secondContrast ?? true) {
+        it(`contrast: with a map keyed on "${kind}" (React's), the second instance is named and plays the class`, async () => {
+          const { name, animated } = await secondDuringDispatch(kindMap);
+          expect(name).not.toBe("none");
+          expect(animated).toBe(true);
+        });
+      }
     }
 
     if (contrast === "unrelated") {

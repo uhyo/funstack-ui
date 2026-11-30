@@ -243,5 +243,11 @@ unrelatedUpdateRows("Collapsible.Root and Collapsible.Panel", {
   show: openVtCollapsible,
   dispatch: { name: "the Trigger's open", run: openVtCollapsible },
   isShown: vtOpen,
-  controlledType: "fsui-collapsible-open",
+  kind: "fsui-collapsible-open",
+  Second: ({ transition }) => (
+    <Collapsible.Root defaultOpen transition={transition} data-testid="vt-second">
+      <Collapsible.Trigger>Other</Collapsible.Trigger>
+      <Collapsible.Panel>Other panel</Collapsible.Panel>
+    </Collapsible.Root>
+  ),
 });

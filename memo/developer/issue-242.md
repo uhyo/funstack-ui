@@ -78,6 +78,25 @@ One boundary with the map default plus enter/exit: unrelated 0, untyped content 
 typed change old+new, base type (`fsui-shape`) 0, untyped unmount old only, untyped mount new
 only, no React warning; Chromium and Firefox (`transition-boundary.browser.test.tsx`).
 
-## Not done
+## Round 2: instance keying (design e6115d81)
 
-- Docs site, skill bullet, release notes (task 5): stopped on the two design findings above.
+The user accepted the architect's amendment: a string is keyed on `fsui-i-<id>` of the owner.
+The "Built" section above is superseded where it differs:
+
+- `useTransitionBoundary(part, transition, instanceType, node)`; `openCloseTransitionTypes`
+  and the per-part constants are gone. `instanceTransitionType(id, key?)` in
+  `internal/transition-types.ts` (escapes non-ident characters as `_<hex>_`).
+- Owners: `useOverlayRoot` (every overlay Root, NavigationMenu Item, submenu Root), Tabs Root
+  (`rootId`), Accordion item (Root id + value), Collapsible Root, Button.
+- Overlay, Collapsible, Tabs add the instance type only when `next !== prev` (committed).
+- Spy: `recordedTransitionTypes()` filters `fsui-i-`; `recordedInstanceTypes()` new.
+- Browser rows: instance row (`Second`), controlled string 0 with or without the type, kind
+  map plus type 1; Accordion siblings (string: only x; kind map: all four play; `"auto"` recipe:
+  y/z move, w static, only x's Panel plays fade; root cross-fade runs); submenu (string: parent
+  not named, sub plays new; kind map on the parent: parent plays).
+- The second-instance contrast is skipped for Tabs and Accordion: React does not reach them.
+- Docs: Transitions page rewritten (string vs map table, controlled recipe, siblings recipe,
+  type maps, public types table, input facts); component props rows and Transition types
+  sections; Dialog/Combobox/Menu examples moved to strings; Accordion recipe; skill bullet.
+- Gates (round 2): build, typecheck, lint, format:check, test:jsdom green; browser rows of the
+  14 transition files green in Chromium and Firefox (1149 passed). WebKit not runnable here.

@@ -14,6 +14,8 @@ export interface CollapsibleContextValue {
   readonly optimisticOpen: boolean;
   /** The Trigger was activated: dispatch `open` with reason "activate" (library mode; stable). */
   readonly dispatch: (open: boolean, event: Event) => void;
+  /** The Root's instance type (conventions 5.1): the key of a string `transition`. */
+  readonly instanceType: string;
 }
 
 export const CollapsibleContext = createContext<CollapsibleContextValue | null>(null);

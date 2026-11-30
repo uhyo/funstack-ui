@@ -9,10 +9,7 @@ import type {
 } from "react";
 import { dataAttr } from "../internal/data-attr.js";
 import { listenInvokerPresses } from "../internal/overlay/invokers.js";
-import {
-  openCloseTransitionTypes,
-  useTransitionBoundary,
-} from "../internal/transition-boundary.js";
+import { useTransitionBoundary } from "../internal/transition-boundary.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useElementCheck } from "../internal/use-element-check.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
@@ -22,9 +19,6 @@ import type { StyleRecipe } from "../internal/inline-style-recipes.js";
 import { resolveStateValue, useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import { ComboboxPopupContext, useComboboxContext } from "./combobox-context.js";
-
-/** The types a string `transition` is keyed on (conventions 5.1, "The string is a type map"). */
-const TRANSITION_TYPES = openCloseTransitionTypes("combobox");
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -69,17 +63,21 @@ export interface ComboboxPopupProps extends Omit<
    */
   keepMounted?: boolean;
   /**
-   * The class of the `<ViewTransition>` around the popover element itself. A string animates
-   * the commits that carry `fsui-combobox-open` or `fsui-combobox-close`: library-driven opens
-   * and closes (typing, the Trigger, an accepted option) in every engine, plus the Popup's own
-   * mount and unmount. Results that change inside the open popup (a deferred render), value
-   * dispatches and keystrokes start no view transition through it. A controlled `open` the parent
-   * changes in its own transition animates when that transition calls
-   * `addTransitionType("fsui-combobox-open")` (or `-close`). A type map is React's, passed as
-   * `default` unchanged: end it with `default: "none"`, or every results render cross-fades and
-   * typed characters can be lost; never key it on `fsui-combobox`, which every value dispatch
-   * carries. Dismissals (Escape, a click outside, focus leaving) are the browser's and animate
-   * with CSS only.
+   * The class of the `<ViewTransition>` around the popup element. A string animates this
+   * combobox's own opens and closes that the library dispatched, in all engines, and its own
+   * mount and unmount: it is keyed on the Root's internal instance type, so another combobox, an
+   * unrelated commit and a content change inside the open popup start no view transition through
+   * it. Results that change inside the open popup (a deferred render), value dispatches and
+   * keystrokes start none either; a map with a class on `default` would cross-fade every results
+   * render, and typed characters can be lost then. Never key a map on `fsui-combobox`, which
+   * every value dispatch carries. A controlled `open` the parent changes in its own transition
+   * needs a map keyed on `fsui-combobox-open` / `-close` plus
+   * `addTransitionType("fsui-combobox-open")` (or `-close`) in that transition; the string alone
+   * does not answer it. A type map is React's, passed as `default` unchanged: it names every
+   * combobox that has it in every commit with its types, and each of them plays the class, so end
+   * it with `default: "none"` and use a class with motion only on a combobox that is alone on the
+   * page. Dismissals (Escape, a click outside, focus leaving) are the browser's and animate with
+   * CSS only.
    *
    * Static: setting or unsetting it remounts the element. Any value, `"none"` included, makes a
    * mount or `<Activity>` reveal of the Popup inside a transition start a document view
@@ -188,7 +186,7 @@ export function ComboboxPopup({
     ref,
   });
 
-  return useTransitionBoundary("Combobox.Popup", transition, TRANSITION_TYPES, element);
+  return useTransitionBoundary("Combobox.Popup", transition, popover.instanceType, element);
 }
 
 ComboboxPopup.displayName = "ComboboxPopup";

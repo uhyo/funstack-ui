@@ -1,5 +1,13 @@
 "use client";
-import { addTransitionType, isValidElement, startTransition, useRef, useState } from "react";
+import {
+  addTransitionType,
+  isValidElement,
+  startTransition,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type {
   ComponentPropsWithRef,
   CSSProperties,
@@ -13,6 +21,7 @@ import { callAction } from "../internal/action/call-action.js";
 import { dataAttr } from "../internal/data-attr.js";
 import { useToolbarContext } from "../internal/toolbar-context.js";
 import { useTransitionBoundary } from "../internal/transition-boundary.js";
+import { instanceTransitionType } from "../internal/transition-types.js";
 import type {
   Action,
   Rejectable,
@@ -24,9 +33,6 @@ import type {
 import { useDevWarning } from "../internal/use-dev-warning.js";
 import { usePureTrigger } from "../internal/action/use-pure-trigger.js";
 import { disabledButton, rendersButton, resolveRender, useRender } from "../internal/use-render.js";
-
-/** The types a string `transition` is keyed on (conventions 5.1, "The string is a type map"). */
-const TRANSITION_TYPES: readonly string[] = ["fsui-button"];
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -114,13 +120,14 @@ export interface ButtonProps extends Omit<
    */
   focusableWhenDisabled?: boolean;
   /**
-   * The class of the Button's `<ViewTransition>`. A string animates the commits that carry
-   * `fsui-button`, which each `action` run adds: the commit that ends the action (content keyed
-   * on `pending`), not a click; plus the Button's own mount and unmount. An unrelated commit or
-   * a content change of its own starts no view transition through it. A Button without
-   * `action` emits no type, so its string animates only its mount and unmount. A type map is
-   * React's, passed as `default` unchanged: end it with `default: "none"`, or every transition
-   * on the page runs a view transition.
+   * The class of the Button's `<ViewTransition>`. A string animates the commit that ends this
+   * Button's own `action` run (content keyed on `pending`), not a click, and the Button's own
+   * mount and unmount: it is keyed on the Button's internal instance type, added with
+   * `fsui-button` by each run, so another Button's action, an unrelated commit and a content
+   * change of its own start no view transition through it. A Button without `action` adds no
+   * type, so its string animates only its mount and unmount. A map keyed on `fsui-button` names
+   * every Button that has it whenever any Button's action ends, and each plays the class: end a
+   * map with `default: "none"`.
    *
    * Static: setting or unsetting it remounts the element. Any value, `"none"` included, makes a
    * mount or `<Activity>` reveal inside a transition start a document view transition (a ~250 ms
@@ -190,6 +197,9 @@ export function Button({
   // Button is the fully user-owned trigger: every activation runs unless the consumer opts in
   // (conventions 2.5.1, design 18).
   const trigger = usePureTrigger({ whilePending, defaultWhilePending: "run" });
+  // The key of a string `transition` (conventions 5.1, "The instance type").
+  const id = useId();
+  const instanceType = useMemo(() => instanceTransitionType(id), [id]);
   const { ignoring } = trigger;
 
   // Per-submitter pending (design 6.2): React reports the latest submitter's function as
@@ -269,23 +279,29 @@ export function Button({
         const details: ButtonActionDetails = createActionDetails(event.nativeEvent, {});
         // Ignored while pending (`"ignore"` only): do not navigate, submit or run a command either.
         trigger.runActivation(event, async () => {
-          // `fsui-button`: the cause a string `transition` is keyed on (conventions 5.1, 5.3),
-          // in the sync prefix like every other emission.
-          addTransitionType("fsui-button");
+          // `fsui-button` (conventions 5.3) and this Button's instance type, the key of a string
+          // `transition` (5.1), in the sync prefix like every other emission.
+          addTransitionTypes(instanceType);
           await callAction("Button", details, action);
           // react-dom 19.3 queues a transition's types on a root only while that root has a
           // transition-lane update pending (`queueTransitionTypes`); at the end of the sync
           // prefix it has none (the `pending` flip is sync and its reset is scheduled after),
           // so an action that schedules no transition update of its own would end in a commit
           // without the type. Naming it again while the action is still entangled queues it on
-          // the pending reset, the commit that ends the action (memo/developer/issue-242.md).
-          startTransition(() => addTransitionType("fsui-button"));
+          // the pending reset, the commit that ends the action (conventions 5.5).
+          startTransition(() => addTransitionTypes(instanceType));
         });
       },
     },
   });
 
-  return useTransitionBoundary("Button", transition, TRANSITION_TYPES, element);
+  return useTransitionBoundary("Button", transition, instanceType, element);
+}
+
+/** The types of a Button's action run: `fsui-button` and the Button's instance type. */
+function addTransitionTypes(instanceType: string): void {
+  addTransitionType("fsui-button");
+  addTransitionType(instanceType);
 }
 
 Button.displayName = "Button";

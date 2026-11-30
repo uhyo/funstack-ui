@@ -136,8 +136,8 @@ function Plain({
             data-testid="parent-close"
             onClick={() =>
               startTransition(() => {
-                // A string `transition` animates the commits that carry the Popup's types
-                // (#242): a parent's own close names its cause, as the docs show.
+                // A controlled parent names the cause and the Popup has a map keyed on the
+                // public kinds (conventions 5.1, #242), as the docs show.
                 addTransitionType("fsui-dialog-close");
                 setOpen(false);
               })
@@ -287,8 +287,9 @@ describe("Dialog (browser)", () => {
           afterClose: () => expect(popup().returnValue).toBe("ok"),
         },
         {
-          name: "a controlled open={false} with addTransitionType",
+          name: "a controlled open={false} (a map on the kinds, plus addTransitionType)",
           controlled: true,
+          transition: { "fsui-dialog-open": "pop", "fsui-dialog-close": "pop", default: "none" },
           close: () => screen.getByTestId("parent-close").click(),
           afterClose: () => expect(popup().returnValue).toBe(""),
         },
@@ -1317,5 +1318,13 @@ unrelatedUpdateRows("Dialog.Popup", {
   show: openVtDialog,
   dispatch: { name: "the Trigger's open", run: openVtDialog },
   isShown: () => vtPopup().open,
-  controlledType: "fsui-dialog-open",
+  kind: "fsui-dialog-open",
+  // A non-modal dialog already open: the first, modal one opens over it.
+  Second: ({ transition }) => (
+    <Dialog.Root defaultOpen modal={false}>
+      <Dialog.Popup data-testid="vt-second" aria-label="Other" transition={transition}>
+        Other
+      </Dialog.Popup>
+    </Dialog.Root>
+  ),
 });

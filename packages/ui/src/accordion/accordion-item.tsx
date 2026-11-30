@@ -7,10 +7,7 @@ import type {
   SyntheticEvent,
   ViewTransitionClass,
 } from "react";
-import {
-  openCloseTransitionTypes,
-  useTransitionBoundary,
-} from "../internal/transition-boundary.js";
+import { useTransitionBoundary } from "../internal/transition-boundary.js";
 import { dataAttr } from "../internal/data-attr.js";
 import {
   isEcho,
@@ -24,9 +21,6 @@ import { useDevWarning } from "../internal/use-dev-warning.js";
 import { useRender } from "../internal/use-render.js";
 import { AccordionItemContext, AccordionRootContext } from "./accordion-context.js";
 import type { AccordionItemContextValue } from "./accordion-context.js";
-
-/** The types a string `transition` is keyed on (conventions 5.1, "The string is a type map"). */
-const TRANSITION_TYPES = openCloseTransitionTypes("accordion");
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -75,14 +69,17 @@ export interface AccordionItemProps extends Omit<
   disabled?: boolean;
   /**
    * Library mode only. The class of the `<ViewTransition>` around the `<details>`. A string
-   * animates the commits that carry `fsui-accordion-open` or `fsui-accordion-close` (the commit
-   * that ends an action: the `open` attribute flip, not the optimistic `data-open` flip) and the
-   * Item's own mount and unmount. The types belong to the commit, so every Item with a string
-   * takes part when any item opens or closes. A control inside the Panel and an unrelated
-   * commit start no view transition through it. A controlled `value` the parent changes in its
-   * own transition animates when that transition calls `addTransitionType("fsui-accordion-open")`
-   * (or `-close`). A type map is React's, passed as `default` unchanged: end it with
-   * `default: "none"`. Ignored (dev warning) in JS-free mode.
+   * animates this item's own opens and closes that the library dispatched (the commit that ends
+   * the action: the `open` attribute flip, not the optimistic `data-open` flip) and its own mount
+   * and unmount: it is keyed on the item's internal instance type, so the other items are not
+   * named and do not move with it (they cross-fade with the page). To move them, give every Item
+   * the map `{ "fsui-accordion-open": "auto", "fsui-accordion-close": "auto", default: "none" }`
+   * and keep the string on the Panel. A controlled `value` the parent changes in its own
+   * transition needs a map keyed on `fsui-accordion-open` / `-close` plus `addTransitionType`. A
+   * type map is React's, passed as `default` unchanged: it names every Item that has it in every
+   * commit with its types, and each of them plays the class, so end it with `default: "none"` and
+   * use a class with motion only on a Item that is alone on the page. Ignored (dev warning) in
+   * JS-free mode.
    *
    * Static: setting or unsetting it remounts the element. Any value, `"none"` included, makes a
    * mount or `<Activity>` reveal inside a transition start a document view transition (a ~250 ms
@@ -190,6 +187,7 @@ export function AccordionItem({
   const state: AccordionItemState = { value, open: optimisticOpen, pending, disabled };
   const dispatch = root?.dispatch;
   const registerTrigger = root?.registerTrigger;
+  const instanceType = useMemo(() => root?.instanceTypeOf(value) ?? "", [root, value]);
   // Memoised: changes only with this item's own values, not with every Root change.
   const itemContext = useMemo<AccordionItemContextValue>(
     () => ({
@@ -201,8 +199,19 @@ export function AccordionItem({
       library: isLibrary,
       dispatch,
       registerTrigger,
+      instanceType,
     }),
-    [value, disabled, committedOpen, optimisticOpen, pending, isLibrary, dispatch, registerTrigger],
+    [
+      value,
+      disabled,
+      committedOpen,
+      optimisticOpen,
+      pending,
+      isLibrary,
+      dispatch,
+      registerTrigger,
+      instanceType,
+    ],
   );
 
   const element = useRender<ComponentPropsWithRef<"details">, AccordionItemState>({
@@ -236,7 +245,7 @@ export function AccordionItem({
   return useTransitionBoundary(
     "Accordion.Item",
     isLibrary ? transition : undefined,
-    TRANSITION_TYPES,
+    instanceType,
     <AccordionItemContext value={itemContext}>{element}</AccordionItemContext>,
   );
 }

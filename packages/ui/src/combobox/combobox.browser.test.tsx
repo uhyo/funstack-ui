@@ -1877,5 +1877,5 @@ unrelatedUpdateRows("Combobox.Popup", {
   show: openVtCombobox,
   dispatch: { name: "the Trigger's open", run: openVtCombobox },
   isShown: vtShown,
-  controlledType: "fsui-combobox-open",
+  kind: "fsui-combobox-open",
 });

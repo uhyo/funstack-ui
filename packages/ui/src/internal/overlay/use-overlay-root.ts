@@ -4,7 +4,7 @@ import type { RefObject } from "react";
 import { createActionDetails } from "../action/action-details.js";
 import { callUrgentHandler } from "../action/call-urgent-handler.js";
 import { isPopoverOpen } from "./popover-open.js";
-import { transitionTypes } from "../transition-types.js";
+import { instanceTransitionType, transitionTypes } from "../transition-types.js";
 import type { ActionDetails, ChangeAction, ChangeReason, UrgentChangeHandler } from "../types.js";
 import { intendedValue, useControllableAction } from "../action/use-controllable-action.js";
 import { useDevWarning } from "../use-dev-warning.js";
@@ -44,6 +44,11 @@ export interface OverlayRootState {
   readonly mode: OverlayMode;
   /** `useId`-based ids: the popup, its Title and its Description. */
   readonly ids: { readonly popup: string; readonly title: string; readonly description: string };
+  /**
+   * The Root's instance type (conventions 5.1, "The instance type"): added to every dispatch that
+   * changes `open`, and the key of a string `transition` on its Popup.
+   */
+  readonly instanceType: string;
   /** Committed open state (library mode); `false` in JS-free mode. */
   readonly committed: boolean;
   /** Optimistic open state (library mode); `false` in JS-free mode. */
@@ -290,17 +295,20 @@ export function useOverlayRoot<
   );
 
   // Hooks cannot be conditional: JS-free mode calls the hook too and never dispatches.
+  const id = useId();
+  const instanceType = useMemo(() => instanceTransitionType(id), [id]);
   const { committed, optimistic, pending, dispatch, latestInFlight, adoptFact, epoch } =
     useControllableAction<boolean, Details>({
       controlled: isLibrary ? open : undefined,
       defaultValue: isLibrary ? defaultOpen : undefined,
       initialValue: false,
       action: isLibrary ? openChangeAction : undefined,
-      transitionTypes: (next) => transitionTypes(component, next ? "open" : "close"),
+      transitionTypes: (next, prev) => [
+        ...transitionTypes(component, next ? "open" : "close"),
+        ...(next !== prev ? [instanceType] : []),
+      ],
       warn: { component: part, prop: "open" },
     });
-
-  const id = useId();
   const triggerRef = useRef<HTMLElement | null>(null);
   const popupRef = useRef<Popup | null>(null);
   const closeIntent = useRef<OverlayCloseIntent | undefined>(undefined);
@@ -395,6 +403,7 @@ export function useOverlayRoot<
     () => ({
       mode,
       ids,
+      instanceType,
       committed: isLibrary && committed,
       optimistic: isLibrary && optimistic,
       pending: isLibrary && pending,
@@ -414,6 +423,7 @@ export function useOverlayRoot<
     [
       mode,
       ids,
+      instanceType,
       isLibrary,
       committed,
       optimistic,

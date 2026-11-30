@@ -21,10 +21,7 @@ import {
 import { createPopupFlags, showWithFocus } from "../internal/overlay/overlay-show.js";
 import { useApplyOpenState } from "../internal/overlay/use-apply-open-state.js";
 import { eventSource } from "../internal/overlay/invokers.js";
-import {
-  openCloseTransitionTypes,
-  useTransitionBoundary,
-} from "../internal/transition-boundary.js";
+import { useTransitionBoundary } from "../internal/transition-boundary.js";
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { paragraphBreakMessage } from "../internal/paragraph-break.js";
@@ -39,16 +36,6 @@ import type { DataAttributes } from "../internal/use-render.js";
 import { useDialogContext } from "./dialog-context.js";
 import type { DialogNamespace } from "./dialog-context.js";
 import { listenDialogDismiss } from "./dialog-dismiss.js";
-
-/**
- * The types a string `transition` is keyed on, per namespace (conventions 5.1, "The string is a
- * type map"): AlertDialog has Dialog's types, Drawer its own (alert-dialog.md 8, drawer.md 9).
- */
-const TRANSITION_TYPES: Readonly<Record<DialogNamespace, readonly string[]>> = {
-  Dialog: openCloseTransitionTypes("dialog"),
-  AlertDialog: openCloseTransitionTypes("dialog"),
-  Drawer: openCloseTransitionTypes("drawer"),
-};
 
 /**
  * State of `Dialog.Popup`, passed to the function forms of `className`, `style`, `children` and
@@ -122,16 +109,17 @@ export interface DialogPopupProps extends Omit<
   experimental_closedBy?: boolean;
   /**
    * Library mode only. The class of the `<ViewTransition>` around the dialog. A string animates
-   * the commits the library dispatched, which carry `fsui-dialog-open` or `fsui-dialog-close`
-   * (Drawer: `fsui-drawer-open` / `-close`): the opening commit and every close a part asks for
-   * (a Close part, a Form submit or settled action, a foreign close command), in all engines,
-   * plus the Popup's own mount and unmount. Any other commit, an unrelated one or a content
-   * change inside the open dialog, starts no view transition through it. A controlled `open`
-   * the parent changes in its own transition animates when that transition calls
-   * `addTransitionType("fsui-dialog-open")` (or `-close`). A type map is passed to React as
-   * `default` unchanged: end it with `default: "none"`, or every transition on the page runs a
-   * view transition. Dismissals (Escape, a click outside: `onOpenChange`) are the browser's and
-   * animate with CSS only, never with a view transition. Ignored (dev warning) in JS-free mode.
+   * this dialog's own opens and closes that the library dispatched, in all engines, and its own
+   * mount and unmount: it is keyed on the Root's internal instance type, so another dialog, an
+   * unrelated commit and a content change inside the open popup start no view transition through
+   * it. A controlled `open` the parent changes in its own transition needs a map keyed on
+   * `fsui-dialog-open` / `-close` (Drawer: `fsui-drawer-open` / `-close`) plus
+   * `addTransitionType("fsui-dialog-open")` (or `-close`) in that transition; the string alone
+   * does not answer it. A type map is React's, passed as `default` unchanged: it names every
+   * dialog that has it in every commit with its types, and each of them plays the class, so end
+   * it with `default: "none"` and use a class with motion only on a dialog that is alone on the
+   * page. Dismissals (Escape, a click outside) are the browser's and animate with CSS only.
+   * Ignored (dev warning) in JS-free mode.
    *
    * Static: setting or unsetting it remounts the element. Any value, `"none"` included, makes a
    * mount or `<Activity>` reveal of the Popup inside a transition start a document view
@@ -590,10 +578,5 @@ export function useDialogPopup(
     ref: libraryRef,
   });
 
-  return useTransitionBoundary(
-    part,
-    isLibrary ? transition : undefined,
-    TRANSITION_TYPES[namespace],
-    element,
-  );
+  return useTransitionBoundary(part, isLibrary ? transition : undefined, ctx.instanceType, element);
 }

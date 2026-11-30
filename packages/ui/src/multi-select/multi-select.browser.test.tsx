@@ -559,5 +559,5 @@ unrelatedUpdateRows("MultiSelect.Popup", {
   show: openVtMultiSelect,
   dispatch: { name: "the Trigger's open", run: openVtMultiSelect },
   isShown: vtShown,
-  controlledType: "fsui-multi-select-open",
+  kind: "fsui-multi-select-open",
 });
