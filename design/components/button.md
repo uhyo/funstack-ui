@@ -704,8 +704,10 @@ already provides, overridable through `announce(state)` (conventions 11).
 
 ## 9. ViewTransition
 
-`transition` wraps the Button's element in `<ViewTransition default={transition}>` through
-`useTransitionBoundary("Button", …)`, only when given (conventions 5.1). What it animates: the
+`transition` wraps the Button's element in a `<ViewTransition>` through
+`useTransitionBoundary("Button", …)`, only when given (conventions 5.1). Its own state is
+`pending` (conventions 5.1, "Own changes only", #242), so an idle Button starts no view
+transition for an unrelated commit. What it animates: the
 commit that ends the action, where `children(state)` keyed on `pending` swaps a spinner for the
 label (a pure trigger's only state, conventions 5.1), and a mount / unmount of the Button inside a transition. The click itself
 commits nothing. No `fsui-button` types: `useActionTrigger` attaches none, as for Toolbar

@@ -711,8 +711,8 @@ No announcement is built in. Toggling changes `aria-selected` on the element
   Dialog and Popover, Escape closes the listbox first; no portal (combobox.md 7.3). Inside a
   `Menu.Popup` it is unsupported, as Combobox.
 - **ViewTransition**: `transition` on `Popup` around the `<div popover>` (conventions 5.1), for
-  the library's opens and closes; dismissals are CSS. There is no deferred results render, so
-  the `default: "none"` advice of combobox.md 11.4 is not needed here. Types: `fsui-multi-select`
+  the library's opens and closes (own state: committed `open`, conventions 5.1); dismissals
+  are CSS. A value dispatch that keeps the popup open starts no view transition through it. Types: `fsui-multi-select`
   on every dispatch, `fsui-multi-select-open` / `-close`, `fsui-multi-select-select` when
   `added` is not empty, `fsui-multi-select-deselect` when `removed` is not empty.
 - **Styling**: the selectors of combobox.md 11.3 for the popup and options

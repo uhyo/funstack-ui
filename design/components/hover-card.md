@@ -498,8 +498,9 @@ export interface HoverCardPopupProps
    */
   experimental_hint?: boolean;
   /**
-   * Forwarded to the `<ViewTransition default>` around the popover element. Animates the
-   * opening commit, content changes while open and a controlled close. Closes the user causes
+   * The class of the `<ViewTransition>` around the popover element, for the card's own changes
+   * (conventions 5.1; own state: committed `open`). Animates the opening commit and a
+   * controlled close; content that changes inside an open card does not animate through it. Closes the user causes
    * are facts and animate with CSS only (section 9).
    */
   transition?: ViewTransitionClass;
