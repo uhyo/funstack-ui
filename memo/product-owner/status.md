@@ -518,3 +518,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-11-30 #206 user decisions: adopt (d) urgent write + deferred content (vision principle 2 sentence), try narrower rule (only promise-returning actions transition), background actions decided after (d)+dogfood. arch-206-2 writing design/206c. #249 docs in review.
 2026-11-30 Merged design/206c (option d, vision principle 2 + 'otherwise' approved) and docs/249 (closed) at 5a6c1d26. dev-206 running spike S1-S7 then implementing. Open: #250 console.warn.
 2026-11-30 #206 MERGED 110d503e (option d), closed; follow-up #251. Releasing 0.1.0-beta.5. Next: dogfood run 8.
+2026-11-30 0.1.0-beta.5 RELEASED (latest=beta=beta.5). Dogfood run 8 started: save-heavy CMS editor, React Router 8 SPA mode, scratchpad/dogfood8/app.
