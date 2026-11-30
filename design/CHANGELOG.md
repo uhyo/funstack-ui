@@ -19583,7 +19583,7 @@ issue. Changes, all on `dev/206`:
   reaches `reportError` only, no Error Boundary. To keep the user in the dialog, make the Cancel
   unavailable while the work runs (alert-dialog.md 9.3).
 
-## 2026-11-30, #251, #253, #256: one state's action holds one state (design, for decision)
+## 2026-11-30, #251, #253, #256: one state's action holds one state (decided)
 
 Design only, on `design/251`; no library code changed. Three issues from dogfood run 8
 (`memo/product-owner/dogfood-8-friction.md`, findings 2, 4, 5) and from writing #252, all
@@ -19610,8 +19610,21 @@ And one rule that is not about waiting:
 | --- | --- | --- | --- |
 | R5 | The selection's own label is not a search: `query` is `""` while the input's text is a label put there for the current selection and the user has not edited it | #253 (b) | `combobox.md` decision 4, 2, 3.1, 6.2 |
 
-**Decisions for the user**, each with the recommendation. Nothing is implemented until they
-are taken.
+**Decided (user, 2026-11-30).** All six recommendations below are accepted; the rules in the
+documents are binding and the implementation tasks can start.
+
+1. R1 is adopted: a library wrapper is not an action prop.
+2. R2 is adopted: a Combobox pick closes the listbox by default, with no prop.
+3. R5 is adopted: the state-based rule (the selection's unedited label is not a search).
+4. R3 is adopted: a controlled overlay with no `openChangeAction` holds no close.
+5. R4 is adopted: the DOM follows the latest intent.
+6. What stays held keeps the #252 recipes (`queueMicrotask`, a DOM handler on `render`).
+   **Background actions are declined for now: no API is added.** The path for lifting the
+   remaining waits is upstream, React's per-action scopes (#214, a human report). No exported
+   escape helper and no `onValueChange` either.
+
+**The decisions as they were put to the user**, each with the recommendation (kept for the
+options and their costs).
 
 1. **R1, #251: do library wrappers stop counting as an action prop?** Recommended: **yes.**
    It completes (d) and has no API. Measured: an uncontrolled Combobox with no
@@ -19673,6 +19686,7 @@ are taken.
    control gets a second prop for its value"). Recommended: **(A) now, and take the deferred
    decision on (C)**: #206 decision 3 was "decide after this ships and another dogfood run",
    and run 8 is that run. Not (B): it would be API for a workaround that (C) removes. Not (D).
+   Outcome: (A); (C) declined for now, with #214 as the upstream path.
 
 **Consistency check** (the core principle: the same thing behaves the same everywhere).
 
