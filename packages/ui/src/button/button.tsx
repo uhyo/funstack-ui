@@ -160,7 +160,8 @@ export interface ButtonProps extends Omit<
  * `Toolbar.Root` a disabled Button stays focusable (`aria-disabled`).
  *
  * Owned keys (conventions 1.2): `type` (on a `<button>` only), `disabled`, `aria-disabled`,
- * `data-pending`, `data-disabled`, `onClick`.
+ * `data-pending`, `data-disabled`, `onClick`; while disabled and not natively disabled, also
+ * `commandfor`, `command` and `popoverTarget`, removed (conventions 3.6.2 rule 5).
  *
  * @see https://ui.funstack.work/components/button
  */

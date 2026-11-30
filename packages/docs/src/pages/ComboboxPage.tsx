@@ -457,7 +457,7 @@ if (shownLocale !== locale) {
             type: "boolean",
             default: "false",
             description:
-              "Disables the Input, Trigger and Clear (and every `ChipRemove`); nothing dispatches for user interaction. A disabled Combobox (this prop or the Field's) is not submitted: the hidden input(s) are `disabled` too. A form reset still reaches it.",
+              "Disables the Input, Trigger and Clear (and every `ChipRemove`); nothing dispatches for user interaction. A disabled Combobox (this prop or the Field's) is not submitted: the hidden input(s) are `disabled` too. A form reset still reaches it. A click on a disabled control runs no `onClick`, a `render` element's included ([unavailable parts](/concepts/render#unavailable)).",
           },
           {
             name: "readOnly",
@@ -575,7 +575,7 @@ if (shownLocale !== locale) {
             type: "boolean",
             default: "false",
             description:
-              'Native `disabled`; the Root\'s `disabled` applies too. With a link or component `render`, `aria-disabled="true"` instead.',
+              "Native `disabled`; the Root's `disabled` applies too. With a link or component `render`, `aria-disabled=\"true\"` instead. A click runs no `onClick`, a `render` element's included, and is cancelled; a `render` element's `disabled` disables the part too ([unavailable parts](/concepts/render#unavailable)).",
           },
           ...functionProps(
             "ComboboxTriggerState | ComboboxClearState",
@@ -671,7 +671,8 @@ if (shownLocale !== locale) {
             name: "disabled",
             type: "boolean",
             default: "false",
-            description: "`aria-disabled`: shown, skipped by the arrow keys, never accepted.",
+            description:
+              "`aria-disabled`: shown, skipped by the arrow keys, never accepted. A click runs no `onClick`, a `render` element's included, and is cancelled; a `render` element's `disabled` disables the part too ([unavailable parts](/concepts/render#unavailable)).",
           },
           ...functionProps(
             "ComboboxOptionState",

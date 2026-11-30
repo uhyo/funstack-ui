@@ -104,7 +104,8 @@ function movedWithinList(event: FocusEvent<HTMLElement>): boolean {
  * rendered), `tabIndex`,
  * `focusgroupstart` (on the selected Tab with `experimental_focusGroup`, removed otherwise),
  * `data-selected`, `data-pending`, `data-disabled`, `data-orientation`, `onClick`, `onKeyDown`,
- * `onFocus`.
+ * `onFocus`; while disabled, also `commandfor`, `command` and `popoverTarget`, removed
+ * (conventions 3.6.2 rule 5).
  *
  * @see https://ui.funstack.work/components/tabs
  */

@@ -123,7 +123,7 @@ export function CollapsiblePage() {
             type: "boolean",
             default: "false",
             description:
-              'The Trigger gets aria-disabled="true" and never toggles. Enforced by a click handler, so in JS-free mode it does not hold before hydration.',
+              'The Trigger gets aria-disabled="true" and never toggles. Enforced by a click handler, so in JS-free mode it does not hold before hydration. A click on a disabled control runs no `onClick`, a `render` element\'s included ([unavailable parts](/concepts/render#unavailable)).',
           },
           {
             name: "experimental_interpolateSize",

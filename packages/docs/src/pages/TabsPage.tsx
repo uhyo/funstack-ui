@@ -111,7 +111,8 @@ export function TabsPage() {
             name: "disabled",
             type: "boolean",
             default: "false",
-            description: "Disables every Tab (still focusable, never dispatches).",
+            description:
+              "Disables every Tab (still focusable, never dispatches). A click on a disabled control runs no `onClick`, a `render` element's included ([unavailable parts](/concepts/render#unavailable)).",
           },
           ...functionProps("TabsRootState"),
           renderProp("div", "TabsRootState"),
@@ -168,7 +169,8 @@ export function TabsPage() {
             name: "disabled",
             type: "boolean",
             default: "false",
-            description: 'Focusable but inert: aria-disabled="true", never dispatches.',
+            description:
+              "Focusable but inert: aria-disabled=\"true\", never dispatches. A click runs no `onClick`, a `render` element's included, and is cancelled; a `render` element's `disabled` disables the part too ([unavailable parts](/concepts/render#unavailable)).",
           },
           ...functionProps("TabsTabState", "Rendered from optimistic state; must not suspend."),
           renderProp("button", "TabsTabState"),

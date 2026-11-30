@@ -292,7 +292,7 @@ export function NavigationMenuPage() {
             type: "boolean",
             default: "false",
             description:
-              "Never opens. Native `disabled` on a `<button>`; with a link or component `render` in library mode, `aria-disabled` (still focusable).",
+              "Never opens. Native `disabled` on a `<button>`; with a link or component `render` in library mode, `aria-disabled` (still focusable). A click runs no `onClick`, a `render` element's included, and is cancelled; a `render` element's `disabled` disables the part too ([unavailable parts](/concepts/render#unavailable)).",
           },
           ...functionProps(
             "NavigationMenuTriggerState",

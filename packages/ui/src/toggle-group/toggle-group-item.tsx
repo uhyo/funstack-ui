@@ -75,7 +75,8 @@ export interface ToggleGroupItemProps extends Omit<
  * `aria-pressed`, `disabled`, `aria-disabled` (inside a Toolbar, or a link or component
  * `render`), `data-pressed`, `data-pending`, `data-disabled`, `data-orientation`, `onClick`, and
  * `focusgroupstart` (on the first pressed Item while the Root renders `focusgroup`, removed
- * otherwise).
+ * otherwise); while disabled and not natively disabled, also `commandfor`, `command` and
+ * `popoverTarget`, removed (conventions 3.6.2 rule 5).
  *
  * @see https://ui.funstack.work/components/toggle-group
  */

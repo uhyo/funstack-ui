@@ -93,7 +93,8 @@ export interface ToggleProps extends Omit<
  *
  * Owned keys (conventions 1.5): `type` (on a `<button>`), `aria-pressed`, `disabled`,
  * `aria-disabled` (inside a Toolbar, or a link or component `render`), `data-pressed`,
- * `data-pending`, `data-disabled`, `onClick`.
+ * `data-pending`, `data-disabled`, `onClick`; while disabled and not natively disabled, also
+ * `commandfor`, `command` and `popoverTarget`, removed (conventions 3.6.2 rule 5).
  *
  * @see https://ui.funstack.work/components/toggle
  */

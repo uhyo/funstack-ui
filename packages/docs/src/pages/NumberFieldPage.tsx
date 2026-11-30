@@ -277,7 +277,7 @@ export function NumberFieldPage() {
             type: "boolean",
             default: "false",
             description:
-              "Disables both inputs (not submitted) and the buttons. An ancestor `<fieldset disabled>` does the same (the buttons ignore the pointer too), but `data-disabled` and `state.disabled` stay this prop's.",
+              "Disables both inputs (not submitted) and the buttons. An ancestor `<fieldset disabled>` does the same (the buttons ignore the pointer too), but `data-disabled` and `state.disabled` stay this prop's. A click on a disabled control runs no `onClick`, a `render` element's included ([unavailable parts](/concepts/render#unavailable)).",
           },
           {
             name: "readOnly",
@@ -357,7 +357,7 @@ export function NumberFieldPage() {
             type: "boolean",
             default: "false",
             description:
-              'Also disabled by the Root\'s `disabled` / `readOnly`, and when the next step would change nothing. Native `disabled` on a `<button>`; with a link or component `render`, `aria-disabled="true"` instead, in all three cases.',
+              "Also disabled by the Root's `disabled` / `readOnly`, and when the next step would change nothing. Native `disabled` on a `<button>`; with a link or component `render`, `aria-disabled=\"true\"` instead, in all three cases. A click runs no `onClick`, a `render` element's included, and is cancelled; a `render` element's `disabled` disables the part too ([unavailable parts](/concepts/render#unavailable)).",
           },
           {
             name: "aria-label",

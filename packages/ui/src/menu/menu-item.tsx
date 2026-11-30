@@ -104,7 +104,9 @@ export interface MenuItemProps extends Omit<
  * Owned keys (conventions 1.2), omitted from the props type: `type` (on a `<button>`), `role`,
  * `tabIndex` (roving), `aria-disabled`, `onClick`, `onKeyDown`, `onPointerMove`. Also owned:
  * `disabled` (always absent; the prop of the same name is the item's own), `data-pending`,
- * `data-disabled`, `data-fsui-typeahead`.
+ * `data-disabled`, `data-fsui-typeahead`; while disabled, `commandfor`, `command` and
+ * `popoverTarget` (removed: a disabled item composed with a Trigger is no invoker, conventions
+ * 3.6.2 rule 5).
  *
  * @see https://ui.funstack.work/components/menu
  */

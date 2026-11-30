@@ -140,7 +140,7 @@ export function ToggleGroupPage() {
             type: "boolean",
             default: "false",
             description:
-              'Disables every Item: native `disabled` standalone (`aria-disabled="true"` on an Item with a link or component `render`); inside a Toolbar `aria-disabled="true"`, so the Items stay in the arrow sequence.',
+              'Disables every Item: native `disabled` standalone (`aria-disabled="true"` on an Item with a link or component `render`); inside a Toolbar `aria-disabled="true"`, so the Items stay in the arrow sequence. A click on a disabled control runs no `onClick`, a `render` element\'s included ([unavailable parts](/concepts/render#unavailable)).',
           },
           {
             name: "experimental_focusGroup",
@@ -183,7 +183,7 @@ export function ToggleGroupPage() {
             type: "boolean",
             default: "false",
             description:
-              'Never dispatches. Standalone: native `disabled` on a `<button>`, skipped by the arrow keys; with a link or component `render`, `aria-disabled="true"` instead. Inside a Toolbar (its own `disabled` or the group\'s): `aria-disabled="true"` on every element, so the Item stays focusable and the arrow keys reach it (the APG Toolbar behaviour).',
+              'Never dispatches. Standalone: native `disabled` on a `<button>`, skipped by the arrow keys; with a link or component `render`, `aria-disabled="true"` instead. Inside a Toolbar (its own `disabled` or the group\'s): `aria-disabled="true"` on every element, so the Item stays focusable and the arrow keys reach it (the APG Toolbar behaviour). A click runs no `onClick`, a `render` element\'s included, and is cancelled; a `render` element\'s `disabled` disables the part too ([unavailable parts](/concepts/render#unavailable)).',
           },
           ...functionProps(
             "ToggleGroupItemState",
