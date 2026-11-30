@@ -99,6 +99,8 @@ export interface OverlayHarnessProps<D> {
   suspense?: boolean;
   /** Rendered next to the Root (for controlled tests that flip `open` from outside). */
   outside?: (setOpen: (open: boolean) => void) => ReactNode;
+  /** As `outside`, with a plain (urgent) `setOpen` (#206: a controlled overlay opened urgently). */
+  outsideUrgent?: (setOpen: (open: boolean) => void) => ReactNode;
 }
 
 /**
@@ -125,6 +127,7 @@ export function createOverlayHarness<D, P extends object>(
     boundary,
     suspense = false,
     outside,
+    outsideUrgent,
     ...rest
   }: OverlayHarnessProps<D> & P) {
     const [open, setOpen] = useState(initialOpen);
@@ -172,6 +175,7 @@ export function createOverlayHarness<D, P extends object>(
         </button>
         {overlay}
         {outside?.((next) => startTransition(() => setOpen(next)))}
+        {outsideUrgent?.(setOpen)}
         <output data-testid="committed">{String(open)}</output>
       </>
     );
@@ -1745,6 +1749,36 @@ export function describeOverlayOpenState<D extends OverlayDetailsLike>(
         expect(isOpen()).toBe(true);
         expectNotPending(trigger());
       });
+
+    it("controlled, opened with a plain setState: content that suspends keeps the popup closed and the Trigger pending, with no fallback", async () => {
+      const user = setupUser();
+      const open = spyOpen();
+      const suspender = createSuspender();
+      render(
+        <Harness
+          mode="controlled"
+          suspense
+          content={<suspender.Suspender value="details" />}
+          outsideUrgent={(setOpen) => (
+            <button type="button" data-testid="shortcut" onClick={() => setOpen(true)}>
+              Shortcut
+            </button>
+          )}
+        />,
+      );
+      await user.click(screen.getByTestId("shortcut"));
+      await flushTasks(2);
+      // The content regions read the deferred value (conventions 3.2): no fallback.
+      expect(screen.queryByTestId("fallback")).toBeNull();
+      expect(open).not.toHaveBeenCalled();
+      expect(isOpen()).toBe(false);
+      expectPending(trigger());
+      await act(async () => suspender.resolve("details", "Order details"));
+      await flushTasks(2);
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(isOpen()).toBe(true);
+      expectNotPending(trigger());
+    });
 
     it("urgent path: content that suspends keeps the popup closed and the Trigger pending, with no fallback", async () => {
       const user = setupUser();
