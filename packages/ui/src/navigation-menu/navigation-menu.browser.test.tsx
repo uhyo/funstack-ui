@@ -39,7 +39,9 @@ import {
   quietPeriod,
   settle,
   spyViewTransitions,
+  unrelatedUpdateRows,
 } from "../__tests__/browser-helpers.js";
+import type { UnrelatedUpdateHarnessProps } from "../__tests__/browser-helpers.js";
 import { deferred } from "../__tests__/helpers.js";
 import { user } from "../__tests__/browser-user.js";
 import { pressFocusesButtons } from "../__tests__/engine.js";
@@ -482,4 +484,32 @@ describe("NavigationMenu (browser)", () => {
       history.replaceState(null, "", location.pathname + location.search);
     });
   });
+});
+
+/** The unrelated-update rows' harness (testing.md 10.1, #242). */
+function UnrelatedHarness({ transition, inside, shown }: UnrelatedUpdateHarnessProps) {
+  const item =
+    shown === undefined
+      ? { defaultOpen: false }
+      : { open: shown, openChangeAction: () => {}, onOpenChange: () => {} };
+  return (
+    <SuiteNav item={item} popup={{ transition }}>
+      {inside}
+    </SuiteNav>
+  );
+}
+
+async function openVtNav(): Promise<void> {
+  suiteTrigger().click();
+  await expect.poll(() => suiteOpen()).toBe(true);
+}
+
+unrelatedUpdateRows("NavigationMenu.Popup", {
+  Harness: UnrelatedHarness,
+  rests: [{ name: "closed and mounted" }, { name: "open", reach: openVtNav }],
+  show: openVtNav,
+  dispatch: { name: "the Trigger's open", run: openVtNav },
+  isShown: () => suiteOpen(),
+  controlledType: "fsui-navigation-menu-open",
+  contrast: "inside",
 });

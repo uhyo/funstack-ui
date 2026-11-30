@@ -1,8 +1,10 @@
 // Helpers shared by the `*.browser.test.tsx` files (vitest browser mode, Chromium / Firefox /
 // WebKit). The jsdom-compatible ones (`flushMicrotasks`, `flushTasks`, `silenceErrors`) live in
 // helpers.tsx; these wait on real time or touch real-browser state.
-import { act } from "@testing-library/react";
-import { vi } from "vitest";
+import { act, render } from "@testing-library/react";
+import { addTransitionType, createElement, startTransition, useState } from "react";
+import type { ComponentType, ReactNode, ViewTransitionClass } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MockInstance } from "vitest";
 import { onCleanup } from "./cleanups.js";
 
@@ -169,4 +171,227 @@ export function spyViewTransitions(
       return transition;
     }) as typeof document.startViewTransition);
   return { transitions, calls: () => calls, restore: () => spy.mockRestore() };
+}
+
+/** What `unrelatedUpdateRows` passes to a part's harness. */
+export interface UnrelatedUpdateHarnessProps {
+  /** The part's `transition`: `"fade"` in the rows, `{ default: "fade" }` in the contrast row. */
+  readonly transition: ViewTransitionClass;
+  /**
+   * Rendered inside the part's shown content: a text whose own state changes in a transition of
+   * its own (the "content inside" row).
+   */
+  readonly inside: ReactNode;
+  /**
+   * The controlled rows only: the part shows (open, expanded, the second tab selected) exactly
+   * when this is `true`, and the parent changes it in its own transition. Absent: uncontrolled.
+   */
+  readonly shown?: boolean;
+}
+
+/** One part's configuration of `unrelatedUpdateRows`. */
+export interface UnrelatedUpdateConfig {
+  readonly Harness: ComponentType<UnrelatedUpdateHarnessProps>;
+  /**
+   * The states the part rests in, each reached from the first render (uncontrolled): a Popup
+   * closed and mounted (no `reach`) and open, a Panel selected, an Item expanded, a Button idle.
+   */
+  readonly rests: readonly { readonly name: string; readonly reach?: () => Promise<void> }[];
+  /** Brings the uncontrolled part to the state that shows `inside`. */
+  readonly show: () => Promise<void>;
+  /** The library's own dispatch from the first render; resolves once it committed. */
+  readonly dispatch: { readonly name: string; readonly run: () => Promise<void> };
+  /** Whether the part shows (the controlled rows wait for it). */
+  readonly isShown: () => boolean;
+  /**
+   * The type a controlled parent adds for the change to shown (`fsui-dialog-open`). Absent: the
+   * part has no controlled state (Button) and no controlled rows.
+   */
+  readonly controlledType?: string;
+  /**
+   * The change of the contrast row, which pins React's meaning of a map's `default`: an
+   * unrelated transition (default), or content changing inside the shown part. react-dom 19.3.1
+   * names the boundaries of an unchanged sibling subtree only as deep as its walk reaches: in
+   * the probes a boundary right under the sibling's first element was named and one two
+   * elements down was not (memo/developer/issue-242.md). Parts whose boundary sits below their
+   * Root's own element (Tabs, Accordion, NavigationMenu, the HoverCard harness) pin it with the
+   * inside change.
+   */
+  readonly contrast?: "unrelated" | "inside";
+}
+
+/** The keyframes of the rows' `fade` class, told apart from any other animation by name. */
+const UNRELATED_FADE_CSS = `
+  ::view-transition-old(.fade) { animation: 80ms ease-in both fsui-test-fade-out; }
+  ::view-transition-new(.fade) { animation: 80ms ease-out both fsui-test-fade-in; }
+  @keyframes fsui-test-fade-out { to { opacity: 0; } }
+  @keyframes fsui-test-fade-in { from { opacity: 0; } }
+`;
+
+/** The `fade` class's animations running now (read at a view transition's `ready`). */
+function fadeAnimations(): string[] {
+  return document
+    .getAnimations()
+    .map((animation) => (animation as CSSAnimation).animationName ?? "")
+    .filter((name) => name.startsWith("fsui-test-fade-"));
+}
+
+/**
+ * The unrelated-update rows of `testing.md` 10.1 (#242), registered in a describe block of the
+ * calling file, for a part whose string `transition` is a type map of its own types
+ * (conventions 5.1). Counts come from the `startViewTransition` spy, never from timing: an
+ * eligible commit calls it before its DOM changes, so once the change is in the DOM a missing
+ * call is final. Rows update in-page outside `act` (a view transition commits in its callback,
+ * after any `act` scope).
+ */
+export function unrelatedUpdateRows(part: string, config: UnrelatedUpdateConfig): void {
+  const { Harness, rests, show, dispatch, isShown, controlledType } = config;
+  const contrast = config.contrast ?? "unrelated";
+  let bumpUnrelated: () => void = () => {};
+  let bumpInside: () => void = () => {};
+  let setShown: (shown: boolean, type?: string) => void = () => {};
+
+  function Unrelated() {
+    const [n, setN] = useState(0);
+    bumpUnrelated = () => startTransition(() => setN((v) => v + 1));
+    return createElement("output", { "data-testid": "vt-unrelated" }, `unrelated ${n}`);
+  }
+  function Inside() {
+    const [n, setN] = useState(0);
+    bumpInside = () => startTransition(() => setN((v) => v + 1));
+    return createElement("span", { "data-testid": "vt-inside" }, `inside ${n}`);
+  }
+  const inside = createElement(Inside);
+  function Host({
+    transition,
+    controlled,
+  }: {
+    transition: ViewTransitionClass;
+    controlled: boolean;
+  }) {
+    const [shown, setShownState] = useState(false);
+    setShown = (next, type) =>
+      startTransition(() => {
+        if (type !== undefined) addTransitionType(type);
+        setShownState(next);
+      });
+    return createElement(
+      "div",
+      null,
+      createElement(Unrelated),
+      createElement(Harness, { transition, inside, ...(controlled && { shown }) }),
+    );
+  }
+
+  const text = (id: string) => document.querySelector(`[data-testid="${id}"]`)?.textContent;
+  /** A transition that changes the sibling outside the part, awaited until it is in the DOM. */
+  async function unrelated(): Promise<void> {
+    const before = text("vt-unrelated");
+    bumpUnrelated();
+    await expect.poll(() => text("vt-unrelated")).not.toBe(before);
+  }
+  /** A transition that changes the content inside the shown part, awaited until in the DOM. */
+  async function changeInside(): Promise<void> {
+    const before = text("vt-inside");
+    bumpInside();
+    await expect.poll(() => text("vt-inside")).not.toBe(before);
+  }
+  async function renderHost(transition: ViewTransitionClass, controlled = false): Promise<void> {
+    render(createElement(Host, { transition, controlled }));
+    await viewTransitionFinished();
+  }
+  /** The `startViewTransition` calls `run` makes, counted once any view transition finished. */
+  async function count(run: () => Promise<void>): Promise<number> {
+    await viewTransitionFinished();
+    const vt = spyViewTransitions();
+    try {
+      await run();
+      await viewTransitionFinished();
+      return vt.calls();
+    } finally {
+      vt.restore();
+    }
+  }
+  /** Runs `run` and expects one view transition, with the `fade` class on the part's images. */
+  async function expectOneFade(run: () => Promise<void>): Promise<void> {
+    await viewTransitionFinished();
+    const vt = spyViewTransitions();
+    try {
+      await run();
+      await expect.poll(() => vt.calls()).toBe(1);
+      await vt.transitions[0]!.ready;
+      const seen = fadeAnimations();
+      await vt.transitions[0]!.finished;
+      expect(seen.length, "the part's ::view-transition-old/new(.fade) animate").toBeGreaterThan(0);
+      expect(vt.calls()).toBe(1);
+    } finally {
+      vt.restore();
+    }
+  }
+
+  describe(`${part}: unrelated updates (#242, conventions 5.1 "The string is a type map")`, () => {
+    beforeEach(() => {
+      leaveActEnvironment();
+      addStyle(UNRELATED_FADE_CSS);
+    });
+    afterEach(async () => {
+      await viewTransitionFinished();
+    });
+
+    it.each(rests.map((rest) => [rest.name, rest] as const))(
+      'transition="fade", %s, an unrelated transition: no startViewTransition',
+      async (_, rest) => {
+        await renderHost("fade");
+        await rest.reach?.();
+        expect(await count(unrelated)).toBe(0);
+      },
+    );
+
+    it('transition="fade", shown: content that changes inside in a transition of its own starts none', async () => {
+      await renderHost("fade");
+      await show();
+      expect(await count(changeInside)).toBe(0);
+    });
+
+    it(`transition="fade": ${dispatch.name} runs one view transition with the class on the part; an unrelated transition after it, none`, async () => {
+      await renderHost("fade");
+      await expectOneFade(dispatch.run);
+      expect(await count(unrelated)).toBe(0);
+    });
+
+    if (controlledType !== undefined) {
+      it(`transition="fade", controlled: the parent's own transition starts none without a type, one with addTransitionType("${controlledType}")`, async () => {
+        await renderHost("fade", true);
+        expect(
+          await count(async () => {
+            setShown(true);
+            await expect.poll(isShown).toBe(true);
+          }),
+        ).toBe(0);
+        expect(
+          await count(async () => {
+            setShown(false);
+            await expect.poll(isShown).toBe(false);
+          }),
+        ).toBe(0);
+        await expectOneFade(async () => {
+          setShown(true, controlledType);
+          await expect.poll(isShown).toBe(true);
+        });
+      });
+    }
+
+    if (contrast === "unrelated") {
+      it('contrast: transition={{ default: "fade" }} (React\'s map) and an unrelated transition: one', async () => {
+        await renderHost({ default: "fade" });
+        expect(await count(unrelated)).toBe(1);
+      });
+    } else {
+      it('contrast: transition={{ default: "fade" }} (React\'s map), shown: content that changes inside runs one', async () => {
+        await renderHost({ default: "fade" });
+        await show();
+        expect(await count(changeInside)).toBe(1);
+      });
+    }
+  });
 }

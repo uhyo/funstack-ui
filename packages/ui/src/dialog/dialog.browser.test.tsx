@@ -12,7 +12,7 @@
 // flush React's queue itself. Escape with its focus return, the exit rows and the ViewTransition
 // rows Dialog shares with Popover and Menu are in __tests__/overlay-browser-suite.tsx.
 import { act, render, screen } from "@testing-library/react";
-import { Suspense, startTransition, useEffect, useRef, useState } from "react";
+import { addTransitionType, Suspense, startTransition, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -46,7 +46,9 @@ import {
   leaveActEnvironment,
   quietPeriod,
   settle,
+  unrelatedUpdateRows,
 } from "../__tests__/browser-helpers.js";
+import type { UnrelatedUpdateHarnessProps } from "../__tests__/browser-helpers.js";
 
 type ActionFn = (next: boolean, details: DialogOpenChangeDetails) => unknown;
 
@@ -132,7 +134,14 @@ function Plain({
           <button
             type="button"
             data-testid="parent-close"
-            onClick={() => startTransition(() => setOpen(false))}
+            onClick={() =>
+              startTransition(() => {
+                // A string `transition` animates the commits that carry the Popup's types
+                // (#242): a parent's own close names its cause, as the docs show.
+                addTransitionType("fsui-dialog-close");
+                setOpen(false);
+              })
+            }
           >
             Parent close
           </button>
@@ -278,7 +287,7 @@ describe("Dialog (browser)", () => {
           afterClose: () => expect(popup().returnValue).toBe("ok"),
         },
         {
-          name: "a controlled open={false}",
+          name: "a controlled open={false} with addTransitionType",
           controlled: true,
           close: () => screen.getByTestId("parent-close").click(),
           afterClose: () => expect(popup().returnValue).toBe(""),
@@ -1278,4 +1287,35 @@ describe("Dialog (browser)", () => {
       await expectAwaitedClose(action, calls, work, focus, "click");
     });
   });
+});
+
+/** The unrelated-update rows' harness (testing.md 10.1, #242). */
+function UnrelatedHarness({ transition, inside, shown }: UnrelatedUpdateHarnessProps) {
+  const rootProps =
+    shown === undefined
+      ? { defaultOpen: false }
+      : { open: shown, openChangeAction: () => {}, onOpenChange: () => {} };
+  return (
+    <Dialog.Root {...rootProps}>
+      <Dialog.Trigger data-testid="vt-trigger">Open</Dialog.Trigger>
+      <Dialog.Popup data-testid="vt-popup" aria-label="Palette" transition={transition}>
+        {inside}
+      </Dialog.Popup>
+    </Dialog.Root>
+  );
+}
+
+const vtPopup = () => screen.getByTestId("vt-popup") as HTMLDialogElement;
+async function openVtDialog(): Promise<void> {
+  screen.getByTestId("vt-trigger").click();
+  await expect.poll(() => vtPopup().open).toBe(true);
+}
+
+unrelatedUpdateRows("Dialog.Popup", {
+  Harness: UnrelatedHarness,
+  rests: [{ name: "closed and mounted" }, { name: "open", reach: openVtDialog }],
+  show: openVtDialog,
+  dispatch: { name: "the Trigger's open", run: openVtDialog },
+  isShown: () => vtPopup().open,
+  controlledType: "fsui-dialog-open",
 });

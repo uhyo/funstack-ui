@@ -4,6 +4,7 @@
 // click (mousedown focus, then click) dispatches once; axe finds no dangling `aria-controls`
 // during a pending switch, and the reference is in place by the view transition's `ready` (#241).
 import { act, render, screen } from "@testing-library/react";
+import { startTransition, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { axeViolations } from "../__tests__/axe.js";
 import { user } from "../__tests__/browser-user.js";
@@ -14,8 +15,10 @@ import type { TabsValueChangeDetails } from "./index.js";
 import {
   leaveActEnvironment,
   spyViewTransitions,
+  unrelatedUpdateRows,
   viewTransitionFinished,
 } from "../__tests__/browser-helpers.js";
+import type { UnrelatedUpdateHarnessProps } from "../__tests__/browser-helpers.js";
 
 describe("Tabs.Indicator anchor positioning", () => {
   it("is placed under the optimistic tab and moves before the action resolves", async () => {
@@ -316,5 +319,108 @@ describe("Tabs.List experimental_focusGroup", () => {
     await expect.poll(() => document.activeElement).toBe(tab("B"));
     await user.keyboard("{Shift>}{Tab}{/Shift}");
     await expect.poll(() => document.activeElement).toBe(button("before"));
+  });
+});
+
+/**
+ * The unrelated-update rows' harness (testing.md 10.1, #242). `keepMounted="until-found"`: a
+ * switch only updates the panels' boundaries, so the rows see the type map alone. With the
+ * other strategies a switch mounts or reveals a panel, and `enter` / `exit` carry the string
+ * whatever caused it (the row below).
+ */
+function UnrelatedHarness({ transition, inside, shown }: UnrelatedUpdateHarnessProps) {
+  const rootProps =
+    shown === undefined
+      ? { defaultValue: "a" }
+      : { value: shown ? "b" : "a", valueChangeAction: () => {} };
+  return (
+    <Tabs.Root {...rootProps}>
+      <Tabs.List aria-label="Sections">
+        <Tabs.Tab value="a">A</Tabs.Tab>
+        <Tabs.Tab value="b" data-testid="vt-tab-b">
+          B
+        </Tabs.Tab>
+      </Tabs.List>
+      <Tabs.Panel value="a" keepMounted="until-found" transition={transition}>
+        {inside}
+      </Tabs.Panel>
+      <Tabs.Panel
+        value="b"
+        keepMounted="until-found"
+        transition={transition}
+        data-testid="vt-panel-b"
+      >
+        Beta
+      </Tabs.Panel>
+    </Tabs.Root>
+  );
+}
+
+/** The committed selection (the Tab's `aria-selected` is optimistic): panel b is shown. */
+const vtSecondSelected = () => !screen.getByTestId("vt-panel-b").hasAttribute("hidden");
+
+unrelatedUpdateRows("Tabs.Panel", {
+  Harness: UnrelatedHarness,
+  rests: [
+    { name: "the first panel selected" },
+    {
+      name: "the second panel selected after a switch",
+      reach: async () => {
+        screen.getByTestId("vt-tab-b").click();
+        await expect.poll(vtSecondSelected).toBe(true);
+      },
+    },
+  ],
+  show: async () => {},
+  dispatch: {
+    name: "a Tab's switch",
+    run: async () => {
+      screen.getByTestId("vt-tab-b").click();
+      await expect.poll(vtSecondSelected).toBe(true);
+    },
+  },
+  isShown: vtSecondSelected,
+  controlledType: "fsui-tabs",
+  contrast: "inside",
+});
+
+// #242: `enter` and `exit` carry the string, so a Panel that mounts or unmounts animates
+// whatever caused it, a controlled parent's untyped transition included.
+describe("Tabs.Panel: mount and unmount in an untyped transition (#242)", () => {
+  beforeEach(() => {
+    leaveActEnvironment();
+  });
+
+  it('transition="fade", keepMounted={false}: a controlled switch without a type runs one view transition (enter and exit)', async () => {
+    let select: (value: string) => void = () => {};
+    function Controlled() {
+      const [value, setValue] = useState("a");
+      select = (next) => startTransition(() => setValue(next));
+      return (
+        <Tabs.Root value={value} valueChangeAction={() => {}}>
+          <Tabs.List aria-label="Sections">
+            <Tabs.Tab value="a">A</Tabs.Tab>
+            <Tabs.Tab value="b">B</Tabs.Tab>
+          </Tabs.List>
+          <Tabs.Panel value="a" transition="fade">
+            Alpha
+          </Tabs.Panel>
+          <Tabs.Panel value="b" transition="fade">
+            Beta
+          </Tabs.Panel>
+        </Tabs.Root>
+      );
+    }
+    render(<Controlled />);
+    await viewTransitionFinished();
+    const vt = spyViewTransitions();
+    try {
+      select("b");
+      await expect.poll(() => screen.queryByText("Beta")).not.toBeNull();
+      expect(vt.calls()).toBe(1);
+      await vt.transitions[0]!.finished;
+    } finally {
+      vt.restore();
+    }
   });
 });

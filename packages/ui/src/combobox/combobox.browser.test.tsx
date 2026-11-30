@@ -53,7 +53,9 @@ import {
   spyViewTransitions,
   quietPeriod,
   sleep,
+  unrelatedUpdateRows,
 } from "../__tests__/browser-helpers.js";
+import type { UnrelatedUpdateHarnessProps } from "../__tests__/browser-helpers.js";
 import { centre, mouse, toPagePoint } from "../__tests__/browser-commands.js";
 import { expectInlineEdges } from "../__tests__/placement-browser.js";
 import { describeForeignInvokerPressInBrowser } from "../__tests__/foreign-invoker-press-browser-suite.js";
@@ -956,8 +958,25 @@ describe("Combobox (browser)", () => {
       expect(isOpen()).toBe(false);
     });
 
-    it('transition="pop": a results change runs one too (the documented cost)', async () => {
+    // #242: the string is the map keyed on fsui-combobox-open / -close (conventions 5.1), so a
+    // results render and every keystroke after the open start nothing, and no typed character is
+    // lost to a view transition starting in its frame (conventions 5.1, "Input during a view
+    // transition").
+    it('transition="pop": the open runs one; eight characters typed after it run none and all land', async () => {
       render(<Plain transition="pop" />);
+      input().focus();
+      await press("j");
+      await expect.poll(() => calls.length).toBe(1);
+      await transitions[0]!.finished;
+      await press("amaicaaa");
+      await expect.poll(() => (input() as HTMLInputElement).value).toBe("jamaicaaa");
+      await quietPeriod(50, "no keystroke may start a view transition");
+      expect(calls).toHaveLength(1);
+      expect((input() as HTMLInputElement).value).toBe("jamaicaaa");
+    });
+
+    it('contrast: transition={{ default: "pop" }} (React\'s map): a results change runs one (the documented cost)', async () => {
+      render(<Plain transition={{ default: "pop" }} />);
       input().focus();
       await press("j");
       await expect.poll(() => calls.length).toBe(1);
@@ -1824,4 +1843,39 @@ describe("Combobox (browser)", () => {
       expect(valueAction).not.toHaveBeenCalled();
     },
   });
+});
+
+/** The unrelated-update rows' harness (testing.md 10.1, #242). */
+function UnrelatedHarness({ transition, inside, shown }: UnrelatedUpdateHarnessProps) {
+  const rootProps =
+    shown === undefined
+      ? { defaultOpen: false }
+      : { open: shown, openChangeAction: () => {}, onOpenChange: () => {} };
+  return (
+    <Combobox.Root {...rootProps}>
+      <Combobox.Input data-testid="vt-input" aria-label="Country" />
+      <Combobox.Trigger data-testid="vt-trigger">Show</Combobox.Trigger>
+      <Combobox.Popup data-testid="vt-popup" style={popupStyle} transition={transition}>
+        <Combobox.List aria-label="Country">
+          {({ query }) => <Options query={query} />}
+        </Combobox.List>
+        {inside}
+      </Combobox.Popup>
+    </Combobox.Root>
+  );
+}
+
+const vtShown = () => screen.getByTestId("vt-popup").matches(":popover-open");
+async function openVtCombobox(): Promise<void> {
+  screen.getByTestId("vt-trigger").click();
+  await expect.poll(vtShown).toBe(true);
+}
+
+unrelatedUpdateRows("Combobox.Popup", {
+  Harness: UnrelatedHarness,
+  rests: [{ name: "closed and mounted" }, { name: "open", reach: openVtCombobox }],
+  show: openVtCombobox,
+  dispatch: { name: "the Trigger's open", run: openVtCombobox },
+  isShown: vtShown,
+  controlledType: "fsui-combobox-open",
 });

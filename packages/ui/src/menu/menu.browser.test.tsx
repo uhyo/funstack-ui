@@ -64,7 +64,11 @@ import {
   leaveActEnvironment,
   quietPeriod,
   settle,
+  spyViewTransitions,
+  unrelatedUpdateRows,
+  viewTransitionFinished,
 } from "../__tests__/browser-helpers.js";
+import type { UnrelatedUpdateHarnessProps } from "../__tests__/browser-helpers.js";
 
 type OpenAction = (next: boolean, details: MenuOpenChangeDetails) => unknown;
 
@@ -1376,5 +1380,79 @@ describe("Menu (browser)", () => {
       await expect.poll(() => isOpen()).toBe(true);
       await expect.poll(() => document.activeElement).toBe(screen.getByTestId("rename"));
     });
+  });
+});
+
+/** The unrelated-update rows' harness (testing.md 10.1, #242). */
+function UnrelatedHarness({ transition, inside, shown }: UnrelatedUpdateHarnessProps) {
+  const rootProps =
+    shown === undefined
+      ? { defaultOpen: false }
+      : { open: shown, openChangeAction: () => {}, onOpenChange: () => {} };
+  return (
+    <Menu.Root {...rootProps}>
+      <Menu.Trigger data-testid="vt-trigger">Actions</Menu.Trigger>
+      <Menu.Popup data-testid="vt-popup" style={popupStyle} transition={transition}>
+        <Menu.Item>Rename</Menu.Item>
+        {inside}
+      </Menu.Popup>
+    </Menu.Root>
+  );
+}
+
+const vtShown = () => screen.getByTestId("vt-popup").matches(":popover-open");
+async function openVtMenu(): Promise<void> {
+  screen.getByTestId("vt-trigger").click();
+  await expect.poll(vtShown).toBe(true);
+}
+
+unrelatedUpdateRows("Menu.Popup", {
+  Harness: UnrelatedHarness,
+  rests: [{ name: "closed and mounted" }, { name: "open", reach: openVtMenu }],
+  show: openVtMenu,
+  dispatch: { name: "the Trigger's open", run: openVtMenu },
+  isShown: vtShown,
+  controlledType: "fsui-menu-open",
+});
+
+// #242 open point 4 (design/components/menu.md 13.2): a submenu's open carries `fsui-menu-open`,
+// the type the parent Popup's string is keyed on, and it changes DOM inside the parent's boundary
+// (the submenu's content, the SubmenuTrigger's pending flag), so the parent cross-fades in that
+// commit, as it did before #242. Pinned so a change is noticed; see the design note.
+describe("a submenu's open and the parent Popup's string transition (#242)", () => {
+  beforeEach(() => {
+    leaveActEnvironment();
+    addStyle(`
+      ::view-transition-old(.fade) { animation: 80ms both submenu-vt-out; }
+      ::view-transition-new(.fade) { animation: 80ms both submenu-vt-in; }
+      @keyframes submenu-vt-out { to { opacity: 0; } }
+      @keyframes submenu-vt-in { from { opacity: 0; } }
+    `);
+  });
+
+  it('transition="fade" on the parent only: the submenu open runs one view transition that animates the parent', async () => {
+    render(
+      <Basic popup={{ transition: "fade" }}>
+        <Submenu />
+      </Basic>,
+    );
+    trigger().click();
+    await expect.poll(() => isOpen()).toBe(true);
+    await viewTransitionFinished();
+    const vt = spyViewTransitions();
+    try {
+      item("move").click();
+      await expect.poll(() => isOpen(sub())).toBe(true);
+      expect(vt.calls()).toBe(1);
+      await vt.transitions[0]!.ready;
+      const names = document
+        .getAnimations()
+        .map((animation) => (animation as CSSAnimation).animationName ?? "");
+      await vt.transitions[0]!.finished;
+      // The parent's old and new images cross-fade (the submenu has no boundary of its own).
+      expect(names).toEqual(expect.arrayContaining(["submenu-vt-out", "submenu-vt-in"]));
+    } finally {
+      vt.restore();
+    }
   });
 });

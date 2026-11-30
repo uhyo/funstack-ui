@@ -24,7 +24,7 @@ import { Accordion } from "../accordion/index.js";
 import { Button } from "../button/index.js";
 import { Dialog } from "../dialog/index.js";
 import { Tabs } from "../tabs/index.js";
-import { transitionBoundary } from "./transition-boundary.js";
+import { openCloseTransitionTypes, useTransitionBoundary } from "./transition-boundary.js";
 
 let calls: Mock<() => never>;
 
@@ -39,24 +39,76 @@ afterEach(() => {
   Reflect.deleteProperty(document, "startViewTransition");
 });
 
-describe("transitionBoundary", () => {
-  it("returns the node itself when transition is undefined", () => {
-    const node = <span />;
-    expect(transitionBoundary(undefined, node)).toBe(node);
+describe("useTransitionBoundary (conventions 5.1, #242)", () => {
+  const TYPES = openCloseTransitionTypes("thing");
+  type BoundaryProps = { default: unknown; enter?: unknown; exit?: unknown; children: unknown };
+  let rendered: ReactNode[] = [];
+  const node = <span />;
+  function Part({ transition, tick: _tick }: { transition?: ViewTransitionClass; tick?: number }) {
+    const out = useTransitionBoundary("Thing.Part", transition, TYPES, node);
+    rendered.push(out);
+    return out;
+  }
+  const last = () => rendered.at(-1) as ReactElement<BoundaryProps>;
+
+  beforeEach(() => {
+    rendered = [];
   });
 
-  it.each<ViewTransitionClass>(["none", "auto", "fade", { "fsui-tabs": "slide", default: "none" }])(
-    "wraps the node in <ViewTransition default> for %j",
+  it("openCloseTransitionTypes gives the open and close kinds, never the base type", () => {
+    expect(TYPES).toEqual(["fsui-thing-open", "fsui-thing-close"]);
+  });
+
+  it("returns the node itself when transition is undefined", () => {
+    render(<Part />);
+    expect(rendered.at(-1)).toBe(node);
+  });
+
+  it.each(["fade", "auto"])(
+    "a string %j is a type map of the part's types plus enter and exit",
     (transition) => {
-      const node = <span />;
-      const out = transitionBoundary(transition, node);
-      expect(isValidElement(out)).toBe(true);
-      const el = out as ReactElement<{ default: unknown; children: unknown }>;
+      render(<Part transition={transition} />);
+      const el = last();
+      expect(isValidElement(el)).toBe(true);
       expect(el.type).toBe(ViewTransition);
-      expect(el.props.default).toEqual(transition);
+      expect(el.props.default).toEqual({
+        "fsui-thing-open": transition,
+        "fsui-thing-close": transition,
+        default: "none",
+      });
+      expect(el.props.enter).toBe(transition);
+      expect(el.props.exit).toBe(transition);
       expect(el.props.children).toBe(node);
     },
   );
+
+  it.each<ViewTransitionClass>([
+    "none",
+    { "fsui-tabs": "slide", default: "none" },
+    { default: "fade" },
+  ])("%j is forwarded as default, nothing else", (transition) => {
+    render(<Part transition={transition} />);
+    const el = last();
+    expect(el.type).toBe(ViewTransition);
+    expect(el.props.default).toBe(transition);
+    expect(el.props).not.toHaveProperty("enter");
+    expect(el.props).not.toHaveProperty("exit");
+  });
+
+  it("the map built from a string keeps its identity across renders, and changes with the string", () => {
+    const { rerender } = render(<Part transition="fade" tick={0} />);
+    const first = last().props.default;
+    rerender(<Part transition="fade" tick={1} />);
+    expect(rendered).toHaveLength(2);
+    expect(last().props.default).toBe(first);
+    rerender(<Part transition="slide" tick={2} />);
+    expect(last().props.default).not.toBe(first);
+    expect(last().props.default).toEqual({
+      "fsui-thing-open": "slide",
+      "fsui-thing-close": "slide",
+      default: "none",
+    });
+  });
 });
 
 describe("react-dom behaviour the rule relies on", () => {

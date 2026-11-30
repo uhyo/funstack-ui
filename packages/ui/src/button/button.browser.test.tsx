@@ -12,7 +12,12 @@ import { deferred, expectNotPending, expectPending } from "../__tests__/helpers.
 import { Form } from "../form/index.js";
 import { Tooltip } from "../tooltip/index.js";
 import { Button } from "./index.js";
-import { outsideAct, spyViewTransitions } from "../__tests__/browser-helpers.js";
+import {
+  outsideAct,
+  spyViewTransitions,
+  unrelatedUpdateRows,
+} from "../__tests__/browser-helpers.js";
+import type { UnrelatedUpdateHarnessProps } from "../__tests__/browser-helpers.js";
 import { itStartsNoViewTransitionOnMount } from "../__tests__/view-transition-mount.js";
 
 afterEach(async () => {
@@ -328,4 +333,39 @@ describe.runIf(browserName === "chromium")("accessibility tree (row 26, Chromium
     });
     await expect.poll(async () => axProperty(await node(), "disabled")).toBeUndefined();
   });
+});
+
+/** The action of the unrelated-update rows' Button; `runVtAction` settles it. */
+let vtAction = deferred();
+
+/** The unrelated-update rows' harness (testing.md 10.1, #242). */
+function UnrelatedHarness({ transition, inside }: UnrelatedUpdateHarnessProps) {
+  return (
+    <Button data-testid="vt-button" transition={transition} action={() => vtAction.promise}>
+      {(s) => (
+        <>
+          {inside}
+          <span>{s.pending ? "Saving" : "Save"}</span>
+        </>
+      )}
+    </Button>
+  );
+}
+
+/** Clicks the Button and settles its action; resolves once the settle committed. */
+async function runVtAction(): Promise<void> {
+  vtAction = deferred();
+  const element = screen.getByTestId("vt-button");
+  element.click();
+  await expect.poll(() => element.dataset["pending"]).toBe("");
+  vtAction.resolve();
+  await expect.poll(() => element.dataset["pending"]).toBeUndefined();
+}
+
+unrelatedUpdateRows("Button", {
+  Harness: UnrelatedHarness,
+  rests: [{ name: "idle" }, { name: "idle after an action settled", reach: runVtAction }],
+  show: async () => {},
+  dispatch: { name: "an action run (fsui-button)", run: runVtAction },
+  isShown: () => false,
 });

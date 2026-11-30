@@ -10,7 +10,12 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { mouse } from "../__tests__/browser-commands.js";
-import { leaveActEnvironment, quietPeriod } from "../__tests__/browser-helpers.js";
+import {
+  leaveActEnvironment,
+  quietPeriod,
+  unrelatedUpdateRows,
+} from "../__tests__/browser-helpers.js";
+import type { UnrelatedUpdateHarnessProps } from "../__tests__/browser-helpers.js";
 import {
   pressFocusesButtons,
   supportsInterestFor,
@@ -422,5 +427,37 @@ describe("HoverCard (browser)", () => {
       expect(trigger()).not.toHaveAttribute("interestfor");
       await expect.poll(isOpen).toBe(false);
     });
+  });
+});
+
+/** The unrelated-update rows' harness (testing.md 10.1, #242). */
+function UnrelatedHarness({ transition, inside, shown }: UnrelatedUpdateHarnessProps) {
+  const root =
+    shown === undefined
+      ? { defaultOpen: false, delay: 20, closeDelay: 10_000 }
+      : { open: shown, openChangeAction: () => {}, onOpenChange: () => {} };
+  return <Harness root={root} popup={{ transition }} content={inside} />;
+}
+
+/** Opens by hovering the Trigger (the library's open after `delay`). */
+async function openVtCard(): Promise<void> {
+  await userEvent.hover(trigger());
+  await expect.poll(isOpen).toBe(true);
+}
+
+describe("HoverCard unrelated updates", () => {
+  afterEach(async () => {
+    // Park the pointer away from the card so the next row starts from rest.
+    await mouse.move(0, 0);
+  });
+
+  unrelatedUpdateRows("HoverCard.Popup", {
+    Harness: UnrelatedHarness,
+    rests: [{ name: "closed and mounted" }, { name: "open", reach: openVtCard }],
+    show: openVtCard,
+    dispatch: { name: "the hover open", run: openVtCard },
+    isShown: isOpen,
+    controlledType: "fsui-hover-card-open",
+    contrast: "inside",
   });
 });

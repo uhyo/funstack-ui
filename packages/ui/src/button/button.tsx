@@ -1,5 +1,5 @@
 "use client";
-import { isValidElement, useRef, useState } from "react";
+import { addTransitionType, isValidElement, startTransition, useRef, useState } from "react";
 import type {
   ComponentPropsWithRef,
   CSSProperties,
@@ -24,6 +24,9 @@ import type {
 import { useDevWarning } from "../internal/use-dev-warning.js";
 import { usePureTrigger } from "../internal/action/use-pure-trigger.js";
 import { disabledButton, rendersButton, resolveRender, useRender } from "../internal/use-render.js";
+
+/** The types a string `transition` is keyed on (conventions 5.1, "The string is a type map"). */
+const TRANSITION_TYPES: readonly string[] = ["fsui-button"];
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -111,8 +114,14 @@ export interface ButtonProps extends Omit<
    */
   focusableWhenDisabled?: boolean;
   /**
-   * Forwarded as `default` to the Button's `<ViewTransition>`: animates the commit that ends the
-   * action (content keyed on `pending`), not a click.
+   * The class of the Button's `<ViewTransition>`. A string animates the commits that carry
+   * `fsui-button`, which each `action` run adds: the commit that ends the action (content keyed
+   * on `pending`), not a click; plus the Button's own mount and unmount. An unrelated commit or
+   * a content change of its own starts no view transition through it. A Button without
+   * `action` emits no type, so its string animates only its mount and unmount. A type map is
+   * React's, passed as `default` unchanged: end it with `default: "none"`, or every transition
+   * on the page runs a view transition.
+   *
    * Static: setting or unsetting it remounts the element. Any value, `"none"` included, makes a
    * mount or `<Activity>` reveal inside a transition start a document view transition (a ~250 ms
    * page cross-fade that the next transition waits for).
@@ -259,12 +268,24 @@ export function Button({
         }
         const details: ButtonActionDetails = createActionDetails(event.nativeEvent, {});
         // Ignored while pending (`"ignore"` only): do not navigate, submit or run a command either.
-        trigger.runActivation(event, () => callAction("Button", details, action));
+        trigger.runActivation(event, async () => {
+          // `fsui-button`: the cause a string `transition` is keyed on (conventions 5.1, 5.3),
+          // in the sync prefix like every other emission.
+          addTransitionType("fsui-button");
+          await callAction("Button", details, action);
+          // react-dom 19.3 queues a transition's types on a root only while that root has a
+          // transition-lane update pending (`queueTransitionTypes`); at the end of the sync
+          // prefix it has none (the `pending` flip is sync and its reset is scheduled after),
+          // so an action that schedules no transition update of its own would end in a commit
+          // without the type. Naming it again while the action is still entangled queues it on
+          // the pending reset, the commit that ends the action (memo/developer/issue-242.md).
+          startTransition(() => addTransitionType("fsui-button"));
+        });
       },
     },
   });
 
-  return useTransitionBoundary("Button", transition, element);
+  return useTransitionBoundary("Button", transition, TRANSITION_TYPES, element);
 }
 
 Button.displayName = "Button";

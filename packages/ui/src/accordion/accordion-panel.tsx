@@ -1,12 +1,18 @@
 "use client";
 import { use } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode, ViewTransitionClass } from "react";
-import { useTransitionBoundary } from "../internal/transition-boundary.js";
+import {
+  openCloseTransitionTypes,
+  useTransitionBoundary,
+} from "../internal/transition-boundary.js";
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
 import { useRender } from "../internal/use-render.js";
 import { AccordionItemContext } from "./accordion-context.js";
+
+/** The types a string `transition` is keyed on (conventions 5.1, "The string is a type map"). */
+const TRANSITION_TYPES = openCloseTransitionTypes("accordion");
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -33,8 +39,14 @@ export interface AccordionPanelProps extends Omit<
   "className" | "style" | "children"
 > {
   /**
-   * Library mode only. Forwarded as `default` to the `<ViewTransition>` around the panel's
-   * `div`; animates content that mounts or changes in the commit that ends an action.
+   * Library mode only. The class of the `<ViewTransition>` around the panel's `div`. A string
+   * animates content that mounts or changes in the commits that carry `fsui-accordion-open` or
+   * `fsui-accordion-close` (the commit that ends an action), and the Panel's own mount and
+   * unmount; a change inside the Panel in a commit of its own (a Slider step) starts no view
+   * transition through it. A controlled `value` the parent changes in its own transition
+   * animates when that transition calls `addTransitionType("fsui-accordion-open")` (or
+   * `-close`). A type map is React's, passed as `default` unchanged: end it with
+   * `default: "none"`.
    *
    * Static: setting or unsetting it remounts the element. Any value, `"none"` included, makes a
    * mount or `<Activity>` reveal inside a transition start a document view transition (a ~250 ms
@@ -104,7 +116,12 @@ export function AccordionPanel({
     },
   });
 
-  return useTransitionBoundary("Accordion.Panel", isLibrary ? transition : undefined, element);
+  return useTransitionBoundary(
+    "Accordion.Panel",
+    isLibrary ? transition : undefined,
+    TRANSITION_TYPES,
+    element,
+  );
 }
 
 AccordionPanel.displayName = "AccordionPanel";

@@ -6,7 +6,13 @@
 import { act, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { user } from "../__tests__/browser-user.js";
-import { addStyle, settle, spyViewTransitions } from "../__tests__/browser-helpers.js";
+import {
+  addStyle,
+  settle,
+  spyViewTransitions,
+  unrelatedUpdateRows,
+} from "../__tests__/browser-helpers.js";
+import type { UnrelatedUpdateHarnessProps } from "../__tests__/browser-helpers.js";
 import { deferred } from "../__tests__/helpers.js";
 import { Collapsible } from "./index.js";
 import type { CollapsibleOpenChangeDetails } from "./index.js";
@@ -209,4 +215,33 @@ describe("Collapsible (browser)", () => {
       expect.arrayContaining(["fsui-collapsible", "fsui-collapsible-close"]),
     );
   });
+});
+
+/** The unrelated-update rows' harness (testing.md 10.1, #242): Root and Panel both with `transition`. */
+function UnrelatedHarness({ transition, inside, shown }: UnrelatedUpdateHarnessProps) {
+  const rootProps =
+    shown === undefined
+      ? { defaultOpen: false }
+      : { open: shown, openChangeAction: () => {}, onOpenChange: () => {} };
+  return (
+    <Collapsible.Root data-testid="vt-root" transition={transition} {...rootProps}>
+      <Collapsible.Trigger data-testid="vt-trigger">Details</Collapsible.Trigger>
+      <Collapsible.Panel transition={transition}>{inside}</Collapsible.Panel>
+    </Collapsible.Root>
+  );
+}
+
+const vtOpen = () => (screen.getByTestId("vt-root") as HTMLDetailsElement).open;
+async function openVtCollapsible(): Promise<void> {
+  screen.getByTestId("vt-trigger").click();
+  await expect.poll(vtOpen).toBe(true);
+}
+
+unrelatedUpdateRows("Collapsible.Root and Collapsible.Panel", {
+  Harness: UnrelatedHarness,
+  rests: [{ name: "closed" }, { name: "open", reach: openVtCollapsible }],
+  show: openVtCollapsible,
+  dispatch: { name: "the Trigger's open", run: openVtCollapsible },
+  isShown: vtOpen,
+  controlledType: "fsui-collapsible-open",
 });

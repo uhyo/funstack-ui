@@ -1006,6 +1006,18 @@ has no `transition` prop in v0 (its optimistic flip is a sync render, convention
 settle animates nothing visible), consistent with Toggle keeping `transition` only because its
 element can change content. Recorded as a conventions question (feedback 4).
 
+**A submenu's open and the parent's string (#242, open point 4).** A string `transition` on
+the parent Popup is keyed on `fsui-menu-open` and `fsui-menu-close` (conventions 5.1), and a
+submenu Root's open carries `fsui-menu-open` too. The open commit changes DOM inside the
+parent's boundary (the submenu's content mounts under its popover element, which is a DOM
+descendant of the parent popup; the SubmenuTrigger's pending flag clears), so the parent is
+named and **cross-fades** in that commit: one view transition, the parent's
+`::view-transition-old` and `-new` both run the class, with or without a `transition` on the
+submenu's own Popup (measured in Chromium and Firefox; browser row "a submenu's open and the
+parent Popup's string transition" in `menu.browser.test.tsx`). This is what the parent did
+before #242 as well. Open: whether a submenu's dispatch gets a kind of its own so the parent's
+string does not answer it is undecided (`memo/developer/issue-242.md`).
+
 ---
 
 ## 10. Async walkthroughs

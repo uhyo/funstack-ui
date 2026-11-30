@@ -18908,3 +18908,42 @@ unrelated transitions run a view transition; `{ default: "fade" }` still does, b
 **Not probed.** The exact prop shape (`default` map plus `enter` / `exit` strings) in one
 boundary; its halves were (`probes-242/react.browser.test.tsx`, rows E and L). WebKit. The
 Menu submenu of task 4.
+## 2026-11-30, #242: implementation notes (`dev/242`)
+
+Implementation notes (not rules), from `dev/242`; details and probes in
+`memo/developer/issue-242.md`.
+
+- **Button re-adds `fsui-button` after the action.** react-dom 19.3.1 queues a transition's
+  types on a root only while that root has a transition-lane update pending. At the end of a
+  `useTransition` sync prefix the Button's root has none (the `pending` flip is sync, its reset
+  is dispatched afterwards), so a type added only there is kept for a later `startTransition`
+  in the same action and lost if the action starts none: `transition="auto"` on a Button whose
+  action schedules no update of its own never animated. Button also calls
+  `startTransition(() => addTransitionType("fsui-button"))` after the awaited action, while
+  it is still entangled, which queues the type on the pending reset. The sync-prefix call
+  stays (5.3). A rejected action does not reach the second call, so its commit carries no type,
+  as for a boundary swap (5.3).
+- **Open point 4, the submenu: it cross-fades.** Recorded in `menu.md` 9. A parent Popup with
+  a string cross-fades on a submenu's open (one view transition, the parent's `old` and `new`
+  with the class), as before #242. A kind of its own for the submenu's dispatch is not decided.
+- **Siblings are not hidden.** The 5.1 bullet "React animates the ones that changed or moved
+  and hides the rest" and accordion.md 8.3 "An item that neither changed nor moved is hidden by
+  React" do not hold in react-dom 19.3.1: names are restored and groups hidden only in a commit
+  where no boundary changed. When one item opens, every named Item plays the class on its
+  identical old and new images (Chromium, Firefox), the open item above it included; the items
+  below move. The browser row pins the measured behaviour; the rule text is unchanged pending
+  a decision.
+- **A map's `default` and the reach of an unrelated commit.** `{ default: "fade" }` plus an
+  unrelated transition gives one call for Dialog, Popover, Menu, Combobox, MultiSelect,
+  Collapsible and Button next to the changed sibling, and none for Tabs, Accordion,
+  NavigationMenu and HoverCard in the same layout: react-dom names an unchanged subtree's
+  boundary only near the changed path (probe: one element down named, two not). The contrast
+  row of those four uses a change inside the shown part (`contrast: "inside"` of
+  `unrelatedUpdateRows`).
+- **Tabs and the controlled rows.** A Panel that mounts or is revealed on a switch
+  (`keepMounted` false or true) animates through `enter` / `exit` whatever caused the switch,
+  so a controlled switch without a type runs one view transition there (pinned). The
+  unrelated-update rows use `keepMounted="until-found"`.
+- **Prop shape probed** (the "Not probed" item of the #242 entry): one boundary with the type
+  map as `default` and the class on `enter` / `exit` behaves as its halves did, with no React
+  warning, in Chromium and Firefox (`transition-boundary.browser.test.tsx`).

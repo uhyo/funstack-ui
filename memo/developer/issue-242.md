@@ -1,0 +1,83 @@
+# Issue #242: a string `transition` is a type map of the part's own types
+
+Design: conventions 5.1 "The string is a type map", 5.2, 5.3, 5.5; testing.md 10.1; changelog
+"2026-11-30, #242". Branch `dev/242`. Probes moved out of `src/` into `probes-242/` here (copy
+back into `packages/ui/src/probe242/` to run; they report through a failing `report` test).
+
+## Built
+
+- `internal/transition-boundary.tsx`: `useTransitionBoundary(part, transition, types, node)`.
+  String `c` other than `"none"`: `default={{ [types]: c, default: "none" }}` (useMemo on `c`
+  and `types`), `enter={c}`, `exit={c}`. `"none"` and a map: `default={transition}`. The only
+  state is the existing remount-warning `useState`; no effect besides the dev warning.
+  `openCloseTransitionTypes(component)` gives `fsui-<c>-open`, `fsui-<c>-close`.
+  `transitionBoundary` removed.
+- Type constants per part (module level): Dialog/AlertDialog `dialog`, Drawer `drawer` (by
+  namespace in `useDialogPopup`), Popover, HoverCard, Menu, Combobox, MultiSelect,
+  NavigationMenu, Accordion Item+Panel, Collapsible Root+Panel: open/close; Tabs.Panel
+  `["fsui-tabs"]`; Button `["fsui-button"]`.
+- Button adds `fsui-button` per `action` run (see "Types lost" below for the second add).
+- JSDoc of every `transition` prop.
+
+## Findings
+
+### Types lost in an action that schedules no transition update (React 19.3.1)
+
+`queueTransitionTypes(root, types)` only queues on a root that has a transition lane pending
+(`root.pendingLanes & TransitionLanes`). At the end of `useTransition`'s sync prefix the
+Button's root has none: the `pending` flip is a sync optimistic update and the pending reset is
+dispatched after `S` runs. The types go to `entangledTransitionTypes`, which is re-queued only
+by a later `startTransition` while the action is entangled. An action that never starts one
+(`action={() => save()}` with no state update) ends in a commit **without** `fsui-button`, so a
+string never animated (probe `button.browser.test.tsx`: map + sync-prefix type = 0 calls; plus a
+post-await `startTransition(() => addTransitionType("x"))` = 1). Fix in Button: after the
+awaited `callAction`, `startTransition(() => addTransitionType("fsui-button"))` while still
+entangled; it queues on the pending reset lane. Other pure triggers with types in a sync prefix
+only (OTPField `completeAction`) have the same gap for consumers' own boundaries; not changed.
+
+### Submenu (open point 4)
+
+The parent Popup with a string cross-fades on a submenu open: one view transition, parent
+`old` + `new` with the class, whether the submenu Popup has `transition` undefined, `"none"` or
+a class, click or ArrowRight, Chromium and Firefox (`probes-242/submenu.browser.test.tsx`).
+Recorded in `menu.md` 9 as open; pinned in `menu.browser.test.tsx`. Fix would be a separate
+kind for a submenu's dispatch: a design change, left to the user.
+
+### Siblings: unchanged items are not hidden (design claim wrong)
+
+conventions 5.1 ("React animates the ones that changed or moved and hides the rest") and
+accordion.md 8.3 ("An item that neither changed nor moved is hidden by React"): not in
+react-dom 19.3.1. `commitAfterMutationEffectsOnFiber`'s root case restores names and hides
+groups (`opacity: 0`) only when **no** boundary changed. When one changed, every other named
+boundary keeps its name and both images are captured; the class runs on identical images.
+Probe `siblings.browser.test.tsx`, items w (open, above), x (opens), y, z (open, below), all
+`transition="slide"` or the equivalent map: all four play `old` and `new` with the class in
+Chromium and Firefox; y and z have a moving group, w a static one. With a fade class that is
+invisible; with a slide keyframe it is a visible slide of the unchanged item. Pinned in
+`accordion.browser.test.tsx` as measured.
+
+### React's reach in an unrelated commit is topology-dependent
+
+`probes-242/nested.browser.test.tsx` (Chromium): an unchanged sibling subtree's boundary is
+named when it sits right under the sibling's first element (`div>[U, div>VT]`: 1 call) and not
+two elements down (`div>[U, div>div>VT]`: 0). Real parts with `{ default: "fade" }` next to
+an unrelated `<output>`: Dialog, Popover, Menu, Combobox, MultiSelect, Collapsible, Button: 1;
+Tabs, Accordion, NavigationMenu, the HoverCard harness: 0. So the contrast row for those uses
+the inside change (`contrast: "inside"`). I did not find the line in react-dom that stops the
+walk.
+
+### Tabs rows
+
+A Panel with `keepMounted` false or true mounts or is revealed on a switch, and `enter`/`exit`
+carry the string: a controlled untyped switch runs one view transition (pinned). The
+controlled rows of 10.1 hold only for `keepMounted="until-found"`, which the Tabs harness uses.
+
+### Prop shape (task 3)
+
+One boundary with the map default plus enter/exit: unrelated 0, untyped content change 0,
+typed change old+new, base type (`fsui-shape`) 0, untyped unmount old only, untyped mount new
+only, no React warning; Chromium and Firefox (`transition-boundary.browser.test.tsx`).
+
+## Not done
+
+- Docs site, skill bullet, release notes (task 5): stopped on the two design findings above.

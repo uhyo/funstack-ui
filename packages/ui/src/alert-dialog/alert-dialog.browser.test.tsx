@@ -13,7 +13,8 @@ import { describe, expect, it, vi } from "vitest";
 import { axNodeOf } from "../__tests__/ax-tree.js";
 import { user } from "../__tests__/browser-user.js";
 import { browserName } from "../__tests__/engine.js";
-import { flushFor, settle } from "../__tests__/browser-helpers.js";
+import { flushFor, settle, unrelatedUpdateRows } from "../__tests__/browser-helpers.js";
+import type { UnrelatedUpdateHarnessProps } from "../__tests__/browser-helpers.js";
 import { deferred } from "../__tests__/helpers.js";
 import { AlertDialog } from "./index.js";
 import type { AlertDialogOpenChangeDetails, AlertDialogRootProps } from "./index.js";
@@ -264,4 +265,38 @@ describe("AlertDialog (browser)", () => {
       expect(description).toBe("This cannot be undone.");
     });
   });
+});
+
+/** The unrelated-update rows' harness (testing.md 10.1, #242). Library mode: `defaultOpen`. */
+function UnrelatedHarness({ transition, inside, shown }: UnrelatedUpdateHarnessProps) {
+  const rootProps =
+    shown === undefined
+      ? { defaultOpen: false }
+      : { open: shown, openChangeAction: () => {}, onOpenChange: () => {} };
+  return (
+    <AlertDialog.Root {...rootProps}>
+      <AlertDialog.Trigger data-testid="vt-trigger">Delete</AlertDialog.Trigger>
+      <AlertDialog.Popup data-testid="vt-popup" transition={transition}>
+        <AlertDialog.Title>Delete?</AlertDialog.Title>
+        {inside}
+        <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+      </AlertDialog.Popup>
+    </AlertDialog.Root>
+  );
+}
+
+const vtPopup = () => screen.getByTestId("vt-popup") as HTMLDialogElement;
+async function openVtAlertDialog(): Promise<void> {
+  screen.getByTestId("vt-trigger").click();
+  await expect.poll(() => vtPopup().open).toBe(true);
+}
+
+unrelatedUpdateRows("AlertDialog.Popup", {
+  Harness: UnrelatedHarness,
+  rests: [{ name: "closed and mounted" }, { name: "open", reach: openVtAlertDialog }],
+  show: openVtAlertDialog,
+  dispatch: { name: "the Trigger's open", run: openVtAlertDialog },
+  isShown: () => vtPopup().open,
+  // Dialog's types (alert-dialog.md 8).
+  controlledType: "fsui-dialog-open",
 });

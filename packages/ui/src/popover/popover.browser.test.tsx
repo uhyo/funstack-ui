@@ -62,7 +62,9 @@ import {
   quietPeriod,
   settle,
   sleep,
+  unrelatedUpdateRows,
 } from "../__tests__/browser-helpers.js";
+import type { UnrelatedUpdateHarnessProps } from "../__tests__/browser-helpers.js";
 
 type ActionFn = (next: boolean, details: PopoverOpenChangeDetails) => unknown;
 
@@ -1821,4 +1823,35 @@ describe("Popover (browser)", () => {
       },
     );
   });
+});
+
+/** The unrelated-update rows' harness (testing.md 10.1, #242). */
+function UnrelatedHarness({ transition, inside, shown }: UnrelatedUpdateHarnessProps) {
+  const rootProps =
+    shown === undefined
+      ? { defaultOpen: false }
+      : { open: shown, openChangeAction: () => {}, onOpenChange: () => {} };
+  return (
+    <Popover.Root {...rootProps}>
+      <Popover.Trigger data-testid="vt-trigger">Open</Popover.Trigger>
+      <Popover.Popup data-testid="vt-popup" aria-label="Details" transition={transition}>
+        {inside}
+      </Popover.Popup>
+    </Popover.Root>
+  );
+}
+
+const vtShown = () => screen.getByTestId("vt-popup").matches(":popover-open");
+async function openVtPopover(): Promise<void> {
+  screen.getByTestId("vt-trigger").click();
+  await expect.poll(vtShown).toBe(true);
+}
+
+unrelatedUpdateRows("Popover.Popup", {
+  Harness: UnrelatedHarness,
+  rests: [{ name: "closed and mounted" }, { name: "open", reach: openVtPopover }],
+  show: openVtPopover,
+  dispatch: { name: "the Trigger's open", run: openVtPopover },
+  isShown: vtShown,
+  controlledType: "fsui-popover-open",
 });

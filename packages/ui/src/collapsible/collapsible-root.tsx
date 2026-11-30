@@ -20,7 +20,10 @@ import {
   useDetailsCheck,
   writeOpen,
 } from "../internal/details-summary.js";
-import { useTransitionBoundary } from "../internal/transition-boundary.js";
+import {
+  openCloseTransitionTypes,
+  useTransitionBoundary,
+} from "../internal/transition-boundary.js";
 import { transitionTypes } from "../internal/transition-types.js";
 import type {
   ActionDetails,
@@ -37,6 +40,9 @@ import { useRender } from "../internal/use-render.js";
 import { CollapsibleContext } from "./collapsible-context.js";
 
 import type { CollapsibleContextValue } from "./collapsible-context.js";
+
+/** The types a string `transition` is keyed on (conventions 5.1, "The string is a type map"). */
+const TRANSITION_TYPES = openCloseTransitionTypes("collapsible");
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -125,9 +131,15 @@ export interface CollapsibleRootProps extends Omit<
    */
   experimental_interpolateSize?: boolean;
   /**
-   * Library mode only. Forwarded as `default` to the `<ViewTransition>` around the `<details>`;
-   * animates the commit that ends an action (the `open` attribute flip), not the optimistic
-   * `data-open` flip. Ignored (dev warning) in JS-free mode.
+   * Library mode only. The class of the `<ViewTransition>` around the `<details>`. A string
+   * animates the commits that carry `fsui-collapsible-open` or `fsui-collapsible-close` (the
+   * commit that ends an action: the `open` attribute flip, not the optimistic `data-open` flip)
+   * and the Collapsible's own mount and unmount; content that changes inside it and an
+   * unrelated commit start no view transition through it. A controlled `open` the parent
+   * changes in its own transition animates when that transition calls
+   * `addTransitionType("fsui-collapsible-open")` (or `-close`). A type map is React's, passed
+   * as `default` unchanged: end it with `default: "none"`, or every transition on the page runs
+   * a view transition. Ignored (dev warning) in JS-free mode.
    *
    * Static: setting or unsetting it remounts the element. Any value, `"none"` included, makes a
    * mount or `<Activity>` reveal inside a transition start a document view transition (a ~250 ms
@@ -332,6 +344,7 @@ export function CollapsibleRoot({
   return useTransitionBoundary(
     "Collapsible.Root",
     isLibrary ? transition : undefined,
+    TRANSITION_TYPES,
     <CollapsibleContext value={context}>{element}</CollapsibleContext>,
   );
 }

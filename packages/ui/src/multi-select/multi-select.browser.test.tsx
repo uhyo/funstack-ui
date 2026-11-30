@@ -24,7 +24,8 @@ import { axNodeOf, axProperty } from "../__tests__/ax-tree.js";
 import { mouse } from "../__tests__/browser-commands.js";
 import { flushFor, quietPeriod, settle } from "../__tests__/browser-helpers.js";
 import { user } from "../__tests__/browser-user.js";
-import { onCleanup } from "../__tests__/browser-helpers.js";
+import { onCleanup, unrelatedUpdateRows } from "../__tests__/browser-helpers.js";
+import type { UnrelatedUpdateHarnessProps } from "../__tests__/browser-helpers.js";
 import { browserName, supportsAriaNotify } from "../__tests__/engine.js";
 import { deferred } from "../__tests__/helpers.js";
 import { Dialog } from "../dialog/index.js";
@@ -504,4 +505,59 @@ describe("MultiSelect (browser)", () => {
       expect(axProperty(again, "expanded")).toBe(false);
     },
   );
+});
+
+/** The unrelated-update rows' harness (testing.md 10.1, #242). */
+function UnrelatedHarness({ transition, inside, shown }: UnrelatedUpdateHarnessProps) {
+  const rootProps =
+    shown === undefined
+      ? { defaultOpen: false }
+      : { open: shown, openChangeAction: () => {}, onOpenChange: () => {} };
+  return (
+    <MultiSelect.Root name="vt" {...rootProps}>
+      <MultiSelect.Label>Toppings</MultiSelect.Label>
+      <MultiSelect.Trigger data-testid="vt-trigger">
+        <MultiSelect.Value placeholder="Choose" />
+      </MultiSelect.Trigger>
+      <MultiSelect.Popup data-testid="vt-popup" style={popupStyle} transition={transition}>
+        <MultiSelect.List>
+          {TOPPINGS.map(([v, name]) => (
+            <MultiSelect.Option key={v} value={v} data-testid={`vt-opt-${v}`}>
+              {name}
+            </MultiSelect.Option>
+          ))}
+        </MultiSelect.List>
+        {inside}
+      </MultiSelect.Popup>
+    </MultiSelect.Root>
+  );
+}
+
+const vtShown = () => screen.getByTestId("vt-popup").matches(":popover-open");
+async function openVtMultiSelect(): Promise<void> {
+  screen.getByTestId("vt-trigger").click();
+  await expect.poll(vtShown).toBe(true);
+}
+
+unrelatedUpdateRows("MultiSelect.Popup", {
+  Harness: UnrelatedHarness,
+  rests: [
+    { name: "closed and mounted" },
+    { name: "open", reach: openVtMultiSelect },
+    {
+      // A value dispatch keeps the popup open and carries no -open / -close kind.
+      name: "open after a value dispatch settled",
+      reach: async () => {
+        await openVtMultiSelect();
+        screen.getByTestId("vt-opt-ham").click();
+        await expect
+          .poll(() => screen.getByTestId("vt-opt-ham").getAttribute("aria-selected"))
+          .toBe("true");
+      },
+    },
+  ],
+  show: openVtMultiSelect,
+  dispatch: { name: "the Trigger's open", run: openVtMultiSelect },
+  isShown: vtShown,
+  controlledType: "fsui-multi-select-open",
 });

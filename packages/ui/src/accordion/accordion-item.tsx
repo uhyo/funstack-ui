@@ -7,7 +7,10 @@ import type {
   SyntheticEvent,
   ViewTransitionClass,
 } from "react";
-import { useTransitionBoundary } from "../internal/transition-boundary.js";
+import {
+  openCloseTransitionTypes,
+  useTransitionBoundary,
+} from "../internal/transition-boundary.js";
 import { dataAttr } from "../internal/data-attr.js";
 import {
   isEcho,
@@ -21,6 +24,9 @@ import { useDevWarning } from "../internal/use-dev-warning.js";
 import { useRender } from "../internal/use-render.js";
 import { AccordionItemContext, AccordionRootContext } from "./accordion-context.js";
 import type { AccordionItemContextValue } from "./accordion-context.js";
+
+/** The types a string `transition` is keyed on (conventions 5.1, "The string is a type map"). */
+const TRANSITION_TYPES = openCloseTransitionTypes("accordion");
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -68,9 +74,15 @@ export interface AccordionItemProps extends Omit<
    */
   disabled?: boolean;
   /**
-   * Library mode only. Forwarded as `default` to the `<ViewTransition>` around the `<details>`;
-   * animates the commit that ends an action (the `open` attribute flip), not the optimistic
-   * `data-open` flip. Ignored (dev warning) in JS-free mode.
+   * Library mode only. The class of the `<ViewTransition>` around the `<details>`. A string
+   * animates the commits that carry `fsui-accordion-open` or `fsui-accordion-close` (the commit
+   * that ends an action: the `open` attribute flip, not the optimistic `data-open` flip) and the
+   * Item's own mount and unmount. The types belong to the commit, so every Item with a string
+   * takes part when any item opens or closes. A control inside the Panel and an unrelated
+   * commit start no view transition through it. A controlled `value` the parent changes in its
+   * own transition animates when that transition calls `addTransitionType("fsui-accordion-open")`
+   * (or `-close`). A type map is React's, passed as `default` unchanged: end it with
+   * `default: "none"`. Ignored (dev warning) in JS-free mode.
    *
    * Static: setting or unsetting it remounts the element. Any value, `"none"` included, makes a
    * mount or `<Activity>` reveal inside a transition start a document view transition (a ~250 ms
@@ -224,6 +236,7 @@ export function AccordionItem({
   return useTransitionBoundary(
     "Accordion.Item",
     isLibrary ? transition : undefined,
+    TRANSITION_TYPES,
     <AccordionItemContext value={itemContext}>{element}</AccordionItemContext>,
   );
 }

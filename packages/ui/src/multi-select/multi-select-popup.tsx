@@ -9,7 +9,10 @@ import type {
 } from "react";
 import { listenInvokerPresses } from "../internal/overlay/invokers.js";
 import { usePopoverPopup } from "../internal/overlay/use-popover-popup.js";
-import { useTransitionBoundary } from "../internal/transition-boundary.js";
+import {
+  openCloseTransitionTypes,
+  useTransitionBoundary,
+} from "../internal/transition-boundary.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useElementCheck } from "../internal/use-element-check.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
@@ -18,6 +21,9 @@ import type { StyleRecipe } from "../internal/inline-style-recipes.js";
 import { resolveStateValue, useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import { MultiSelectPopupContext, useMultiSelectContext } from "./multi-select-context.js";
+
+/** The types a string `transition` is keyed on (conventions 5.1, "The string is a type map"). */
+const TRANSITION_TYPES = openCloseTransitionTypes("multi-select");
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -58,9 +64,15 @@ export interface MultiSelectPopupProps extends Omit<
    */
   keepMounted?: boolean;
   /**
-   * Forwarded to the `<ViewTransition default>` around the popover element itself. Animates the
-   * library's opens and closes (the Trigger, the keys) in every engine; dismissals (Escape, a
-   * click outside, focus leaving the Trigger) are the browser's and animate with CSS only.
+   * The class of the `<ViewTransition>` around the popover element itself. A string animates
+   * the commits that carry `fsui-multi-select-open` or `fsui-multi-select-close`: the library's
+   * opens and closes (the Trigger, the keys) in every engine, plus the Popup's own mount and
+   * unmount. A value dispatch that keeps the popup open starts no view transition through it. A
+   * controlled `open` the parent changes in its own transition animates when that transition
+   * calls `addTransitionType("fsui-multi-select-open")` (or `-close`). A type map is React's,
+   * passed as `default` unchanged: end it with `default: "none"`, or every transition on the
+   * page runs a view transition. Dismissals (Escape, a click outside, focus leaving the Trigger)
+   * are the browser's and animate with CSS only.
    *
    * Static: setting or unsetting it remounts the element. Any value, `"none"` included, makes a
    * mount or `<Activity>` reveal of the Popup inside a transition start a document view
@@ -159,7 +171,7 @@ export function MultiSelectPopup({
     ref,
   });
 
-  return useTransitionBoundary("MultiSelect.Popup", transition, element);
+  return useTransitionBoundary("MultiSelect.Popup", transition, TRANSITION_TYPES, element);
 }
 
 MultiSelectPopup.displayName = "MultiSelectPopup";

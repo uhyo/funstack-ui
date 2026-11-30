@@ -13,7 +13,15 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, inject, it, vi } from "vitest";
 import { mouse, touch, withReducedMotion } from "../__tests__/browser-commands.js";
-import { addStyle, flushFor, onCleanup, settle, sleep } from "../__tests__/browser-helpers.js";
+import {
+  addStyle,
+  flushFor,
+  onCleanup,
+  settle,
+  sleep,
+  unrelatedUpdateRows,
+} from "../__tests__/browser-helpers.js";
+import type { UnrelatedUpdateHarnessProps } from "../__tests__/browser-helpers.js";
 import { user } from "../__tests__/browser-user.js";
 import { browserName } from "../__tests__/engine.js";
 import { classifyPress, releaseOutcome, releaseVelocity } from "../internal/swipe-arithmetic.js";
@@ -666,4 +674,37 @@ describe("Drawer (browser)", () => {
   it("names the engine", () => {
     expect(["chromium", "firefox", "webkit"]).toContain(browserName);
   });
+});
+
+/** The unrelated-update rows' harness (testing.md 10.1, #242). */
+function UnrelatedHarness({ transition, inside, shown }: UnrelatedUpdateHarnessProps) {
+  const rootProps =
+    shown === undefined
+      ? { defaultOpen: false }
+      : { open: shown, openChangeAction: () => {}, onOpenChange: () => {} };
+  return (
+    <Drawer.Root {...rootProps}>
+      <Drawer.Trigger data-testid="vt-trigger">Filters</Drawer.Trigger>
+      <Drawer.Popup data-testid="vt-popup" transition={transition}>
+        <Drawer.Title>Filters</Drawer.Title>
+        {inside}
+      </Drawer.Popup>
+    </Drawer.Root>
+  );
+}
+
+const vtPopup = () => screen.getByTestId("vt-popup") as HTMLDialogElement;
+async function openVtDrawer(): Promise<void> {
+  screen.getByTestId("vt-trigger").click();
+  await expect.poll(() => vtPopup().open).toBe(true);
+}
+
+unrelatedUpdateRows("Drawer.Popup", {
+  Harness: UnrelatedHarness,
+  rests: [{ name: "closed and mounted" }, { name: "open", reach: openVtDrawer }],
+  show: openVtDrawer,
+  dispatch: { name: "the Trigger's open", run: openVtDrawer },
+  isShown: () => vtPopup().open,
+  // The Drawer's own types (drawer.md decision 14), not Dialog's.
+  controlledType: "fsui-drawer-open",
 });

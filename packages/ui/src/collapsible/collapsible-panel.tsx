@@ -2,11 +2,17 @@
 import { use } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode, ViewTransitionClass } from "react";
 import { dataAttr } from "../internal/data-attr.js";
-import { useTransitionBoundary } from "../internal/transition-boundary.js";
+import {
+  openCloseTransitionTypes,
+  useTransitionBoundary,
+} from "../internal/transition-boundary.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
 import { useRender } from "../internal/use-render.js";
 import { CollapsibleContext } from "./collapsible-context.js";
+
+/** The types a string `transition` is keyed on (conventions 5.1, "The string is a type map"). */
+const TRANSITION_TYPES = openCloseTransitionTypes("collapsible");
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -31,8 +37,13 @@ export interface CollapsiblePanelProps extends Omit<
   "className" | "style" | "children"
 > {
   /**
-   * Library mode only. Forwarded as `default` to the `<ViewTransition>` around the panel's
-   * `div`; animates content that mounts or changes in the commit that ends an action.
+   * Library mode only. The class of the `<ViewTransition>` around the panel's `div`. A string
+   * animates content that mounts or changes in the commits that carry `fsui-collapsible-open`
+   * or `fsui-collapsible-close` (the commit that ends an action), and the Panel's own mount and
+   * unmount; a change inside the Panel in a commit of its own starts no view transition through
+   * it. A controlled `open` the parent changes in its own transition animates when that
+   * transition calls `addTransitionType("fsui-collapsible-open")` (or `-close`). A type map is
+   * React's, passed as `default` unchanged: end it with `default: "none"`.
    *
    * Static: setting or unsetting it remounts the element. Any value, `"none"` included, makes a
    * mount or `<Activity>` reveal inside a transition start a document view transition (a ~250 ms
@@ -97,7 +108,12 @@ export function CollapsiblePanel({
     },
   });
 
-  return useTransitionBoundary("Collapsible.Panel", isLibrary ? transition : undefined, element);
+  return useTransitionBoundary(
+    "Collapsible.Panel",
+    isLibrary ? transition : undefined,
+    TRANSITION_TYPES,
+    element,
+  );
 }
 
 CollapsiblePanel.displayName = "CollapsiblePanel";

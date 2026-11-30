@@ -10,6 +10,9 @@ import { TabsPanelRegisterContext, useTabsContext } from "./tabs-context.js";
 import type { TabsContextValue, TabsOrientation } from "./tabs-context.js";
 import { panelId, tabId } from "./tabs-ids.js";
 
+/** The types a string `transition` is keyed on (conventions 5.1, "The string is a type map"). */
+const TRANSITION_TYPES: readonly string[] = ["fsui-tabs"];
+
 /**
  * State of `Tabs.Panel`, passed to the function forms of `className`, `style`, `children` and
  * `render`.
@@ -49,7 +52,14 @@ export interface TabsPanelProps extends Omit<
    */
   keepMounted?: boolean | "until-found";
   /**
-   * Forwarded to the Panel's `<ViewTransition default>`. Default: no boundary.
+   * The class of the Panel's `<ViewTransition>`. Default: no boundary. A string animates the
+   * commits that carry `fsui-tabs` (a Tab's switch) and the Panel's own mount, unmount and
+   * `<Activity>` reveal, whatever caused them; content that changes inside the selected Panel
+   * in a commit of its own starts no view transition through it. A controlled `value` the
+   * parent changes in its own transition animates a `keepMounted="until-found"` Panel when that
+   * transition calls `addTransitionType("fsui-tabs")`. A type map is React's, passed as
+   * `default` unchanged: end it with `default: "none"`, or every transition on the page can run
+   * a view transition.
    *
    * Static: setting or unsetting it remounts the element. Any value, `"none"` included, makes a
    * mount or `<Activity>` reveal inside a transition start a document view transition (a ~250 ms
@@ -160,5 +170,5 @@ function PanelElement({
     ref: untilFound ? untilFoundRef : undefined,
   });
 
-  return useTransitionBoundary("Tabs.Panel", transition, element);
+  return useTransitionBoundary("Tabs.Panel", transition, TRANSITION_TYPES, element);
 }

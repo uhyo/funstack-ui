@@ -18,20 +18,23 @@
 // `act`: `act` would flush React's queue itself and hide exactly the scheduling under test.
 // IS_REACT_ACT_ENVIRONMENT is switched off for that reason.
 import { render, screen } from "@testing-library/react";
-import { startTransition, useState } from "react";
+import { addTransitionType, startTransition, useState } from "react";
 import type { ReactNode, ViewTransitionClass } from "react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { server } from "vitest/browser";
 import { Accordion } from "../accordion/index.js";
 import { Dialog } from "../dialog/index.js";
 import { Tabs } from "../tabs/index.js";
 import { silenceErrors } from "../__tests__/helpers.js";
 import {
+  addStyle,
   leaveActEnvironment,
+  onCleanup,
   spyViewTransitions,
   viewTransitionFinished,
 } from "../__tests__/browser-helpers.js";
 import type { ViewTransitionSpy } from "../__tests__/browser-helpers.js";
+import { openCloseTransitionTypes, useTransitionBoundary } from "./transition-boundary.js";
 
 let vt: ViewTransitionSpy;
 
@@ -296,5 +299,102 @@ describe("Dialog open", () => {
     screen.getByRole("button", { name: "insert" }).click();
     await when(() => dialog("popup") !== null);
     expect(vt.calls()).toBe(n);
+  });
+});
+
+// #242 task 3: the exact shape a string renders, `default={{ [types]: c, default: "none" }}`
+// plus `enter={c}` and `exit={c}` on one boundary (its halves were probed separately). Through
+// `useTransitionBoundary` itself, on a test part keyed on `fsui-shape-open`.
+describe("the string's prop shape on one boundary (#242)", () => {
+  const TYPES = openCloseTransitionTypes("shape");
+  let set: (next: { shown: boolean; text: string }, type?: string) => void = () => {};
+  let bumpUnrelated: () => void = () => {};
+
+  function Part({ text }: { text: string }) {
+    return useTransitionBoundary("Shape.Part", "fade", TYPES, <div data-testid="part">{text}</div>);
+  }
+  function App() {
+    const [state, setState] = useState({ shown: true, text: "one" });
+    const [n, setN] = useState(0);
+    set = (next, type) =>
+      startTransition(() => {
+        if (type !== undefined) addTransitionType(type);
+        setState(next);
+      });
+    bumpUnrelated = () => startTransition(() => setN((v) => v + 1));
+    return (
+      <div>
+        <output data-testid="unrelated">{n}</output>
+        <div>{state.shown && <Part text={state.text} />}</div>
+      </div>
+    );
+  }
+
+  /** The `fade` class's animations by pseudo-element kind, read at `ready`. */
+  async function fadesOf(transition: ViewTransition): Promise<string[]> {
+    await transition.ready;
+    const kinds = document
+      .getAnimations()
+      .filter((animation) => (animation as CSSAnimation).animationName?.startsWith("shape-"))
+      .map((animation) =>
+        ((animation.effect as KeyframeEffect).pseudoElement ?? "").replace(/\(.*\)$/, ""),
+      );
+    await transition.finished;
+    return [...new Set(kinds)].sort();
+  }
+
+  beforeEach(() => {
+    addStyle(`
+      ::view-transition-old(.fade) { animation: 60ms both shape-out; }
+      ::view-transition-new(.fade) { animation: 60ms both shape-in; }
+      @keyframes shape-out { to { opacity: 0; } }
+      @keyframes shape-in { from { opacity: 0; } }
+    `);
+  });
+
+  it("unrelated: 0; untyped content change: 0; typed change: old and new; untyped unmount: old; untyped mount: new; no warning", async () => {
+    const error = vi.spyOn(console, "error");
+    const warn = vi.spyOn(console, "warn");
+    onCleanup(() => {
+      error.mockRestore();
+      warn.mockRestore();
+    });
+    render(<App />);
+    await viewTransitionFinished();
+    const part = () => screen.queryByTestId("part")?.textContent ?? null;
+
+    bumpUnrelated();
+    await expect.poll(() => screen.getByTestId("unrelated").textContent).toBe("1");
+    expect(vt.calls()).toBe(0);
+
+    set({ shown: true, text: "two" });
+    await expect.poll(part).toBe("two");
+    expect(vt.calls()).toBe(0);
+
+    set({ shown: true, text: "three" }, "fsui-shape-open");
+    await expect.poll(() => vt.calls()).toBe(1);
+    expect(await fadesOf(vt.transitions[0]!)).toEqual([
+      "::view-transition-new",
+      "::view-transition-old",
+    ]);
+    expect(part()).toBe("three");
+
+    // A type of another kind (the base type) resolves `default: "none"`.
+    set({ shown: true, text: "four" }, "fsui-shape");
+    await expect.poll(part).toBe("four");
+    expect(vt.calls()).toBe(1);
+
+    set({ shown: false, text: "four" });
+    await expect.poll(() => vt.calls()).toBe(2);
+    expect(await fadesOf(vt.transitions[1]!)).toEqual(["::view-transition-old"]);
+    expect(part()).toBeNull();
+
+    set({ shown: true, text: "five" });
+    await expect.poll(() => vt.calls()).toBe(3);
+    expect(await fadesOf(vt.transitions[2]!)).toEqual(["::view-transition-new"]);
+    expect(part()).toBe("five");
+
+    expect(error).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
   });
 });

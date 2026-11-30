@@ -6,7 +6,10 @@ import { listenInvokerPresses } from "../internal/overlay/invokers.js";
 import { useJsFreePropWarnings } from "../internal/overlay/overlay-popup.js";
 import { usePopoverPopup } from "../internal/overlay/use-popover-popup.js";
 import { useAnchoredPlacement } from "../internal/overlay/use-resolved-placement.js";
-import { useTransitionBoundary } from "../internal/transition-boundary.js";
+import {
+  openCloseTransitionTypes,
+  useTransitionBoundary,
+} from "../internal/transition-boundary.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useElementCheck } from "../internal/use-element-check.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
@@ -16,6 +19,9 @@ import {
   NavigationMenuPopupContext,
   useNavigationMenuItemContext,
 } from "./navigation-menu-context.js";
+
+/** The types a string `transition` is keyed on (conventions 5.1, "The string is a type map"). */
+const TRANSITION_TYPES = openCloseTransitionTypes("navigation-menu");
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -83,9 +89,14 @@ export interface NavigationMenuPopupProps extends Omit<
    */
   keepMounted?: boolean;
   /**
-   * Library mode only. Forwarded to the `<ViewTransition default>` around the popover element.
-   * Animates library-driven opens and closes (the Trigger, a followed Link, controlled changes);
-   * dismissals animate with CSS only. Ignored (dev warning) in JS-free mode.
+   * Library mode only. The class of the `<ViewTransition>` around the popover element. A string
+   * animates the commits that carry `fsui-navigation-menu-open` or `fsui-navigation-menu-close`
+   * (the Trigger, a followed Link), plus the Popup's own mount and unmount. A controlled `open`
+   * the parent changes in its own transition animates when that transition calls
+   * `addTransitionType("fsui-navigation-menu-open")` (or `-close`). A type map is React's,
+   * passed as `default` unchanged: end it with `default: "none"`, or every transition on the
+   * page runs a view transition. Dismissals animate with CSS only. Ignored (dev warning) in
+   * JS-free mode.
    *
    * Static: setting or unsetting it remounts the element. Any value, `"none"` included, makes a
    * mount or `<Activity>` reveal of the Popup inside a transition start a document view
@@ -212,7 +223,12 @@ export function NavigationMenuPopup({
     ref,
   });
 
-  return useTransitionBoundary("NavigationMenu.Popup", isLibrary ? transition : undefined, element);
+  return useTransitionBoundary(
+    "NavigationMenu.Popup",
+    isLibrary ? transition : undefined,
+    TRANSITION_TYPES,
+    element,
+  );
 }
 
 NavigationMenuPopup.displayName = "NavigationMenuPopup";
