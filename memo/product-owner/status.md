@@ -519,3 +519,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-11-30 Merged design/206c (option d, vision principle 2 + 'otherwise' approved) and docs/249 (closed) at 5a6c1d26. dev-206 running spike S1-S7 then implementing. Open: #250 console.warn.
 2026-11-30 #206 MERGED 110d503e (option d), closed; follow-up #251. Releasing 0.1.0-beta.5. Next: dogfood run 8.
 2026-11-30 0.1.0-beta.5 RELEASED (latest=beta=beta.5). Dogfood run 8 started: save-heavy CMS editor, React Router 8 SPA mode, scratchpad/dogfood8/app.
+2026-11-30 Dogfood run 8 DONE (dogfood-8-friction.md): save-heavy CMS on beta.5. Verdict: WOULD SHIP. All action-less popups/controls <100 ms with a 1.5 s save pending; 0 lost keystrokes; axe clean. No major library issue -> dogfooding loop goal met. Filed https://github.com/uhyo/funstack-ui/issues/252 docs, https://github.com/uhyo/funstack-ui/issues/253 Combobox DX, https://github.com/uhyo/funstack-ui/issues/254 typed values.
