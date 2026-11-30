@@ -1,0 +1,67 @@
+import { startTransition, useState, ViewTransition, type ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import { act } from "react";
+import { expect, test } from "vitest";
+import { Button } from "../index.js";
+
+type Rec = { pseudos: string[] };
+function hook() {
+  const recs: Rec[] = [];
+  const orig = document.startViewTransition.bind(document);
+  (document as any).startViewTransition = (arg: any) => {
+    const vt = orig(arg);
+    const rec: Rec = { pseudos: [] };
+    recs.push(rec);
+    vt.ready.then(() => {
+      rec.pseudos = document.documentElement
+        .getAnimations({ subtree: true })
+        .map((a: any) => a.effect?.pseudoElement)
+        .filter(Boolean);
+    }, () => {});
+    return vt;
+  };
+  return { recs, restore: () => ((document as any).startViewTransition = orig) };
+}
+const css = document.createElement("style");
+css.textContent = `::view-transition-old(*.fade),::view-transition-new(*.fade){animation-duration:200ms}`;
+document.head.append(css);
+
+const out: string[] = [];
+async function run(label: string, render: (show: boolean) => ReactNode, from: boolean) {
+  const el = document.createElement("div");
+  document.body.append(el);
+  let set!: (b: boolean) => void;
+  function App() {
+    const [s, setS] = useState(from);
+    set = setS;
+    return <>{render(s)}<p>static</p></>;
+  }
+  const root = createRoot(el);
+  await act(async () => root.render(<App />));
+  await new Promise((r) => setTimeout(r, 300));
+  const h = hook();
+  await act(async () => startTransition(() => set(!from)));
+  await new Promise((r) => setTimeout(r, 400));
+  h.restore();
+  out.push(label + " " + JSON.stringify(h.recs.map((r) => r.pseudos)));
+  root.unmount();
+  el.remove();
+  return h.recs;
+}
+
+function Wrap({ children }: { children: ReactNode }) { return <>{children}</>; }
+test("probe", async () => {
+  const vt = (c: ReactNode) => <ViewTransition enter="fade" exit="fade" default="none">{c}</ViewTransition>;
+  const none = (c: ReactNode) => <ViewTransition default="none">{c}</ViewTransition>;
+  await run("enter-top-none", (s) => s && none(<button>x</button>), false);
+  await run("exit-top-none", (s) => s && none(<button>x</button>), true);
+  await run("enter-nested-none", (s) => s && <div>{none(<button>x</button>)}</div>, false);
+  await run("enter-nested-fade", (s) => s && <div>{vt(<button>x</button>)}</div>, false);
+  await run("enter-nested-named-none", (s) => s && <div><ViewTransition name="nn" default="none"><button>x</button></ViewTransition></div>, false);
+  await run("enter-in-component-top", (s) => s && <Wrap>{vt(<button>x</button>)}</Wrap>, false);
+  await run("update-none-text", (s) => none(<button>{s ? "a" : "b"}</button>), false);
+  await run("move-top-none", (s) => <><ul>{s && none(<li key="k">k</li>)}</ul><ol>{!s && none(<li key="k">k</li>)}</ol></>, false);
+  await run("move-named-share-none", (s) => <><ul>{s && <ViewTransition name="card" share={{ x: "fade", default: "none" }} default="none"><li>k</li></ViewTransition>}</ul><ol>{!s && <ViewTransition name="card" share={{ x: "fade", default: "none" }} default="none"><li>k</li></ViewTransition>}</ol></>, false);
+  await run("move-nested-in-li-none", (s) => <><ul>{s && <li>{none(<span>k</span>)}</li>}</ul><ol>{!s && <li>{none(<span>k</span>)}</li>}</ol></>, false);
+  expect(out.join("\n")).toBe("");
+});
