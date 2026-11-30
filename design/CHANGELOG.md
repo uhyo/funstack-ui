@@ -19283,3 +19283,138 @@ controlled row of 10.1 say so; `tabs.md` 10.2 already did.
 
 **Not probed.** The nested Tabs and Accordion layouts with the real parts (the pure-React
 shape `B > div > B` was). WebKit.
+
+## 2026-11-30, #206: nothing to await means no transition (urgent write, deferred content)
+
+Decided by the user after dogfood runs 1, 3 and 7 each reported the same blocker: while one
+awaited save is pending, React holds every transition in the app, so every library open waited
+for it (run 7: a Combobox listbox, a Collapsible, a NavigationMenu panel and a Menubar menu
+1.4 to 1.8 s late behind a 1.5 s save). Analysis, options and measurements:
+`memo/architect/pending-entanglement-206.md` (both parts), probes in
+`memo/architect/probes-206/` and `probes-206b/`.
+
+**Decisions (user).**
+
+1. Option (d) is the default: an uncontrolled owner's dispatch with nothing to await writes
+   its value urgently, and content regions read `useDeferredValue(committed)`. Vision
+   principle 2 gains the sentence that says so.
+2. The narrower rule is tried first: only an action that **returned a promise** is awaited in
+   a transition; a synchronous action keeps the urgent path. If the spike shows it does not
+   work, the fallback is "any action prop means the awaited path", and the reason is recorded
+   here in a new entry.
+3. Opt-in background actions (part 2 of the memo, option 2) are not designed now. Decide after
+   this ships and another dogfood run.
+4. Rejected: plain urgent opens (the Suspense fallback replaced the tabs in Chromium and
+   Firefox), and docs only (measured again at 1.4 s).
+
+**What changed in the documents.**
+
+- `docs/vision.md` principle 2: the sentence, and "otherwise" in the parenthesis after it.
+- Conventions, decisions rows 2, 3 and 6; 2.3 (the two paths, the table that decides the path,
+  items 1, 2, 5 and 6); 2.6 (the new urgent state); 3.2 (the `deferred` row, `pending`, the
+  three consequences, a fact is not deferred); 3.3 (the urgent path); 3.4 stub; 4.3 (the
+  owner's `pending`, a Close part without `action` opens no transition); 5.1 (the urgent path
+  animates through its deferred commit); 5.3 (where types land); 6.
+- `internal-hooks.md` 3.4: `deferred`, the three cases of `dispatch`, the companion
+  transition, `animated`, `adoptFact` and `deferred`, a part without `action` does not call
+  `run`.
+- `testing.md` 10.1: the row "Not held".
+- Component designs, where they said an open waits for an unrelated action: `button.md` (a
+  Trigger that renders a Button), `dialog.md` (the Form's close-since-submit flag),
+  `menu.md` (walkthrough 11, section 12), `menubar.md` (walkthroughs 2 and 3), `popover.md`
+  3.4, `combobox.md` (the entanglement caveat, walkthrough 6). Each now says the wait applies
+  on the awaited path only. Statements that an **awaited** action holds other transitions
+  (Toggle, Switch, Tabs, ToggleGroup, Slider, TextField, Progress, Toast) are unchanged and
+  still true.
+
+**Behaviour changes for consumers (no API change).**
+
+- An uncontrolled owner with no action prop, or with an action that returns no promise, shows
+  its content while an unrelated action is pending. Measured with a prototype, one 1.5 s save
+  pending: 3 to 36 ms in Chromium and Firefox, where it was 1.4 s.
+- Such an owner's `data-pending` no longer shows someone else's save. It is on while the
+  content regions have not caught up (content that suspends).
+- On the urgent path the library's value and the `setState` calls of a synchronous action no
+  longer land in one commit (3.3). This is the cost of the narrower rule.
+- A controlled overlay opened with a plain `setState` no longer shows a Suspense fallback.
+- A Close part and a closing `Menu.Item` without `action` close an urgent-path Root in the
+  click's own event.
+- A `Dialog.Trigger render={<Button action={awaited} />}` opens its dialog at once on the
+  urgent path (it waited for the action before).
+
+**Spike first (developer, on a branch, before the implementation tasks).** Each question ends
+with a recorded answer in a new entry of this file.
+
+S1. **Transition types on the deferred commit.** With the companion transition of
+    `internal-hooks.md` 3.4: on Chromium, Firefox and WebKit (CI), idle and with an unrelated
+    action pending, does the deferred commit of an urgent dispatch run exactly one view
+    transition carrying the public types and the instance type? Does the commit that later
+    ends the unrelated action (which carries the held companion update) run none with those
+    types, and none at all for a string `transition`? Two dispatches of different owners in
+    one event, and a second dispatch before the first deferred commit: do types leak from one
+    to the other? If types cannot be attached reliably, stop and report: the user decides
+    whether types on urgent-path commits give way.
+S2. **Is the `animated` gate needed?** Measure an urgent dispatch on an owner with no
+    `transition` anywhere, companion always started: does any commit start a view transition
+    (a consumer boundary with a class on `default` near it, 5.1 "Which boundaries a commit
+    reaches")? If a companion is free, drop `animated` and always start it when there are
+    types. If it is not, keep the gate and say what a consumer's own boundary gets.
+S3. **The narrower rule.** Prototype case 3 of `dispatch` (the action called in a synchronous
+    standalone `startTransition`, the result deciding the path). Confirm: (a) a `setState` in
+    the synchronous action is a transition update and the library's value is not held while
+    an unrelated action is pending; (b) an `async` action behaves exactly as today (run the
+    whole suite); (c) a synchronous throw reaches the Error Boundary above the owner once,
+    and `details.reject()` before the return writes nothing and reports nothing; (d)
+    `details.event.preventDefault()` in the prefix still works and the dev warning of 2.3
+    item 3 still fires; (e) React logs no warning for the `setOptimistic` call that now comes
+    after the action's prefix; (f) what a consumer sees when a synchronous action's own
+    `setState` drives content inside the owner's content region (an uncontrolled Tabs whose
+    panel reads consumer state set in `valueChangeAction`): the panel may render once with
+    the new tab and the old consumer state. Report whether that is visible. **Fallback
+    criterion:** if (b), (c) or (d) cannot be kept, or (f) shows wrong content for more than
+    the deferred render, use "any action prop means the awaited path" and record why.
+S4. **A mixed burst.** An awaited dispatch in flight, then an urgent one on the same owner
+    (an action that returns a promise only sometimes): single-valued state shows and keeps
+    the urgent value, the older dispatch commits nothing and its rejection is reported;
+    set-valued state ends with both changes.
+S5. **The three rows the prototype failed** (`probes-206b/hooks-prototype.diff`, mode `d`):
+    - `button.test.tsx`, Trigger-wrapped row 15 (`"ignore"`): expected, the dialog now opens
+      before the awaited action settles (`button.md` 5 and 16 are amended). Rewrite the row
+      for both paths.
+    - `escape-last.browser.test.tsx`, two Escapes on nested non-modal Dialogs (#195): find the
+      cause. The prototype deferred facts as well; this design does not (3.2, "A fact is not
+      deferred"), which may be the whole fix.
+    - `drawer.browser.test.tsx`, a touch drag from a link (#232), `33.33px` for `40px`:
+      timing-sensitive; say whether it fails without the change too.
+S6. **WebKit.** The prototype ran in Chromium and Firefox only. Run the suite and the "Not
+    held" rows on WebKit through CI.
+S7. **Every reader of `committed`.** List the parts that read `committed` today and say for
+    each whether it becomes `deferred` (shows or mounts content, reveals it in the DOM) or
+    stays (a no-op check, an id lookup). The prototype replaced all of them and passed; the
+    design wants only the content readers. Hydration: `useDeferredValue` returns the value
+    itself on the first render, so `defaultOpen` and a server-rendered open panel must be
+    unchanged (assert with the existing hydration rows).
+
+**Implementation tasks, after the spike.**
+
+1. `useControllableAction`: `deferred`, `pending`, the three cases of `dispatch`, the urgent
+   write (epoch for single-valued state, functional update with a reducer), the companion
+   transition, `adoptFact` and `deferred`.
+2. Content regions read `deferred` (the list from S7): the overlay Popups and their apply
+   effects, `Tabs.Panel`, `Accordion.Panel` and the library-mode `<details open>`,
+   `Collapsible.Panel`, `NavigationMenu.Popup`, the Combobox and MultiSelect popups.
+3. Close parts and a closing `Menu.Item` without `action`: no `run`, the
+   request made directly in the event; `pending` from the owner (4.3).
+4. Tests: the "Not held" row of `testing.md` for every state owner (shared suite in
+   `src/__tests__/`), its browser half for every part with `transition`, the mixed burst
+   (S4), a controlled overlay opened urgently with suspending content (no fallback,
+   `data-pending`), the suspending-content row on both paths.
+5. Docs site and skill: rewrite "Pending actions hold other transitions" (what is held, what
+   is not), remove "open your own controlled overlay urgently" as a workaround for
+   uncontrolled owners and keep it for controlled ones, add the sync-versus-promise rule to
+   the Action props page, update the Next.js page (a Server Function passed directly returns
+   a promise and is on the awaited path).
+
+**Not covered, and why.** A controlled owner, an action that returns a promise, and the
+consumer's own transitions still wait for unrelated pending actions. Only React can lift that
+(#214), or the opt-in of decision 3.

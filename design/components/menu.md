@@ -1080,12 +1080,15 @@ Notation: `C` / `O` / `P` as in Popover. Uncontrolled root menu, `keepMounted={f
     limit.
 11. **Dismiss and re-open while an item action is pending.** Enter on "Archive" (slow Server
     Function) → `data-pending`; Escape → the platform hides the menu, the `"dismiss"` fact,
-    the items unmount; click the Trigger → open dispatch. React entangles a transition started
-    while an async action is pending with that action: the re-open does **not** commit until
-    `archive` settles, so the Trigger shows `data-open` and `data-pending` (exposed collapsed,
-    #121) with no menu visible until then (React behaviour, not a library choice; review L5, documented on the
-    Menu page). When it settles: the item's `then` finds the open generation changed and drops
-    its close; the re-open commits, `showPopover()`, first item focused. The same
+    the items unmount; click the Trigger → open dispatch. With no `openChangeAction` (or one
+    that returns no promise) the Root is uncontrolled on the urgent path (conventions 2.3): the
+    menu re-opens at once, first item focused, while `archive` is still running; when it
+    settles, the item's `then` finds the open generation changed and drops its close. On the
+    awaited path (a controlled Root, an `openChangeAction` that returns a promise) React
+    entangles the re-open with the pending action: it does **not** commit until `archive`
+    settles, so the Trigger shows `data-open` and `data-pending` (exposed collapsed, #121) with
+    no menu visible until then (React behaviour, not a library choice; review L5, documented on
+    the Menu page); then the close is dropped as above and the re-open commits. The same
     holds for `Popover.Close` (Popover 3.4) and `Dialog.Close`.
 12. **Trigger click while open, slow action (#110).** Focus on "Archive". `mousedown` on the
     Trigger → `intended()` is `true` → `preventDefault()`: focus stays on "Archive" in every
@@ -1188,12 +1191,13 @@ this applies to `Item` and to `closeOnActivate` on `CheckboxItem` / `RadioItem` 
 Submenu content that suspends holds the submenu's open with `data-pending` on the
 SubmenuTrigger.
 
-React entangles transitions with a pending async action: a re-open dispatched while an item's
-action is still running commits only when that action settles (walkthrough 11). Until then the
-Trigger shows `data-open` and `data-pending` (exposed collapsed: no menu is shown, #121) and no menu.
-This is React's behaviour,
-not the library's; a slow Server Function behind an item will show it, and the docs say so in
-one sentence. Separately, the page receives no pointer events while a view transition runs, so
+React entangles transitions with a pending async action. A Root on the urgent path
+(uncontrolled, no `openChangeAction` or one that returns no promise; conventions 2.3) is not
+affected: it opens and re-opens while an item's action is running. A Root on the awaited path
+is: a re-open dispatched while an item's action is still running commits only when that action
+settles (walkthrough 11). Until then the Trigger shows `data-open` and `data-pending` (exposed
+collapsed: no menu is shown, #121) and no menu. This is React's behaviour, not the library's,
+and the docs say so in one sentence. Separately, the page receives no pointer events while a view transition runs, so
 with `transition` set a click within the exit animation after a dismissal is lost: keep the
 durations short (section 9).
 

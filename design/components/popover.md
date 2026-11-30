@@ -821,7 +821,9 @@ click (`openGeneration()`, a counter bumped by every `requestOpen` and by the Po
 `beforetoggle(open)`, so foreign and pre-hydration opens count too) and, after the `await`,
 returns without closing when it changed. The action's
 result stands; only the close is dropped. Menu's item activation and `Dialog.Close` use the same
-guard through `useActionTrigger` (dialog.md 3.4). One React behaviour to know: a
+guard through `useActionTrigger` (dialog.md 3.4). One React behaviour to know, for a Root on the
+awaited path only (controlled, or an `openChangeAction` that returns a promise; a Root on the
+urgent path of conventions 2.3 re-opens at once): a
 re-open dispatched while the Close's action is still pending is entangled with that action and
 commits only when it settles, so the Trigger shows `data-open` / `data-pending` (and
 `aria-expanded="false"` on a non-button render) and no popover until then (Menu 12, walkthrough 11).

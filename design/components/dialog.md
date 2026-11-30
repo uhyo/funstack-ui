@@ -1406,8 +1406,9 @@ again, so it neither closes the dialog nor reaches the Popup's listener as a clo
 event and remembers whether the dialog closed after the last `submit`; the settle close is
 skipped while that flag is set (and, trivially, while the dialog is not open). The case it
 guards is the review's variant of walkthrough 8: the user presses Escape during a slow save,
-then re-opens the dialog with the Trigger; the re-open is entangled with the form's action,
-so the dialog opens when the save settles, and the watcher's edge arrives at the same time with
+then re-opens the dialog with the Trigger; the dialog is open again when the save settles (at
+once on the urgent path of conventions 2.3; on the awaited path the re-open is entangled with
+the form's action and commits when the save settles), and the watcher's edge arrives with
 the dialog open again. Without the flag the Form would close the dialog the user just
 re-opened. The flag is reset by the next `submit`. In every case the action still ran to
 completion; `closeOnSettle` and the flag only decide whether the Form closes afterwards.

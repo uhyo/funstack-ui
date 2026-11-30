@@ -24,8 +24,11 @@ for backwards compatibility; if React were designed today, transitions would be 
 urgent updates would be the opt-out. FUNSTACK UI builds this principle in: state updates triggered
 through the library are transitions unless there is a specific reason for urgency.
 
-(Urgency is used only where the change is a fact the library cannot hold, such as the text of a
-controlled text input or a popup the user dismissed; see `on*` handlers in principle 3.)
+An update with no action to await is written urgently and its content follows in a deferred
+render, so it still never blocks and never shows a fallback over visible content.
+
+(Urgency is otherwise used only where the change is a fact the library cannot hold, such as the
+text of a controlled text input or a popup the user dismissed; see `on*` handlers in principle 3.)
 
 ### 3. Action props instead of event handlers
 
