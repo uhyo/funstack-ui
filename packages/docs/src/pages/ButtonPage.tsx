@@ -443,7 +443,13 @@ import { archive } from "./actions"; // "use server"
         <code>{"<Dialog.Trigger render={<Button action={a} />}>"}</code> runs <code>a</code> and
         opens the dialog on one click: the Trigger's handler runs first and cancels the click (its
         command), and the Button runs its action anyway; a cancelled click is not a veto for a
-        Button. The two updates start in one event, so React commits them together:{" "}
+        Button. With an uncontrolled Dialog.Root and no <code>openChangeAction</code>, the dialog
+        opens at once whatever <code>a</code> does: the open has nothing to await and is not held by{" "}
+        <code>a</code> (
+        <a href="/concepts/action-props#no-action">An uncontrolled component with no action prop</a>
+        ), and the Button shows <code>data-pending</code> while <code>a</code> runs. With a
+        controlled Root, or one with an <code>openChangeAction</code>, the open is a transition that
+        starts in the same event as <code>a</code>, so React commits them together:{" "}
         <strong>
           an awaited <code>a</code> holds the dialog closed until it settles
         </strong>{" "}

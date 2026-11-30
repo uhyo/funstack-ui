@@ -367,9 +367,12 @@ export function TabsPage() {
           </p>
         </Callout>
         <p>
-          A switch also waits for any other action pending in the app, even without a{" "}
-          <code>valueChangeAction</code>: the Tab moves at once, the Root shows{" "}
-          <code>data-pending</code>, and the Panel switches when that action settles. See{" "}
+          Without a <code>valueChangeAction</code> (uncontrolled), a switch does not wait for an
+          action pending elsewhere in the app: the Tab moves at once and the Panel follows in a
+          deferred render, which still keeps the old Panel while the new one suspends. With a{" "}
+          <code>valueChangeAction</code>, or controlled, a switch also waits for any other action
+          pending in the app: the Tab moves at once, the Root shows <code>data-pending</code>, and
+          the Panel switches when that action settles. See{" "}
           <a href="/concepts/action-props#pending-actions-hold-transitions">
             Pending actions hold other transitions
           </a>
@@ -411,12 +414,12 @@ export function TabsPage() {
       <p>
         Whether the Panel&apos;s <code>transition</code> animates a switch, and whether a pending
         action holds it, depends on how the router renders a navigation. A router that keeps its
-        state in an external store (TanStack Router) renders every navigation urgently: the Panel
-        switches in a synchronous commit, and nothing holds it. Back and Forward start no view
-        transition. A click or an arrow key does start one, when the Tabs&apos; action ends, but the
-        Panel has already switched, so it shows no useful animation and still has every cost of a
-        view transition. With such a router, leave <code>transition</code> off the Panels, or mirror
-        the value into React state (
+        state in an external store (TanStack Router) renders every navigation urgently: the Tab
+        switches in a synchronous commit and the Panel in the deferred render that follows, and
+        nothing holds either. Back and Forward start no view transition. A click or an arrow key
+        does start one, when the Tabs&apos; action ends, but the Panel has already switched, so it
+        shows no useful animation and still has every cost of a view transition. With such a router,
+        leave <code>transition</code> off the Panels, or mirror the value into React state (
         <a href="/concepts/transitions#tanstack-router">Worked example: TanStack Router</a>).
       </p>
       <h4>Tabs as links</h4>

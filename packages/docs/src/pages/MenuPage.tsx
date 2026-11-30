@@ -147,11 +147,13 @@ export function MenuPage() {
         </li>
         <li>
           If the menu was dismissed and opened again while an action ran, that action's close is
-          dropped: it belonged to the previous opening. The re-open itself does not show until that
-          action settles: React holds transitions started while an async action is pending, so
-          meanwhile the Trigger shows <code>data-open</code> and <code>data-pending</code> without a
-          menu (it stays exposed as collapsed: no menu is shown). A slow Server Function behind an
-          item makes this visible (Popover's <code>Close</code> behaves the same).
+          dropped: it belonged to the previous opening. A Root with no <code>openChangeAction</code>{" "}
+          re-opens at once. A controlled Root, or one with an <code>openChangeAction</code>, does
+          not show the re-open until that action settles: React holds transitions started while an
+          async action is pending, so meanwhile the Trigger shows <code>data-open</code> and{" "}
+          <code>data-pending</code> without a menu (it stays exposed as collapsed: no menu is
+          shown). A slow Server Function behind an item makes this visible (Popover's{" "}
+          <code>Close</code> behaves the same).
         </li>
         <li>
           Keyboard activation goes through the item's <code>click()</code>, so{" "}
@@ -925,7 +927,8 @@ useEffect(() => {
         <a href="/concepts/action-props#await-only">
           Return the promise only when the UI must wait for it
         </a>
-        ). The menu then closes at once, unless another action is pending (
+        ). The menu then closes at once, also while another action is pending, unless the Root is
+        controlled or has an <code>openChangeAction</code> (
         <a href="/concepts/action-props#pending-actions-hold-transitions">
           Pending actions hold other transitions
         </a>

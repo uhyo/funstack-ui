@@ -51,7 +51,7 @@ export function PendingOptimisticPage() {
             id: "committed",
             term: "Committed value",
             definition:
-              "The value the application has accepted: the controlled prop, or, uncontrolled, the internal state written after the action succeeded.",
+              "The value the application has accepted: the controlled prop, or, uncontrolled, the internal state written after the action succeeded (at once, when there is no action prop). Content regions read it through `useDeferredValue`, so new content that suspends keeps the old content on screen whether the change was a transition or an urgent write.",
           },
           {
             id: "optimistic",
@@ -63,7 +63,7 @@ export function PendingOptimisticPage() {
             id: "pending",
             term: "Pending",
             definition:
-              "True while an action dispatched through a component is in flight, from the user's interaction until the render that ends it has committed (including a Suspense wait). It is the pending flag of the transition that runs the action: the state owner's, or a pure trigger's own. Field and Form read the form channel (`useFormStatus`) instead.",
+              "True while an action dispatched through a component is in flight, from the user's interaction until the render that ends it has committed (including a Suspense wait). It is the pending flag of the transition that runs the action: the state owner's, or a pure trigger's own. On a state owner it is also true while its content regions have not caught up with a change made without an action (the deferred render is running, or the new content suspends). Field and Form read the form channel (`useFormStatus`) instead.",
           },
           {
             id: "rollback",
@@ -120,7 +120,10 @@ export function PendingOptimisticPage() {
       </h3>
       <ul>
         <li>
-          <strong>On the state owner</strong> while its transition is pending.
+          <strong>On the state owner</strong> while its transition is pending, or while its content
+          regions have not caught up with a change made without an action prop (new content that
+          suspends). It does not show an action that is pending elsewhere in the app for such a
+          change.
         </li>
         <li>
           <strong>On the trigger the user is waiting on</strong>: the one whose optimistic value

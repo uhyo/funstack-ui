@@ -195,11 +195,17 @@ startTransition(() => {
         React starts a view transition only for a transition commit (
         <a href="#what-animates-when">What animates when</a>). A controlled <code>open</code> or{" "}
         <code>value</code> that changes in an{" "}
-        <a href="/concepts/action-props#urgent-update">urgent update</a> changes the part in a
-        synchronous commit: nothing animates, whatever its <code>transition</code> prop, and a
-        pending action does not hold the change. Your own <code>startTransition</code> makes the
-        update a transition only when the state lives in React. State read with{" "}
-        <code>useSyncExternalStore</code> (a store outside React) stays urgent: React&apos;s{" "}
+        <a href="/concepts/action-props#urgent-update">urgent update</a> changes the trigger in a
+        synchronous commit, which never animates, and the content region (a Panel, a Popup) in the
+        deferred render that follows, and a pending action holds neither. That deferred commit
+        carries no transition types, so a string <code>transition</code> does not animate it; a type
+        map with a class on <code>default</code> does. (An uncontrolled part with no action prop
+        also writes urgently, but it adds its types to its deferred commit, so it animates as in a
+        transition:{" "}
+        <a href="/concepts/action-props#no-action">An uncontrolled component with no action prop</a>
+        .) Your own <code>startTransition</code> makes the update a transition only when the state
+        lives in React. State read with <code>useSyncExternalStore</code> (a store outside React)
+        stays urgent: React&apos;s{" "}
         <a href="https://react.dev/reference/react/useSyncExternalStore#caveats">documentation</a>{" "}
         says that mutations to such a store cannot be marked as non-blocking transition updates. A
         router that keeps its state in such a store renders every navigation urgently, so a part
@@ -210,7 +216,9 @@ startTransition(() => {
         TanStack Router (checked with 1.170, client-side rendering) reads its location, search
         params and matches through <code>useSyncExternalStore</code>. A Tabs controlled by a search
         param (<a href="/components/tabs#router">Controlled by a router</a>), with a type map on its
-        Panels, behaves like this in Chromium and Firefox:
+        Panels, behaved like this in Chromium and Firefox. This was measured before the Panels read
+        a deferred value: the Panel now switches in the deferred render that follows the synchronous
+        commit, which a class on the map&apos;s <code>default</code> would animate.
       </p>
       <ul>
         <li>Back and Forward switch the Panel in a synchronous commit, with no view transition.</li>

@@ -1127,6 +1127,17 @@ if (shownLocale !== locale) {
         ), and run the command from <code>valueChangeAction</code>.
       </p>
       <p>
+        Leave the Combobox&apos;s own <code>open</code> uncontrolled, with no{" "}
+        <code>openChangeAction</code>: the listbox then opens with the first keystroke even while a
+        save elsewhere in the app is pending (
+        <a href="/concepts/action-props#pending-actions-hold-transitions">
+          Pending actions hold other transitions
+        </a>
+        ). A controlled <code>open</code>, or one with an <code>openChangeAction</code>, waits for
+        that save. The command itself holds every other transition in the app for as long as you
+        return its promise: return it only when the palette must wait for the result.
+      </p>
+      <p>
         By default, leaving the palette with the keyboard takes up to three Escapes, because{" "}
         <a href="/concepts/browser-owned-state#one-escape">one Escape closes one layer</a> and the
         Combobox has two:

@@ -284,9 +284,10 @@ import { Menubar } from "@funstack/ui/menubar";
         <p>
           An item's action that is still running when you switch away keeps running in its own
           transition; its menu has already closed, so the close it would run when it settles does
-          nothing. React entangles the new menu's open with that pending action, so the new menu
-          opens when the action settles; its Trigger shows <code>data-open</code> and{" "}
-          <code>data-pending</code> meanwhile.
+          nothing. The new menu opens at once when its Root has no <code>openChangeAction</code>. A
+          controlled Root, or one with an <code>openChangeAction</code>, opens in a transition that
+          React entangles with the pending action, so that menu opens when the action settles; its
+          Trigger shows <code>data-open</code> and <code>data-pending</code> meanwhile.
         </p>
       </BehaviourSection>
 

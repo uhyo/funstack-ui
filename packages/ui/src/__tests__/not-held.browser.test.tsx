@@ -18,6 +18,7 @@ import { Collapsible } from "../collapsible/index.js";
 import { Combobox } from "../combobox/index.js";
 import { Dialog } from "../dialog/index.js";
 import { Drawer } from "../drawer/index.js";
+import { HoverCard } from "../hover-card/index.js";
 import { Menu } from "../menu/index.js";
 import { Menubar } from "../menubar/index.js";
 import { MultiSelect } from "../multi-select/index.js";
@@ -160,6 +161,8 @@ interface Scene {
   readonly shown: () => boolean;
   /** The public types of the open (the instance type is checked separately). */
   readonly types: readonly string[];
+  /** Runs before the row unmounts. */
+  readonly cleanup?: () => Promise<void>;
 }
 
 const scenes: Record<string, Scene> = {
@@ -318,6 +321,28 @@ const scenes: Record<string, Scene> = {
     shown: () => popoverOpen("popup"),
     types: ["fsui-multi-select", "fsui-multi-select-open"],
   },
+  "HoverCard.Popup": {
+    render: (transition) => (
+      <HoverCard.Root delay={0}>
+        <HoverCard.Trigger
+          data-testid="open"
+          href="#ada"
+          onClick={(event) => event.preventDefault()}
+          style={{ display: "inline-block", width: 100, height: 24 }}
+        >
+          @ada
+        </HoverCard.Trigger>
+        <HoverCard.Popup data-testid="popup" transition={transition}>
+          Ada Lovelace
+        </HoverCard.Popup>
+      </HoverCard.Root>
+    ),
+    open: () => userEvent.hover($("open")!),
+    // A card mounted under the pointer the row left on its Trigger opens at once: move it away.
+    cleanup: () => userEvent.unhover($("open")!),
+    shown: () => popoverOpen("popup"),
+    types: ["fsui-hover-card", "fsui-hover-card-open"],
+  },
   "NavigationMenu.Popup": {
     render: (transition) => (
       <NavigationMenu.Root aria-label="Site">
@@ -376,6 +401,7 @@ describe("not held: the urgent path's view transition (#206, testing.md 10.1)", 
           expect($("unrelated")).not.toHaveAttribute("data-busy");
           expect(calls.slice(before)).toEqual([]);
           spy.restore();
+          await scene.cleanup?.();
           view.unmount();
         });
 
@@ -398,6 +424,7 @@ describe("not held: the urgent path's view transition (#206, testing.md 10.1)", 
           await sleep(300);
           expect(spy.calls()).toBe(0);
           spy.restore();
+          await scene.cleanup?.();
           view.unmount();
         });
       });

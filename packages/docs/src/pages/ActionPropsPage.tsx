@@ -302,6 +302,18 @@ type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: De
         action, and, when it is uncontrolled and this is still the latest dispatch, commits the new
         value.
       </p>
+      <p id="no-action">
+        An uncontrolled component with <strong>no action prop</strong> has nothing to await, so it
+        starts no transition for the change. It writes the new value at once, as an{" "}
+        <a href="#urgent-update">urgent update</a>: the trigger shows it in the same event, and the{" "}
+        <a href="/concepts/pending-and-optimistic#content-region">content region</a> (a panel, a
+        popup) follows in a deferred render. Content that <a href="/concepts/suspense">suspends</a>{" "}
+        keeps the old UI on screen meanwhile, with <code>data-pending</code>, exactly as in a
+        transition, and a <code>transition</code> prop animates the change with the same types. What
+        the deferred render adds: a pending action elsewhere in the app does not hold it (
+        <a href="#pending-actions-hold-transitions">below</a>). Any action prop, even a synchronous
+        one, puts the change back in the transition above.
+      </p>
       <ConceptExample component="Toggle" href="/components/toggle">
         <CodeBlock language="typescript">{`startTransition(async () => {
   addTransitionType("fsui-toggle");     // plus fsui-toggle-press / -release
@@ -403,25 +415,44 @@ type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: De
         update belongs to, so it puts all of them in one batch. That includes a router navigation,
         when the router renders it in a transition.
       </p>
+      <p>What this means for the library's parts depends on whether there is anything to await:</p>
+      <ul>
+        <li>
+          <strong>Not held: an uncontrolled part with no action prop.</strong> A Menu, a Tabs, a
+          Combobox listbox, a Collapsible, an Accordion item or a popup with{" "}
+          <code>defaultOpen</code> and no <code>openChangeAction</code> writes its value urgently
+          and shows its content in a deferred render (<a href="#no-action">above</a>), so it opens
+          or switches while a save is pending anywhere in the app. So does a Close part, or a
+          closing menu item, without an <code>action</code> of its own. Measured in a test app with
+          a 1.5 s save pending: a Combobox listbox, a Collapsible, a NavigationMenu panel and a
+          Menubar menu each showed within 40 ms, where each waited about 1.4 s before.
+        </li>
+        <li>
+          <strong>Held: a part with an action prop</strong>, synchronous or async, and every{" "}
+          controlled part. The change is a transition, so it waits for every pending action. Its{" "}
+          <a href="/concepts/pending-and-optimistic#trigger">trigger</a> still shows the{" "}
+          <a href="/concepts/pending-and-optimistic#optimistic">optimistic value</a> at once, with{" "}
+          <code>data-pending</code>; the{" "}
+          <a href="/concepts/pending-and-optimistic#content-region">content region</a> waits. A
+          synchronous action is held too, because the state it sets is a transition update: the
+          part's content waits for that state instead of showing the new value with the old state.
+        </li>
+        <li>
+          <strong>Held: your own transitions</strong>, such as a router navigation, and state you
+          set inside any action (<a href="#held-local-state">below</a>).
+        </li>
+        <li>
+          <strong>Never held</strong>, because the browser performs them and the library holds no
+          state for them: the changes of a component in{" "}
+          <a href="/concepts/browser-owned-state#js-free-mode">JS-free mode</a>, and a{" "}
+          <a href="/concepts/browser-owned-state#dismissal">dismissal</a>.
+        </li>
+      </ul>
       <p>
-        The library commits its state changes in transitions (that is what lets content that{" "}
-        <a href="/concepts/suspense">suspends</a> keep the old UI on screen). So a popup that opens,
-        a tab panel that switches or an item that expands waits for any pending action, even one in
-        an unrelated component, and even when it has no action of its own. Its{" "}
-        <a href="/concepts/pending-and-optimistic#trigger">trigger</a> still shows the{" "}
-        <a href="/concepts/pending-and-optimistic#optimistic">optimistic value</a> at once, with{" "}
-        <code>data-pending</code>; the{" "}
-        <a href="/concepts/pending-and-optimistic#content-region">content region</a> waits. Not
-        held, because the browser performs them and the library holds no state for them: the changes
-        of a component in <a href="/concepts/browser-owned-state#js-free-mode">JS-free mode</a>, and
-        a <a href="/concepts/browser-owned-state#dismissal">dismissal</a>.
-      </p>
-      <p>
-        How long the wait can be, measured in a test app built with the library: a checkbox whose
-        awaited save took 300 to 1200 ms, and while it saved, a menu took 1.3 to 1.8 s to open and a
-        tab switch 1.4 to 1.9 s. Typing in a text input took 20 ms. The time beyond the save was the
-        app's refetch, which the save's action started (see{" "}
-        <a href="#refetch-after">Start refetches after the action</a>).
+        How long a held change can wait, measured in the same kind of app: a checkbox whose awaited
+        save took 300 to 1200 ms, and while it saved, a part on the held side took up to 1.9 s.
+        Typing in a text input took 20 ms. The time beyond the save was the app's refetch, which the
+        save's action started (see <a href="#refetch-after">Start refetches after the action</a>).
       </p>
 
       <h4 id="what-waits">What waits and what does not</h4>
@@ -570,13 +601,16 @@ checkedChangeAction={async (checked) => {
 
       <h4 id="urgent-open">Open your own controlled overlay urgently</h4>
       <p>
-        When your own code opens a controlled overlay (a keyboard shortcut, a command palette), set
-        its <code>open</code> state with an <a href="#urgent-update">urgent update</a>, not inside{" "}
-        <code>startTransition</code>. An urgent update is not held, so the overlay opens even while
-        a save is pending. The cost: the open is not a transition, so content that suspends shows
-        the nearest Suspense fallback instead of keeping the old UI. Put a{" "}
-        <code>&lt;Suspense&gt;</code> boundary inside the popup, or keep its content from
-        suspending.
+        An overlay that only its Trigger opens needs nothing: leave it uncontrolled with no{" "}
+        <code>openChangeAction</code>, and it is not held (<a href="#no-action">above</a>). When
+        your own code must open it (a keyboard shortcut, a command palette), it is controlled, and a
+        controlled open is held if you set <code>open</code> inside <code>startTransition</code>.
+        Set it with an <a href="#urgent-update">urgent update</a> instead: an urgent update is not
+        held, so the overlay opens even while a save is pending. The popup reads its open state
+        through a deferred render, so content that suspends keeps the popup closed, with{" "}
+        <code>data-pending</code> on the Trigger, until it is ready; no Suspense fallback replaces
+        what is on screen. Parts inside the overlay that are uncontrolled with no action (the
+        Combobox in a command palette) are not held either.
       </p>
       <ConceptExample component="Dialog" href="/components/dialog">
         <p>
@@ -600,8 +634,9 @@ useEffect(() => {
 
       <h4 id="short-actions">Keep actions short</h4>
       <p>
-        An action holds the whole app for as long as it is pending, so put in it only the work the
-        UI must wait for. Leave out background saves, logging, analytics and prefetching: start them
+        An action holds every transition in the app for as long as it is pending (every part with an
+        action prop, every controlled part, your own navigations), so put in it only the work the UI
+        must wait for. Leave out background saves, logging, analytics and prefetching: start them
         without returning their promise, or after the action has settled. A control that dispatches
         many times per gesture (a slider drag, a held stepper button, arrow keys that select as they
         move) needs a cheap action. Where a component also has an action that runs once per gesture,

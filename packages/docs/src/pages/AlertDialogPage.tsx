@@ -136,8 +136,10 @@ export function AlertDialogPage() {
       <Callout title="A pending confirmation can be dismissed">
         Dismissing a pending confirmation hides it; it does not abort it. Escape closes the dialog
         while the action runs, and the action finishes in the background. In library mode a Cancel
-        click meanwhile is a close request that React entangles with the running action: it is held
-        until the action settles, and the Cancel has <code>data-pending</code> until then (without{" "}
+        click meanwhile closes the dialog at once when the Root is uncontrolled with no{" "}
+        <code>openChangeAction</code>. With a controlled Root, or an <code>openChangeAction</code>,
+        it is a close request that React entangles with the running action: it is held until the
+        action settles, and the Cancel has <code>data-pending</code> until then (without{" "}
         <code>aria-disabled</code>), so style it to show the click was taken:{" "}
         <code>{".cancel[data-pending] { opacity: 0.6; transition: opacity 0s 150ms; }"}</code>, or
         dim the whole dialog with <code>{".alert:has([data-pending])"}</code>. When the work can

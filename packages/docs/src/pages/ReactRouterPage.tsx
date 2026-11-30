@@ -113,10 +113,11 @@ startTransition(() => {
             Pending actions hold other transitions
           </a>
           ). With the flag, every <code>&lt;Link&gt;</code> and <code>&lt;Form&gt;</code> navigation
-          is one of them, so while a slow navigation loads, every menu, tab and dialog the user
-          opens waits for it, and a pending action holds the navigation. In the test app, a tab
-          clicked 40 ms into a 700 ms <code>&lt;Link&gt;</code> navigation switched its panel at 799
-          ms with the flag, when the navigation ended, and at 133 ms without it.
+          is one of them, so while a slow navigation loads, every part with an action prop or
+          controlled state that the user opens waits for it, and a pending action holds the
+          navigation (an uncontrolled part with no action prop does not wait). In the test app, a
+          tab clicked 40 ms into a 700 ms <code>&lt;Link&gt;</code> navigation switched its panel at
+          799 ms with the flag, when the navigation ended, and at 133 ms without it.
         </li>
       </ul>
       <p>
@@ -248,10 +249,10 @@ function GeneralForm({ displayName }: { displayName: string }) {
           Pending actions hold other transitions
         </a>
         ). In the test app the settings form was pending from 57 ms to 984 ms: the route action
-        returned at 672 ms, and the revalidation took the rest. React holds every menu, tab and
-        dialog opened in that time as long. How long such a hold is, measured in the same app on a
-        Switch whose autosave took 700 ms: a tab clicked 40 ms into the save switched its panel at
-        727 ms, when the save ended.
+        returned at 672 ms, and the revalidation took the rest. React holds every part with an
+        action prop or controlled state opened in that time as long. How long such a hold is,
+        measured in the same app on a Switch whose autosave took 700 ms: a tab clicked 40 ms into
+        the save switched its panel at 727 ms, when the save ended.
       </p>
       <p>To shorten the wait:</p>
       <ul>

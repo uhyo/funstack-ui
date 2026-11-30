@@ -163,22 +163,26 @@ export function loadVersionText(id: string): Promise<string> {
         <a href="/concepts/action-props#pending-actions-hold-transitions">
           holds every transition in the app while any action is pending
         </a>
-        , and the library opens, switches and expands in transitions. A Server Function passed
-        directly to an action prop is awaited, so its action is pending for as long as Next.js takes
-        to run it, including the time it waits in the queue. Measured in the test app (
-        <code>next dev</code>, Chromium):
+        : every part with an action prop, every controlled part and your own navigations wait. A
+        Server Function passed directly to an action prop returns a promise and is awaited, so its
+        action is pending for as long as Next.js takes to run it, including the time it waits in the
+        queue. An uncontrolled part with no action prop (a menu with no{" "}
+        <code>openChangeAction</code>) is not held: it opens while the save runs. Measured in the
+        test app (<code>next dev</code>, Chromium), before parts without an action stopped being
+        held:
       </p>
       <ul>
         <li>
           A Toggle whose Server Function took 300 to 1000 ms, then a click on a menu's Trigger at
           once: the Trigger showed <code>data-open</code> immediately, and the menu appeared 1350 ms
-          later, when the save settled.
+          later, when the save settled. A menu with no <code>openChangeAction</code> now opens at
+          once; one with an <code>openChangeAction</code> still waits.
         </li>
         <li>
           Five quick clicks on the Items of a ToggleGroup whose Server Function took about 700 ms:
           each Item showed its new state at once, and the group carried <code>data-pending</code>{" "}
-          for 3.7 s, while Next.js ran the five saves one after another. Every menu, tab and dialog
-          in the app waited as long.
+          for 3.7 s, while Next.js ran the five saves one after another. Every part on the held side
+          waited as long.
         </li>
       </ul>
       <p>Choose per control:</p>
