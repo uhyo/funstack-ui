@@ -12,7 +12,7 @@ import { act, fireEvent, render } from "@testing-library/react";
 import { createElement } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Accordion } from "../accordion/index.js";
 import { AlertDialog } from "../alert-dialog/index.js";
 import { Avatar } from "../avatar/index.js";
@@ -1482,7 +1482,7 @@ describe("an unavailable part runs no click handler (#255, conventions 3.6.2)", 
   });
 });
 
-/** A pure trigger with a never-settling action; `whilePending` picks ignore or run. */
+/** A pure trigger with an action that settles when the test ends; ignore or run. */
 interface PendingRow {
   readonly name: string;
   readonly mode: "ignore" | "run";
@@ -1490,7 +1490,21 @@ interface PendingRow {
   readonly setup?: (args: UnavailableArgs) => Promise<void>;
 }
 
-const never = () => new Promise<undefined>(() => {});
+/** Actions in flight until `settleAll`: a never-settling one would hold every later file's
+ * transitions in this worker (React entangles async actions per React instance). */
+const inFlight: (() => void)[] = [];
+const never = () =>
+  new Promise<undefined>((resolve) => {
+    inFlight.push(() => resolve(undefined));
+  });
+async function settleAll(): Promise<void> {
+  await act(async () => {
+    for (const resolve of inFlight.splice(0)) resolve();
+    await Promise.resolve();
+  });
+}
+// A failed row still settles its actions; the rows themselves settle them inside `act`.
+afterEach(settleAll);
 
 const PENDING_ROWS: readonly PendingRow[] = [
   {
