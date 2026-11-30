@@ -16,8 +16,8 @@ const isDev = process.env.NODE_ENV !== "production";
 /**
  * "static": JS-free mode, the browser owns open and close through Invoker Commands. "library":
  * opening and part-initiated closing are library-owned requests (`openChangeAction`; the Popup is
- * keyed on the deferred committed state); dismissals are the browser's facts, adopted urgently and reported to
- * `onOpenChange` (design/components/popover.md section 2, conventions 3.9).
+ * keyed on the deferred committed state); dismissals are the browser's facts, adopted urgently
+ * and reported to `onOpenChange` (design/components/popover.md section 2, conventions 3.9).
  */
 export type OverlayMode = "static" | "library";
 

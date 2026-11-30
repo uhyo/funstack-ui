@@ -263,7 +263,7 @@ a dismissal is a fact (2.7, conventions 3.9).
 
 | Close | Owner | What happens | `reason` | `details.event` | `details.returnValue` |
 | --- | --- | --- | --- | --- | --- |
-| `Dialog.Close` without `action` | library | click cancelled (so the `request-close` command does not run); `requestClose` dispatches `false`; `openChangeAction(false)` awaited; committed `false` commits; apply effect `close(value)` (view transition if `transition` is set) | `"activate"` | the `click` `MouseEvent` | the Close's `value`, `""` without |
+| `Dialog.Close` without `action` | library | click cancelled (so the `request-close` command does not run); `requestClose` dispatches `false`; on the urgent path committed `false` is written urgently and the deferred commit follows, on the awaited path `openChangeAction(false)` is awaited and committed `false` commits; apply effect `close(value)` (view transition if `transition` is set) | `"activate"` | the `click` `MouseEvent` | the Close's `value`, `""` without |
 | `Dialog.Close` with `action` | library | click cancelled; `action` awaited in the Close's own transition (`data-pending` on the button); then the same dispatch as above | `"activate"` | the `click` `MouseEvent` | the Close's `value` |
 | `Dialog.Form` without `action` (`method="dialog"`), or any `method="dialog"` form / `formmethod="dialog"` submitter inside the Popup | library | the `submit` event is cancelled after the consumer's own `onSubmit` ran (so a consumer `preventDefault()` still blocks it, as it blocks the native close); same dispatch | `"activate"` | the `SubmitEvent` | the submitter's `value`, `""` without |
 | `Dialog.Form` with a function `action`, after the action's transition settled | library | the watcher calls `requestClose` instead of `close()`; same dispatch (`closeOnSettle` and `closedSinceSubmit` unchanged, 8.1) | `"activate"` | the `SubmitEvent` that started it | the submitter's `value` |
@@ -822,11 +822,13 @@ export interface DialogCloseActionDetails extends ActionDetails {
 Owned keys: `type`, `commandfor`, `command` (neither rendered with `action`), `value`,
 `disabled`, `aria-disabled`, `onClick` (library mode, or with `action`), `data-pending`, `data-disabled` (`disabled` is owned on every part that takes
 the prop, conventions 1.2). All of them are omitted from the props type (conventions 1.5). In library mode the click is always `preventDefault()`ed (which
-cancels the `request-close` command) and the close goes through the Root (2.3), always from
-inside the part's own transition (the shared `useActionTrigger`, conventions 3.4): without
-`action`, `run(() => requestClose(event, "activate", value ?? ""))`, the request made
-synchronously in the click; with `action`, `requestClose` in the continuation:
-`run(() => action(details), () => requestClose(...))`.
+cancels the `request-close` command) and the close goes through the Root (2.3). Without
+`action` the part opens no transition: `requestClose(event, "activate", value ?? "")` is made
+synchronously in the click, outside any transition scope, so a Root on the urgent path
+(conventions 2.3) closes in that event, and the part shows the Root's `pending` for it
+(`internal/action/use-owner-request.ts`, conventions 4.3). With `action` the action runs in the
+part's own transition (the shared `useActionTrigger`, conventions 3.4) and `requestClose` in the
+continuation, after its `await`: `run(() => action(details), () => requestClose(...))`.
 
 **Pending (conventions 4.3).** `state.pending` and `data-pending` last from the click until
 the close the part asked for has committed, with or without `action`: they cover the part's

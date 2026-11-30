@@ -34,6 +34,7 @@ import {
   expectPending,
   flushMicrotasks,
   hydrateFromServer,
+  setupUser,
   silenceErrors,
 } from "../__tests__/helpers.js";
 import { Field } from "../field/index.js";
@@ -2025,3 +2026,29 @@ describeStrictStyle(
     ];
   }),
 );
+// #206 review S1: the content regions read a deferred value, so a controlled value with a new
+// identity on every render would lag one deferred render and flash `data-pending`.
+describe("Slider: a controlled array rebuilt each render", () => {
+  it("an urgent re-render of the parent with an equal value sets no data-pending", async () => {
+    function Page() {
+      const [text, setText] = useState("");
+      return (
+        <>
+          <input data-testid="text" value={text} onChange={(e) => setText(e.target.value)} />
+          <Slider.Root data-testid="root" value={[20, 80]} valueChangeAction={() => {}}>
+            <Parts count={2} />
+          </Slider.Root>
+        </>
+      );
+    }
+    render(<Page />);
+    const seen: (string | null)[] = [];
+    const observer = new MutationObserver(() => seen.push(root().getAttribute("data-pending")));
+    observer.observe(root(), { attributes: true, attributeFilter: ["data-pending"] });
+    await setupUser().type(screen.getByTestId("text"), "abc");
+    await act(async () => {});
+    observer.disconnect();
+    expect(seen).toEqual([]);
+    expect(root()).not.toHaveAttribute("data-pending");
+  });
+});

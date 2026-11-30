@@ -135,12 +135,28 @@ export function AlertDialogPage() {
 </ErrorBoundary>`}</CodeBlock>
       <Callout title="A pending confirmation can be dismissed">
         Dismissing a pending confirmation hides it; it does not abort it. Escape closes the dialog
-        while the action runs, and the action finishes in the background. In library mode a Cancel
-        click meanwhile closes the dialog at once when the Root is uncontrolled with no{" "}
-        <code>openChangeAction</code>. With a controlled Root, or an <code>openChangeAction</code>,
-        it is a close request that React entangles with the running action: it is held until the
-        action settles, and the Cancel has <code>data-pending</code> until then (without{" "}
-        <code>aria-disabled</code>), so style it to show the click was taken:{" "}
+        while the action runs, and the action finishes in the background.
+        <ul>
+          <li>
+            <strong>
+              Uncontrolled Root with no <code>openChangeAction</code>:
+            </strong>{" "}
+            a Cancel click meanwhile closes the dialog at once, like Escape. It does not cancel the
+            work: the delete goes on. The Action has left with the dialog, so if the work fails
+            later, no Error Boundary shows it; the error only reaches <code>reportError</code>. To
+            keep the user in the dialog until the work ends, make the Cancel unavailable while it
+            runs (<a href="#cancel-while-pending">Cancel unavailable while the confirm runs</a>).
+          </li>
+          <li>
+            <strong>
+              Controlled Root, or one with an <code>openChangeAction</code>:
+            </strong>{" "}
+            the Cancel click is a close request that React entangles with the running action. It is
+            held until the action settles, and the Cancel has <code>data-pending</code> until then
+            (without <code>aria-disabled</code>).
+          </li>
+        </ul>
+        Style a pending Cancel to show the click was taken:{" "}
         <code>{".cancel[data-pending] { opacity: 0.6; transition: opacity 0s 150ms; }"}</code>, or
         dim the whole dialog with <code>{".alert:has([data-pending])"}</code>. When the work can
         take more than a moment, disable Cancel while it runs with your own optimistic state: see{" "}

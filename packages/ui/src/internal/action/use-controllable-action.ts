@@ -193,13 +193,21 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
   // urgent-path write must not make `deferred` jump to `committed`, a fact must (below).
   const [epoch, setEpoch] = useState(0);
   const epochRef = useRef(0);
+  /** The value the latest fact adopted. */
+  const [factNext, setFactNext] = useState<{ readonly value: T } | null>(null);
   // Conventions 3.2: content regions read the deferred value. In the commit of a fact the
   // deferred epoch lags behind `epoch` and `committed` stands in for it ("a fact is not
   // deferred"): hiding cannot suspend, and the apply effects compare the DOM with the fact's
-  // value in that commit. On the first render both return their argument (hydration).
+  // value in that commit. Only while `committed` is still the fact's value: an urgent-path
+  // write that lands before the fact's deferred commit must be deferred itself, or content
+  // that suspends would mount urgently and show a fallback (#206 review N1). On the first
+  // render both return their argument (hydration).
   const deferredCommitted = useDeferredValue(committed);
   const deferredEpoch = useDeferredValue(epoch);
-  const deferred = deferredEpoch === epoch ? deferredCommitted : committed;
+  const deferred =
+    deferredEpoch !== epoch && factNext !== null && Object.is(committed, factNext.value)
+      ? committed
+      : deferredCommitted;
   const [optimistic, setOptimistic] = useOptimistic(
     committed,
     (prev: T, patch: { next: T; details: Details; epoch: number; whole: boolean }) =>
@@ -395,11 +403,16 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       latest.current += 1;
       latestWrite.current += 1;
       if (inFlight.current.count > 0) inFlight.current.next = next;
+      // An urgent write no commit contains yet stops being the intent: the fact is (#206
+      // review N2). Same serial, so it is dropped with that write's commit.
+      const urgent = urgentIntent.current;
+      if (urgent !== null) urgentIntent.current = { next, serial: urgent.serial };
       burst.current = [];
       dropEpochRef.current += 1;
       setDropEpoch(dropEpochRef.current);
       epochRef.current += 1;
       setEpoch(epochRef.current);
+      setFactNext({ value: next });
       if (!props.current.isControlled) setInternal(next);
     },
     [props],

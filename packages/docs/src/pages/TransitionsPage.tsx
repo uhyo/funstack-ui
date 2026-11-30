@@ -209,31 +209,41 @@ startTransition(() => {
         <a href="https://react.dev/reference/react/useSyncExternalStore#caveats">documentation</a>{" "}
         says that mutations to such a store cannot be marked as non-blocking transition updates. A
         router that keeps its state in such a store renders every navigation urgently, so a part
-        controlled by the URL never animates a change that comes from the router.
+        controlled by the URL animates a change that comes from the router only through its deferred
+        commit, which carries no reliable types.
       </p>
       <h4 id="tanstack-router">Worked example: TanStack Router</h4>
       <p>
-        TanStack Router (checked with 1.170, client-side rendering) reads its location, search
-        params and matches through <code>useSyncExternalStore</code>. A Tabs controlled by a search
-        param (<a href="/components/tabs#router">Controlled by a router</a>), with a type map on its
-        Panels, behaved like this in Chromium and Firefox. This was measured before the Panels read
-        a deferred value: the Panel now switches in the deferred render that follows the synchronous
-        commit, which a class on the map&apos;s <code>default</code> would animate.
+        TanStack Router (1.170, client-side rendering) reads its location, search params and matches
+        through <code>useSyncExternalStore</code>. A Tabs controlled by a search param (
+        <a href="/components/tabs#router">Controlled by a router</a>), with a type map on its
+        Panels, behaves like this in Chromium and Firefox (measured with a router of the same shape:
+        a <code>useSyncExternalStore</code> store that <code>navigate</code> writes, and a write
+        outside any event for Back):
       </p>
       <ul>
-        <li>Back and Forward switch the Panel in a synchronous commit, with no view transition.</li>
+        <li>
+          The Tab moves in a synchronous commit, and the Panel switches 20 to 60 ms later, in the
+          deferred render that follows. That deferred commit starts a view transition around the
+          switch.
+        </li>
+        <li>
+          Back and Forward: that view transition carries no types. A class on the map&apos;s{" "}
+          <code>default</code> animates the switch; a map keyed only on <code>fsui-tabs-next</code>{" "}
+          / <code>-prev</code> animates nothing (and the view transition still has every cost of{" "}
+          <a href="#input">Input during a view transition</a>
+          ).
+        </li>
         <li>
           A click or an arrow key runs <code>valueChangeAction</code>, which calls{" "}
-          <code>navigate</code> inside the Tabs&apos; transition. The Panel still switches in a
-          synchronous commit. The commit that ends the action carries <code>fsui-tabs-next</code>{" "}
-          and starts a view transition, but the Panel has already switched: the class plays on
-          images of the new Panel, not on the switch. That view transition still has every cost of{" "}
-          <a href="#input">Input during a view transition</a>.
+          <code>navigate</code>. The direction type may or may not reach the switch: with nothing
+          else pending the view transition carried none, and while another action was pending it
+          carried <code>fsui-tabs-next</code>. Do not rely on it.
         </li>
         <li>A pending action elsewhere does not hold the Panel switch, in either case.</li>
         <li>
-          Wrapping <code>navigate</code> in your own <code>startTransition</code>, with or without{" "}
-          <code>addTransitionType</code>, changes none of this.
+          Wrapping <code>navigate</code> in your own <code>startTransition</code> changes none of
+          this.
         </li>
       </ul>
       <p>

@@ -1134,8 +1134,10 @@ if (shownLocale !== locale) {
           Pending actions hold other transitions
         </a>
         ). A controlled <code>open</code>, or one with an <code>openChangeAction</code>, waits for
-        that save. The command itself holds every other transition in the app for as long as you
-        return its promise: return it only when the palette must wait for the result.
+        that save. Picking an option is held while another save is pending, with or without a{" "}
+        <code>valueChangeAction</code>: the Combobox commits its value through an action of its own.
+        The command itself holds every other transition in the app for as long as you return its
+        promise: return it only when the palette must wait for the result.
       </p>
       <p>
         By default, leaving the palette with the keyboard takes up to three Escapes, because{" "}

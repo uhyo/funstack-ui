@@ -475,18 +475,28 @@ Library mode, uncontrolled, unless stated. `C` committed open, `O` optimistic op
    When it rejects, the Action has unmounted with the content (or is hidden), so the error
    follows conventions 2.4's owner-gone route. The docs say: dismissing a pending confirmation
    hides it, it does not abort it.
-4. **Cancel while the confirm is pending.** The same outcome through the other channel, later:
-   the Cancel's close is a Root request (`openChangeAction(false, "activate")`), and React
-   entangles its transition with the Action's pending one (conventions 2.3 item 5), so in
-   library mode the dialog stays open, the Trigger pending, until the **action** settles; then
-   the close commits and the Action's own close is a no-op. A rejection still reaches the
-   boundary above the Action, and the dialog closes. In JS-free mode the Cancel is the browser's
-   command and closes the dialog at once, as Escape does in both modes. **The Cancel shows
-   that its click was taken**: it has `data-pending` from the click until the close commits
-   (every Close part runs in its own transition, conventions 4.3), without `aria-disabled`,
-   so a stylesheet can show a spinner on it or dim the dialog
-   (`.alert:has([data-pending])`); the Trigger's `data-pending` is under the modal backdrop
-   and shows nothing here. The dialog still stays open until the action settles. The library
+4. **Cancel while the confirm is pending.** The Cancel's close is a Root request
+   (`openChangeAction(false, "activate")`), made in the click outside any transition (a Close
+   part without `action`, conventions 4.3). Where it lands depends on the Root's path
+   (conventions 2.3):
+   - **Urgent path** (uncontrolled, no `openChangeAction`): the dialog closes at once, as with
+     Escape in walkthrough 3. The work is not cancelled. The Action unmounts with the content,
+     so when it settles its close is a no-op and a rejection follows conventions 2.4's
+     owner-gone route (`reportError`, no boundary). The Cancel's `data-pending` lasts one
+     deferred render. A dialog that must keep the user until the work ends makes the Cancel
+     unavailable meanwhile (section 9.3).
+   - **Awaited path** (controlled, or an `openChangeAction`): React entangles the close with
+     the Action's pending transition (conventions 2.3 item 5), so the dialog stays open, the
+     Trigger pending, until the **action** settles; then the close commits and the Action's
+     own close is a no-op. A rejection still reaches the boundary above the Action, and the
+     dialog closes. **The Cancel shows that its click was taken**: it shows the Root's
+     `data-pending` from the click until the close commits (conventions 4.3), without
+     `aria-disabled`, so a stylesheet can show a spinner on it or dim the dialog
+     (`.alert:has([data-pending])`); the Trigger's `data-pending` is under the modal backdrop
+     and shows nothing here.
+
+   In JS-free mode the Cancel is the browser's command and closes the dialog at once, as Escape
+   does in both modes. The library
    does not disable the Cancel while an Action is pending: Escape cannot be held either, so
    "the dialog can leave while the work runs" is true whatever the Cancel does, and one rule
    covers both. A dialog whose work takes long may instead make the Cancel unavailable

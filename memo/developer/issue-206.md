@@ -71,3 +71,13 @@ which was deleted before every commit).
 ## Gates
 
 See the final report (local Chromium + Firefox, CI with WebKit).
+
+## Review fixes (review-206.md, origin/review/206)
+
+- S1: Slider keys its controlled value on JSON (new array identity flashed data-pending); row in slider.test.tsx, fails without the fix.
+- S2: alert-dialog.md walkthrough 4, menu.md Item without action, dialog.md 3.4 and close row, popover.md Pending and Close row.
+- S3/S4: AlertDialog page Cancel bullets; wrapper exceptions (#251) on Action props, Combobox palette, skill item 3.
+- S5: Tabs urgent-path suspending row.
+- N1 fixed: a fact is undeferred only while committed equals the fact value (factNext state). N2 fixed: adoptFact re-targets the urgent intent.
+- N3: router probe (uSES store, Chromium + Firefox) in probes-206/router.browser.test.tsx: panel switches 20-60 ms after the Tab in a deferred commit with a VT; Back no types; click none idle, fsui-tabs-next when busy; wrapping navigate changes nothing.
+- N4: comments wrapped.

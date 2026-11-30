@@ -312,7 +312,8 @@ type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: De
         transition, and a <code>transition</code> prop animates the change with the same types. What
         the deferred render adds: a pending action elsewhere in the app does not hold it (
         <a href="#pending-actions-hold-transitions">below</a>). Any action prop, even a synchronous
-        one, puts the change back in the transition above.
+        one, puts the change back in the transition above, and so does a part that passes an action
+        of its own (the exceptions are listed below).
       </p>
       <ConceptExample component="Toggle" href="/components/toggle">
         <CodeBlock language="typescript">{`startTransition(async () => {
@@ -425,7 +426,10 @@ type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: De
           or switches while a save is pending anywhere in the app. So does a Close part, or a
           closing menu item, without an <code>action</code> of its own. Measured in a test app with
           a 1.5 s save pending: a Combobox listbox, a Collapsible, a NavigationMenu panel and a
-          Menubar menu each showed within 40 ms, where each waited about 1.4 s before.
+          Menubar menu each showed within 40 ms, where each waited about 1.4 s before. Four changes
+          are held even without an action prop, because the part passes an action of its own:
+          picking a Combobox value, the commit of a Slider or NumberField gesture, and a Menu
+          checkbox or radio item.
         </li>
         <li>
           <strong>Held: a part with an action prop</strong>, synchronous or async, and every{" "}
@@ -609,8 +613,10 @@ checkedChangeAction={async (checked) => {
         held, so the overlay opens even while a save is pending. The popup reads its open state
         through a deferred render, so content that suspends keeps the popup closed, with{" "}
         <code>data-pending</code> on the Trigger, until it is ready; no Suspense fallback replaces
-        what is on screen. Parts inside the overlay that are uncontrolled with no action (the
-        Combobox in a command palette) are not held either.
+        what is on screen. Parts inside the overlay that are uncontrolled with no action are not
+        held either: in a command palette the Combobox's listbox opens at once. Picking an option is
+        held, though: the Combobox commits its value through an action of its own, so its value and{" "}
+        <code>data-pending</code> on its Root wait for a save pending elsewhere.
       </p>
       <ConceptExample component="Dialog" href="/components/dialog">
         <p>

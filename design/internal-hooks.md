@@ -110,9 +110,13 @@ a transition, and never calls the action. It:
   carries the `epoch` of its dispatch and the render's reducer ignores older ones);
 - writes the committed value urgently in uncontrolled mode, and makes `deferred` equal
   `committed` in that same commit (3.2): the hook returns `committed` as `deferred` while
-  `useDeferredValue(epoch)` lags behind `epoch` (the fact count, not the drop epoch), so the
-  content regions and the apply effects see the fact at once and not one deferred render
-  later;
+  `useDeferredValue(epoch)` lags behind `epoch` (the fact count, not the drop epoch) **and**
+  `committed` is still the value the fact adopted, so the content regions and the apply effects
+  see the fact at once and not one deferred render later. The second condition keeps an
+  urgent-path write that lands before the fact's deferred commit deferred itself (content that
+  suspends would otherwise mount urgently and show a fallback);
+- makes the fact the urgent intent of `latestInFlight()` if an urgent write is still waiting
+  for its commit (same serial, so it is dropped with that commit);
 - advances `epoch`, which is part of the returned value, so a memoised context built on it
   re-renders its parts in the fact's commit even when a controlled parent keeps its value.
   That is how a refused dismissal is re-shown at once.

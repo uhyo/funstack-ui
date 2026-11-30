@@ -19534,3 +19534,51 @@ render).
   path (it waited for the action before).
 - Unchanged: any action prop, synchronous included, and every controlled owner still wait for
   unrelated pending actions.
+
+## 2026-11-30, #206: review fixes (Slider identity, Close parts in the component designs, facts)
+
+The review of `dev/206` (`memo/reviewer/review-206.md` on `origin/review/206`) found no blocking
+issue. Changes, all on `dev/206`:
+
+- **Slider's controlled value is kept by content** (`slider/slider-root.tsx`). A controlled
+  `value={[low, high]}` is a new array each render, and `deferred` lagged one deferred render
+  behind the new identity, so `data-pending` flashed on every urgent parent render. The Root now
+  keys the value on its JSON, as `useValueSet` does for the set-valued owners. Row:
+  `slider.test.tsx` "a controlled array rebuilt each render" (fails without the change).
+- **Component designs amended to the Close-part rule of conventions 4.3**: `alert-dialog.md`
+  walkthrough 4 (the urgent path closes at once, the work goes on, a later rejection takes the
+  owner-gone route; the awaited path as before), `menu.md` (an Item without `action`),
+  `dialog.md` 3.4 (`Dialog.Close` mechanism) and its close row, `popover.md` "Pending" and the
+  `Popover.Close` row. Each now says the part without `action` opens no transition and requests
+  the close in the click.
+- **A fact is not deferred only while `committed` is still the fact's value**
+  (`internal-hooks.md` 3.4). Before, an urgent-path write that landed before the fact's deferred
+  commit also skipped its deferral. And `adoptFact` makes the fact the urgent intent of
+  `latestInFlight()` when an urgent write is still waiting for its commit. Rows in
+  `use-controllable-action.test.tsx`.
+- **Tabs, suspending content on the urgent path**: a row in `tabs.test.tsx` (a Harness without
+  `valueChangeAction`), so testing 10.1's "on both paths" holds for Tabs too.
+- **Docs**: the wrapper exceptions are listed where the docs say "not held" (Action props,
+  Combobox palette, skill item 3); the AlertDialog page says what a Cancel during a running
+  confirm does on the urgent path; the TanStack Router worked example on the Transitions page is
+  re-measured (Chromium, Firefox; a `useSyncExternalStore` router of the same shape,
+  `memo/developer/probes-206/router.browser.test.tsx`): the Panel switches in the deferred
+  render 20 to 60 ms after the Tab, inside a view transition that carries no types for Back and
+  Forward, and for a click carried none when idle and `fsui-tabs-next` while another action was
+  pending; wrapping `navigate` in `startTransition` changes nothing.
+
+**Additions to the behaviour changes of the previous entry.**
+
+- A **controlled** owner whose value changes urgently (a plain `setState`, an external store)
+  shows `data-pending` for one commit and renders once more, in the deferred render.
+- That deferred render is view-transition-eligible, so a consumer's own `<ViewTransition>` with
+  a `default` class around the content now animates such a change, where it did not before.
+- Still held without a consumer action, because the part passes an action of its own (#251): a
+  Combobox value pick, the commit of a Slider or NumberField gesture, a Menu checkbox or radio
+  item.
+- An action-less Close part and closing `Menu.Item` show the Root's `pending` (one deferred
+  render on the urgent path), not a transition of their own.
+- **AlertDialog**: with an uncontrolled Root and no `openChangeAction`, a Cancel clicked while
+  the confirm runs closes the dialog at once. The work is not cancelled, and a later failure
+  reaches `reportError` only, no Error Boundary. To keep the user in the dialog, make the Cancel
+  unavailable while the work runs (alert-dialog.md 9.3).

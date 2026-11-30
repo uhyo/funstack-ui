@@ -416,10 +416,12 @@ export function TabsPage() {
         action holds it, depends on how the router renders a navigation. A router that keeps its
         state in an external store (TanStack Router) renders every navigation urgently: the Tab
         switches in a synchronous commit and the Panel in the deferred render that follows, and
-        nothing holds either. Back and Forward start no view transition. A click or an arrow key
-        does start one, when the Tabs&apos; action ends, but the Panel has already switched, so it
-        shows no useful animation and still has every cost of a view transition. With such a router,
-        leave <code>transition</code> off the Panels, or mirror the value into React state (
+        nothing holds either. The deferred commit starts a view transition around the Panel switch,
+        but its types are not reliable: none for Back and Forward, and for a click only sometimes
+        the direction. A class on the map&apos;s <code>default</code> animates every switch; a map
+        keyed on the direction types alone animates nothing dependable. With such a router, use a{" "}
+        <code>default</code> class, leave <code>transition</code> off the Panels, or mirror the
+        value into React state (
         <a href="/concepts/transitions#tanstack-router">Worked example: TanStack Router</a>).
       </p>
       <h4>Tabs as links</h4>

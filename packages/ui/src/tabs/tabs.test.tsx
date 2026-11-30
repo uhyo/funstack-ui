@@ -65,6 +65,8 @@ interface HarnessProps {
   panel?: (value: string) => ReactNode;
   /** Wrap everything in one Suspense boundary (already revealed after the first render). */
   suspense?: boolean;
+  /** Uncontrolled only: pass no `valueChangeAction` (the urgent path, conventions 2.3). */
+  noAction?: boolean;
 }
 
 /**
@@ -84,6 +86,7 @@ function Harness({
   panelProps,
   panel,
   suspense = false,
+  noAction = false,
 }: HarnessProps) {
   const [committed, setCommitted] = useState<string | null>(initial);
   const [error, setError] = useState<unknown>(null);
@@ -101,7 +104,11 @@ function Harness({
 
   const modeProps = mode === "controlled" ? { value: committed } : { defaultValue: initial };
   let tabs: ReactNode = (
-    <Tabs.Root {...modeProps} valueChangeAction={valueChangeAction} {...rootProps}>
+    <Tabs.Root
+      {...modeProps}
+      valueChangeAction={noAction ? undefined : valueChangeAction}
+      {...rootProps}
+    >
       <Tabs.List aria-label="Sections">
         {values.map((v) => (
           <Tabs.Tab key={v} value={v} disabled={disabledValues.includes(v)}>
@@ -819,6 +826,35 @@ describe("Tabs", () => {
       expectSelected("D");
       expect(screen.getByRole("tabpanel")).toHaveTextContent("Panel d");
     });
+  });
+
+  // #206: with no action there is nothing to await; the Panel reads the deferred value, so the
+  // guarantee is the same as in a transition (testing.md 10.1, "on both paths").
+  it("suspending content, urgent path (no valueChangeAction): keeps the old panel, no fallback, pending until the new panel is ready", async () => {
+    const suspender = createSuspender();
+    suspender.resolve("a");
+    render(
+      <Harness
+        mode="uncontrolled"
+        noAction
+        suspense
+        panel={(v) => <suspender.Suspender value={v} />}
+      />,
+    );
+    const user = setupUser();
+    await user.click(tab("B"));
+    expectSelected("B");
+    expectPending(root());
+    expect(screen.queryByTestId("fallback")).not.toBeInTheDocument();
+    expect(panelOf("A")).toHaveTextContent("a");
+    expect(panelOf("B")).not.toBeInTheDocument();
+    await act(async () => {
+      suspender.resolve("b");
+    });
+    expectNotPending(root());
+    expect(panelOf("A")).not.toBeInTheDocument();
+    expect(panelOf("B")).toHaveTextContent("b");
+    expect(screen.queryByTestId("fallback")).not.toBeInTheDocument();
   });
 
   renderBoth("suspending content", (mode) => {

@@ -273,7 +273,7 @@ What the user sees while the open is pending:
 | Close | Owner | What happens | `reason` | `details.event` |
 | --- | --- | --- | --- | --- |
 | Trigger click while open | library | click cancelled; dispatch `false`; `openChangeAction(false)` awaited; committed `false` commits; apply effect `hidePopover()` (view transition if `transition` is set) | `"activate"` | the `click` `MouseEvent` |
-| `Popover.Close` (with or without `action`) | library | click cancelled; `action` awaited in the Close's own transition (`data-pending` on the button); then the same dispatch as above | `"activate"` | the `click` `MouseEvent` |
+| `Popover.Close` (with or without `action`) | library | click cancelled; with `action`, `action` awaited in the Close's own transition (`data-pending` on the button), then the same dispatch as above, after the `await`; without `action`, the same dispatch at once in the click, outside any transition (the Root's `pending` on the button) | `"activate"` | the `click` `MouseEvent` |
 | Controlled parent sets `open={false}` | library | apply effect `hidePopover()`; the resulting `toggle` is an echo, no dispatch and no callback | (none) | |
 | Escape, Android back, AT dismiss, light dismiss | browser | popover hidden at once; `toggle` → a **fact**: requests in flight superseded, committed `false` written urgently (uncontrolled), `onOpenChange(false)` called synchronously (conventions 3.9.3) | `"dismiss"` | the `toggle` `ToggleEvent` |
 | A foreign `hide-popover` / `toggle-popover` invoker | browser | the Popup's `command` listener records an `"activate"` intent while the popup is shown (the `command` event fires whatever the popover's state, HTML; one at a hidden popup closes nothing and records nothing); `toggle` consumes it | `"activate"` | the `CommandEvent` |
@@ -793,12 +793,14 @@ so every Close goes through the Root's transition and the apply effect; in JS-fr
 notify). The action runs through the shared `useActionTrigger({ openGeneration })`
 (conventions 3.4).
 
-**Pending.** `Dialog.Close`'s rule (`dialog.md` 3.4, conventions 4.3): in library mode every
-click runs in the part's own transition, without `action` too (the request is then made
-synchronously in the click), so `state.pending` and `data-pending` last from the click until
-the close the part asked for has committed, through the Root's awaited
-`openChangeAction(false)` and any pending action the close is entangled with. Without `action`
-there is no `aria-disabled` from pending.
+**Pending.** `Dialog.Close`'s rule (`dialog.md` 3.4, conventions 4.3): with `action` the click
+runs in the part's own transition and the request is made after the action's `await`; without
+`action` the part opens no transition and the request is made synchronously in the click,
+outside any transition scope, so a Root on the urgent path closes in that event. Either way
+`state.pending` and `data-pending` last from the click until the close the part asked for has
+committed: one deferred render on the urgent path; on the awaited path through the Root's
+awaited `openChangeAction(false)` and any pending action the close is entangled with. Without
+`action` there is no `aria-disabled` from pending.
 
 **`whilePending`** (conventions 2.5.1). `Popover.Close` is a part whose activation the library
 owns (it hides the popover with no user code), so the default is `"ignore"`, also for a Close

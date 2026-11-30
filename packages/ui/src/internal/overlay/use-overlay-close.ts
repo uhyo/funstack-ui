@@ -72,11 +72,11 @@ export interface OverlayCloseOptions<Details extends ActionDetails> {
  * Without `action` the part opens no transition: the close is requested synchronously in the
  * click, outside any transition scope, so a Root on the urgent path closes in that event
  * (conventions 2.3); the part shows the Root's `pending` for it, and a second click requests it
- * again (`whilePending` resolves to `"run"`: no pending `aria-disabled`). With one, a second click meanwhile starts
- * nothing (`whilePending`, default `"ignore"`) or runs the action again (`"run"`; the close
- * happens once, after the last run and only if the latest one resolved), and a close whose open
- * was superseded by a
- * newer one (dismissed and re-opened meanwhile) is dropped (the open-generation guard).
+ * again (`whilePending` resolves to `"run"`: no pending `aria-disabled`). With one, a second
+ * click meanwhile starts nothing (`whilePending`, default `"ignore"`) or runs the action again
+ * (`"run"`; the close happens once, after the last run and only if the latest one resolved),
+ * and a close whose open was superseded by a newer one (dismissed and re-opened meanwhile) is
+ * dropped (the open-generation guard).
  */
 export function useOverlayClose<Details extends ActionDetails>(
   options: OverlayCloseOptions<Details>,

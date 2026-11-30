@@ -981,7 +981,8 @@ describe("useControllableAction: the urgent path (#206)", () => {
       hook().dispatch("b", {} as ActionDetails);
     });
     expect(action).toHaveBeenCalledExactlyOnceWith("b", expect.anything());
-    // Optimistic and pending at once; committed (and with it `deferred`) waits for the other action.
+    // Optimistic and pending at once; committed (and with it `deferred`) waits for the other
+    // action.
     expect(value()).toBe("a|a|b|true");
     await act(async () => work.resolve());
     expect(value()).toBe("b|b|b|false");
@@ -1152,5 +1153,53 @@ describe("useControllableAction: a mixed burst (#206 S4)", () => {
     expect(view.getByTestId("value").textContent).toBe("b|a,b");
     await act(async () => d.resolve());
     expect(view.getByTestId("value").textContent).toBe("a,b|a,b");
+  });
+});
+// #206 review N1, N2: a fact and an urgent-path write in the same task, before React rendered.
+describe("useControllableAction: a fact next to an urgent write (#206 review)", () => {
+  type Frame = { committed: string; deferred: string };
+  function FactProbe({ onHook, frames }: { onHook: (h: Hook) => void; frames: Frame[] }) {
+    const hook = useControllableAction<string, ActionDetails>({
+      controlled: undefined,
+      defaultValue: "a",
+      initialValue: "",
+      action: undefined,
+      warn: { component: "Probe", prop: "value" },
+    });
+    onHook(hook);
+    const { committed, deferred } = hook;
+    useLayoutEffect(() => {
+      frames.push({ committed, deferred });
+    });
+    return null;
+  }
+
+  it("an urgent write after a fact is still deferred (only the fact's own value is not)", () => {
+    let hook!: Hook;
+    const frames: Frame[] = [];
+    render(<FactProbe onHook={(h) => (hook = h)} frames={frames} />);
+    frames.length = 0;
+    act(() => {
+      hook.adoptFact("z");
+      hook.dispatch("b", {} as ActionDetails);
+    });
+    expect(frames).toEqual([
+      { committed: "b", deferred: "a" },
+      { committed: "b", deferred: "b" },
+    ]);
+  });
+
+  it("a fact after an urgent write is the intent until the commit", () => {
+    let hook!: Hook;
+    render(<FactProbe onHook={(h) => (hook = h)} frames={[]} />);
+    let seen: { readonly next: string } | null = null;
+    act(() => {
+      hook.dispatch("b", {} as ActionDetails);
+      hook.adoptFact("z");
+      seen = hook.latestInFlight();
+    });
+    expect(seen).toEqual({ next: "z" });
+    expect(hook.latestInFlight()).toBeNull();
+    expect(hook.committed).toBe("z");
   });
 });

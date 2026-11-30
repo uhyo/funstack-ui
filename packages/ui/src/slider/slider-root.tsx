@@ -401,6 +401,16 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
   const commitAction = useMemo(() => withFreshArray(valueCommitAction), [valueCommitAction]);
 
   // The step and commit core (design 2.4), shared with NumberField; values are arrays inside.
+  // A controlled array is often a new object each render (`value={[low, high]}`). Kept by
+  // content, as `useValueSet` keeps the set-valued owners', so that an urgent re-render of the
+  // parent with an equal value is no change: the hook's `deferred` would lag behind a new
+  // identity and flash `data-pending` for one commit (#206 review S1). Slider values are finite
+  // numbers, so JSON round-trips them.
+  const valueKey = value === undefined ? undefined : JSON.stringify(value);
+  const stableValue = useMemo(
+    () => (valueKey === undefined ? undefined : (JSON.parse(valueKey) as T)),
+    [valueKey],
+  );
   const {
     shown,
     shownRef,
@@ -414,7 +424,7 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
     markGestureStart,
     takeEdit,
   } = useStepCommit<T, readonly number[], number, SliderDetailsFields>({
-    controlled: value,
+    controlled: stableValue,
     defaultValue,
     initialValue: platformDefault(min, max, step) as T,
     stepAction,
