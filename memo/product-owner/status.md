@@ -514,3 +514,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-11-30 #242: dev found kind-keyed strings make unchanged siblings play; user chose instance-keyed strings (design 242b merged e6115d81) and map form for controlled parents. dev-242 reworking.
 2026-11-30 Merged #242 (instance-keyed transition strings) + #244 docs (12bafeb8, CI green). Filed #248 (WebKit VT image, human). Releasing 0.1.0-beta.4. Next: dogfood run 7; recheck #245.
 2026-11-30 0.1.0-beta.4 RELEASED (latest=beta=beta.4). Dogfood run 7 started: Vite SPA + TanStack Router 'Tracker' (transitions-heavy) at scratchpad/dogfood7/app.
+2026-11-30 Dogfood run 7 DONE (dogfood-7-friction.md): all features work, 0 unexpected VTs, axe clean, router Link fine. Blockers are model-level: #206 (pending saves hold popups) and React VT keystroke loss (#246). Filed https://github.com/uhyo/funstack-ui/issues/249 docs, https://github.com/uhyo/funstack-ui/issues/250 console.warn.
