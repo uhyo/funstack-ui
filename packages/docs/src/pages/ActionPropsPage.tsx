@@ -187,8 +187,8 @@ type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: De
       <p>
         Set state directly in a handler, not inside <code>startTransition</code> and not after an{" "}
         <code>await</code>. The advice for actions (
-        <a href="#after-await">wrap a state update after an await</a>) does not apply: a handler is
-        not in a transition, and a late update leaves the UI showing the old value for a while.
+        <a href="#after-await">wrap the result after an await</a>) does not apply: a handler is not
+        in a transition, and a late update leaves the UI showing the old value for a while.
       </p>
       <ConceptExample component="Popover" href="/components/popover">
         <p>
@@ -347,8 +347,38 @@ type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: De
       </h3>
       <p>
         This is a React rule, and the library cannot hide it: a <code>setState</code> that runs
-        after your own <code>await</code> is no longer part of the transition. Wrap it in{" "}
-        <code>startTransition</code>.
+        after your own <code>await</code> is no longer part of the transition. It is an{" "}
+        <a href="#urgent-update">urgent update</a> and renders at once. What to do with it depends
+        on what the update is:
+      </p>
+      <ul>
+        <li>
+          <strong>The result of the action</strong> (adopting <code>next</code> in controlled mode,
+          the data the action loaded): wrap it in <code>startTransition</code>. It then commits with
+          the end of the action, and content that suspends keeps the old UI on screen.
+        </li>
+        <li>
+          <strong>A step that must paint while the action runs</strong> (a progress value, &quot;3
+          of 5 uploaded&quot;): leave it a plain <code>setState</code>. Wrapped in{" "}
+          <code>startTransition</code> it is <a href="#what-waits">held until the action settles</a>
+          , so a progress bar stays at 0 and jumps to the end.
+        </li>
+        <li>
+          <strong>
+            A first state, before the first <code>await</code>
+          </strong>{" "}
+          (&quot;Preparing…&quot;): a <code>setState</code> there is in the synchronous part, so it
+          is a transition update and is held as well. Set it with{" "}
+          <a href="https://react.dev/reference/react/useOptimistic">
+            <code>useOptimistic</code>
+          </a>
+          , which shows at once (
+          <a href="/components/button#first-state">The first state of a long action</a>).
+        </li>
+      </ul>
+      <p>
+        The example below adopts a result. The upload example on the{" "}
+        <a href="/components/button#first-state">Button</a> page shows a first state and steps.
       </p>
       <ConceptExample component="Tabs" href="/components/tabs">
         <CodeBlock>{`// Controlled, local state: set it in the synchronous part.
@@ -428,6 +458,65 @@ type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: De
           suspends, the old content stays without a fallback.
         </li>
       </ul>
+
+      <h4 id="held-local-state">State that other UI reads at once</h4>
+      <p>
+        State you set in an action is a transition update, so it is held too, even when it is purely
+        local and the action awaits nothing. While another action is pending, the part the user
+        acted on shows its optimistic value, but your state still has the old one. Anything that
+        reads your state in the meantime (a count, a button that acts on it) sees the old value
+        until every pending action has settled.
+      </p>
+      <p>For state that other UI reads at once, use one of two ways:</p>
+      <ul>
+        <li>
+          <strong>
+            Keep it in <code>useOptimistic</code> as well.
+          </strong>{" "}
+          In the action, set the optimistic value and the state. Readers use the optimistic value:
+          it shows at once, and when the held updates commit, the state has the same value.
+        </li>
+        <li>
+          <strong>Set it from an urgent event handler</strong>, where the part allows one: some
+          parts merge a DOM handler of their{" "}
+          <a href="/concepts/render">
+            <code>render</code> element
+          </a>{" "}
+          with their own (the part's Props section says so). A <code>setState</code> in that handler
+          is an <a href="#urgent-update">urgent update</a> and is not held.
+        </li>
+      </ul>
+      <ConceptExample component="Checkbox" href="/components/checkbox">
+        <p>
+          Row selection in a table, with a bulk action that reads it. With a plain{" "}
+          <code>useState</code> set from <code>checkedChangeAction</code>, a user who ticks two rows
+          while a save is pending sees two ticked boxes, but the bulk action reads the selection
+          from before. The selection below goes through <code>useOptimistic</code>:
+        </p>
+        <CodeBlock>{`const [committed, setCommitted] = useState<ReadonlySet<string>>(new Set());
+const [selected, setSelected] = useOptimistic(committed);
+
+function select(id: string, checked: boolean) {
+  const next = new Set(selected);
+  if (checked) next.add(id);
+  else next.delete(id);
+  setSelected(next); // shown and readable at once
+  setCommitted(next); // committed with the held updates
+}
+
+<Checkbox checked={selected.has(user.id)} checkedChangeAction={(checked) => select(user.id, checked)} />
+<Button action={() => suspendUsers([...selected])}>Suspend selected</Button>`}</CodeBlock>
+        <p>
+          A Checkbox also merges an <code>onChange</code> on its <code>render</code> element, so the
+          urgent way is{" "}
+          <code>
+            {
+              "render={<input onChange={(event) => select(user.id, event.currentTarget.checked)} />}"
+            }
+          </code>{" "}
+          with a <code>select</code> that calls a plain <code>setState</code>.
+        </p>
+      </ConceptExample>
 
       <h4 id="await-only">Return the promise only when the UI must wait for it</h4>
       <p>

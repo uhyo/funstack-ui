@@ -82,7 +82,9 @@ export function AccordionPanel({
     !isLibrary && transition !== undefined,
     isDev &&
       "Accordion.Panel: `transition` has no effect in JS-free mode; the browser toggles the item " +
-        "outside any React transition.",
+        "outside any React transition. To use it, select library mode: pass `defaultValue={[]}` " +
+        "(`null` with `exclusive`), `value` or `valueChangeAction` to Accordion.Root. An Item " +
+        "outside any Root has no library mode.",
   );
 
   const state: AccordionPanelState = {

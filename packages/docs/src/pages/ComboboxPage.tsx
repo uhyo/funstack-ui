@@ -1115,6 +1115,73 @@ if (shownLocale !== locale) {
         <a href="/concepts/transitions#css-exit">A popup with a CSS exit and a view transition</a>).
       </p>
 
+      <h3 id="recipes">Recipes</h3>
+      <h4 id="command-palette">A command palette</h4>
+      <p>
+        A command palette is a Combobox inside a modal <a href="/components/dialog">Dialog</a>. Open
+        the Dialog from your shortcut with a plain <code>setOpen(true)</code> (
+        <a href="/concepts/action-props#urgent-open">Open your own controlled overlay urgently</a>
+        ), and run the command from <code>valueChangeAction</code>.
+      </p>
+      <p>
+        By default, leaving the palette with the keyboard takes up to three Escapes, because{" "}
+        <a href="/concepts/browser-owned-state#one-escape">one Escape closes one layer</a> and the
+        Combobox has two:
+      </p>
+      <ol>
+        <li>With the listbox open, the browser closes the listbox. The text stays.</li>
+        <li>
+          With the listbox closed and the text edited, the Combobox puts the text back (as the APG
+          combobox pattern allows) and takes the key, so the Dialog stays open.
+        </li>
+        <li>With the text unchanged, the Escape reaches the Dialog, which closes.</li>
+      </ol>
+      <p>
+        There is no prop to skip these steps. A palette that closes on the first Escape handles the
+        key itself. <code>onKeyDown</code> is not in <code>Combobox.Input</code>&apos;s props type
+        (the part installs its own), so put yours on the <code>render</code> element, where it runs
+        before the library&apos;s. Call <code>preventDefault()</code>: the listbox, the text revert
+        and the Dialog then all leave the key alone. Then close the controlled Dialog with an{" "}
+        <a href="/concepts/action-props#urgent-update">urgent</a> <code>setOpen(false)</code>.
+      </p>
+      <CodeBlock>{`const [open, setOpen] = useState(false);
+
+<Dialog.Root open={open} openChangeAction={setOpen} onOpenChange={setOpen}>
+  <Dialog.Popup className="palette" aria-label="Command palette">
+    <Combobox.Root
+      autoHighlight
+      defaultOpen
+      valueChangeAction={async (command) => {
+        if (command === null) return;
+        await runCommand(command);
+        startTransition(() => setOpen(false));
+      }}
+    >
+      <Combobox.Label>Command</Combobox.Label>
+      <Combobox.Input
+        render={
+          <input
+            onKeyDown={(event) => {
+              // One Escape closes the palette, also while the listbox is open or the text edited.
+              if (event.key === "Escape" && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                setOpen(false);
+              }
+            }}
+          />
+        }
+      />
+      <Combobox.Popup className="listbox">
+        <Combobox.List>{({ query }) => <Commands query={query} />}</Combobox.List>
+      </Combobox.Popup>
+    </Combobox.Root>
+  </Dialog.Popup>
+</Dialog.Root>`}</CodeBlock>
+      <p>
+        The <code>isComposing</code> check leaves an Escape that cancels an IME composition to the
+        input method. Without the handler the palette keeps the three steps above.
+      </p>
+
       <h3 id="browser-notes">Browser notes</h3>
       <ul>
         <li>

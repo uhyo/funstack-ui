@@ -531,7 +531,7 @@ export function TooltipPage() {
         The native <code>interestfor</code> path only applies to buttons and links; any other
         element (a focusable <code>&lt;span tabIndex={"{0}"}&gt;</code>) always uses the JS path.
       </p>
-      <h4 id="toggle-trigger">A Toggle or ToggleGroup.Item as the Trigger</h4>
+      <h4 id="toggle-trigger">Another library part as the Trigger</h4>
       <CodeBlock>{`<ToggleGroup.Root aria-label="Text style" defaultValue={["bold"]} valueChangeAction={saveStyles}>
   <Tooltip.Root provides="name">
     <Tooltip.Trigger render={<ToggleGroup.Item value="bold" className="tool" />}>
@@ -576,6 +576,23 @@ export function TooltipPage() {
           stays focusable and its tooltip still opens.
         </li>
       </ul>
+      <p>
+        Any library part that renders a button composes the same way, because{" "}
+        <code>Tooltip.Trigger</code> adds only its ARIA relation and its listeners. An overlay's
+        Trigger is the common case: <code>render={"{<Popover.Trigger />}"}</code>,{" "}
+        <code>render={"{<Dialog.Trigger />}"}</code> or <code>render={"{<Drawer.Trigger />}"}</code>{" "}
+        gives an icon button that the tooltip names and that opens the overlay on a click. The
+        overlay's Trigger stays inside its own Root, as usual.
+      </p>
+      <CodeBlock>{`<Popover.Root>
+  <Tooltip.Root provides="name">
+    <Tooltip.Trigger render={<Popover.Trigger className="icon-button" />}>
+      <BellIcon />
+    </Tooltip.Trigger>
+    <Tooltip.Popup className="tip">Notifications</Tooltip.Popup>
+  </Tooltip.Root>
+  <Popover.Popup className="popover">…</Popover.Popup>
+</Popover.Root>`}</CodeBlock>
       <h4>Placement entirely in CSS</h4>
       <CodeBlock>{`<Tooltip.Popup side={null} className="tip tip-beside">...</Tooltip.Popup>`}</CodeBlock>
       <CodeBlock language="css">{`.tip-beside {

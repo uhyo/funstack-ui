@@ -167,7 +167,9 @@ export function useJsFreePropWarnings(
     !isLibrary && transition !== undefined,
     isDev &&
       `${part}: \`transition\` has no effect in JS-free mode; the browser opens and closes the ` +
-        `${noun} outside any React transition. Animate it with CSS (\`@starting-style\`).`,
+        `${noun} outside any React transition. Animate it with CSS (\`@starting-style\`), or ` +
+        "select library mode: pass `defaultOpen={false}` (or `open`, `openChangeAction` or " +
+        "`onOpenChange`) to the Root (on a NavigationMenu, to the Item).",
   );
   useDevWarning(
     !isLibrary && keepMounted === false,

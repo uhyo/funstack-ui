@@ -178,6 +178,15 @@ export function MenuPage() {
         the change settles. Re-activating the selected radio item dispatches nothing; with{" "}
         <code>closeOnActivate</code> it still closes the menu.
       </p>
+      <Callout title="Coming from Radix">
+        <p>
+          Radix closes the menu when a checkbox or radio item is selected, unless its{" "}
+          <code>onSelect</code> calls <code>preventDefault()</code>. Here the default is the
+          reverse: <code>closeOnActivate</code> is <code>false</code> for <code>CheckboxItem</code>{" "}
+          and <code>RadioItem</code>. Pass <code>closeOnActivate</code> to close the menu after the
+          change.
+        </p>
+      </Callout>
       <Callout kind="warning" title="Uncontrolled state lives with the items">
         <p>
           By default the items unmount when the menu closes, and uncontrolled checkbox and radio
