@@ -213,7 +213,7 @@ export function TabsPage() {
             name: "transition",
             type: "ViewTransitionClass",
             description:
-              'The class of the Panel\'s `<ViewTransition>`; without it no boundary is rendered. A string animates this Tabs\' own switches and the Panel\'s own mount, unmount and `<Activity>` reveal (whatever caused them); not another Tabs, not an unrelated transition, not content that changes inside. A controlled `value` you change in your own transition needs a map keyed on `fsui-tabs` plus `addTransitionType("fsui-tabs")` ([recipe](/concepts/transitions#controlled)) for a `keepMounted="until-found"` Panel. A type map is React\'s: it names every Panel that has it and that a commit with its types reaches, and each plays the class; end it with `default: "none"` ([Type maps](/concepts/transitions#type-maps)).',
+              'The class of the Panel\'s `<ViewTransition>`; without it no boundary is rendered. A string animates this Tabs\' own switches and the Panel\'s own mount, unmount and `<Activity>` reveal (whatever caused them; [only as the top of what is inserted or removed](/concepts/transitions#mount-unmount)); not another Tabs, not an unrelated transition, not content that changes inside. A controlled `value` you change in your own transition needs a map keyed on `fsui-tabs` plus `addTransitionType("fsui-tabs")` ([recipe](/concepts/transitions#controlled)) for a `keepMounted="until-found"` Panel. A type map is React\'s: it names every Panel that has it and that a commit with its types reaches, and each plays the class; end it with `default: "none"` ([Type maps](/concepts/transitions#type-maps)).',
           },
           ...functionProps("TabsPanelState"),
           renderProp("div", "TabsPanelState"),
