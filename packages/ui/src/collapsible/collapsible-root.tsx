@@ -211,7 +211,9 @@ export function CollapsibleRoot({
     !isLibrary && transition !== undefined,
     isDev &&
       "Collapsible.Root: `transition` has no effect in JS-free mode; the browser toggles the " +
-        "<details> outside any React transition. Animate `::details-content` with CSS instead.",
+        "<details> outside any React transition. Animate `::details-content` with CSS instead. " +
+        "To select library mode, pass `defaultOpen={false}`, `open` or `openChangeAction` to the " +
+        "Root.",
   );
 
   const detailsRef = useRef<HTMLDetailsElement | null>(null);

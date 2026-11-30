@@ -139,7 +139,9 @@ export function AccordionItem({
     !isLibrary && transition !== undefined,
     isDev &&
       "Accordion.Item: `transition` has no effect in JS-free mode; the browser toggles the item " +
-        "outside any React transition. Animate `::details-content` with CSS instead.",
+        "outside any React transition. Animate `::details-content` with CSS instead. To select " +
+        "library mode, pass `defaultValue={[]}` (`null` with `exclusive`), `value` or " +
+        "`valueChangeAction` to Accordion.Root; an Item outside any Root has no library mode.",
   );
 
   const registerItem = root?.registerItem;

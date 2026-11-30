@@ -92,7 +92,7 @@ import { Form } from "@funstack/ui/form";
           . Write it once, unconditionally; its text is the browser's message, a server error, or
           what your function <code>children</code> return. An error that appears on blur can shift
           the layout, so a click right after typing (the click's press is the blur) may miss a
-          button that moved; reserve the error's space if that matters.
+          button that moved (see <a href="#reserve-error-space">Reserve space for the error</a>).
         </li>
         <li>
           <strong>The control references only the parts that are mounted</strong>: the{" "}
@@ -791,6 +791,23 @@ form[data-pending]           { cursor: progress; }
         <code>field-sizing: content</code> (Chrome 123, Safari 26.2, Firefox 152) makes a textarea
         or a text input size to its content. Tailwind:{" "}
         <code>data-invalid:border-red-500 data-pending:opacity-70 field-sizing-content</code>.
+      </p>
+      <h4 id="reserve-error-space">Reserve space for the error</h4>
+      <p>
+        <code>Field.Error</code> is rendered only while an error is shown, and an error can appear
+        when the field loses focus. Losing focus is often the first half of a click on the submit
+        button: the press moves focus to the button, the error appears above it and pushes it down,
+        and the release lands on something else. The browser then fires <code>click</code> on the
+        nearest element that contains both the press and the release (
+        <a href="https://developer.mozilla.org/en-US/docs/Web/API/Element/click_event">MDN</a>), not
+        on the button, so nothing is submitted. This happens with any validation shown on blur. Keep
+        the error from moving what follows it: reserve its line, and place the error in it.
+      </p>
+      <CodeBlock language="css">{`.field { position: relative; padding-block-end: 1.5em; }   /* room for one line */
+.error { position: absolute; inset-inline: 0; inset-block-end: 0; }`}</CodeBlock>
+      <p>
+        A message longer than one line overflows the reserved line and covers what follows: size the
+        padding for your longest message.
       </p>
 
       <h3 id="recipes">Recipes</h3>

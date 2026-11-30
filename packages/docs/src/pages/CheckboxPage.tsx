@@ -70,6 +70,10 @@ export function CheckboxPage() {
       <p>
         In the example the parent box derives from the rows' <em>optimistic</em> selection (
         <code>useOptimistic</code>), so it never claims "all" while a row's uncheck is still saving.
+        Anything else that reads a selection set from <code>checkedChangeAction</code> (a count, a
+        bulk action) should read the optimistic selection too, or it lags while any action is
+        pending (
+        <a href="/concepts/action-props#held-local-state">State that other UI reads at once</a>).
         For a group with a select-all parent, use{" "}
         <a href="/components/checkbox-group">CheckboxGroup</a>, which packages this pattern.
       </p>

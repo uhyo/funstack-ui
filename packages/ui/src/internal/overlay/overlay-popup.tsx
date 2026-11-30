@@ -167,12 +167,16 @@ export function useJsFreePropWarnings(
     !isLibrary && transition !== undefined,
     isDev &&
       `${part}: \`transition\` has no effect in JS-free mode; the browser opens and closes the ` +
-        `${noun} outside any React transition. Animate it with CSS (\`@starting-style\`).`,
+        `${noun} outside any React transition. Animate it with CSS (\`@starting-style\`). ` +
+        "To select library mode, pass `defaultOpen={false}`, `open`, `openChangeAction` or " +
+        "`onOpenChange` to the Root (on a NavigationMenu, to the Item).",
   );
   useDevWarning(
     !isLibrary && keepMounted === false,
     isDev &&
       `${part}: \`keepMounted={false}\` cannot be honoured in JS-free mode; the content is ` +
-        "always mounted so that the server HTML is complete.",
+        "always mounted so that the server HTML is complete. To select library mode, pass " +
+        "`defaultOpen={false}`, `open`, `openChangeAction` or `onOpenChange` to the Root (on a " +
+        "NavigationMenu, to the Item).",
   );
 }
