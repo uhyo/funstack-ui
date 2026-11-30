@@ -8,9 +8,10 @@ implementation notes, the test plan): `design/CHANGELOG.md`, parts "combobox.md"
 `design/components/popover.md` and `design/components/menu.md` first**: Combobox is built on
 the same internal hooks (`usePopoverRoot`, `usePopoverPopup`, `useActionTrigger`), the same
 ownership split (library-owned open and part-initiated closes, browser-owned dismissals), the
-same apply effect, close intents and `<ViewTransition>` wiring around the top-layer element, and
-Menu's "stay open with `data-pending` on the item, close in the commit that ends the action"
-rule. Then `design/components/select.md` for the boundary between the two components. This
+same apply effect, close intents and `<ViewTransition>` wiring around the top-layer element.
+It does **not** take Menu's "stay open with `data-pending` on the item, close in the commit
+that ends the action" rule: a pick closes the listbox at once and the Input shows the pending
+save (5.2; conventions 2.3, "One state's action holds one state"). Then `design/components/select.md` for the boundary between the two components. This
 document repeats only what differs and adds what a combobox is: a text input whose typing is
 **urgent**, a listbox whose results render from a **deferred** query inside Suspense, virtual
 focus through `aria-activedescendant`, and a selection that is a library-owned value with a
@@ -44,10 +45,10 @@ and a hidden input that follows the optimistic value.
 | 1 | One component | **One `Combobox` with `allowCustomValue`**, not a separate Autocomplete (recommendation; question 1). Markup, keyboard, popover, async results and virtual focus are identical; the two differ only in what an unmatched text means on commit (reverted, or dispatched as the value). React Aria and Ark take this shape; Base UI splits. |
 | 2 | Anatomy | `Combobox.Root` (no DOM, except one `<input type="hidden">` when `name` is given), `Combobox.Label` (`label[for]`), `Combobox.Input` (`input[role=combobox]`), `Combobox.Trigger` (`button`, optional), `Combobox.Clear` (`button`, optional), `Combobox.Popup` (`div[popover=auto]`), `Combobox.List` (`div[role=listbox]`), `Combobox.Option` (`div[role=option]`), `Combobox.Group` / `Combobox.GroupLabel`, `Combobox.Empty`, `Combobox.Status` (`div`: `role="status"` in the Popup; inside the List it is the loading fallback and has no role, 6.3). With `multiple`: `Combobox.Chips` (`div[role=list]`), `Combobox.Chip` (`div[role=listitem]`), `Combobox.ChipRemove` (`button`), and one hidden input per value (section 15). No Portal, Positioner, Arrow. |
 | 3 | Two library-owned states, two lanes | `value` (`string \| null`): `value` / `defaultValue` / `valueChangeAction`, a transition with `useOptimistic`, as every other value. `inputValue` (`string`): `inputValue` / `defaultInputValue` / `onInputValueChange`, the **urgent** state the vision reserved for this component (section 4). Same `x` / `defaultX` pair, different lane, and a **handler** instead of an action: `onInputValueChange` is the library's one `on*` prop, named as a handler because it is called synchronously in the event and never wrapped in a transition (conventions 2.1, 2.6). `fooAction` keeps meaning "a transition" everywhere. |
-| 4 | Results | The library filters nothing. `query` is `useDeferredValue(inputValue)`; `Combobox.List`'s function `children` (and Root's) receive `{ query }` and render the `Option`s for it, under a consumer-owned `<Suspense>` for async search. While `inputValue !== query` the Popup and List carry `data-stale`; the List is `aria-busy="true"` while stale **or loading** (a `Status` mounted inside it, 6.3); the previous results stay visible. No out-of-order results: React renders only the latest deferred value (section 6). |
+| 4 | Results | The library filters nothing. `query` is the deferred text the results are for: `useDeferredValue` of the input's text, and `""` while that text is the selection's own label, which is not a search (6.2). `Combobox.List`'s function `children` (and Root's) receive `{ query }` and render the `Option`s for it, under a consumer-owned `<Suspense>` for async search. While the results shown are for an older text the Popup and List carry `data-stale`; the List is `aria-busy="true"` while stale **or loading** (a `Status` mounted inside it, 6.3); the previous results stay visible. No out-of-order results: React renders only the latest deferred value (section 6). |
 | 5 | Active option | `aria-activedescendant` on the input, never DOM focus on options (research). The active option is **urgent library state** (it is focus; focus is never a transition anywhere in the library), exposed as `data-active` on the Option, revalidated whenever the mounted options change; ids are derived from the value so an option keeps its id across result sets. Typing, Home, End, Left and Right clear it (APG: visual focus returns to the textbox), so Enter never accepts an option the user has typed past; `autoHighlight` (default `false`) activates the first option only once results settle (not stale, not loading; 6.5). |
-| 6 | Open | Always library mode (`usePopoverRoot({ mode: "library" })`, Menu's configuration): no JS-free mode. Open by typing, ArrowDown / ArrowUp, Alt+ArrowDown, the Trigger, optionally a click on the input (`openOnClick`); opened with `showPopover({ source: input })` in the apply effect. Closes: an accepted option and a Trigger click while open (library-owned, after the action settles; the Trigger is an invoker of the popup after hydration, so its press is not a light dismiss), Escape, light dismiss and a Clear click while open (browser-owned, notified `"dismiss"`), focus leaving the input and popup (immediate `hidePopover()`, Menu's Tab rule, `"dismiss"`). Keys are judged against `:popover-open`, what the user sees (section 8). A press on the input while open is **not** a close: `source` is no light-dismiss exemption, so the Input captures the pointer to the Popup at `pointerdown` while the listbox is shown. A press on a **foreign invoker** of the popup (a consumer `<button>` whose `popovertarget`, or `commandfor` with a popover `command`, names it) is not focus leaving either: the Popup prevents its primary `mousedown` while shown, the input keeps focus and the click's native toggle closes the listbox as `"activate"`. |
-| 7 | Accepting an option | Enter or click on an option: the input text becomes the option's label **at once** (urgent), the option shows `data-pending`, `valueChangeAction` is awaited inside the Root's transition, and the listbox closes in the commit that ends it (Menu decision 3). A rejection rolls the text and `data-selected` back and leaves the listbox open; a controlled parent that does not adopt the value gets the same rollback but the listbox closes (5.5); typing while the action is pending drops its close (5.2). Tab does **not** accept (manual selection; question 5). |
+| 6 | Open | Always library mode (`usePopoverRoot({ mode: "library" })`, Menu's configuration): no JS-free mode. Open by typing, ArrowDown / ArrowUp, Alt+ArrowDown, the Trigger, optionally a click on the input (`openOnClick`); opened with `showPopover({ source: input })` in the apply effect. Closes: an accepted option (requested in the pick's own event, not after its action, 5.2) and a Trigger click while open (library-owned requests; the Trigger is an invoker of the popup after hydration, so its press is not a light dismiss), Escape, light dismiss and a Clear click while open (browser-owned, notified `"dismiss"`), focus leaving the input and popup (immediate `hidePopover()`, Menu's Tab rule, `"dismiss"`). Keys are judged against `:popover-open`, what the user sees (section 8). A press on the input while open is **not** a close: `source` is no light-dismiss exemption, so the Input captures the pointer to the Popup at `pointerdown` while the listbox is shown. A press on a **foreign invoker** of the popup (a consumer `<button>` whose `popovertarget`, or `commandfor` with a popover `command`, names it) is not focus leaving either: the Popup prevents its primary `mousedown` while shown, the input keeps focus and the click's native toggle closes the listbox as `"activate"`. |
+| 7 | Accepting an option | Enter or click on an option: the input text becomes the option's label **at once** (urgent), the value is dispatched, and **the listbox is asked to close in the same event** (a request on `open`, on its own path: at once when `open` is uncontrolled with no `openChangeAction`). `valueChangeAction` is awaited inside the Root's transition with `data-pending` on the Input, which shows the optimistic text, and on the picked option if the listbox is opened again meanwhile. A rejection, or a controlled parent that does not adopt the value, rolls the text and `data-selected` back; the listbox is already closed (5.2, 5.5). With no `valueChangeAction` on an uncontrolled Root the value is written urgently (conventions 2.3). Tab does **not** accept (manual selection; question 5). |
 | 8 | Free text | `allowCustomValue`: Enter with no active option, or focus leaving, commits the text as the value (`details.custom: true`). Without it the text reverts on focus loss to the committed value's label (React Aria's rule). |
 | 9 | Form | `name` / `form` on Root render `<input type="hidden" name value={optimistic ?? ""}>`; `required` goes on `Combobox.Input` and is native (empty text is `valueMissing`). No `setCustomValidity` (conventions 3.6). Form reset dispatches `"platform"` for both states, with reset targets computed in JS (a hidden input has no reset behaviour, 11.1); a pre-hydration typed text is reconciled at mount for `inputValue`. |
 | 10 | Positioning | Inline `position-area: self-block-end span-self-inline-end; position-try-fallbacks: flip-block; min-width: anchor-size(width)` on Popup (`self-*` logical keywords: the listbox follows the popup's own inherited direction, so a `dir="rtl"` container flips it as a page-level `dir="rtl"` does, 7.2; v1 used the plain `block-end span-inline-end`, which resolves against the root). No `side` / `align`: a listbox goes below or above its input. No `data-side`. `style` overrides. |
@@ -172,9 +173,9 @@ renders (owned keys, conventions 1.2).
 
 | State | Owner | Kind | Lane | Library-owned or browser-owned |
 | --- | --- | --- | --- | --- |
-| `value` | Root (`useControllableAction<string \| null>`) | the selection | **transition** (optimistic through `useOptimistic`) | Library-owned; residual browser path: form reset (`"platform"`). `null` is a real empty state (conventions 3.1), unlike Select's `""`. |
+| `value` | Root (`useControllableAction<string \| null>`) | the selection | **transition** (optimistic through `useOptimistic`) with a `valueChangeAction` or a controlled `value`; an urgent write when uncontrolled with no `valueChangeAction` (conventions 2.3: the Root's wrapper is not an action) | Library-owned; residual browser path: form reset (`"platform"`). `null` is a real empty state (conventions 3.1), unlike Select's `""`. |
 | `inputValue` | Root (`useState`, plus an optional controlled prop) | the text in the input | **urgent** (section 4) | Library-owned through a controlled `<input value>`; residual browser paths: typing before hydration (mount reconciliation), form reset, Firefox form-state restoration, all `"platform"`. |
-| `query` | Root, derived: `useDeferredValue(inputValue)` | what the results are for | deferred | Derived; never set. `stale = inputValue !== query`. |
+| `query` | Root, derived: `useDeferredValue(search)`, where `search` is `inputValue`, or `""` while the text is the selection's label (6.2) | what the results are for | deferred | Derived; never set. `stale = search !== query`. |
 | `activeValue` | Root (`useState`) | the option `aria-activedescendant` points at, `null` for none | **urgent** | Library-owned virtual focus. Not controllable in v1. Cleared (`null`) when the active option unmounts and by typing, Home, End, Left and Right (6.5); with `autoHighlight`, set to the first option when results settle. |
 | `open` | Root (`usePopoverRoot`, library mode) | the listbox is shown | transition | Library-owned for opens and for the close after an accepted option; browser-owned for Escape and light dismiss (facts, `onOpenChange`); library-performed immediate close on focus loss (Menu's Tab rule; a fact too). 5.6. |
 | `pending` | Root | `value` transition or `open` transition in flight | | On the Input (owner surface), the Trigger (open only), the target Option (value only). |
@@ -367,9 +368,12 @@ export interface ComboboxRootState<V extends string = string> {
   readonly value: V | null;
   /** The text in the input (urgent). */
   readonly inputValue: string;
-  /** The deferred text the mounted results are for. */
+  /**
+   * The deferred text the mounted results are for: the input's text, or `""` while that text
+   * is the selection's own label and the user has not edited it (6.2).
+   */
   readonly query: string;
-  /** `inputValue !== query`: the results shown are for an older text. */
+  /** The results shown are for an older text than the one `query` is catching up with. */
   readonly stale: boolean;
   /** The value of the option `aria-activedescendant` points at, or `null`. */
   readonly activeValue: V | null;
@@ -382,7 +386,8 @@ export interface ComboboxRootState<V extends string = string> {
 
 // `V` is the item value type (conventions 9.4.1): inferred from `value`, `defaultValue` or the
 // action's parameter, `string` otherwise. The function forms of `className`, `style`,
-// `children` and `render` receive `ComboboxRootState<V>`.
+// `children` and `render` receive `ComboboxRootState<InferredValue<V>>`
+// (a state setter as the only inference site would otherwise leave a function member in `V`).
 // With `allowCustomValue` the committed text is not an option's value, so `V` must be `string`
 // there: the prop next to a narrower `value` and action is a type error (conventions 9.4.1).
 // The signatures and the `multiple` variant are in 15.2. `Combobox.Option` and `Chip` are
@@ -394,11 +399,11 @@ export interface ComboboxRootProps<V extends string = string> {
   defaultValue?: V | null;
   /**
    * Runs inside the Root's transition when the user accepts an option, commits free text
-   * (`allowCustomValue`), presses Clear, or the form resets. Awaited; the listbox closes in the
-   * commit that ends it; a rejection rolls the input text and `data-selected` back and leaves
-   * the listbox open (a controlled parent that does not adopt the value gets the same rollback,
-   * and the listbox closes, 5.5). May be a Server Function. A `setState` after your own `await`
-   * needs `startTransition`.
+   * (`allowCustomValue`), presses Clear, or the form resets. Awaited, with `data-pending` on
+   * the Input; the listbox is asked to close in the pick's own event and does not wait for
+   * this action (5.2). A rejection, or a controlled parent that does not adopt the value,
+   * rolls the input text and `data-selected` back. May be a Server Function. A `setState`
+   * after your own `await` needs `startTransition`.
    */
   valueChangeAction?: ChangeAction<V | null, ComboboxValueChangeDetails>;
 
@@ -767,32 +772,78 @@ Enter with an active option, or a click on an option:
 // inside the Root, called by Option's onClick and the Input's Enter handler
 function accept(option: { value: string; label: string }, event: Event): void {
   setInputText(option.label, { reason: "activate", event });          // urgent, section 2.2
-  if (option.value === optimisticValue) { requestClose(event, "activate"); return; } // no-op dispatch, still closes
-  dispatch(option.value, createActionDetails(event, { reason: "activate", custom: false }));
-  // the Root wraps `valueChangeAction` so that, once it resolves, if this dispatch is still the
-  // latest, the open generation is unchanged and the text is still what this accept wrote:
-  // requestClose(event, "activate")
+  if (option.value !== optimisticValue) {                             // conventions 2.3 item 8
+    dispatch(option.value, createActionDetails(event, { reason: "activate", custom: false }));
+  }
+  requestClose(event, "activate");                                    // in the event, on `open`'s own path
 }
 ```
 
-Sequence (Menu decision 3 applied to a listbox): the text changes at once; the option gets
-`data-selected` (optimistic `aria-selected="true"`) and `data-pending`; the previous selection
-loses `data-selected`; the hidden input's `value` follows the optimistic value in the same sync
-render; `valueChangeAction` is awaited inside the Root's transition; when it resolves the Root
-requests the library-owned close, so the popup hides in the commit that ends the action (view
-transition if `transition` is set). A sync action closes in the same tick, indistinguishable
-from "close at once". A slow Server Function shows progress on the option the user picked,
-which is the vision's "pending state exposed", and a rejection leaves the listbox open with
-the text and `data-selected` rolled back (2.2; the rollback write leaves the transition first)
-and the error in the nearest boundary.
+Three things happen in the event, each on its own state (conventions 2.3, "One state's action
+holds one state"):
 
-The open-generation guard (Popover 3.4) applies: if the user dismissed (Escape) and re-opened
-the listbox by typing while the action ran, the close belongs to the earlier open and is
-dropped; the value still commits. **Typing while the action is pending** drops the close in
-the same way: if, when the action settles, the text is no longer what the accept wrote, the
-user is searching again and the listbox stays open with the results for the new text; the value
-still commits. Re-accepting the already-selected option dispatches nothing (conventions 2.3
-item 8) and closes.
+1. **The text** becomes the label (urgent).
+2. **The value** is dispatched. With a `valueChangeAction`, or a controlled `value`: the
+   awaited path. The option gets `data-selected` (optimistic `aria-selected="true"`), the
+   previous selection loses it, the hidden input's `value` follows the optimistic value in the
+   same sync render, and the Input carries `data-pending` until the action settled and its
+   commit landed. Uncontrolled with no `valueChangeAction`: the urgent path, the value is
+   written in the event and nothing is pending (the Root passes no wrapper to the hook then).
+3. **The listbox** is asked to close: `openChangeAction(false, { reason: "activate" })`.
+   Uncontrolled `open` with no `openChangeAction` (the usual Combobox): the urgent path, the
+   popup hides in the deferred commit of the same event, with the `<ViewTransition>` exit if
+   `transition` is set. A controlled `open` or an `openChangeAction`: the awaited path, which
+   the value's own pending action also holds (conventions 2.3 item 5), so there the listbox
+   closes when the save has settled.
+
+```tsx
+// Autosave on pick: the listbox closes with the click, the input shows "Grace Hopper" and
+// data-pending while the save runs, and goes back to the previous author if it fails.
+<Combobox.Root
+  defaultValue={article.authorId}
+  defaultInputValue={article.authorName}
+  valueChangeAction={async (id, details) => {
+    try { await saveAuthor(article.id, id); }
+    catch { toast({ title: "Could not change the author" }); details.reject(); }
+  }}
+>
+```
+
+```css
+.author-input[data-pending] { background-image: var(--spinner); }
+```
+
+Why the listbox does not wait for the action, as a Menu does for an item's action: the Input
+is the value's owner surface and sits outside the popup. It shows
+the optimistic text and `data-pending`, so the pending save has a place to show, and an open
+listbox next to an input that already says "Grace Hopper" reads as a click that did not work.
+A `Menu.Item` has no such surface, which is why a menu still waits (conventions 4.3). A native
+Select behaves the same way: its picker closes with the pick and the Root is pending.
+
+| | With a `valueChangeAction` that takes 1.5 s | With none (uncontrolled) |
+| --- | --- | --- |
+| Text | at once | at once |
+| Listbox closed | at once (10 to 25 ms measured) | at once |
+| Input `data-pending` | for the 1.5 s | never, also while another save is pending elsewhere |
+| A rejection | text and `data-selected` back; listbox closed | cannot happen |
+
+(Chromium and Firefox, `memo/architect/probes-251/combobox.output.txt`.)
+
+**A rejection** (a throw, or `details.reject()`) rolls the text and `data-selected` back (2.2;
+the rollback write leaves the transition first) and takes its route of conventions 2.4. The
+listbox stays closed: the user sees the previous value in the input and whatever the consumer
+shows for the failure (the boundary, a toast). It is not re-opened: the results it had may be
+gone, and a popup that opens by itself over a page the user has moved on from is worse than a
+value that went back.
+
+**To keep the listbox open until the save has settled**, control `open`: the parent is asked
+at the pick and adopts `false` when it wants.
+
+Re-accepting the already-selected option dispatches nothing (conventions 2.3 item 8) and
+closes. The close is one request per pick, made in the event: it needs no open-generation
+guard and no "the user typed meanwhile" check (those belong to a close that comes after an
+`await`). Typing after a pick opens the listbox again, as typing
+always does (5.1).
 
 A **disabled** option is never accepted: Enter on it does nothing, a click does nothing (it
 is still `preventDefault()`ed on `pointerdown` so focus stays).
@@ -827,7 +878,7 @@ value); focus leaving reverts the text (2.2).
 
 | Close | Owner | What happens | `reason` |
 | --- | --- | --- | --- |
-| Accepted option (after its action settles), Trigger click while open, controlled `open={false}` | library | `requestClose`; `hidePopover()` in the apply effect of the close commit; `<ViewTransition>` if set. The Trigger's press does not light-dismiss first (it is an invoker of the popup after hydration, 3.3): the listbox stays shown, input focused, Trigger `data-pending`, until `openChangeAction(false)` settles; a refusing controlled parent keeps it shown (5.5) | `"activate"` (controlled: no dispatch) |
+| Accepted option (in the pick's event, 5.2), Trigger click while open, controlled `open={false}` | library | `requestClose`; `hidePopover()` in the apply effect of the close commit; `<ViewTransition>` if set. The Trigger's press does not light-dismiss first (it is an invoker of the popup after hydration, 3.3): with an `openChangeAction` or a controlled `open` the listbox stays shown, input focused, Trigger `data-pending`, until `openChangeAction(false)` settles, and a refusing controlled parent keeps it shown (5.5); on the urgent path it hides in the event's deferred commit | `"activate"` (controlled: no dispatch) |
 | Escape while open | browser (the auto popover's close watcher) | hidden at once; focus stays in the input (research); `toggle` → the fact (`onOpenChange`). The library does **not** intercept this Escape: a second Escape reverts edited text (section 8), and the one after it, or the second with no edit, reaches an enclosing Dialog or Popover, which is the nesting behaviour a user expects | `"dismiss"` |
 | Light dismiss, another `auto` popover or modal dialog opening outside | browser | a fact; focus wherever the platform left it; text reverted on the `focusout` that preceded it, if any | `"dismiss"` |
 | Focus leaving the input to anything outside the popup (Tab, Shift+Tab, a click elsewhere, script) | library-performed, browser-shaped | the Input's `focusout` with `relatedTarget` outside the input and the popup → `popup.hidePopover()` at once (Menu 2.2: a listbox must not linger over a page whose focus moved on), then the text revert or the custom-value commit of 5.3; `toggle` → the fact. `relatedTarget === null` closes nothing synchronously. If a pointer is down (the blur came from a `mousedown`), the check runs one task after that press is released (`pointerup` or `pointercancel`); a `<label for>` (Combobox.Label, Field.Label) refocuses the input in the release's click, so a label press of any length keeps the text. Without a press (script blur) it runs a task later. In both cases, if `document.hasFocus()` and the active element is outside the input and the popup, the revert or custom commit runs; the light dismiss has already closed the listbox (a label press closes it too, the label being outside the popup); a window blur stays a no-op. Nothing runs while `disabled` | `"dismiss"` |
@@ -868,16 +919,19 @@ As Popover 2.5 / 4.3 with the combobox's words: a controlled parent that refuses
 snap-back of `aria-expanded`; one that refuses the close after an accepted option keeps the
 listbox open (a real veto); one that refuses a dismissal gets it re-opened at once, with the
 input still focused (not a veto; conventions 3.9.4). Overlapping
-value dispatches follow latest intent; `data-pending` and `data-selected` move to the latest
-option; the close waits for the latest. A rejected `openChangeAction(true)` leaves the listbox
+value dispatches (a pick, the listbox opened again, another pick before the first save
+settled) follow latest intent; `data-pending` and `data-selected` move to the latest
+option. A rejected `openChangeAction(true)` leaves the listbox
 closed with the typed text intact.
 
 A controlled **`value`** parent that does not adopt an accepted option (an "update on success"
-parent whose save failed and was caught) gets the rollback of 2.2, text and `data-selected`
-revert with no error, and the listbox **closes**. Non-adoption is only visible in the commit
-that ends the action, which is the commit that closes; deferring the close until the library
-knows would split it from that commit and from its view transition. Only a rejection keeps the
-listbox open.
+parent whose save failed and was caught) gets the rollback of 2.2: text and `data-selected`
+revert with no error. The listbox was closed by the pick and stays closed, as after a
+rejection (5.2).
+
+A controlled **`open`** without `openChangeAction` (conventions 3.9.14): the pick's close is
+performed at once and told to `onOpenChange(false, { reason: "activate" })`; typing cannot open
+such a listbox (development warning), so this shape is for a listbox the parent opens itself.
 
 ### 5.6 Requests and facts: which cause goes where
 
@@ -890,7 +944,7 @@ dismisses; conventions 3.9).
 | --- | --- | --- | --- |
 | Typing; ArrowDown / ArrowUp / Alt+ArrowDown while closed; Trigger click while closed; a pointer click in the input with `openOnClick`; a foreign open | `openChangeAction` | `true` | `"activate"` |
 | Found open at mount (only script can cause it here) | `openChangeAction` | `true` | `"platform"` |
-| The close after an accepted option (after `valueChangeAction` settled); re-accepting the selected option; Trigger click while open; Alt+ArrowUp; with `multiple`, a chip taking focus while an open is requested but not shown (the cancel of 15.6) | `openChangeAction` | `false` | `"activate"` |
+| The close of an accepted option (requested in the pick's event; it does not wait for `valueChangeAction`); re-accepting the selected option; Trigger click while open; Alt+ArrowUp; with `multiple`, a chip taking focus while an open is requested but not shown (the cancel of 15.6) | `openChangeAction` | `false` | `"activate"` |
 | Escape while open | **`onOpenChange`** | `false` | `"dismiss"` |
 | Focus leaving the input to outside the popup (the library's immediate `hidePopover()`) | **`onOpenChange`** | `false` | `"dismiss"` |
 | Light dismiss; another `auto` popover or modal dialog opening outside; a `Clear` click while open (the button is outside the popup) | **`onOpenChange`** | `false` | `"dismiss"` |
@@ -899,10 +953,11 @@ dismisses; conventions 3.9).
 
 - What a close *also does* stays on its own channel: the text revert or the custom-value commit
   after focus leaves (`valueChangeAction`, 5.3), the `Clear` dispatch of `null`.
-- **An accepted option's `valueChangeAction` is pending and the user presses Escape.** The fact
-  closes the listbox at once. The value action is a different state: it is not superseded,
-  keeps `data-pending` and commits or rolls back; its continuation requests no close (nothing
-  is open; open-generation guard).
+- **An accepted option's `valueChangeAction` is pending and the listbox is open** (the pick's
+  close is itself held: a controlled `open` or an `openChangeAction`; or the user opened the
+  listbox again). Escape is a fact and closes it at once. The value action is a different
+  state: it is not superseded, keeps `data-pending` and commits or rolls back. Nothing of the
+  value's ever closes or opens the listbox afterwards.
 - `aria-expanded` on the Input is the `shown` mirror; `data-open` on Input and Trigger is
   optimistic (conventions 3.9.7).
 - Controlled `open` with a refusing parent: the listbox re-opens at once after Escape, with the
@@ -945,10 +1000,11 @@ function CountryOptions({ query }: { query: string }) {
 
 ### 6.2 `query`, `stale`, and why nothing arrives out of order
 
-`query = useDeferredValue(inputValue)` in Root. React renders the List's children for the new
-query at deferred priority; if that render suspends, the previous results stay on screen (no
-fallback for an already-visible boundary under a deferred update), and `inputValue !== query`
-stays true until the new results commit, which the Popup and List expose as `data-stale` and
+`query = useDeferredValue(search)` in Root, where `search` is the input's text, except that
+**the selection's own label is not a search** (below): then `search` is `""`. React renders
+the List's children for the new query at deferred priority; if that render suspends, the
+previous results stay on screen (no fallback for an already-visible boundary under a deferred
+update), and `search !== query` stays true until the new results commit, which the Popup and List expose as `data-stale` and
 the List as `aria-busy="true"`. Only the latest deferred value is ever rendered, so a slow
 response for "ja" can never overwrite the results for "jap": React skipped the "ja" render or
 threw it away, and a cache keyed by query makes the earlier promise harmless (research §6). The
@@ -957,7 +1013,45 @@ docs say explicitly what not to do: `await fetch(...)` then `setResults(...)` in
 and should not be async anyway; the name without `Action` is the hint).
 
 `stale` also covers the first keystrokes after a selection: the user types over "Japan", the
-results for "Japan" are shown as stale until the results for the new text land.
+results for `""` (the full list) are shown as stale until the results for the new text land.
+
+**The selection's label is not a search.** After a pick the input holds "Japan" because Japan
+is selected, not because the user is looking for it. A listbox opened then (the Trigger,
+ArrowDown, Alt+ArrowDown, a click with `openOnClick`) must offer the other choices, and a
+consumer filter given `query="Japan"` shows one option. So `search` is `""` while both hold:
+
+1. the text is a **label the library or the consumer put there for the current selection**:
+   the label written by an accept, a rollback, the focus-leaving revert or the Escape revert
+   (2.2), the committed free text of `allowCustomValue`, or the text given with a non-null
+   value (`defaultInputValue` / `inputValue` at mount, after a form reset, or changed by a
+   controlled parent together with `value`, 2.3);
+2. **the user has not edited it since.** Any `input` event ends it (typing, deleting, paste,
+   IME), also one that produces the same text again: retyping "Japan" over "Japan" is a search
+   for "Japan".
+
+```tsx
+// No special case in the filter: with Japan selected and the Trigger pressed, query is "".
+<Combobox.List>
+  {({ query }) => countries
+    .filter((c) => c.name.toLocaleLowerCase().includes(query.toLocaleLowerCase()))
+    .map((c) => <Combobox.Option key={c.code} value={c.code} label={c.name}>{c.name}</Combobox.Option>)}
+</Combobox.List>
+```
+
+- It is a state of the text, not of how the listbox was opened: the Trigger, the arrow keys
+  and `openOnClick` all show the same list, and the list does not change when the listbox
+  closes and opens again. (The alternative, `query=""` only for a Trigger open, leaves
+  ArrowDown on a selected field showing one option.)
+- `inputValue` is unchanged (it is the text); `state.inputValue` is there for a consumer who
+  wants the raw text. `state.query` and the List's `query` are the search.
+- With `multiple` the text is never a label (a pick clears it, 15.3), so `search` is always
+  the text.
+- An async search keyed by `query` loads its default results (`search("")`) for a selected
+  field, as for an empty one.
+- Implementation: one urgent `useState` in the Root (`labelText: string | null`, the text the
+  rule holds for), written in the same batch as the text by the writes of rule 1 and cleared
+  by the Input's `input` handler; `search = labelText !== null && labelText === inputValue ?
+  "" : inputValue`. A controlled parent that changes `inputValue` alone therefore ends it too.
 
 ### 6.3 `Empty`
 
@@ -1214,29 +1308,30 @@ optimistic value, `A` = active value, `P` = Root pending. Uncontrolled, `default
    `A` was `null` (typing clears it in any case, 6.5) and stays `null` (`autoHighlight` off).
 3. **ArrowDown, ArrowDown, Enter with a slow `valueChangeAction`.** `A="jp"` then `A="jm"`
    (urgent; `aria-activedescendant`, `data-active`). Enter → `T="Jamaica"` (urgent, from the
-   option's `label`), dispatch `"jm"`: `O="jm"`, `data-selected` and `aria-selected` on
-   Jamaica, `data-pending` on it and on the Input, hidden input `value="jm"`; listbox open;
-   `await save("jm")`. Resolves → `requestClose`: `openChangeAction(false)` (none) → close
-   commit: with `transition` the popup's box is captured as `old`; `hidePopover()`; `V="jm"`,
-   `P=false`. Focus never moved.
-4. **Same, the save rejects.** The error reaches the boundary above `Combobox.Root`; `O`
-   reverts to `null`; the library writes `T=""` (the previous committed value's text; `reason:
-   "dismiss"`); `data-selected` leaves Jamaica; the listbox is still open with the "ja"
-   results, `A` still `"jm"`; the user can retry. The rollback write ran after `await
-   undefined`, outside the transition (2.2). (In a controlled "update on success" parent that
-   does not adopt, the same revert without the error, but the listbox **closes**: 5.5.)
+   option's `label`; the text is now the selection's label, so the search is `""`), dispatch
+   `"jm"`: `O="jm"`, `data-selected` and `aria-selected` on Jamaica, `data-pending` on the
+   Input, hidden input `value="jm"`; `requestClose` in the same event: `openChangeAction(false)`
+   (none, uncontrolled) → the urgent path: the Input loses `data-open` in the event's commit,
+   and the deferred commit hides the popup (with `transition`: its box is captured as `old`,
+   types `fsui-combobox-close` and the instance type). `await save("jm")` goes on with the
+   listbox closed and `P=true`. Resolves → `V="jm"`, `P=false`. Focus never moved.
+4. **Same, the save rejects.** The error reaches the boundary above `Combobox.Root` (or the
+   action called `details.reject()` and nothing does); `O` reverts to `null`; the library
+   writes `T=""` (the previous committed value's text; `reason: "dismiss"`); the listbox is
+   closed and stays closed. The rollback write ran after `await undefined`, outside the
+   transition (2.2). A controlled "update on success" parent that does not adopt: the same
+   revert without the error (5.5).
 5. **Click an option with the mouse.** `pointerdown` on the Popup prevented → no blur;
    `pointermove` had made the option active; `click` → as 3 with the `click` event in
    `details`.
 6. **Type while a save is pending.** As 3, before `save` resolves, type "x": `T="Jamaicax"`
-   at once (urgent); `A=null`; the deferred results render runs (deferred lane, not held); the
-   listbox is already open so no open dispatch. When `save` resolves the close is dropped: the
-   text is no longer "Jamaica", the user is searching again (5.2); the value still commits and
-   `data-selected` moves to Jamaica. If the listbox had been closed, the open dispatch is on the
-   urgent path (conventions 2.3) and the listbox opens with the keystroke. Only with a
-   controlled `open` or an `openChangeAction` is it a transition held until `save`
-   settles: the input shows `data-open` /
-   `data-pending` (`aria-expanded="false"`) and no popup until then (React entanglement; Menu walkthrough 11; documented).
+   at once (urgent; an edit, so the search is the text again); `A=null`; the open dispatch is
+   on the urgent path (conventions 2.3) and the listbox opens with the keystroke, showing the
+   results for "Jamaicax" from a deferred render that the save does not hold. When `save`
+   resolves the value commits and `data-selected` is on Jamaica; nothing closes. Only with a
+   controlled `open` or an `openChangeAction` is the open a transition held until `save`
+   settles: the input shows `data-open` / `data-pending` (`aria-expanded="false"`) and no popup
+   until then (React entanglement; Menu walkthrough 11; documented).
 7. **Escape, then Tab.** Escape → the close watcher hides the popup; focus stays in the input;
    `toggle` → `onOpenChange(false, { reason: "dismiss" })`; `A=null`; `T` unchanged
    ("Jamaicax"). Tab → `focusout` with `relatedTarget` the next field → the popup is already
@@ -1245,11 +1340,11 @@ optimistic value, `A` = active value, `P` = Root pending. Uncontrolled, `default
    the `focusout` event.
 8. **Clear.** Click → `pointerdown` prevented, the input keeps focus; `T=""`;
    `valueChangeAction(null)`; the Input gains `data-empty`; hidden input `value=""`.
-9. **Overlap: accept A, then accept B before A settles.** `O="a"` then `O="b"`; `data-pending`
-   moves to B; A's resolution is superseded (no close from it: not the latest); B's resolution
-   closes. `T` is B's label throughout after the second accept. A superseded rejection (A's) is
-   passed to `reportError` by the shared hook, not to the boundary; B's outcome is unaffected
-   (conventions 2.4).
+9. **Overlap: accept A, open the listbox again, accept B before A settles.** `O="a"` then
+   `O="b"`; `data-pending` on the Input throughout, and on B while the listbox is open; each
+   accept closed the listbox in its own event. `T` is B's label after the second accept. A's
+   resolution is superseded. A superseded rejection (A's) is passed to `reportError` by the
+   shared hook, not to the boundary; B's outcome is unaffected (conventions 2.4).
 10. **Form reset.** `<form>` with `name="country"`, `V="jm"`, `T="Jamaica"`. `form.reset()`:
     the `reset` event fires before the reset algorithm, and the library writes the text mirror
     (`defaultInputValue`, `""`) into the visible input's `defaultValue` attribute right there
@@ -1414,8 +1509,11 @@ popup, so its press is not a light dismiss, 3.3). Three things specific to this 
 - The open commit is a mount of the popup's children under the always-mounted popover element
   (shielded, no page cross-fade) and `showPopover()` in its layout effect (the box as `new`).
 - Types: every value dispatch adds `fsui-combobox` and `fsui-combobox-select`; the open and
-  close dispatches add `fsui-combobox-open` / `fsui-combobox-close`. The accept-then-close path
-  contributes `fsui-combobox-select` and `fsui-combobox-close` to the one commit that ends it.
+  close dispatches add `fsui-combobox-open` / `fsui-combobox-close`. A pick makes two
+  dispatches in one event (5.2), so `fsui-combobox-close` is on the close's commit (the
+  deferred commit of the event on the urgent path) and `fsui-combobox-select` on the commit
+  that ends the value's action; with no `valueChangeAction` both are urgent-path dispatches of
+  one event and their types share its deferred commit.
 - **The CSS exit of 11.3 is cut by the library while a view transition runs** (Popover 10.2,
   Dialog 10.3, conventions 5.1). The library-driven closes (an accepted option, the
   Trigger, a controlled close) hide the listbox with `hidePopover()` in the layout effect of a
@@ -1724,8 +1822,8 @@ function accept(option: { value: string; label: string }, event: Event): void {
 | --- | --- | --- |
 | The option | becomes the selection; re-accepting it dispatches nothing | **toggles**: a selected option is removed. There is no no-op pick |
 | The text | becomes the option's label | **cleared** (`""`, `reason: "activate"`): it was a search, and the next pick starts a new one |
-| The listbox | closes in the commit that ends the action | **stays open**; it closes as it does otherwise (Escape, focus leaving, light dismiss, the Trigger, Alt+ArrowUp) |
-| A rejection | text and `data-selected` roll back, the listbox stays open | the chip and `data-selected` roll back; the text is **not** restored (the user may be typing the next search) |
+| The listbox | is asked to close in the pick's event (5.2) | **stays open**; it closes as it does otherwise (Escape, focus leaving, light dismiss, the Trigger, Alt+ArrowUp) |
+| A rejection | text and `data-selected` roll back; the listbox is already closed | the chip and `data-selected` roll back; the text is **not** restored (the user may be typing the next search) |
 | The active option | the accepted option | stays on the accepted option while it is mounted in the new results (6.5), so ArrowDown continues from it; `autoHighlight` is re-armed by the text change |
 
 Consequences:

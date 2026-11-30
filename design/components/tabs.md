@@ -127,7 +127,8 @@ export interface TabsRootState<V extends string = string> {
 
 // `V` is the item value type (conventions 9.4.1): inferred from `value`, `defaultValue` or the
 // action's parameter, `string` otherwise. The function forms of `className`, `style`,
-// `children` and `render` receive `TabsRootState<V>`.
+// `children` and `render` receive `TabsRootState<InferredValue<V>>`
+// (a state setter as the only inference site would otherwise leave a function member in `V`).
 // `next` is never `null`: a typed state setter is a valid action. `Tabs.Tab` and `Tabs.Panel`
 // are generic the same way (`<Tabs.Tab<Section> value=…>`); `Tabs.Indicator`'s state stays `string`.
 export interface TabsRootProps<V extends string = string>
