@@ -207,7 +207,9 @@ export function ComboboxPage() {
         <code>openChangeAction</code>, which is asked for <code>false</code> at the pick, and adopt
         it when you want. A controlled <code>open</code> with <code>onOpenChange</code> alone closes
         at once (the close is a fact, <a href="/concepts/action-props#urgent-open">nothing waits</a>
-        ).
+        ). Load the options in the List under <code>&lt;Suspense&gt;</code> (
+        <a href="#how-it-works">How it works</a>), not in an <code>openChangeAction</code>: a
+        load-on-open action brings this wait back to every pick.
       </p>
       <p>
         A controlled "update on success" parent (
@@ -226,8 +228,8 @@ export function ComboboxPage() {
         or on Escape, the committed free text of <code>allowCustomValue</code>) or you gave it with
         a value (<code>defaultInputValue</code> with <code>defaultValue</code>, a form reset, a
         controlled parent changing <code>value</code> and <code>inputValue</code> together, that is
-        in the same update; a <code>value</code> set in a transition and a text set urgently are two
-        updates, and the text alone ends the rule). Any edit ends it, also retyping the same text;
+        in one render; a <code>value</code> set in a transition and a text set urgently land in two
+        renders, and the text alone ends the rule). Any edit ends it, also retyping the same text;
         so does a controlled parent changing <code>inputValue</code> alone. That includes an{" "}
         <code>onInputValueChange</code> that transforms the text it is given (
         <code>{"setText(next.trim())"}</code>, a case change): after a pick the text is then not the

@@ -233,6 +233,7 @@ export function PopoverPopup({
     isLibrary ? transition : undefined,
     ctx.instanceType,
     element,
+    ctx.deferred,
   );
 }
 

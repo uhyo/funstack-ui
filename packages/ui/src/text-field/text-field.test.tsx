@@ -26,6 +26,7 @@ import {
   silenceErrors,
 } from "../__tests__/helpers.js";
 import type { ControlMode } from "../__tests__/helpers.js";
+import { unrelatedAction } from "../__tests__/unrelated-action.js";
 import { describeNativeGroupPlatform } from "../__tests__/native-group-platform-suite.js";
 import { describeValueAction } from "../__tests__/value-action-suite.js";
 import { Dialog } from "../dialog/index.js";
@@ -1421,6 +1422,31 @@ describe("TextField: an invalid draft stays a draft (#220)", () => {
     blur();
     await flushMicrotasks();
     expect(seen.at(-1)).toMatchObject({ value: "Good title", text: "Good title" });
+  });
+
+  // #251 rulings (conventions 3.3.1 rule 10): with no action a stateless dispatch returns at once,
+  // so nothing is pending for a save elsewhere.
+  it("no action prop, a save pending elsewhere: the invalid draft is kept and nothing is pending", async () => {
+    const unrelated = unrelatedAction();
+    const user = setupUser();
+    const seen: TextFieldState[] = [];
+    render(
+      <>
+        <unrelated.Unrelated />
+        <Inline seen={seen} />
+      </>,
+    );
+    await unrelated.start(user);
+    field().focus();
+    typeText("ab");
+    key("Enter");
+    await flushMicrotasks(2);
+    expect(unrelated.busy()).toBe(true);
+    expect(field().value).toBe("ab");
+    expect(seen.at(-1)).toMatchObject({ value: "Untitled draft", text: "ab", pending: false });
+    expect(field()).not.toHaveAttribute("data-pending");
+    await unrelated.settle();
+    expect(field().value).toBe("ab");
   });
 
   it("textarea: the same with Ctrl+Enter", async () => {

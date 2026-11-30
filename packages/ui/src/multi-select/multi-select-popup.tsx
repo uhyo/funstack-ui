@@ -169,7 +169,13 @@ export function MultiSelectPopup({
     ref,
   });
 
-  return useTransitionBoundary("MultiSelect.Popup", transition, popover.instanceType, element);
+  return useTransitionBoundary(
+    "MultiSelect.Popup",
+    transition,
+    popover.instanceType,
+    element,
+    popover.deferred,
+  );
 }
 
 MultiSelectPopup.displayName = "MultiSelectPopup";

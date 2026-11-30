@@ -186,7 +186,13 @@ export function ComboboxPopup({
     ref,
   });
 
-  return useTransitionBoundary("Combobox.Popup", transition, popover.instanceType, element);
+  return useTransitionBoundary(
+    "Combobox.Popup",
+    transition,
+    popover.instanceType,
+    element,
+    popover.deferred,
+  );
 }
 
 ComboboxPopup.displayName = "ComboboxPopup";

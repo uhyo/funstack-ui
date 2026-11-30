@@ -180,5 +180,6 @@ function PanelElement({
     transition,
     instanceTransitionType(ctx.rootId),
     element,
+    ctx.deferred,
   );
 }

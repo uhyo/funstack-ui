@@ -45,8 +45,16 @@ describe("useTransitionBoundary (conventions 5.1, #242)", () => {
   type BoundaryProps = { default: unknown; enter?: unknown; exit?: unknown; children: unknown };
   let rendered: ReactNode[] = [];
   const node = <span />;
-  function Part({ transition, tick: _tick }: { transition?: ViewTransitionClass; tick?: number }) {
-    const out = useTransitionBoundary("Thing.Part", transition, TYPE, node);
+  function Part({
+    transition,
+    value = "a",
+    tick: _tick,
+  }: {
+    transition?: ViewTransitionClass;
+    value?: string;
+    tick?: number;
+  }) {
+    const out = useTransitionBoundary("Thing.Part", transition, TYPE, node, value);
     rendered.push(out);
     return out;
   }
@@ -71,41 +79,72 @@ describe("useTransitionBoundary (conventions 5.1, #242)", () => {
   });
 
   it.each(["fade", "auto"])(
-    "a string %j is a type map keyed on the owner's instance type, plus enter and exit",
+    "a string %j is a type map keyed on the owner's instance type in the render where the value changed, plus enter and exit",
     (transition) => {
-      render(<Part transition={transition} />);
-      const el = last();
-      expect(isValidElement(el)).toBe(true);
-      expect(el.type).toBe(ViewTransition);
-      expect(el.props.default).toEqual({ [TYPE]: transition, default: "none" });
-      expect(el.props.enter).toBe(transition);
-      expect(el.props.exit).toBe(transition);
-      expect(el.props.children).toBe(node);
+      const { rerender } = render(<Part transition={transition} value="a" />);
+      // A mount is not live: enter / exit animate mounts.
+      expect(last().props.default).toBe("none");
+      rendered = [];
+      rerender(<Part transition={transition} value="b" />);
+      const live = rendered[0] as ReactElement<BoundaryProps>;
+      expect(isValidElement(live)).toBe(true);
+      expect(live.type).toBe(ViewTransition);
+      expect(live.props.default).toEqual({ [TYPE]: transition, default: "none" });
+      expect(live.props.enter).toBe(transition);
+      expect(live.props.exit).toBe(transition);
+      expect(live.props.children).toBe(node);
+      // The passive effect after that commit resets it: "none" in the next render.
+      expect(last().props.default).toBe("none");
+      expect(last().props.enter).toBe(transition);
     },
   );
+
+  it("a value that changes again before it settled is live again in that render", () => {
+    const { rerender } = render(<Part transition="fade" value="a" />);
+    for (const value of ["b", "c", "b"]) {
+      rendered = [];
+      rerender(<Part transition="fade" value={value} />);
+      expect((rendered[0] as ReactElement<BoundaryProps>).props.default).toEqual({
+        [TYPE]: "fade",
+        default: "none",
+      });
+      expect(last().props.default).toBe("none");
+    }
+    // An unchanged value is not live.
+    rendered = [];
+    rerender(<Part transition="fade" value="b" tick={1} />);
+    expect(rendered.every((r) => (r as ReactElement<BoundaryProps>).props.default === "none")).toBe(
+      true,
+    );
+  });
 
   it.each<ViewTransitionClass>([
     "none",
     { "fsui-tabs": "slide", default: "none" },
     { default: "fade" },
-  ])("%j is forwarded as default, nothing else", (transition) => {
-    render(<Part transition={transition} />);
-    const el = last();
-    expect(el.type).toBe(ViewTransition);
-    expect(el.props.default).toBe(transition);
-    expect(el.props).not.toHaveProperty("enter");
-    expect(el.props).not.toHaveProperty("exit");
+  ])("%j is forwarded as default, nothing else, whatever the value does", (transition) => {
+    const { rerender } = render(<Part transition={transition} value="a" />);
+    for (const el of [last(), (rerender(<Part transition={transition} value="b" />), last())]) {
+      expect(el.type).toBe(ViewTransition);
+      expect(el.props.default).toBe(transition);
+      expect(el.props).not.toHaveProperty("enter");
+      expect(el.props).not.toHaveProperty("exit");
+    }
   });
 
-  it("the map built from a string keeps its identity across renders, and changes with the string", () => {
-    const { rerender } = render(<Part transition="fade" tick={0} />);
-    const first = last().props.default;
-    rerender(<Part transition="fade" tick={1} />);
-    expect(rendered).toHaveLength(2);
-    expect(last().props.default).toBe(first);
-    rerender(<Part transition="slide" tick={2} />);
-    expect(last().props.default).not.toBe(first);
-    expect(last().props.default).toEqual({ [TYPE]: "slide", default: "none" });
+  it("the map built from a string keeps its identity across live renders, and changes with the string", () => {
+    const { rerender } = render(<Part transition="fade" value="a" tick={0} />);
+    rendered = [];
+    rerender(<Part transition="fade" value="b" tick={1} />);
+    const first = (rendered[0] as ReactElement<BoundaryProps>).props.default;
+    rendered = [];
+    rerender(<Part transition="fade" value="c" tick={2} />);
+    expect((rendered[0] as ReactElement<BoundaryProps>).props.default).toBe(first);
+    rendered = [];
+    rerender(<Part transition="slide" value="d" tick={3} />);
+    const slide = (rendered[0] as ReactElement<BoundaryProps>).props.default;
+    expect(slide).not.toBe(first);
+    expect(slide).toEqual({ [TYPE]: "slide", default: "none" });
   });
 });
 

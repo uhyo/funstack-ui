@@ -331,6 +331,11 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
         return;
       }
 
+      // A stateless dispatch with no action (conventions 3.3.1 rule 10): nothing to run, nothing
+      // to write, nothing to show pending. A transition with nothing in it would only be held by
+      // any action pending elsewhere.
+      if (stateless && action === undefined) return;
+
       const id = ++latest.current;
       const writeId = stateless ? null : ++latestWrite.current;
       const dispatchEpoch = dropEpochRef.current;

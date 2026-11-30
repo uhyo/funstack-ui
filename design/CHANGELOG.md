@@ -20363,3 +20363,30 @@ transforms the text in `onInputValueChange` ends the label rule at the pick; "to
 - Combobox, jsdom: with `openChangeAction={() => {}}` and a pending `valueChangeAction` the
   listbox closes when the save settles (the documented wait); with `open` + `onOpenChange`
   alone it closes in the pick's event.
+
+## 2026-12-01, #251, #256: implementation notes for the rulings (`dev/251`)
+
+Implementation notes (not rules) for tasks 1 to 7 of the two entries above.
+
+- **Task 1, the gate.** `useTransitionBoundary(part, transition, instanceType, node, value)`:
+  `applied` is `useState(value)`; the string's map is the `default` while
+  `!Object.is(applied, value)`, else `"none"`; a passive effect writes `applied`. React flushes
+  pending passive effects before the next render, so a value that changes again is compared
+  with the previous commit's and is live again (jsdom row "a value that changes again").
+- **Task 2.** Callers pass: the overlay Popups (Dialog, AlertDialog and Drawer through
+  `dialog-popup.tsx`; Popover, HoverCard, Menu, Combobox, MultiSelect, NavigationMenu) the
+  Root's `deferred`; `Collapsible.Root` and `Panel` `committedOpen` (the deferred value);
+  `Tabs.Panel` the Root's `deferred`; `Accordion.Item` and `Panel` the item's
+  `committedOpen` (a boolean); `Button` its `pending`.
+- **Task 3.** `useControllableAction.dispatch` returns at once for a stateless dispatch with no
+  action; `useStepCommit.commitStateless` lost its own check (the step action still runs before
+  the dispatch). TextField needed no change of its own.
+- **Task 5.** The insertion effect compares the rendered `deferred` with the previous commit's
+  (a ref seeded with the mount value, so the mount writes nothing). The two review sequences fail
+  without the write and pass with it; the hydration row with an unrelated Root re-render passes
+  either way, as designed.
+- **Browser rows** (`transition-gate.browser.test.tsx`, `latest-intent.browser.test.tsx`).
+  Every row fails in Chromium and Firefox with the gate removed except two: the type-map
+  contrast (2 calls either way, by design) and the Button row. The Button's run ends inside the
+  unrelated save, so the commit that clears its `pending` is held into the settle: there is one
+  commit either way, and the row pins the count (1) without discriminating.

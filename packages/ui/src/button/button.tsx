@@ -303,7 +303,7 @@ export function Button({
     ignoresNow: ignoring ? () => formPending || trigger.ignoresNow() : undefined,
   });
 
-  return useTransitionBoundary("Button", transition, instanceType, element);
+  return useTransitionBoundary("Button", transition, instanceType, element, pending);
 }
 
 /** The types of a Button's action run: `fsui-button` and the Button's instance type. */

@@ -119,6 +119,7 @@ export function AccordionPanel({
     isLibrary ? transition : undefined,
     item?.instanceType ?? "",
     element,
+    item?.committedOpen ?? false,
   );
 }
 

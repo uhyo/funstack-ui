@@ -579,5 +579,11 @@ export function useDialogPopup(
     ref: libraryRef,
   });
 
-  return useTransitionBoundary(part, isLibrary ? transition : undefined, ctx.instanceType, element);
+  return useTransitionBoundary(
+    part,
+    isLibrary ? transition : undefined,
+    ctx.instanceType,
+    element,
+    ctx.deferred,
+  );
 }

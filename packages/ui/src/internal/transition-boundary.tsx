@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState, ViewTransition } from "react";
+import { useEffect, useMemo, useState, ViewTransition } from "react";
 import type { ReactNode, ViewTransitionClass } from "react";
 
 import { useDevWarning } from "./use-dev-warning.js";
@@ -29,6 +29,14 @@ const isDev = process.env.NODE_ENV !== "production";
  * Exits and updates of a `"none"` boundary are free, so an explicit `transition="none"` keeps the
  * boundary and lets a consumer switch between `"none"` and a class without remounting.
  *
+ * **Live for one commit** (conventions 5.1, #251 rulings): the string's map is named only in the
+ * render where `value` (the value the boundary shows: an overlay's deferred `open`, a Panel's
+ * deferred value, a Button's `pending`) differs from the value of the last commit, and is
+ * `"none"` again once a passive effect has recorded it. React queues the types of a transition
+ * that ends inside an async action's scope again on every later transition's commit until the
+ * action settles; without the gate a later commit that reaches the boundary would replay this
+ * owner's animation. A mount is not live (`enter` / `exit` animate mounts).
+ *
  * Also the development warning for a non-static `transition` (conventions 5.1): changing it
  * between `undefined` and a value changes the element type at the part's root, so React
  * remounts the part's subtree. Warns once per instance, from an effect. `part` is the public
@@ -44,6 +52,7 @@ export function useTransitionBoundary(
   transition: ViewTransitionClass | undefined,
   instanceType: string,
   node: ReactNode,
+  value: unknown,
 ): ReactNode {
   const hasBoundary = transition !== undefined;
   const [initial] = useState(hasBoundary);
@@ -56,6 +65,13 @@ export function useTransitionBoundary(
         "to switch animation off without removing the boundary.",
   );
   const shorthand = typeof transition === "string" && transition !== "none" ? transition : null;
+  // The value of the last commit; the map is live only while the render's value differs.
+  const [applied, setApplied] = useState<unknown>(value);
+  const live = !Object.is(applied, value);
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- the gate resets after the commit that changed the value
+    if (!Object.is(applied, value)) setApplied(() => value);
+  }, [applied, value]);
   const map = useMemo(
     () => (shorthand === null ? null : { [instanceType]: shorthand, default: "none" }),
     [shorthand, instanceType],
@@ -63,7 +79,7 @@ export function useTransitionBoundary(
   if (transition === undefined) return node;
   if (map !== null && shorthand !== null) {
     return (
-      <ViewTransition default={map} enter={shorthand} exit={shorthand}>
+      <ViewTransition default={live ? map : "none"} enter={shorthand} exit={shorthand}>
         {node}
       </ViewTransition>
     );

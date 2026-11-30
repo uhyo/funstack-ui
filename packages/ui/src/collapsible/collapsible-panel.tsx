@@ -111,6 +111,7 @@ export function CollapsiblePanel({
     isLibrary ? transition : undefined,
     root.instanceType,
     element,
+    root.committedOpen,
   );
 }
 

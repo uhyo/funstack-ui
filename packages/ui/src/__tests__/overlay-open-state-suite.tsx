@@ -1389,6 +1389,41 @@ export function describeOverlayOpenState<D extends OverlayDetailsLike>(
         });
       });
 
+      // Conventions 3.9.15: the open request is the latest intent; a commit that does not change
+      // the rendered value (an unrelated re-render of the Root) writes no intent and hides nothing.
+      it("a held pre-hydration open: an unrelated re-render of the Root hides nothing", async () => {
+        silenceErrors();
+        let close!: MockInstance;
+        const d = deferred();
+        const action = vi.fn<Action>(() => d.promise);
+        function Bumping() {
+          const [n, setN] = useState(0);
+          return (
+            <>
+              <button type="button" data-testid="bump" onClick={() => setN(n + 1)}>
+                {n}
+              </button>
+              <Harness mode="controlled" action={action} />
+            </>
+          );
+        }
+        await hydrate(<Bumping />, () => {
+          close = spyClose();
+        });
+        await flushTasks(2);
+        expect(action).toHaveBeenCalledTimes(1);
+        expect(isOpen()).toBe(true);
+        await act(async () => fireEvent.click(screen.getByTestId("bump")));
+        await flushTasks(2);
+        expect(screen.getByTestId("bump")).toHaveTextContent("1");
+        expect(isOpen()).toBe(true);
+        expect(close).not.toHaveBeenCalled();
+        await act(async () => d.resolve());
+        await flushTasks(2);
+        expect(isOpen()).toBe(true);
+        expect(close).not.toHaveBeenCalled();
+      });
+
       it("a controlled parent refusing the pre-hydration open closes it, with no dispatch or fact", async () => {
         silenceErrors();
         let close!: MockInstance;
@@ -1978,6 +2013,54 @@ export function describeOverlayOpenState<D extends OverlayDetailsLike>(
         expect(isOpen()).toBe(false);
         expect(close).toHaveBeenCalledTimes(1);
         expect(committedText()).toBe("false");
+      });
+
+    // Review S1 of dev/251 (conventions 3.9.15 amended): a change of the rendered value is an
+    // intent, so the parent's second urgent value wins as its first did.
+    it("a held open, urgent open={true}, then urgent open={false}: the DOM follows the prop at every step", async () => {
+      const user = setupUser();
+      const { unrelated, action } = await renderHeld(user, false);
+      await user.click(trigger());
+      await flushTasks(2);
+      expect(action).toHaveBeenCalledTimes(1);
+      expect(isOpen()).toBe(false);
+      await act(async () => fireEvent.click(screen.getByTestId("app-open")));
+      await flushTasks(2);
+      expect(committedText()).toBe("true");
+      expect(isOpen()).toBe(true);
+      await act(async () => fireEvent.click(screen.getByTestId("app-close")));
+      await flushTasks(2);
+      expect(screen.getByTestId("unrelated")).toHaveAttribute("data-busy", "");
+      expect(committedText()).toBe("false");
+      expect(isOpen()).toBe(false);
+      await act(async () => unrelated.resolve());
+      await flushTasks(2);
+      // The held request lands before the parent's later values: nothing changes.
+      expect(isOpen()).toBe(committedText() === "true");
+      expect(committedText()).toBe("false");
+    });
+
+    for (const part of partCloses)
+      it(`a held close, urgent open={false}, then urgent open={true}: the DOM follows the prop at every step${partName(part)}`, async () => {
+        const user = setupUser();
+        const { unrelated, action } = await renderHeld(user, true);
+        await part.close(user);
+        await flushTasks(2);
+        expect(action).toHaveBeenCalledTimes(1);
+        expect(isOpen()).toBe(true);
+        await act(async () => fireEvent.click(screen.getByTestId("app-close")));
+        await flushTasks(2);
+        expect(committedText()).toBe("false");
+        expect(isOpen()).toBe(false);
+        await act(async () => fireEvent.click(screen.getByTestId("app-open")));
+        await flushTasks(2);
+        expect(screen.getByTestId("unrelated")).toHaveAttribute("data-busy", "");
+        expect(committedText()).toBe("true");
+        expect(isOpen()).toBe(true);
+        await act(async () => unrelated.resolve());
+        await flushTasks(2);
+        expect(committedText()).toBe("true");
+        expect(isOpen()).toBe(true);
       });
 
     it("an open held behind an unrelated action, then an urgent open={true}: shown at once", async () => {

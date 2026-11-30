@@ -226,6 +226,7 @@ export function NavigationMenuPopup({
     isLibrary ? transition : undefined,
     ctx.instanceType,
     element,
+    ctx.deferred,
   );
 }
 

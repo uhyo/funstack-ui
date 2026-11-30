@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useId, useInsertionEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { createActionDetails } from "../action/action-details.js";
 import { callUrgentHandler } from "../action/call-urgent-handler.js";
@@ -146,8 +146,8 @@ export interface OverlayRootPopupChannel<CloseArgs extends unknown[]> {
    */
   readonly latestInFlight: () => { readonly next: boolean } | null;
   /**
-   * The `next` of the Root's latest request or fact, `null` before the first (conventions
-   * 3.9.15). Unlike `latestInFlight` it is never cleared: a synchronous `openChangeAction` has
+   * The `next` of the Root's latest request or fact, or the rendered value when a commit changed
+   * it (the parent's own value); `null` before the first (conventions 3.9.15). Unlike `latestInFlight` it is never cleared: a synchronous `openChangeAction` has
    * settled while its transition is still held, and the apply effect must still know what it
    * asked for.
    */
@@ -368,6 +368,18 @@ export function useOverlayRoot<
   // Conventions 3.9.15: the `next` of the latest request or fact, never cleared.
   const latestIntentRef = useRef<boolean | null>(null);
   const latestIntent = useCallback(() => latestIntentRef.current, []);
+  // Conventions 3.9.15: a change of the rendered value is the latest intent too (the parent's own
+  // urgent values). Recorded in an insertion effect, which runs before every layout effect of
+  // the commit, so the Popup's apply effect sees it. Not at mount: at hydration the mount
+  // reconciliation's open request is the intent, and `false` written here would hide the popup
+  // it is about.
+  const renderedOpen = isLibrary && deferred;
+  const previousRendered = useRef(renderedOpen);
+  useInsertionEffect(() => {
+    if (previousRendered.current === renderedOpen) return;
+    previousRendered.current = renderedOpen;
+    latestIntentRef.current = renderedOpen;
+  });
   const generation = useRef(0);
   const openGeneration = useCallback(() => generation.current, []);
   const nextOpenGeneration = useCallback(() => {

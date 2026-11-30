@@ -252,6 +252,7 @@ export function AccordionItem({
     isLibrary ? transition : undefined,
     instanceType,
     <AccordionItemContext value={itemContext}>{element}</AccordionItemContext>,
+    committedOpen,
   );
 }
 

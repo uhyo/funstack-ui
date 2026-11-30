@@ -312,7 +312,13 @@ describe("the string's prop shape on one boundary (#242)", () => {
   let bumpUnrelated: () => void = () => {};
 
   function Part({ text }: { text: string }) {
-    return useTransitionBoundary("Shape.Part", "fade", TYPE, <div data-testid="part">{text}</div>);
+    return useTransitionBoundary(
+      "Shape.Part",
+      "fade",
+      TYPE,
+      <div data-testid="part">{text}</div>,
+      text,
+    );
   }
   function App() {
     const [state, setState] = useState({ shown: true, text: "one" });

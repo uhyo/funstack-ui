@@ -162,7 +162,7 @@ describe("#253: a pick closes the listbox in its own event", () => {
     view.unmount();
   });
 
-  it("with transition: one view transition with fsui-combobox-close and the instance type, on the close's commit", async () => {
+  it("with transition: exactly one view transition through the settle, at the close, with fsui-combobox-close and the instance type", async () => {
     leaveActEnvironment();
     const calls: { at: number; types: string[] | null }[] = [];
     const view = render(<Picker action={() => sleep(SAVE_MS)} transition="fade" />);
@@ -184,11 +184,80 @@ describe("#253: a pick closes the listbox in its own event", () => {
     const close = calls[0]!.types ?? [];
     expect(close).toContain("fsui-combobox-close");
     expect(close.filter((type) => type.startsWith("fsui-i-"))).toHaveLength(1);
-    // Not pinned: the commit that ends the value's action runs a second view transition in
-    // Chromium and Firefox (React 19.3), with the same types, because the close's held companion
-    // transition lands in it (memo/developer/issue-251.md).
+    // The commit that ends the value's action carries the close's types again (React queues
+    // them for every later transition while the action runs); the Popup's string is live only
+    // in the commit that changed its open state, so it starts none (#251 rulings, 5.1).
     await within(() => !$("input")!.hasAttribute("data-pending"), SAVE_MS + 1000);
+    await sleep(300);
+    expect(calls).toHaveLength(1);
     spy.restore();
+    view.unmount();
+  });
+
+  it("with transition: a pick, then a keystroke 400 ms later: two view transitions (close, open), none after the settle", async () => {
+    leaveActEnvironment();
+    const calls: (string[] | null)[] = [];
+    const view = render(<Picker action={() => sleep(SAVE_MS)} transition="fade" />);
+    await sleep(50);
+    await openListbox("gr");
+    await sleep(300);
+    const spy = spyViewTransitions((arg) => calls.push(typesOf(arg)));
+    await userEvent.click($("opt-Grace")!);
+    expect(await within(() => !popoverOpen("popup"), AT_ONCE_MS + 300)).not.toBeNull();
+    await sleep(400);
+    await userEvent.keyboard("{Backspace}");
+    expect(await within(() => popoverOpen("popup"), AT_ONCE_MS + 300)).not.toBeNull();
+    await sleep(200);
+    expect(calls).toHaveLength(2);
+    expect(calls[1] ?? []).toContain("fsui-combobox-open");
+    await within(() => !$("input")!.hasAttribute("data-pending"), SAVE_MS + 1000);
+    await sleep(300);
+    expect(calls).toHaveLength(2);
+    spy.restore();
+    view.unmount();
+  });
+});
+
+// Review S1 of dev/251 (conventions 3.9.15 amended): the parent's own urgent values are intents.
+// With a request held behind a pending save, the parent opens and then closes the Dialog urgently;
+// each step is applied at once with real `showModal()` / `close()`.
+describe("#256: a held open, then the parent's urgent open={true} and open={false}", () => {
+  function HeldScene() {
+    const [open, setOpen] = useState(false);
+    return (
+      <div>
+        <SaveButton />
+        <Dialog.Root open={open} openChangeAction={setOpen} onOpenChange={setOpen}>
+          <Dialog.Trigger data-testid="trigger">Edit</Dialog.Trigger>
+          <Dialog.Popup data-testid="popup">
+            <Dialog.Title>Edit</Dialog.Title>
+            <button type="button" data-testid="app-close" onClick={() => setOpen(false)}>
+              Done
+            </button>
+          </Dialog.Popup>
+        </Dialog.Root>
+        <button type="button" data-testid="app-open" onClick={() => setOpen(true)}>
+          Open
+        </button>
+      </div>
+    );
+  }
+
+  it("Dialog: shown within 100 ms of the urgent true, closed within 100 ms of the urgent false, while the save is pending", async () => {
+    leaveActEnvironment();
+    const view = render(<HeldScene />);
+    await sleep(50);
+    await startSave();
+    // The Trigger's open request is a transition, held by the save.
+    $("trigger")!.click();
+    expect(await holds(() => !dialogOpen("popup"), 200)).toBe(true);
+    $("app-open")!.click();
+    expect(await within(() => dialogOpen("popup"), 100)).not.toBeNull();
+    $("app-close")!.click();
+    expect(await within(() => !dialogOpen("popup"), 100)).not.toBeNull();
+    expect(savePending()).toBe(true);
+    await settleSave();
+    expect(await holds(() => !dialogOpen("popup"), 300)).toBe(true);
     view.unmount();
   });
 });

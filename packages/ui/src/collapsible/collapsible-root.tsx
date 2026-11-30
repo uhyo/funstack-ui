@@ -366,6 +366,7 @@ export function CollapsibleRoot({
     isLibrary ? transition : undefined,
     instanceType,
     <CollapsibleContext value={context}>{element}</CollapsibleContext>,
+    committedOpen,
   );
 }
 

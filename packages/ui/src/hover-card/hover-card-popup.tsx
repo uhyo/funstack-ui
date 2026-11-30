@@ -191,7 +191,13 @@ export function HoverCardPopup({
     ref,
   });
 
-  return useTransitionBoundary("HoverCard.Popup", transition, ctx.instanceType, element);
+  return useTransitionBoundary(
+    "HoverCard.Popup",
+    transition,
+    ctx.instanceType,
+    element,
+    ctx.deferred,
+  );
 }
 
 HoverCardPopup.displayName = "HoverCardPopup";

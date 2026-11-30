@@ -444,7 +444,13 @@ export function MenuPopup({
     ref,
   });
 
-  return useTransitionBoundary("Menu.Popup", transition, popover.instanceType, element);
+  return useTransitionBoundary(
+    "Menu.Popup",
+    transition,
+    popover.instanceType,
+    element,
+    popover.deferred,
+  );
 }
 
 MenuPopup.displayName = "MenuPopup";

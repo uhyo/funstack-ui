@@ -4846,3 +4846,59 @@ describe("Combobox multiple: the text is always the search (#253, design 6.2)", 
     expect(optionTexts()).toEqual(["Japan", "Jamaica"]);
   });
 });
+// #253 S2 ruling (combobox.md 5.2): any `openChangeAction`, even a synchronous one, makes the
+// pick's close a request that waits for the value's pending action; `open` + `onOpenChange`
+// alone closes in the pick's event.
+describe("Combobox: the pick's close and openChangeAction (#253, S2)", () => {
+  it("a synchronous openChangeAction: the listbox closes when the save settles (the documented wait)", async () => {
+    const save = deferred();
+    const user = setupUser();
+    render(
+      <Harness root={{ openChangeAction: () => {}, valueChangeAction: () => save.promise }} />,
+    );
+    await typeText(user, "ja");
+    await user.click(option("jm"));
+    await flushTasks(2);
+    expect(isOpen()).toBe(true);
+    expectPending(input());
+    await act(async () => save.resolve());
+    await flushTasks(2);
+    expect(isOpen()).toBe(false);
+  });
+
+  it("open + onOpenChange alone: the pick closes the listbox in its event, told as a fact", async () => {
+    const save = deferred();
+    const fact = vi.fn<OpenAction>();
+    const user = setupUser();
+    function Parent() {
+      const [open, setOpen] = useState(true);
+      return (
+        <Harness
+          root={{
+            open,
+            onOpenChange: (next, details) => {
+              fact(next, details);
+              setOpen(next);
+            },
+            valueChangeAction: () => save.promise,
+          }}
+          results={() => <Options query="" />}
+        />
+      );
+    }
+    render(<Parent />);
+    await flushTasks(2);
+    expect(isOpen()).toBe(true);
+    await user.click(option("jm"));
+    expect(isOpen()).toBe(false);
+    await flushTasks(2);
+    expect(fact).toHaveBeenCalledTimes(1);
+    expect(fact.mock.calls[0]![0]).toBe(false);
+    expect(fact.mock.calls[0]![1].reason).toBe("activate");
+    expectPending(input());
+    await act(async () => save.resolve());
+    await flushTasks(2);
+    expect(isOpen()).toBe(false);
+    expectNotPending(input());
+  });
+});

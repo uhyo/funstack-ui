@@ -261,7 +261,6 @@ export function useStepCommit<T, V, S, F extends object>(
     onCommit: options.onCommit,
     runStep,
     warnName: warn.component,
-    wraps,
   });
 
   const step = useCallback(
@@ -357,9 +356,6 @@ export function useStepCommit<T, V, S, F extends object>(
           );
         });
       }
-      // No consumer commit action (uncontrolled): nothing to run, nothing to reject, and nothing
-      // to hold pending for (conventions 2.3). The kept draft is the caller's.
-      if (!latest.current.wraps) return;
       const commitDetails = createActionDetails(event, fields);
       statelessCommits.current.set(commitDetails, { seq: commitSeq.current, onReject });
       dispatch(fromShown(next), commitDetails, { stateless: true });

@@ -2212,6 +2212,21 @@ describe("NumberField: an invalid typed value stays a draft (#220)", () => {
     expect(input().value).toBe("0");
   });
 
+  it("valueChangeAction only: it hears the invalid draft with valid: false; the draft is kept, nothing is committed", async () => {
+    const change = vi.fn<Fn>();
+    const seen: NumberFieldState[] = [];
+    render(<Inline change={change} seen={seen} />);
+    input().focus();
+    typeText("0");
+    blur();
+    await flushMicrotasks(2);
+    expect(change).toHaveBeenCalledTimes(1);
+    expect(change.mock.calls[0]![0]).toBe(0);
+    expect(change.mock.calls[0]![1].valid).toBe(false);
+    expect(input().value).toBe("0");
+    expect(seen.at(-1)).toMatchObject({ value: 5, text: "0", pending: false });
+  });
+
   // The preview channel ends on the shown value (design 4.1): a kept draft whose number
   // valueChangeAction heard, ended without a step of its own, sends one "dismiss".
   describe("the preview channel ends on the shown value", () => {
