@@ -299,11 +299,15 @@ export function usePopoverPopup(
     probe: contentProbe,
     isShown: isPopoverOpen,
     show: showPopup,
+    // A container's show hides a popover ("hide all popovers until").
+    hiddenByLayerShow: true,
     stepOut: (element) => {
       // The hide is the library's (the echo marker: its `toggle` reports nothing, also when it
-      // comes alone because the container waits), and it is not a close the apply effect must
-      // wait for: the show that follows right after the container's coalesces with it, as in
-      // `reshow`. No focus return: nothing in a hidden container had focus.
+      // comes alone because the container waits; heard by no listener while an `<Activity>`
+      // has detached the ref, the marker is consumed by the `toggle` of the next show), and it
+      // is not a close the apply effect must wait for: a show that follows right after the
+      // container's coalesces with it, as in `reshow`. No focus return: the container's own
+      // hide, or its show, decides where focus goes.
       flags.markLibraryClose();
       withCssTransitionCut(element, hasTransition, () => element.hidePopover());
       flags.endClose();

@@ -20768,3 +20768,82 @@ From the review of `dev/257` (`memo/reviewer/review-257.md`). Conventions 5.1:
   from `undefined` to a value inside a transition (the remount places a new boundary).
 - The callback-ref sentence no longer says "once": in development StrictMode React attaches,
   detaches and attaches a ref on mount.
+
+## 2026-12-01, #258: a hidden layer keeps nothing shown inside it; its show brings back what is open (`dev/258`)
+
+Developer fix within the existing rules (the declared state wins; a hide the platform or the
+library makes for a container is no user dismissal), for the two cases the #247 entry left
+"Not covered". No public API. Sections changed: popover.md 2.5 ("after the enclosing layer":
+the bullet "Still shown inside a hidden layer" replaced by "A hidden layer keeps nothing shown
+inside it" and "The container's next show brings them back") and 2.6, dialog.md 2.5 (the show
+bullet), and the `internal/` index in internal-hooks.md (`use-apply-open-state.ts`,
+`layer-gate.ts`).
+
+- **Case 1, a `keepMounted` dialog container closed with a nested popup open.** `close()` hides
+  no popover and closes no dialog, so the nested popup stayed in the top layer, invisible inside
+  the hidden `<Activity>`, and took the next Escape or outside click. Measured on top of that: a
+  nested modal Dialog stayed `:modal` with its container closed (the page inert), and on the
+  reopen the container's `showModal()` put the container above it. The nested Popup cannot step
+  out by itself: the `<Activity>` has disconnected its effects and detached its ref in the
+  mutation phase, before the container's apply effect runs its hide. Mechanism: every nested
+  apply effect run registers its own gate on the enclosing gate (`adopt`); the registration is
+  not undone by the effect's cleanup and is dropped once the nested element is disconnected
+  (pruned at each walk). The gate reaches the element through `see` (the element the effect last
+  ran on) when the ref is detached. Every container apply run that finds its popup hidden walks
+  the registered gates, deepest first, and calls the nested Popup's `stepOut` driver (latest
+  committed, through a ref) on each one still shown. The nested popup's open state is
+  unchanged; its Trigger keeps `data-open`. Decided: keep it open (the #247 keepMounted reopen
+  already re-showed it, and nothing in the design closes a nested popup with a `keepMounted`
+  container); the step out is a library hide, not a fact.
+- **Where the step out runs.** After the container's own hide, in the same layout phase: a
+  popover container's `hidePopover()` keeps hiding the popovers inside it first, with what their
+  `toggle` reports (2.6, unchanged); only what the platform leaves shown (inside a dialog, or a
+  `manual` popover) steps out. Also for a container without `keepMounted` whose content is held
+  for a CSS exit animation: the nested popup now leaves the top layer when the container's close
+  starts, as inside a closing Popover, instead of staying on top of the fading container until
+  the content unmounts (the topmost `auto` popover meanwhile, so the first to take an Escape).
+  Considered and dropped: stepping out only when the content is hidden (the hold
+  released): leaves the window during the exit animation, and needs the same reopen path anyway.
+- **Dialogs step out too.** `stepOut` is now a driver of both Popups (`hiddenByLayerShow` says
+  which ones a container's show would hide: popover parts). Dialog: `close()` with the CSS
+  transition cut, no `awaitingClose`, and the `libraryClose` marker only while its ref is
+  attached. A dialog's `close` event is consumed only by a close, so a marker its listener
+  never hears (the `<Activity>` detached the ref; the listener returns early on an empty ref)
+  would make the next real dismissal look like the library's own close. The popover parts keep
+  the marker unconditionally: every `toggle` consumes it, the next show's included.
+- **Case 2, a reopen while the content is held for a CSS exit, the nested Popup not
+  re-rendering.** With the step out above, the nested popup is hidden by then, and its apply
+  effect does not run in the reopening commit. Mechanism: every nested apply run also leaves its
+  gate a `rejoin` (that run's show decision: committed open, settled per 3.9.15 with the live
+  `latestInFlight()` / `latestIntent()`, hidden, no `awaitingClose`, then `showNow`), cleared in
+  its cleanup, so a Popup whose effects are disconnected has none. The container's `showNow`
+  is now: step out the popover parts still shown inside (the container-side form of #247's S2,
+  kept on the nested side too), show, flush the queue, `rejoin` every registered nested popup
+  (which re-joins its own nested popups through its `showNow`, or directly when it is already
+  shown). Measured: a nested Popover comes back without `rejoin` in Chromium because the step
+  out's `toggle` re-renders its Root (the `shown` mirror), which queues it on the gate; a nested
+  Dialog's `close` event re-renders nothing, so only `rejoin` brings it back (4 rows fail in
+  Chromium without it). With the whole #258 change disabled, the Popover rows of case 2 fail in
+  Chromium (the container's show hides the nested popup).
+- **Firefox** runs no exit for the dialog of these rows (no `overlay` transition: the content is
+  released at the close), so the case 2 rows take the ordinary reopen path there and assert the
+  same outcome; Chromium (and WebKit, CI) hold the content, and the rows assert that they do.
+- **Not covered.** A popup open inside a hidden `<Activity>` or Suspense boundary *within* a
+  shown container (a `keepMounted` Tabs panel switched away) still stays in the top layer: no
+  layer hides, nothing walks. A popover container's library close still reports its nested
+  popovers' `toggle` as dismissals when their listeners are attached (content held for an exit
+  animation) and nothing when they are not (`transition`, the content hidden in the close
+  commit): unchanged here, inconsistent with a dialog container, a follow-up for the product
+  owner.
+
+Tests: browser `internal/overlay/nested-layer-close.browser.test.tsx` (case 1: Popover,
+Combobox and Menu inside a `keepMounted` modal Dialog, AlertDialog, Drawer and non-modal Dialog,
+with and without `transition="none"`: hidden after the close with `data-open` kept, an Escape
+then reaches no nested popup, shown again on top after the reopen, no callback; a nested modal
+Dialog: no `:modal` while the container is closed, on top after the reopen; case 2: a modal and
+a non-modal Dialog with a 400 ms CSS exit, with and without `keepMounted`, a memoised nested
+Popover or modal Dialog, reopened while held: shown again on top, no callback, the nested
+component not re-rendered). `nested-open-on-mount.browser.test.tsx` S2 row: the nested popup is
+now hidden while the dialog is closed. jsdom `layer-gate.test.tsx`: the walk order (deepest
+first, `popoversOnly`), `rejoin` and the pruning. Measured with the change disabled (Chromium and
+Firefox): every case 1 row and the S2 row fail in both engines; case 2 as above.

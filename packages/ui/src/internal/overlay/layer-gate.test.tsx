@@ -12,6 +12,7 @@ import { Dialog } from "../../dialog/index.js";
 import { Menu } from "../../menu/index.js";
 import { Popover } from "../../popover/index.js";
 import { createLayerGate } from "./layer-gate.js";
+import type { LayerDriver } from "./layer-gate.js";
 
 /** Records the test id of every element the platform is asked to show, in call order. */
 function recordShows(): string[] {
@@ -141,13 +142,25 @@ describe("nested popups are shown after their container (#247)", () => {
   });
 });
 
+/** A driver ref with `isShown`; `stepOut` records nothing unless given. */
+function driver(
+  isShown: () => boolean,
+  stepOut: (element: HTMLElement) => void = () => {},
+  hiddenByLayerShow = true,
+): { current: LayerDriver<HTMLElement> } {
+  return { current: { isShown, stepOut, hiddenByLayerShow } };
+}
+
 describe("createLayerGate", () => {
   it("runs queued shows after the layer is shown, once, and keeps them while it is hidden", () => {
     const element = document.createElement("div");
     document.body.append(element);
     onCleanup(() => element.remove());
     let shown = false;
-    const gate = createLayerGate({ current: element }, { current: () => shown });
+    const gate = createLayerGate(
+      { current: element },
+      driver(() => shown),
+    );
     const run = vi.fn();
     gate.afterShow(run);
     gate.flush();
@@ -159,11 +172,88 @@ describe("createLayerGate", () => {
   });
 
   it("a cancelled entry never runs", () => {
-    const gate = createLayerGate({ current: document.body }, { current: () => true });
+    const gate = createLayerGate(
+      { current: document.body },
+      driver(() => true),
+    );
     const run = vi.fn();
     const cancel = gate.afterShow(run);
     cancel();
     gate.flush();
     expect(run).not.toHaveBeenCalled();
+  });
+
+  /** A connected element with a test id, removed after the row. */
+  function element(id: string): HTMLElement {
+    const node = document.createElement("div");
+    node.dataset.testid = id;
+    document.body.append(node);
+    onCleanup(() => node.remove());
+    return node;
+  }
+
+  it("stepOutNested steps the deepest popups out first, and only shown ones (#258)", () => {
+    const shown = new Set(["inner", "deepest", "dialog"]);
+    const steps: string[] = [];
+    const make = (id: string, hiddenByLayerShow = true) =>
+      createLayerGate(
+        { current: element(id) },
+        driver(
+          () => shown.has(id),
+          (node) => {
+            steps.push(node.dataset.testid ?? "");
+            shown.delete(id);
+          },
+          hiddenByLayerShow,
+        ),
+      );
+    const outer = make("outer");
+    const inner = make("inner");
+    const deepest = make("deepest");
+    const dialog = make("dialog", false);
+    const hidden = make("hidden");
+    outer.adopt(inner);
+    outer.adopt(dialog);
+    outer.adopt(hidden);
+    inner.adopt(deepest);
+    // Before the layer's show: popovers only, a dialog passed through.
+    outer.stepOutNested(true);
+    expect(steps).toEqual(["deepest", "inner"]);
+    // At the layer's hide: dialogs too.
+    outer.stepOutNested(false);
+    expect(steps).toEqual(["deepest", "inner", "dialog"]);
+  });
+
+  it("rejoinNested runs the rejoin each nested popup left, and drops a removed one (#258)", () => {
+    const outer = createLayerGate(
+      { current: element("outer") },
+      driver(() => true),
+    );
+    const kept = createLayerGate(
+      { current: element("kept") },
+      driver(() => false),
+    );
+    const goneElement = element("gone");
+    const gone = createLayerGate(
+      { current: goneElement },
+      driver(() => false),
+    );
+    const disconnected = createLayerGate(
+      { current: element("disconnected") },
+      driver(() => false),
+    );
+    const rejoins: string[] = [];
+    kept.setRejoin(() => rejoins.push("kept"));
+    gone.setRejoin(() => rejoins.push("gone"));
+    outer.adopt(kept);
+    outer.adopt(gone);
+    outer.adopt(disconnected);
+    // An effect cleanup clears it (a hidden <Activity>): nothing to run.
+    disconnected.setRejoin(null);
+    goneElement.remove();
+    outer.rejoinNested();
+    expect(rejoins).toEqual(["kept"]);
+    expect(kept.connected()).toBe(true);
+    expect(gone.connected()).toBe(false);
   });
 });

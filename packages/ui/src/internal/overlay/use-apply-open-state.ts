@@ -29,13 +29,19 @@ export interface ApplyOpenStateOptions<Popup extends HTMLElement> {
    */
   readonly isShown: (element: Popup) => boolean;
   /**
-   * Steps a popup out of the top layer for its container's show: a popup still shown inside an
-   * enclosing layer that is hidden (a `keepMounted` container that closed and opens again) would
-   * be hidden by that show, a dismissal. The library's own hide with the echo marked and no close
-   * to wait for, so the show queued right after it runs (#247, design 2.5). Popover parts only:
-   * no container's show hides a dialog.
+   * Steps the popup out of the top layer: the library's own hide, reported to nobody (the echo
+   * marked where a listener will hear it), with no close to wait for, so a show right after it
+   * runs. For a popup still shown inside an enclosing layer that is hidden: the layer hides it
+   * when it hides (a `keepMounted` container that closed keeps nothing shown in its hidden
+   * content, #258), and a popover part steps out before the layer's show, which would hide it as
+   * a dismissal (#247, design 2.5).
    */
-  readonly stepOut?: (element: Popup) => void;
+  readonly stepOut: (element: Popup) => void;
+  /**
+   * Whether an enclosing layer's show hides this popup (HTML "hide all popovers until"): `true`
+   * for the popover parts, `false` for a dialog.
+   */
+  readonly hiddenByLayerShow: boolean;
   /** The library's own show: initial focus, the refused re-open, the platform call. */
   readonly show: (element: Popup) => void;
   /**
@@ -68,28 +74,49 @@ export interface ApplyOpenStateOptions<Popup extends HTMLElement> {
  * ends by flushing this Popup's own gate. Returns that gate, for its content (`null` in JS-free
  * mode).
  *
+ * The layer keeps its nested popups in step with it (#258, design 2.5): every run registers this
+ * Popup's gate on the enclosing one and leaves it a `rejoin` (this run's show decision, for the
+ * enclosing layer's next show: the popup may not re-render in that commit). A run that finds this
+ * popup hidden steps the popups inside it out of the top layer, their open state unchanged; this
+ * popup's own show steps out the popover parts still shown inside it, then runs its queue, then
+ * the `rejoin` of every popup inside it.
+ *
  * A layout effect without deps runs in call order among the component's layout effects: call it
  * right after the Popup's mount reconciliation, whose dispatch makes this wait for it.
  */
 export function useApplyOpenState<Popup extends HTMLElement>(
   ctx: ApplyOpenStateContext<Popup>,
-  { flags, exit, probe, isShown, show, hide, stepOut }: ApplyOpenStateOptions<Popup>,
+  {
+    flags,
+    exit,
+    probe,
+    isShown,
+    show,
+    hide,
+    stepOut,
+    hiddenByLayerShow,
+  }: ApplyOpenStateOptions<Popup>,
 ): LayerGate | null {
   const outer = use(LayerGateContext);
   const { popupRef } = ctx;
   // The gate outlives renders: it reads the latest committed driver, not the first render's.
-  const isShownRef = useLatest(isShown);
-  const [gate] = useState(() => createLayerGate(popupRef, isShownRef));
-  // The library's show, then whatever nested Popup waited for it.
+  const driver = useLatest({ isShown, stepOut, hiddenByLayerShow });
+  const [gate] = useState(() => createLayerGate(popupRef, driver));
+  // The library's show: the popover parts still shown inside step out first (the show would hide
+  // them, a dismissal), then whatever nested Popup waited for it, then every nested popup still
+  // open comes back, also one that did not re-render in this commit (#258).
   const showNow = (element: Popup): void => {
+    gate.stepOutNested(true);
     show(element);
     gate.flush();
+    gate.rejoinNested();
   };
   useLayoutEffect(() => {
     if (ctx.mode !== "library") return;
     const element = ctx.popupRef.current;
     if (element === null || !element.isConnected) return;
     gate.see(element);
+    outer?.adopt(gate);
     let cancel: (() => void) | undefined;
     // The fact was adopted (or anything else closed the popup in state): a later show is a new
     // open, with initial focus.
@@ -98,21 +125,24 @@ export function useApplyOpenState<Popup extends HTMLElement>(
     // latest request or fact asked for, even while that request is still held (an urgent
     // controlled value wins over a held request). Not keyed on `latestInFlight()`: a synchronous
     // `openChangeAction` has settled while React still holds its transition.
-    if ((!ctx.pending && ctx.latestInFlight() === null) || ctx.latestIntent() === ctx.deferred) {
+    const settled = (): boolean =>
+      (!ctx.pending && ctx.latestInFlight() === null) || ctx.latestIntent() === ctx.deferred;
+    if (settled()) {
       let shown = isShown(element);
       if (
         ctx.deferred &&
         shown &&
-        stepOut !== undefined &&
+        hiddenByLayerShow &&
         outer !== null &&
         !outer.isShown() &&
         !flags.awaitingClose()
       ) {
         // Still shown from before inside a layer that is hidden (a `keepMounted` container that
         // closed and is opening again): its show would hide this popup and the `toggle` would be
-        // a dismissal. Step out (the library's hide) and come back right after it, as below.
-        stepOut(element);
-        shown = false;
+        // a dismissal. Step out (the library's hide, the popups inside first) and come back right
+        // after it, as below.
+        gate.stepOut(true);
+        shown = isShown(element);
       }
       if (ctx.deferred && !shown) {
         // Hidden, but its `toggle` / `close` event has not arrived yet: wait for it.
@@ -148,7 +178,28 @@ export function useApplyOpenState<Popup extends HTMLElement>(
     // but its ref is detached (a Suspense reveal re-attaches the ref after the children's layout
     // effects), and nothing else would run that show (review of #247, S1).
     gate.flush();
-    return cancel;
+    // A hidden layer keeps nothing shown inside it (#258): `close()` hides no popover and no
+    // dialog, a dialog's `hidePopover()` no `manual` one, and a `keepMounted` container's content
+    // (a hidden `<Activity>` from this commit or a later one) would keep them in the top layer,
+    // invisible, taking the next Escape or outside click. They step out, open in state; this
+    // layer's next show brings them back. Here, not in the nested Popups: the `<Activity>` that
+    // hides the content has already disconnected their effects.
+    if (!isShown(element)) gate.stepOutNested(false);
+    // For the enclosing layer's next show (its `rejoinNested`): this popup may not re-render in
+    // that commit (content held for an exit animation, or memoised), so its apply effect would not
+    // run and decide again. Cleared with this run: a disconnected effect leaves it to the next run.
+    gate.setRejoin(() => {
+      if (!element.isConnected) return;
+      if (ctx.deferred && settled() && !isShown(element) && !flags.awaitingClose()) {
+        showNow(element);
+      } else if (isShown(element)) {
+        gate.rejoinNested();
+      }
+    });
+    return () => {
+      cancel?.();
+      gate.setRejoin(null);
+    };
   });
   return ctx.mode === "library" ? gate : null;
 }

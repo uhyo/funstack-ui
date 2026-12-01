@@ -324,6 +324,18 @@ export function useDialogPopup(
     exit,
     probe: contentProbe,
     isShown: (element) => element.open,
+    // No container's show closes a dialog.
+    hiddenByLayerShow: false,
+    stepOut: (element) => {
+      // A dialog still open inside a container that closed (#258: `close()` closes no dialog
+      // inside): the library's close, reported to nobody, open in state; the container's next
+      // show opens it again. The echo is marked only while the ref is attached: the `close`
+      // listener ignores an event while it is detached (an `<Activity>` hid the content), and a
+      // marker nobody consumes would make the next dismissal look like the library's own close.
+      if (popupRef.current === element) flags.markLibraryClose();
+      withCssTransitionCut(element, transition !== undefined, () => element.close());
+      flags.endClose();
+    },
     show: openDialog,
     hide: (element) => {
       // `close()`, not `requestClose()`: the veto point was `openChangeAction`, not `cancel`. The

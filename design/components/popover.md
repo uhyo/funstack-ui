@@ -371,11 +371,35 @@ nothing is in flight or when the rendered value is the latest intent (Dialog 2.5
     - **"Shown"** is read from the enclosing Popup's element: its `popupRef`, else the element
       its apply effect last ran on (a Suspense reveal re-attaches the ref after the children's
       layout effects), with the enclosing Popup's latest committed `isShown`.
-    - **Still shown inside a hidden layer** (a `keepMounted` container that closed, `close()`
-      hiding no popover, and opens again): the nested popup steps out first, a library hide
-      with the `libraryHide` marker set and no `awaitingClose`, then queues as above; the
-      container's show no longer hides it and the queued show coalesces with that hide's
-      `toggle`.
+    - **A hidden layer keeps nothing shown inside it** (#258). `close()` hides no popover and
+      closes no dialog, and `hidePopover()` hides no `manual` popover, so a popup open inside a
+      container that hides would stay in the top layer: invisible once a `keepMounted`
+      container's content is a hidden `<Activity>`, taking the next Escape or outside click
+      (a nested modal dialog keeping the page inert), or still on top of a container fading
+      out. Every run of the enclosing Popup's apply effect that finds its popup hidden (after
+      its own hide, in the close commit) **steps out** every library popup still shown inside
+      it, the deepest first: the library's hide (`hidePopover()`, or `close()` for a dialog),
+      reported to nobody, its open state unchanged; for a popover part with the `libraryHide`
+      marker set (a hide its `toggle` listener may not hear: the marker is consumed by the
+      `toggle` of its next show), for a dialog with the `libraryClose` marker set only while
+      its ref is attached (the `close` listener ignores the event otherwise, and a marker
+      nobody consumes would hide the next dismissal); no `awaitingClose` either way. The
+      container reaches them through its gate, where every nested apply effect registers its
+      own gate on each run and which keeps them while their elements are connected: by the
+      container's hide the `<Activity>` of its content has already disconnected their effects.
+      A popover container's own `hidePopover()` still hides the popovers inside it first, with
+      what their `toggle` reports (2.6); only what it leaves shown steps out.
+    - **The container's next show brings them back.** Each nested apply effect run leaves the
+      gate a `rejoin`: its show decision with that run's values (committed open, settled as
+      above, hidden, no `awaitingClose`). The container's show first steps out the popover
+      parts still shown inside it (a nested popup shown inside a hidden layer, which its show
+      would hide: also done by the nested apply effect itself when it runs first, then it
+      queues as above), then runs its queue, then the `rejoin` of every popup inside it, so a
+      nested popup comes back whether or not it re-renders in that commit (a container reopened
+      while its content is still held for a CSS exit animation, or memoised content). A nested
+      Popup whose effects are disconnected (inside a hidden `<Activity>` or Suspense boundary
+      of the container's content) has no `rejoin`; its apply effect decides when they
+      reconnect. A shown nested popup re-joins the popups inside it in turn.
     - **Focus.** The nested popup is shown last, so its initial focus wins over the
       container's: a `defaultOpen` Menu in a Dialog focuses its first item, not the Dialog's
       `initialFocus` or AlertDialog's default Cancel. A Combobox moves no focus.
@@ -431,7 +455,10 @@ closes the stack; a modal Dialog opened from *inside* a Popup keeps the Popup op
 descendant, never a portal). A popup open on mount inside a container that opens in the same
 commit (both `defaultOpen`, or a Combobox with `defaultOpen` in a Dialog's content) is shown
 after its container (2.5, "after the enclosing layer"), so the container's show does not close
-it.
+it. A popup still shown when its container hides without hiding it (a Dialog's `close()`, a
+`manual` popover inside a Popover) leaves the top layer with the container, unreported and
+still open, and comes back with the container's next show (2.5, "A hidden layer keeps nothing
+shown inside it").
 
 What the platform does not do, and the library does: restore focus when a **nested** popover
 closes. The spec restores focus only for the first popover in a stack, so Escape in an inner

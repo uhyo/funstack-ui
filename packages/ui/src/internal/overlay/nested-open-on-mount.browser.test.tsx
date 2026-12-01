@@ -435,8 +435,9 @@ describe("nested popups: the gate's edges (#247 review)", () => {
     });
     rerender(<Harness open={false} />);
     await settle(() => expect((outer() as HTMLDialogElement).open).toBe(false));
-    // `close()` hides no popover: the nested one is still shown, inside the hidden content.
-    expect(innerPopup().matches(":popover-open")).toBe(true);
+    // `close()` hides no popover; the dialog steps the nested one out (#258), open in state.
+    expect(innerPopup().matches(":popover-open")).toBe(false);
+    expect(innerTrigger()).toHaveAttribute("data-open");
     const toggles = watchInnerToggles();
     rerender(<Harness open />);
     await settle(() => {

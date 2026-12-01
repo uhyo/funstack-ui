@@ -1,0 +1,337 @@
+// #258: a container that hides keeps nothing shown inside it, and its next show brings back what
+// is still open (layer-gate.ts, design/components/popover.md 2.5 "after the enclosing layer").
+//
+// 1. A `keepMounted` dialog container that closes with a nested popup open: `close()` hides no
+//    popover (and closes no dialog), so before #258 the nested popup stayed in the top layer,
+//    invisible inside the hidden content, and took the next Escape or outside click (a nested
+//    modal dialog kept the page inert). The container's `<Activity>` has disconnected the nested
+//    Popup's effects by the time the container hides, so the container steps them out.
+// 2. A container reopened while its content is still held for a CSS exit animation, the nested
+//    Popup not re-rendering in that commit: its apply effect does not run, so before #258 the
+//    container's show hid it ("hide all popovers until") and it was reported as a dismissal.
+import { act, render, screen } from "@testing-library/react";
+import type { ReactNode, ViewTransitionClass } from "react";
+import { describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
+import { addStyle, flushFor, onCleanup, settle } from "../../__tests__/browser-helpers.js";
+import { browserName } from "../../__tests__/engine.js";
+import { AlertDialog } from "../../alert-dialog/index.js";
+import { Combobox } from "../../combobox/index.js";
+import { Dialog } from "../../dialog/index.js";
+import { Drawer } from "../../drawer/index.js";
+import { Menu } from "../../menu/index.js";
+import { Popover } from "../../popover/index.js";
+
+type OnOpenChange = (open: boolean, details: { reason: string }) => void;
+
+const noop = () => {};
+const outer = () => screen.getByTestId("outer-popup") as HTMLDialogElement;
+const innerPopup = () => screen.getByTestId("inner-popup");
+const innerTrigger = () => screen.getByTestId("inner-trigger");
+
+/** Counts the `toggle` events of the nested popup (a document capture listener). */
+function watchInnerToggles(): { readonly count: () => number } {
+  let count = 0;
+  const listener = (event: Event) => {
+    if (
+      event.target instanceof Element &&
+      event.target.getAttribute("data-testid") === "inner-popup"
+    ) {
+      count += 1;
+    }
+  };
+  document.addEventListener("toggle", listener, true);
+  onCleanup(() => document.removeEventListener("toggle", listener, true));
+  return { count: () => count };
+}
+
+/** The point at the centre of `element` hits it: nothing shown later covers it. */
+function onTop(element: HTMLElement): boolean {
+  const rect = element.getBoundingClientRect();
+  if (rect.width === 0) return false;
+  const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+  return element.contains(hit);
+}
+
+interface InnerCase {
+  readonly name: string;
+  readonly render: (onOpenChange: OnOpenChange) => ReactNode;
+}
+
+const INNER: readonly InnerCase[] = [
+  {
+    name: "Popover",
+    render: (onOpenChange) => (
+      <Popover.Root defaultOpen onOpenChange={onOpenChange}>
+        <Popover.Trigger data-testid="inner-trigger">Filters</Popover.Trigger>
+        <Popover.Popup data-testid="inner-popup">
+          <Popover.Title>Filters</Popover.Title>
+          <button type="button">Apply</button>
+        </Popover.Popup>
+      </Popover.Root>
+    ),
+  },
+  {
+    name: "Combobox",
+    render: (onOpenChange) => (
+      <Combobox.Root defaultOpen onOpenChange={onOpenChange}>
+        <Combobox.Label>Command</Combobox.Label>
+        <Combobox.Input data-testid="inner-trigger" />
+        <Combobox.Popup data-testid="inner-popup">
+          <Combobox.List>
+            <Combobox.Option value="copy">Copy</Combobox.Option>
+            <Combobox.Option value="paste">Paste</Combobox.Option>
+          </Combobox.List>
+        </Combobox.Popup>
+      </Combobox.Root>
+    ),
+  },
+  {
+    name: "Menu",
+    render: (onOpenChange) => (
+      <Menu.Root defaultOpen onOpenChange={onOpenChange}>
+        <Menu.Trigger data-testid="inner-trigger">Actions</Menu.Trigger>
+        <Menu.Popup data-testid="inner-popup">
+          <Menu.Item>Rename</Menu.Item>
+          <Menu.Item>Delete</Menu.Item>
+        </Menu.Popup>
+      </Menu.Root>
+    ),
+  },
+];
+
+interface ContainerProps {
+  readonly open: boolean;
+  readonly keepMounted: boolean;
+  readonly transition?: ViewTransitionClass | undefined;
+  readonly children: ReactNode;
+}
+
+interface ContainerCase {
+  readonly name: string;
+  readonly render: (props: ContainerProps) => ReactNode;
+}
+
+const CONTAINERS: readonly ContainerCase[] = [
+  {
+    name: "modal Dialog",
+    render: ({ open, keepMounted, transition, children }) => (
+      <Dialog.Root open={open} onOpenChange={noop}>
+        <Dialog.Popup data-testid="outer-popup" keepMounted={keepMounted} transition={transition}>
+          <Dialog.Title>Palette</Dialog.Title>
+          {children}
+        </Dialog.Popup>
+      </Dialog.Root>
+    ),
+  },
+  {
+    name: "AlertDialog",
+    render: ({ open, keepMounted, transition, children }) => (
+      <AlertDialog.Root open={open} onOpenChange={noop}>
+        <AlertDialog.Popup
+          data-testid="outer-popup"
+          keepMounted={keepMounted}
+          transition={transition}
+        >
+          <AlertDialog.Title>Confirm</AlertDialog.Title>
+          {children}
+          <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+        </AlertDialog.Popup>
+      </AlertDialog.Root>
+    ),
+  },
+  {
+    name: "Drawer",
+    render: ({ open, keepMounted, transition, children }) => (
+      <Drawer.Root open={open} onOpenChange={noop}>
+        <Drawer.Popup data-testid="outer-popup" keepMounted={keepMounted} transition={transition}>
+          <Drawer.Title>Filters</Drawer.Title>
+          {children}
+        </Drawer.Popup>
+      </Drawer.Root>
+    ),
+  },
+  {
+    name: "non-modal Dialog",
+    render: ({ open, keepMounted, transition, children }) => (
+      <Dialog.Root open={open} modal={false} onOpenChange={noop}>
+        <Dialog.Popup data-testid="outer-popup" keepMounted={keepMounted} transition={transition}>
+          <Dialog.Title>Palette</Dialog.Title>
+          {children}
+        </Dialog.Popup>
+      </Dialog.Root>
+    ),
+  },
+];
+
+/**
+ * Renders the container controlled, with `inner` created once: a re-render of the container
+ * does not re-render it (the element is the same), as for memoised content.
+ */
+function setup(
+  container: ContainerCase,
+  inner: ReactNode,
+  rest: Omit<ContainerProps, "open" | "children">,
+) {
+  const Harness = ({ open }: { open: boolean }) =>
+    container.render({ open, ...rest, children: inner });
+  const { rerender } = render(<Harness open />);
+  return { setOpen: (open: boolean) => rerender(<Harness open={open} />) };
+}
+
+for (const container of CONTAINERS) {
+  for (const transition of [undefined, "none"] as const) {
+    const variant = transition === undefined ? "" : `, transition="${transition}"`;
+    describe(`a keepMounted ${container.name}${variant} closed with a nested popup open (#258)`, () => {
+      for (const innerCase of INNER) {
+        it(`${innerCase.name}: steps out with the container, open in state, and comes back on reopen`, async () => {
+          const onOpenChange = vi.fn<OnOpenChange>();
+          const toggles = watchInnerToggles();
+          const { setOpen } = setup(container, innerCase.render(onOpenChange), {
+            keepMounted: true,
+            transition,
+          });
+          await settle(() => {
+            expect(outer().open).toBe(true);
+            expect(innerPopup().matches(":popover-open")).toBe(true);
+          });
+          setOpen(false);
+          await settle(() => expect(outer().open).toBe(false));
+          // Out of the top layer with its container; its state is still open.
+          expect(innerPopup().matches(":popover-open")).toBe(false);
+          expect(innerTrigger()).toHaveAttribute("data-open");
+          // An Escape now reaches no invisible popup (before #258 it hid the nested one).
+          await flushFor(0);
+          const before = toggles.count();
+          await userEvent.keyboard("{Escape}");
+          await flushFor(0);
+          expect(toggles.count()).toBe(before);
+          setOpen(true);
+          await settle(() => {
+            expect(outer().open).toBe(true);
+            expect(innerPopup().matches(":popover-open")).toBe(true);
+          });
+          await flushFor(0);
+          expect(onOpenChange).not.toHaveBeenCalled();
+          expect(innerPopup().matches(":popover-open")).toBe(true);
+          expect(innerTrigger()).toHaveAttribute("data-open");
+          expect(onTop(innerPopup())).toBe(true);
+        });
+      }
+    });
+  }
+
+  it(`a keepMounted ${container.name} closed with a nested modal Dialog open: the page is not left inert (#258)`, async () => {
+    const onOpenChange = vi.fn<OnOpenChange>();
+    const inner = (
+      <Dialog.Root defaultOpen onOpenChange={onOpenChange}>
+        <Dialog.Trigger data-testid="inner-trigger">Details</Dialog.Trigger>
+        <Dialog.Popup data-testid="inner-popup">
+          <Dialog.Title>Details</Dialog.Title>
+          <button type="button">OK</button>
+        </Dialog.Popup>
+      </Dialog.Root>
+    );
+    const { setOpen } = setup(container, inner, { keepMounted: true });
+    const innerDialog = () => innerPopup() as HTMLDialogElement;
+    await settle(() => {
+      expect(outer().open).toBe(true);
+      expect(innerDialog().matches(":modal")).toBe(true);
+    });
+    setOpen(false);
+    await settle(() => expect(outer().open).toBe(false));
+    expect(innerDialog().open).toBe(false);
+    expect(document.querySelector(":modal")).toBeNull();
+    expect(innerTrigger()).toHaveAttribute("data-open");
+    setOpen(true);
+    await settle(() => {
+      expect(outer().open).toBe(true);
+      expect(innerDialog().matches(":modal")).toBe(true);
+    });
+    await flushFor(0);
+    expect(onOpenChange).not.toHaveBeenCalled();
+    // Shown after its container, so above it.
+    expect(onTop(innerDialog())).toBe(true);
+  });
+}
+
+/** A 400 ms CSS exit on the outer dialog, so its content is held while it fades. */
+const EXIT_CSS = `
+dialog[data-testid="outer-popup"] {
+  opacity: 0;
+  transition: opacity 400ms, display 400ms allow-discrete, overlay 400ms allow-discrete;
+}
+dialog[data-testid="outer-popup"][open] { opacity: 1; }
+@starting-style { dialog[data-testid="outer-popup"][open] { opacity: 0; } }
+`;
+
+interface ExitInnerCase {
+  readonly name: string;
+  readonly render: (onOpenChange: OnOpenChange) => ReactNode;
+  readonly shown: () => boolean;
+}
+
+const EXIT_INNER: readonly ExitInnerCase[] = [
+  { ...INNER[0]!, shown: () => innerPopup().matches(":popover-open") },
+  {
+    // A dialog's `close` event changes no state of its Popup: nothing re-renders it before the
+    // container's show, so only the container's `rejoin` brings it back.
+    name: "modal Dialog",
+    render: (onOpenChange) => (
+      <Dialog.Root defaultOpen onOpenChange={onOpenChange}>
+        <Dialog.Trigger data-testid="inner-trigger">Details</Dialog.Trigger>
+        <Dialog.Popup data-testid="inner-popup">
+          <Dialog.Title>Details</Dialog.Title>
+          <button type="button">OK</button>
+        </Dialog.Popup>
+      </Dialog.Root>
+    ),
+    shown: () => innerPopup().matches(":modal"),
+  },
+];
+
+describe("a container reopened during its exit animation, the nested popup not re-rendering (#258)", () => {
+  for (const container of [CONTAINERS[0]!, CONTAINERS[3]!]) {
+    for (const keepMounted of [false, true]) {
+      for (const innerCase of EXIT_INNER) {
+        it(`${container.name}${keepMounted ? " (keepMounted)" : ""} > ${innerCase.name}: shown again, no dismissal`, async () => {
+          addStyle(EXIT_CSS);
+          const onOpenChange = vi.fn<OnOpenChange>();
+          let renders = 0;
+          function Inner() {
+            renders += 1;
+            return innerCase.render(onOpenChange);
+          }
+          const { setOpen } = setup(container, <Inner />, { keepMounted });
+          await settle(() => {
+            expect(outer().open).toBe(true);
+            expect(innerCase.shown()).toBe(true);
+          });
+          setOpen(false);
+          await settle(() => expect(outer().open).toBe(false));
+          // Still fading: the content is held (neither hidden by the <Activity> nor unmounted).
+          const trigger = screen.queryByTestId("inner-trigger");
+          const held =
+            outer().getAnimations().length > 0 &&
+            trigger !== null &&
+            trigger.closest('[style*="display: none"]') === null;
+          // Firefox runs no exit here (the content is released at the close, and the reopen is
+          // the ordinary one); Chromium and WebKit hold it, which is the case under test.
+          if (browserName !== "firefox") expect(held).toBe(true);
+          const rendersBefore = renders;
+          await act(async () => setOpen(true));
+          if (held) expect(renders).toBe(rendersBefore);
+          await settle(() => {
+            expect(outer().open).toBe(true);
+            expect(innerCase.shown()).toBe(true);
+          });
+          await flushFor(0);
+          expect(onOpenChange).not.toHaveBeenCalled();
+          expect(innerCase.shown()).toBe(true);
+          expect(innerTrigger()).toHaveAttribute("data-open");
+          expect(onTop(innerPopup())).toBe(true);
+        });
+      }
+    }
+  }
+});
