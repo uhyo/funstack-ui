@@ -21284,7 +21284,9 @@ back": a quiet return still runs "hide all popovers until"). Corrects the step-3
   and `close()` hides no popover).
 - **N4.** The panel reads its box only when something waits in its queue or is registered inside.
 - **N5.** The context-menu move's show half re-joins quietly: the move focuses the first item.
-  The move row now asserts that focus is not in the popover that came back (fails without in
-  Chromium and Firefox). Not "focus on the first item": WebKit (CI) does not leave focus there
-  after this row's synthetic `contextmenu` move, with or without the fix.
+  The move row puts focus on the menu's item before the move and asserts that focus is not in
+  the popover that came back (fails without in Chromium and Firefox). Not "focus on the first
+  item", and not from the popover's own initial focus: in WebKit (CI) the stepped-out popover
+  kept focus through its hide, and the menu's first item does not take it back after this
+  row's synthetic `contextmenu` move.
 - **N6.** The sentence in 3.9.16 "Coming back".

@@ -164,6 +164,9 @@ describe("a fact hide the library performs steps out what is open inside (#259)"
       contextMenu(onOuter, onInner);
       await rightClick(100, 100);
       await settle(() => expect(shown("inner")).toBe(true));
+      // Focus on the menu, not in the popover (which took initial focus at its open): the row
+      // checks where the move leaves it.
+      byId("rename").focus();
       const before = byId("outer").getBoundingClientRect();
       await rightClick(240, 220);
       await settle(() => expect(byId("outer").getBoundingClientRect().left).not.toBe(before.left));
