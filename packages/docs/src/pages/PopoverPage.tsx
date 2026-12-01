@@ -213,9 +213,10 @@ export function PopoverPage() {
       </p>
       <p>
         The same holds when what hides is not a popup: a <code>keepMounted</code> Tabs panel
-        switched away, a <code>&lt;Suspense&gt;</code> fallback shown again over content that was
-        shown, an <code>&lt;Activity&gt;</code> of your own. A popup open inside leaves the screen
-        with it, still open and with no <code>onOpenChange</code>, and comes back with it{" "}
+        switched away, an Accordion or Collapsible panel that closes, a{" "}
+        <code>&lt;Suspense&gt;</code> fallback shown again over content that was shown, an{" "}
+        <code>&lt;Activity&gt;</code> of your own. A popup open inside leaves the screen with it,
+        still open and with no <code>onOpenChange</code>, and comes back with it{" "}
         <strong>without moving focus</strong> (the commit that brings it back may be an arrow key on
         a tab, or data arriving while the user types elsewhere); a modal Dialog takes focus, as it
         must. Content you hide with your own CSS is not covered: close the popup first.

@@ -14,7 +14,7 @@ import { Popover } from "../../popover/index.js";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createLayerGate, hideLayer } from "./layer-gate.js";
+import { createLayerGate, createPanelGate, hideLayer } from "./layer-gate.js";
 import type { LayerDriver } from "./layer-gate.js";
 
 /** Records the test id of every element the platform is asked to show, in call order. */
@@ -408,6 +408,86 @@ describe("closing walks and the fact-hide helper (#259)", () => {
     // The whole tree left the page: nothing hidden in the document.
     screen.getByTestId("menu").remove();
     expect(submenu.hiddenOrRemoved()).toBe(false);
+  });
+});
+
+describe("the gate of a panel layer (#259)", () => {
+  function setup() {
+    const node = document.createElement("div");
+    document.body.append(node);
+    onCleanup(() => node.remove());
+    let open = false;
+    let outerShown = true;
+    const outer = createLayerGate(
+      { current: document.body },
+      driver(() => outerShown),
+    );
+    const panel = createPanelGate(() => open);
+    panel.setElement(node);
+    panel.setOuter(outer);
+    return {
+      panel,
+      setOpen: (next: boolean) => (open = next),
+      setOuterShown: (next: boolean) => (outerShown = next),
+    };
+  }
+
+  it("is shown only while it is open and its own layer is shown", () => {
+    const { panel, setOpen, setOuterShown } = setup();
+    expect(panel.isShown()).toBe(false);
+    setOpen(true);
+    expect(panel.isShown()).toBe(true);
+    setOuterShown(false);
+    expect(panel.isShown()).toBe(false);
+    expect(panel.hiddenOrRemoved()).toBe(true);
+  });
+
+  it("holds back a queued show until it opens, then runs it as a first open (not quietly)", () => {
+    const { panel, setOpen } = setup();
+    const quietAtRun: boolean[] = [];
+    panel.afterShow(() => quietAtRun.push(panel.returnsQuietly()));
+    panel.sync();
+    expect(quietAtRun).toEqual([]);
+    setOpen(true);
+    panel.sync();
+    // The run reads `returnsQuietly()`: true, so a popup that returns is quiet; a first open is
+    // told apart by the popup itself (it was not stepped out).
+    expect(quietAtRun).toEqual([true]);
+    expect(panel.returnsQuietly()).toBe(false);
+    panel.sync();
+    expect(quietAtRun).toEqual([true]);
+  });
+
+  it("passes a step out and a rejoin on to the popups inside; a closing panel steps them out", () => {
+    const { panel, setOpen } = setup();
+    setOpen(true);
+    panel.sync();
+    const calls: string[] = [];
+    const nested = {
+      connected: () => true,
+      stepOut: (popoversOnly: boolean) => calls.push(`step out ${popoversOnly}`),
+      rejoin: () => calls.push(`rejoin quiet=${panel.returnsQuietly()}`),
+    };
+    panel.adopt(nested);
+    panel.stepOut(true);
+    panel.rejoin();
+    expect(calls).toEqual(["step out true", "rejoin quiet=false"]);
+    calls.length = 0;
+    setOpen(false);
+    panel.sync();
+    expect(calls).toEqual(["step out false"]);
+    calls.length = 0;
+    // Opening again: the popups inside re-join, quietly.
+    setOpen(true);
+    panel.sync();
+    expect(calls).toEqual(["rejoin quiet=true"]);
+    // A rejoin asked while it is closed does nothing.
+    calls.length = 0;
+    setOpen(false);
+    panel.sync();
+    calls.length = 0;
+    panel.rejoin();
+    expect(calls).toEqual([]);
   });
 });
 

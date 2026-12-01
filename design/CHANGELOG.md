@@ -21189,3 +21189,39 @@ quiet return brings back come back the same way).
   dismissal after coming back, two panels in one commit). With only the quiet propagation off,
   the two-level row fails; with only the put-back off, the non-modal Dialog rows fail in
   Chromium.
+
+## 2026-12-01, #259 implementation, step 3: panels as layers (`dev/259`)
+
+Implements "Panels are layers" of the #259 design entry. Sections changed: popover.md 2.5
+("Panels are layers": new sub-items "What returns, and what is a first open" and "Chromium's
+display lock").
+
+- **Where.** `layer-gate.ts`: `createPanelGate`, `usePanelLayer(kind, enabled)` and the two
+  kinds, `DETAILS_PANEL` (open while the closest `<details>` is; its `toggle` walks, which
+  covers JS-free mode and a script or find-in-page opening it) and `UNTIL_FOUND_PANEL` (open
+  while the element has no `hidden` attribute; `beforematch` walks). Platform events walk a
+  microtask later (`beforematch` comes before the browser removes `hidden`). The gate keeps its
+  last element while an `<Activity>` detaches the ref, registers on the enclosing gate in every
+  commit and walks in its layout effect, after the popups inside. `Accordion.Panel` and
+  `Collapsible.Panel` (both modes) and `Tabs.Panel` with `keepMounted="until-found"` wrap their
+  children in it (`provide`).
+- **Returning replaces step 2's boundary mark** (`use-apply-open-state.ts`): set whenever the
+  popup is stepped out while committed open (the gate's step-out driver) or found hidden by a
+  boundary while open, cleared at any show and at a commit that finds it closed. The apply
+  effect's direct show is quiet for a returning popup (step 2's boundary case, and a popup that
+  re-renders in the commit that opens its panel); the queue and `rejoin` are quiet when the
+  layer shows quietly (`showingQuietly()`, step 2) or is a panel that opens
+  (`returnsQuietly()`) and the popup returns. Why not "the `rejoin`s quiet, the queue as a first
+  open", as the design read: a popup that re-renders in the commit that closes its panel steps
+  out itself (its effect runs before the panel's walk) and waits in the panel's queue, so at the
+  reopen it would have taken focus; the new row "a popup that re-renders in the commit that
+  closes its panel" pins it. A `defaultOpen` popup in a closed panel keeps its first-open focus.
+  Side effect, accepted: a nested popup stepped out by its container's hide that is shown later
+  by its own effect (not by the container's show: its request was still in flight then) comes
+  back quietly too, as a return.
+- **Chromium's display lock** (found by the rows): a modal Dialog returning in a panel that opens
+  was shown with nothing focusable, focus on `<body>`; the panel's box is read first.
+- **Rows.** `panel-layer.browser.test.tsx` (test plan 7), `layer-gate.test.tsx` (9, the panel
+  gate). With the panel layer disabled, 106 of 108 browser rows fail (Chromium and Firefox; the
+  passing one is "a panel open inside a Dialog that is closed", a guard). With the step-out
+  driver's `returning` off, 44 rows fail (the returns take focus).

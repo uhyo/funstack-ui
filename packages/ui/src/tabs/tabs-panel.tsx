@@ -5,7 +5,9 @@ import { useTransitionBoundary } from "../internal/transition-boundary.js";
 import { instanceTransitionType } from "../internal/transition-types.js";
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
-import { useRender } from "../internal/use-render.js";
+import { UNTIL_FOUND_PANEL, usePanelLayer } from "../internal/overlay/layer-gate.js";
+import { useMergedRefs } from "../internal/use-merged-refs.js";
+import { resolveStateValue, useRender } from "../internal/use-render.js";
 import { useUntilFound } from "./use-until-found.js";
 import { TabsPanelRegisterContext, useTabsContext } from "./tabs-context.js";
 import type { TabsContextValue, TabsOrientation } from "./tabs-context.js";
@@ -153,13 +155,19 @@ function PanelElement({
     disabled: ctx.disabled,
   };
 
+  // `hidden="until-found"` hides the content with its effects running: the Panel is a layer for
+  // the popups inside (conventions 3.9.16, design 5.1). An `<Activity>` panel needs none: the
+  // Popups inside notice it themselves (popover.md 2.5, "A boundary that hides").
+  const layer = usePanelLayer(UNTIL_FOUND_PANEL, untilFound);
+  const untilFoundRefs = useMergedRefs<HTMLDivElement>(untilFoundRef, layer.ref);
+
   const element = useRender<ComponentPropsWithRef<"div">, TabsPanelState>({
     defaultElement: "div",
     render,
     state,
     className,
     style,
-    children,
+    children: (s) => layer.provide(resolveStateValue(children, s)),
     // `tabIndex` defaults to 0 (APG: the panel is a tab stop) and passes through.
     props: { tabIndex: 0, ...rest },
     libraryProps: {
@@ -172,7 +180,7 @@ function PanelElement({
       // Boolean form for SSR; `useUntilFound` upgrades it to "until-found" (conventions 7.4).
       hidden: untilFound ? !selected : undefined,
     },
-    ref: untilFound ? untilFoundRef : undefined,
+    ref: untilFound ? untilFoundRefs : undefined,
   });
 
   return useTransitionBoundary(

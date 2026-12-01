@@ -465,9 +465,24 @@ nothing is in flight or when the rendered value is the latest intent (Dialog 2.5
       `<details>`, `beforematch`), in JS-free mode too: the browser toggles a `<details>`
       without a commit. A Popup inside a closed panel does not show itself: it queues on the
       panel's gate as on any hidden layer, so a `defaultOpen` Popover in a closed Collapsible
-      is shown when the Collapsible opens. A dialog nested in a panel queues and steps out as
-      a popover part does (`hiddenByLayerShow` is about a container's show; a hidden panel
-      holds both kinds back).
+      is shown when the Collapsible opens, as at a first open (initial focus). A dialog nested
+      in a panel queues and steps out as a popover part does (`hiddenByLayerShow` is about a
+      container's show; a hidden panel holds both kinds back).
+      - **What returns, and what is a first open.** A popup **returns** when it was stepped
+        out while committed open and has not been shown since (any step out: a container's
+        walk, a panel's, a boundary's, its own before its layer's show); it is no longer
+        returning once shown or committed closed. A panel that opens runs its queue and its
+        `rejoin`s with `returnsQuietly()` true: a popup that returns comes back without moving
+        focus, one shown there for the first time is an open. Not keyed on queue versus
+        `rejoin`: a popup that re-rendered in the commit that closed its panel stepped itself
+        out and waits in the queue, and is still a return. The direct show of the apply effect
+        (no container being shown) is quiet for a popup that returns. A container's show passes
+        its own quietness on (`showingQuietly()`), whatever returns.
+      - **Chromium's display lock.** Right after a `<details>` opens or `hidden="until-found"`
+        goes, Chromium keeps the content locked (`content-visibility`) until its style is
+        updated, and a modal dialog shown inside before that finds nothing to focus (focus
+        lands on `<body>`). The panel reads its own box (`getBoundingClientRect()`) before it
+        brings anything back.
     - **Closes with its layer** (#259). A Popup may declare that it closes when its layer
       closes rather than step out: Menu sets it on a submenu's Popup (conventions 3.9.16,
       "Parts of one widget"). When the library hides the parent menu as a close (the apply

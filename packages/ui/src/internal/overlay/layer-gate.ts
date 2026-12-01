@@ -16,8 +16,8 @@
 // popovers until" finds nothing to hide and no nested popup is reported as dismissed. The one
 // exception is a popup that "closes with its layer" (a submenu): a closing walk closes it as a
 // fact instead.
-import { createContext } from "react";
-import type { RefObject } from "react";
+import { createContext, createElement, use, useCallback, useLayoutEffect, useState } from "react";
+import type { ReactNode, RefObject } from "react";
 
 /** What a library Popup offers the popups rendered inside it. */
 export interface LayerGate {
@@ -47,11 +47,17 @@ export interface LayerGate {
   /**
    * Whether the layer is bringing back the popups inside it without moving focus (#259,
    * conventions 3.9.16 "Coming back"): true while its queue and `rejoin`s run after a show that
-   * moved no focus (the return after a boundary that hid it) or while a panel that opens
-   * re-joins them. A popup shown from there is shown the same way: no initial focus, the popup
-   * `inert` for the call (a modal dialog still takes focus).
+   * moved no focus (the return after a boundary that hid it). A popup shown from there is shown
+   * the same way: no initial focus, the popup `inert` for the call (a modal dialog still takes
+   * focus).
    */
   readonly showingQuietly: () => boolean;
+  /**
+   * Whether the layer is a panel that opens and is bringing back what is inside it (#259): a
+   * popup that returns (stepped out while open) is shown without moving focus; one shown there
+   * for the first time (open on mount inside the closed panel) is an open, with initial focus.
+   */
+  readonly returnsQuietly: () => boolean;
 }
 
 /** What a layer can ask of a popup inside it (#258). */
@@ -267,6 +273,7 @@ export function createLayerGate<Popup extends HTMLElement>(
       stepped = false;
     },
     showingQuietly: () => quiet,
+    returnsQuietly: () => false,
     quietly: (next, run) => {
       const was = quiet;
       quiet = next;
@@ -294,3 +301,185 @@ export function createLayerGate<Popup extends HTMLElement>(
  * Popup, whose show is the browser's and has no layout effect to wait for).
  */
 export const LayerGateContext = createContext<LayerGate | null>(null);
+
+/** A panel layer's gate (#259): `LayerGate` for the popups inside, `NestedLayer` for its own layer. */
+export interface PanelGate extends LayerGate, NestedLayer {
+  /**
+   * The walk after a commit or a platform event: closed, the popups shown inside step out;
+   * open, what waited for the panel runs, and when it was closed before, the popups inside
+   * re-join (both under `returnsQuietly()`).
+   */
+  readonly sync: () => void;
+  /** The panel element (its last one: kept while an `<Activity>` detaches the ref). */
+  readonly setElement: (element: HTMLElement) => void;
+  /** The enclosing layer (the panel's layout effect, every commit). */
+  readonly setOuter: (outer: LayerGate | null) => void;
+}
+
+/**
+ * The gate of a panel that hides content it keeps mounted with its effects running (#259;
+ * popover.md 2.5, "Panels are layers"): `Accordion.Panel`, `Collapsible.Panel` (a closed
+ * `<details>`), a `Tabs.Panel` with `keepMounted="until-found"`. It has no popup of its own: it
+ * is shown while `isOpen(element)` and its enclosing layer is shown. A step out or a `rejoin`
+ * asked of it is passed on to the popups inside.
+ */
+export function createPanelGate(isOpen: (element: HTMLElement) => boolean): PanelGate {
+  let element: HTMLElement | null = null;
+  let outer: LayerGate | null = null;
+  let wasShown = false;
+  let returning = false;
+  const connected = (): boolean => element !== null && element.isConnected;
+  const isShown = (): boolean =>
+    element !== null && element.isConnected && isOpen(element) && (outer?.isShown() ?? true);
+  const queue = new Set<() => void>();
+  const nested = new Set<NestedLayer>();
+  const live = (): NestedLayer[] => {
+    for (const layer of nested) if (!layer.connected()) nested.delete(layer);
+    return [...nested];
+  };
+  let pruneAt = PRUNE_MIN;
+  const flush = (): void => {
+    if (queue.size === 0 || !isShown()) return;
+    const pending = [...queue];
+    queue.clear();
+    for (const run of pending) run();
+  };
+  const rejoinNested = (): void => {
+    for (const layer of live()) layer.rejoin();
+  };
+  const stepOutNested = (popoversOnly: boolean): void => {
+    for (const layer of live()) layer.stepOut(popoversOnly);
+  };
+  return {
+    isShown,
+    connected,
+    hiddenOrRemoved: () => (connected() ? !isShown() : (outer?.hiddenOrRemoved() ?? false)),
+    // Asked through the panel by its enclosing layer's show: as that layer shows.
+    showingQuietly: () => outer?.showingQuietly() ?? false,
+    returnsQuietly: () => returning || (outer?.returnsQuietly() ?? false),
+    afterShow: (run) => {
+      // A fresh wrapper per call: the same function queued twice stays two entries.
+      const entry = () => run();
+      queue.add(entry);
+      return () => {
+        queue.delete(entry);
+      };
+    },
+    adopt: (layer) => {
+      nested.add(layer);
+      if (nested.size >= pruneAt) {
+        live();
+        pruneAt = Math.max(PRUNE_MIN, nested.size * 2);
+      }
+    },
+    stepOut: (popoversOnly) => stepOutNested(popoversOnly),
+    rejoin: () => {
+      if (!isShown()) return;
+      wasShown = true;
+      flush();
+      rejoinNested();
+    },
+    sync: () => {
+      const shown = isShown();
+      if (!shown) {
+        stepOutNested(false);
+      } else if (wasShown) {
+        flush();
+      } else {
+        // The panel opened (or its layer was shown and it did not hear the `rejoin`): what
+        // returns comes back without moving focus (conventions 3.9.16, "Coming back").
+        // Chromium keeps the content of a `<details>` or `hidden="until-found"` that just opened
+        // locked (`content-visibility`) until its style is updated, and a modal dialog shown
+        // inside before that finds nothing to focus: read the panel's box first.
+        element?.getBoundingClientRect();
+        returning = true;
+        try {
+          flush();
+          rejoinNested();
+        } finally {
+          returning = false;
+        }
+      }
+      wasShown = shown;
+    },
+    setElement: (next) => {
+      element = next;
+    },
+    setOuter: (next) => {
+      outer = next;
+    },
+  };
+}
+
+/**
+ * What tells a panel layer whether it shows its content, and the events that change it without
+ * a commit of the panel (the browser's own changes).
+ */
+export interface PanelKind {
+  readonly isOpen: (element: HTMLElement) => boolean;
+  readonly events: (element: HTMLElement) => readonly (readonly [EventTarget, string])[];
+}
+
+/**
+ * `Accordion.Panel`, `Collapsible.Panel`: open while the closest `<details>` is. Its `toggle`
+ * (the browser's toggle in JS-free mode, find-in-page, a script) walks.
+ */
+export const DETAILS_PANEL: PanelKind = {
+  isOpen: (element) => element.closest("details")?.open ?? true,
+  events: (element) => {
+    const details = element.closest("details");
+    return details === null ? [] : [[details, "toggle"]];
+  },
+};
+
+/**
+ * A `Tabs.Panel` with `keepMounted="until-found"`: open while it has no `hidden` attribute.
+ * `beforematch` (find-in-page, a text fragment) walks; the walk runs a microtask later, after
+ * the browser removed the attribute.
+ */
+export const UNTIL_FOUND_PANEL: PanelKind = {
+  isOpen: (element) => !element.hasAttribute("hidden"),
+  events: (element) => [[element, "beforematch"]],
+};
+
+/** What a panel part gets from `usePanelLayer`. */
+export interface PanelLayer {
+  /** The callback ref for the panel element. */
+  readonly ref: (element: HTMLElement | null) => (() => void) | undefined;
+  /** Wraps the panel's children: they see its gate (unchanged when not `enabled`). */
+  readonly provide: (children: ReactNode) => ReactNode;
+}
+
+/**
+ * The panel layer of a panel part (#259; popover.md 2.5, "Panels are layers"), in both modes:
+ * a gate for its content, registered on the enclosing layer, walking after every commit of the
+ * panel (a layout effect: after the popups inside, whose effects run first) and on `kind`'s
+ * platform events (in a microtask). `enabled: false` (a `Tabs.Panel` without
+ * `keepMounted="until-found"`, which is hidden by an `<Activity>` or unmounted) provides nothing.
+ */
+export function usePanelLayer(kind: PanelKind, enabled = true): PanelLayer {
+  const outer = use(LayerGateContext);
+  const [gate] = useState(() => createPanelGate(kind.isOpen));
+  const ref = useCallback(
+    (element: HTMLElement | null) => {
+      if (!enabled || element === null) return undefined;
+      gate.setElement(element);
+      const sync = (): void => queueMicrotask(gate.sync);
+      const events = kind.events(element);
+      for (const [target, type] of events) target.addEventListener(type, sync);
+      return () => {
+        for (const [target, type] of events) target.removeEventListener(type, sync);
+      };
+    },
+    [gate, kind, enabled],
+  );
+  useLayoutEffect(() => {
+    if (!enabled) return;
+    gate.setOuter(outer);
+    outer?.adopt(gate);
+    gate.sync();
+  });
+  const provide = (children: ReactNode): ReactNode =>
+    enabled ? createElement(LayerGateContext.Provider, { value: gate }, children) : children;
+  return { ref, provide };
+}

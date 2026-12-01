@@ -211,7 +211,8 @@ export function TabsPage() {
                 focus when the tab is selected again (a modal Dialog takes focus).{" "}
                 <code>"until-found"</code>: rendered with <code>hidden="until-found"</code> (in the
                 server HTML as plain <code>hidden</code>, upgraded after hydration; effects live);
-                find-in-page or a text fragment selects the tab.
+                find-in-page or a text fragment selects the tab. A popup open inside leaves the
+                screen and comes back with the panel in both modes.
               </>
             ),
           },
