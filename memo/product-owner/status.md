@@ -529,3 +529,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 - 2026-12-01 Started small items: dev agents on #250 (dev/250), #247 (dev/247), #245 (recheck, dev/245 if needed). Plan: merge, review as needed, ship beta.7.
 - 2026-12-01 #250 merged (5bd9f4c6, CI ok). #245 closed: react-dom drops events during VT prep (Firefox), from closed AlertDialog.Popup transition mounted by Suspense reveal; #246 addendum; filed #257 (docs widen + design question for user). #247 on dev/247: CI + reviewer running.
 - 2026-12-01 #247 merged (ac6c2b7f) + review; follow-up #258. Releasing 0.1.0-beta.7.
+- 2026-12-01 0.1.0-beta.7 RELEASED (latest=beta=beta.7). #257 approved by user ('try the fix'): architect designing on design/257.
