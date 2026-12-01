@@ -21,8 +21,8 @@ Branch `dev/258`. Follow-up of #247 ("Not covered" in its CHANGELOG entry, revie
 - A nested Popover comes back after a reopen-during-exit even without `rejoin` in Chromium: the
   step out's `toggle` calls `setShown(false)`, which re-renders its Popup, whose apply queues on
   the gate. A nested Dialog's `close` re-renders nothing: only `rejoin` covers it.
-- Firefox runs no exit for a `<dialog>` with `overlay`/`display` allow-discrete transitions in
-  these rows: content released at the close. Case 2 rows assert `held` only outside Firefox.
+- Firefox and WebKit (CI) run no exit for a `<dialog>` with `overlay`/`display` allow-discrete transitions in
+  these rows: content released at the close. Case 2 rows assert `held` only in Chromium.
 - Nested modal Dialog inside a `keepMounted` Dialog that closes: stayed `:modal` (page inert),
   and the reopen put the outer above it. Fixed by the same walk.
 

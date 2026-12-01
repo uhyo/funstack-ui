@@ -20847,3 +20847,10 @@ component not re-rendered). `nested-open-on-mount.browser.test.tsx` S2 row: the 
 now hidden while the dialog is closed. jsdom `layer-gate.test.tsx`: the walk order (deepest
 first, `popoversOnly`), `rejoin` and the pruning. Measured with the change disabled (Chromium and
 Firefox): every case 1 row and the S2 row fail in both engines; case 2 as above.
+
+## 2026-12-01, #258 (CI): WebKit does not hold the content either
+
+Corrects the previous entry's "Firefox" bullet: in CI, WebKit also runs no exit for the dialog of
+the case 2 rows (the content is released at the close; the rows failed only on the `held`
+check), so only Chromium exercises the reopen while the content is held, and only Chromium
+asserts it. Firefox and WebKit take the ordinary reopen path and assert the same outcome.

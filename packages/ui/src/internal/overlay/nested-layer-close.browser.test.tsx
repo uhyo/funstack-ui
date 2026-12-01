@@ -315,9 +315,10 @@ describe("a container reopened during its exit animation, the nested popup not r
             outer().getAnimations().length > 0 &&
             trigger !== null &&
             trigger.closest('[style*="display: none"]') === null;
-          // Firefox runs no exit here (the content is released at the close, and the reopen is
-          // the ordinary one); Chromium and WebKit hold it, which is the case under test.
-          if (browserName !== "firefox") expect(held).toBe(true);
+          // Measured: only Chromium holds the content here (the case under test). Firefox and
+          // WebKit run no exit for this dialog (the content is released at the close), and the
+          // reopen is the ordinary one: the same outcome is asserted.
+          if (browserName === "chromium") expect(held).toBe(true);
           const rendersBefore = renders;
           await act(async () => setOpen(true));
           if (held) expect(renders).toBe(rendersBefore);
