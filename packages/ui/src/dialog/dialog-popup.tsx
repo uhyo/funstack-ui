@@ -317,7 +317,7 @@ export function useDialogPopup(
   // waits. Opens on the user's dispatch, `defaultOpen`, a controlled parent, the re-open of a
   // dismissal a controlled parent refused; closes after a part-initiated close settled, a
   // controlled close, or a refused pre-hydration open.
-  useApplyOpenState(ctx, {
+  const layer = useApplyOpenState(ctx, {
     flags,
     exit,
     probe: contentProbe,
@@ -544,7 +544,7 @@ export function useDialogPopup(
   const visible = ctx.deferred || exit.held;
 
   const content = (s: DialogPopupState): ReactNode =>
-    renderOverlayContent({ isLibrary, keepMounted, visible, wrapContent }, () =>
+    renderOverlayContent({ isLibrary, keepMounted, visible, wrapContent, layer }, () =>
       wrapChildren === undefined
         ? resolveStateValue(children, s)
         : wrapChildren(resolveStateValue(children, s)),

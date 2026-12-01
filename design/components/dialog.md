@@ -407,7 +407,13 @@ the dialog at once):
   `autofocus` on the `initialFocus` target (section 6) and call `showModal()` or `show()`,
   inside `withCssTransitionCut` when the Popup has `transition` (10.3). For the re-show of a
   refused fact on a non-modal dialog: no `autofocus`, `inert` for the call (conventions 3.9.4);
-  the `refusedFact` flag is cleared by any commit with committed `false`.
+  the `refusedFact` flag is cleared by any commit with committed `false`. Inside an enclosing
+  library Popup that is not shown yet, the show waits for it and runs right after its show
+  (popover.md 2.5, "after the enclosing layer"). The Popup gives its own content a layer gate
+  in turn: a popover part open in content that mounts with the dialog (a Combobox with
+  `defaultOpen`, or a controlled `open` set in the same update as the dialog's) is shown right
+  after `showModal()` / `show()`, which would otherwise hide it ("hide all popovers until") and
+  report a dismissal.
 - committed `false`, dialog open: set the `libraryClose` marker (2.3) and call
   `close(returnValue)`, inside the same cut when `transition` is set, with the part's value, `""` for a controlled close; not
   `requestClose()`: the veto point was `openChangeAction`. Then return focus if the close commit

@@ -293,7 +293,7 @@ export function usePopoverPopup(
   // The apply effect (design 2.5). Keep this call right after mount reconciliation (as in
   // Dialog.Popup): layout effects run in call order, and at mount the reconciliation's dispatch
   // must come first, so that the first apply sees it in flight and waits.
-  useApplyOpenState(ctx, {
+  const layer = useApplyOpenState(ctx, {
     flags,
     exit,
     probe: contentProbe,
@@ -539,7 +539,7 @@ export function usePopoverPopup(
   const visible = ctx.deferred || exit.held;
   const renderContent = (children: () => ReactNode): ReactNode =>
     renderOverlayContent(
-      { isLibrary, keepMounted: options.keepMounted, visible, wrapContent },
+      { isLibrary, keepMounted: options.keepMounted, visible, wrapContent, layer },
       children,
     );
   return { setElement, visible, renderContent, reshow };

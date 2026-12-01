@@ -3,9 +3,11 @@
 // (Popover, Menu, Combobox) and Dialog.Popup share: the same algorithm over a three-member
 // platform driver (`isShown`, `show`, `hide`). The platform listeners and mount reconciliation
 // stay in each Popup; they differ in order and content.
-import { useLayoutEffect } from "react";
+import { use, useLayoutEffect, useState } from "react";
 import type { RefObject } from "react";
 import type { ContentFocusProbeHook } from "./content-focus-probe.js";
+import { createLayerGate, LayerGateContext } from "./layer-gate.js";
+import type { LayerGate } from "./layer-gate.js";
 import type { CloseHold } from "./overlay-popup.js";
 import type { PopupFlags } from "./overlay-show.js";
 import type { OverlayRootValue } from "./use-overlay-root.js";
@@ -47,17 +49,31 @@ export interface ApplyOpenStateOptions<Popup extends HTMLElement> {
  * Also forgets content that unmounted while the popup stays open, and releases a `held` no exit
  * animation is going to release (4.4).
  *
+ * A show waits for the enclosing library Popup's layer (#247, design 2.5): inside a layer that is
+ * not shown yet it is queued on that layer's gate and runs right after the layer's own show, so
+ * the container's `showModal()` / `show()` / `showPopover()` cannot hide it ("hide all popovers
+ * until"). Returns this Popup's own gate, for its content (`null` in JS-free mode).
+ *
  * A layout effect without deps runs in call order among the component's layout effects: call it
  * right after the Popup's mount reconciliation, whose dispatch makes this wait for it.
  */
 export function useApplyOpenState<Popup extends HTMLElement>(
   ctx: ApplyOpenStateContext<Popup>,
   { flags, exit, probe, isShown, show, hide }: ApplyOpenStateOptions<Popup>,
-): void {
+): LayerGate | null {
+  const outer = use(LayerGateContext);
+  const { popupRef } = ctx;
+  const [gate] = useState(() => createLayerGate(popupRef, isShown));
+  // The library's show, then whatever nested Popup waited for it.
+  const showNow = (element: Popup): void => {
+    show(element);
+    gate.flush();
+  };
   useLayoutEffect(() => {
     if (ctx.mode !== "library") return;
     const element = ctx.popupRef.current;
     if (element === null || !element.isConnected) return;
+    let cancel: (() => void) | undefined;
     // The fact was adopted (or anything else closed the popup in state): a later show is a new
     // open, with initial focus.
     if (!ctx.deferred) flags.factAdopted();
@@ -69,7 +85,20 @@ export function useApplyOpenState<Popup extends HTMLElement>(
       const shown = isShown(element);
       if (ctx.deferred && !shown) {
         // Hidden, but its `toggle` / `close` event has not arrived yet: wait for it.
-        if (!flags.awaitingClose()) show(element);
+        if (!flags.awaitingClose()) {
+          if (outer === null || outer.isShown()) {
+            showNow(element);
+          } else {
+            // Inside a layer that is not shown yet (it opens in this commit, its layout effect
+            // runs after this one): show right after it, or its show would hide this popup.
+            // Cancelled by the next run of this effect, which decides again.
+            cancel = outer.afterShow(() => {
+              if (element.isConnected && !isShown(element) && !flags.awaitingClose()) {
+                showNow(element);
+              }
+            });
+          }
+        }
       } else if (!ctx.deferred && shown) {
         // The library's own hide: the `toggle` / `close` listener recognises it by the echo
         // marker and reports nothing.
@@ -83,5 +112,7 @@ export function useApplyOpenState<Popup extends HTMLElement>(
     // A hold the close commit set (or a fact's commit) that no exit animation is going to
     // release: the popup is hidden and its close event has been handled.
     exit.releaseIfIdle(ctx.deferred, flags.awaitingClose(), isShown(element));
+    return cancel;
   });
+  return ctx.mode === "library" ? gate : null;
 }

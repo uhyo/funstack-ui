@@ -351,7 +351,20 @@ nothing is in flight or when the rendered value is the latest intent (Dialog 2.5
   - **the re-show of a refused fact** (`refusedFact`, conventions 3.9.4): no initial focus
     target, and the popup is `inert` for the duration of the call (unless the consumer set
     `inert`), so the focusing steps find nothing. The flag is set when a fact hides the popup,
-    cleared by any commit with committed `false` and consumed by this show.
+    cleared by any commit with committed `false` and consumed by this show;
+  - **after the enclosing layer** (`internal/overlay/layer-gate.ts`): every library Popup
+    (Popover, Menu, Combobox, MultiSelect, HoverCard, NavigationMenu, and Dialog, AlertDialog,
+    Drawer) gives its content a layer gate. A Popup inside a library Popup whose popup is not
+    shown yet does not show itself: it queues the show on that gate and it runs right after the
+    enclosing Popup's own show, in the same commit's layout phase. Layout effects run children
+    first, so without this a popup that is open when its container opens (`defaultOpen` or
+    `open={true}` inside content that mounts with the container, or one update opening both)
+    would be shown first and then hidden by the container's `showModal()`, `show()` or
+    `showPopover()` (HTML "hide all popovers until"), and that hide would be reported as a
+    dismissal. The declared state wins: both end up shown, the inner one above, and no callback
+    is called. The queued show is cancelled by the next run of the apply effect, which decides
+    again; it re-checks that the popup is still connected, hidden and not `awaitingClose`. A
+    Popup in JS-free mode gives no gate (the browser shows it; nothing waits for it).
 - **Hide** (committed `false`, popup shown): set the `libraryHide` marker, so the `toggle`
   listener recognises the library's own hide and reports nothing (2.3); `hidePopover()`,
   inside the same cut when `transition` is set; then return focus if the close commit
@@ -400,7 +413,10 @@ inner popovers close each other; Escape closes the innermost only; an outside cl
 whole stack (each Root gets its own `onOpenChange(false, { reason: "dismiss" })`); clicking in the outer popup
 closes the inner only; opening an unrelated `auto` popover or a modal dialog *outside* the stack
 closes the stack; a modal Dialog opened from *inside* a Popup keeps the Popup open (it is a DOM
-descendant, never a portal).
+descendant, never a portal). A popup open on mount inside a container that opens in the same
+commit (both `defaultOpen`, or a Combobox with `defaultOpen` in a Dialog's content) is shown
+after its container (2.5, "after the enclosing layer"), so the container's show does not close
+it.
 
 What the platform does not do, and the library does: restore focus when a **nested** popover
 closes. The spec restores focus only for the first popover in a stack, so Escape in an inner

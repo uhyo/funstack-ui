@@ -20426,3 +20426,40 @@ advice ("`transition` has no effect in JS-free mode", the Drawer's swipe hint) a
   see numbers in another locale's format); `Tabs` with no selected tab (no panel is shown); a
   Slider `max` off the step grid (the end of the range is unreachable); `Tooltip.Trigger`
   `provides="name"` with `aria-label` (the name is announced twice).
+
+## 2026-12-01, #247: a nested popup is shown after its container (`dev/247`)
+
+Developer fix within the existing rules, following the product owner's direction for #247 (the
+declared state wins; the platform's hide is no user dismissal). Sections changed: popover.md 2.5
+(the Show bullet's new item "after the enclosing layer") and 2.6, dialog.md 2.5 (the show
+bullet), and the `internal/` index in internal-hooks.md (`layer-gate.ts`).
+
+- **The bug.** Found in the #244 review (S1). The apply effect is a layout effect and layout
+  effects run children first, so a popup open in content that mounts with its container (a
+  Combobox with `defaultOpen` in a Dialog, both `defaultOpen`, one controlled update opening
+  both) called `showPopover()` before the container's `showModal()`, `show()` or
+  `showPopover()`. All three run HTML's "hide all popovers until" (a dialog's `show()` too), so
+  the nested popover was hidden at once and its `toggle` was a fact: `onOpenChange(false, {
+  reason: "dismiss" })`, the popup closed (uncontrolled) or closed and re-opened (controlled,
+  3.9.4). Measured with the fix disabled: every row of
+  `nested-open-on-mount.browser.test.tsx` fails in Chromium and Firefox (Combobox, MultiSelect,
+  Menu, Popover, `NavigationMenu.Item`, a `hint` HoverCard; inside a modal Dialog, AlertDialog,
+  Drawer, non-modal Dialog and Popover; opened by the container's Trigger, both `defaultOpen`,
+  one controlled update). A `manual` HoverCard (the default) was never affected.
+- **Options considered.** (a) Leave the hide and re-show the popup after the container's show,
+  without reporting the hide: needs a way to tell this hide from a real dismissal at the
+  `toggle` (the platform gives none), and the popup flickers through a hide with its
+  `beforetoggle` / `toggle` events. (b) Document `defaultOpen` inside a container as
+  unsupported: loses declared state. (c) **Chosen**: order the shows, so the hide never happens.
+  No public API, no change to what `"dismiss"` means: no fact exists to report.
+- **Mechanism.** `useApplyOpenState` creates a gate per Popup and returns it; the Popup provides
+  it to its content (`renderOverlayContent`). A nested apply effect that would show while its
+  enclosing library Popup is not shown queues the show on that gate; the container runs the
+  queue right after its own library show, in the same layout phase. The next run of the nested
+  effect cancels the entry (at most one per Popup, always the latest commit's). Chains of
+  levels work because a queued show flushes its own gate. JS-free Popups provide no gate.
+- **Not covered.** A popup open *outside* a container that opens (a sibling Popover when a
+  modal Dialog opens) is still closed by the platform and reported as a dismissal (popover.md 7:
+  "a modal dialog opens outside the stack"). A library popup inside a JS-free container is
+  shown at once, as before (the browser shows the container; there is no layout effect to wait
+  for).
