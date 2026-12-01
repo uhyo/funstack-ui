@@ -438,10 +438,9 @@ closes. The spec restores focus only for the first popover in a stack, so Escape
 popover leaves focus on `<body>` in every engine. Section 6.2 has the rule; it is the same rule
 Menu applies to submenus.
 
-One cost to know (as Dialog 2.6): an inner Popup with `transition` set mounts its
-`<ViewTransition>` together with the outer content, and react-dom starts a document view
-transition for any boundary that mounts in a transition commit (#35). Leave `transition` off the
-inner Popup unless the animation is wanted.
+As Dialog 2.6: an inner Popup with `transition` that is closed when the outer content mounts
+costs the outer open nothing (it mounts in two steps, conventions 5.1, #257); one that is
+open at that mount is an `enter` and starts a document view transition (#35).
 
 WebKit: `position-try-fallbacks` on a nested popover had an open hang / CPU-spin bug (WebKit
 302008). It did not bite on WebKit CI (Menu submenus, the nested Combobox listbox, and since
@@ -742,9 +741,12 @@ export interface PopoverPopupProps
    * mode.
    *
    * Static: without `transition` the part renders no `<ViewTransition>`; changing it between
-   * `undefined` and a value remounts the element. A Root inserted by a transition with
-   * `transition` set on its Popup pays the page cross-fade (#35); a plain open does not, because
-   * the children mount under the already-mounted popover element.
+   * `undefined` and a value remounts the element. A plain open starts no view transition for
+   * the mount of the children (they mount under the already-mounted popover element), and a
+   * Popup that mounts closed on the client starts none either: it renders its element one commit
+   * after its mount, before paint, so `ref` is empty in the mount effects of the component that
+   * renders it (conventions 5.1, #257). A Popup that is open when a transition mounts it, or
+   * that `<Suspense>` or `<Activity>` reveals a second time, pays the page cross-fade (#35).
    */
   transition?: ViewTransitionClass;
   className?: StateValue<string | undefined, PopoverPopupState>;
@@ -1261,9 +1263,12 @@ Firefox this is the only way a popover exit can animate.
 
 Mount cost (#35): a plain open starts no document view transition even with `transition` set,
 because the children mount under the always-mounted popover element (the same shield as Dialog
-10.3; verified there by the developer). A `Popover.Root` inserted by a transition with
-`transition` on its Popup, or a nested Popup with `transition` mounting with outer content, pays
-the cross-fade. The page-policy CSS from conventions 5.1 (`::view-transition-old(root),
+10.3; verified there by the developer). A Popup that is closed when it mounts (with a Root a
+transition inserts, with a Suspense reveal, with an outer popup's content) starts none
+either: on the client it mounts in two steps (conventions 5.1, "A closed Popup mounts in two
+steps", #257; Menu, Combobox, MultiSelect and HoverCard get it through the shared code). A
+Popup that is open at its mount, or a mounted one revealed again by `<Suspense>` or
+`<Activity>` with no DOM element in between, pays the cross-fade. The page-policy CSS from conventions 5.1 (`::view-transition-old(root),
 ::view-transition-new(root) { animation: none }`, `::view-transition { pointer-events: none }`)
 is the consumer's choice; keep popover view transitions short (input during one: conventions
 5.1, "Input during a view transition"). With a string, a closed or resting Popup starts no view

@@ -65,7 +65,15 @@ part the test conditionally renders) also gets a **browser-mode row**: with `tra
 a switch or open calls `document.startViewTransition` zero times (spy on it before the
 interaction); with `transition="none"` it is called where the boundary is the top of the inserted
 subtree. Where a new DOM element shields the boundary (Dialog's plain open: children mount under
-the `<dialog>`), the row asserts zero calls in both cases. **Every part with `transition`**
+the `<dialog>`), the row asserts zero calls in both cases. **Every overlay Popup of conventions
+5.1 "A closed Popup mounts in two steps"** (#257) gets the closed-mount rows instead, in all
+three engines, on a root made with `createRoot` (a Suspense retry scheduled under Testing
+Library's `render` is not a retry-lane commit and starts nothing with any code): with
+`transition="fade"` and with `"none"`, a closed Popup placed by a transition, by the first
+reveal of a Suspense boundary and by a navigation transition that suspends calls
+`document.startViewTransition` zero times; with `defaultOpen` the transition mount calls it
+once; a mounted, closed Popup that a Suspense boundary hides and reveals again calls it once
+(the row pins what is not covered, so a React change is noticed). **Every part with `transition`**
 (the type table of conventions 5.1) also gets the **unrelated-update rows** (#242), in all three
 engines, with `transition="fade"`: a transition that changes a sibling **React reaches the part from**
 (conventions 5.1, "Which boundaries a commit reaches": next to the part for the overlay

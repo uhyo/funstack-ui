@@ -526,12 +526,12 @@ the dialog renders `closedby="closerequest"` or `"any"` and both listeners are s
 
 Nested dialogs need nothing from the library: an inner `Dialog.Root` inside an outer Popup gets
 its own ids and context; modal dialogs stack in the top layer; Escape closes the topmost one and
-returns focus to its opener inside the lower one (research, "Nesting"). One cost to know: an
-inner Popup with `transition` set mounts its `<ViewTransition>` together with the outer content,
-and react-dom starts a document view transition for any boundary that mounts in a transition
-commit, whatever `"none"` says (#35): the page cross-fades and the inner open lands about 250 ms
-late. Leave `transition` off the inner Popup (no boundary is rendered then, 10.3) unless the
-animation is wanted.
+returns focus to its opener inside the lower one (research, "Nesting"). An inner Popup with
+`transition` that is closed when the outer content mounts costs the outer open nothing: it
+mounts in two steps (conventions 5.1, #257), so its `<ViewTransition>` is not in the outer
+open's commit. One that is open when it mounts with the outer content (`defaultOpen`) is an
+`enter` in that commit: react-dom starts a document view transition for it, whatever
+`"none"` says (#35).
 
 ### 2.7 Requests and facts: which cause goes where
 
@@ -765,10 +765,12 @@ export interface DialogPopupProps
    * animate with CSS only. Ignored (dev warning) in JS-free mode.
    *
    * Static: without `transition` the part renders no `<ViewTransition>`; changing it between
-   * `undefined` and a value remounts the element. Any value, `"none"` included, makes a mount or
-   * `<Activity>` reveal of this part inside a transition start a document view transition: the
-   * page cross-fades for about 250 ms and the next transition commit waits for it (issue #35,
-   * section 10.3).
+   * `undefined` and a value remounts the element. Any value, `"none"` included, makes a mount of
+   * this part while open, or a second reveal of it by `<Suspense>` or `<Activity>`, inside a
+   * transition start a document view transition: the page cross-fades for about 250 ms and the
+   * next transition commit waits for it (issue #35, section 10.3). A Popup that mounts closed on
+   * the client starts none: it renders its element one commit after its mount, before paint, so
+   * `ref` is empty in the mount effects of the component that renders it (conventions 5.1, #257).
    */
   transition?: ViewTransitionClass;
   className?: StateValue<string | undefined, DialogPopupState>;
@@ -1562,10 +1564,16 @@ keyed on the Root's instance type, which its open and close dispatches add (conv
 start no view transition for anyone else's commit; a map is React's. Cost on open: **a plain open starts no document view transition**, with or without
 `transition`. The Popup's children mount *under* the `<dialog>` element, which is already in the
 DOM, and a host element shields nested boundaries from react-dom's enter tracking (research, "Host
-elements shield nested boundaries"). What does pay the 250 ms root cross-fade is a `<ViewTransition>`
+elements shield nested boundaries"). What would pay the 250 ms root cross-fade is a `<ViewTransition>`
 that is itself the top of an inserted subtree in a transition commit: a nested `Dialog.Root`
 mounted together with outer content (the original #35 report, "delayed inner open"), or any Root
-inserted by a transition, when `transition` is set on it. Types per
+inserted by a transition or revealed by a Suspense boundary. **A Popup that is closed at
+that mount is therefore not in it**: on the client it renders nothing in its mount commit
+and its `<dialog>` and boundary in the sync commit right after (conventions 5.1, "A closed
+Popup mounts in two steps", #257), so the mount starts no view transition and the element
+is never replaced. Its `ref` is empty during the mount commit. What still pays: a Popup
+that is open when it mounts (its `enter`), and a mounted Popup that a Suspense boundary or
+an `<Activity>` hides and reveals again with no DOM element in between. Types per
 the conventions: `fsui-dialog`, `fsui-dialog-open`, `fsui-dialog-close`.
 
 What the boundary sees, and does not:
