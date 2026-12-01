@@ -340,6 +340,8 @@ export function usePopoverPopup(
         }
       : undefined,
     stepOut: (element) => stepOutPopup(element),
+    // JS-free mode: what a script would do; the `toggle` writes the Trigger's `data-open`.
+    jsFreeHide: (element) => element.hidePopover(),
     hide: (element) => {
       withCssTransitionCut(element, hasTransition, () => element.hidePopover());
       // The close commit may have unmounted the focused content before the hide: the platform

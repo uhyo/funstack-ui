@@ -21225,3 +21225,28 @@ display lock").
   gate). With the panel layer disabled, 106 of 108 browser rows fail (Chromium and Firefox; the
   passing one is "a panel open inside a Dialog that is closed", a guard). With the step-out
   driver's `returning` off, 44 rows fail (the returns take focus).
+## 2026-12-01, #259 implementation, step 4: JS-free popups (`dev/259`)
+
+Implements "A Popup in JS-free mode" of the #259 design entry. No section changed.
+
+- **Where.** `use-apply-open-state.ts`: in JS-free mode the apply effect (which did nothing)
+  registers a `NestedLayer` on the enclosing gate whose step out is `jsFreeHide` (Popover,
+  Menu-like and NavigationMenu parts: `hidePopover()`; Dialog: `close()`, what a script would
+  do) and whose `rejoin` does nothing, and its cleanup schedules the same end-of-commit check,
+  which closes the popup when a boundary hid it. The Trigger's `data-open` follows the
+  platform's `toggle`; under an `<Activity>` its listener is detached, and the mount
+  reconciliation (Popover parts) or the Trigger's ref (Dialog) reads the DOM again at the
+  reveal.
+- **Test plan, as written.** Row 8 names "a Popover, Menu and Dialog in JS-free mode": Menu has
+  no JS-free mode (menu.md 2.1), so the rows use a NavigationMenu panel in its place, with a
+  modal and a non-modal Dialog.
+- **Rows.** `jsfree-step-out.browser.test.tsx`: a JS-free Popover, NavigationMenu panel and
+  modal and non-modal Dialog opened by their Trigger inside a `keepMounted` Dialog that closes,
+  a kept Tabs panel switched away, a Collapsible that closes: hidden, not `:modal`, the Trigger
+  without `data-open`, not shown again. All 24 (Chromium and Firefox) fail with the step's
+  sources reverted.
+- **Tooltip inside hidden content (the design's "Not covered", probed).** A Tooltip shown by
+  hover or by focus inside a `keepMounted` Tabs panel switched away, a `keepMounted="until-found"`
+  panel switched away or a Collapsible that closes is hidden by its own rules within the
+  commit's frame in Chromium and Firefox (the trigger stops being rendered: the pointer leaves
+  it, focus goes to `<body>`). Nothing to add; no row.

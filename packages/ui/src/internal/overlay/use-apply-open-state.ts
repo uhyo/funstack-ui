@@ -8,7 +8,7 @@ import type { RefObject } from "react";
 import type { ContentFocusProbeHook } from "./content-focus-probe.js";
 import { useLatest } from "../use-latest.js";
 import { createLayerGate, LayerGateContext } from "./layer-gate.js";
-import type { OwnLayerGate } from "./layer-gate.js";
+import type { NestedLayer, OwnLayerGate } from "./layer-gate.js";
 import type { CloseHold } from "./overlay-popup.js";
 import type { PopupFlags } from "./overlay-show.js";
 import type { OverlayRootValue } from "./use-overlay-root.js";
@@ -60,6 +60,12 @@ export interface ApplyOpenStateOptions<Popup extends HTMLElement> {
   readonly closesWithLayer?:
     | { readonly hide: (element: Popup) => void; readonly report: () => void }
     | undefined;
+  /**
+   * JS-free mode (#259, popover.md 2.5 "A Popup in JS-free mode"): the hide that closes the
+   * popup when what is around it hides, as a script's would (`hidePopover()`, `close()`). The
+   * DOM is its state: the Trigger's `data-open` follows it, and nothing shows it again.
+   */
+  readonly jsFreeHide: (element: Popup) => void;
 }
 
 /**
@@ -106,6 +112,7 @@ export function useApplyOpenState<Popup extends HTMLElement>(
     stepOut,
     hiddenByLayerShow,
     closesWithLayer,
+    jsFreeHide,
   }: ApplyOpenStateOptions<Popup>,
 ): OwnLayerGate | null {
   const outer = use(LayerGateContext);
@@ -143,6 +150,23 @@ export function useApplyOpenState<Popup extends HTMLElement>(
     closeWithLayer,
   });
   const [gate] = useState(() => createLayerGate(popupRef, driver));
+  // A Popup in JS-free mode (#259): no gate for its content (the browser shows it, nothing waits
+  // for it), but a walk of the enclosing layer closes it, and so does a boundary that hides it.
+  // Registered on the enclosing gate for those walks only: no `rejoin`, nothing queued.
+  const jsFreeElement = useRef<Popup | null>(null);
+  const latestJsFreeHide = useLatest({ isShown, jsFreeHide, hiddenByLayerShow });
+  const closeJsFree = (popoversOnly: boolean): void => {
+    const element = jsFreeElement.current;
+    const latest = latestJsFreeHide.current;
+    if (element === null || !element.isConnected || !latest.isShown(element)) return;
+    if (popoversOnly && !latest.hiddenByLayerShow) return;
+    latest.jsFreeHide(element);
+  };
+  const [jsFreeLayer] = useState<NestedLayer>(() => ({
+    connected: () => jsFreeElement.current?.isConnected ?? false,
+    stepOut: closeJsFree,
+    rejoin: () => {},
+  }));
   // The library's show: the popover parts still shown inside step out first (the show would hide
   // them, a dismissal), then whatever nested Popup waited for it, then every nested popup still
   // open comes back, also one that did not re-render in this commit (#258). `quiet`: the popup
@@ -165,6 +189,11 @@ export function useApplyOpenState<Popup extends HTMLElement>(
   // commit.
   const afterDisconnect = (): void => {
     if (link.current.connected) return;
+    if (ctx.mode !== "library") {
+      // A boundary hid a JS-free popup (or it unmounted): hidden with it, which closes it.
+      closeJsFree(false);
+      return;
+    }
     if (gate.connected()) {
       // A boundary hid the Popup's effects with its element still in the document (an
       // `<Activity>` that hides, a Suspense fallback shown again; popover.md 2.5, "A boundary
@@ -193,9 +222,18 @@ export function useApplyOpenState<Popup extends HTMLElement>(
     }
   };
   useLayoutEffect(() => {
-    if (ctx.mode !== "library") return;
     const element = ctx.popupRef.current;
     if (element === null || !element.isConnected) return;
+    if (ctx.mode !== "library") {
+      const shared = link.current;
+      shared.connected = true;
+      jsFreeElement.current = element;
+      outer?.adopt(jsFreeLayer);
+      return () => {
+        shared.connected = false;
+        queueMicrotask(afterDisconnect);
+      };
+    }
     // One object for the Popup's life (the ref is never reassigned).
     const shared = link.current;
     shared.connected = true;
