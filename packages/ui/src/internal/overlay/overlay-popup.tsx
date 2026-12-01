@@ -9,6 +9,8 @@ import type { ReactNode, RefObject, ViewTransitionClass } from "react";
 import { ToolbarContext } from "../toolbar-context.js";
 import { useDevAdvice } from "../use-dev-warning.js";
 import { useExitAnimation } from "./use-exit-animation.js";
+import { LayerGateContext } from "./layer-gate.js";
+import type { LayerGate } from "./layer-gate.js";
 import type { ExitAnimation } from "./use-exit-animation.js";
 
 const isDev = process.env.NODE_ENV !== "production";
@@ -19,6 +21,11 @@ export interface OverlayContentOptions {
   /** Committed open, or held while the exit animates (design/components/popover.md 4.4). */
   readonly visible: boolean;
   readonly wrapContent: (children: ReactNode) => ReactNode;
+  /**
+   * The popup's own layer gate (`useApplyOpenState`'s result): popups inside show after this one
+   * (#247). `null` in JS-free mode.
+   */
+  readonly layer: LayerGate | null;
 }
 
 /**
@@ -26,10 +33,11 @@ export interface OverlayContentOptions {
  * Library mode: rendered while `visible`, or with `keepMounted` inside an `<Activity>` whose mode
  * changes with committed state, inside the Root's transition (conventions 5.5). The content is
  * not part of an enclosing Toolbar's sequence (the engine excludes `[popover]` and `dialog`), so
- * parts inside it see no Toolbar. `children` is called only when rendered.
+ * parts inside it see no Toolbar. Popups inside it see this popup's layer gate. `children` is
+ * called only when rendered.
  */
 export function renderOverlayContent(
-  { isLibrary, keepMounted, visible, wrapContent }: OverlayContentOptions,
+  { isLibrary, keepMounted, visible, wrapContent, layer }: OverlayContentOptions,
   children: () => ReactNode,
 ): ReactNode {
   let node: ReactNode;
@@ -40,7 +48,11 @@ export function renderOverlayContent(
   } else {
     node = visible ? wrapContent(children()) : null;
   }
-  return <ToolbarContext value={null}>{node}</ToolbarContext>;
+  return (
+    <ToolbarContext value={null}>
+      <LayerGateContext value={layer}>{node}</LayerGateContext>
+    </ToolbarContext>
+  );
 }
 
 export interface CloseHold extends ExitAnimation {
