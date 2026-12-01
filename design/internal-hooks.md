@@ -356,7 +356,7 @@ packages/ui/src/internal/
   inline-style-recipes.ts # StyleRecipe, the constant recipes, recipeStyle, the CSS serialiser and valueRule (the per-instance rule, its character guard) (placement.md 12.1); directive-free
   use-inline-style.tsx    # useStyleWithheld (the after-hydration decision), withheldStyle (tokens and value rule), useInlineStyle (an element a part renders itself), useWithheld (placement.md 12.1)
   inline-styled.tsx       # InlineStyled: the client component through which Progress.Root and Meter.Root apply or withhold their custom properties (placement.md 12.1, conventions 7.1)
-  transition-boundary.tsx # the `<ViewTransition default={transition}>` wrapper, only when `transition` is given (5.1)
+  transition-boundary.tsx # the `<ViewTransition default={transition}>` wrapper, only when `transition` is given (5.1); the two-step mount of a closed Popup is overlay/overlay-popup.tsx (5.1, #257)
   pointer-capture.ts      # setPointerCapture that tolerates a pointer the engine no longer tracks; directive-free
   use-value-set.ts        # a set-valued `value` / `defaultValue` prop as a set
   use-hydrated-mount.ts   # whether this mount is the hydration render (useSyncExternalStore)

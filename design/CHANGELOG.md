@@ -20498,3 +20498,162 @@ bullet), and the `internal/` index in internal-hooks.md (`layer-gate.ts`).
   aligned to animation frames, so on a loaded runner the last `pointermove` had not reached the
   page when the row read the offset. `touch.move` now waits for the `pointermove` at its point,
   as `start` and `end` already waited for theirs.
+
+## 2026-12-01, #257: a closed Popup mounts in two steps; every event is dropped while a view transition is prepared (proposed, one decision open)
+
+Design only, on `design/257`; no library code changed. From #245 (a click lost in Firefox
+right after a Suspense reveal) and #246 item 3. Notes and the options in full:
+`memo/architect/257-notes.md`. Probes (Chromium and Firefox, the prototype diff, raw output):
+`memo/architect/probes-257/`.
+
+Sections changed: conventions 5.1 (the opening paragraph, "Rules", "Input during a view
+transition" item 3, the new "A closed Popup mounts in two steps" and "Mounts that still start
+a view transition", the "Committed state" row) and 5.5; `dialog.md` 2.6, 3.3 (the
+`transition` comment) and 10.3; `popover.md` 2.6, 3.3 and 10.2; `hover-card.md` 9;
+`internal-hooks.md` (the `internal/` index); `testing.md` 10.1.
+
+**1. Item 3 is every event, not keystrokes (agreed scope, no decision needed).** react-dom
+19.3.1 sets `_enabled = false` in `commitBeforeMutationEffects` and restores it in
+`flushMutationEffects`, which for a view transition runs in the update callback, 2 to 15 ms
+after `startViewTransition()`. Every trusted event delivered in between is dropped, clicks
+included (#245: Firefox 5 to 16% of tries, Chromium 0 of 40). The text now says so, with the
+click and the keystroke as its two cases, and says that a view transition in which nothing
+animates has the same window. The docs page (Transitions) is the technical writer's.
+
+**2. The fix the user approved to try, as asked, does not hold up; a variant does.** The
+approved idea: a closed Popup that was never opened renders no `<ViewTransition>` until its
+first open. Prototyped and measured (option A below). It removes the mount's view
+transition, and it has three costs that were not known when it was approved:
+
+- Inserting the boundary replaces the popup's element, and the only moment before the first
+  open is **the gesture that opens it**. Whatever the platform or the library attached to
+  the closed element in that gesture is lost: the pointer capture `Menu.ContextTrigger`
+  takes on the hidden popup at `contextmenu` (menu.md 2.6), and the interest relation of an
+  `interestfor` invoker (HoverCard's flagged path; a foreign interest button on a Popover),
+  whose `interest` fires on the old element before the library's request. With `transition`
+  forced on every Popup of the existing Chromium browser suite (two runs each; a row
+  counts when it fails in both runs and in neither run of the unchanged code), option A
+  fails 54 rows more (HoverCard interest, nearly every ContextTrigger row, Combobox, nested
+  popovers; some are tests holding the old element, which is the consumer's hazard too).
+  The two-step mount fails 5 more: the 3 rows that assert the mount's view transition, and
+  2 that are not explained yet (below, "Not probed").
+- A controlled parent that opens the popup for the first time in its own transition (the
+  documented `addTransitionType("fsui-dialog-open")` recipe) has no urgent commit before
+  the open, so the boundary is placed in the open's commit: a map with the type animates as
+  an `enter`; a string, or a map whose types do not match, starts a view transition that
+  the same open does not start the second time (8 existing rows, "the parent's own
+  transition starts none", fail).
+- A consumer's `ref` to the Popup changes element once, at an unpredictable time. A listener
+  attached in a mount effect is silently gone after the first open (measured: `toggle` not
+  heard).
+
+The variant adopted in the text (option B): **the element is not replaced because it is not
+rendered until the boundary can be**. A Popup with `transition` that mounts closed on the
+client renders nothing in its mount commit, and its element inside the boundary in the sync
+commit its mount layout effect schedules. react-dom starts no view transition for a
+sync-lane commit, so the placement is free; from then on the Popup is exactly today's.
+
+|  | Option A: no boundary until the first open | **Option B: two-step mount (in the text)** | Option C: no change |
+| --- | --- | --- | --- |
+| Mount of a closed Popup in a transition, in the first reveal of a Suspense boundary, in a suspending navigation transition | 0 view transitions | 0 | 1 |
+| A mounted, never-opened Popup hidden and revealed again by `<Suspense>` or `<Activity>` (no DOM element in between) | 0 | 1, as today | 1 |
+| First open and close through the library | animate as the second | the same commits as today |  |
+| First open from the parent's own transition | boundary placed in that commit (above) | as today |  |
+| The popup's element | replaced once, during the first opening gesture | created once |  |
+| The consumer's `ref` | changes element at the first open | **empty during the mount commit**, attached before paint |  |
+| Hydrated Popups | must stay as today (a popup found open at hydration would be replaced) | as today |  |
+| `keepMounted` | must stay as today (the content would remount) | covered |  |
+| Extra rows failing with `transition` forced on (Chromium suite) | 54 | 5: the 3 mount rows that must change, 2 unexplained |  |
+
+Also considered and dropped: replacing the element right after mount instead of at the first
+open (the consumer's mount effect holds an element that is gone a moment later, silently);
+a wrapper element as a shield (changes the DOM of every Popup, invalid inside a table);
+`<Activity>` as a shield (not in the server HTML, and it hides the element); resetting the
+two steps whenever the Popup is hidden, to cover second reveals (it relies on how React
+replays an update scheduled inside a hidden tree, and replaces the element on each reveal).
+react-dom clears the "has a boundary below" bit only in host components; nothing without
+DOM shields.
+
+**The decision for the user.** Option B changes one thing a consumer can see beyond the lost
+page transition: on a client mount, the `ref` of a closed Popup with `transition` is empty
+in the mount effects of the component that renders it (it is attached one sync commit later,
+before paint). That, and the choice against the literal form of the approved fix, is the
+user's call:
+
+1. **Adopt option B (recommended).** It fixes the #245 case (the first reveal: measured 1
+   call before, 0 after), cannot break a gesture, keeps every rule for a mounted Popup, and
+   covers `keepMounted`. It leaves second reveals as they are; they are listed in 5.1 with
+   the way around them.
+2. Adopt option A as approved, with its three costs, plus one rule per opening path that
+   touches the element early (ContextTrigger marks the popup at `pointerdown`; interest
+   invokers have no early signal, so a Popup that an `interestfor` button names would have
+   to keep the boundary from mount).
+3. Change nothing in code (option C): item 1 above is documented, and the docs recommend a
+   DOM element around a popup that mounts with a reveal.
+
+Until this is decided the two-step sections are a proposal on this branch; item 1 can be
+merged by itself.
+
+**Test plan (option B).**
+
+Browser, Chromium, Firefox and WebKit, on a root made with `createRoot` (under Testing
+Library's `render` a Suspense retry is not a retry-lane commit: the first-reveal row passes
+with any code). `startViewTransition` spied; counts read 500 ms after the popup's element
+exists. For Dialog, AlertDialog, Drawer, Popover, HoverCard, Menu (and a submenu inside an
+open parent), Combobox and MultiSelect, with `transition="fade"`, `"none"` and a type map:
+
+- a closed Popup placed by `startTransition`: 0 calls (1 before);
+- placed by the first reveal of a Suspense boundary (`use` of a promise): 0 (1 before);
+- placed by a transition that suspends (a route change): 0 (1 before);
+- `keepMounted`, the same three: 0;
+- `defaultOpen`, placed by `startTransition`: 1, and the popup's `::view-transition-new`
+  runs the class (the `enter`);
+- a closed Popup inside a Dialog's content, the outer Popup without `transition`, the outer
+  dialog opened: 0 (replaces the jsdom row "the nested Popup mounting with the outer content
+  starts one" and the browser rows "a Root inserted by a transition (`transition="none"`)"
+  of `transition-boundary.browser.test.tsx` and `popover.browser.test.tsx`, which assert 1);
+- pinned as not covered: a mounted, closed Popup whose Suspense boundary shows its fallback
+  again and reveals: 1; the same inside a `<div>` that mounts with it: 0;
+- the first open and the first close through the Trigger and a Close part: 1 call each,
+  the same types and the same animating pseudo-elements as the second open and close;
+- controlled, the parent's own transition with `addTransitionType("fsui-dialog-open")` and
+  a map: 1 call at the first open, with the class; with a string: 0 (the existing rows,
+  unchanged);
+- a mount commit that runs a view transition of its own (a consumer's `<ViewTransition
+  enter>` placed with the Root): 1 call, the popup's element exists within a frame, no
+  console output, and a Trigger click made as soon as the Trigger exists opens the popup;
+- #245 as a row: Firefox, a button revealed by a Suspense boundary together with a closed
+  `AlertDialog.Popup transition="fade"`, clicked with a real pointer as soon as it is
+  hittable, 40 tries: every click handled (before: 5 to 16% lost).
+
+jsdom:
+
+- client mount, closed, with `transition`: no popup element after the first commit of a
+  `createRoot` render committed through a transition, the element after the next one; the
+  consumer's callback ref is called once, with the element; an object ref is `null` in the
+  parent's layout effect and mount effect and set after;
+- hydration (`hydrateRoot` over server HTML): the element is the server's (same node), the
+  ref is set in the parent's mount effect, a popup found open is not replaced (3.9.12 rows
+  unchanged);
+- `renderToString`: the element is in the HTML with and without `transition`;
+- open at mount, JS-free mode, and no `transition`: the element is there in the first
+  commit;
+- a Popup mounted under `<Activity mode="hidden">`: no element while hidden, the element
+  after the reveal; StrictMode: one element, the ref attached once after the double effects;
+- the Trigger's "no Popup is rendered for this Root" development check and
+  `Menu.ContextTrigger`'s do not fire for a Popup in step one (the prototype logged the
+  first one; `dialog-trigger.tsx`);
+- an open requested in step one (the Root's `open` set in the parent's layout effect): the
+  popup is shown, nothing is lost;
+- the existing suites unchanged. Measured with the prototype in Chromium: the browser suite
+  fails only the three rows named above.
+
+**Not probed.** The two rows that failed with `transition` forced on and the two-step
+prototype, in both runs: HoverCard "disabled removes `interestfor` and closes a shown card"
+(the attribute is still there right after the `rerender`) and Combobox "a quick click on
+`Combobox.Label` keeps the typed text (`allowCustomValue: false`)" (its sibling rows fail
+with the unchanged code as well when `transition` is forced). Neither touches a mount; the
+developer checks both before the change lands. WebKit (not runnable here; the cause is in react-dom). A real pointer in
+Firefox against the two-step mount (the #245 row above is the check; the window cannot
+exist without a view transition). Submenus and Combobox in the mount rows (they share the
+code path of Menu and Popover, which were probed).

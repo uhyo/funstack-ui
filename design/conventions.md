@@ -2551,7 +2551,8 @@ state (3.2: a Panel, a library-driven Popup) renders a `<ViewTransition>` as the
 before any DOM element, **only when `transition !== undefined`**. With the prop absent the part
 renders no boundary at all (`internal/transition-boundary.tsx`). A type map is forwarded as
 `default`; **a string is turned into a type map keyed on the instance's own dispatch** ("The
-string is a type map", below).
+string is a type map", below). An overlay Popup that mounts closed renders its element and
+the boundary one commit later ("A closed Popup mounts in two steps", below).
 
 Why: react-dom starts a document view transition whenever a `<ViewTransition>` **mounts** in a
 transition-lane commit or is **revealed by `<Activity>`**, whatever `default`, `enter` or a type
@@ -2766,11 +2767,13 @@ Rules:
   Development warns once when that happens.
 - An explicit `transition="none"` **keeps the boundary**, so a consumer who switches between
   `"none"` and a class at runtime does so without a remount, and accepts the mount cost.
-- Server rendering is unaffected: the decision is a pure function of props on both sides.
+- Server rendering is unaffected: whether a part has a boundary is a pure function of props on
+  both sides, and a hydrated Popup is never mounted in two steps.
 - Any `transition` value, including a type map whose types do not match the commit, makes
   **mounts and reveals** of that part run the page cross-fade (rollbacks and snap-backs that carry
-  no `fsui-*` types included). The consumer docs for `transition` say so and show the opt-in
-  page-policy CSS, which is the consumer's choice, never shipped by the library:
+  no `fsui-*` types included), except the client mount of a closed Popup ("Mounts that still
+  start a view transition", below, is the list). The consumer docs for `transition` say so and
+  show the opt-in page-policy CSS, which is the consumer's choice, never shipped by the library:
 
   ```css
   /* No page-wide cross-fade for any view transition on this page. */
@@ -2796,17 +2799,113 @@ Rules:
    the overlay covers the viewport and a click is **lost, not delayed**;
    `::view-transition { pointer-events: none }` restores it. The rule is therefore correct and
    needed in Firefox, and does nothing for case 1.
-3. **A keystroke can be lost.** react-dom does not run `onChange` for an `input` event that
-   arrives between its `startViewTransition()` call and the update callback (about one frame),
-   and the commit then writes the stale `value` back: a controlled text input drops that
-   character. Nothing in CSS or in the library prevents it; what helps is not starting view
-   transitions while the user types.
+3. **Every event that arrives while a view transition is being prepared is dropped, clicks
+   included.** react-dom switches its event system off in the before-mutation phase of the
+   commit and switches it back on in the view transition's update callback (`_enabled` in
+   react-dom 19.3.1), which the browser calls 2 to 15 ms after `startViewTransition()`,
+   about one frame. A trusted event the browser delivers in that window reaches its target
+   and bubbles through the document, but React calls no handler for it: no `onClick`, no
+   `onChange`, no `onKeyDown`, and none of the library's handlers, which are React's. It is
+   not replayed. Two cases:
+   - a click is lost. Firefox delivers clicks in the window often (5 to 16% of the tries
+     in the #245 probe, where a click followed a Suspense reveal that started a view
+     transition); Chromium delivered none in 40 tries;
+   - a keystroke is lost in a controlled text input, in Chromium and Firefox: the `input`
+     event changes the DOM value, `onChange` is not called, and the commit writes the stale
+     `value` back.
+
+   Nothing in CSS or in the library prevents it, and it does not depend on what animates:
+   a view transition in which nothing is visible has the same window. What helps is not
+   starting one while the user acts.
 4. While a view transition runs, every later transition commit waits for it.
 
 So the only real mitigation is fewer and shorter view transitions: the string form above for
-the library's parts, type maps with `default: "none"` on the consumer's own boundaries, no
-CSS `view-transition-name` on a region that holds controls, short animations. What should be
-reported to React is drafted in `memo/architect/242-upstream-report.md`.
+the library's parts, the two-step mount of a closed Popup (below), type maps with
+`default: "none"` on the consumer's own boundaries, no CSS `view-transition-name` on a region
+that holds controls, short animations. What should be reported to React is drafted in
+`memo/architect/242-upstream-report.md` (#246; item 3 there gets the click case).
+
+**A closed Popup mounts in two steps (#257).** A `<ViewTransition>` that is placed in a
+transition or retry commit starts a view transition whatever its classes say (above), and a
+closed popup is placed whenever the content around it is: a row's AlertDialog with the
+table a Suspense boundary reveals, a Popover on a page a navigation mounts. Nothing visible
+enters, the page still runs a view transition, and item 3 above applies to the click that
+follows. So the Popup stays out of that commit:
+
+| | |
+| --- | --- |
+| Parts | `Dialog.Popup`, `AlertDialog.Popup`, `Drawer.Popup`, `Popover.Popup`, `HoverCard.Popup`, `Menu.Popup` (a submenu's included), `Combobox.Popup`, `MultiSelect.Popup` |
+| When | library mode, `transition !== undefined` (`"none"` included), the Root closed in the Popup's first render (deferred and optimistic `open` both `false`), and the mount is client-created (`useHydratedMount()` is `false`). `keepMounted` makes no difference |
+| Step one: the mount commit | the Popup renders **nothing**: no element, no boundary, no children. Its hooks run |
+| Step two | the Popup's mount layout effect sets a state of its own; React renders it in the sync lane right after the commit, before the browser paints (after the update callback, when the mount commit ran a view transition of its own). From that render on the Popup renders what it always does, the element inside its boundary (and the `keepMounted` content in its hidden `<Activity>`), and never goes back |
+
+Why it costs nothing: react-dom starts a view transition only for a commit whose lanes are
+all transition, retry or idle lanes. The second commit is a sync-lane commit, so the boundary
+placed in it is not tracked. Measured in Chromium and Firefox
+(`memo/architect/probes-257/`): the mount of a closed Dialog, Popover or Menu with
+`transition="fade"` in a transition, in the first reveal of a Suspense boundary and in a
+navigation transition that suspends called `document.startViewTransition` once before and
+zero times with the two steps; the first open and close after it ran one view transition
+each, with the same types and the same animating pseudo-elements as the second.
+
+What it leaves as it was:
+
+- **The element is created once.** There is no remount, at the first open or later: the
+  boundary is there before anything can open the popup, so every open is an `update` of a
+  mounted boundary, on every path of 3.9 (a Trigger, a key, a foreign invoker, an interest
+  invoker, a controlled parent's urgent write or own transition). Nothing in this section,
+  5.3 or 3.9 changes for a mounted Popup.
+- **Open at mount** (`defaultOpen`, a controlled `open={true}`): one step, as before. The
+  mount is the popup's `enter` and animates with the string.
+- **Hydration**: one step. Hydration places nothing and starts no view transition, the
+  server HTML has the element, and a click before hydration can have opened it (3.9.12).
+- **JS-free mode**, and a Popup without `transition`: no boundary, one step.
+
+What a consumer can observe, and the docs of `transition` on each of these Popups say it:
+
+- **The Popup's `ref` is empty during the mount commit.** A layout effect or a mount effect
+  (`useEffect(…, [])`) of the component that renders the Popup reads `ref.current === null`
+  there; the element is attached in the commit that follows, before paint. A callback ref
+  gets the element then, once. Code that needs the element reads the ref when it uses it (an
+  event handler), or is a callback ref. The same holds for `document.getElementById` with
+  the popup's id.
+- A Popup that mounts inside a hidden `<Activity>` (a `keepMounted` panel, an outer popup's
+  kept content) does step two when the `<Activity>` is revealed: layout effects do not run
+  while hidden. Its ref is empty while hidden in any case.
+
+For implementers: a part or a development check that looks for the Popup at mount (the
+Trigger's "no Popup is rendered for this Root" check, `Menu.ContextTrigger`'s) must count a
+Popup in step one as rendered; the Popup registers itself with the Root from its first
+render, not from its element's ref. Step one ends early when an open is asked for: the
+Popup renders its element in the first render in which the Root's optimistic or deferred
+`open` is `true`. That can only happen when the mount commit itself ran a view transition
+(a consumer's boundary entering with the page): React holds the sync render until that
+view transition's update callback has returned, about a frame (measured: 2 to 7 ms), and a
+Trigger click can land in between. Otherwise no event runs between the two commits.
+
+Not in the rule, because the boundary is already shielded at mount by a DOM element of the
+component that mounts with it (the Root's element, the Item's `<li>`):
+`NavigationMenu.Popup`, `Tabs.Panel`, `Accordion.Item` and `Panel`, `Collapsible.Panel`.
+Not in the rule, because the part is visible when it mounts and `enter` animates that mount
+with the consumer's class: `Collapsible.Root`, `Button`.
+
+Options not taken are in `design/CHANGELOG.md` (#257): leaving the boundary out until the
+first open replaces the popup's element during the gesture that opens it.
+
+**Mounts that still start a view transition.** With any `transition` value, in a commit
+whose lanes are all transition, retry or idle lanes, when no DOM element that mounts or is
+revealed with the part lies between it and the top of the inserted or revealed subtree:
+
+| Mount or reveal | Why it is not avoided |
+| --- | --- |
+| A Popup that is open when it mounts | the mount is its `enter` |
+| A mounted Popup, closed or open, that a `<Suspense>` boundary hides behind its fallback and reveals again, or that an `<Activity>` hides and reveals again | the boundary exists by then, and react-dom tracks a reveal like a placement. Avoided by a DOM element around the popup inside the boundary, or by not showing the fallback again (a transition keeps the old content) |
+| A hydrated Popup in the same reveals | the same (its first reveal is hydration, which starts none) |
+| `Tabs.Panel` with `keepMounted` `false` or `true` on a switch, `Accordion.Item` inserted into a mounted Accordion | the mount or reveal is the animation asked for |
+| `Collapsible.Root`, `Button` placed by a transition or a reveal | the part is visible when it mounts; `enter` animates it |
+| A consumer's own `<ViewTransition>` | React's rule |
+
+Each of them has the event window of item 3.
 
 **Parts without a `transition` prop.** "Every animatable part has `transition`" means every part
 whose mount, unmount or **committed** library state changes what it shows. Four kinds of part
@@ -2891,7 +2990,7 @@ Per kind of part:
 | Part renders | Animate with | Why |
 | --- | --- | --- |
 | Optimistic state (a checkable, `Tabs.Tab`, `Accordion.Trigger`, `Collapsible.Trigger`, `Tabs.Indicator`): no `transition` prop | CSS `transition` on the data attribute or on the anchored insets (`[data-pressed]`, `[data-selected]`, `position-anchor` following the optimistic tab) | The flip lands in a sync-lane commit; `<ViewTransition>` never fires for it, on click or on rollback. |
-| Committed state (`Tabs.Panel`, `Accordion.Panel`, a library-driven `Popup`) | `transition` prop | The change lands in the transition-lane commit that settles the action, which carries the part's types. Mount-prone parts (a Panel with `keepMounted={false}` or `true`) pay the page cross-fade on every mount or reveal once `transition` is set; with `"until-found"` only updates happen. A boundary that mounts *under a new DOM element* is shielded: Dialog's children mount under the `<dialog>` element on a plain open, so a plain open starts no view transition even with `transition` set; only a nested Popup mounting together with outer content, or a Root inserted by a transition, pays. |
+| Committed state (`Tabs.Panel`, `Accordion.Panel`, a library-driven `Popup`) | `transition` prop | The change lands in the transition-lane commit that settles the action, which carries the part's types. Mount-prone parts (a Panel with `keepMounted={false}` or `true`) pay the page cross-fade on every mount or reveal once `transition` is set; with `"until-found"` only updates happen. A boundary that mounts *under a new DOM element* is shielded: Dialog's children mount under the `<dialog>` element on a plain open, so a plain open starts no view transition even with `transition` set. A closed Popup that mounts with outer content, or with a Root a transition inserts, starts none either (5.1, "A closed Popup mounts in two steps"); one that is open at its mount pays. |
 | `pending` leaving (Button), content the parent changes in the same commit as the library's dispatch | `transition` prop | Same commit as above. |
 | A controlled change from the parent's own transition that is an `update` of the part (5.1: not one that mounts or reveals it), a snap-back, content that changes inside the part in a commit of its own | a map keyed on the public kind plus `addTransitionType` with it in the parent's transition; or a map with a `default` entry; or the consumer's own `<ViewTransition>` inside the part | The commit carries no `fsui-*` types (section 5.3), so a string resolves `"none"` and starts nothing. |
 | Any part with `transition` absent | nothing (no boundary rendered) | Baseline timing; a switch or open calls no `startViewTransition`. |
@@ -3084,6 +3183,12 @@ Every `transition` example in the docs carries this block. No JS-level `matchMed
   in a `startTransition` of its own (Button).
 - A new part with `transition` gets the browser row of `testing.md` 10.1 that counts
   `startViewTransition` calls for an unrelated transition while the part is mounted.
+- **A part whose boundary is the top of its output and which shows nothing when it mounts**
+  (a closed overlay Popup) mounts in two steps (5.1, #257): nothing in the mount commit, the
+  element and the boundary in the sync commit its mount layout effect schedules. Never
+  insert or remove a boundary around a mounted element instead: that replaces the element.
+  The two steps live in `internal/overlay/overlay-popup.tsx`, next to `renderOverlayContent`,
+  not in `useTransitionBoundary`, whose callers always have an element.
 - `<ViewTransition>` renders no DOM and is safe in server-rendered trees; hydration is not a
   transition, so there is no enter animation on first paint. Streamed Suspense reveals inside a
   boundary may animate; this is unverified and not documented as a feature until a demo confirms it.

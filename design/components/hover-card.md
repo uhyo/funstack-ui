@@ -727,9 +727,11 @@ The library ships no CSS.
 
 CSS is the recommended animation for a HoverCard, because every close a user causes is a fact
 and only CSS animates those. `transition` earns its place for the skeleton-to-content swap and
-for consumers who drive `open` themselves. Any `transition` value has the mount cost of
-conventions 5.1; a plain open pays none, because the children mount under the always-mounted
-popover element.
+for consumers who drive `open` themselves. A card that mounts closed, which is every card
+in a list of mentions, starts no view transition with any `transition` value (it mounts in
+two steps, conventions 5.1, #257), and a plain open pays none for its children, which mount
+under the mounted popover element. A second reveal of a mounted card by `<Suspense>` or
+`<Activity>` has the mount cost of conventions 5.1.
 
 ---
 

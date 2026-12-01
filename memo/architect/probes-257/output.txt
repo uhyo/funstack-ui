@@ -1,0 +1,294 @@
+# Chromium, then Firefox (each `report` row is followed by its lines). Modes: off = unchanged,
+# on = option A (enter none), enter = option A (enter class), two = option B.
+# The MOUNT ... suspense rows use Testing Library's render and are not valid (257-notes.md,
+# 'A harness trap'); the REVEAL and RAW rows use createRoot.
+ FAIL  |browser (chromium)| src/__probe257/coexist.browser.test.tsx > probe 257 coexist > report
+COEXIST off keep=false page=false | VT=2 | row at 16ms, popup present then=true, row click handled=1 | VT@10 ref@15 VT@521 | opens after=true | console.error=0 warn=0 
+COEXIST off keep=false page=true | VT=2 | row at 6ms, popup present then=true, row click handled=1 | VT@3 ref@5 VT@510 | opens after=true | console.error=0 warn=0 
+COEXIST off keep=true page=false | VT=2 | row at 5ms, popup present then=true, row click handled=1 | VT@3 ref@4 VT@509 | opens after=true | console.error=0 warn=0 
+COEXIST off keep=true page=true | VT=2 | row at 7ms, popup present then=true, row click handled=1 | VT@2 ref@4 VT@510 | opens after=true | console.error=0 warn=0 
+COEXIST on keep=false page=false | VT=1 | row at 5ms, popup present then=true, row click handled=1 | ref@2 ref-detach@507 ref@507 VT@508 | opens after=true | console.error=0 warn=0 
+COEXIST on keep=false page=true | VT=2 | row at 5ms, popup present then=true, row click handled=1 | VT@2 ref@4 ref-detach@507 ref@507 VT@508 | opens after=true | console.error=0 warn=0 
+COEXIST on keep=true page=false | VT=2 | row at 6ms, popup present then=true, row click handled=1 | VT@2 ref@4 VT@509 | opens after=true | console.error=0 warn=0 
+COEXIST on keep=true page=true | VT=2 | row at 7ms, popup present then=true, row click handled=1 | VT@2 ref@4 VT@510 | opens after=true | console.error=0 warn=0 
+COEXIST two keep=false page=false | VT=1 | row at 5ms, popup present then=true, row click handled=1 | ref@3 VT@508 | opens after=true | console.error=1 warn=0 Dialog.Trigger: no Dialog.Popup is rendered for this Dialog.Root; the trigger op
+COEXIST two keep=false page=true | VT=2 | row at 5ms, popup present then=false, row click handled=1 | VT@2 ref@7 VT@507 | opens after=true | console.error=1 warn=0 Dialog.Trigger: no Dialog.Popup is rendered for this Dialog.Root; the trigger op
+COEXIST two keep=true page=false | VT=1 | row at 5ms, popup present then=true, row click handled=1 | ref@3 VT@508 | opens after=true | console.error=1 warn=0 Dialog.Trigger: no Dialog.Popup is rendered for this Dialog.Root; the trigger op
+COEXIST two keep=true page=true | VT=2 | row at 7ms, popup present then=true, row click handled=1 | VT@2 ref@7 VT@510 | opens after=true | console.error=1 warn=0 Dialog.Trigger: no Dialog.Popup is rendered for this Dialog.Root; the trigger op
+ FAIL  |browser (chromium)| src/__probe257/lazy.browser.test.tsx > probe 257 > report
+MOUNT off | dialog keep=false transition | VT calls: 1 [<none>]
+MOUNT off | dialog keep=false suspense | VT calls: 0 
+MOUNT off | dialog keep=true transition | VT calls: 1 [<none>]
+MOUNT off | dialog keep=true suspense | VT calls: 0 
+MOUNT off | popover keep=false transition | VT calls: 1 [<none>]
+MOUNT off | popover keep=false suspense | VT calls: 0 
+MOUNT off | popover keep=true transition | VT calls: 1 [<none>]
+MOUNT off | popover keep=true suspense | VT calls: 0 
+MOUNT off | menu keep=false transition | VT calls: 1 [<none>]
+MOUNT off | menu keep=false suspense | VT calls: 0 
+MOUNT off | menu keep=true transition | VT calls: 1 [<none>]
+MOUNT off | menu keep=true suspense | VT calls: 0 
+OPEN off | dialog string | sameElement=true sameTrigger=true | open1: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | close1: VT [dialog,dialog-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true | open2: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | close2: VT [dialog,dialog-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true
+OPEN off | dialog map | sameElement=true sameTrigger=true | open1: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | close1: VT [dialog,dialog-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true | open2: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | close2: VT [dialog,dialog-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true
+OPEN off | popover string | sameElement=true sameTrigger=true | open1: opened=true VT [popover,popover-open,INST] #0 ::view-transition-new:probe-in | close1: VT [popover,popover-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true | open2: opened=true VT [popover,popover-open,INST] #0 ::view-transition-new:probe-in | close2: VT [popover,popover-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true
+OPEN off | menu string | sameElement=true sameTrigger=true | open1: opened=true VT [menu,menu-open,INST] #0 ::view-transition-new:probe-in | close1: VT [menu,menu-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true | open2: opened=true VT [menu,menu-open,INST] #0 ::view-transition-new:probe-in | close2: VT [menu,menu-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true
+CTRL off | urgent string | sameElement=true | open1: opened=true VT none  | open2: opened=true VT none 
+CTRL off | urgent map | sameElement=true | open1: opened=true VT none  | open2: opened=true VT none 
+CTRL off | parentTransition+type string | sameElement=true | open1: opened=true VT none  | open2: opened=true VT none 
+CTRL off | parentTransition+type map | sameElement=true | open1: opened=true VT [dialog-open] #0 ::view-transition-new:probe-in | open2: opened=true VT [dialog-open] #0 ::view-transition-new:probe-in
+CTRL off | parentTransition string | sameElement=true | open1: opened=true VT none  | open2: opened=true VT none 
+CTRL off | parentTransition map | sameElement=true | open1: opened=true VT none  | open2: opened=true VT none 
+CTRL off | openChangeAction string | sameElement=true | open1: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | open2: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in
+CTRL off | openChangeAction map | sameElement=true | open1: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | open2: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in
+IDENT off | ref-attach,effect:ref=el,toggle-heard | focusInsideAfterOpen=true
+MOUNT on | dialog keep=false transition | VT calls: 0 
+MOUNT on | dialog keep=false suspense | VT calls: 0 
+MOUNT on | dialog keep=true transition | VT calls: 1 [<none>]
+MOUNT on | dialog keep=true suspense | VT calls: 0 
+MOUNT on | popover keep=false transition | VT calls: 0 
+MOUNT on | popover keep=false suspense | VT calls: 0 
+MOUNT on | popover keep=true transition | VT calls: 1 [<none>]
+MOUNT on | popover keep=true suspense | VT calls: 0 
+MOUNT on | menu keep=false transition | VT calls: 0 
+MOUNT on | menu keep=false suspense | VT calls: 0 
+MOUNT on | menu keep=true transition | VT calls: 1 [<none>]
+MOUNT on | menu keep=true suspense | VT calls: 0 
+OPEN on | dialog string | sameElement=false sameTrigger=true | open1: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | close1: VT [dialog,dialog-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true | open2: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | close2: VT [dialog,dialog-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true
+OPEN on | dialog map | sameElement=false sameTrigger=true | open1: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | close1: VT [dialog,dialog-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true | open2: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | close2: VT [dialog,dialog-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true
+OPEN on | popover string | sameElement=false sameTrigger=true | open1: opened=true VT [popover,popover-open,INST] #0 ::view-transition-new:probe-in | close1: VT [popover,popover-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true | open2: opened=true VT [popover,popover-open,INST] #0 ::view-transition-new:probe-in | close2: VT [popover,popover-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true
+OPEN on | menu string | sameElement=false sameTrigger=true | open1: opened=true VT [menu,menu-open,INST] #0 ::view-transition-new:probe-in | close1: VT [menu,menu-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true | open2: opened=true VT [menu,menu-open,INST] #0 ::view-transition-new:probe-in | close2: VT [menu,menu-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true
+CTRL on | urgent string | sameElement=false | open1: opened=true VT none  | open2: opened=true VT none 
+CTRL on | urgent map | sameElement=false | open1: opened=true VT none  | open2: opened=true VT none 
+CTRL on | parentTransition+type string | sameElement=false | open1: opened=true VT [dialog-open] #0 no-class-anim | open2: opened=true VT none 
+CTRL on | parentTransition+type map | sameElement=false | open1: opened=true VT [dialog-open] #0 ::view-transition-new:probe-in | open2: opened=true VT [dialog-open] #0 ::view-transition-new:probe-in
+CTRL on | parentTransition string | sameElement=false | open1: opened=true VT [<none>] #0 no-class-anim | open2: opened=true VT none 
+CTRL on | parentTransition map | sameElement=false | open1: opened=true VT [<none>] #0 no-class-anim | open2: opened=true VT none 
+CTRL on | openChangeAction string | sameElement=false | open1: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | open2: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in
+CTRL on | openChangeAction map | sameElement=false | open1: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | open2: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in
+IDENT on | ref-attach,effect:ref=el,ref-detach,ref-attach | focusInsideAfterOpen=true
+MOUNT enter | dialog keep=false transition | VT calls: 0 
+MOUNT enter | dialog keep=false suspense | VT calls: 0 
+MOUNT enter | dialog keep=true transition | VT calls: 1 [<none>]
+MOUNT enter | dialog keep=true suspense | VT calls: 0 
+MOUNT enter | popover keep=false transition | VT calls: 0 
+MOUNT enter | popover keep=false suspense | VT calls: 0 
+MOUNT enter | popover keep=true transition | VT calls: 1 [<none>]
+MOUNT enter | popover keep=true suspense | VT calls: 0 
+MOUNT enter | menu keep=false transition | VT calls: 0 
+MOUNT enter | menu keep=false suspense | VT calls: 0 
+MOUNT enter | menu keep=true transition | VT calls: 1 [<none>]
+MOUNT enter | menu keep=true suspense | VT calls: 0 
+OPEN enter | dialog string | sameElement=false sameTrigger=true | open1: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | close1: VT [dialog,dialog-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true | open2: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | close2: VT [dialog,dialog-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true
+OPEN enter | dialog map | sameElement=false sameTrigger=true | open1: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | close1: VT [dialog,dialog-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true | open2: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | close2: VT [dialog,dialog-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true
+OPEN enter | popover string | sameElement=false sameTrigger=true | open1: opened=true VT [popover,popover-open,INST] #0 ::view-transition-new:probe-in | close1: VT [popover,popover-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true | open2: opened=true VT [popover,popover-open,INST] #0 ::view-transition-new:probe-in | close2: VT [popover,popover-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true
+OPEN enter | menu string | sameElement=false sameTrigger=true | open1: opened=true VT [menu,menu-open,INST] #0 ::view-transition-new:probe-in | close1: VT [menu,menu-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true | open2: opened=true VT [menu,menu-open,INST] #0 ::view-transition-new:probe-in | close2: VT [menu,menu-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true
+CTRL enter | urgent string | sameElement=false | open1: opened=true VT none  | open2: opened=true VT none 
+CTRL enter | urgent map | sameElement=false | open1: opened=true VT none  | open2: opened=true VT none 
+CTRL enter | parentTransition+type string | sameElement=false | open1: opened=true VT [dialog-open] #0 ::view-transition-new:probe-in | open2: opened=true VT none 
+CTRL enter | parentTransition+type map | sameElement=false | open1: opened=true VT [dialog-open] #0 ::view-transition-new:probe-in | open2: opened=true VT [dialog-open] #0 ::view-transition-new:probe-in
+CTRL enter | parentTransition string | sameElement=false | open1: opened=true VT [<none>] #0 ::view-transition-new:probe-in | open2: opened=true VT none 
+CTRL enter | parentTransition map | sameElement=false | open1: opened=true VT [<none>] #0 no-class-anim | open2: opened=true VT none 
+CTRL enter | openChangeAction string | sameElement=false | open1: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | open2: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in
+CTRL enter | openChangeAction map | sameElement=false | open1: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | open2: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in
+IDENT enter | ref-attach,effect:ref=el,ref-detach,ref-attach | focusInsideAfterOpen=true
+MOUNT two | dialog keep=false transition | VT calls: 0 
+MOUNT two | dialog keep=false suspense | VT calls: 0 
+MOUNT two | dialog keep=true transition | VT calls: 0 
+MOUNT two | dialog keep=true suspense | VT calls: 0 
+MOUNT two | popover keep=false transition | VT calls: 0 
+MOUNT two | popover keep=false suspense | VT calls: 0 
+MOUNT two | popover keep=true transition | VT calls: 0 
+MOUNT two | popover keep=true suspense | VT calls: 0 
+MOUNT two | menu keep=false transition | VT calls: 0 
+MOUNT two | menu keep=false suspense | VT calls: 0 
+MOUNT two | menu keep=true transition | VT calls: 0 
+MOUNT two | menu keep=true suspense | VT calls: 0 
+OPEN two | dialog string | sameElement=true sameTrigger=true | open1: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | close1: VT [dialog,dialog-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true | open2: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | close2: VT [dialog,dialog-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true
+OPEN two | dialog map | sameElement=true sameTrigger=true | open1: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | close1: VT [dialog,dialog-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true | open2: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | close2: VT [dialog,dialog-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true
+OPEN two | popover string | sameElement=true sameTrigger=true | open1: opened=true VT [popover,popover-open,INST] #0 ::view-transition-new:probe-in | close1: VT [popover,popover-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true | open2: opened=true VT [popover,popover-open,INST] #0 ::view-transition-new:probe-in | close2: VT [popover,popover-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true
+OPEN two | menu string | sameElement=true sameTrigger=true | open1: opened=true VT [menu,menu-open,INST] #0 ::view-transition-new:probe-in | close1: VT [menu,menu-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true | open2: opened=true VT [menu,menu-open,INST] #0 ::view-transition-new:probe-in | close2: VT [menu,menu-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true
+CTRL two | urgent string | sameElement=true | open1: opened=true VT none  | open2: opened=true VT none 
+CTRL two | urgent map | sameElement=true | open1: opened=true VT none  | open2: opened=true VT none 
+CTRL two | parentTransition+type string | sameElement=true | open1: opened=true VT none  | open2: opened=true VT none 
+CTRL two | parentTransition+type map | sameElement=true | open1: opened=true VT [dialog-open] #0 ::view-transition-new:probe-in | open2: opened=true VT [dialog-open] #0 ::view-transition-new:probe-in
+CTRL two | parentTransition string | sameElement=true | open1: opened=true VT none  | open2: opened=true VT none 
+CTRL two | parentTransition map | sameElement=true | open1: opened=true VT none  | open2: opened=true VT none 
+CTRL two | openChangeAction string | sameElement=true | open1: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | open2: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in
+CTRL two | openChangeAction map | sameElement=true | open1: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | open2: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in
+IDENT two | effect:ref=null,ref-attach | focusInsideAfterOpen=true
+ FAIL  |browser (chromium)| src/__probe257/raw.browser.test.tsx > probe 257 raw > report
+RAW initial-suspense | VT at first reveal: 1 | mounted=true after 265ms
+RAW initial-suspense-effect-fetch | VT at first reveal: 1 | mounted=true after 264ms
+RAW re-suspend-urgent | VT at first reveal: 1 | at the re-reveal: 1 | mounted=true after 264ms
+RAW nav-transition | VT at first reveal: 1 | mounted=true after 325ms
+RAW effect-transition | VT at first reveal: 1 | mounted=true after 263ms
+ FAIL  |browser (chromium)| src/__probe257/reveal.browser.test.tsx > probe 257 reveal > report
+REVEAL off | initial-suspense shield=false | fallback=true | VT calls: 1
+REVEAL off | re-suspend shield=false | fallback=true | VT calls: 1
+REVEAL off | activity shield=false | fallback=false | VT calls: 1
+REVEAL off | transition-nav shield=false | fallback=false | VT calls: 1
+REVEAL off | initial-suspense shield=true | fallback=true | VT calls: 0
+REVEAL off | re-suspend shield=true | fallback=true | VT calls: 0
+REVEAL off | activity shield=true | fallback=false | VT calls: 0
+REVEAL off | transition-nav shield=true | fallback=false | VT calls: 0
+REVEAL on | initial-suspense shield=false | fallback=true | VT calls: 0
+REVEAL on | re-suspend shield=false | fallback=true | VT calls: 0
+REVEAL on | activity shield=false | fallback=false | VT calls: 0
+REVEAL on | transition-nav shield=false | fallback=false | VT calls: 0
+REVEAL on | initial-suspense shield=true | fallback=true | VT calls: 0
+REVEAL on | re-suspend shield=true | fallback=true | VT calls: 0
+REVEAL on | activity shield=true | fallback=false | VT calls: 0
+REVEAL on | transition-nav shield=true | fallback=false | VT calls: 0
+REVEAL two | initial-suspense shield=false | fallback=true | VT calls: 0
+REVEAL two | re-suspend shield=false | fallback=true | VT calls: 1
+REVEAL two | activity shield=false | fallback=false | VT calls: 0
+REVEAL two | transition-nav shield=false | fallback=false | VT calls: 0
+REVEAL two | initial-suspense shield=true | fallback=true | VT calls: 0
+REVEAL two | re-suspend shield=true | fallback=true | VT calls: 0
+REVEAL two | activity shield=true | fallback=false | VT calls: 0
+REVEAL two | transition-nav shield=true | fallback=false | VT calls: 0
+ FAIL  |browser (firefox)| src/__probe257/coexist.browser.test.tsx > probe 257 coexist > report
+COEXIST off keep=false page=false | VT=2 | row at 20ms, popup present then=true, row click handled=1 | VT@8 ref@12 VT@527 | opens after=true | console.error=0 warn=0 
+COEXIST off keep=false page=true | VT=2 | row at 11ms, popup present then=true, row click handled=1 | VT@5 ref@6 VT@519 | opens after=true | console.error=0 warn=0 
+COEXIST off keep=true page=false | VT=2 | row at 9ms, popup present then=true, row click handled=1 | VT@4 ref@5 VT@515 | opens after=true | console.error=0 warn=0 
+COEXIST off keep=true page=true | VT=2 | row at 20ms, popup present then=true, row click handled=1 | VT@10 ref@13 VT@527 | opens after=true | console.error=0 warn=0 
+COEXIST on keep=false page=false | VT=1 | row at 7ms, popup present then=true, row click handled=1 | ref@3 ref-detach@510 ref@511 VT@515 | opens after=true | console.error=0 warn=0 
+COEXIST on keep=false page=true | VT=2 | row at 9ms, popup present then=true, row click handled=1 | VT@4 ref@5 ref-detach@512 ref@512 VT@516 | opens after=true | console.error=0 warn=0 
+COEXIST on keep=true page=false | VT=2 | row at 8ms, popup present then=true, row click handled=1 | VT@3 ref@5 VT@529 | opens after=true | console.error=0 warn=0 
+COEXIST on keep=true page=true | VT=2 | row at 10ms, popup present then=true, row click handled=1 | VT@4 ref@6 VT@516 | opens after=true | console.error=0 warn=0 
+COEXIST two keep=false page=false | VT=1 | row at 8ms, popup present then=true, row click handled=1 | ref@6 VT@513 | opens after=true | console.error=1 warn=0 Dialog.Trigger: no Dialog.Popup is rendered for this Dialog.Root; the trigger op
+COEXIST two keep=false page=true | VT=2 | row at 10ms, popup present then=true, row click handled=1 | VT@3 ref@8 VT@515 | opens after=true | console.error=1 warn=0 Dialog.Trigger: no Dialog.Popup is rendered for this Dialog.Root; the trigger op
+COEXIST two keep=true page=false | VT=1 | row at 10ms, popup present then=true, row click handled=1 | ref@6 VT@529 | opens after=true | console.error=1 warn=0 Dialog.Trigger: no Dialog.Popup is rendered for this Dialog.Root; the trigger op
+COEXIST two keep=true page=true | VT=2 | row at 12ms, popup present then=true, row click handled=1 | VT@4 ref@10 VT@518 | opens after=true | console.error=1 warn=0 Dialog.Trigger: no Dialog.Popup is rendered for this Dialog.Root; the trigger op
+ FAIL  |browser (firefox)| src/__probe257/lazy.browser.test.tsx > probe 257 > report
+MOUNT off | dialog keep=false transition | VT calls: 1 [<none>]
+MOUNT off | dialog keep=false suspense | VT calls: 0 
+MOUNT off | dialog keep=true transition | VT calls: 1 [<none>]
+MOUNT off | dialog keep=true suspense | VT calls: 0 
+MOUNT off | popover keep=false transition | VT calls: 1 [<none>]
+MOUNT off | popover keep=false suspense | VT calls: 0 
+MOUNT off | popover keep=true transition | VT calls: 1 [<none>]
+MOUNT off | popover keep=true suspense | VT calls: 0 
+MOUNT off | menu keep=false transition | VT calls: 1 [<none>]
+MOUNT off | menu keep=false suspense | VT calls: 0 
+MOUNT off | menu keep=true transition | VT calls: 1 [<none>]
+MOUNT off | menu keep=true suspense | VT calls: 0 
+OPEN off | dialog string | sameElement=true sameTrigger=true | open1: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | close1: VT [dialog,dialog-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true | open2: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | close2: VT [dialog,dialog-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true
+OPEN off | dialog map | sameElement=true sameTrigger=true | open1: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | close1: VT [dialog,dialog-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true | open2: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | close2: VT [dialog,dialog-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true
+OPEN off | popover string | sameElement=true sameTrigger=true | open1: opened=true VT [popover,popover-open,INST] #0 ::view-transition-new:probe-in | close1: VT [popover,popover-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true | open2: opened=true VT [popover,popover-open,INST] #0 ::view-transition-new:probe-in | close2: VT [popover,popover-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true
+OPEN off | menu string | sameElement=true sameTrigger=true | open1: opened=true VT [menu,menu-open,INST] #0 ::view-transition-new:probe-in | close1: VT [menu,menu-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true | open2: opened=true VT [menu,menu-open,INST] #0 ::view-transition-new:probe-in | close2: VT [menu,menu-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true
+CTRL off | urgent string | sameElement=true | open1: opened=true VT none  | open2: opened=true VT none 
+CTRL off | urgent map | sameElement=true | open1: opened=true VT none  | open2: opened=true VT none 
+CTRL off | parentTransition+type string | sameElement=true | open1: opened=true VT none  | open2: opened=true VT none 
+CTRL off | parentTransition+type map | sameElement=true | open1: opened=true VT [dialog-open] #0 ::view-transition-new:probe-in | open2: opened=true VT [dialog-open] #0 ::view-transition-new:probe-in
+CTRL off | parentTransition string | sameElement=true | open1: opened=true VT none  | open2: opened=true VT none 
+CTRL off | parentTransition map | sameElement=true | open1: opened=true VT none  | open2: opened=true VT none 
+CTRL off | openChangeAction string | sameElement=true | open1: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | open2: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in
+CTRL off | openChangeAction map | sameElement=true | open1: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | open2: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in
+IDENT off | ref-attach,effect:ref=el,toggle-heard | focusInsideAfterOpen=true
+MOUNT on | dialog keep=false transition | VT calls: 0 
+MOUNT on | dialog keep=false suspense | VT calls: 0 
+MOUNT on | dialog keep=true transition | VT calls: 1 [<none>]
+MOUNT on | dialog keep=true suspense | VT calls: 0 
+MOUNT on | popover keep=false transition | VT calls: 0 
+MOUNT on | popover keep=false suspense | VT calls: 0 
+MOUNT on | popover keep=true transition | VT calls: 1 [<none>]
+MOUNT on | popover keep=true suspense | VT calls: 0 
+MOUNT on | menu keep=false transition | VT calls: 0 
+MOUNT on | menu keep=false suspense | VT calls: 0 
+MOUNT on | menu keep=true transition | VT calls: 1 [<none>]
+MOUNT on | menu keep=true suspense | VT calls: 0 
+OPEN on | dialog string | sameElement=false sameTrigger=true | open1: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | close1: VT [dialog,dialog-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true | open2: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | close2: VT [dialog,dialog-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true
+OPEN on | dialog map | sameElement=false sameTrigger=true | open1: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | close1: VT [dialog,dialog-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true | open2: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | close2: VT [dialog,dialog-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true
+OPEN on | popover string | sameElement=false sameTrigger=true | open1: opened=true VT [popover,popover-open,INST] #0 ::view-transition-new:probe-in | close1: VT [popover,popover-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true | open2: opened=true VT [popover,popover-open,INST] #0 ::view-transition-new:probe-in | close2: VT [popover,popover-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true
+OPEN on | menu string | sameElement=false sameTrigger=true | open1: opened=true VT [menu,menu-open,INST] #0 ::view-transition-new:probe-in | close1: VT [menu,menu-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true | open2: opened=true VT [menu,menu-open,INST] #0 ::view-transition-new:probe-in | close2: VT [menu,menu-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true
+CTRL on | urgent string | sameElement=false | open1: opened=true VT none  | open2: opened=true VT none 
+CTRL on | urgent map | sameElement=false | open1: opened=true VT none  | open2: opened=true VT none 
+CTRL on | parentTransition+type string | sameElement=false | open1: opened=true VT [dialog-open] #0 no-class-anim | open2: opened=true VT none 
+CTRL on | parentTransition+type map | sameElement=false | open1: opened=true VT [dialog-open] #0 ::view-transition-new:probe-in | open2: opened=true VT [dialog-open] #0 ::view-transition-new:probe-in
+CTRL on | parentTransition string | sameElement=false | open1: opened=true VT [<none>] #0 no-class-anim | open2: opened=true VT none 
+CTRL on | parentTransition map | sameElement=false | open1: opened=true VT [<none>] #0 no-class-anim | open2: opened=true VT none 
+CTRL on | openChangeAction string | sameElement=false | open1: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | open2: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in
+CTRL on | openChangeAction map | sameElement=false | open1: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | open2: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in
+IDENT on | ref-attach,effect:ref=el,ref-detach,ref-attach | focusInsideAfterOpen=true
+MOUNT enter | dialog keep=false transition | VT calls: 0 
+MOUNT enter | dialog keep=false suspense | VT calls: 0 
+MOUNT enter | dialog keep=true transition | VT calls: 1 [<none>]
+MOUNT enter | dialog keep=true suspense | VT calls: 0 
+MOUNT enter | popover keep=false transition | VT calls: 0 
+MOUNT enter | popover keep=false suspense | VT calls: 0 
+MOUNT enter | popover keep=true transition | VT calls: 1 [<none>]
+MOUNT enter | popover keep=true suspense | VT calls: 0 
+MOUNT enter | menu keep=false transition | VT calls: 0 
+MOUNT enter | menu keep=false suspense | VT calls: 0 
+MOUNT enter | menu keep=true transition | VT calls: 1 [<none>]
+MOUNT enter | menu keep=true suspense | VT calls: 0 
+OPEN enter | dialog string | sameElement=false sameTrigger=true | open1: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | close1: VT [dialog,dialog-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true | open2: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | close2: VT [dialog,dialog-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true
+OPEN enter | dialog map | sameElement=false sameTrigger=true | open1: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | close1: VT [dialog,dialog-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true | open2: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | close2: VT [dialog,dialog-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true
+OPEN enter | popover string | sameElement=false sameTrigger=true | open1: opened=true VT [popover,popover-open,INST] #0 ::view-transition-new:probe-in | close1: VT [popover,popover-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true | open2: opened=true VT [popover,popover-open,INST] #0 ::view-transition-new:probe-in | close2: VT [popover,popover-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true
+OPEN enter | menu string | sameElement=false sameTrigger=true | open1: opened=true VT [menu,menu-open,INST] #0 ::view-transition-new:probe-in | close1: VT [menu,menu-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true | open2: opened=true VT [menu,menu-open,INST] #0 ::view-transition-new:probe-in | close2: VT [menu,menu-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true
+CTRL enter | urgent string | sameElement=false | open1: opened=true VT none  | open2: opened=true VT none 
+CTRL enter | urgent map | sameElement=false | open1: opened=true VT none  | open2: opened=true VT none 
+CTRL enter | parentTransition+type string | sameElement=false | open1: opened=true VT [dialog-open] #0 ::view-transition-new:probe-in | open2: opened=true VT none 
+CTRL enter | parentTransition+type map | sameElement=false | open1: opened=true VT [dialog-open] #0 ::view-transition-new:probe-in | open2: opened=true VT [dialog-open] #0 ::view-transition-new:probe-in
+CTRL enter | parentTransition string | sameElement=false | open1: opened=true VT [<none>] #0 ::view-transition-new:probe-in | open2: opened=true VT none 
+CTRL enter | parentTransition map | sameElement=false | open1: opened=true VT [<none>] #0 no-class-anim | open2: opened=true VT none 
+CTRL enter | openChangeAction string | sameElement=false | open1: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | open2: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in
+CTRL enter | openChangeAction map | sameElement=false | open1: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | open2: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in
+IDENT enter | ref-attach,effect:ref=el,ref-detach,ref-attach | focusInsideAfterOpen=true
+MOUNT two | dialog keep=false transition | VT calls: 0 
+MOUNT two | dialog keep=false suspense | VT calls: 0 
+MOUNT two | dialog keep=true transition | VT calls: 0 
+MOUNT two | dialog keep=true suspense | VT calls: 0 
+MOUNT two | popover keep=false transition | VT calls: 0 
+MOUNT two | popover keep=false suspense | VT calls: 0 
+MOUNT two | popover keep=true transition | VT calls: 0 
+MOUNT two | popover keep=true suspense | VT calls: 0 
+MOUNT two | menu keep=false transition | VT calls: 0 
+MOUNT two | menu keep=false suspense | VT calls: 0 
+MOUNT two | menu keep=true transition | VT calls: 0 
+MOUNT two | menu keep=true suspense | VT calls: 0 
+OPEN two | dialog string | sameElement=true sameTrigger=true | open1: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | close1: VT [dialog,dialog-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true | open2: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | close2: VT [dialog,dialog-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true
+OPEN two | dialog map | sameElement=true sameTrigger=true | open1: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | close1: VT [dialog,dialog-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true | open2: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | close2: VT [dialog,dialog-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true
+OPEN two | popover string | sameElement=true sameTrigger=true | open1: opened=true VT [popover,popover-open,INST] #0 ::view-transition-new:probe-in | close1: VT [popover,popover-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true | open2: opened=true VT [popover,popover-open,INST] #0 ::view-transition-new:probe-in | close2: VT [popover,popover-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true
+OPEN two | menu string | sameElement=true sameTrigger=true | open1: opened=true VT [menu,menu-open,INST] #0 ::view-transition-new:probe-in | close1: VT [menu,menu-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true | open2: opened=true VT [menu,menu-open,INST] #0 ::view-transition-new:probe-in | close2: VT [menu,menu-close,INST] #0 ::view-transition-old:probe-out focusOnTrigger=true
+CTRL two | urgent string | sameElement=true | open1: opened=true VT none  | open2: opened=true VT none 
+CTRL two | urgent map | sameElement=true | open1: opened=true VT none  | open2: opened=true VT none 
+CTRL two | parentTransition+type string | sameElement=true | open1: opened=true VT none  | open2: opened=true VT none 
+CTRL two | parentTransition+type map | sameElement=true | open1: opened=true VT [dialog-open] #0 ::view-transition-new:probe-in | open2: opened=true VT [dialog-open] #0 ::view-transition-new:probe-in
+CTRL two | parentTransition string | sameElement=true | open1: opened=true VT none  | open2: opened=true VT none 
+CTRL two | parentTransition map | sameElement=true | open1: opened=true VT none  | open2: opened=true VT none 
+CTRL two | openChangeAction string | sameElement=true | open1: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | open2: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in
+CTRL two | openChangeAction map | sameElement=true | open1: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in | open2: opened=true VT [dialog,dialog-open,INST] #0 ::view-transition-new:probe-in
+IDENT two | effect:ref=null,ref-attach | focusInsideAfterOpen=true
+ FAIL  |browser (firefox)| src/__probe257/raw.browser.test.tsx > probe 257 raw > report
+RAW initial-suspense | VT at first reveal: 1 | mounted=true after 249ms
+RAW initial-suspense-effect-fetch | VT at first reveal: 1 | mounted=true after 267ms
+RAW re-suspend-urgent | VT at first reveal: 1 | at the re-reveal: 1 | mounted=true after 268ms
+RAW nav-transition | VT at first reveal: 1 | mounted=true after 306ms
+RAW effect-transition | VT at first reveal: 1 | mounted=true after 268ms
+ FAIL  |browser (firefox)| src/__probe257/reveal.browser.test.tsx > probe 257 reveal > report
+REVEAL off | initial-suspense shield=false | fallback=true | VT calls: 1
+REVEAL off | re-suspend shield=false | fallback=true | VT calls: 1
+REVEAL off | activity shield=false | fallback=false | VT calls: 1
+REVEAL off | transition-nav shield=false | fallback=false | VT calls: 1
+REVEAL off | initial-suspense shield=true | fallback=true | VT calls: 0
+REVEAL off | re-suspend shield=true | fallback=true | VT calls: 0
+REVEAL off | activity shield=true | fallback=false | VT calls: 0
+REVEAL off | transition-nav shield=true | fallback=false | VT calls: 0
+REVEAL on | initial-suspense shield=false | fallback=true | VT calls: 0
+REVEAL on | re-suspend shield=false | fallback=true | VT calls: 0
+REVEAL on | activity shield=false | fallback=false | VT calls: 0
+REVEAL on | transition-nav shield=false | fallback=false | VT calls: 0
+REVEAL on | initial-suspense shield=true | fallback=true | VT calls: 0
+REVEAL on | re-suspend shield=true | fallback=true | VT calls: 0
+REVEAL on | activity shield=true | fallback=false | VT calls: 0
+REVEAL on | transition-nav shield=true | fallback=false | VT calls: 0
+REVEAL two | initial-suspense shield=false | fallback=true | VT calls: 0
+REVEAL two | re-suspend shield=false | fallback=true | VT calls: 1
+REVEAL two | activity shield=false | fallback=false | VT calls: 0
+REVEAL two | transition-nav shield=false | fallback=false | VT calls: 0
+REVEAL two | initial-suspense shield=true | fallback=true | VT calls: 0
+REVEAL two | re-suspend shield=true | fallback=true | VT calls: 0
+REVEAL two | activity shield=true | fallback=false | VT calls: 0
+REVEAL two | transition-nav shield=true | fallback=false | VT calls: 0

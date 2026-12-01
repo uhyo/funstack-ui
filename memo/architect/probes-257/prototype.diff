@@ -1,0 +1,309 @@
+diff --git a/packages/ui/src/__tests__/vitest.browser.setup.ts b/packages/ui/src/__tests__/vitest.browser.setup.ts
+index c6528917..a04fdaa3 100644
+--- a/packages/ui/src/__tests__/vitest.browser.setup.ts
++++ b/packages/ui/src/__tests__/vitest.browser.setup.ts
+@@ -7,3 +7,11 @@ import { mouse } from "./browser-commands.js";
+ afterEach(async () => {
+   await mouse.releaseHeld();
+ });
++
++// PROTOTYPE #257 probe switches.
++{
++  const env = (import.meta as unknown as { env: Record<string, string | undefined> }).env;
++  const g = globalThis as { __forceTransition?: string; __lazy?: string };
++  if (env.VITE_FORCE) g.__forceTransition = env.VITE_FORCE;
++  if (env.VITE_LAZY) g.__lazy = env.VITE_LAZY;
++}
+diff --git a/packages/ui/src/combobox/combobox-popup.tsx b/packages/ui/src/combobox/combobox-popup.tsx
+index e301ec71..eab9eefd 100644
+--- a/packages/ui/src/combobox/combobox-popup.tsx
++++ b/packages/ui/src/combobox/combobox-popup.tsx
+@@ -9,6 +9,7 @@ import type {
+ } from "react";
+ import { dataAttr } from "../internal/data-attr.js";
+ import { listenInvokerPresses } from "../internal/overlay/invokers.js";
++import { useBoundaryWanted } from "../internal/overlay/overlay-popup.js";
+ import { useTransitionBoundary } from "../internal/transition-boundary.js";
+ import type { RenderProp, StateValue } from "../internal/types.js";
+ import { useElementCheck } from "../internal/use-element-check.js";
+@@ -119,7 +120,7 @@ const preventDefault = (event: { preventDefault(): void }) => event.preventDefau
+  */
+ export function ComboboxPopup({
+   keepMounted,
+-  transition,
++  transition = (globalThis as { __forceTransition?: ViewTransitionClass }).__forceTransition,
+   className,
+   style,
+   children,
+@@ -186,12 +187,14 @@ export function ComboboxPopup({
+     ref,
+   });
+ 
++  const boundaryWanted = useBoundaryWanted(popover, keepMounted);
+   return useTransitionBoundary(
+     "Combobox.Popup",
+     transition,
+     popover.instanceType,
+     element,
+     popover.deferred,
++    boundaryWanted,
+   );
+ }
+ 
+diff --git a/packages/ui/src/dialog/dialog-popup.tsx b/packages/ui/src/dialog/dialog-popup.tsx
+index 2b2ce92e..d731a2f1 100644
+--- a/packages/ui/src/dialog/dialog-popup.tsx
++++ b/packages/ui/src/dialog/dialog-popup.tsx
+@@ -21,6 +21,7 @@ import {
+ import { createPopupFlags, showWithFocus } from "../internal/overlay/overlay-show.js";
+ import { useApplyOpenState } from "../internal/overlay/use-apply-open-state.js";
+ import { eventSource } from "../internal/overlay/invokers.js";
++import { useBoundaryWanted } from "../internal/overlay/overlay-popup.js";
+ import { useTransitionBoundary } from "../internal/transition-boundary.js";
+ import { dataAttr } from "../internal/data-attr.js";
+ import type { RenderProp, StateValue } from "../internal/types.js";
+@@ -221,7 +222,7 @@ export function useDialogPopup(
+     initialFocus,
+     lightDismiss = false,
+     experimental_closedBy = false,
+-    transition,
++    transition = (globalThis as { __forceTransition?: ViewTransitionClass }).__forceTransition,
+     className,
+     style,
+     children,
+@@ -579,11 +580,13 @@ export function useDialogPopup(
+     ref: libraryRef,
+   });
+ 
++  const boundaryWanted = useBoundaryWanted(ctx, keepMounted);
+   return useTransitionBoundary(
+     part,
+     isLibrary ? transition : undefined,
+     ctx.instanceType,
+     element,
+     ctx.deferred,
++    boundaryWanted,
+   );
+ }
+diff --git a/packages/ui/src/hover-card/hover-card-popup.tsx b/packages/ui/src/hover-card/hover-card-popup.tsx
+index 3f5589ef..59823872 100644
+--- a/packages/ui/src/hover-card/hover-card-popup.tsx
++++ b/packages/ui/src/hover-card/hover-card-popup.tsx
+@@ -4,6 +4,7 @@ import type { AnchorAlign, AnchorSide } from "../internal/overlay/anchor-positio
+ import { eventSource } from "../internal/overlay/invokers.js";
+ import { usePopoverPopup } from "../internal/overlay/use-popover-popup.js";
+ import { useAnchoredPlacement } from "../internal/overlay/use-resolved-placement.js";
++import { useBoundaryWanted } from "../internal/overlay/overlay-popup.js";
+ import { useTransitionBoundary } from "../internal/transition-boundary.js";
+ import type { RenderProp, StateValue } from "../internal/types.js";
+ import { useMergedRefs } from "../internal/use-merged-refs.js";
+@@ -136,7 +137,7 @@ export function HoverCardPopup({
+   align: alignProp = "center",
+   keepMounted,
+   experimental_hint = false,
+-  transition,
++  transition = (globalThis as { __forceTransition?: ViewTransitionClass }).__forceTransition,
+   className,
+   style,
+   children,
+@@ -191,12 +192,14 @@ export function HoverCardPopup({
+     ref,
+   });
+ 
++  const boundaryWanted = useBoundaryWanted(ctx, keepMounted);
+   return useTransitionBoundary(
+     "HoverCard.Popup",
+     transition,
+     ctx.instanceType,
+     element,
+     ctx.deferred,
++    boundaryWanted,
+   );
+ }
+ 
+diff --git a/packages/ui/src/internal/overlay/overlay-popup.tsx b/packages/ui/src/internal/overlay/overlay-popup.tsx
+index 4565f6f4..1978dcec 100644
+--- a/packages/ui/src/internal/overlay/overlay-popup.tsx
++++ b/packages/ui/src/internal/overlay/overlay-popup.tsx
+@@ -8,6 +8,7 @@ import { Activity, useRef, useState } from "react";
+ import type { ReactNode, RefObject, ViewTransitionClass } from "react";
+ import { ToolbarContext } from "../toolbar-context.js";
+ import { useDevAdvice } from "../use-dev-warning.js";
++import { useHydratedMount } from "../use-hydrated-mount.js";
+ import { useExitAnimation } from "./use-exit-animation.js";
+ import { LayerGateContext } from "./layer-gate.js";
+ import type { LayerGate } from "./layer-gate.js";
+@@ -15,6 +16,16 @@ import type { ExitAnimation } from "./use-exit-animation.js";
+ 
+ const isDev = process.env.NODE_ENV !== "production";
+ 
++/** PROTOTYPE #257: whether a Popup's boundary is wanted in this render. */
++export function useBoundaryWanted(
++  ctx: { readonly optimistic: boolean; readonly deferred: boolean },
++  keepMounted: boolean | undefined,
++): boolean {
++  const hydrated = useHydratedMount();
++  const two = (globalThis as { __lazy?: string }).__lazy === "two";
++  return (keepMounted === true && !two) || ctx.optimistic || ctx.deferred || hydrated;
++}
++
+ export interface OverlayContentOptions {
+   readonly isLibrary: boolean;
+   readonly keepMounted: boolean | undefined;
+diff --git a/packages/ui/src/internal/transition-boundary.tsx b/packages/ui/src/internal/transition-boundary.tsx
+index a0e6435e..616d28fc 100644
+--- a/packages/ui/src/internal/transition-boundary.tsx
++++ b/packages/ui/src/internal/transition-boundary.tsx
+@@ -1,5 +1,5 @@
+ "use client";
+-import { useEffect, useMemo, useState, ViewTransition } from "react";
++import { useEffect, useLayoutEffect, useMemo, useState, ViewTransition } from "react";
+ import type { ReactNode, ViewTransitionClass } from "react";
+ 
+ import { useDevWarning } from "./use-dev-warning.js";
+@@ -53,7 +53,22 @@ export function useTransitionBoundary(
+   instanceType: string,
+   node: ReactNode,
+   value: unknown,
++  wanted: boolean = true,
+ ): ReactNode {
++  // PROTOTYPE #257: the boundary is rendered from the first render in which it is wanted.
++  const mode = (globalThis as { __lazy?: string }).__lazy ?? "on";
++  const [active, setActive] = useState(wanted || mode === "off");
++  if (!active && wanted && mode !== "two") setActive(true);
++  // PROTOTYPE option B: two-pass mount. The element and its boundary are rendered from the
++  // sync commit a mount layout effect schedules.
++  useLayoutEffect(() => {
++    if (mode === "two" && transition !== undefined) setActive(true);
++  }, [mode, transition]);
++  const [bornActive] = useState(active);
++  const [settled, setSettled] = useState(active);
++  useEffect(() => {
++    if ((active || wanted) && !settled) setSettled(true);
++  }, [active, wanted, settled]);
+   const hasBoundary = transition !== undefined;
+   const [initial] = useState(hasBoundary);
+   useDevWarning(
+@@ -76,10 +91,12 @@ export function useTransitionBoundary(
+     () => (shorthand === null ? null : { [instanceType]: shorthand, default: "none" }),
+     [shorthand, instanceType],
+   );
+-  if (transition === undefined) return node;
++  void bornActive;
++  if (mode === "two" && transition !== undefined && !(active || wanted)) return null;
++  if (transition === undefined || !(active || wanted)) return node;
+   if (map !== null && shorthand !== null) {
+     return (
+-      <ViewTransition default={live ? map : "none"} enter={shorthand} exit={shorthand}>
++      <ViewTransition default={live ? map : "none"} enter={settled || mode === "enter" ? shorthand : "none"} exit={shorthand}>
+         {node}
+       </ViewTransition>
+     );
+diff --git a/packages/ui/src/menu/menu-popup.tsx b/packages/ui/src/menu/menu-popup.tsx
+index 0a0a4faf..bbcca4d7 100644
+--- a/packages/ui/src/menu/menu-popup.tsx
++++ b/packages/ui/src/menu/menu-popup.tsx
+@@ -19,6 +19,7 @@ import { listenInvokerPresses } from "../internal/overlay/invokers.js";
+ import { isPopoverOpen } from "../internal/overlay/popover-open.js";
+ import { capturePointer } from "../internal/pointer-capture.js";
+ import { FSUI_PRECEDENCE } from "../internal/shipped-styles.js";
++import { useBoundaryWanted } from "../internal/overlay/overlay-popup.js";
+ import { useTransitionBoundary } from "../internal/transition-boundary.js";
+ import type { RenderProp, StateValue } from "../internal/types.js";
+ import { useElementCheck } from "../internal/use-element-check.js";
+@@ -207,7 +208,7 @@ export function MenuPopup({
+   align = "start",
+   keepMounted,
+   experimental_focusGroup = false,
+-  transition,
++  transition = (globalThis as { __forceTransition?: ViewTransitionClass }).__forceTransition,
+   className,
+   style,
+   children,
+@@ -444,12 +445,14 @@ export function MenuPopup({
+     ref,
+   });
+ 
++  const boundaryWanted = useBoundaryWanted(popover, keepMounted);
+   return useTransitionBoundary(
+     "Menu.Popup",
+     transition,
+     popover.instanceType,
+     element,
+     popover.deferred,
++    boundaryWanted,
+   );
+ }
+ 
+diff --git a/packages/ui/src/multi-select/multi-select-popup.tsx b/packages/ui/src/multi-select/multi-select-popup.tsx
+index 645ed835..1503ad00 100644
+--- a/packages/ui/src/multi-select/multi-select-popup.tsx
++++ b/packages/ui/src/multi-select/multi-select-popup.tsx
+@@ -9,6 +9,7 @@ import type {
+ } from "react";
+ import { listenInvokerPresses } from "../internal/overlay/invokers.js";
+ import { usePopoverPopup } from "../internal/overlay/use-popover-popup.js";
++import { useBoundaryWanted } from "../internal/overlay/overlay-popup.js";
+ import { useTransitionBoundary } from "../internal/transition-boundary.js";
+ import type { RenderProp, StateValue } from "../internal/types.js";
+ import { useElementCheck } from "../internal/use-element-check.js";
+@@ -109,7 +110,7 @@ const preventDefault = (event: { preventDefault(): void }) => event.preventDefau
+  */
+ export function MultiSelectPopup({
+   keepMounted,
+-  transition,
++  transition = (globalThis as { __forceTransition?: ViewTransitionClass }).__forceTransition,
+   className,
+   style,
+   children,
+@@ -169,12 +170,14 @@ export function MultiSelectPopup({
+     ref,
+   });
+ 
++  const boundaryWanted = useBoundaryWanted(popover, keepMounted);
+   return useTransitionBoundary(
+     "MultiSelect.Popup",
+     transition,
+     popover.instanceType,
+     element,
+     popover.deferred,
++    boundaryWanted,
+   );
+ }
+ 
+diff --git a/packages/ui/src/popover/popover-popup.tsx b/packages/ui/src/popover/popover-popup.tsx
+index a5940fbf..db365205 100644
+--- a/packages/ui/src/popover/popover-popup.tsx
++++ b/packages/ui/src/popover/popover-popup.tsx
+@@ -7,6 +7,7 @@ import type {
+   ViewTransitionClass,
+ } from "react";
+ import type { AnchorAlign, AnchorSide } from "../internal/overlay/anchor-position.js";
++import { useBoundaryWanted } from "../internal/overlay/overlay-popup.js";
+ import { useTransitionBoundary } from "../internal/transition-boundary.js";
+ import type { RenderProp, StateValue } from "../internal/types.js";
+ import { useJsFreePropWarnings } from "../internal/overlay/overlay-popup.js";
+@@ -164,7 +165,7 @@ export function PopoverPopup({
+   align: alignProp = "center",
+   keepMounted,
+   initialFocus,
+-  transition,
++  transition = (globalThis as { __forceTransition?: ViewTransitionClass }).__forceTransition,
+   className,
+   style,
+   children,
+@@ -228,12 +229,14 @@ export function PopoverPopup({
+     ref,
+   });
+ 
++  const boundaryWanted = useBoundaryWanted(ctx, keepMounted);
+   return useTransitionBoundary(
+     "Popover.Popup",
+     isLibrary ? transition : undefined,
+     ctx.instanceType,
+     element,
+     ctx.deferred,
++    boundaryWanted,
+   );
+ }
+ 
