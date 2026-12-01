@@ -39,6 +39,7 @@ import {
   flushTasks,
   hydrateFromServer,
   silenceErrors,
+  silenceWarnings,
 } from "../__tests__/helpers.js";
 import { PopoverContext } from "./popover-context.js";
 import { Popover } from "./index.js";
@@ -2227,9 +2228,9 @@ describe("Popover", () => {
     });
 
     it("warns for transition and keepMounted={false} in JS-free mode", () => {
-      const error = silenceErrors();
+      const warn = silenceWarnings();
       render(<Harness mode="static" popup={{ transition: "pop", keepMounted: false }} />);
-      const messages = error.mock.calls.map(([message]) => String(message));
+      const messages = warn.mock.calls.map(([message]) => String(message));
       expect(messages.some((m) => m.includes("`transition` has no effect in JS-free mode"))).toBe(
         true,
       );

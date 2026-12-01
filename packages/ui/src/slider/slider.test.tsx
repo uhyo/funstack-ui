@@ -36,6 +36,7 @@ import {
   hydrateFromServer,
   setupUser,
   silenceErrors,
+  silenceWarnings,
 } from "../__tests__/helpers.js";
 import { Field } from "../field/index.js";
 import { Form } from "../form/index.js";
@@ -1463,7 +1464,7 @@ describe("Slider", () => {
     });
 
     it("Field.Root required warns once (a range is never empty); no input is required", async () => {
-      const consoleError = silenceErrors();
+      const consoleWarn = silenceWarnings();
       render(
         <Field.Root name="volume" required data-testid="field">
           <Field.Label data-testid="field-label">Volume</Field.Label>
@@ -1473,7 +1474,7 @@ describe("Slider", () => {
         </Field.Root>,
       );
       await flushMicrotasks();
-      const warnings = consoleError.mock.calls.filter((c) =>
+      const warnings = consoleWarn.mock.calls.filter((c) =>
         String(c[0]).includes("a range is never empty"),
       );
       expect(warnings).toHaveLength(1);

@@ -24,6 +24,7 @@ import {
   flushMicrotasks,
   hydrateFromServer,
   silenceErrors,
+  silenceWarnings,
   fulfilledPromise,
   Gate,
 } from "./helpers.js";
@@ -1491,7 +1492,7 @@ export function describeCheckableInput(config: CheckableInputConfig): void {
     });
 
     it("Field disabled disables it; its own id is ignored with a warning", async () => {
-      const error = silenceErrors();
+      const warn = silenceWarnings();
       render(
         <Field.Root name="n" disabled>
           <Field.Label>N</Field.Label>
@@ -1503,7 +1504,7 @@ export function describeCheckableInput(config: CheckableInputConfig): void {
       expect(el).toBeDisabled();
       expect(el).toHaveAttribute("data-disabled", "");
       expect(el.id).not.toBe("mine");
-      expect(error).toHaveBeenCalledWith(expect.stringContaining(`${name}: the \`id\` prop`));
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining(`${name}: the \`id\` prop`));
     });
   });
 

@@ -24,6 +24,7 @@ import {
   flushTasks,
   setupUser,
   silenceErrors,
+  silenceWarnings,
 } from "../__tests__/helpers.js";
 import { describeValueAction } from "../__tests__/value-action-suite.js";
 import { Field } from "../field/index.js";
@@ -1154,7 +1155,7 @@ describe("MultiSelect (jsdom)", () => {
 
   describe("Select.Root multiple", () => {
     it("warns in development, names MultiSelect and renders a single select", () => {
-      const errors = silenceErrors();
+      const warnings = silenceWarnings();
       render(
         <Select.Root
           aria-label="Fruit"
@@ -1166,7 +1167,7 @@ describe("MultiSelect (jsdom)", () => {
         </Select.Root>,
       );
       expect(screen.getByTestId("select")).not.toHaveAttribute("multiple");
-      const messages = errors.mock.calls.map((c) => String(c[0]));
+      const messages = warnings.mock.calls.map((c) => String(c[0]));
       expect(messages.filter((m) => m.startsWith("Select.Root: `multiple`"))).toHaveLength(1);
       expect(messages.find((m) => m.startsWith("Select.Root: `multiple`"))).toContain(
         "@funstack/ui/multi-select",

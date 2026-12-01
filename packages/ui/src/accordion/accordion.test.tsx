@@ -33,6 +33,7 @@ import {
   renderBoth,
   setupUser,
   silenceErrors,
+  silenceWarnings,
 } from "../__tests__/helpers.js";
 import type { ControlMode } from "../__tests__/helpers.js";
 import { accordionDriver, accordionExclusiveDriver } from "../__tests__/drivers/accordion.js";
@@ -297,6 +298,7 @@ describe("Accordion", () => {
 
     it("`defaultOpen` is ignored and warned about in library mode", () => {
       const consoleError = silenceErrors();
+      const consoleWarn = silenceWarnings();
       render(
         <Accordion.Root defaultValue={[]}>
           <Accordion.Item value="a" defaultOpen data-testid="item-a">
@@ -305,8 +307,10 @@ describe("Accordion", () => {
         </Accordion.Root>,
       );
       expect(item("a").open).toBe(false);
-      expect(consoleError).toHaveBeenCalledTimes(1);
-      expect(consoleError.mock.calls[0]?.[0]).toMatch(/`defaultOpen` is ignored in library mode/);
+      // Advice (conventions 9.5): a warning, not an error.
+      expect(consoleError).not.toHaveBeenCalled();
+      expect(consoleWarn).toHaveBeenCalledTimes(1);
+      expect(consoleWarn.mock.calls[0]?.[0]).toMatch(/`defaultOpen` is ignored in library mode/);
     });
 
     it("library mode: `defaultValue` / `value` drive the `open` attribute", () => {
@@ -1738,6 +1742,7 @@ describe("Accordion", () => {
   describe("transition prop (smoke)", () => {
     it("warns on each part that has it in JS-free mode", () => {
       const consoleError = silenceErrors();
+      const consoleWarn = silenceWarnings();
       render(
         <Accordion.Root>
           <Accordion.Item value="a" transition="fsui-grow">
@@ -1746,7 +1751,9 @@ describe("Accordion", () => {
           </Accordion.Item>
         </Accordion.Root>,
       );
-      const messages = consoleError.mock.calls.map((c) => String(c[0]));
+      // Advice (conventions 9.5): warnings, not errors.
+      expect(consoleError).not.toHaveBeenCalled();
+      const messages = consoleWarn.mock.calls.map((c) => String(c[0]));
       expect(messages).toHaveLength(2);
       expect(messages.join("\n")).toMatch(/Accordion\.Item: `transition` has no effect/);
       expect(messages.join("\n")).toMatch(/Accordion\.Panel: `transition` has no effect/);

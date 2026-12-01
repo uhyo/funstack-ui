@@ -30,6 +30,7 @@ import {
   renderBoth,
   setupUser,
   silenceErrors,
+  silenceWarnings,
 } from "../__tests__/helpers.js";
 import type { ControlMode } from "../__tests__/helpers.js";
 import { collapsibleDriver } from "../__tests__/drivers/collapsible.js";
@@ -1100,13 +1101,16 @@ describe("Collapsible", () => {
 
     it("warns on each part that has `transition` when it is given in JS-free mode", () => {
       const consoleError = silenceErrors();
+      const consoleWarn = silenceWarnings();
       render(
         <Collapsible.Root transition="fsui-grow">
           <Collapsible.Trigger>A</Collapsible.Trigger>
           <Collapsible.Panel transition="fsui-grow">Alpha</Collapsible.Panel>
         </Collapsible.Root>,
       );
-      const messages = consoleError.mock.calls.map((c) => String(c[0]));
+      // Advice (conventions 9.5): warnings, not errors.
+      expect(consoleError).not.toHaveBeenCalled();
+      const messages = consoleWarn.mock.calls.map((c) => String(c[0]));
       expect(messages).toHaveLength(2);
       expect(messages.join("\n")).toMatch(/Collapsible\.Root: `transition` has no effect/);
       expect(messages.join("\n")).toMatch(/Collapsible\.Panel: `transition` has no effect/);

@@ -17,7 +17,12 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { StrictMode, useState } from "react";
 import { flushSync } from "react-dom";
 import { describe, expect, it, vi } from "vitest";
-import { setupUser, flushMicrotasks, silenceErrors } from "../__tests__/helpers.js";
+import {
+  setupUser,
+  flushMicrotasks,
+  silenceErrors,
+  silenceWarnings,
+} from "../__tests__/helpers.js";
 import { Checkbox } from "../checkbox/index.js";
 import { Combobox } from "../combobox/index.js";
 import { RadioGroup } from "../radio-group/index.js";
@@ -822,6 +827,7 @@ describe("Field: function props and render", () => {
 describe("Field: development warnings", () => {
   it("warns for a second Field.Error, a nested Field.Root, a consumer id, a wrong element", async () => {
     const error = silenceErrors();
+    const warn = silenceWarnings();
     render(
       <Field.Root name="outer">
         <Field.Label>O</Field.Label>
@@ -838,7 +844,9 @@ describe("Field: development warnings", () => {
     const messages = error.mock.calls.map((call) => String(call[0]));
     expect(messages.some((m) => m.includes("two Field.Error parts"))).toBe(true);
     expect(messages.some((m) => m.includes("nested inside another Field.Root"))).toBe(true);
-    expect(messages.some((m) => m.includes("`id` prop is ignored"))).toBe(true);
+    // Advice (conventions 9.5): the ignored id is a warning, the rest are errors.
+    expect(messages.some((m) => m.includes("`id` prop is ignored"))).toBe(false);
+    expect(warn.mock.calls.some((c) => String(c[0]).includes("`id` prop is ignored"))).toBe(true);
     expect(messages.some((m) => m.includes("Field.Control: expected to render"))).toBe(true);
     expect(messages.some((m) => m.includes("Field.Label: expected to render a <label>"))).toBe(
       true,
@@ -1046,7 +1054,7 @@ describe("Field.Control outside a Field.Root (design 4.3)", () => {
   });
 
   it("inside a Field.Root the id prop is still ignored with a warning", async () => {
-    const error = silenceErrors();
+    const warn = silenceWarnings();
     render(
       <Field.Root name="n">
         <Field.Label>N</Field.Label>
@@ -1056,6 +1064,6 @@ describe("Field.Control outside a Field.Root (design 4.3)", () => {
     await flushMicrotasks();
     expect(screen.getByTestId("c").id).not.toBe("mine");
     expect(screen.getByLabelText("N")).toBe(screen.getByTestId("c"));
-    expect(error.mock.calls.some((c) => String(c[0]).includes("`id` prop is ignored"))).toBe(true);
+    expect(warn.mock.calls.some((c) => String(c[0]).includes("`id` prop is ignored"))).toBe(true);
   });
 });

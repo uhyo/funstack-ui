@@ -8,7 +8,7 @@ import { callUrgentHandler } from "../internal/action/call-urgent-handler.js";
 import { dataAttr } from "../internal/data-attr.js";
 import { isPopoverOpen } from "../internal/overlay/popover-open.js";
 import type { ChangeReason, RenderProp, StateValue } from "../internal/types.js";
-import { useDevWarning } from "../internal/use-dev-warning.js";
+import { useDevAdvice, useDevWarning } from "../internal/use-dev-warning.js";
 import { animationBaseline } from "../internal/overlay/use-exit-animation.js";
 import { useLatest } from "../internal/use-latest.js";
 import { useRender } from "../internal/use-render.js";
@@ -256,7 +256,7 @@ export function ToastViewport({
     if (result.added) addedSinceEffect.current = true;
     if (isDev) {
       for (const id of result.missing) {
-        console.error(`toast.update: no toast with id "${id}"; the update is ignored.`);
+        console.warn(`toast.update: no toast with id "${id}"; the update is ignored.`);
       }
     }
     if (result.dismissed.length === 0) {
@@ -454,7 +454,7 @@ export function ToastViewport({
   // --- Development checks ---------------------------------------------------------------------
 
   // A second Viewport on a taken manager renders nothing (`duplicate`, set above).
-  useDevWarning(
+  useDevAdvice(
     duplicate,
     isDev &&
       "Toast.Viewport: another Toast.Viewport already renders this manager; this one renders " +

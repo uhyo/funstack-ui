@@ -107,6 +107,7 @@ jsdom cannot observe.
 | `renderBoth(renderFn)` | Runs a test body against uncontrolled and controlled wrappers; the controlled wrapper follows the "update on success" pattern. |
 | `expectPending(el)` / `expectNotPending(el)` | `toHaveAttribute("data-pending", "")` wrappers so the attribute form is asserted in one place. |
 | `setupUser()` | `@testing-library/user-event` instance (to be added as a devDependency) for keyboard tests. |
+| `silenceErrors()` / `silenceWarnings()` | Silence `console.error` / `console.warn` for the rest of the test and return the spy. A development message is asserted on the spy of its level (conventions 9.5): an advice row also asserts that no error was logged where the render is otherwise clean. |
 
 Tests interact through `user-event`, await `act`, and assert on the DOM (attributes, roles, text),
 never on internal hook state.

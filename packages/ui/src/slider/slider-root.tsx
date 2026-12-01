@@ -12,7 +12,7 @@ import type {
   RenderProp,
   StateValue,
 } from "../internal/types.js";
-import { useDevWarning } from "../internal/use-dev-warning.js";
+import { useDevAdvice } from "../internal/use-dev-warning.js";
 import { useFieldControl, useFieldValueChange } from "../internal/form/use-field-control.js";
 import { useLatest } from "../internal/use-latest.js";
 import { useNativeGroupReconciliation } from "../internal/form/use-native-group-reconciliation.js";
@@ -467,7 +467,7 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
     [id, fieldId],
   );
   const rootRef = thumbCount > 1 ? field.ref : undefined;
-  useDevWarning(
+  useDevAdvice(
     field.inField && field.required,
     isDev &&
       "Slider.Root: a range is never empty, so `required` on the enclosing Field.Root has no " +

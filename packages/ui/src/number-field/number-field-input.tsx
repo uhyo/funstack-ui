@@ -10,7 +10,7 @@ import type {
 } from "react";
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
-import { useDevWarning } from "../internal/use-dev-warning.js";
+import { useDevAdvice, useDevWarning } from "../internal/use-dev-warning.js";
 import { useElementCheck } from "../internal/use-element-check.js";
 import { useFieldControl } from "../internal/form/use-field-control.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
@@ -189,7 +189,7 @@ export function NumberFieldInput({
       ? resolvedRender.props.type
       : undefined;
   const type = renderType !== undefined && TEXT_TYPES.includes(renderType) ? renderType : "text";
-  useDevWarning(
+  useDevAdvice(
     renderType !== undefined && !TEXT_TYPES.includes(renderType),
     isDev &&
       `NumberField.Input: \`render\` has type="${renderType ?? ""}"; the visible input is ` +

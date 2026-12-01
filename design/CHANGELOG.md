@@ -20390,3 +20390,39 @@ Implementation notes (not rules) for tasks 1 to 7 of the two entries above.
   contrast (2 calls either way, by design) and the Button row. The Button's run ends inside the
   unrelated save, so the commit that clears its `pending` is held into the settle: there is one
   commit either way, and the row pins the count (1) without discriminating.
+
+## 2026-12-01, #250: development messages have two levels (`dev/250`)
+
+Decided by the product owner (task brief for #250, from dogfood run 7, finding 9): every
+development message was a `console.error`, so test suites that fail on console errors treated
+advice ("`transition` has no effect in JS-free mode", the Drawer's swipe hint) as crashes.
+
+- **Rule** (conventions 9.5, first bullet; 7.2 names the new helpers; testing.md 10.2 lists
+  `silenceWarnings`): `console.error` for misuse that breaks behaviour or accessibility,
+  `console.warn` for advice where the part still works for its users as rendered. New helpers
+  `useDevAdvice` (`use-dev-warning.ts`) and `adviseOnce` (`dev-warn.ts`) share the
+  once-per-instance / once-per-key behaviour of `useDevWarning` / `warnOnce`;
+  `production-bundle.test.ts` treats them as dev callees.
+- **React's practice.** React logs its misuse warnings with `console.error` (a missing `key`, a
+  controlled input switching to uncontrolled, `value` without `onChange`, the strict-mode
+  `UNSAFE_` lifecycle warnings) and uses `console.warn` for messages that do not break the page
+  (the "componentWillMount has been renamed" deprecations in `ReactStrictModeWarnings.js`). The
+  library follows the same line.
+- **Moved to `console.warn`** (the rest stay errors): `transition` in JS-free mode
+  (Accordion.Item, Accordion.Panel, Collapsible.Root, Collapsible.Panel, and the Dialog,
+  AlertDialog, Drawer, Popover and NavigationMenu Popups through `overlay-popup.tsx`); `keepMounted={false}` in JS-free mode (the overlay Popups);
+  `Accordion.Item` `defaultOpen` in library mode; the `id` of a control inside a Field.Root
+  (`use-field-control.ts`); `Select.Root multiple`; `required` on a Field around a Slider;
+  `orientation`, `loop` and `experimental_focusGroup` on a ToggleGroup inside a Toolbar;
+  `delay` / `closeDelay` on a top-level Menu.Root; a `NumberField.Input` `render` element of
+  type `number` (rendered as text); a second `Toast.Viewport` on one manager; `toast.update` of
+  an unknown id (a toast the user already dismissed is the usual cause); the two inline-style
+  value-rule refusals (`inline-style-recipes.ts`, applied at hydration instead); the Drawer's
+  vertical-list swipe hint.
+- **Kept as errors, judged borderline:** `Field.Control` `readOnly` on a control HTML does not
+  make read-only (the user can still change a value meant to be fixed); `NumberField.Input`
+  `name` (it would post the formatted text); `open` without `onOpenChange` (the overlay
+  re-opens after every dismissal); the NumberField locale mismatch with the page `lang` (users
+  see numbers in another locale's format); `Tabs` with no selected tab (no panel is shown); a
+  Slider `max` off the step grid (the end of the range is unreachable); `Tooltip.Trigger`
+  `provides="name"` with `aria-label` (the name is announced twice).

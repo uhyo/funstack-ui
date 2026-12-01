@@ -21,7 +21,7 @@ import {
 import { useResetTarget } from "../internal/form/use-form-reset.js";
 import { useNextValidity } from "../internal/form/use-next-validity.js";
 import { nativeValid } from "../internal/form/validity.js";
-import { useDevWarning } from "../internal/use-dev-warning.js";
+import { useDevAdvice } from "../internal/use-dev-warning.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
 import type { ElementCheck } from "../internal/use-element-check.js";
 import { CONTROL_NAME, useNameWarning } from "../internal/use-name-warning.js";
@@ -180,7 +180,7 @@ export function SelectRoot({
   const { multiple, ...rest } = restWithMultiple as typeof restWithMultiple & {
     multiple?: unknown;
   };
-  useDevWarning(
+  useDevAdvice(
     multiple !== undefined && multiple !== false,
     isDev &&
       "Select.Root: `multiple` is not supported; it is ignored. Select is a native single " +

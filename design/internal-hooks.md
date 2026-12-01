@@ -336,10 +336,10 @@ packages/ui/src/internal/
   use-latest.ts           # useLatest(value): a ref written in an insertion effect
   use-sync-lane-state.ts  # useSyncLaneState(initial): state whose writes from a native callback render in the sync lane without flushSync (conventions 5.5, placement.md 13.2)
   flush-sync.ts           # flushSyncOutsideViewTransition(update, doc?): flushSync, a plain call while `document.activeViewTransition` is set (conventions 5.5); directive-free
-  use-dev-warning.ts      # useDevWarning(condition, isDev && message) (7.2); useModeWarnings(controlled, hasDefault, name): the both-set and mode-switch warnings of every controllable state, urgent ones included (conventions 3.1)
+  use-dev-warning.ts      # useDevWarning(condition, isDev && message) (7.2), console.error; useDevAdvice, the same with console.warn (9.5); useModeWarnings(controlled, hasDefault, name): the both-set and mode-switch warnings of every controllable state, urgent ones included (conventions 3.1)
   use-element-check.ts    # useElementCheck(isDev && (el) => ...): the rendered-element dev check, once per instance (7.2)
   use-name-warning.ts     # useNameWarning / useShownNameWarning: the accessible-name dev checks; BUTTON_NAME / TEXT_NAME (7.2); useShownDescriptionWarning (AlertDialog's missing Description, judged over the first showing)
-  dev-warn.ts             # warnOnce for directive-free parts
+  dev-warn.ts             # warnOnce (console.error) and adviseOnce (console.warn) for directive-free parts
   paragraph-break.ts      # paragraphBrokenBy(element) / paragraphBreakMessage(part, element, span): the Popup-inside-<p> dev check (conventions 9.5, #221); directive-free
   use-copy-check.ts       # useCopyCheck(): the two-copies warning, registered by useRender (conventions 9.5, #219); registerMountedCopy / resetCopyCheck for the tests
   use-item-order.ts       # section 3.8: the Items' document order in state (CheckboxGroup, ToggleGroup)

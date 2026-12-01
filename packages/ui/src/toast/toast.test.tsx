@@ -29,6 +29,7 @@ import {
   flushTasks,
   PlainButton,
   silenceErrors,
+  silenceWarnings,
 } from "../__tests__/helpers.js";
 import { Dialog } from "../dialog/index.js";
 import { HoverCard } from "../hover-card/index.js";
@@ -422,10 +423,10 @@ describe("Toast", () => {
     });
 
     it("warns on an update of an unknown id and ignores it", async () => {
-      const error = silenceErrors();
+      const warn = silenceWarnings();
       render(<Harness manager={manager} />);
       await call(() => manager.update("nope", { title: "x" }));
-      expect(error).toHaveBeenCalledWith(expect.stringContaining('no toast with id "nope"'));
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('no toast with id "nope"'));
       expect(roots()).toHaveLength(0);
     });
   });
@@ -2983,7 +2984,7 @@ describe("Toast", () => {
     });
 
     it("a second Viewport on the same manager warns and renders nothing", async () => {
-      const error = silenceErrors();
+      const warn = silenceWarnings();
       render(
         <>
           <Toast.Viewport manager={manager} data-testid="one" />
@@ -2993,11 +2994,11 @@ describe("Toast", () => {
       await flushMicrotasks(2);
       expect(screen.getByTestId("one")).toBeInTheDocument();
       expect(screen.queryByTestId("two")).toBeNull();
-      expect(error).toHaveBeenCalledWith(expect.stringContaining("another Toast.Viewport"));
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("another Toast.Viewport"));
     });
 
     it("the second-Viewport warning fires once per instance under StrictMode", async () => {
-      const error = silenceErrors();
+      const warn = silenceWarnings();
       render(
         <StrictMode>
           <Toast.Viewport manager={manager} data-testid="one" />
@@ -3007,7 +3008,7 @@ describe("Toast", () => {
       await flushMicrotasks(2);
       expect(screen.getByTestId("one")).toBeInTheDocument();
       expect(screen.queryByTestId("two")).toBeNull();
-      const warnings = error.mock.calls.filter((args) =>
+      const warnings = warn.mock.calls.filter((args) =>
         String(args[0]).includes("another Toast.Viewport"),
       );
       expect(warnings).toHaveLength(1);
@@ -3017,11 +3018,11 @@ describe("Toast", () => {
     // new instance while the old one is still subscribed; only a refused subscription warns.
     const titles = ({ toasts }: { toasts: readonly { id: string; title?: unknown }[] }) =>
       toasts.map((t) => <p key={t.id}>{String(t.title)}</p>);
-    const viewportWarnings = (error: ReturnType<typeof silenceErrors>) =>
-      error.mock.calls.filter((args) => String(args[0]).includes("another Toast.Viewport"));
+    const viewportWarnings = (warn: ReturnType<typeof silenceWarnings>) =>
+      warn.mock.calls.filter((args) => String(args[0]).includes("another Toast.Viewport"));
 
     it("a Viewport remounted with a new key does not warn", async () => {
-      const error = silenceErrors();
+      const warn = silenceWarnings();
       const { rerender } = render(
         <Toast.Viewport key="a" manager={manager} data-testid="one">
           {titles}
@@ -3036,11 +3037,11 @@ describe("Toast", () => {
       await flushMicrotasks(2);
       await call(() => manager({ title: "After" }));
       expect(screen.getByTestId("one").textContent).toBe("After");
-      expect(viewportWarnings(error)).toEqual([]);
+      expect(viewportWarnings(warn)).toEqual([]);
     });
 
     it("a Viewport moved to another parent does not warn", async () => {
-      const error = silenceErrors();
+      const warn = silenceWarnings();
       function Layout({ left }: { left: boolean }) {
         const viewport = (
           <Toast.Viewport manager={manager} data-testid="one">
@@ -3061,12 +3062,12 @@ describe("Toast", () => {
       await call(() => manager({ title: "Moved" }));
       expect(screen.getByTestId("one").closest("section")).not.toBeNull();
       expect(screen.getByTestId("one").textContent).toBe("Moved");
-      expect(viewportWarnings(error)).toEqual([]);
+      expect(viewportWarnings(warn)).toEqual([]);
     });
 
     // #63 L8
     it("two Viewports mounted in one commit: the second region is never shown", async () => {
-      silenceErrors();
+      silenceWarnings();
       await call(() => manager({ title: "Early", duration: null }));
       const show = vi.spyOn(HTMLElement.prototype, "showPopover");
       render(
@@ -3110,7 +3111,7 @@ describe("Toast", () => {
     });
 
     it("a second Viewport added later never renders its region", async () => {
-      const error = silenceErrors();
+      const warn = silenceWarnings();
       const seen: HTMLElement[] = [];
       const { rerender } = render(<Toast.Viewport manager={manager} data-testid="one" />);
       await flushMicrotasks(2);
@@ -3129,7 +3130,7 @@ describe("Toast", () => {
       await flushMicrotasks(2);
       expect(seen).toHaveLength(0);
       expect(screen.queryByTestId("two")).toBeNull();
-      expect(error).toHaveBeenCalledWith(expect.stringContaining("another Toast.Viewport"));
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("another Toast.Viewport"));
     });
 
     it("buffers calls made before the Viewport mounts, rendered once under StrictMode", async () => {

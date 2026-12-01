@@ -7,7 +7,7 @@
 import { Activity, useRef, useState } from "react";
 import type { ReactNode, RefObject, ViewTransitionClass } from "react";
 import { ToolbarContext } from "../toolbar-context.js";
-import { useDevWarning } from "../use-dev-warning.js";
+import { useDevAdvice } from "../use-dev-warning.js";
 import { useExitAnimation } from "./use-exit-animation.js";
 import type { ExitAnimation } from "./use-exit-animation.js";
 
@@ -163,7 +163,7 @@ export function useJsFreePropWarnings(
   transition: ViewTransitionClass | undefined,
   keepMounted: boolean | undefined,
 ): void {
-  useDevWarning(
+  useDevAdvice(
     !isLibrary && transition !== undefined,
     isDev &&
       `${part}: \`transition\` has no effect in JS-free mode; the browser opens and closes the ` +
@@ -171,7 +171,7 @@ export function useJsFreePropWarnings(
         "To select library mode, pass `defaultOpen={false}`, `open`, `openChangeAction` or " +
         "`onOpenChange` to the Root (on a NavigationMenu, to the Item).",
   );
-  useDevWarning(
+  useDevAdvice(
     !isLibrary && keepMounted === false,
     isDev &&
       `${part}: \`keepMounted={false}\` cannot be honoured in JS-free mode; the content is ` +

@@ -34,6 +34,7 @@ import {
   flushTasks,
   hydrateFromServer,
   silenceErrors,
+  silenceWarnings,
   recordClicks,
 } from "../__tests__/helpers.js";
 import { Menu } from "./index.js";
@@ -2335,6 +2336,7 @@ describe("Menu.Root", () => {
 
   it("warns for delay / closeDelay on a top-level Root and a Trigger in a submenu", () => {
     const error = silenceErrors();
+    const warn = silenceWarnings();
     render(
       <Menu.Root delay={50} defaultOpen>
         <Menu.Trigger>Actions</Menu.Trigger>
@@ -2349,7 +2351,12 @@ describe("Menu.Root", () => {
       </Menu.Root>,
     );
     const messages = error.mock.calls.map((call) => String(call[0]));
-    expect(messages.some((m) => m.includes("`delay` and `closeDelay` only apply"))).toBe(true);
+    // Advice (conventions 9.5): the ignored delays are a warning, the misplaced Trigger an error.
+    expect(
+      warn.mock.calls.some((call) =>
+        String(call[0]).includes("`delay` and `closeDelay` only apply"),
+      ),
+    ).toBe(true);
     expect(messages.some((m) => m.includes("Menu.Trigger: rendered in a submenu"))).toBe(true);
   });
 

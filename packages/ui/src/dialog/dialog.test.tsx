@@ -39,6 +39,7 @@ import {
   setupUser,
   flushTasks,
   silenceErrors,
+  silenceWarnings,
 } from "../__tests__/helpers.js";
 import { AlertDialog } from "../alert-dialog/index.js";
 import { Drawer } from "../drawer/index.js";
@@ -1443,14 +1444,14 @@ describe("Dialog", () => {
     });
 
     it("warns for transition and keepMounted={false} in JS-free mode", () => {
-      const error = silenceErrors();
+      const warn = silenceWarnings();
       render(
         <Dialog.Root>
           <Dialog.Popup aria-label="x" transition="fade" keepMounted={false} />
         </Dialog.Root>,
       );
-      expect(error).toHaveBeenCalledWith(expect.stringContaining("`transition` has no effect"));
-      expect(error).toHaveBeenCalledWith(expect.stringContaining("`keepMounted={false}`"));
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("`transition` has no effect"));
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("`keepMounted={false}`"));
     });
 
     it("warns when the dialog has no accessible name", async () => {
