@@ -151,6 +151,18 @@ export function MenuPage() {
           at once (it is hidden as a nested popover); the top-level menu animates.
         </li>
         <li>
+          <strong>A menu closes its submenus.</strong> Whatever closes a menu (an item, the Trigger,
+          a controlled <code>open={"{false}"}</code>, Tab, a click or right-click outside), each
+          open submenu Root gets exactly one{" "}
+          <code>onOpenChange(false, {'{ reason: "dismiss" }'})</code>, also when{" "}
+          <code>transition</code> on the Popup hid the content first (its <code>details.event</code>{" "}
+          is then <code>undefined</code>). A menu reopens at its first level, focus on its first
+          item. A menu that is only hidden with what is around it (a <code>keepMounted</code> Dialog
+          that closes, a tab switched away) keeps its submenus and shows them again with it. Any
+          other popup open inside a <code>Menu.Popup</code> follows the Popover rule (
+          <a href="/components/popover#nested-popups">Popups inside a popup</a>).
+        </li>
+        <li>
           If the menu was dismissed and opened again while an action ran, that action's close is
           dropped: it belonged to the previous opening. A Root with no <code>openChangeAction</code>{" "}
           re-opens at once. A controlled Root, or one with an <code>openChangeAction</code>, does

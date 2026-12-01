@@ -145,10 +145,23 @@ export function showWithFocus(
   if (inerted) element.setAttribute("inert", "");
   const autofocused = autofocus !== null && !autofocus.hasAttribute("autofocus") ? autofocus : null;
   autofocused?.setAttribute("autofocus", "");
+  const doc = element.ownerDocument;
+  const focused = refused ? doc.activeElement : null;
   try {
     show();
   } finally {
     autofocused?.removeAttribute("autofocus");
     if (inerted) element.removeAttribute("inert");
+  }
+  // Chromium blurs the focused element on `show()` of a dialog with nothing focusable, `inert`
+  // included (#259, probe A9; Firefox leaves it): a show that moves no focus puts it back.
+  if (
+    focused instanceof HTMLElement &&
+    focused !== doc.body &&
+    focused.isConnected &&
+    doc.activeElement !== focused &&
+    !element.contains(doc.activeElement)
+  ) {
+    focused.focus({ preventScroll: true });
   }
 }

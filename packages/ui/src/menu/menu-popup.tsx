@@ -17,6 +17,7 @@ import { dataAttr } from "../internal/data-attr.js";
 import { MenubarContext, useMenubarContext } from "../internal/menubar-context.js";
 import { listenInvokerPresses } from "../internal/overlay/invokers.js";
 import { useTwoStepMount } from "../internal/overlay/overlay-popup.js";
+import { hideLayer } from "../internal/overlay/layer-gate.js";
 import { isPopoverOpen } from "../internal/overlay/popover-open.js";
 import { capturePointer } from "../internal/pointer-capture.js";
 import { FSUI_PRECEDENCE } from "../internal/shipped-styles.js";
@@ -278,6 +279,10 @@ export function MenuPopup({
     },
     keepMounted,
     transition,
+    // A submenu is a part of its menu (design 7, "A menu closes its submenus"; #259): a library
+    // hide of the parent menu as a close closes it too, as a fact; a parent that only steps out
+    // keeps it.
+    closesWithLayer: submenu,
     // A point open nests through the region that opened it (context-menu.md 3.1).
     source: () => (point !== null ? point.source : popover.triggerRef.current),
     // The outside right- / middle-click listeners and the foreign invoker press guard of a
@@ -363,7 +368,7 @@ export function MenuPopup({
     const popup = event.currentTarget;
     const next = event.relatedTarget;
     if (!(next instanceof Node) || popup.contains(next)) return;
-    if (isPopoverOpen(popup)) popup.hidePopover();
+    if (isPopoverOpen(popup)) hideLayer(popup);
   };
 
   // A press on non-item space (padding, a Separator, a GroupLabel) would focus the popup itself

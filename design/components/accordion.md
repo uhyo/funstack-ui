@@ -602,6 +602,16 @@ Panel shows its fallback immediately instead (the consumer's choice, conventions
 trade-off of lazy mounting is explicit: that content is not in the HTML and not searchable until
 opened.
 
+**A popup open inside a Panel that closes.** A closed `<details>` stops rendering its content
+but takes nothing out of the top layer: a Popover, Menu, Combobox listbox or Dialog open inside
+would stay there, invisible, taking the next Escape or outside press, and a modal Dialog would
+keep the page inert. The Panel is therefore a layer (conventions 3.9.16; `popover.md` 2.5,
+"Panels are layers"), in both modes: when the item closes, the library popups shown inside it
+step out, open in state and reported to nobody, and when it opens again they are shown again
+without moving focus (a modal Dialog takes focus). A popup that is `defaultOpen` inside a
+closed item is shown when the item opens. A popup in JS-free mode is hidden with the item and
+stays closed.
+
 ---
 
 ## 5. Keyboard and focus

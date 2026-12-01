@@ -190,6 +190,40 @@ export function PopoverPage() {
         </li>
       </ul>
 
+      <h4 id="nested-popups">Popups inside a popup</h4>
+      <p>
+        A popup open inside another one (a Popover, Combobox, Menu or Dialog in a Popover's content)
+        changes state only through its own request or its own dismissal. When the library closes the
+        outer popup (its Close part or Trigger from the keyboard, a controlled{" "}
+        <code>open={"{false}"}</code>, an item's activation, focus leaving a Menu or Combobox, lost
+        interest), the inner one leaves the screen with it, still open in state:{" "}
+        <code>onOpenChange</code> is not called, its Trigger keeps <code>data-open</code>, and it is
+        shown again, on top, the next time the outer popup opens (if it is still mounted: content
+        without <code>keepMounted</code> remounts from its <code>defaultOpen</code>). Dialogs,
+        AlertDialogs and Drawers do the same for what is open inside them.
+      </p>
+      <p>
+        What the browser does itself is reported as before, for each popup it hides. Escape closes
+        the innermost popup only. A press outside both closes both, the inner one first, each with{" "}
+        <code>onOpenChange(false, {'{ reason: "dismiss" }'})</code>. A press inside the outer popup
+        but outside the inner one, the outer Close part pressed with the pointer included, closes
+        the inner one (the press landed outside it) before the click closes the outer one. A submenu
+        is the exception: it is a part of its menu, and closes with it (see{" "}
+        <a href="/components/menu">Menu</a>).
+      </p>
+      <p>
+        The same holds when what hides is not a popup: a <code>keepMounted</code> Tabs panel
+        switched away, an Accordion or Collapsible panel that closes, a{" "}
+        <code>&lt;Suspense&gt;</code> fallback shown again over content that was shown, an{" "}
+        <code>&lt;Activity&gt;</code> of your own. A popup open inside leaves the screen with it,
+        still open and with no <code>onOpenChange</code>, and comes back with it{" "}
+        <strong>without moving focus</strong> (the commit that brings it back may be an arrow key on
+        a tab, or data arriving while the user types elsewhere); a modal Dialog takes focus, as it
+        must. A popup in JS-free mode inside any of them, or inside a popup the library closes, is
+        closed with it (the DOM is its only state) and is not shown again. Content you hide with
+        your own CSS is not covered: close the popup first.
+      </p>
+
       <h3 id="props">Props</h3>
       <h4>
         <code>Popover.Root</code>

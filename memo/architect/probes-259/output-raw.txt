@@ -1,0 +1,30 @@
+ FAIL  |browser (chromium)| src/__probe259/raw.browser.test.tsx > report chromium
++ A1 sync=[inner.beforetoggle(open>closed),outer.beforetoggle(open>closed)] innerOpenAfter=false all=[inner.beforetoggle(open>closed),outer.beforetoggle(open>closed),inner.toggle(open>closed),outer.toggle(open>closed)]
++ A2 stepFirst=false mid=ib activeAfter=inv later=inv log=[inner.beforetoggle(open>closed),outer.beforetoggle(open>closed),inner.toggle(open>closed),outer.toggle(open>closed)]
++ A2 stepFirst=true mid=ib activeAfter=inv later=inv log=[inner.beforetoggle(open>closed),outer.beforetoggle(open>closed),inner.toggle(open>closed),outer.toggle(open>closed)]
++ A3 innerOpenWhileHidden=true width=0 afterEscape inner=false outer=false log=[inner.beforetoggle(open>closed),outer.beforetoggle(open>closed),inner.toggle(open>closed),outer.toggle(open>closed)]
++ A3b click in outer: inner=false outer=true log=[inner.beforetoggle(open>closed),inner.toggle(open>closed)]
++ A4 manual inner open after outer hide=true log=[outer.beforetoggle(open>closed),outer.toggle(open>closed)]
++ A5 outside click log=[inner.beforetoggle(open>closed),outer.beforetoggle(open>closed),inner.toggle(open>closed),outer.toggle(open>closed)]
++ A6 innerOpenAtOuterBeforetoggle=false
++ A7 after dialog.close(): popover open=false nested dialog open=true
++ A8 pointer click on outer invoker (click prevented): inner=false outer=true log=[inner.beforetoggle(open>closed),inner.toggle(open>closed)]
++ A9 inert dialog.show(): active=BODY blurs=1
++ A9b inert dialog.showModal(): active=BODY blurs=1
++ A10 details: open=true width=94.421875->0 hitIsPopover=false checkVisibility=false toggles=0 | after Escape open=false toggles=1
++ A10 until-found: open=true width=94.421875->0 hitIsPopover=false checkVisibility=false toggles=0 | after Escape open=false toggles=1
+ FAIL  |browser (firefox)| src/__probe259/raw.browser.test.tsx > report firefox
++ A1 sync=[inner.beforetoggle(open>closed),outer.beforetoggle(open>closed)] innerOpenAfter=false all=[inner.beforetoggle(open>closed),outer.beforetoggle(open>closed),inner.toggle(open>closed),outer.toggle(open>closed)]
++ A2 stepFirst=false mid=ib activeAfter=inv later=inv log=[inner.beforetoggle(open>closed),outer.beforetoggle(open>closed),inner.toggle(open>closed),outer.toggle(open>closed)]
++ A2 stepFirst=true mid=ib activeAfter=inv later=inv log=[inner.beforetoggle(open>closed),outer.beforetoggle(open>closed),inner.toggle(open>closed),outer.toggle(open>closed)]
++ A3 innerOpenWhileHidden=true width=0 afterEscape inner=false outer=false log=[inner.beforetoggle(open>closed),outer.beforetoggle(open>closed),inner.toggle(open>closed),outer.toggle(open>closed)]
++ A3b click in outer: inner=false outer=true log=[inner.beforetoggle(open>closed),inner.toggle(open>closed)]
++ A4 manual inner open after outer hide=true log=[outer.beforetoggle(open>closed),outer.toggle(open>closed)]
++ A5 outside click log=[inner.beforetoggle(open>closed),outer.beforetoggle(open>closed),inner.toggle(open>closed),outer.toggle(open>closed)]
++ A6 innerOpenAtOuterBeforetoggle=false
++ A7 after dialog.close(): popover open=false nested dialog open=true
++ A8 pointer click on outer invoker (click prevented): inner=false outer=true log=[inner.beforetoggle(open>closed),inner.toggle(open>closed)]
++ A9 inert dialog.show(): active=o blurs=0
++ A9b inert dialog.showModal(): active=BODY blurs=1
++ A10 details: open=true width=116.35000610351562->116.35000610351562 hitIsPopover=false checkVisibility=false toggles=0 | after Escape open=false toggles=1
++ A10 until-found: open=true width=116.35000610351562->116.35000610351562 hitIsPopover=false checkVisibility=false toggles=0 | after Escape open=false toggles=1

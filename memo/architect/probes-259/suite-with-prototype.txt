@@ -1,0 +1,6 @@
+      Tests  4 failed | 1613 passed | 27 skipped (1644)
+ FAIL  |browser (chromium)| src/menu/menu.browser.test.tsx > Menu (browser) > submenus > a real press while a submenu is open > an item in the submenu: the root's close is awaited ('activate'); both stay shown until it settles, the submenu then gets a 'dismiss' fact
+ FAIL  |browser (chromium)| src/menu/menu.browser.test.tsx > Menu (browser) > submenus > item activation in the submenu closes both, focus on the root Trigger
+ FAIL  |browser (firefox)| src/menu/menu.browser.test.tsx > Menu (browser) > submenus > a real press while a submenu is open > an item in the submenu: the root's close is awaited ('activate'); both stay shown until it settles, the submenu then gets a 'dismiss' fact
+ FAIL  |browser (firefox)| src/menu/menu.browser.test.tsx > Menu (browser) > submenus > item activation in the submenu closes both, focus on the root Trigger
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯

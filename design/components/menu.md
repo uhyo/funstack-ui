@@ -212,7 +212,7 @@ menu whose pre-hydration experience matters is rare; it is recorded as question 
 
 | Close | Owner | What happens | `reason` |
 | --- | --- | --- | --- |
-| Item activation (after its `action` settles), with `closeOnActivate` | library, **root Root** | the item calls the root menu's `requestClose(event, "activate")`; `openChangeAction(false)` of the root Root awaited; committed `false`; apply effect `hidePopover()` on the root Popup; the platform hides every nested popover; each submenu Root's `toggle` listener reports the fact to its own `onOpenChange(false, { reason: "dismiss" })` (2.4) | root: `"activate"`; submenus: `"dismiss"` |
+| Item activation (after its `action` settles), with `closeOnActivate` | library, **root Root** | the item calls the root menu's `requestClose(event, "activate")`; `openChangeAction(false)` of the root Root awaited; committed `false`; apply effect `hidePopover()` on the root Popup; every open submenu closes with it (section 7, "A menu closes its submenus"): each submenu Root gets its own `onOpenChange(false, { reason: "dismiss" })` (2.4) | root: `"activate"`; submenus: `"dismiss"` |
 | Trigger click while open | library | Popover 2.3: click cancelled; `requestClose(event, "activate")`; `openChangeAction(false)` awaited **with the menu still shown** and the Trigger without `data-open`, with `data-pending`, still exposed as expanded by the browser (the menu is shown); committed `false`; apply effect `hidePopover()` (view transition if set). The Trigger's `mousedown` is `preventDefault()`ed while `intended()` is `true`, so the press moves no focus and the `focusout` close below cannot pre-empt the click | `"activate"` |
 | ArrowLeft in a submenu, hover leaving a SubmenuTrigger to a sibling item | library, that submenu's Root | `requestClose` on the submenu's Root; `hidePopover()` in its apply effect; focus return to the SubmenuTrigger by Popover 6.2's rule (ArrowLeft) or no focus change (hover: focus was never inside) | `"activate"` (ArrowLeft) / `"dismiss"` (hover) |
 | Tab / Shift+Tab, focus leaving the tree | library-initiated, browser-shaped | the root Popup's `focusout` listener calls `rootPopup.hidePopover()` at once (no await: the focus has already moved and the menu must not linger over the page); a fact: every Root's `onOpenChange` is called from its `toggle` | `"dismiss"` |
@@ -397,7 +397,9 @@ Menu-specific:
   rule (`reportError`, conventions 2.4).
 - **Item activation closes a root with open submenus.** One request on the root Root
   (`openChangeAction(false, "activate")`); when the root popup hides in its commit, each submenu
-  Root gets `onOpenChange(false, { reason: "dismiss" })` from its own `toggle`. A controlled
+  Root gets `onOpenChange(false, { reason: "dismiss" })` (section 7, "A menu closes its
+  submenus": from its own `toggle`, or directly when the close commit already hid the
+  content). A controlled
   submenu Root needs `onOpenChange` like any other controlled Root (the library would otherwise
   try to show it again under a hidden parent); the development warning covers it.
 - `ContextTrigger` and `SubmenuTrigger` render optimistic `data-open` and the Root's
@@ -899,6 +901,21 @@ No `returnFocus` prop.
   `onOpenChange(false, "dismiss")`), Escape closes the innermost, an outside click closes the stack. `popovertarget` on
   the SubmenuTrigger keeps the declarative nesting for a pre-hydration click (#121: the platform's
   "topmost popover ancestor" reads the invoker that "show popover" sets for either attribute).
+- **A menu closes its submenus.** A submenu is a part of its menu, not content of it, so it is
+  the one exception to "hiding what is around a popup is not a dismissal" (conventions
+  3.9.16): when its parent menu closes, for any cause, an open submenu closes too, as a fact,
+  `onOpenChange(false, { reason: "dismiss" })` on its Root, committed `false`. A menu
+  reopened later (`keepMounted`, a controlled submenu, a reopen during the CSS exit) starts
+  at its first level with focus on its first item, never inside a submenu that was open at
+  the close. The platform already does this when it hides the parent itself (a press
+  outside, another popover opening); for a hide the library makes of the parent (an item's
+  activation, the Trigger, a controlled close, Tab-out, the right-click, scroll and drag
+  closes, the hide half of a context-menu move) the library does it, and reports it whether or
+  not the submenu's `toggle` is heard (`popover.md` 2.5, "Closes with its layer"; with
+  `transition` on the parent Popup the close commit hides the content first, and
+  `details.event` is then `undefined`). A menu that only steps out, because the Dialog,
+  panel or boundary around it hid, keeps its submenus: they step out with it and come back
+  with it. Any other popup rendered inside a `Menu.Popup` follows the general rule.
 - **Placement.** `side="inline-end"`, `align="start"`:
   `position-area: self-x-end span-bottom` (the submenu's top edge aligns with the item's top,
   its inline-start edge with the item's inline-end edge: to the right in LTR, to the left in

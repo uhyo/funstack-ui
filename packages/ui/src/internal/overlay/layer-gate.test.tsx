@@ -11,7 +11,10 @@ import { Combobox } from "../../combobox/index.js";
 import { Dialog } from "../../dialog/index.js";
 import { Menu } from "../../menu/index.js";
 import { Popover } from "../../popover/index.js";
-import { createLayerGate } from "./layer-gate.js";
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join, relative, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createLayerGate, createPanelGate, hideLayer, UNTIL_FOUND_PANEL } from "./layer-gate.js";
 import type { LayerDriver } from "./layer-gate.js";
 
 /** Records the test id of every element the platform is asked to show, in call order. */
@@ -285,5 +288,273 @@ describe("createLayerGate", () => {
     expect(removedVisits).toBeLessThan(32);
     // Amortised: about one visit per adopt.
     expect(visitsWhileAdopting).toBeLessThan(2000);
+  });
+});
+
+describe("closing walks and the fact-hide helper (#259)", () => {
+  /** A connected element with a test id, removed after the row. */
+  function element(id: string): HTMLElement {
+    const node = document.createElement("div");
+    node.dataset.testid = id;
+    document.body.append(node);
+    onCleanup(() => node.remove());
+    return node;
+  }
+
+  /** A gate over a fresh element, shown while its id is in `shown`, recording into `log`. */
+  function layer(
+    id: string,
+    shown: Set<string>,
+    log: string[],
+    closesWithLayer = false,
+  ): ReturnType<typeof createLayerGate> {
+    const node = element(id);
+    const gate = createLayerGate(
+      { current: node },
+      {
+        current: {
+          isShown: () => shown.has(id),
+          stepOut: () => {
+            log.push(`step out ${id}`);
+            shown.delete(id);
+          },
+          hiddenByLayerShow: true,
+          closeWithLayer: closesWithLayer
+            ? (_element, isShown) => {
+                log.push(`close ${id}${isShown ? "" : " (hidden)"}`);
+                shown.delete(id);
+              }
+            : undefined,
+        },
+      },
+    );
+    gate.see(node);
+    return gate;
+  }
+
+  it("a closing walk closes a 'closes with its layer' popup and steps out the others, the deepest first", () => {
+    const shown = new Set(["menu", "submenu", "popover", "inner"]);
+    const log: string[] = [];
+    const menu = layer("menu", shown, log);
+    const submenu = layer("submenu", shown, log, true);
+    const popover = layer("popover", shown, log);
+    const inner = layer("inner", shown, log);
+    menu.adopt(submenu);
+    menu.adopt(popover);
+    // A popover inside the submenu steps out before the submenu closes.
+    submenu.adopt(inner);
+    menu.closeNested();
+    expect(log).toEqual(["step out inner", "close submenu", "step out popover"]);
+    expect(submenu.steppedOut()).toBe(false);
+    expect(popover.steppedOut()).toBe(true);
+  });
+
+  it("a stepping walk steps out both: a menu that only steps out keeps its submenu", () => {
+    const shown = new Set(["menu", "submenu", "popover"]);
+    const log: string[] = [];
+    const menu = layer("menu", shown, log);
+    const submenu = layer("submenu", shown, log, true);
+    const popover = layer("popover", shown, log);
+    menu.adopt(submenu);
+    menu.adopt(popover);
+    menu.stepOutNested(false);
+    expect(log).toEqual(["step out submenu", "step out popover"]);
+    expect(submenu.steppedOut()).toBe(true);
+    // Shown again: no longer stepped out.
+    shown.add("submenu");
+    submenu.shown();
+    expect(submenu.steppedOut()).toBe(false);
+  });
+
+  it("a closing walk reaches a hidden submenu too (it may still be open in state)", () => {
+    const shown = new Set<string>();
+    const log: string[] = [];
+    const menu = layer("menu", shown, log);
+    const submenu = layer("submenu", shown, log, true);
+    menu.adopt(submenu);
+    menu.closeNested();
+    expect(log).toEqual(["close submenu (hidden)"]);
+  });
+
+  it("hideLayer steps out what is shown inside before the hide", () => {
+    const shown = new Set(["outer", "inner"]);
+    const log: string[] = [];
+    const outer = layer("outer", shown, log);
+    const inner = layer("inner", shown, log);
+    outer.adopt(inner);
+    const node = screen.getByTestId("outer");
+    node.hidePopover = () => log.push("hidePopover outer");
+    hideLayer(node);
+    expect(log).toEqual(["step out inner", "hidePopover outer"]);
+    // An element without a gate (JS-free mode) is only hidden.
+    const plain = element("plain");
+    plain.hidePopover = () => log.push("hidePopover plain");
+    hideLayer(plain);
+    expect(log.at(-1)).toBe("hidePopover plain");
+  });
+
+  it("closedOrRemoved: closed, or removed with the layers around it up to a closed one", () => {
+    const shown = new Set(["menu", "submenu"]);
+    const log: string[] = [];
+    const menu = layer("menu", shown, log);
+    const submenu = layer("submenu", shown, log);
+    submenu.setOuter(menu);
+    menu.setOpen(true);
+    expect(submenu.closedOrRemoved()).toBe(false);
+    screen.getByTestId("submenu").remove();
+    // Removed while its menu is shown (the consumer unmounted it): not a close.
+    expect(submenu.closedOrRemoved()).toBe(false);
+    // The menu only stepped out (hidden, still open in state): a removal, not a close
+    // (review of #259, N2).
+    shown.delete("menu");
+    expect(submenu.closedOrRemoved()).toBe(false);
+    menu.setOpen(false);
+    expect(submenu.closedOrRemoved()).toBe(true);
+    // The whole tree left the page: nothing closed in the document.
+    screen.getByTestId("menu").remove();
+    expect(submenu.closedOrRemoved()).toBe(false);
+  });
+});
+
+describe("the gate of a panel layer (#259)", () => {
+  function setup() {
+    const node = document.createElement("div");
+    document.body.append(node);
+    onCleanup(() => node.remove());
+    let open = false;
+    let outerShown = true;
+    const outer = createLayerGate(
+      { current: document.body },
+      driver(() => outerShown),
+    );
+    const panel = createPanelGate(() => open);
+    panel.setElement(node);
+    panel.setOuter(outer);
+    return {
+      panel,
+      setOpen: (next: boolean) => (open = next),
+      setOuterShown: (next: boolean) => (outerShown = next),
+    };
+  }
+
+  it("is shown only while it is open and its own layer is shown", () => {
+    const { panel, setOpen, setOuterShown } = setup();
+    expect(panel.isShown()).toBe(false);
+    setOpen(true);
+    expect(panel.isShown()).toBe(true);
+    setOuterShown(false);
+    expect(panel.isShown()).toBe(false);
+    // A panel closes nothing of its own.
+    expect(panel.closedOrRemoved()).toBe(false);
+  });
+
+  it("an until-found panel walks when the attribute goes, not at `beforematch` (review of #259, N1)", async () => {
+    const node = document.createElement("div");
+    node.setAttribute("hidden", "until-found");
+    document.body.append(node);
+    onCleanup(() => node.remove());
+    const walks: boolean[] = [];
+    const stop = UNTIL_FOUND_PANEL.watch(node, () => walks.push(UNTIL_FOUND_PANEL.isOpen(node)));
+    onCleanup(stop);
+    // The browser's order: the event first (its listeners run, microtasks included), then the
+    // attribute is removed.
+    node.dispatchEvent(new Event("beforematch"));
+    await Promise.resolve();
+    expect(walks).toEqual([]);
+    node.removeAttribute("hidden");
+    await Promise.resolve();
+    expect(walks).toEqual([true]);
+  });
+
+  it("holds back a queued show until it opens, then runs it as a first open (not quietly)", () => {
+    const { panel, setOpen } = setup();
+    const quietAtRun: boolean[] = [];
+    panel.afterShow(() => quietAtRun.push(panel.returnsQuietly()));
+    panel.sync();
+    expect(quietAtRun).toEqual([]);
+    setOpen(true);
+    panel.sync();
+    // The run reads `returnsQuietly()`: true, so a popup that returns is quiet; a first open is
+    // told apart by the popup itself (it was not stepped out).
+    expect(quietAtRun).toEqual([true]);
+    expect(panel.returnsQuietly()).toBe(false);
+    panel.sync();
+    expect(quietAtRun).toEqual([true]);
+  });
+
+  it("passes a step out and a rejoin on to the popups inside; a closing panel steps them out", () => {
+    const { panel, setOpen } = setup();
+    setOpen(true);
+    panel.sync();
+    const calls: string[] = [];
+    const nested = {
+      connected: () => true,
+      stepOut: (popoversOnly: boolean) => calls.push(`step out ${popoversOnly}`),
+      rejoin: () => calls.push(`rejoin quiet=${panel.returnsQuietly()}`),
+    };
+    panel.adopt(nested);
+    panel.stepOut(true);
+    panel.rejoin();
+    expect(calls).toEqual(["step out true", "rejoin quiet=false"]);
+    calls.length = 0;
+    setOpen(false);
+    panel.sync();
+    expect(calls).toEqual(["step out false"]);
+    calls.length = 0;
+    // Opening again: the popups inside re-join, quietly.
+    setOpen(true);
+    panel.sync();
+    expect(calls).toEqual(["rejoin quiet=true"]);
+    // A rejoin asked while it is closed does nothing.
+    calls.length = 0;
+    setOpen(false);
+    panel.sync();
+    calls.length = 0;
+    panel.rejoin();
+    expect(calls).toEqual([]);
+  });
+});
+
+describe("no library-mode hidePopover() on a layer outside the helper (#259)", () => {
+  // popover.md 2.5, "Every hide, not only the apply effect's": a library hide of a layer that
+  // bypasses `hideLayer` would let "hide all popovers until" dismiss the popups inside it. Every
+  // `hidePopover()` / `togglePopover()` call that remains is counted per file, with the reason it
+  // may stay (review of #259, N3: a new call in a listed file fails too).
+  //
+  // Limit: a dialog's `close()` / `requestClose()` is not counted. A dialog's library close runs
+  // in its apply effect after the walk; its fact closes (`requestClose()`, a Drawer's swipe, the
+  // JS dismissals) step out what is inside in the commit that adopts the fact (3.9.16), and
+  // `close()` hides no popover, so there is nothing for "hide all popovers until" to dismiss.
+  const allowed: Record<string, { readonly calls: number; readonly why: string }> = {
+    "internal/overlay/layer-gate.ts": { calls: 1, why: "the helper itself" },
+    "internal/overlay/use-popover-popup.ts": {
+      calls: 3,
+      why: "the apply effect's own hide and the step out (the walk ran before both), JS-free mode",
+    },
+    "popover/popover-close.tsx": { calls: 1, why: "JS-free mode (no layer)" },
+    "navigation-menu/navigation-menu-link.tsx": { calls: 1, why: "JS-free mode (no layer)" },
+    "tooltip/use-tooltip-interaction.ts": { calls: 3, why: "a Tooltip is not a layer" },
+    "toast/toast-viewport.tsx": { calls: 2, why: "the toast region is not a layer" },
+  };
+  it("every call is the helper's or counted", () => {
+    const src = join(dirname(fileURLToPath(import.meta.url)), "../..");
+    const walk = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        const path = join(dir, entry.name);
+        if (entry.isDirectory()) return entry.name === "__tests__" ? [] : walk(path);
+        return /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name) ? [path] : [];
+      });
+    const found: Record<string, number> = {};
+    for (const file of walk(src)) {
+      const code = readFileSync(file, "utf8")
+        .split("\n")
+        .filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line))
+        .join("\n");
+      const calls = code.match(/\.(hidePopover|togglePopover)\(/g)?.length ?? 0;
+      if (calls > 0) found[relative(src, file).split(sep).join("/")] = calls;
+    }
+    expect(found).toEqual(
+      Object.fromEntries(Object.entries(allowed).map(([file, { calls }]) => [file, calls])),
+    );
   });
 });

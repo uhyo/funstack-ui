@@ -20922,3 +20922,371 @@ entry's B1 bullet (the one-shot listener).
 - **RN2.** The tagged branch of the `close` listener no longer calls `endClose()`: the step out
   ends the wait its own `close()` began right after the call, so a tagged event arriving after a
   later library close began does not end that close's wait. Not row-tested (same-task edge).
+## 2026-12-01, #259: hiding what is around a popup is not a dismissal (design, `design/259`)
+
+Design for #259, the two points the #258 entry left "Not covered". Not implemented yet. New
+section: conventions 3.9.16 (`overlay-open-state.md`). Sections changed: 3.9.2 (a step out is
+never reported), popover.md 2.5 ("after the enclosing layer": the "Order" sub-item replaced by
+"Order: before the layer's own hide" and "Every hide, not only the apply effect's"; new "A
+stepped-out popup is not an open that is still pending", "A boundary that hides", "Panels are
+layers", "Closes with its layer", "A Popup in JS-free mode"; "Focus" extended; the Hide bullet)
+and 2.6, dialog.md 2.5, menu.md 2.2, 2.4 and 7 ("A menu closes its submenus"), tabs.md 5.1,
+accordion.md 4.4, collapsible.md 4.3, the `internal/` index in internal-hooks.md. Corrects the
+first #258 entry's "Where the step out runs" and the #258 review entry's S1 ("A popover
+container keeps the order") for popover containers. Notes and probes:
+`memo/architect/259-notes.md`, `memo/architect/probes-259/`.
+
+**Approved by the user on 2026-12-01**: the Menu submenu exception (a closing menu closes its
+submenus with `"dismiss"`; a menu that only steps out keeps them), no focus move when a popup
+comes back after a boundary or a panel (a modal Dialog excepted), and the full scope,
+implemented in the four steps suggested below.
+
+- **The rule.** A popup's open state changes only through its own request or its own fact.
+  Nothing is shown inside hidden content. When what is around a popup hides (a container the
+  library hides, a panel, an `<Activity>` or Suspense boundary), the popup steps out: out of
+  the top layer, open in state, reported to nobody; it is shown again when that comes back.
+  One rule for a Popover container and a Dialog container (#258 decided the Dialog half).
+- **Part 1, a popover container.** Today (`output-off.txt`, B1, Chromium and Firefox): a
+  `keepMounted` Popover closed through its state with a Popover open inside reports the inner
+  as `"dismiss"` and closes it, unless the outer Popup has `transition`, where nothing is
+  reported and the inner comes back at the reopen. Cause: `hidePopover()` runs "hide all
+  popovers until", which hides the nested `auto` popovers first with their own `toggle`
+  (`output-raw.txt` A1), and that `toggle` is a fact when its listener is attached. Their
+  `beforetoggle` fires before the container's, so the container's events offer no place to
+  intervene (A6); the library has to hide them itself before its call. Decided: every hide the
+  library makes of a layer steps out what is shown inside first, a popover container as a
+  dialog container. Focus still returns to the container's opener (A2, B4).
+  - _Also the fact hides the library performs_ (Tab-out, focus leaving, lost interest, 3.9.14,
+    Menu's move), through one helper. Left to the platform, a `manual` HoverCard would keep its
+    nested popups (hiding a `manual` popover hides nothing inside it, A4; the #258 walk then
+    steps them out) while a `hint` one dismissed them, and a non-modal Dialog's JS Escape would
+    keep them while a Menu's Tab-out dismissed them.
+  - _What stays a fact_: every hide the platform makes itself. Escape (the innermost only), a
+    press outside the stack (each `auto` popover, innermost first, A5), a press inside the
+    container but outside the nested popup, the container's Close part and Trigger included
+    (A3b, A8), another popover or modal dialog opening outside, a script or foreign invoker
+    hiding the container. The `toggle` cannot tell "hidden because the container was" from
+    "dismissed", and for a press the user did press outside each popup. The table is in
+    3.9.16.
+  - _Considered and dropped_: the opposite uniform rule (a container that closes closes what
+    is inside, `"dismiss"`): undoes #258 and reports a dismissal the user did not make.
+- **Menu submenus are the exception.** A submenu is a part of its menu. With the plain rule a
+  `keepMounted` menu closed with a submenu open reopened with the submenu shown and focus in
+  its first item (B5 with the prototype). Decided: a menu that closes, for any cause, closes
+  its open submenus as a fact, `"dismiss"`, as menu.md 2.4 already said; now also when the
+  close commit hid the content first (`transition` on the parent Popup: nothing was reported
+  and the submenu came back, B5 today). `details.event` is `undefined` in that case. A menu
+  that only steps out keeps its submenus. Combobox, MultiSelect, a root Menu and a
+  NavigationMenu panel inside a container get no exception: considered closing them when the
+  container's hide moves focus out of them (their own focus-leaving rule), dropped because the
+  focus move is not the user's, #258 pinned Combobox and Menu coming back inside a Dialog, and
+  the case needs a programmatic close with focus inside. Their closes for an open that is not
+  shown yet (NavigationMenu's focus-leave request, Menubar's supersede) must not fire for a
+  stepped-out popup (read in the source, not probed).
+- **Part 2, a boundary.** Today (B2, B3): a popup open inside a `keepMounted` Tabs panel
+  switched away, or inside a Suspense boundary showing its fallback again, stays in the top
+  layer with width 0, a modal Dialog stays `:modal`, and an Escape hides the invisible popover
+  with no callback (its listeners are detached), leaving state open and the DOM hidden. No
+  layer hides, so the #258 walk does not run. Decided: the Popup notices by itself (the cleanup
+  of its layout effects), checks in a microtask that the effects did not run again and the
+  element is still in the document, and steps out; the apply effect shows it again at the
+  reconnect. State: kept open, as in part 1; closing it would lose what `<Activity>` and
+  Suspense exist to keep, on a transient fallback included.
+  - _Why a microtask_: the cleanup runs for an ordinary re-run and for StrictMode's simulated
+    unmount too. Hiding synchronously there would hide and re-show a `defaultOpen` popup in
+    development (not measured; the microtask version keeps one `toggle` and the initial focus,
+    B6, and fires no `beforetoggle` at an unmount, B7).
+  - _Coming back moves no focus_, unlike coming back with a container (#247 N1: the nested
+    popup takes initial focus). The commit that reveals it can be an arrow key on a tab or data
+    arriving; a modal Dialog takes focus because it must. Chromium blurs the focused element on
+    `show()` of a non-modal dialog with nothing focusable even while it is `inert` (A9; Firefox
+    does not), so the library focuses that element again.
+- **Panels are layers.** Found while probing: `Accordion.Panel`, `Collapsible.Panel`
+  (`<details>`) and an `"until-found"` `Tabs.Panel` hide content whose effects keep running,
+  and the platform leaves a popup inside in the top layer, not rendered, taking Escape (A10,
+  B9: a modal Dialog in a collapsed Collapsible keeps the page inert); a `defaultOpen` Popover
+  mounted in a closed Collapsible is shown, invisible (B9b). The boundary mechanism cannot see
+  these, so the panels give a gate of their own.
+- **JS-free popups.** A Popover in JS-free mode (the default without Root props) has the same
+  problem in all three places (B8). It has no state to keep: it is hidden with what hides, which
+  closes it, and is not shown again; the library does not show JS-free popups.
+- **Prototyped and not.** `prototype.diff`: step out before a popover container's apply-effect
+  hide, and the boundary check with the no-focus show. With it (`output-on.txt`): B1 uniform in
+  all six variants, B2 and B3 as designed, B4 Menu and Combobox like Popover in both container
+  kinds. Existing rows with it: jsdom all pass but one Menu row; browser, Chromium and Firefox,
+  1644 rows of the overlay components, 4 fail, all the Menu rows expecting the submenu's
+  `"dismiss"` when the root closes, which the exception keeps (`suite-with-prototype.txt`).
+  Not prototyped: the helper for the fact hides, "closes with its layer", the panel layers, the
+  JS-free popups, the Chromium focus restore. WebKit was not run.
+- **Visible changes** (for the release note): a popup open inside a Popover, Menu, HoverCard or
+  NavigationMenu panel that the library closes no longer gets `onOpenChange(false, { reason:
+  "dismiss" })`; a controlled one stays `open` and is shown again with its container. A popup
+  open in a kept Tabs panel, an Accordion or Collapsible panel, or under a Suspense fallback
+  leaves the screen with it and returns with it. A submenu is always reported closed with its
+  menu. A JS-free popup inside any of them is closed.
+- **Not covered.** Content hidden by the consumer's own CSS. A container in JS-free mode (a
+  JS-free Dialog closed by the browser keeps a popover inside it in the top layer: plain HTML
+  does the same; needs a JS-free Popup acting on its own `close` / `toggle`). Tooltip inside
+  hidden content (not probed). Possibly related to A9 and not checked: the refused re-open of a
+  non-modal Dialog (#156) in Chromium when focus is outside it.
+
+Suggested order for the developer, each step shippable: (1) part 1 with the helper and the
+Menu exception; (2) the boundary check and the no-focus show; (3) the panel layers; (4) JS-free
+popups.
+
+Test plan (browser rows on Chromium, Firefox and WebKit unless a line says jsdom; "no call"
+means the nested Root's `onOpenChange` and `openChangeAction` are not called and its Trigger
+keeps `data-open`):
+
+1. **A popover container the library closes.** Containers: Popover, a root `Menu.Popup` with a
+   Popover inside, a HoverCard (`manual` and `experimental_hint`), a `NavigationMenu.Item`
+   panel. Nested: Popover, Combobox, MultiSelect, root Menu, hint HoverCard, a non-modal and a
+   modal Dialog. `keepMounted` on and off, and no exit, a CSS exit, `transition`. Closed through
+   the state, through the Close part by keyboard, through the Trigger by keyboard: the nested
+   popup is hidden with the container, no call, no `toggle` reported; reopened: shown on top;
+   an Escape then is reported once (`"dismiss"`). The six B1 variants must give one outcome.
+   Reopened during the CSS exit (Chromium holds the content): the #258 case 2 rows with a
+   popover container.
+2. **Focus.** The same close with focus in the nested popup: focus ends on the container's
+   Trigger. Menu and Combobox with focus inside, in a Popover and in a Dialog with a Trigger:
+   no call, back at the reopen (the focus move closes nothing); a NavigationMenu panel with
+   focus inside, in a Drawer closed through its state: no `openChangeAction(false)`.
+3. **The platform's facts, pinned.** Popover in Popover: Escape reports the inner only; a press
+   outside reports both, inner first; the Close part of the outer pressed with the pointer
+   reports the inner as `"dismiss"` and then requests the outer's close; a `manual` popup or a
+   non-modal Dialog inside a container dismissed by a press outside gets no call and comes back.
+4. **Fact hides the library performs.** One row per call site with a Popover open inside: Menu
+   Tab-out, right-click outside and scroll close; Combobox and MultiSelect focus leaving (a
+   popup rendered in the listbox); HoverCard lost interest, Escape and press outside, `manual`
+   and hint giving the same outcome; NavigationMenu focus leaving; a Menubar moving to another
+   menu; a Close part on a controlled Root without `openChangeAction` (3.9.14); a context-menu
+   move. Each: the container's fact as today, no call for the nested popup. jsdom: the helper
+   steps out before the hide (call order), and no source file calls `hidePopover()` on a layer
+   in library mode outside it.
+5. **Submenus.** Root closed by an item's activation, the Trigger, `open={false}`, Tab-out, a
+   right-click outside; `keepMounted` on and off, with and without `transition` on the root
+   Popup; the submenu controlled and uncontrolled: exactly one `onOpenChange(false, { reason:
+   "dismiss" })` on the submenu Root in every cell (`details.event` `undefined` only in the
+   `transition` cells); reopened: the submenu is closed and focus is on the root's first item.
+   Two levels of submenus: one call each. A root Menu with a submenu open inside a
+   `keepMounted` Dialog that closes, and inside a Tabs panel switched away: no call for either,
+   both back. The existing submenu rows stay green.
+6. **A boundary.** A `keepMounted` `Tabs.Panel` switched away through the value, by an arrow
+   key on the tab, and a consumer `<Activity>`; on the page, inside a Dialog, inside a Popover.
+   Nested: Popover, Combobox, Menu, a non-modal and a modal Dialog. Hidden: not in the top
+   layer, a Dialog not `:modal`, no call; an Escape then reaches the container (or nothing) and
+   reports nothing for the nested popup. Shown again: back, no call, `document.activeElement`
+   unchanged across the commit (also for the non-modal Dialog in Chromium, with no `blur` left
+   unanswered); the modal Dialog holds focus. A Suspense fallback shown again by an urgent
+   update, revealed by the retry (mount with `createRoot`, not Testing Library's `render`: its
+   act queue loses the retry, `memo/architect/257-notes.md`). Closed through the state while
+   hidden: stays closed at the reveal. A dismissal after coming back is reported (a nested
+   Popover and a nested Dialog: the echo marker and the tagged `close`). Two levels (a Popover
+   in a Popover in the panel): both back, the inner on top. The panel hidden in the same commit
+   that selects another panel with an open popup: both end as declared. StrictMode: a
+   `defaultOpen` Popover gets one `toggle` and its initial focus; a Popup unmounted while open
+   fires no `beforetoggle`. Mounted hidden (never revealed) with `defaultOpen`: shown at the
+   first reveal with initial focus, as today.
+7. **Panels.** `Collapsible.Panel`, `Accordion.Panel` (closed by its Trigger, by another item
+   opening in an exclusive Accordion, by the controlled value) and `Tabs.Panel` with
+   `keepMounted="until-found"`, in library mode and with the panel in JS-free mode (the browser
+   toggles the `<details>`): the row 6 matrix. A `defaultOpen` Popover and Dialog in a closed
+   panel: not shown, not `:modal`, shown when it opens. The panel revealed by the platform
+   (`toggle` of a `<details>` opened by script as find-in-page does, `beforematch`): back. A
+   panel open inside a Dialog that is closed: nothing inside is shown until the Dialog is.
+   During the panel's CSS close animation the popup is already out.
+8. **JS-free popups.** A Popover, Menu and Dialog in JS-free mode opened by their Trigger
+   inside a `keepMounted` Dialog that closes, a kept Tabs panel switched away, a Collapsible
+   that closes: hidden, the Trigger without `data-open`, not shown when the surroundings come
+   back.
+9. **jsdom, the gate** (`internal/overlay/layer-gate.test.tsx`): a closing walk closes a
+   "closes with its layer" popup and steps out the others; a stepping walk steps out both; a
+   panel gate is shown only while its own layer is, passes a step out and a `rejoin` on, and
+   holds back a queued show until it opens.
+
+## 2026-12-01, #259 implementation, step 1: containers and Menu (`dev/259`)
+
+Implements part 1 of the #259 design entry above (the closing walk and its helper, "closes with
+its layer"). Sections changed: popover.md 2.5 ("A stepped-out popup is not an open that is
+still pending" lists HoverCard's closes too and names `isSteppedOut`; new "Removed with its
+layer").
+
+- **Where.** `layer-gate.ts`: `closeNested` (the closing walk: `closeWithLayer` of each nested
+  layer, which is `stepOut(false)` unless the driver has `closeWithLayer`), `hideLayer(element)`
+  (the walk, then `hidePopover()`, the gate found through a `WeakMap` filled by `see`),
+  `isSteppedOut(element)`, `hiddenOrRemoved()` with `setOuter`. `use-apply-open-state.ts`: the
+  hide branch walks for both kinds of popup; a run that finds the popup hidden walks as a close
+  when it is committed closed, as a step out otherwise; the `closesWithLayer` option; the cleanup
+  schedules a microtask check (the unmount half of "A boundary that hides"). Fact hides through
+  `hideLayer`: Menu's focus-leave, outside right-click and scroll (`menu-outside.ts`), drag
+  release (`menu-gestures.ts`), Menubar's `closeMenu`, Combobox's and MultiSelect's leave,
+  NavigationMenu's focus-leave, HoverCard's `dismiss`, `use-interest-dismiss.ts`, the 3.9.14 hide
+  of `usePopoverRoot`, and the hide half of `reshow` (whose show half then re-joins what stepped
+  out).
+- **Closes with its layer, as built.** The walk leaves a submenu whose listeners are attached
+  and that is shown to the parent's own `hidePopover()` (its `toggle` reports it, as before:
+  every existing submenu row is unchanged). A detached shown one is hidden with the echo marked
+  and reported (`notifyClosed(intent?.event, "dismiss")`, no event), as is a hidden one still
+  committed open (a menu that closes while it was stepped out), unless its own close is awaited.
+- **Pending-open closes guarded** (`isSteppedOut`): NavigationMenu's focus-leave request
+  (probed: a panel open in a `keepMounted` Drawer closed through its state with focus inside,
+  the Drawer's `close()` returning focus to its opener outside the item, got
+  `openChangeAction(false, "dismiss")` without the guard), Menubar's supersede (read, not
+  row-tested: a Menubar menu is never hidden while its bar takes keys), HoverCard's `dismiss`
+  of a pending open and `use-interest-dismiss.ts`'s request (found by the rows: a hint
+  HoverCard inside a Popover closed through its state during a CSS exit was closed in state by
+  a request, with no `onOpenChange`).
+- **Rows.** `container-step-out.browser.test.tsx` (test plan 1 to 3), `fact-hide-step-out.
+  browser.test.tsx` (4), `menu/submenu-close.browser.test.tsx` (5, the Tabs-panel half in step
+  2), `layer-gate.test.tsx` (9, the walks and the helper; the source check: every
+  `hidePopover()` call outside `layer-gate.ts` is listed with its reason). With the step's
+  source reverted, 136 of 350 browser rows fail (Chromium and Firefox). Those that pass then
+  pin the uniform outcome: nested dialogs (the #258 walk already stepped them out), a manual
+  HoverCard container (`hidePopover()` of a `manual` popover hides nothing inside), the
+  `transition` cells of a popover container (the close commit hid the content first), and the
+  submenu cells where the `toggle` is heard.
+- **Test plan, as written.** Row 3's "a `manual` popup inside a container dismissed by a press
+  outside gets no call": the one library `manual` popup is a non-hint HoverCard, whose own rule
+  closes it on a press outside it (hover-card.md 2.4), so that row asserts its one `"dismiss"`;
+  the non-modal Dialog row asserts no call. Row 4's HoverCard Escape and press outside are not
+  rows: with a popup open inside, Escape goes to the innermost (the card stands down,
+  conventions 15 rule 4) and a press outside the card is outside the nested popup too, which
+  the platform (or a nested HoverCard's own rule) dismisses first; the helper is on that path
+  but no row can observe it.
+
+## 2026-12-01, #259 implementation, step 2: boundaries (`dev/259`)
+
+Implements part 2 of the #259 design entry (a boundary that hides). Sections changed:
+popover.md 2.5 ("Focus": the quiet show passes its quietness on; `showWithFocus` puts focus
+back for every show that moves no focus), conventions 3.9.16 ("Coming back": the popups a
+quiet return brings back come back the same way).
+
+- **Where.** `use-apply-open-state.ts`: the cleanup's microtask (`afterDisconnect`) steps the
+  popup out when its effects stayed disconnected and its element is still in the document,
+  and marks it (`boundary`) when it is committed open. The apply effect's direct show takes the
+  mark and shows quietly (`flags.markFact()`: the refused re-open's show); the queue and
+  `rejoin` paths drop it and show as their layer shows. `showNow(element, quiet)` runs its
+  flush and `rejoin`s under `gate.quietly(quiet)`; `LayerGate.showingQuietly()` is how a nested
+  popup reads it. `overlay-show.ts`: `showWithFocus` focuses again, with `preventScroll`, the
+  element a show that moves no focus took focus from.
+- **Quietness passed on (a clarification of "Focus").** The design said a popup shown through
+  its container's queue takes initial focus "as with its container". With a boundary, the
+  container itself comes back quietly, and its nested popup is queued on it (the reveal
+  reconnects the children's effects first): read literally, the inner of a Popover in a
+  Popover in a tab switched away and back would take focus from the tab. It is shown quietly
+  instead, which is what the approved "no focus move after a boundary" asks for. A first reveal
+  of a popup never shown (mounted hidden with `defaultOpen`) is not a return: initial focus,
+  as before.
+- **#156 side finding, confirmed.** The refused re-open of a non-modal Dialog (#156) had the
+  same Chromium gap as A9: a press on an outside field light-dismisses the dialog, the parent
+  refuses, the `inert` re-open blurred the field (focus on `<body>`). The jsdom row could not
+  see it. Fixed by the same put-back; new browser row in `dialog.browser.test.tsx` (fails in
+  Chromium without it).
+- **Rows.** `boundary-step-out.browser.test.tsx` (test plan 6, and the Tabs half of 5);
+  `overlay-show.test.ts` (the put-back). With the step's sources reverted, 88 of 102 browser
+  rows fail (Chromium and Firefox); the 14 that pass are the guards (StrictMode's one `toggle`,
+  no `beforetoggle` at an unmount, a first reveal with initial focus, closed while hidden, a
+  dismissal after coming back, two panels in one commit). With only the quiet propagation off,
+  the two-level row fails; with only the put-back off, the non-modal Dialog rows fail in
+  Chromium.
+
+## 2026-12-01, #259 implementation, step 3: panels as layers (`dev/259`)
+
+Implements "Panels are layers" of the #259 design entry. Sections changed: popover.md 2.5
+("Panels are layers": new sub-items "What returns, and what is a first open" and "Chromium's
+display lock").
+
+- **Where.** `layer-gate.ts`: `createPanelGate`, `usePanelLayer(kind, enabled)` and the two
+  kinds, `DETAILS_PANEL` (open while the closest `<details>` is; its `toggle` walks, which
+  covers JS-free mode and a script or find-in-page opening it) and `UNTIL_FOUND_PANEL` (open
+  while the element has no `hidden` attribute; `beforematch` walks). Platform events walk a
+  microtask later (`beforematch` comes before the browser removes `hidden`). The gate keeps its
+  last element while an `<Activity>` detaches the ref, registers on the enclosing gate in every
+  commit and walks in its layout effect, after the popups inside. `Accordion.Panel` and
+  `Collapsible.Panel` (both modes) and `Tabs.Panel` with `keepMounted="until-found"` wrap their
+  children in it (`provide`).
+- **Returning replaces step 2's boundary mark** (`use-apply-open-state.ts`): set whenever the
+  popup is stepped out while committed open (the gate's step-out driver) or found hidden by a
+  boundary while open, cleared at any show and at a commit that finds it closed. The apply
+  effect's direct show is quiet for a returning popup (step 2's boundary case, and a popup that
+  re-renders in the commit that opens its panel); the queue and `rejoin` are quiet when the
+  layer shows quietly (`showingQuietly()`, step 2) or is a panel that opens
+  (`returnsQuietly()`) and the popup returns. Why not "the `rejoin`s quiet, the queue as a first
+  open", as the design read: a popup that re-renders in the commit that closes its panel steps
+  out itself (its effect runs before the panel's walk) and waits in the panel's queue, so at the
+  reopen it would have taken focus; the new row "a popup that re-renders in the commit that
+  closes its panel" pins it. A `defaultOpen` popup in a closed panel keeps its first-open focus.
+  Side effect, accepted: a nested popup stepped out by its container's hide that is shown later
+  by its own effect (not by the container's show: its request was still in flight then) comes
+  back quietly too, as a return.
+- **Chromium's display lock** (found by the rows): a modal Dialog returning in a panel that opens
+  was shown with nothing focusable, focus on `<body>`; the panel's box is read first.
+- **Rows.** `panel-layer.browser.test.tsx` (test plan 7), `layer-gate.test.tsx` (9, the panel
+  gate). With the panel layer disabled, 106 of 108 browser rows fail (Chromium and Firefox; the
+  passing one is "a panel open inside a Dialog that is closed", a guard). With the step-out
+  driver's `returning` off, 44 rows fail (the returns take focus).
+## 2026-12-01, #259 implementation, step 4: JS-free popups (`dev/259`)
+
+Implements "A Popup in JS-free mode" of the #259 design entry. No section changed.
+
+- **Where.** `use-apply-open-state.ts`: in JS-free mode the apply effect (which did nothing)
+  registers a `NestedLayer` on the enclosing gate whose step out is `jsFreeHide` (Popover,
+  Menu-like and NavigationMenu parts: `hidePopover()`; Dialog: `close()`, what a script would
+  do) and whose `rejoin` does nothing, and its cleanup schedules the same end-of-commit check,
+  which closes the popup when a boundary hid it. The Trigger's `data-open` follows the
+  platform's `toggle`; under an `<Activity>` its listener is detached, and the mount
+  reconciliation (Popover parts) or the Trigger's ref (Dialog) reads the DOM again at the
+  reveal.
+- **Test plan, as written.** Row 8 names "a Popover, Menu and Dialog in JS-free mode": Menu has
+  no JS-free mode (menu.md 2.1), so the rows use a NavigationMenu panel in its place, with a
+  modal and a non-modal Dialog.
+- **Rows.** `jsfree-step-out.browser.test.tsx`: a JS-free Popover, NavigationMenu panel and
+  modal and non-modal Dialog opened by their Trigger inside a `keepMounted` Dialog that closes,
+  a kept Tabs panel switched away, a Collapsible that closes: hidden, not `:modal`, the Trigger
+  without `data-open`, not shown again. All 24 (Chromium and Firefox) fail with the step's
+  sources reverted.
+- **Tooltip inside hidden content (the design's "Not covered", probed).** A Tooltip shown by
+  hover or by focus inside a `keepMounted` Tabs panel switched away, a `keepMounted="until-found"`
+  panel switched away or a Collapsible that closes is hidden by its own rules within the
+  commit's frame in Chromium and Firefox (the trigger stops being rendered: the pointer leaves
+  it, focus goes to `<body>`). Nothing to add; no row.
+
+## 2026-12-02, #259 review fixes (`dev/259`, `memo/reviewer/review-259.md`)
+
+Sections changed: popover.md 2.5 ("Panels are layers": the until-found panel watches the
+attribute; "Every hide": the move's show half re-joins quietly), conventions 3.9.16 ("Coming
+back": a quiet return still runs "hide all popovers until"). Corrects the step-3 entry's
+"`beforematch` walks a microtask later, after the browser removed it".
+
+- **S1.** A popup closed in state while stepped out kept the gate's `stepped` flag, so the
+  `isSteppedOut` guards (NavigationMenu's focus-leave request, Menubar's supersede, HoverCard's
+  and `use-interest-dismiss`'s pending-open closes) skipped the real close of its next pending
+  open. The apply effect's committed-closed branch now clears it (`gate.shown()`, next to
+  `returning`). Row: the reviewer's repro in `container-step-out.browser.test.tsx` (a controlled
+  NavigationMenu.Item in a `keepMounted` Drawer, closed in state while out, a pending open, focus
+  leaving): fails without the fix in Chromium and Firefox.
+- **N1.** HTML fires `beforematch` and removes `hidden` after its listeners returned, microtasks
+  included, so the step-3 walk "a microtask after `beforematch`" saw the panel still hidden; only
+  Tabs' own commit brought the popups back. `PanelKind` now has `watch(element, changed)`:
+  `<details>` listens to `toggle`, an until-found panel observes its `hidden` attribute with a
+  `MutationObserver` and walks once it is gone, whatever Tabs commits. jsdom row (event first,
+  attribute removed later: no walk at the event, one walk at the removal); the browser row now
+  dispatches the event and removes the attribute in separate steps (it cannot fail on the old
+  code: Tabs' commit reveals the panel there too).
+- **N2.** An open submenu unmounted while its menu had only stepped out (a Collapsible closed
+  around the root Menu) was reported `"dismiss"`, a removal (3.9.2). The unmount report now asks
+  `closedOrRemoved()` (replacing `hiddenOrRemoved()`): the layer is committed closed (the gate
+  records the owner's `open` each run, `setOpen`) and hidden, or was removed up to one that is; a
+  panel closes nothing of its own. Row in `submenu-close.browser.test.tsx`; fails without.
+- **N3.** The source check counts `hidePopover()` / `togglePopover()` calls per file. Dialog
+  `close()` / `requestClose()` are not counted; the test states why (a dialog's library close
+  walks first in its apply effect, its fact closes step out in the commit that adopts the fact,
+  and `close()` hides no popover).
+- **N4.** The panel reads its box only when something waits in its queue or is registered inside.
+- **N5.** The context-menu move's show half re-joins quietly: the move focuses the first item.
+  The move row puts focus on the menu's item before the move and asserts that focus is not in
+  the popover that came back (fails without in Chromium and Firefox). Not "focus on the first
+  item", and not from the popover's own initial focus: in WebKit (CI) the stepped-out popover
+  kept focus through its hide, and the menu's first item does not take it back after this
+  row's synthetic `contextmenu` move.
+- **N6.** The sentence in 3.9.16 "Coming back".

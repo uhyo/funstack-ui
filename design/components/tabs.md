@@ -383,6 +383,12 @@ not change selection, so focus and selection diverge until the next enabled tab.
 | Server-rendered HTML | Selected panel only | Selected panel only (hidden Activity emits nothing; verified, probe 2) | All panels, with `hidden=""` until hydration upgrades it |
 | Find-in-page / text fragments | No | No | Yes, selects the tab via `beforematch` |
 | `<ViewTransition>` trigger on switch | `exit` / `enter` | `exit` / `enter` (Activity mode change inside the library's transition) | `update` on both panels |
+| A library popup open inside when the panel is deselected (conventions 3.9.16) | Unmounted with the panel | Steps out of the top layer, still open in state, no callback; shown again, without moving focus, when the panel is selected again (the Popup notices the `<Activity>`: `popover.md` 2.5, "A boundary that hides") | The same outcome; the Panel is a layer (`popover.md` 2.5, "Panels are layers") |
+
+A hidden panel stops rendering its content but takes nothing out of the top layer, so without
+that last row a Popover or a Dialog open in a kept panel would stay there, invisible, taking
+the next Escape or outside press (a modal Dialog keeping the page inert). A popup in JS-free
+mode is hidden with the panel and stays closed.
 
 ### 5.2 Why unmounting is the default
 

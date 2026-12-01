@@ -2,6 +2,7 @@
 import { useCallback } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
 import { dataAttr } from "../internal/data-attr.js";
+import { hideLayer, isSteppedOut } from "../internal/overlay/layer-gate.js";
 import { isPopoverOpen } from "../internal/overlay/popover-open.js";
 import { popoverDetails, usePopoverRoot } from "../internal/overlay/use-overlay-root.js";
 import type {
@@ -133,8 +134,14 @@ export function NavigationMenuItem({
         if (popup !== null && isPopoverOpen(popup)) {
           // A fact in library mode, named by this event; a DOM-level hide in JS-free mode.
           if (mode === "library") recordCloseIntent({ reason: "dismiss", event });
-          popup.hidePopover();
-        } else if (mode === "library" && intended()) {
+          hideLayer(popup);
+        } else if (
+          mode === "library" &&
+          intended() &&
+          // A panel that stepped out with a container that hid is not an open still pending,
+          // and that hide's focus move is not the user leaving it (#259).
+          !(popup !== null && isSteppedOut(popup))
+        ) {
           requestClose(event, "dismiss");
         }
       };

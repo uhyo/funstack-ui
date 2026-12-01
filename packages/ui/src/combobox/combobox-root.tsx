@@ -16,6 +16,7 @@ import { callAction } from "../internal/action/call-action.js";
 import { announce, canAnnounce } from "../internal/announce.js";
 import { FieldContext } from "../internal/form/field-context.js";
 import { isComposingKey } from "../internal/escape-key.js";
+import { hideLayer } from "../internal/overlay/layer-gate.js";
 import { isPopoverOpen } from "../internal/overlay/popover-open.js";
 import { capturePointer } from "../internal/pointer-capture.js";
 import { resolveFieldDefaults, useFieldValueChange } from "../internal/form/use-field-control.js";
@@ -1061,7 +1062,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     const popup = popover.popupRef.current;
     if (popup !== null && isPopoverOpen(popup)) {
       popover.recordCloseIntent({ reason: "dismiss", event });
-      popup.hidePopover();
+      hideLayer(popup);
     }
     pendingEdgeRef.current = null;
   };

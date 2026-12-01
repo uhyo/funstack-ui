@@ -18,6 +18,7 @@ import { useFormReset, useResetTarget } from "../internal/form/use-form-reset.js
 import { resolveFieldDefaults, useFieldValueChange } from "../internal/form/use-field-control.js";
 import { useNextValidity } from "../internal/form/use-next-validity.js";
 import { setEntries } from "../internal/form/validity.js";
+import { hideLayer } from "../internal/overlay/layer-gate.js";
 import { isPopoverOpen } from "../internal/overlay/popover-open.js";
 import { toggleFromTrigger } from "../internal/overlay/use-popover-trigger.js";
 import { popoverDetails, usePopoverRoot } from "../internal/overlay/use-overlay-root.js";
@@ -438,7 +439,7 @@ export function MultiSelectRoot(props: MultiSelectRootProps) {
     const popup = popover.popupRef.current;
     if (popup !== null && isPopoverOpen(popup)) {
       popover.recordCloseIntent({ reason: "dismiss", event });
-      popup.hidePopover();
+      hideLayer(popup);
     }
   };
   const { focusIn, focusOut } = useDeferredLeave({

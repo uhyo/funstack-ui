@@ -378,6 +378,8 @@ export function useDialogPopup(
       flags.endClose();
     },
     show: openDialog,
+    // JS-free mode: what a script would do; the Trigger's `data-open` follows the `toggle`.
+    jsFreeHide: (element) => element.close(),
     hide: (element) => {
       // `close()`, not `requestClose()`: the veto point was `openChangeAction`, not `cancel`. The
       // part's `returnValue` (design 2.3), `""` for a controlled close.

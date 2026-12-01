@@ -4,8 +4,9 @@ import type { ComponentPropsWithRef, CSSProperties, ReactNode, ViewTransitionCla
 import { useTransitionBoundary } from "../internal/transition-boundary.js";
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
+import { DETAILS_PANEL, usePanelLayer } from "../internal/overlay/layer-gate.js";
 import { useDevAdvice } from "../internal/use-dev-warning.js";
-import { useRender } from "../internal/use-render.js";
+import { resolveStateValue, useRender } from "../internal/use-render.js";
 import { AccordionItemContext } from "./accordion-context.js";
 
 const isDev = process.env.NODE_ENV !== "production";
@@ -101,17 +102,22 @@ export function AccordionPanel({
     disabled: item.disabled,
   };
 
+  // A closed item hides the content with its effects running: the Panel is a layer for the
+  // popups inside (conventions 3.9.16, design 4.4), in both modes.
+  const layer = usePanelLayer(DETAILS_PANEL);
+
   const element = useRender<ComponentPropsWithRef<"div">, AccordionPanelState>({
     defaultElement: "div",
     render,
     state,
     className,
     style,
-    children,
+    children: (s) => layer.provide(resolveStateValue(children, s)),
     props: rest,
     libraryProps: {
       "data-disabled": dataAttr(item.disabled),
     },
+    ref: layer.ref,
   });
 
   return useTransitionBoundary(

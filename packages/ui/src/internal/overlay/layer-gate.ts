@@ -10,8 +10,14 @@
 // The gate also keeps the layer's nested popups in step with it (#258): a layer that is hidden
 // keeps nothing shown inside it (its nested popups step out, their open state unchanged), and its
 // next show brings back the ones still open, whether or not they re-render in that commit.
-import { createContext } from "react";
-import type { RefObject } from "react";
+//
+// #259 (conventions 3.9.16): every hide the library makes of a layer steps out what is shown
+// inside it first, its apply effect's and the fact hides it performs (`hideLayer`), so "hide all
+// popovers until" finds nothing to hide and no nested popup is reported as dismissed. The one
+// exception is a popup that "closes with its layer" (a submenu): a closing walk closes it as a
+// fact instead.
+import { createContext, createElement, use, useCallback, useLayoutEffect, useState } from "react";
+import type { ReactNode, RefObject } from "react";
 
 /** What a library Popup offers the popups rendered inside it. */
 export interface LayerGate {
@@ -31,6 +37,29 @@ export interface LayerGate {
    * while the nested popup element is connected.
    */
   readonly adopt: (nested: NestedLayer) => void;
+  /** Whether the layer's element is in the document. */
+  readonly connected: () => boolean;
+  /**
+   * Whether the layer is closed (committed closed and hidden), or was removed together with the
+   * layers around it up to one that is in the document and closed (#259: a submenu unmounted by
+   * its menu's close). A layer that only stepped out (hidden, still open in state) is not: a
+   * submenu removed then is a removal, which is never reported (conventions 3.9.2).
+   */
+  readonly closedOrRemoved: () => boolean;
+  /**
+   * Whether the layer is bringing back the popups inside it without moving focus (#259,
+   * conventions 3.9.16 "Coming back"): true while its queue and `rejoin`s run after a show that
+   * moved no focus (the return after a boundary that hid it). A popup shown from there is shown
+   * the same way: no initial focus, the popup `inert` for the call (a modal dialog still takes
+   * focus).
+   */
+  readonly showingQuietly: () => boolean;
+  /**
+   * Whether the layer is a panel that opens and is bringing back what is inside it (#259): a
+   * popup that returns (stepped out while open) is shown without moving focus; one shown there
+   * for the first time (open on mount inside the closed panel) is an open, with initial focus.
+   */
+  readonly returnsQuietly: () => boolean;
 }
 
 /** What a layer can ask of a popup inside it (#258). */
@@ -44,6 +73,13 @@ export interface NestedLayer {
    * popover; a dialog is passed through to the popups inside it).
    */
   readonly stepOut: (popoversOnly: boolean) => void;
+  /**
+   * The enclosing layer is hidden as a close (its apply effect's hide, a fact hide the library
+   * performs, a run that finds it committed closed): `stepOut(false)`, except for a popup that
+   * closes with its layer (a submenu, #259), which is closed as a fact (popover.md 2.5, "Closes
+   * with its layer"). Optional: a layer without it steps out.
+   */
+  readonly closeWithLayer?: () => void;
   /**
    * What the popup's apply effect would do right after its layer's show, with the values of its
    * last run: show it when it is committed open and hidden (then the popups inside it in turn),
@@ -65,6 +101,12 @@ export interface LayerDriver<Popup extends HTMLElement> {
    * popover part, not a dialog.
    */
   readonly hiddenByLayerShow: boolean;
+  /**
+   * The popup closes with its layer instead of stepping out (a submenu, #259): called by a
+   * closing walk once the popups inside it were handled, with whether it is shown. Without it,
+   * the popup steps out.
+   */
+  readonly closeWithLayer?: ((element: Popup, shown: boolean) => void) | undefined;
 }
 
 export interface OwnLayerGate extends LayerGate, NestedLayer {
@@ -77,16 +119,62 @@ export interface OwnLayerGate extends LayerGate, NestedLayer {
    * `stepOut` reaches the element through it after an `<Activity>` detached the ref (#258).
    */
   readonly see: (element: HTMLElement) => void;
+  /** Records the enclosing layer (its apply effect, every run), for `closedOrRemoved`. */
+  readonly setOuter: (outer: LayerGate | null) => void;
+  /** Records the owner's committed `open` (its apply effect, every run), for `closedOrRemoved`. */
+  readonly setOpen: (open: boolean) => void;
   /** Sets this popup's `rejoin` (its apply effect, every run); `null` from the effect's cleanup. */
   readonly setRejoin: (rejoin: (() => void) | null) => void;
   /** `stepOut` of every popup registered inside this layer. */
   readonly stepOutNested: (popoversOnly: boolean) => void;
+  /**
+   * The closing walk (#259): `closeWithLayer` of every popup registered inside this layer, the
+   * deepest first. Run right before every hide the library makes of this layer as a close.
+   */
+  readonly closeNested: () => void;
+  /** Whether the popup was last hidden by a step out and is not shown again (#259). */
+  readonly steppedOut: () => boolean;
+  /**
+   * The popup was shown again, or a run found it committed closed: it is no longer stepped out
+   * (review of #259, S1: a popup closed in state while out is not "stepped out" at its next
+   * pending open).
+   */
+  readonly shown: () => void;
+  /** Runs `run` with `showingQuietly()` as `quiet` (the owner's show: its flush and rejoins). */
+  readonly quietly: (quiet: boolean, run: () => void) => void;
   /** `rejoin` of every popup registered inside this layer, in registration order. */
   readonly rejoinNested: () => void;
 }
 
 /** The registration count at which `adopt` first prunes the gates of removed elements. */
 const PRUNE_MIN = 16;
+
+/** The gate of each popup element its apply effect ran on (`see`), for `hideLayer`. */
+const gates = new WeakMap<Element, OwnLayerGate>();
+
+/**
+ * The one helper for a fact hide the library performs on a shown layer (#259; popover.md 2.5,
+ * "Every hide, not only the apply effect's"): Menu's Tab-out, right-click, scroll and drag
+ * closes, Combobox's and MultiSelect's focus-leaving close, the lost-interest hide, HoverCard's
+ * Escape and press outside, NavigationMenu's focus-leaving close, a Menubar closing one of its
+ * menus, the fact hide of conventions 3.9.14 and the hide half of Menu's move. The popups shown
+ * inside step out first (a submenu is closed with it), then `hidePopover()`, whose `toggle` is
+ * the fact as before. No library-mode code calls `hidePopover()` on a layer without it; the
+ * apply effect's own hide walks the same way.
+ */
+export function hideLayer(element: HTMLElement): void {
+  gates.get(element)?.closeNested();
+  element.hidePopover();
+}
+
+/**
+ * Whether `element`'s popup stepped out (#259): hidden because what is around it hid, still
+ * intended open. Not an open still pending: the closes a component has for those
+ * (NavigationMenu's focus-leave request, a Menubar's supersede) must not act on it.
+ */
+export function isSteppedOut(element: Element): boolean {
+  return gates.get(element)?.steppedOut() ?? false;
+}
 
 /**
  * A gate over the popup element `popupRef` holds (else the last one `see` recorded) and the
@@ -98,6 +186,11 @@ export function createLayerGate<Popup extends HTMLElement>(
   driver: RefObject<LayerDriver<Popup>>,
 ): OwnLayerGate {
   let seen: Popup | null = null;
+  // Hidden by the last step out, not shown since.
+  let stepped = false;
+  let outer: LayerGate | null = null;
+  let quiet = false;
+  let open = false;
   const element = (): Popup | null => {
     const current = popupRef.current ?? seen;
     return current !== null && current.isConnected ? current : null;
@@ -121,10 +214,25 @@ export function createLayerGate<Popup extends HTMLElement>(
   const stepOutNested = (popoversOnly: boolean): void => {
     for (const layer of live()) layer.stepOut(popoversOnly);
   };
-  return {
+  const closeNested = (): void => {
+    for (const layer of live()) {
+      if (layer.closeWithLayer !== undefined) layer.closeWithLayer();
+      else layer.stepOut(false);
+    }
+  };
+  const stepOut = (popoversOnly: boolean): void => {
+    stepOutNested(popoversOnly);
+    const current = element();
+    if (current === null || !driver.current.isShown(current)) return;
+    if (popoversOnly && !driver.current.hiddenByLayerShow) return;
+    driver.current.stepOut(current);
+    stepped = true;
+  };
+  const gate: OwnLayerGate = {
     isShown,
     see: (current) => {
       seen = current as Popup;
+      gates.set(current, gate);
     },
     afterShow: (run) => {
       // A fresh wrapper per call: the same function queued twice stays two entries.
@@ -150,22 +258,55 @@ export function createLayerGate<Popup extends HTMLElement>(
       }
     },
     connected: () => element() !== null,
-    stepOut: (popoversOnly) => {
-      stepOutNested(popoversOnly);
+    closedOrRemoved: () =>
+      element() !== null ? !open && !isShown() : (outer?.closedOrRemoved() ?? false),
+    setOuter: (next) => {
+      outer = next;
+    },
+    setOpen: (next) => {
+      open = next;
+    },
+    stepOut,
+    closeWithLayer: () => {
+      const close = driver.current.closeWithLayer;
+      if (close === undefined) {
+        stepOut(false);
+        return;
+      }
+      // A part of its layer (a submenu): what is inside it is handled as inside a closing layer,
+      // then the popup itself closes (one unmounted by the close reports from its own cleanup).
+      closeNested();
       const current = element();
-      if (current === null || !driver.current.isShown(current)) return;
-      if (popoversOnly && !driver.current.hiddenByLayerShow) return;
-      driver.current.stepOut(current);
+      if (current === null) return;
+      stepped = false;
+      close(current, driver.current.isShown(current));
+    },
+    steppedOut: () => stepped && !isShown(),
+    shown: () => {
+      stepped = false;
+    },
+    showingQuietly: () => quiet,
+    returnsQuietly: () => false,
+    quietly: (next, run) => {
+      const was = quiet;
+      quiet = next;
+      try {
+        run();
+      } finally {
+        quiet = was;
+      }
     },
     rejoin: () => rejoin?.(),
     setRejoin: (next) => {
       rejoin = next;
     },
     stepOutNested,
+    closeNested,
     rejoinNested: () => {
       for (const layer of live()) layer.rejoin();
     },
   };
+  return gate;
 }
 
 /**
@@ -173,3 +314,192 @@ export function createLayerGate<Popup extends HTMLElement>(
  * Popup, whose show is the browser's and has no layout effect to wait for).
  */
 export const LayerGateContext = createContext<LayerGate | null>(null);
+
+/** A panel layer's gate (#259): `LayerGate` for the popups inside, `NestedLayer` for its own layer. */
+export interface PanelGate extends LayerGate, NestedLayer {
+  /**
+   * The walk after a commit or a platform event: closed, the popups shown inside step out;
+   * open, what waited for the panel runs, and when it was closed before, the popups inside
+   * re-join (both under `returnsQuietly()`).
+   */
+  readonly sync: () => void;
+  /** The panel element (its last one: kept while an `<Activity>` detaches the ref). */
+  readonly setElement: (element: HTMLElement) => void;
+  /** The enclosing layer (the panel's layout effect, every commit). */
+  readonly setOuter: (outer: LayerGate | null) => void;
+}
+
+/**
+ * The gate of a panel that hides content it keeps mounted with its effects running (#259;
+ * popover.md 2.5, "Panels are layers"): `Accordion.Panel`, `Collapsible.Panel` (a closed
+ * `<details>`), a `Tabs.Panel` with `keepMounted="until-found"`. It has no popup of its own: it
+ * is shown while `isOpen(element)` and its enclosing layer is shown. A step out or a `rejoin`
+ * asked of it is passed on to the popups inside.
+ */
+export function createPanelGate(isOpen: (element: HTMLElement) => boolean): PanelGate {
+  let element: HTMLElement | null = null;
+  let outer: LayerGate | null = null;
+  let wasShown = false;
+  let returning = false;
+  const connected = (): boolean => element !== null && element.isConnected;
+  const isShown = (): boolean =>
+    element !== null && element.isConnected && isOpen(element) && (outer?.isShown() ?? true);
+  const queue = new Set<() => void>();
+  const nested = new Set<NestedLayer>();
+  const live = (): NestedLayer[] => {
+    for (const layer of nested) if (!layer.connected()) nested.delete(layer);
+    return [...nested];
+  };
+  let pruneAt = PRUNE_MIN;
+  const flush = (): void => {
+    if (queue.size === 0 || !isShown()) return;
+    const pending = [...queue];
+    queue.clear();
+    for (const run of pending) run();
+  };
+  const rejoinNested = (): void => {
+    for (const layer of live()) layer.rejoin();
+  };
+  const stepOutNested = (popoversOnly: boolean): void => {
+    for (const layer of live()) layer.stepOut(popoversOnly);
+  };
+  return {
+    isShown,
+    connected,
+    // A panel closes nothing of its own: a popup removed inside a connected panel is a removal.
+    closedOrRemoved: () => (connected() ? false : (outer?.closedOrRemoved() ?? false)),
+    // Asked through the panel by its enclosing layer's show: as that layer shows.
+    showingQuietly: () => outer?.showingQuietly() ?? false,
+    returnsQuietly: () => returning || (outer?.returnsQuietly() ?? false),
+    afterShow: (run) => {
+      // A fresh wrapper per call: the same function queued twice stays two entries.
+      const entry = () => run();
+      queue.add(entry);
+      return () => {
+        queue.delete(entry);
+      };
+    },
+    adopt: (layer) => {
+      nested.add(layer);
+      if (nested.size >= pruneAt) {
+        live();
+        pruneAt = Math.max(PRUNE_MIN, nested.size * 2);
+      }
+    },
+    stepOut: (popoversOnly) => stepOutNested(popoversOnly),
+    rejoin: () => {
+      if (!isShown()) return;
+      wasShown = true;
+      flush();
+      rejoinNested();
+    },
+    sync: () => {
+      const shown = isShown();
+      if (!shown) {
+        stepOutNested(false);
+      } else if (wasShown) {
+        flush();
+      } else {
+        // The panel opened (or its layer was shown and it did not hear the `rejoin`): what
+        // returns comes back without moving focus (conventions 3.9.16, "Coming back").
+        // Chromium keeps the content of a `<details>` or `hidden="until-found"` that just opened
+        // locked (`content-visibility`) until its style is updated, and a modal dialog shown
+        // inside before that finds nothing to focus: read the panel's box first.
+        if (queue.size > 0 || nested.size > 0) element?.getBoundingClientRect();
+        returning = true;
+        try {
+          flush();
+          rejoinNested();
+        } finally {
+          returning = false;
+        }
+      }
+      wasShown = shown;
+    },
+    setElement: (next) => {
+      element = next;
+    },
+    setOuter: (next) => {
+      outer = next;
+    },
+  };
+}
+
+/**
+ * What tells a panel layer whether it shows its content, and how it hears the changes made
+ * without a commit of the panel (the browser's own): `watch` calls `changed` after each and
+ * returns its cleanup.
+ */
+export interface PanelKind {
+  readonly isOpen: (element: HTMLElement) => boolean;
+  readonly watch: (element: HTMLElement, changed: () => void) => () => void;
+}
+
+/**
+ * `Accordion.Panel`, `Collapsible.Panel`: open while the closest `<details>` is. Its `toggle`
+ * (the browser's toggle in JS-free mode, find-in-page, a script) is queued after the change.
+ */
+export const DETAILS_PANEL: PanelKind = {
+  isOpen: (element) => element.closest("details")?.open ?? true,
+  watch: (element, changed) => {
+    const details = element.closest("details");
+    if (details === null) return () => {};
+    details.addEventListener("toggle", changed);
+    return () => details.removeEventListener("toggle", changed);
+  },
+};
+
+/**
+ * A `Tabs.Panel` with `keepMounted="until-found"`: open while it has no `hidden` attribute.
+ * Watched on the attribute itself: find-in-page fires `beforematch` and removes `hidden` after
+ * the listeners returned (HTML's ancestor revealing algorithm), so a walk from the event would
+ * still see it (review of #259, N1). The mutation record comes after the removal, whatever
+ * commit Tabs makes for the reveal.
+ */
+export const UNTIL_FOUND_PANEL: PanelKind = {
+  isOpen: (element) => !element.hasAttribute("hidden"),
+  watch: (element, changed) => {
+    const view = element.ownerDocument.defaultView;
+    if (view === null || !("MutationObserver" in view)) return () => {};
+    const observer = new view.MutationObserver(changed);
+    observer.observe(element, { attributes: true, attributeFilter: ["hidden"] });
+    return () => observer.disconnect();
+  },
+};
+
+/** What a panel part gets from `usePanelLayer`. */
+export interface PanelLayer {
+  /** The callback ref for the panel element. */
+  readonly ref: (element: HTMLElement | null) => (() => void) | undefined;
+  /** Wraps the panel's children: they see its gate (unchanged when not `enabled`). */
+  readonly provide: (children: ReactNode) => ReactNode;
+}
+
+/**
+ * The panel layer of a panel part (#259; popover.md 2.5, "Panels are layers"), in both modes:
+ * a gate for its content, registered on the enclosing layer, walking after every commit of the
+ * panel (a layout effect: after the popups inside, whose effects run first) and on the changes
+ * `kind` watches (the browser's own). `enabled: false` (a `Tabs.Panel` without
+ * `keepMounted="until-found"`, which is hidden by an `<Activity>` or unmounted) provides nothing.
+ */
+export function usePanelLayer(kind: PanelKind, enabled = true): PanelLayer {
+  const outer = use(LayerGateContext);
+  const [gate] = useState(() => createPanelGate(kind.isOpen));
+  const ref = useCallback(
+    (element: HTMLElement | null) => {
+      if (!enabled || element === null) return undefined;
+      gate.setElement(element);
+      return kind.watch(element, () => gate.sync());
+    },
+    [gate, kind, enabled],
+  );
+  useLayoutEffect(() => {
+    if (!enabled) return;
+    gate.setOuter(outer);
+    outer?.adopt(gate);
+    gate.sync();
+  });
+  const provide = (children: ReactNode): ReactNode =>
+    enabled ? createElement(LayerGateContext.Provider, { value: gate }, children) : children;
+  return { ref, provide };
+}

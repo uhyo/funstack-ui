@@ -159,4 +159,26 @@ describe("showWithFocus", () => {
     expect(popup.hasAttribute("inert")).toBe(false);
     expect(target.hasAttribute("autofocus")).toBe(false);
   });
+
+  it("a show that moves no focus puts back focus a blurring show took away (#259, Chromium's show() of an inert dialog)", () => {
+    const { popup } = setup();
+    const outside = document.createElement("input");
+    document.body.append(outside);
+    outside.focus();
+    const focusOptions: (FocusOptions | undefined)[] = [];
+    const focus = outside.focus.bind(outside);
+    outside.focus = (options) => {
+      focusOptions.push(options);
+      focus(options);
+    };
+    // What Chromium does: the dialog focusing steps find nothing focusable and blur.
+    showWithFocus(popup, { refused: true, autofocus: null, show: () => outside.blur() });
+    expect(document.activeElement).toBe(outside);
+    expect(focusOptions).toEqual([{ preventScroll: true }]);
+    // A show with focus (not refused) leaves focus to the platform.
+    showWithFocus(popup, { refused: false, autofocus: null, show: () => outside.blur() });
+    expect(document.activeElement).toBe(document.body);
+    outside.remove();
+    popup.remove();
+  });
 });

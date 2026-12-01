@@ -95,8 +95,9 @@ no one to ask).
 | `openChangeAction` | `"dismiss"` | A close the library does hold although no part asked: the pointer leaving a hover-opened submenu, lost interest while an interest open is still pending (nothing is shown yet; the `false` supersedes the open), a HoverCard's Escape or press while its open is still pending. |
 
 `onOpenChange` is never called for a change the consumer made through the `open` prop, for the
-library's own hide after a request, for the library's re-open of a refused fact, or for removal
-from the document.
+library's own hide after a request, for the library's re-open of a refused fact, for removal
+from the document, or for a step out: the library's hide of a popup because what is around it
+hid, and the show that brings it back (3.9.16). A step out changes no state.
 
 ### 3.9.3 Uncontrolled: what a fact does
 
@@ -425,6 +426,108 @@ request's transition ends. It reports a request that is still running.
 Measured (same probe, a 1.5 s save pending): with both props and a Cancel that also sets
 `open={false}` urgently, the dialog closes within one polling interval; with case 1 alone it
 stayed open for about 1.3 s after the parent's value was already `false`.
+
+### 3.9.16 Nested popups: hiding what is around a popup is not a dismissal
+
+A popup rendered inside something that can hide it (another popup, a panel, an `<Activity>` or
+Suspense boundary) follows one rule, whatever the kind of either:
+
+**A popup's open state changes only through its own request or its own fact. Nothing is shown
+inside hidden content. So when what is around a popup hides, the popup leaves the top layer
+with it, still open in state and reported to nobody, and it is shown again when that comes
+back.**
+
+What can hide a popup:
+
+- **A layer**: a library Popup in library mode (Popover, Menu, Combobox, MultiSelect,
+  HoverCard, `NavigationMenu.Item`, Dialog, AlertDialog, Drawer), or a library panel that hides
+  content it keeps mounted with its effects running: `Accordion.Panel` and `Collapsible.Panel`
+  (a closed `<details>`), `Tabs.Panel` with `keepMounted="until-found"`.
+- **A boundary**: an `<Activity>` or `<Suspense>` that hides content already shown, the
+  library's (`keepMounted` on a Popup or a `Tabs.Panel`) or the consumer's own.
+
+Why it must leave: the platform keeps a popover or dialog in the top layer when an ancestor
+stops rendering (`display: none`, a closed `<details>`, `hidden="until-found"`: `:popover-open`
+still matches, nothing is painted). It is then invisible, takes the next Escape or outside
+press, and a modal dialog keeps the whole page inert. Why it stays open: the user did not
+dismiss it and no part asked to close it; the declared state wins, as for content inside a
+closed `<details>` or a hidden `<Activity>`.
+
+**Step out** is the library's hide of a popup whose state stays open: `hidePopover()` or
+`close()`, no `onOpenChange`, no `openChangeAction`, the Trigger keeps `data-open`. It is
+neither a request nor a fact (3.9.2). The mechanism is in `popover.md` 2.5 ("after the
+enclosing layer").
+
+**What the platform does, and what the library reports.** `P` is a popover-part container,
+`D` a dialog container, `N` the popup open inside.
+
+| Cause | The platform, left alone | The library | `N` afterwards |
+| --- | --- | --- | --- |
+| **The library hides the container**: its apply effect after a request or a controlled `open={false}` (a Close part, the Trigger by keyboard, an item's activation), and every hide the library performs as a fact of the container (3.9.2: focus leaving, lost interest, Tab-out, a Drawer swipe, 3.9.14) | `P.hidePopover()` first hides every `auto` popover inside `P`, innermost first, each with its own `beforetoggle` and `toggle` (HTML "hide all popovers until"; they are hidden before `P`'s `beforetoggle` fires, so there is nothing to cancel). `D.close()` hides nothing inside | Steps out every popup shown inside, deepest first, **before** its own hide (for a dialog's fact closes, which go through `requestClose()`: in the commit that adopts the fact). The container's own change is reported as it always was; nothing for `N` | Open. Back at the container's next show |
+| **Escape** | The close watcher of the topmost popup only: `N` | `N`: a fact, `"dismiss"`. The container is untouched; the next Escape is its own | Closed |
+| **A press outside the whole stack** | Light dismiss hides every `auto` popover of the stack, innermost first, and closes a dialog with `closedby="any"`; a `manual` popover or a dialog inside is left alone | Every popup the platform hid: its own fact, `"dismiss"`. What it left shown steps out when the container's fact is adopted | Hidden by the platform: closed. Stepped out: open |
+| **A press inside the container but outside `N`**, the container's Close part and Trigger included | Light dismiss of `N` only | `N`: a fact, `"dismiss"`. If the press activates a Close part or the Trigger, the container's request follows and finds nothing shown inside | Closed |
+| **Another `auto` popover or a modal dialog opens outside the stack**, or a script or a consumer's invoker button hides the container | The same hide-all for popovers; a script `D.close()` hides nothing inside | As the press outside the stack | As the press outside the stack |
+| **A panel closes** (a Trigger, a controlled value, another Accordion item opening) or **a boundary hides** (a tab switched away, a fallback shown again) | Nothing: the popup stays in the top layer, not rendered | Steps out every popup shown inside | Open. Back when the panel opens or the boundary shows its content again |
+
+So the difference between closing a container with its Close part by keyboard (`N` comes back
+at the next open) and by pointer (`N` is closed) is the user's own press: it landed outside
+`N`, and the platform dismissed `N` for it before the click. The library reports what the
+platform did to each popup and adds nothing of its own.
+
+**No hide the library makes dismisses a nested popup.** Every `hidePopover()` or `close()`
+the library calls on a layer goes through the step out first, so "hide all popovers until"
+finds nothing to hide. This is what makes a popover container and a dialog container the
+same: with the platform's order a Popover container would report its nested popovers as
+dismissed (when their listeners hear the `toggle`) or drop them silently (when the close
+commit already hid the content), while a Dialog container keeps them.
+
+**Coming back.**
+
+- With its container (the container's show, at any time later): the nested popup is shown
+  right after it, on top, and takes initial focus as at a first open (`popover.md` 2.5,
+  "Focus"): the user opened the container and focus is moving into it anyway.
+- Without a container being shown (a boundary shows its content again, a panel opens): the
+  popup is shown **without moving focus**, as the re-open of a refused fact is (3.9.4). The
+  commit that brings it back may be a tab selected with an arrow key or data arriving for a
+  Suspense boundary while the user types elsewhere. A modal dialog is the exception: it makes
+  the rest of the page inert, so it takes focus. The popups such a popup brings back with it
+  (nested inside it, stepped out with it) come back the same way, without moving focus. The
+  show is still the platform's: a returning `auto` popover runs "hide all popovers until", so
+  an unrelated `auto` popover the user has open elsewhere is light-dismissed by it, a fact
+  reported to that popover (`"dismiss"`), as when any popover opens.
+- Only if it is still open in state. A popup closed while it was out (a controlled
+  `open={false}`, a request that settled) stays closed.
+- Content that unmounts loses uncontrolled state as always: a nested uncontrolled Root inside a
+  container without `keepMounted` starts from its `defaultOpen` at the next open. What this
+  rule changes for it is that no `onOpenChange` is called at the container's close.
+
+**Parts of one widget close together.** The rule is for a popup that is _content_ of what is
+around it. A submenu is a part of its menu: a menu that closes, for any cause, closes its open
+submenus, each with `onOpenChange(false, { reason: "dismiss" })` (`menu.md` 2.4, 7), and
+always: whether the submenu's `toggle` is heard or the close commit already hid the content.
+A menu opens at its first level. A menu that only steps out (it is content of a Dialog that
+closed, or a boundary hid it) keeps its submenus open with it. No other pair of library popups
+is one widget in this sense.
+
+**Per component, the same rule.** A Combobox, MultiSelect, Menu or NavigationMenu panel open
+inside a container that the library hides steps out and comes back like a Popover. Their own
+closes still apply while they are shown (focus leaving closes them as a fact). The focus move
+of the container's hide comes after they stepped out and is not the user leaving them: it
+closes nothing, neither as a fact nor through the closes those components have for an open
+that is not shown yet (`popover.md` 2.5).
+
+**A popup in JS-free mode** has no state but the DOM. Inside a layer or a boundary that hides,
+it is hidden with it (`hidePopover()` / `close()`, the Trigger's `data-open` following the
+DOM), which closes it; it is not shown again.
+
+**Not covered.**
+
+- Content hidden by the consumer's own CSS (`display: none` on an ancestor, a consumer's
+  `<details>`): the library is not told. Close the popup, or render it outside.
+- A container in JS-free mode gives no layer (`popover.md` 2.5): the browser hides it, and
+  what it leaves in the top layer stays there.
+- Tooltip has no open state; its own interaction rules hide it.
 
 ## The light-dismiss traps (conventions 3.5)
 

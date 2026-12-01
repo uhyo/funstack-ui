@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useRef } from "react";
 import { eventSource } from "./invokers.js";
+import { hideLayer, isSteppedOut } from "./layer-gate.js";
 import { isPopoverOpen } from "./popover-open.js";
 import type { PopoverRootValue } from "./use-overlay-root.js";
 
@@ -74,9 +75,10 @@ export function useInterestDismiss(
         ctx.recordCloseIntent({ reason: "dismiss", event });
         interestHide.current = true;
         options.beforeHide?.(element);
-        element.hidePopover();
+        hideLayer(element);
       }, 0);
-    } else if (ctx.intended()) {
+    } else if (ctx.intended() && !isSteppedOut(element)) {
+      // An open still pending (not one that stepped out with a container that hid, #259).
       interestOpen.current = false;
       ctx.requestClose(event, "dismiss");
     }

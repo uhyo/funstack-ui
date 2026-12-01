@@ -1,0 +1,66 @@
+ FAIL  |browser (chromium)| src/__probe259/library.browser.test.tsx > report chromium
++ B1 keepMounted=false plain: before=shown/shown | 30ms=hidden/unmounted calls=false:dismiss trigger=unmounted | closed=hidden/unmounted calls=false:dismiss trigger=unmounted | reopened=shown/shown calls=false:dismiss trigger=data-open
++ B1 keepMounted=false cssExit: before=shown/shown | 30ms=hidden/hidden calls=false:dismiss trigger=closed | closed=hidden/unmounted calls=false:dismiss trigger=unmounted | reopened=shown/shown calls=false:dismiss trigger=data-open
++ B1 keepMounted=false transition: before=shown/shown | 30ms=hidden/unmounted calls=none trigger=unmounted | closed=hidden/unmounted calls=none trigger=unmounted | reopened=shown/shown calls=none trigger=data-open
++ B1 keepMounted=true plain: before=shown/shown | 30ms=hidden/hidden calls=false:dismiss trigger=closed | closed=hidden/hidden calls=false:dismiss trigger=closed | reopened=shown/hidden calls=false:dismiss trigger=closed
++ B1 keepMounted=true cssExit: before=shown/shown | 30ms=hidden/hidden calls=false:dismiss trigger=closed | closed=hidden/hidden calls=false:dismiss trigger=closed | reopened=shown/hidden calls=false:dismiss trigger=closed
++ B1 keepMounted=true transition: before=shown/shown | 30ms=hidden/hidden calls=none trigger=data-open | closed=hidden/hidden calls=none trigger=data-open | reopened=shown/shown calls=none trigger=data-open
++ B2 page > Tabs > Popover: before=shown | panel hidden: shown modal=false width=0 calls=none | back: shown calls=none focus tab-a->tab-a | hidden again + Escape: inner=hidden outer=- calls=none
++ B2 page > Tabs > Dialog: before=shown | panel hidden: shown modal=false width=0 calls=none | back: shown calls=none focus tab-a->tab-a | hidden again + Escape: inner=shown outer=- calls=none
++ B2 page > Tabs > modal Dialog: before=shown | panel hidden: shown modal=true width=0 calls=none | back: shown calls=none focus BODY->BODY | hidden again + Escape: inner=hidden outer=- calls=none
++ B2 Dialog > Tabs > Popover: before=shown | panel hidden: shown modal=false width=0 calls=none | back: shown calls=none focus tab-a->tab-a | hidden again + Escape: inner=hidden outer=shown calls=none
++ B2 Dialog > Tabs > Dialog: before=shown | panel hidden: shown modal=false width=0 calls=none | back: shown calls=none focus tab-a->tab-a | hidden again + Escape: inner=shown outer=shown calls=none
++ B2 Dialog > Tabs > modal Dialog: before=shown | panel hidden: shown modal=true width=0 calls=none | back: shown calls=none focus BODY->BODY | hidden again + Escape: inner=hidden outer=shown calls=none
++ B2 Popover > Tabs > Popover: before=shown | panel hidden: shown modal=false width=0 calls=none | back: shown calls=none focus tab-a->tab-a | hidden again + Escape: inner=hidden outer=shown calls=none
++ B2 Popover > Tabs > Dialog: before=shown | panel hidden: shown modal=false width=0 calls=none | back: shown calls=none focus tab-a->tab-a | hidden again + Escape: inner=shown outer=shown calls=none
++ B2 Popover > Tabs > modal Dialog: before=shown | panel hidden: shown modal=true width=0 calls=none | back: shown calls=none focus BODY->BODY | hidden again + Escape: inner=hidden outer=shown calls=none
++ B3 Suspense: before=shown | fallback: shown fallback=true width=0 calls=none | revealed: shown calls=none fallback=false log=--reveal-- ; apply: element=true deferred=true pending=false inflight=false shown=true awaiting=false ; apply: element=true deferred=true pending=false inflight=false shown=true awaiting=false ; byRetry=false focus=BODY
++ B4 Menu in keepMounted Dialog: before=shown focus=item calls=none | closed: hidden/hidden calls=none focus=BODY | reopened: shown/shown calls=none focus=item
++ B4 Menu in keepMounted Popover: before=shown focus=item calls=none | closed: hidden/hidden calls=false:dismiss focus=outer-trigger | reopened: shown/hidden calls=false:dismiss focus=inner-trigger
++ B4 Combobox in keepMounted Dialog: before=shown focus=inner-trigger calls=none | closed: hidden/hidden calls=none focus=BODY | reopened: shown/shown calls=none focus=inner-trigger
++ B4 Combobox in keepMounted Popover: before=shown focus=inner-trigger calls=none | closed: hidden/hidden calls=false:dismiss focus=outer-trigger | reopened: shown/hidden calls=false:dismiss focus=inner-trigger
++ B5 keepMounted=false plain: before=shown/shown | closed=hidden/unmounted calls=false:dismiss trigger=unmounted | reopened=shown/shown calls=false:dismiss focus=BUTTON
++ B5 keepMounted=false transition: before=shown/shown | closed=hidden/unmounted calls=none trigger=unmounted | reopened=shown/shown calls=none focus=BUTTON
++ B5 keepMounted=true plain: before=shown/shown | closed=hidden/hidden calls=false:dismiss trigger=closed | reopened=shown/hidden calls=false:dismiss focus=BUTTON
++ B5 keepMounted=true transition: before=shown/shown | closed=hidden/hidden calls=none trigger=data-open | reopened=shown/shown calls=none focus=BUTTON
++ B6 StrictMode: shown toggles=1 focus=inner-button calls=none
++ B7 unmount while open: beforetoggle events=0 calls=none
++ B8 JS-free Popover in keepMounted Dialog: before=shown trigger=data-open | hidden: shown checkVisibility=false trigger=data-open | back: hidden trigger=closed
++ B8 JS-free Popover in keepMounted Tabs panel: before=shown trigger=data-open | hidden: shown checkVisibility=false trigger=data-open | back: shown trigger=data-open
++ B8 JS-free Popover in Collapsible: before=shown trigger=data-open | hidden: shown checkVisibility=false trigger=data-open | back: shown trigger=data-open
++ B9 Popover in Collapsible: before=shown | collapsed: shown checkVisibility=false modal=false calls=none
++ B9 modal Dialog in Collapsible: before=shown | collapsed: shown checkVisibility=false modal=true calls=none
++ B9b defaultOpen Popover in a closed Collapsible: shown checkVisibility=false
+ FAIL  |browser (firefox)| src/__probe259/library.browser.test.tsx > report firefox
++ B1 keepMounted=false plain: before=shown/shown | 30ms=hidden/unmounted calls=false:dismiss trigger=unmounted | closed=hidden/unmounted calls=false:dismiss trigger=unmounted | reopened=shown/shown calls=false:dismiss trigger=data-open
++ B1 keepMounted=false cssExit: before=shown/shown | 30ms=hidden/unmounted calls=false:dismiss trigger=unmounted | closed=hidden/unmounted calls=false:dismiss trigger=unmounted | reopened=shown/shown calls=false:dismiss trigger=data-open
++ B1 keepMounted=false transition: before=shown/shown | 30ms=hidden/unmounted calls=none trigger=unmounted | closed=hidden/unmounted calls=none trigger=unmounted | reopened=shown/shown calls=none trigger=data-open
++ B1 keepMounted=true plain: before=shown/shown | 30ms=hidden/hidden calls=false:dismiss trigger=closed | closed=hidden/hidden calls=false:dismiss trigger=closed | reopened=shown/hidden calls=false:dismiss trigger=closed
++ B1 keepMounted=true cssExit: before=shown/shown | 30ms=hidden/hidden calls=false:dismiss trigger=closed | closed=hidden/hidden calls=false:dismiss trigger=closed | reopened=shown/hidden calls=false:dismiss trigger=closed
++ B1 keepMounted=true transition: before=shown/shown | 30ms=hidden/hidden calls=none trigger=data-open | closed=hidden/hidden calls=none trigger=data-open | reopened=shown/shown calls=none trigger=data-open
++ B2 page > Tabs > Popover: before=shown | panel hidden: shown modal=false width=0 calls=none | back: shown calls=none focus tab-a->tab-a | hidden again + Escape: inner=hidden outer=- calls=none
++ B2 page > Tabs > Dialog: before=shown | panel hidden: shown modal=false width=0 calls=none | back: shown calls=none focus tab-a->tab-a | hidden again + Escape: inner=shown outer=- calls=none
++ B2 page > Tabs > modal Dialog: before=shown | panel hidden: shown modal=true width=0 calls=none | back: shown calls=none focus BODY->BODY | hidden again + Escape: inner=hidden outer=- calls=none
++ B2 Dialog > Tabs > Popover: before=shown | panel hidden: shown modal=false width=0 calls=none | back: shown calls=none focus tab-a->tab-a | hidden again + Escape: inner=unmounted outer=hidden calls=none
++ B2 Dialog > Tabs > Dialog: before=shown | panel hidden: shown modal=false width=0 calls=none | back: shown calls=none focus tab-a->tab-a | hidden again + Escape: inner=unmounted outer=hidden calls=none
++ B2 Dialog > Tabs > modal Dialog: before=shown | panel hidden: shown modal=true width=0 calls=none | back: shown calls=none focus BODY->BODY | hidden again + Escape: inner=unmounted outer=hidden calls=none
++ B2 Popover > Tabs > Popover: before=shown | panel hidden: shown modal=false width=0 calls=none | back: shown calls=none focus tab-a->tab-a | hidden again + Escape: inner=unmounted outer=hidden calls=none
++ B2 Popover > Tabs > Dialog: before=shown | panel hidden: shown modal=false width=0 calls=none | back: shown calls=none focus tab-a->tab-a | hidden again + Escape: inner=unmounted outer=hidden calls=none
++ B2 Popover > Tabs > modal Dialog: before=shown | panel hidden: shown modal=true width=0 calls=none | back: shown calls=none focus BODY->BODY | hidden again + Escape: inner=unmounted outer=hidden calls=none
++ B3 Suspense: before=shown | fallback: shown fallback=true width=0 calls=none | revealed: shown calls=none fallback=false log=--reveal-- ; apply: element=true deferred=true pending=false inflight=false shown=true awaiting=false ; apply: element=true deferred=true pending=false inflight=false shown=true awaiting=false ; byRetry=false focus=BODY
++ B4 Menu in keepMounted Dialog: before=shown focus=item calls=none | closed: hidden/hidden calls=none focus=BODY | reopened: shown/shown calls=none focus=item
++ B4 Menu in keepMounted Popover: before=shown focus=item calls=none | closed: hidden/hidden calls=false:dismiss focus=outer-trigger | reopened: shown/hidden calls=false:dismiss focus=inner-trigger
++ B4 Combobox in keepMounted Dialog: before=shown focus=inner-trigger calls=none | closed: hidden/hidden calls=none focus=BODY | reopened: shown/shown calls=none focus=inner-trigger
++ B4 Combobox in keepMounted Popover: before=shown focus=inner-trigger calls=none | closed: hidden/hidden calls=false:dismiss focus=outer-trigger | reopened: shown/hidden calls=false:dismiss focus=inner-trigger
++ B5 keepMounted=false plain: before=shown/shown | closed=hidden/unmounted calls=false:dismiss trigger=unmounted | reopened=shown/shown calls=false:dismiss focus=BUTTON
++ B5 keepMounted=false transition: before=shown/shown | closed=hidden/unmounted calls=none trigger=unmounted | reopened=shown/shown calls=none focus=BUTTON
++ B5 keepMounted=true plain: before=shown/shown | closed=hidden/hidden calls=false:dismiss trigger=closed | reopened=shown/hidden calls=false:dismiss focus=BUTTON
++ B5 keepMounted=true transition: before=shown/shown | closed=hidden/hidden calls=none trigger=data-open | reopened=shown/shown calls=none focus=BUTTON
++ B6 StrictMode: shown toggles=1 focus=inner-button calls=none
++ B7 unmount while open: beforetoggle events=0 calls=none
++ B8 JS-free Popover in keepMounted Dialog: before=shown trigger=data-open | hidden: shown checkVisibility=false trigger=data-open | back: hidden trigger=closed
++ B8 JS-free Popover in keepMounted Tabs panel: before=shown trigger=data-open | hidden: shown checkVisibility=false trigger=data-open | back: shown trigger=data-open
++ B8 JS-free Popover in Collapsible: before=shown trigger=data-open | hidden: shown checkVisibility=false trigger=data-open | back: shown trigger=data-open
++ B9 Popover in Collapsible: before=shown | collapsed: shown checkVisibility=false modal=false calls=none
++ B9 modal Dialog in Collapsible: before=shown | collapsed: shown checkVisibility=false modal=true calls=none
++ B9b defaultOpen Popover in a closed Collapsible: shown checkVisibility=false

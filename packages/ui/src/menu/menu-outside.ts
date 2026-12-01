@@ -1,6 +1,7 @@
 // The outside right- and middle-click, scroll and wheel handling of an open top-level menu
 // (design/components/context-menu.md 5). No "use client" directive: DOM listeners only
 // (conventions 7.1).
+import { hideLayer } from "../internal/overlay/layer-gate.js";
 import { isPopoverOpen } from "../internal/overlay/popover-open.js";
 import { isHandledBy } from "./menu-context.js";
 import type { MenuContextValue, MenuPlacement } from "./menu-context.js";
@@ -54,7 +55,7 @@ export function listenOutside(
   const doc = popup.ownerDocument;
   const inside = (target: EventTarget | null) => target instanceof Node && popup.contains(target);
   const close = () => {
-    if (isPopoverOpen(popup)) popup.hidePopover();
+    if (isPopoverOpen(popup)) hideLayer(popup);
   };
   // Bubble phase: the region's handler ran first and marked a move.
   const onContextMenu = (event: Event) => {
