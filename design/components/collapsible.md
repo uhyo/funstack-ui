@@ -342,6 +342,9 @@ until the data arrives, then `open` and the content commit in one paint. A `<Sus
 the Panel shows its fallback at once instead (the consumer's choice, conventions 6). Lazy
 content is not in the HTML and not searchable until opened.
 
+A popup open inside the Panel when it closes steps out and comes back when it opens, as in
+Accordion 4.4: the Panel is a layer (conventions 3.9.16).
+
 ---
 
 ## 5. Keyboard and focus

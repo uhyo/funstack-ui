@@ -1,0 +1,50 @@
+diff --git a/packages/ui/src/internal/overlay/use-apply-open-state.ts b/packages/ui/src/internal/overlay/use-apply-open-state.ts
+index 0af144a5..6c2bb2bf 100644
+--- a/packages/ui/src/internal/overlay/use-apply-open-state.ts
++++ b/packages/ui/src/internal/overlay/use-apply-open-state.ts
+@@ -114,6 +114,9 @@ export function useApplyOpenState<Popup extends HTMLElement>(
+   useLayoutEffect(() => {
+     if (ctx.mode !== "library") return;
+     const element = ctx.popupRef.current;
++    (globalThis as { __p259log?: string[] }).__p259log?.push(
++      `apply: element=${element === null ? "null" : element.isConnected} deferred=${ctx.deferred} pending=${ctx.pending} inflight=${ctx.latestInFlight() !== null} shown=${element !== null && isShown(element)} awaiting=${flags.awaitingClose()}`,
++    );
+     if (element === null || !element.isConnected) return;
+     gate.see(element);
+     outer?.adopt(gate);
+@@ -169,7 +172,7 @@ export function useApplyOpenState<Popup extends HTMLElement>(
+         // container (focus on `<body>`); closed first, focus goes back into the container, and
+         // the container's `close()` returns it to the container's opener. A popover keeps the
+         // platform's order: its `hidePopover()` hides the popovers inside it (2.6).
+-        if (!hiddenByLayerShow) gate.stepOutNested(false);
++        if (p259() !== "off" || !hiddenByLayerShow) gate.stepOutNested(false);
+         flags.markLibraryClose();
+         hide(element);
+       }
+@@ -211,5 +214,26 @@ export function useApplyOpenState<Popup extends HTMLElement>(
+       gate.setRejoin(null);
+     };
+   });
++  // PROTOTYPE #259: a boundary (Activity, Suspense) hid this Popup's effects while its element
++  // stays in the document.
++  const [link] = useState(() => ({ connected: false }));
++  useLayoutEffect(() => {
++    link.connected = true;
++    return () => {
++      link.connected = false;
++      if (p259() === "off") return;
++      const check = () => {
++        if (link.connected) return;
++        if (!gate.connected()) return;
++        // The next direct show is quiet.
++        if (ctx.deferred) flags.markFact();
++        gate.stepOut(false);
++      };
++      if (p259() === "sync") check();
++      else queueMicrotask(check);
++    };
++  });
+   return ctx.mode === "library" ? gate : null;
+ }
++
++const p259 = (): string => (globalThis as { __p259?: string }).__p259 ?? "on";
