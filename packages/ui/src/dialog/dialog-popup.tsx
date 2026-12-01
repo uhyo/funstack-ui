@@ -145,13 +145,42 @@ export interface DialogPopupProps extends Omit<
 const isDev = process.env.NODE_ENV !== "production";
 
 /**
- * The `close` events of dialog step outs (#258), tagged by a one-shot capture listener on the
- * element at the step out: the next `close` event of that element is the step out's (its
- * `close()` queues exactly one, before any later close can). Tagging the event rather than
+ * The `close` events of dialog step outs (#258), tagged by `tagStepOutClose`'s listener on the
+ * element (its `close()` queues exactly one, before any later close can). Tagging the event rather than
  * setting the `libraryClose` marker leaves nothing behind when no Popup listener hears it (an
  * `<Activity>` detached the ref and disconnected the listener before the event task ran).
  */
 const steppedOutCloses = new WeakSet<Event>();
+
+/** Per dialog element: step outs whose `close` event has not come yet. */
+const pendingStepOuts = new WeakMap<Element, number>();
+
+/**
+ * Tags the step out's own `close` event: a capture listener on the element, installed once per
+ * element and left there (it is gone with the element), that counts the element's step outs
+ * still waiting for their event. Each step out's `close()` queues exactly one `close` event in
+ * order, so the next `close` events of the element, as many as are pending, are theirs (two
+ * step outs before the first event, with a show between them: two events, both tagged).
+ * Only the element's own events: `close` does not bubble but has a capture phase, so a dialog
+ * inside it closing (a nested step out, deepest first) passes this listener too.
+ */
+function tagStepOutClose(element: HTMLDialogElement): void {
+  const pending = pendingStepOuts.get(element);
+  if (pending === undefined) {
+    element.addEventListener(
+      "close",
+      (event) => {
+        if (event.target !== element) return;
+        const count = pendingStepOuts.get(element) ?? 0;
+        if (count === 0) return;
+        pendingStepOuts.set(element, count - 1);
+        steppedOutCloses.add(event);
+      },
+      true,
+    );
+  }
+  pendingStepOuts.set(element, (pending ?? 0) + 1);
+}
 
 /** The submitter's or invoker's `value` (`""` without one, or where the engine gives no source). */
 function valueOf(element: unknown): string {
@@ -342,11 +371,10 @@ export function useDialogPopup(
       // listener hears it (the container's close releases its hold, the `<Activity>` hides the
       // content and detaches this ref first), and a marker nobody consumes would make the next
       // dismissal look like the library's own close. The event itself is tagged instead.
-      element.addEventListener("close", (event) => steppedOutCloses.add(event), {
-        once: true,
-        capture: true,
-      });
+      tagStepOutClose(element);
       withCssTransitionCut(element, transition !== undefined, () => element.close());
+      // The wait the close's `beforetoggle` began (synchronous, inside `close()`) is this step
+      // out's: ended here, so the tagged event later ends nothing (a later close's wait).
       flags.endClose();
     },
     show: openDialog,
@@ -460,11 +488,10 @@ export function useDialogPopup(
     const element = popupRef.current;
     if (element === null || event.target !== element) return;
     // The close of a step out (#258): the library's, reported to nobody, nothing to return
-    // focus for (the container decides), and it ends no close the apply effect waits for.
-    if (steppedOutCloses.has(event)) {
-      flags.endClose();
-      return;
-    }
+    // focus for (the container decides). It ends no wait: the step out ended its own at once,
+    // and a library close begun since (a show and a close after the step out) still waits for
+    // its own event.
+    if (steppedOutCloses.has(event)) return;
     handleClose(element, event);
   });
 

@@ -388,9 +388,14 @@ nothing is in flight or when the rendered value is the latest intent (Dialog 2.5
         may come when no listener hears it (the container's close releases its hold, the
         `<Activity>` hides the content and detaches the nested ref before the event task), so
         a marker would stay and make the next real dismissal look like the library's. The step
-        out instead adds a one-shot capture listener to the element that tags the next `close`
-        event (the step out's own: `close()` queues exactly one, before any later close can);
-        the `close` listener ignores a tagged event. Nothing is left behind when nobody hears it.
+        out instead counts itself as pending on the element, and a capture listener installed
+        once per element (left on it) tags the element's own next `close` events, one per
+        pending step out (`close()` queues exactly one, in order, before any later close can;
+        two step outs before the first event, with a show between them, tag both events). Only
+        events whose target is the element: a dialog inside it closing passes it in the capture
+        phase. The `close` listener ignores a tagged event and ends no wait: the step out ended
+        the one its `close()` began at once, and a library close begun since keeps waiting for
+        its own event. Nothing is left behind when nobody hears it.
       - **Order.** A dialog container steps out what is shown inside it right before its own
         library `close()`: a nested modal dialog closed after its container would restore focus
         to an element inside the closed container (focus on `<body>`); closed first, focus goes

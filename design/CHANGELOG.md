@@ -20898,3 +20898,27 @@ the first #258 entry's "Dialogs step out too" bullet (the marker) and "Where the
   platform's restore). Not changed.
 - **N3.** The `rejoin` comment and 2.5 say which values are the run's (`open`, `pending`) and
   which are read live.
+
+## 2026-12-01, #258 (re-review fixes): the dialog step out tags only its own events, counted per element
+
+From the re-review of 97bad43b (`memo/reviewer/review-258.md`). Section changed: popover.md 2.5
+(the dialog sub-item of "A hidden layer keeps nothing shown inside it"). Corrects the previous
+entry's B1 bullet (the one-shot listener).
+
+- **RB1.** The one-shot capture listener of a dialog step out also caught a *descendant*
+  dialog's `close`: `close` does not bubble but has a capture phase. Step outs go deepest first,
+  so in a container C holding a dialog B holding a dialog A, A's event reached B's listener
+  first and was tagged as B's, and B's own event came untagged: B reported as `"dismiss"`,
+  committed `false`, not brought back on reopen. Fixed: the listener tags only events whose
+  target is the element. Rows: "two nested Dialogs in a closing Dialog" (container with and
+  without `keepMounted`, the middle Dialog modal and non-modal: no callback for either nested
+  dialog after the close, both back on reopen with the inner on top, a later Escape reported for
+  the inner only); all 8 (Chromium, Firefox) fail with the previous code.
+- **RN1.** One listener per step out could not tell two pending step outs of one dialog apart
+  (step out, show, step out in one task): both listeners tagged the first event. Now a per-element
+  count of pending step outs (a module `WeakMap`) and one capture listener per element, installed
+  at the first step out and left on the element, which tags the element's next events while the
+  count is above zero. Not row-tested (needs the three steps in one task).
+- **RN2.** The tagged branch of the `close` listener no longer calls `endClose()`: the step out
+  ends the wait its own `close()` began right after the call, so a tagged event arriving after a
+  later library close began does not end that close's wait. Not row-tested (same-task edge).

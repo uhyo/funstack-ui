@@ -56,3 +56,7 @@ the container, when the container opens; no callback is called (#258).
   order in both engines.
 - S2: `adopt` amortised prune (PRUNE_MIN 16, doubling). jsdom row.
 - N1 documented as known limit; N2/N3 comments.
+
+## Re-review fixes
+
+- RB1: tag only `event.target === element`; RN1: per-element pending count, one permanent capture listener; RN2: tagged branch ends no wait. Two-level rows: 8/8 fail with 97bad43b code.

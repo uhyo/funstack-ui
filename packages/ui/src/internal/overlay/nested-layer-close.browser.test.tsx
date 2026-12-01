@@ -417,3 +417,64 @@ describe("focus when a dialog container closes over a nested modal Dialog (#258 
     }
   }
 });
+describe("two nested Dialogs in a closing Dialog (#258 re-review, RB1)", () => {
+  // Step outs go deepest first, so the inner dialog's `close` event comes before the middle
+  // one's, and passes the middle dialog on its capture path: only each dialog's own event may
+  // be taken for its step out.
+  for (const keepMounted of [false, true]) {
+    for (const middleModal of [true, false]) {
+      it(`${keepMounted ? "keepMounted" : "unmounting"} container, ${middleModal ? "modal" : "non-modal"} middle Dialog: neither nested dialog is reported`, async () => {
+        const onMiddle = vi.fn<OnOpenChange>();
+        const onInner = vi.fn<OnOpenChange>();
+        const nested = (
+          <Dialog.Root defaultOpen modal={middleModal} onOpenChange={onMiddle}>
+            <Dialog.Trigger data-testid="middle-trigger">Middle</Dialog.Trigger>
+            <Dialog.Popup data-testid="middle-popup">
+              <Dialog.Title>Middle</Dialog.Title>
+              <Dialog.Root defaultOpen onOpenChange={onInner}>
+                <Dialog.Trigger data-testid="inner-trigger">Inner</Dialog.Trigger>
+                <Dialog.Popup data-testid="inner-popup">
+                  <Dialog.Title>Inner</Dialog.Title>
+                  <button type="button">OK</button>
+                </Dialog.Popup>
+              </Dialog.Root>
+            </Dialog.Popup>
+          </Dialog.Root>
+        );
+        const middle = () => screen.getByTestId("middle-popup") as HTMLDialogElement;
+        const inner = () => innerPopup() as HTMLDialogElement;
+        const { setOpen } = setup(CONTAINERS[0]!, nested, { keepMounted });
+        await settle(() => {
+          expect(outer().open).toBe(true);
+          expect(middle().open).toBe(true);
+          expect(inner().open).toBe(true);
+        });
+        setOpen(false);
+        await settle(() => expect(outer().open).toBe(false));
+        // Every queued close event has run.
+        await flushFor(100);
+        expect(onMiddle).not.toHaveBeenCalled();
+        expect(onInner).not.toHaveBeenCalled();
+        expect(document.querySelector(":modal")).toBeNull();
+        if (!keepMounted) return;
+        expect(middle().open).toBe(false);
+        expect(inner().open).toBe(false);
+        expect(screen.getByTestId("middle-trigger")).toHaveAttribute("data-open");
+        setOpen(true);
+        await settle(() => {
+          expect(outer().open).toBe(true);
+          expect(middle().open).toBe(true);
+          expect(inner().open).toBe(true);
+        });
+        await flushFor(0);
+        expect(onMiddle).not.toHaveBeenCalled();
+        expect(onInner).not.toHaveBeenCalled();
+        expect(onTop(inner())).toBe(true);
+        // And a later dismissal of each is reported.
+        await userEvent.keyboard("{Escape}");
+        await settle(() => expect(onInner).toHaveBeenCalledTimes(1));
+        expect(onMiddle).not.toHaveBeenCalled();
+      });
+    }
+  }
+});
