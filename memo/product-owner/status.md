@@ -536,3 +536,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 - 2026-12-01 #258 merged (ece4e790) after 2 review rounds; follow-up #259. Releasing 0.1.0-beta.9.
 - 2026-12-01 0.1.0-beta.9 RELEASED (latest=beta=beta.9). Open agent-workable: #259, #162, #178 (2027-01-05).
 - 2026-12-01 #259 design on design/259 (6f27e0b4): step-out rule 3.9.16. User approved: submenu exception, no focus move on return, full scope in 4 steps. Developer implementing on dev/259; then review.
+- 2026-12-02 #259 merged (269540bf) + review/259. Releasing 0.1.0-beta.10.
