@@ -142,3 +142,76 @@ disconnect.
 - Dialog step-out with the ref detached (`<Activity>` hid content before the container's layout
   effect): no marker. The `close` event is ignored by `onClose` (`popupRef.current === null`)
   even if the passive listener has not been disconnected yet. Correct.
+
+## Re-review of 97bad43b (2026-12-01)
+
+Diff `76834c3f..97bad43b`. **Verdict: do not merge yet.** One new blocker, introduced by the B1 fix. The fix itself is a one-line target check.
+
+### Runs
+
+- jsdom `src/internal`, `src/dialog`, `src/popover`: 1499 passed.
+- Browser, Chromium and Firefox, `src/internal/overlay`, `src/dialog`, `src/drawer`,
+  `src/alert-dialog`: 797 passed.
+- B1 probe (keepMounted Dialog with a nested Dialog; close, reopen, Escape; outer modal and non-modal):
+  all 4 rows pass now. B1 is fixed.
+- S1: a library close of a keepMounted Dialog with a nested modal Dialog open returns focus to the
+  container's opener (Chromium, Firefox). Escape on the container is a platform close: the probe
+  covered a nested non-modal Dialog or a Popover, with keepMounted on and off. The container is
+  reported as dismissed, focus goes back to the opener, and the nested non-modal Dialog is not
+  reported and comes back on reopen. The results are the same as on 76834c3f, so no regression.
+- S2: `adopt` prunes once the set reaches `pruneAt`, then sets `pruneAt = max(16, 2 × size)`.
+  That is correct and amortised O(1). A pruned gate whose Popup is still mounted registers
+  again on its next apply run, because `see` runs before `adopt`.
+
+### RB1 (blocker): the capture tagging listener tags a *descendant* dialog's `close`, so the middle dialog of a nested chain is reported as dismissed
+
+`dialog-popup.tsx` stepOut: `element.addEventListener("close", tag, { once: true, capture: true })`.
+`close` does not bubble, but it still has a capture phase through every ancestor. Step-outs go
+deepest first. Take container C, nested dialog B, and dialog A inside B:
+
+1. A's step-out adds a listener on A and calls `A.close()`.
+2. B's step-out adds a listener on B and calls `B.close()`.
+3. A's `close` event fires first. On its capture path, B's once-listener tags *A's* event, and is
+   removed.
+4. B's own `close` event is then untagged. `handleClose` takes no echo, so B gets
+   `onOpenChange(false, { reason: "dismiss" })` and committed `false`. B is then not brought back
+   on reopen, although the user did nothing.
+
+Probe: C (a Dialog controlled through state) contains B (`defaultOpen`, modal and non-modal),
+which contains A (`defaultOpen`). Closing C through state fails 8/8 rows (keepMounted on/off ×
+B modal on/off × Chromium/Firefox): B's `onOpenChange` is called once. With the 76834c3f
+`dialog-popup.tsx` the same rows pass, so this is a regression from the fix.
+
+Fix, verified with all 14 probe rows passing in both engines: only tag the element's own
+event, and remove the listener by hand.
+
+```ts
+const tag = (event: Event) => {
+  if (event.target !== element) return;
+  element.removeEventListener("close", tag, true);
+  steppedOutCloses.add(event);
+};
+element.addEventListener("close", tag, true);
+```
+
+It also covers a consumer's own native `<dialog>` closing inside B in that window. Add the
+two-level row (Dialog in Dialog in a closing Dialog) to `nested-layer-close.browser.test.tsx`.
+
+### Remaining nits (not blocking once RB1 is fixed)
+
+- RN1. Two step-outs of the same dialog before its first `close` task runs leave two
+  listeners. This needs a step-out, a rejoin show and another step-out in one task, for example
+  a container closed, reopened and closed again in one task with `flushSync`. Both listeners tag
+  the first event, and the second `close` goes untagged and is reported. A per-element pending
+  count (a WeakMap of element to number, decremented per tagged own event) would close that gap.
+  Very unlikely.
+- RN2. The tagged path in `onClose` calls `flags.endClose()`. A tagged event that arrives after
+  a later library `close()` of the same dialog has begun (same-task rejoin, then a controlled
+  close) would end that close's wait early. Also an edge case; only `awaitingClose` is
+  affected, and that close's own event still arrives.
+- Tagging approach otherwise sound. Step-out only runs on an open dialog, so `close()` always
+  queues exactly one `close`, and it fires even after a same-task reshow or after the element
+  left the document. Target-phase capture listeners run before the Popup's bubble-phase
+  `onClose` in all engines (DOM "capture first at target"). StrictMode doubling cannot add a
+  second listener: the second step-out sees the dialog closed. In the earlier failing order (the
+  container's `close` task releases the hold first), the tag leaves nothing behind.
