@@ -470,10 +470,21 @@ describe("two nested Dialogs in a closing Dialog (#258 re-review, RB1)", () => {
         expect(onMiddle).not.toHaveBeenCalled();
         expect(onInner).not.toHaveBeenCalled();
         expect(onTop(inner())).toBe(true);
-        // And a later dismissal of each is reported.
+        // And a later dismissal is reported. One Escape closes the inner dialog; WebKit (CI) closes
+        // the middle modal one with it (both were shown by script with no user activation
+        // between, so their close watchers form one group, as HTML allows). Either way each
+        // dialog the platform closed is reported once, and one still open is not.
         await userEvent.keyboard("{Escape}");
         await settle(() => expect(onInner).toHaveBeenCalledTimes(1));
-        expect(onMiddle).not.toHaveBeenCalled();
+        await flushFor(0);
+        expect(inner().open).toBe(false);
+        expect(onMiddle).toHaveBeenCalledTimes(middle().open ? 0 : 1);
+        if (!middle().open) {
+          expect(onMiddle).toHaveBeenCalledWith(
+            false,
+            expect.objectContaining({ reason: "dismiss" }),
+          );
+        }
       });
     }
   }
