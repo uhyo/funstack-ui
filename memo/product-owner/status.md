@@ -532,3 +532,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 - 2026-12-01 0.1.0-beta.7 RELEASED (latest=beta=beta.7). #257 approved by user ('try the fix'): architect designing on design/257.
 - 2026-12-01 #257 design on design/257 (053b44fa). User chose two-step mount (option 1). Developer implementing on dev/257; then review + CI.
 - 2026-12-01 #257 merged (2d5ccbd6, two-step mount) + review/257. Releasing 0.1.0-beta.8.
+- 2026-12-01 0.1.0-beta.8 RELEASED (latest=beta=beta.8). Open agent-workable: #258 (nested popup keepMounted edge cases), #178 (2027-01-05), #162. Human: #246 (with #245 addendum) and others.
