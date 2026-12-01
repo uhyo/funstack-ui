@@ -477,7 +477,9 @@ describe("two nested Dialogs in a closing Dialog (#258 re-review, RB1)", () => {
         await userEvent.keyboard("{Escape}");
         await settle(() => expect(onInner).toHaveBeenCalledTimes(1));
         await flushFor(0);
-        expect(inner().open).toBe(false);
+        // Closed, or unmounted with the middle dialog's content when that closed too.
+        const innerAfter = screen.queryByTestId("inner-popup") as HTMLDialogElement | null;
+        expect(innerAfter?.open ?? false).toBe(false);
         expect(onMiddle).toHaveBeenCalledTimes(middle().open ? 0 : 1);
         if (!middle().open) {
           expect(onMiddle).toHaveBeenCalledWith(
