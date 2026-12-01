@@ -16,6 +16,7 @@ import type {
   MenubarMenu,
   MenubarOpenFocus,
 } from "../internal/menubar-context.js";
+import { hideLayer, isSteppedOut } from "../internal/overlay/layer-gate.js";
 import { isPopoverOpen } from "../internal/overlay/popover-open.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useLatest } from "../internal/use-latest.js";
@@ -79,8 +80,13 @@ function firstItem(items: readonly HTMLElement[]): HTMLElement | undefined {
 function closeMenu(menu: MenubarMenu, event: Event): void {
   const popup = menu.popup();
   if (popup !== null && isPopoverOpen(popup)) {
-    popup.hidePopover();
-  } else if (menu.intended() && !menu.hiddenBeforeToggle()) {
+    hideLayer(popup);
+  } else if (
+    menu.intended() &&
+    !menu.hiddenBeforeToggle() &&
+    // Stepped out with a container that hid (#259): not an open still pending.
+    !(popup !== null && isSteppedOut(popup))
+  ) {
     menu.supersede(event);
   }
 }

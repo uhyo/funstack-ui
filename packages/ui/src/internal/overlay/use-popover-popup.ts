@@ -16,6 +16,7 @@ import {
 } from "./overlay-popup.js";
 import { createPopupFlags, showWithFocus } from "./overlay-show.js";
 import { useApplyOpenState } from "./use-apply-open-state.js";
+import { hideLayer } from "./layer-gate.js";
 import { isPopoverOpen } from "./popover-open.js";
 import { paragraphBreakMessage } from "../paragraph-break.js";
 import { useElementCheck } from "../use-element-check.js";
@@ -86,6 +87,11 @@ export interface UsePopoverPopupOptions {
    * dispatched (HoverCard attaches its document listeners there).
    */
   readonly onRoutedOpen?: ((event: ToggleEvent) => void) | undefined;
+  /**
+   * The popup closes with its enclosing layer instead of stepping out when the library hides that
+   * layer as a close (a submenu, design/components/menu.md 7, "A menu closes its submenus"; #259).
+   */
+  readonly closesWithLayer?: boolean | undefined;
 }
 
 export interface PopoverPopupHook {
@@ -260,14 +266,17 @@ export function usePopoverPopup(
     // move); the hide half needs none, only an opening `beforetoggle` reads it.
     reshowing.current = true;
     try {
-      // One cut around both halves (the show's own cut, nested, does nothing).
+      // One cut around both halves (the show's own cut, nested, does nothing). The hide half is a
+      // library hide of the layer: what is shown inside steps out first (a submenu closes), and
+      // comes back right after the show half, as after any show of its container (#259).
       withCssTransitionCut(element, hasTransition, () => {
-        element.hidePopover();
+        hideLayer(element);
         showPopup(element);
       });
     } finally {
       reshowing.current = false;
     }
+    if (isPopoverOpen(element)) layer?.rejoinNested();
     // Whether or not the engine fires the coalesced `toggle`, the close bookkeeping of the hide
     // half is void: the popup is open again.
     flags.endClose();
@@ -290,6 +299,22 @@ export function usePopoverPopup(
     reconcileOnMount();
   }, []);
 
+  // The library's hide of a step out (#258) and of a close with the enclosing layer (#259).
+  const stepOutPopup = (element: HTMLElement): void => {
+    // The hide is the library's (the echo marker: its `toggle` reports nothing, also when it
+    // comes alone because the container waits; heard by no listener while an `<Activity>`
+    // has detached the ref, the marker is consumed by the `toggle` of the next show: the next
+    // `toggle` of a hidden popover is an open's. Only a show and a dismissal of the reattached
+    // popup coalesced into one `toggle`, in one task, would be read as this echo), and it
+    // is not a close the apply effect must wait for: a show that follows right after the
+    // container's coalesces with it, as in `reshow`. No focus return: the container's own
+    // hide, or its show, decides where focus goes.
+    flags.markLibraryClose();
+    withCssTransitionCut(element, hasTransition, () => element.hidePopover());
+    flags.endClose();
+    focusWasInside.current = false;
+  };
+
   // The apply effect (design 2.5). Keep this call right after mount reconciliation (as in
   // Dialog.Popup): layout effects run in call order, and at mount the reconciliation's dispatch
   // must come first, so that the first apply sees it in flight and waits.
@@ -301,20 +326,20 @@ export function usePopoverPopup(
     show: showPopup,
     // A container's show hides a popover ("hide all popovers until").
     hiddenByLayerShow: true,
-    stepOut: (element) => {
-      // The hide is the library's (the echo marker: its `toggle` reports nothing, also when it
-      // comes alone because the container waits; heard by no listener while an `<Activity>`
-      // has detached the ref, the marker is consumed by the `toggle` of the next show: the next
-      // `toggle` of a hidden popover is an open's. Only a show and a dismissal of the reattached
-      // popup coalesced into one `toggle`, in one task, would be read as this echo), and it
-      // is not a close the apply effect must wait for: a show that follows right after the
-      // container's coalesces with it, as in `reshow`. No focus return: the container's own
-      // hide, or its show, decides where focus goes.
-      flags.markLibraryClose();
-      withCssTransitionCut(element, hasTransition, () => element.hidePopover());
-      flags.endClose();
-      focusWasInside.current = false;
-    },
+    closesWithLayer: options.closesWithLayer
+      ? {
+          // As `stepOut`'s hide: the echo marked, no wait, no focus return.
+          hide: (element) => stepOutPopup(element),
+          // The fact with no event heard (the close commit hid the content first): what the
+          // `toggle` listener does for a fact, then the Root.
+          report: () => {
+            flags.markFact();
+            const intent = ctx.takeCloseIntent();
+            ctx.notifyClosed(intent?.event, intent?.reason ?? "dismiss");
+          },
+        }
+      : undefined,
+    stepOut: (element) => stepOutPopup(element),
     hide: (element) => {
       withCssTransitionCut(element, hasTransition, () => element.hidePopover());
       // The close commit may have unmounted the focused content before the hide: the platform

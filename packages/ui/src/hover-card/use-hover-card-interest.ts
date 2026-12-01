@@ -3,6 +3,7 @@ import { useCallback, useEffect, useEffectEvent, useRef } from "react";
 import type { RefObject } from "react";
 import { consumeEscape, createEscapeRecord, isEscapeRequest } from "../internal/escape-key.js";
 import { containsOpenLayer } from "../internal/overlay/open-layer.js";
+import { hideLayer, isSteppedOut } from "../internal/overlay/layer-gate.js";
 import { isPopoverOpen } from "../internal/overlay/popover-open.js";
 import type { PopoverRootValue } from "../internal/overlay/use-overlay-root.js";
 import { createDelayedPair } from "../internal/use-delayed-pair.js";
@@ -166,7 +167,7 @@ function attachInterest(
       if (focusInside && returnFocus) suppressed.current = true;
       // Recorded right before the hide, so its one-task clear cannot run first.
       root.recordCloseIntent({ reason: "dismiss", event });
-      popup.hidePopover();
+      hideLayer(popup);
       if (
         focusInside &&
         returnFocus &&
@@ -176,9 +177,10 @@ function attachInterest(
       ) {
         trigger.focus();
       }
-    } else if (root.intended() && !root.hiddenBeforeToggle()) {
+    } else if (root.intended() && !root.hiddenBeforeToggle() && !isSteppedOut(popup)) {
       // Nothing shown yet: the open is still pending, and this supersedes it. Not a card that
-      // was just hidden and whose `toggle` (the fact) has not arrived.
+      // was just hidden and whose `toggle` (the fact) has not arrived, nor one that stepped out
+      // with a container that hid (#259).
       root.requestClose(event, "dismiss");
     }
     timers.cancel();

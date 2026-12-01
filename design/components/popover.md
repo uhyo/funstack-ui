@@ -429,9 +429,18 @@ nothing is in flight or when the rendered value is the latest intent (Dialog 2.5
         unmount inside a layer that stays shown do not pile up.
       - **A stepped-out popup is not an open that is still pending.** The closes a component
         has for a popup that is intended open but not shown yet (NavigationMenu's focus-leave
-        request, a Menubar superseding a pending open) and its closes on focus leaving do not
-        act on a popup that stepped out: the focus move of its container's hide is not the
-        user leaving it.
+        request, a Menubar superseding a pending open, HoverCard's close of a pending open on
+        Escape, a press or lost interest, the lost-interest request of 2.9) and its closes on
+        focus leaving do not act on a popup that stepped out: the focus move of its container's
+        hide is not the user leaving it. `isSteppedOut(element)` of
+        `internal/overlay/layer-gate.ts` tells them apart: hidden by a step out and not shown
+        since.
+      - **Removed with its layer.** A popup that closes with its layer and is unmounted by
+        that layer's close (its content unmounts in the close commit when the layer has
+        `transition`) is reported closed by its own unmount check (below, "A boundary that
+        hides": the microtask finds the element gone) when the layer around it is hidden, or
+        was removed with it up to one that is (a second-level submenu). Not when the whole tree
+        left the page.
     - **A boundary that hides** (#259). A Popup inside an `<Activity>` or Suspense boundary
       that hides (a `keepMounted` `Tabs.Panel` switched away, a fallback shown again, the
       consumer's own boundary), with or without a library container around it: no layer

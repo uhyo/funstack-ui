@@ -11,7 +11,10 @@ import { Combobox } from "../../combobox/index.js";
 import { Dialog } from "../../dialog/index.js";
 import { Menu } from "../../menu/index.js";
 import { Popover } from "../../popover/index.js";
-import { createLayerGate } from "./layer-gate.js";
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join, relative, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createLayerGate, hideLayer } from "./layer-gate.js";
 import type { LayerDriver } from "./layer-gate.js";
 
 /** Records the test id of every element the platform is asked to show, in call order. */
@@ -285,5 +288,160 @@ describe("createLayerGate", () => {
     expect(removedVisits).toBeLessThan(32);
     // Amortised: about one visit per adopt.
     expect(visitsWhileAdopting).toBeLessThan(2000);
+  });
+});
+
+describe("closing walks and the fact-hide helper (#259)", () => {
+  /** A connected element with a test id, removed after the row. */
+  function element(id: string): HTMLElement {
+    const node = document.createElement("div");
+    node.dataset.testid = id;
+    document.body.append(node);
+    onCleanup(() => node.remove());
+    return node;
+  }
+
+  /** A gate over a fresh element, shown while its id is in `shown`, recording into `log`. */
+  function layer(
+    id: string,
+    shown: Set<string>,
+    log: string[],
+    closesWithLayer = false,
+  ): ReturnType<typeof createLayerGate> {
+    const node = element(id);
+    const gate = createLayerGate(
+      { current: node },
+      {
+        current: {
+          isShown: () => shown.has(id),
+          stepOut: () => {
+            log.push(`step out ${id}`);
+            shown.delete(id);
+          },
+          hiddenByLayerShow: true,
+          closeWithLayer: closesWithLayer
+            ? (_element, isShown) => {
+                log.push(`close ${id}${isShown ? "" : " (hidden)"}`);
+                shown.delete(id);
+              }
+            : undefined,
+        },
+      },
+    );
+    gate.see(node);
+    return gate;
+  }
+
+  it("a closing walk closes a 'closes with its layer' popup and steps out the others, the deepest first", () => {
+    const shown = new Set(["menu", "submenu", "popover", "inner"]);
+    const log: string[] = [];
+    const menu = layer("menu", shown, log);
+    const submenu = layer("submenu", shown, log, true);
+    const popover = layer("popover", shown, log);
+    const inner = layer("inner", shown, log);
+    menu.adopt(submenu);
+    menu.adopt(popover);
+    // A popover inside the submenu steps out before the submenu closes.
+    submenu.adopt(inner);
+    menu.closeNested();
+    expect(log).toEqual(["step out inner", "close submenu", "step out popover"]);
+    expect(submenu.steppedOut()).toBe(false);
+    expect(popover.steppedOut()).toBe(true);
+  });
+
+  it("a stepping walk steps out both: a menu that only steps out keeps its submenu", () => {
+    const shown = new Set(["menu", "submenu", "popover"]);
+    const log: string[] = [];
+    const menu = layer("menu", shown, log);
+    const submenu = layer("submenu", shown, log, true);
+    const popover = layer("popover", shown, log);
+    menu.adopt(submenu);
+    menu.adopt(popover);
+    menu.stepOutNested(false);
+    expect(log).toEqual(["step out submenu", "step out popover"]);
+    expect(submenu.steppedOut()).toBe(true);
+    // Shown again: no longer stepped out.
+    shown.add("submenu");
+    submenu.shown();
+    expect(submenu.steppedOut()).toBe(false);
+  });
+
+  it("a closing walk reaches a hidden submenu too (it may still be open in state)", () => {
+    const shown = new Set<string>();
+    const log: string[] = [];
+    const menu = layer("menu", shown, log);
+    const submenu = layer("submenu", shown, log, true);
+    menu.adopt(submenu);
+    menu.closeNested();
+    expect(log).toEqual(["close submenu (hidden)"]);
+  });
+
+  it("hideLayer steps out what is shown inside before the hide", () => {
+    const shown = new Set(["outer", "inner"]);
+    const log: string[] = [];
+    const outer = layer("outer", shown, log);
+    const inner = layer("inner", shown, log);
+    outer.adopt(inner);
+    const node = screen.getByTestId("outer");
+    node.hidePopover = () => log.push("hidePopover outer");
+    hideLayer(node);
+    expect(log).toEqual(["step out inner", "hidePopover outer"]);
+    // An element without a gate (JS-free mode) is only hidden.
+    const plain = element("plain");
+    plain.hidePopover = () => log.push("hidePopover plain");
+    hideLayer(plain);
+    expect(log.at(-1)).toBe("hidePopover plain");
+  });
+
+  it("hiddenOrRemoved: hidden, or removed with the layers around it up to a hidden one", () => {
+    const shown = new Set(["menu", "submenu"]);
+    const log: string[] = [];
+    const menu = layer("menu", shown, log);
+    const submenu = layer("submenu", shown, log);
+    submenu.setOuter(menu);
+    expect(submenu.hiddenOrRemoved()).toBe(false);
+    screen.getByTestId("submenu").remove();
+    // Removed while its menu is shown (the consumer unmounted it): not a close.
+    expect(submenu.hiddenOrRemoved()).toBe(false);
+    shown.delete("menu");
+    expect(submenu.hiddenOrRemoved()).toBe(true);
+    // The whole tree left the page: nothing hidden in the document.
+    screen.getByTestId("menu").remove();
+    expect(submenu.hiddenOrRemoved()).toBe(false);
+  });
+});
+
+describe("no library-mode hidePopover() on a layer outside the helper (#259)", () => {
+  // popover.md 2.5, "Every hide, not only the apply effect's": a library hide of a layer that
+  // bypasses `hideLayer` would let "hide all popovers until" dismiss the popups inside it. The
+  // calls that remain are listed with the reason they may stay.
+  const allowed: Record<string, string> = {
+    "internal/overlay/layer-gate.ts": "the helper itself",
+    "internal/overlay/use-popover-popup.ts":
+      "the apply effect's own hide and the step out (the walk ran before both)",
+    "popover/popover-close.tsx": "JS-free mode (no layer)",
+    "navigation-menu/navigation-menu-link.tsx": "JS-free mode (no layer)",
+    "tooltip/use-tooltip-interaction.ts": "a Tooltip is not a layer",
+    "toast/toast-viewport.tsx": "the toast region is not a layer",
+  };
+  it("every call site is the helper's or listed", () => {
+    const src = join(dirname(fileURLToPath(import.meta.url)), "../..");
+    const walk = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        const path = join(dir, entry.name);
+        if (entry.isDirectory()) return entry.name === "__tests__" ? [] : walk(path);
+        return /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name) ? [path] : [];
+      });
+    const found: string[] = [];
+    for (const file of walk(src)) {
+      const code = readFileSync(file, "utf8")
+        .split("\n")
+        .filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line))
+        .join("\n");
+      if (/\.hidePopover\(\)/.test(code)) found.push(relative(src, file).split(sep).join("/"));
+    }
+    expect(found.filter((file) => !(file in allowed))).toEqual([]);
+    // The list stays honest: every entry still calls it.
+    expect(Object.keys(allowed).filter((file) => !found.includes(file))).toEqual([]);
   });
 });

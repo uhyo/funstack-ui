@@ -20936,6 +20936,11 @@ first #258 entry's "Where the step out runs" and the #258 review entry's S1 ("A 
 container keeps the order") for popover containers. Notes and probes:
 `memo/architect/259-notes.md`, `memo/architect/probes-259/`.
 
+**Approved by the user on 2026-12-01**: the Menu submenu exception (a closing menu closes its
+submenus with `"dismiss"`; a menu that only steps out keeps them), no focus move when a popup
+comes back after a boundary or a panel (a modal Dialog excepted), and the full scope,
+implemented in the four steps suggested below.
+
 - **The rule.** A popup's open state changes only through its own request or its own fact.
   Nothing is shown inside hidden content. When what is around a popup hides (a container the
   library hides, a panel, an `<Activity>` or Suspense boundary), the popup steps out: out of
@@ -21098,3 +21103,53 @@ keeps `data-open`):
    "closes with its layer" popup and steps out the others; a stepping walk steps out both; a
    panel gate is shown only while its own layer is, passes a step out and a `rejoin` on, and
    holds back a queued show until it opens.
+
+## 2026-12-01, #259 implementation, step 1: containers and Menu (`dev/259`)
+
+Implements part 1 of the #259 design entry above (the closing walk and its helper, "closes with
+its layer"). Sections changed: popover.md 2.5 ("A stepped-out popup is not an open that is
+still pending" lists HoverCard's closes too and names `isSteppedOut`; new "Removed with its
+layer").
+
+- **Where.** `layer-gate.ts`: `closeNested` (the closing walk: `closeWithLayer` of each nested
+  layer, which is `stepOut(false)` unless the driver has `closeWithLayer`), `hideLayer(element)`
+  (the walk, then `hidePopover()`, the gate found through a `WeakMap` filled by `see`),
+  `isSteppedOut(element)`, `hiddenOrRemoved()` with `setOuter`. `use-apply-open-state.ts`: the
+  hide branch walks for both kinds of popup; a run that finds the popup hidden walks as a close
+  when it is committed closed, as a step out otherwise; the `closesWithLayer` option; the cleanup
+  schedules a microtask check (the unmount half of "A boundary that hides"). Fact hides through
+  `hideLayer`: Menu's focus-leave, outside right-click and scroll (`menu-outside.ts`), drag
+  release (`menu-gestures.ts`), Menubar's `closeMenu`, Combobox's and MultiSelect's leave,
+  NavigationMenu's focus-leave, HoverCard's `dismiss`, `use-interest-dismiss.ts`, the 3.9.14 hide
+  of `usePopoverRoot`, and the hide half of `reshow` (whose show half then re-joins what stepped
+  out).
+- **Closes with its layer, as built.** The walk leaves a submenu whose listeners are attached
+  and that is shown to the parent's own `hidePopover()` (its `toggle` reports it, as before:
+  every existing submenu row is unchanged). A detached shown one is hidden with the echo marked
+  and reported (`notifyClosed(intent?.event, "dismiss")`, no event), as is a hidden one still
+  committed open (a menu that closes while it was stepped out), unless its own close is awaited.
+- **Pending-open closes guarded** (`isSteppedOut`): NavigationMenu's focus-leave request
+  (probed: a panel open in a `keepMounted` Drawer closed through its state with focus inside,
+  the Drawer's `close()` returning focus to its opener outside the item, got
+  `openChangeAction(false, "dismiss")` without the guard), Menubar's supersede (read, not
+  row-tested: a Menubar menu is never hidden while its bar takes keys), HoverCard's `dismiss`
+  of a pending open and `use-interest-dismiss.ts`'s request (found by the rows: a hint
+  HoverCard inside a Popover closed through its state during a CSS exit was closed in state by
+  a request, with no `onOpenChange`).
+- **Rows.** `container-step-out.browser.test.tsx` (test plan 1 to 3), `fact-hide-step-out.
+  browser.test.tsx` (4), `menu/submenu-close.browser.test.tsx` (5, the Tabs-panel half in step
+  2), `layer-gate.test.tsx` (9, the walks and the helper; the source check: every
+  `hidePopover()` call outside `layer-gate.ts` is listed with its reason). With the step's
+  source reverted, 136 of 350 browser rows fail (Chromium and Firefox). Those that pass then
+  pin the uniform outcome: nested dialogs (the #258 walk already stepped them out), a manual
+  HoverCard container (`hidePopover()` of a `manual` popover hides nothing inside), the
+  `transition` cells of a popover container (the close commit hid the content first), and the
+  submenu cells where the `toggle` is heard.
+- **Test plan, as written.** Row 3's "a `manual` popup inside a container dismissed by a press
+  outside gets no call": the one library `manual` popup is a non-hint HoverCard, whose own rule
+  closes it on a press outside it (hover-card.md 2.4), so that row asserts its one `"dismiss"`;
+  the non-modal Dialog row asserts no call. Row 4's HoverCard Escape and press outside are not
+  rows: with a popup open inside, Escape goes to the innermost (the card stands down,
+  conventions 15 rule 4) and a press outside the card is outside the nested popup too, which
+  the platform (or a nested HoverCard's own rule) dismisses first; the helper is on that path
+  but no row can observe it.
