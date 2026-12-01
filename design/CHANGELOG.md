@@ -21153,3 +21153,39 @@ layer").
   conventions 15 rule 4) and a press outside the card is outside the nested popup too, which
   the platform (or a nested HoverCard's own rule) dismisses first; the helper is on that path
   but no row can observe it.
+
+## 2026-12-01, #259 implementation, step 2: boundaries (`dev/259`)
+
+Implements part 2 of the #259 design entry (a boundary that hides). Sections changed:
+popover.md 2.5 ("Focus": the quiet show passes its quietness on; `showWithFocus` puts focus
+back for every show that moves no focus), conventions 3.9.16 ("Coming back": the popups a
+quiet return brings back come back the same way).
+
+- **Where.** `use-apply-open-state.ts`: the cleanup's microtask (`afterDisconnect`) steps the
+  popup out when its effects stayed disconnected and its element is still in the document,
+  and marks it (`boundary`) when it is committed open. The apply effect's direct show takes the
+  mark and shows quietly (`flags.markFact()`: the refused re-open's show); the queue and
+  `rejoin` paths drop it and show as their layer shows. `showNow(element, quiet)` runs its
+  flush and `rejoin`s under `gate.quietly(quiet)`; `LayerGate.showingQuietly()` is how a nested
+  popup reads it. `overlay-show.ts`: `showWithFocus` focuses again, with `preventScroll`, the
+  element a show that moves no focus took focus from.
+- **Quietness passed on (a clarification of "Focus").** The design said a popup shown through
+  its container's queue takes initial focus "as with its container". With a boundary, the
+  container itself comes back quietly, and its nested popup is queued on it (the reveal
+  reconnects the children's effects first): read literally, the inner of a Popover in a
+  Popover in a tab switched away and back would take focus from the tab. It is shown quietly
+  instead, which is what the approved "no focus move after a boundary" asks for. A first reveal
+  of a popup never shown (mounted hidden with `defaultOpen`) is not a return: initial focus,
+  as before.
+- **#156 side finding, confirmed.** The refused re-open of a non-modal Dialog (#156) had the
+  same Chromium gap as A9: a press on an outside field light-dismisses the dialog, the parent
+  refuses, the `inert` re-open blurred the field (focus on `<body>`). The jsdom row could not
+  see it. Fixed by the same put-back; new browser row in `dialog.browser.test.tsx` (fails in
+  Chromium without it).
+- **Rows.** `boundary-step-out.browser.test.tsx` (test plan 6, and the Tabs half of 5);
+  `overlay-show.test.ts` (the put-back). With the step's sources reverted, 88 of 102 browser
+  rows fail (Chromium and Firefox); the 14 that pass are the guards (StrictMode's one `toggle`,
+  no `beforetoggle` at an unmount, a first reveal with initial focus, closed while hidden, a
+  dismissal after coming back, two panels in one commit). With only the quiet propagation off,
+  the two-level row fails; with only the put-back off, the non-modal Dialog rows fail in
+  Chromium.

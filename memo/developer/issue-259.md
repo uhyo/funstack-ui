@@ -25,6 +25,15 @@ CHANGELOG entries. Four commits, one per step.
   (its own rule), so that row asserts one dismiss. HoverCard Escape / press outside with a popup
   inside cannot observe the helper (innermost first / the nested popup is pressed outside too).
 
+## Step 2: boundaries
+
+- `afterDisconnect` boundary branch: `gate.stepOut(false)` + `boundary` mark when committed
+  open; direct show consumes it (quiet = `flags.markFact()`), queue / rejoin drop it.
+- Quietness propagates through `gate.quietly` / `showingQuietly` (two-level row needs it).
+- `showWithFocus` focus put-back (Chromium A9); also fixes #156 in Chromium (new browser row).
+- Non-modal Dialog nested in a Popover: not top layer, `onTop` meaningless there.
+- Disabled: 88 / 102 fail; guards pass.
+
 ## Release note
 
 (final paragraph at the end of this file, written after step 4)

@@ -111,9 +111,10 @@ export function useApplyOpenState<Popup extends HTMLElement>(
   const outer = use(LayerGateContext);
   const { popupRef } = ctx;
   // What the effects below share across commits: whether they are connected (`connected`, set by
-  // the apply effect, cleared by its cleanup) and the committed `open` of its last run (`open`;
-  // cleared when a closing walk reported this popup closed).
-  const link = useRef({ connected: false, open: false });
+  // the apply effect, cleared by its cleanup), the committed `open` of its last run (`open`;
+  // cleared when a closing walk reported this popup closed), and whether a boundary that hid it
+  // stepped it out while it was open (`boundary`: its next show moves no focus, #259).
+  const link = useRef({ connected: false, open: false, boundary: false });
   // "Closes with its layer" (#259): a closing walk of the enclosing layer closes this popup as a
   // fact. Shown with its listeners attached, it is left to the enclosing layer's `hidePopover()`,
   // which hides it with its own `toggle` (the fact, with that event); otherwise (an `<Activity>`
@@ -135,19 +136,36 @@ export function useApplyOpenState<Popup extends HTMLElement>(
   const [gate] = useState(() => createLayerGate(popupRef, driver));
   // The library's show: the popover parts still shown inside step out first (the show would hide
   // them, a dismissal), then whatever nested Popup waited for it, then every nested popup still
-  // open comes back, also one that did not re-render in this commit (#258).
-  const showNow = (element: Popup): void => {
+  // open comes back, also one that did not re-render in this commit (#258). `quiet`: the popup
+  // comes back with no container being shown (after a boundary, or a panel that opens, #259,
+  // conventions 3.9.16 "Coming back"): the refused re-open's show (no initial focus, `inert`
+  // for the call; a modal dialog still takes focus), and the popups it brings back come back
+  // the same way.
+  const showNow = (element: Popup, quiet: boolean): void => {
     gate.stepOutNested(true);
+    if (quiet) flags.markFact();
     show(element);
     gate.shown();
-    gate.flush();
-    gate.rejoinNested();
+    gate.quietly(quiet, () => {
+      gate.flush();
+      gate.rejoinNested();
+    });
   };
   // The check the apply effect's cleanup schedules: its effects stayed disconnected through the
   // commit.
   const afterDisconnect = (): void => {
     if (link.current.connected) return;
-    if (gate.connected()) return;
+    if (gate.connected()) {
+      // A boundary hid the Popup's effects with its element still in the document (an
+      // `<Activity>` that hides, a Suspense fallback shown again; popover.md 2.5, "A boundary
+      // that hides"): the platform leaves the popup in the top layer under `display: none`.
+      // Step out (the popups inside first); its listeners are already detached, the echo rules
+      // of the step out cover that. Committed open, it comes back when the effects reconnect,
+      // without moving focus.
+      gate.stepOut(false);
+      if (link.current.open) link.current.boundary = true;
+      return;
+    }
     // Unmounted. A popup that closes with its layer, still open in state, unmounted by the close
     // of that layer (its content unmounts in the close commit when the layer has `transition`),
     // or removed with the layers around it up to one that hid (a second-level submenu): the
@@ -178,7 +196,11 @@ export function useApplyOpenState<Popup extends HTMLElement>(
     let cancel: (() => void) | undefined;
     // The fact was adopted (or anything else closed the popup in state): a later show is a new
     // open, with initial focus.
-    if (!ctx.deferred) flags.factAdopted();
+    if (!ctx.deferred) {
+      flags.factAdopted();
+      // Closed in state while a boundary hid it: the mark has nothing left to bring back.
+      shared.boundary = false;
+    }
     // Conventions 3.9.15: when nothing is in flight, or when the value rendered is what the
     // latest request or fact asked for, even while that request is still held (an urgent
     // controlled value wins over a held request). Not keyed on `latestInFlight()`: a synchronous
@@ -206,14 +228,20 @@ export function useApplyOpenState<Popup extends HTMLElement>(
         // Hidden, but its `toggle` / `close` event has not arrived yet: wait for it.
         if (!flags.awaitingClose()) {
           if (outer === null || outer.isShown()) {
-            showNow(element);
+            // Shown with no container being shown: after a boundary that stepped it out, with
+            // no focus move (conventions 3.9.16); otherwise an open, with initial focus.
+            const quiet = shared.boundary;
+            shared.boundary = false;
+            showNow(element, quiet);
           } else {
             // Inside a layer that is not shown yet (it opens in this commit, its layout effect
             // runs after this one): show right after it, or its show would hide this popup.
             // Cancelled by the next run of this effect, which decides again.
             cancel = outer.afterShow(() => {
               if (element.isConnected && !isShown(element) && !flags.awaitingClose()) {
-                showNow(element);
+                // Shown with its container: as the container is shown (#259).
+                shared.boundary = false;
+                showNow(element, outer.showingQuietly());
               }
             });
           }
@@ -264,10 +292,13 @@ export function useApplyOpenState<Popup extends HTMLElement>(
     // read live at the call.
     gate.setRejoin(() => {
       if (!element.isConnected) return;
+      // Asked by the enclosing layer's show, or by a panel that opens: as that layer shows.
+      const quiet = outer?.showingQuietly() ?? false;
       if (ctx.deferred && settled() && !isShown(element) && !flags.awaitingClose()) {
-        showNow(element);
+        shared.boundary = false;
+        showNow(element, quiet);
       } else if (isShown(element)) {
-        gate.rejoinNested();
+        gate.quietly(quiet, () => gate.rejoinNested());
       }
     });
     return () => {

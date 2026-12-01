@@ -44,6 +44,14 @@ export interface LayerGate {
    * that is in the document and hidden (#259: a submenu unmounted by its menu's close).
    */
   readonly hiddenOrRemoved: () => boolean;
+  /**
+   * Whether the layer is bringing back the popups inside it without moving focus (#259,
+   * conventions 3.9.16 "Coming back"): true while its queue and `rejoin`s run after a show that
+   * moved no focus (the return after a boundary that hid it) or while a panel that opens
+   * re-joins them. A popup shown from there is shown the same way: no initial focus, the popup
+   * `inert` for the call (a modal dialog still takes focus).
+   */
+  readonly showingQuietly: () => boolean;
 }
 
 /** What a layer can ask of a popup inside it (#258). */
@@ -118,6 +126,8 @@ export interface OwnLayerGate extends LayerGate, NestedLayer {
   readonly steppedOut: () => boolean;
   /** The popup was shown again: it is no longer stepped out. */
   readonly shown: () => void;
+  /** Runs `run` with `showingQuietly()` as `quiet` (the owner's show: its flush and rejoins). */
+  readonly quietly: (quiet: boolean, run: () => void) => void;
   /** `rejoin` of every popup registered inside this layer, in registration order. */
   readonly rejoinNested: () => void;
 }
@@ -165,6 +175,7 @@ export function createLayerGate<Popup extends HTMLElement>(
   // Hidden by the last step out, not shown since.
   let stepped = false;
   let outer: LayerGate | null = null;
+  let quiet = false;
   const element = (): Popup | null => {
     const current = popupRef.current ?? seen;
     return current !== null && current.isConnected ? current : null;
@@ -254,6 +265,16 @@ export function createLayerGate<Popup extends HTMLElement>(
     steppedOut: () => stepped && !isShown(),
     shown: () => {
       stepped = false;
+    },
+    showingQuietly: () => quiet,
+    quietly: (next, run) => {
+      const was = quiet;
+      quiet = next;
+      try {
+        run();
+      } finally {
+        quiet = was;
+      }
     },
     rejoin: () => rejoin?.(),
     setRejoin: (next) => {

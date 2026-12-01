@@ -510,10 +510,16 @@ nothing is in flight or when the rendered value is the latest intent (Dialog 2.5
       the refused re-open's (no initial focus target, the popup `inert` for the call). A
       non-modal dialog needs more in Chromium, where `show()` of a dialog with nothing
       focusable blurs the focused element: the library focuses that element again right
-      after the call (`preventScroll`). A modal dialog is shown as at any open and takes
-      focus. The mark "stepped out by a boundary" is consumed by that show, and dropped when
-      the first run after the reconnect finds the popup committed closed or shows it through
-      an enclosing Popup's queue (it is then shown with its container, as above).
+      after the call (`preventScroll`; `showWithFocus` does it for every show that moves no
+      focus, the refused re-open of #156 included). A modal dialog is shown as at any open and
+      takes focus. The mark "stepped out by a boundary" is consumed by that show, and dropped
+      when the first run after the reconnect finds the popup committed closed or shows it
+      through an enclosing Popup's queue or `rejoin` (it is then shown with its container,
+      as above). **Such a show passes its quietness on**: while it runs its queue and the
+      `rejoin`s, the gate's `showingQuietly()` is true, and a popup shown from there is
+      shown without moving focus too (a Popover in a Popover in a tab switched away and back:
+      both come back, neither takes focus). A panel that opens re-joins the popups inside it
+      the same way.
     - A Popup in JS-free mode gives no gate (the browser shows it; nothing waits for it), so
       what is inside a JS-free container is neither held back nor stepped out.
 - **Hide** (committed `false`, popup shown): step out the popups shown inside (above; a

@@ -158,8 +158,8 @@ export function MenuPage() {
           <code>transition</code> on the Popup hid the content first (its <code>details.event</code>{" "}
           is then <code>undefined</code>). A menu reopens at its first level, focus on its first
           item. A menu that is only hidden with what is around it (a <code>keepMounted</code> Dialog
-          that closes) keeps its submenus and shows them again with it. Any other popup open inside
-          a <code>Menu.Popup</code> follows the Popover rule (
+          that closes, a tab switched away) keeps its submenus and shows them again with it. Any
+          other popup open inside a <code>Menu.Popup</code> follows the Popover rule (
           <a href="/components/popover#nested-popups">Popups inside a popup</a>).
         </li>
         <li>

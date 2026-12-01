@@ -206,10 +206,12 @@ export function TabsPage() {
               <>
                 <code>false</code>: hidden panels are not rendered. <code>true</code>: rendered
                 inside <code>&lt;Activity mode="hidden"&gt;</code> (DOM and state kept, effects
-                stopped, not in server HTML). <code>"until-found"</code>: rendered with{" "}
-                <code>hidden="until-found"</code> (in the server HTML as plain <code>hidden</code>,
-                upgraded after hydration; effects live); find-in-page or a text fragment selects the
-                tab.
+                stopped, not in server HTML); a popup open inside leaves the screen with the panel,
+                still open and with no <code>onOpenChange</code>, and is shown again without moving
+                focus when the tab is selected again (a modal Dialog takes focus).{" "}
+                <code>"until-found"</code>: rendered with <code>hidden="until-found"</code> (in the
+                server HTML as plain <code>hidden</code>, upgraded after hydration; effects live);
+                find-in-page or a text fragment selects the tab.
               </>
             ),
           },

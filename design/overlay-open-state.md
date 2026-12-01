@@ -491,7 +491,8 @@ commit already hid the content), while a Dialog container keeps them.
   popup is shown **without moving focus**, as the re-open of a refused fact is (3.9.4). The
   commit that brings it back may be a tab selected with an arrow key or data arriving for a
   Suspense boundary while the user types elsewhere. A modal dialog is the exception: it makes
-  the rest of the page inert, so it takes focus.
+  the rest of the page inert, so it takes focus. The popups such a popup brings back with it
+  (nested inside it, stepped out with it) come back the same way, without moving focus.
 - Only if it is still open in state. A popup closed while it was out (a controlled
   `open={false}`, a request that settled) stays closed.
 - Content that unmounts loses uncontrolled state as always: a nested uncontrolled Root inside a

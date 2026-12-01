@@ -1328,3 +1328,39 @@ unrelatedUpdateRows("Dialog.Popup", {
     </Dialog.Root>
   ),
 });
+
+// #156 with #259's probe A9: Chromium blurs the focused element on `show()` of a dialog with
+// nothing focusable, `inert` included, so the refused re-open of a non-modal Dialog (shown
+// `inert`, to move no focus) took focus off the field the user clicked. `showWithFocus` puts it
+// back.
+describe("a refused light dismiss re-opens a non-modal Dialog; the clicked outside field keeps focus (#156, #259)", () => {
+  it("focus stays on the clicked field, which takes the next key", async () => {
+    const fact = vi.fn();
+    render(
+      <>
+        <Dialog.Root open modal={false} openChangeAction={() => {}} onOpenChange={fact}>
+          <Dialog.Trigger data-testid="refused-trigger">Open</Dialog.Trigger>
+          <Dialog.Popup data-testid="refused" aria-label="Filters" lightDismiss>
+            <input data-testid="refused-inner" />
+          </Dialog.Popup>
+        </Dialog.Root>
+        <input
+          data-testid="refused-outside"
+          defaultValue="hello"
+          style={{ position: "fixed", left: 0, bottom: 0 }}
+        />
+      </>,
+    );
+    const dialog = screen.getByTestId("refused") as HTMLDialogElement;
+    const outside = screen.getByTestId<HTMLInputElement>("refused-outside");
+    await settle(() => expect(dialog.open).toBe(true));
+    await user.click(outside);
+    await settle(() => expect(fact).toHaveBeenCalledTimes(1));
+    await settle(() => expect(dialog.open).toBe(true));
+    await quietPeriod(50, "the re-show's focus settles");
+    expect(outside).toHaveFocus();
+    expect(dialog).not.toHaveAttribute("inert");
+    await user.keyboard("{End}X");
+    expect(outside.value).toBe("helloX");
+  });
+});
