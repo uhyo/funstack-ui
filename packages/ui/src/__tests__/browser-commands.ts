@@ -116,6 +116,28 @@ function inputHandled(type: string): Promise<void> {
   });
 }
 
+/**
+ * Resolves once a `pointermove` at client point (x, y) of this frame (within 1 px) reached this
+ * window and its task ran, or after `timeout` ms when none comes (a move the engine turned into a
+ * scroll, or one that moved nothing). Chromium delivers touch moves aligned to animation frames,
+ * so the CDP reply can come before the page saw the move; on a loaded main thread the frame, and
+ * the move with it, is late (the #232 Drawer row then read the offset of the move before).
+ */
+function pointerMovedTo(x: number, y: number, timeout = 1000): Promise<void> {
+  return new Promise((resolve) => {
+    const finish = () => {
+      window.removeEventListener("pointermove", onMove, true);
+      clearTimeout(fallback);
+      setTimeout(resolve, 0);
+    };
+    const onMove = (event: PointerEvent) => {
+      if (Math.abs(event.clientX - x) <= 1 && Math.abs(event.clientY - y) <= 1) finish();
+    };
+    const fallback = setTimeout(finish, timeout);
+    window.addEventListener("pointermove", onMove, true);
+  });
+}
+
 /** Buttons `mouse.down` pressed and no `mouse.up` released yet. */
 const held = new Set<Button>();
 
@@ -201,8 +223,8 @@ function dispatchTouch(phase: TouchPhase, x: number, y: number): Promise<unknown
  * Real touch input, one finger, at client coordinates of this frame (see `toPagePoint`), through
  * CDP's `Input.dispatchTouchEvent`: **Chromium only** (Playwright has no touch drag, and the
  * other engines no protocol for one; branch on `browserName`). The engine turns it into Pointer
- * Events with `pointerType: "touch"`, implicit pointer capture included. `start` and `end`
- * resolve after the page handled the `pointerdown` / `pointerup`.
+ * Events with `pointerType: "touch"`, implicit pointer capture included. `start`, `move` and
+ * `end` resolve after the page handled their `pointerdown`, `pointermove` and `pointerup`.
  */
 export const touch = {
   start: async (x: number, y: number) => {
@@ -211,7 +233,12 @@ export const touch = {
     await dispatchTouch("touchStart", x, y);
     await handled;
   },
-  move: (x: number, y: number) => dispatchTouch("touchMove", x, y),
+  /** Moves the finger; resolves after the page handled the `pointermove` there. */
+  move: async (x: number, y: number) => {
+    const moved = pointerMovedTo(x, y);
+    await dispatchTouch("touchMove", x, y);
+    await moved;
+  },
   /** Lifts the finger (where the last move left it). */
   end: async () => {
     const handled = inputHandled("pointerup");

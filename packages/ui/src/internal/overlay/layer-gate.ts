@@ -14,10 +14,10 @@ export interface LayerGate {
   /** Whether the layer is in the top layer now (`:popover-open`, or the dialog's `open`). */
   readonly isShown: () => boolean;
   /**
-   * Queues `run` for right after the layer's next library show (in that show's layout effect),
-   * and returns its cancel. A nested Popup calls it from its apply effect instead of showing,
-   * and cancels it in the effect's cleanup, so at most one entry per nested Popup is queued and
-   * it is always the latest commit's.
+   * Queues `run` for right after the layer is next shown (in the layer's apply effect, the
+   * show's or a later run's), and returns its cancel. A nested Popup calls it from its apply
+   * effect instead of showing, and cancels it in the effect's cleanup, so at most one entry per
+   * nested Popup is queued and it is always the latest commit's.
    */
   readonly afterShow: (run: () => void) => () => void;
 }
@@ -25,23 +25,34 @@ export interface LayerGate {
 export interface OwnLayerGate extends LayerGate {
   /** Runs (and dequeues) what waited for the show; nothing while the layer is still hidden. */
   readonly flush: () => void;
+  /**
+   * Records the popup element the owner's apply effect ran on. `isShown()` falls back to it
+   * while `popupRef` is empty: a Suspense reveal re-attaches the owner's ref after its children's
+   * layout effects, and a shown layer must not read as hidden to them then (review of #247, S1).
+   */
+  readonly see: (element: HTMLElement) => void;
 }
 
 /**
- * A gate over the popup element `popupRef` holds and the Popup's `isShown` driver; keep one per
- * Popup instance. No element, or a disconnected one, is not shown.
+ * A gate over the popup element `popupRef` holds (else the last one `see` recorded) and the
+ * Popup's `isShown` driver, read through a ref at each call (the latest committed driver); keep
+ * one per Popup instance. No element, or a disconnected one, is not shown.
  */
 export function createLayerGate<Popup extends HTMLElement>(
   popupRef: RefObject<Popup | null>,
-  isShownElement: (element: Popup) => boolean,
+  isShownElement: RefObject<(element: Popup) => boolean>,
 ): OwnLayerGate {
+  let seen: Popup | null = null;
   const isShown = (): boolean => {
-    const element = popupRef.current;
-    return element !== null && element.isConnected && isShownElement(element);
+    const element = popupRef.current ?? seen;
+    return element !== null && element.isConnected && isShownElement.current(element);
   };
   const queue = new Set<() => void>();
   return {
     isShown,
+    see: (element) => {
+      seen = element as Popup;
+    },
     afterShow: (run) => {
       // A fresh wrapper per call: the same function queued twice stays two entries.
       const entry = () => run();

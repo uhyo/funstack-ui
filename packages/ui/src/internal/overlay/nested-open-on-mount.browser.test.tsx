@@ -7,10 +7,11 @@
 // Trigger, by its own `defaultOpen` (same commit as the nested popup) and by one controlled update
 // that opens both.
 import { act, render, screen } from "@testing-library/react";
-import { useState } from "react";
+import { StrictMode, Suspense, useLayoutEffect } from "react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { flushFor, settle } from "../../__tests__/browser-helpers.js";
+import { flushFor, onCleanup, settle } from "../../__tests__/browser-helpers.js";
+import { createSuspender } from "../../__tests__/helpers.js";
 import { AlertDialog } from "../../alert-dialog/index.js";
 import { Combobox } from "../../combobox/index.js";
 import { Dialog } from "../../dialog/index.js";
@@ -37,7 +38,41 @@ interface InnerCase {
 }
 
 const innerPopup = () => screen.getByTestId("inner-popup");
-const innerShown = () => innerPopup().matches(":popover-open");
+const innerTrigger = () => screen.getByTestId("inner-trigger");
+
+/**
+ * The nested popup is shown, and every surface says so: the Trigger's `data-open` (optimistic
+ * state) and, where the part renders it, `aria-expanded` (the `shown` mirror). A state / DOM split
+ * fails here.
+ */
+function innerOpen(): boolean {
+  const trigger = innerTrigger();
+  const expanded = trigger.getAttribute("aria-expanded");
+  return (
+    innerPopup().matches(":popover-open") &&
+    trigger.hasAttribute("data-open") &&
+    (expanded === null || expanded === "true")
+  );
+}
+
+/**
+ * Counts the `toggle` events of the nested popup (a document capture listener: `toggle` does not
+ * bubble, and the popup mounts later).
+ */
+function watchInnerToggles(): { readonly count: () => number } {
+  let count = 0;
+  const listener = (event: Event) => {
+    if (
+      event.target instanceof Element &&
+      event.target.getAttribute("data-testid") === "inner-popup"
+    ) {
+      count += 1;
+    }
+  };
+  document.addEventListener("toggle", listener, true);
+  onCleanup(() => document.removeEventListener("toggle", listener, true));
+  return { count: () => count };
+}
 
 const INNER: readonly InnerCase[] = [
   {
@@ -45,7 +80,7 @@ const INNER: readonly InnerCase[] = [
     render: ({ open, onOpenChange }) => (
       <Combobox.Root {...open} onOpenChange={onOpenChange}>
         <Combobox.Label>Command</Combobox.Label>
-        <Combobox.Input data-testid="inner-input" />
+        <Combobox.Input data-testid="inner-trigger" />
         <Combobox.Popup data-testid="inner-popup">
           <Combobox.List>
             <Combobox.Option value="copy">Copy</Combobox.Option>
@@ -54,8 +89,7 @@ const INNER: readonly InnerCase[] = [
         </Combobox.Popup>
       </Combobox.Root>
     ),
-    shown: () =>
-      innerShown() && screen.getByTestId("inner-input").getAttribute("aria-expanded") === "true",
+    shown: innerOpen,
   },
   {
     name: "MultiSelect",
@@ -73,34 +107,33 @@ const INNER: readonly InnerCase[] = [
         </MultiSelect.Popup>
       </MultiSelect.Root>
     ),
-    shown: () =>
-      innerShown() && screen.getByTestId("inner-trigger").getAttribute("aria-expanded") === "true",
+    shown: innerOpen,
   },
   {
     name: "Menu",
     render: ({ open, onOpenChange }) => (
       <Menu.Root {...open} onOpenChange={onOpenChange}>
-        <Menu.Trigger>Actions</Menu.Trigger>
+        <Menu.Trigger data-testid="inner-trigger">Actions</Menu.Trigger>
         <Menu.Popup data-testid="inner-popup">
           <Menu.Item>Rename</Menu.Item>
           <Menu.Item>Delete</Menu.Item>
         </Menu.Popup>
       </Menu.Root>
     ),
-    shown: innerShown,
+    shown: innerOpen,
   },
   {
     name: "Popover",
     render: ({ open, onOpenChange }) => (
       <Popover.Root {...open} onOpenChange={onOpenChange}>
-        <Popover.Trigger>Filters</Popover.Trigger>
+        <Popover.Trigger data-testid="inner-trigger">Filters</Popover.Trigger>
         <Popover.Popup data-testid="inner-popup">
           <Popover.Title>Filters</Popover.Title>
           <button type="button">Apply</button>
         </Popover.Popup>
       </Popover.Root>
     ),
-    shown: innerShown,
+    shown: innerOpen,
   },
   {
     name: "NavigationMenu.Item",
@@ -108,7 +141,7 @@ const INNER: readonly InnerCase[] = [
       <NavigationMenu.Root aria-label="Main">
         <NavigationMenu.List>
           <NavigationMenu.Item {...open} onOpenChange={onOpenChange}>
-            <NavigationMenu.Trigger>Products</NavigationMenu.Trigger>
+            <NavigationMenu.Trigger data-testid="inner-trigger">Products</NavigationMenu.Trigger>
             <NavigationMenu.Popup data-testid="inner-popup">
               <NavigationMenu.Link href="#a">Analytics</NavigationMenu.Link>
             </NavigationMenu.Popup>
@@ -116,7 +149,7 @@ const INNER: readonly InnerCase[] = [
         </NavigationMenu.List>
       </NavigationMenu.Root>
     ),
-    shown: innerShown,
+    shown: innerOpen,
   },
   {
     // `popover="hint"`: hidden by a container's show too. Where `hint` is unknown
@@ -125,13 +158,15 @@ const INNER: readonly InnerCase[] = [
     name: "HoverCard (experimental_hint)",
     render: ({ open, onOpenChange }) => (
       <HoverCard.Root {...open} onOpenChange={onOpenChange}>
-        <HoverCard.Trigger href="#profile">Profile</HoverCard.Trigger>
+        <HoverCard.Trigger data-testid="inner-trigger" href="#profile">
+          Profile
+        </HoverCard.Trigger>
         <HoverCard.Popup data-testid="inner-popup" experimental_hint>
           Card
         </HoverCard.Popup>
       </HoverCard.Root>
     ),
-    shown: innerShown,
+    shown: innerOpen,
   },
 ];
 
@@ -219,18 +254,23 @@ const CONTAINERS: readonly ContainerCase[] = [
   },
 ];
 
-/** The nested popup and its container are both open, and no dismissal was reported. */
+/**
+ * The nested popup and its container are both open, and no dismissal was reported. `toggles`
+ * must have been created before the popup was shown: the check waits until its `toggle` task ran
+ * (the task that would carry a hide's fact), then one more task, before the negative assertion.
+ */
 async function expectBothOpen(
   container: ContainerCase,
   inner: InnerCase,
   onOpenChange: ReturnType<typeof vi.fn>,
+  toggles: { readonly count: () => number },
 ): Promise<void> {
   await settle(() => {
     expect(container.shown()).toBe(true);
     expect(inner.shown()).toBe(true);
+    expect(toggles.count()).toBeGreaterThan(0);
   });
-  // The hide's `toggle` would arrive a task later: give it time to land.
-  await flushFor(50);
+  await flushFor(0);
   expect(onOpenChange).not.toHaveBeenCalled();
   expect(container.shown()).toBe(true);
   expect(inner.shown()).toBe(true);
@@ -247,6 +287,7 @@ for (const container of CONTAINERS) {
     for (const inner of INNER) {
       describe(inner.name, () => {
         it("opened by the container's Trigger: the nested defaultOpen popup is shown, no dismissal", async () => {
+          const toggles = watchInnerToggles();
           const onOpenChange = vi.fn<OnOpenChange>();
           render(
             container.render({
@@ -257,10 +298,11 @@ for (const container of CONTAINERS) {
           await act(async () => {
             screen.getByTestId("outer-trigger").click();
           });
-          await expectBothOpen(container, inner, onOpenChange);
+          await expectBothOpen(container, inner, onOpenChange, toggles);
         });
 
         it("both defaultOpen (one commit)", async () => {
+          const toggles = watchInnerToggles();
           const onOpenChange = vi.fn<OnOpenChange>();
           render(
             container.render({
@@ -268,27 +310,233 @@ for (const container of CONTAINERS) {
               children: inner.render({ open: { defaultOpen: true }, onOpenChange }),
             }),
           );
-          await expectBothOpen(container, inner, onOpenChange);
+          await expectBothOpen(container, inner, onOpenChange, toggles);
         });
 
         it("both controlled, opened by one update", async () => {
+          const toggles = watchInnerToggles();
           const onOpenChange = vi.fn<OnOpenChange>();
-          let openBoth = () => {};
-          function Harness() {
-            const [open, setOpen] = useState(false);
-            openBoth = () => setOpen(true);
-            return container.render({
+          const both = (open: boolean) =>
+            container.render({
               open: { open },
               children: inner.render({ open: { open }, onOpenChange }),
             });
-          }
-          render(<Harness />);
-          await act(async () => {
-            openBoth();
-          });
-          await expectBothOpen(container, inner, onOpenChange);
+          const { rerender } = render(both(false));
+          rerender(both(true));
+          await expectBothOpen(container, inner, onOpenChange, toggles);
         });
       });
     }
   });
 }
+
+/** A Popover for the rows below: controlled when `open` is given, else `defaultOpen`. */
+function InnerPopover({ open, onOpenChange }: { open?: boolean; onOpenChange: OnOpenChange }) {
+  const state = open === undefined ? { defaultOpen: true } : { open };
+  return (
+    <Popover.Root {...state} onOpenChange={onOpenChange}>
+      <Popover.Trigger data-testid="inner-trigger">Filters</Popover.Trigger>
+      <Popover.Popup data-testid="inner-popup">
+        <Popover.Title>Filters</Popover.Title>
+        <button type="button">Apply</button>
+      </Popover.Popup>
+    </Popover.Root>
+  );
+}
+
+const dialogShown = () => (outer() as HTMLDialogElement).matches(":modal");
+
+describe("nested popups: the gate's edges (#247 review)", () => {
+  it("StrictMode: a Dialog and a Combobox, both defaultOpen, are both shown with no dismissal", async () => {
+    const toggles = watchInnerToggles();
+    const onOpenChange = vi.fn<OnOpenChange>();
+    render(
+      <StrictMode>
+        {CONTAINERS[0]!.render({
+          open: { defaultOpen: true },
+          children: INNER[0]!.render({ open: { defaultOpen: true }, onOpenChange }),
+        })}
+      </StrictMode>,
+    );
+    await expectBothOpen(CONTAINERS[0]!, INNER[0]!, onOpenChange, toggles);
+  });
+
+  for (const containerIndex of [0, 4]) {
+    const container = CONTAINERS[containerIndex]!;
+    it(`a Suspense reveal inside an open ${container.name} shows a popup opened while it was hidden (S1)`, async () => {
+      // The container's ref is re-attached after its children's layout effects in the reveal
+      // commit: the nested apply effect must still see the container as shown, and show in that
+      // commit. A later render would show it too, so the row reads the DOM at the end of the
+      // reveal commit's layout phase (a layout effect after the container, in the boundary).
+      const { Suspender, resolve } = createSuspender();
+      const atCommit: boolean[] = [];
+      function CommitProbe() {
+        useLayoutEffect(() => {
+          const popup = document.querySelector('[data-testid="inner-popup"]');
+          atCommit.push(popup !== null && popup.matches(":popover-open"));
+        });
+        return null;
+      }
+      resolve("a");
+      const toggles = watchInnerToggles();
+      const onOpenChange = vi.fn<OnOpenChange>();
+      function Harness({ suspend, inner }: { suspend: string; inner: boolean }) {
+        return (
+          <Suspense fallback={<p data-testid="fallback">Loading</p>}>
+            {container.render({
+              open: { defaultOpen: true },
+              children: (
+                <>
+                  <Suspender value={suspend} />
+                  <InnerPopover open={inner} onOpenChange={onOpenChange} />
+                </>
+              ),
+            })}
+            <CommitProbe />
+          </Suspense>
+        );
+      }
+      const { rerender } = render(<Harness suspend="a" inner={false} />);
+      await settle(() => expect(container.shown()).toBe(true));
+      // An urgent update that suspends: the fallback replaces the shown content.
+      rerender(<Harness suspend="b" inner={false} />);
+      await settle(() => expect(screen.getByTestId("fallback")).toBeVisible());
+      rerender(<Harness suspend="b" inner />);
+      const before = atCommit.length;
+      await act(async () => resolve("b"));
+      // The reveal commit (the probe's effect reappears in it) already shows the nested popup.
+      expect(atCommit.length).toBeGreaterThan(before);
+      expect(atCommit[before]).toBe(true);
+      await expectBothOpen(
+        container,
+        { name: "Popover", render: () => null, shown: innerOpen },
+        onOpenChange,
+        toggles,
+      );
+    });
+  }
+
+  it("a keepMounted Dialog reopened with a nested popup still open: shown again, no dismissal (S2)", async () => {
+    const onOpenChange = vi.fn<OnOpenChange>();
+    function Harness({ open }: { open: boolean }) {
+      return (
+        <Dialog.Root open={open} onOpenChange={noop}>
+          <Dialog.Popup data-testid="outer-popup" keepMounted>
+            <Dialog.Title>Palette</Dialog.Title>
+            <InnerPopover onOpenChange={onOpenChange} />
+          </Dialog.Popup>
+        </Dialog.Root>
+      );
+    }
+    const { rerender } = render(<Harness open />);
+    await settle(() => {
+      expect(dialogShown()).toBe(true);
+      expect(innerOpen()).toBe(true);
+    });
+    rerender(<Harness open={false} />);
+    await settle(() => expect((outer() as HTMLDialogElement).open).toBe(false));
+    // `close()` hides no popover: the nested one is still shown, inside the hidden content.
+    expect(innerPopup().matches(":popover-open")).toBe(true);
+    const toggles = watchInnerToggles();
+    rerender(<Harness open />);
+    await settle(() => {
+      expect(dialogShown()).toBe(true);
+      expect(innerOpen()).toBe(true);
+      expect(toggles.count()).toBeGreaterThan(0);
+    });
+    await flushFor(0);
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(innerOpen()).toBe(true);
+    // Above the dialog: the point at its centre hits it.
+    const rect = innerPopup().getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    expect(innerPopup().contains(hit)).toBe(true);
+  });
+
+  it("a queued show is cancelled when the nested popup closes before its container shows", async () => {
+    // A script hides the container (a fact its parent refuses: it is shown again in the task of
+    // its `toggle`). In the same task the nested Popover is opened, which queues (the container
+    // is hidden), then closed again before the container is shown.
+    const onOpenChange = vi.fn<OnOpenChange>();
+    const onOuterOpenChange = vi.fn<OnOpenChange>();
+    function Harness({ inner }: { inner: boolean }) {
+      return (
+        <Popover.Root open onOpenChange={onOuterOpenChange}>
+          <Popover.Trigger>Outer</Popover.Trigger>
+          <Popover.Popup data-testid="outer-popup">
+            <Popover.Title>Outer</Popover.Title>
+            <InnerPopover open={inner} onOpenChange={onOpenChange} />
+          </Popover.Popup>
+        </Popover.Root>
+      );
+    }
+    const outerShown = () => outer().matches(":popover-open");
+    const { rerender } = render(<Harness inner={false} />);
+    await settle(() => expect(outerShown()).toBe(true));
+    // A stale show would be undone by the nested apply effect it re-renders, but not before the
+    // popup was shown: count its `beforetoggle` events (none may come).
+    let innerEvents = 0;
+    innerPopup().addEventListener("beforetoggle", () => (innerEvents += 1));
+    // In one task: each `rerender` commits before it returns (a synchronous `act`), and the
+    // container's `toggle` task comes after both.
+    outer().hidePopover();
+    rerender(<Harness inner />);
+    expect(outerShown()).toBe(false);
+    expect(innerPopup().matches(":popover-open")).toBe(false);
+    rerender(<Harness inner={false} />);
+    await settle(() => {
+      expect(onOuterOpenChange).toHaveBeenCalledTimes(1);
+      expect(outerShown()).toBe(true);
+    });
+    await flushFor(0);
+    expect(innerEvents).toBe(0);
+    expect(innerPopup().matches(":popover-open")).toBe(false);
+    expect(innerTrigger()).not.toHaveAttribute("data-open");
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("a Menu open on mount takes focus from the Dialog's initialFocus (N1)", async () => {
+    render(
+      <Dialog.Root defaultOpen onOpenChange={noop}>
+        <Dialog.Popup data-testid="outer-popup" initialFocus="#palette-name">
+          <Dialog.Title>Palette</Dialog.Title>
+          <input id="palette-name" aria-label="Name" />
+          <Menu.Root defaultOpen>
+            <Menu.Trigger>Actions</Menu.Trigger>
+            <Menu.Popup data-testid="inner-popup">
+              <Menu.Item data-testid="first-item">Rename</Menu.Item>
+              <Menu.Item>Delete</Menu.Item>
+            </Menu.Popup>
+          </Menu.Root>
+        </Dialog.Popup>
+      </Dialog.Root>,
+    );
+    await settle(() => {
+      expect(dialogShown()).toBe(true);
+      expect(innerPopup().matches(":popover-open")).toBe(true);
+    });
+    expect(document.activeElement).toBe(screen.getByTestId("first-item"));
+  });
+
+  it("a Menu open on mount takes focus from AlertDialog's default Cancel (N1)", async () => {
+    render(
+      <AlertDialog.Root defaultOpen onOpenChange={noop}>
+        <AlertDialog.Popup data-testid="outer-popup">
+          <AlertDialog.Title>Confirm</AlertDialog.Title>
+          <Menu.Root defaultOpen>
+            <Menu.Trigger>Actions</Menu.Trigger>
+            <Menu.Popup data-testid="inner-popup">
+              <Menu.Item data-testid="first-item">Rename</Menu.Item>
+            </Menu.Popup>
+          </Menu.Root>
+          <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+        </AlertDialog.Popup>
+      </AlertDialog.Root>,
+    );
+    await settle(() => {
+      expect(dialogShown()).toBe(true);
+      expect(innerPopup().matches(":popover-open")).toBe(true);
+    });
+    expect(document.activeElement).toBe(screen.getByTestId("first-item"));
+  });
+});

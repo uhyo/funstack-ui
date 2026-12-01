@@ -49,6 +49,28 @@ index; CHANGELOG entry.
   AlertDialog, Drawer, non-modal Dialog and Popover; container opened by its Trigger, both
   `defaultOpen`, one controlled update. Asserts both shown and no `onOpenChange` call.
 
+## Review follow-up (review-247, PO message)
+
+- CI Chromium Drawer touch row (#232): reproduced locally on master source with the #247 files
+  removed (1 of 3 full Chromium runs; also 1 of 2 without only the new test file). 33.33 px is
+  5/6 of the 40 px drag: the last `touch.move` had not reached the page. `touch.move` returned on
+  the CDP reply; Chromium aligns touch moves to frames. Fix: `touch.move` waits for the
+  `pointermove` at its point (`pointerMovedTo`, 1 s bound, never hit in a traced run). After it:
+  3/3 full Chromium runs pass the row. An injected rAF hog did not reproduce the original
+  failure, so the causal link is by the 5/6 arithmetic, not by a reproduction on demand.
+- S1: end-of-run flush + `see(element)` fallback. Row reads the DOM at the end of the reveal
+  commit (CommitProbe); fails with both removed.
+- S2: `stepOut` (library hide, echo marked, `endClose()` at once). The attribute toggle trick
+  (`removeAttribute("popover")`) fires `beforetoggle` in Chromium: not quiet, dropped.
+  Row fails with stepOut disabled. Interim invisible popover while the keepMounted dialog is
+  closed: not covered (CHANGELOG), PO to file follow-up.
+- Cancel row: `hidePopover()` by script on a controlled container that refuses (re-open in the
+  toggle task), inner opened then closed with `rerender` in the same task. Asserts no
+  `beforetoggle` on the inner; fails without the cleanup's cancel (the stale show is visible
+  for a moment, then undone by the inner's own apply effect).
+- Note: `flushSync` of a controlled `open` does not move `deferred` (it follows in a deferred
+  render), so the reviewer's flushSync close/reopen recipe did not reach the queue here.
+
 ## Release note
 
 A popup that is open when its container opens is now shown inside it instead of being closed

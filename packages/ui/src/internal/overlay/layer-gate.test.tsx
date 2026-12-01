@@ -147,7 +147,7 @@ describe("createLayerGate", () => {
     document.body.append(element);
     onCleanup(() => element.remove());
     let shown = false;
-    const gate = createLayerGate({ current: element }, () => shown);
+    const gate = createLayerGate({ current: element }, { current: () => shown });
     const run = vi.fn();
     gate.afterShow(run);
     gate.flush();
@@ -159,7 +159,7 @@ describe("createLayerGate", () => {
   });
 
   it("a cancelled entry never runs", () => {
-    const gate = createLayerGate({ current: document.body }, () => true);
+    const gate = createLayerGate({ current: document.body }, { current: () => true });
     const run = vi.fn();
     const cancel = gate.afterShow(run);
     cancel();

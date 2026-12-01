@@ -362,9 +362,24 @@ nothing is in flight or when the rendered value is the latest intent (Dialog 2.5
     would be shown first and then hidden by the container's `showModal()`, `show()` or
     `showPopover()` (HTML "hide all popovers until"), and that hide would be reported as a
     dismissal. The declared state wins: both end up shown, the inner one above, and no callback
-    is called. The queued show is cancelled by the next run of the apply effect, which decides
-    again; it re-checks that the popup is still connected, hidden and not `awaitingClose`. A
-    Popup in JS-free mode gives no gate (the browser shows it; nothing waits for it).
+    is called.
+    - **The queue.** A queued show is cancelled by the next run of the nested apply effect
+      (its cleanup), which decides again; that is what keeps it in step with committed state,
+      so when it runs it re-checks only that the popup is still connected, hidden and not
+      `awaitingClose`, not committed state. Every run of the enclosing Popup's apply effect
+      ends by running its queue when its popup is shown, whether or not that run showed it.
+    - **"Shown"** is read from the enclosing Popup's element: its `popupRef`, else the element
+      its apply effect last ran on (a Suspense reveal re-attaches the ref after the children's
+      layout effects), with the enclosing Popup's latest committed `isShown`.
+    - **Still shown inside a hidden layer** (a `keepMounted` container that closed, `close()`
+      hiding no popover, and opens again): the nested popup steps out first, a library hide
+      with the `libraryHide` marker set and no `awaitingClose`, then queues as above; the
+      container's show no longer hides it and the queued show coalesces with that hide's
+      `toggle`.
+    - **Focus.** The nested popup is shown last, so its initial focus wins over the
+      container's: a `defaultOpen` Menu in a Dialog focuses its first item, not the Dialog's
+      `initialFocus` or AlertDialog's default Cancel. A Combobox moves no focus.
+    - A Popup in JS-free mode gives no gate (the browser shows it; nothing waits for it).
 - **Hide** (committed `false`, popup shown): set the `libraryHide` marker, so the `toggle`
   listener recognises the library's own hide and reports nothing (2.3); `hidePopover()`,
   inside the same cut when `transition` is set; then return focus if the close commit

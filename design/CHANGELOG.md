@@ -20463,3 +20463,38 @@ bullet), and the `internal/` index in internal-hooks.md (`layer-gate.ts`).
   "a modal dialog opens outside the stack"). A library popup inside a JS-free container is
   shown at once, as before (the browser shows the container; there is no layout effect to wait
   for).
+  - While a `keepMounted` Dialog is closed, a nested popup that was open stays in the top layer
+    (`close()` hides no popover), invisible inside the hidden content, and is the topmost `auto`
+    popover: an Escape or an outside click in that time goes to it first. It steps out only when
+    the dialog opens again (below). Hiding it at the close as well needs a way for the container
+    to reach popups whose effects the `<Activity>` has already disconnected: a follow-up.
+  - A container reopened while its content is still held for a CSS exit, with a nested popup
+    still shown whose Popup does not re-render in the reopening commit: its apply effect does not
+    run, so it does not step out, and the container's show hides it as before (a dismissal).
+- **Review of `dev/247`** (`memo/reviewer/review-247.md`, product owner's follow-up), sections
+  popover.md 2.5 ("after the enclosing layer", now with sub-items) and dialog.md 2.5:
+  - S1: the enclosing Popup's apply effect flushes its gate at the end of every run, not only
+    after its own show, and "shown" falls back to the element its apply effect last ran on while
+    `popupRef` is empty (a Suspense reveal re-attaches the ref after the children's layout
+    effects). Without both, a popup opened while a Suspense boundary hid the open container was
+    queued in the reveal commit and shown only by a later, unrelated render.
+  - S2: a nested popup still shown inside a hidden layer steps out before the container's show
+    (the `stepOut` driver of popover parts: the library's hide, echo marked, no
+    `awaitingClose`) and queues. First tried: a "quiet" hide by removing and restoring the
+    `popover` attribute, which HTML runs with "fire events" false; Chromium fires
+    `beforetoggle` for it, so it is not quiet there and the `awaitingClose` it set dropped the
+    queued show.
+  - N1: the nested popup's initial focus wins over the container's (it is shown last); stated
+    in both sections and pinned.
+  - N2: the gate reads the latest committed `isShown` through a ref.
+  - N3 / N4: rows for StrictMode, the Suspense reveal (read at the end of the reveal commit),
+    the `keepMounted` reopen, a queued show cancelled through the hook (no `beforetoggle` on
+    the nested popup), the focus outcome; `expectBothOpen` checks the Trigger's `data-open` and
+    `aria-expanded` and waits for the nested popup's `toggle` task instead of a fixed delay.
+- **CI on `dev/247` (Chromium, Drawer touch row #232).** Not caused by the gate: the row also
+  failed locally on the master source with the new files removed (1 run in 3 of the full
+  Chromium suite, the same 33.33 px = 5/6 of the drag). `touch.move` in
+  `__tests__/browser-commands.ts` returned when CDP replied, and Chromium delivers touch moves
+  aligned to animation frames, so on a loaded runner the last `pointermove` had not reached the
+  page when the row read the offset. `touch.move` now waits for the `pointermove` at its point,
+  as `start` and `end` already waited for theirs.

@@ -413,7 +413,9 @@ the dialog at once):
   in turn: a popover part open in content that mounts with the dialog (a Combobox with
   `defaultOpen`, or a controlled `open` set in the same update as the dialog's) is shown right
   after `showModal()` / `show()`, which would otherwise hide it ("hide all popovers until") and
-  report a dismissal.
+  report a dismissal; one still shown in a `keepMounted` dialog that closed steps out before
+  the dialog opens again. Shown last, it takes initial focus from the dialog: a `defaultOpen`
+  Menu inside focuses its first item rather than `initialFocus` (or AlertDialog's Cancel).
 - committed `false`, dialog open: set the `libraryClose` marker (2.3) and call
   `close(returnValue)`, inside the same cut when `transition` is set, with the part's value, `""` for a controlled close; not
   `requestClose()`: the veto point was `openChangeAction`. Then return focus if the close commit
