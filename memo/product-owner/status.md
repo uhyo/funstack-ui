@@ -528,3 +528,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-01 0.1.0-beta.6 RELEASED (latest=beta=beta.6). Dogfooding loop complete (run 8 'would ship'); all follow-ups shipped. Open: human tasks #205 #235 #248 #246 #214 #234, Drawer device checks; #250 console.warn; #247 Combobox defaultOpen in modal; #245 Menubar flake recheck; #178; #162.
 - 2026-12-01 Started small items: dev agents on #250 (dev/250), #247 (dev/247), #245 (recheck, dev/245 if needed). Plan: merge, review as needed, ship beta.7.
 - 2026-12-01 #250 merged (5bd9f4c6, CI ok). #245 closed: react-dom drops events during VT prep (Firefox), from closed AlertDialog.Popup transition mounted by Suspense reveal; #246 addendum; filed #257 (docs widen + design question for user). #247 on dev/247: CI + reviewer running.
+- 2026-12-01 #247 merged (ac6c2b7f) + review; follow-up #258. Releasing 0.1.0-beta.7.
