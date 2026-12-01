@@ -11,6 +11,7 @@ import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 import { centre, mouse } from "../../__tests__/browser-commands.js";
+import { browserName } from "../../__tests__/engine.js";
 import {
   addStyle,
   imageGenerated,
@@ -257,6 +258,11 @@ describe("a mounted, closed Popup that a Suspense boundary hides and reveals aga
 });
 
 describe("the first open and close after a two-step mount animate as the second", () => {
+  // WebKit's per-image animation bookkeeping differs (memo/developer/cross-engine.md, "View
+  // transition images"; overlay-browser-suite.tsx `namesReliable`): it listed no animation of the
+  // class on the second open's new image at `ready`. There the rows compare the types only.
+  const imagesReliable = browserName !== "webkit";
+
   /** The types and the animating pseudo-element kinds of one view transition. */
   async function describeTransition(
     transition: ViewTransition,
@@ -275,7 +281,7 @@ describe("the first open and close after a two-step mount animate as the second"
     ].sort();
     await transition.finished;
     const named = types.map((type) => (type.startsWith("fsui-i-") ? "<instance>" : type)).sort();
-    return `${named.join(" ")} | ${kinds.join(" ")}`;
+    return imagesReliable ? `${named.join(" ")} | ${kinds.join(" ")}` : named.join(" ");
   }
 
   it.each([
@@ -327,8 +333,12 @@ describe("the first open and close after a two-step mount animate as the second"
     }
     expect(rounds[2]).toBe(rounds[0]);
     expect(rounds[3]).toBe(rounds[1]);
-    expect(rounds[0]).toContain("::view-transition-new");
-    expect(rounds[1]).toContain("::view-transition-old");
+    expect(rounds[0]).toContain("-open");
+    expect(rounds[1]).toContain("-close");
+    if (imagesReliable) {
+      expect(rounds[0]).toContain("::view-transition-new");
+      expect(rounds[1]).toContain("::view-transition-old");
+    }
   });
 });
 
@@ -345,8 +355,7 @@ describe("a mount commit that runs a view transition of its own", () => {
     async (_name, part) => {
       const error = vi.spyOn(console, "error");
       const warn = vi.spyOn(console, "warn");
-      const root = mountRoot();
-      const container = (document.body.lastElementChild as HTMLElement | null)!;
+      const { root, container } = mountRootIn();
       const vt = spyViewTransitions();
       onCleanup(vt.restore);
       let clicked = false;
@@ -418,16 +427,19 @@ describe("#245: real clicks around a Suspense reveal that places a closed AlertD
       );
       await expect.poll(() => document.getElementById("hit")).not.toBeNull();
       const at = centre(document.getElementById("hit")!);
-      // Click until the reveal has placed the popup, and once more after it.
+      // Click until the reveal has placed the popup, and twice more after it. Time-bound, not
+      // count-bound: React throttles a Suspense reveal (about 300 ms after the fallback), and
+      // WebKit's clicks are quicker than that.
       let after = 0;
-      for (let i = 0; i < 40 && after < 2; i++) {
+      const start = performance.now();
+      while (after < 2 && performance.now() - start < 3000) {
         await mouse.click(at.x, at.y);
         if (popup() !== null) after++;
       }
       expect(popup()).not.toBeNull();
     }
     await viewTransitionFinished();
-    expect(delivered).toBeGreaterThan(40);
+    expect(delivered).toBeGreaterThanOrEqual(80);
     expect(handled).toBe(delivered);
     expect(vt.calls()).toBe(0);
   });
