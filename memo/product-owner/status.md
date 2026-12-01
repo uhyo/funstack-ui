@@ -531,3 +531,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 - 2026-12-01 #247 merged (ac6c2b7f) + review; follow-up #258. Releasing 0.1.0-beta.7.
 - 2026-12-01 0.1.0-beta.7 RELEASED (latest=beta=beta.7). #257 approved by user ('try the fix'): architect designing on design/257.
 - 2026-12-01 #257 design on design/257 (053b44fa). User chose two-step mount (option 1). Developer implementing on dev/257; then review + CI.
+- 2026-12-01 #257 merged (2d5ccbd6, two-step mount) + review/257. Releasing 0.1.0-beta.8.
