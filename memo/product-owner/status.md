@@ -535,3 +535,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 - 2026-12-01 0.1.0-beta.8 RELEASED (latest=beta=beta.8). Open agent-workable: #258 (nested popup keepMounted edge cases), #178 (2027-01-05), #162. Human: #246 (with #245 addendum) and others.
 - 2026-12-01 #258 merged (ece4e790) after 2 review rounds; follow-up #259. Releasing 0.1.0-beta.9.
 - 2026-12-01 0.1.0-beta.9 RELEASED (latest=beta=beta.9). Open agent-workable: #259, #162, #178 (2027-01-05).
+- 2026-12-01 #259 design on design/259 (6f27e0b4): step-out rule 3.9.16. User approved: submenu exception, no focus move on return, full scope in 4 steps. Developer implementing on dev/259; then review.
