@@ -541,6 +541,75 @@ describe("focus when a container closes with focus in the nested popup (#259)", 
     expect(action).not.toHaveBeenCalled();
     expect(onOpenChange).not.toHaveBeenCalled();
   });
+
+  it("a panel closed in state while stepped out is not stepped out at its next pending open: focus leaving supersedes it (review of #259, S1)", async () => {
+    const action = vi.fn<OnOpenChange>();
+    const control = { setOpen: (_: boolean) => {}, setPanel: (_: boolean) => {} };
+    let resolve: () => void = () => {};
+    function Harness() {
+      const [open, setOpen] = useState(false);
+      const [panel, setPanel] = useState(true);
+      control.setOpen = setOpen;
+      control.setPanel = setPanel;
+      return (
+        <>
+          <button type="button" data-testid="opener">
+            Open
+          </button>
+          <Drawer.Root open={open} onOpenChange={setOpen}>
+            <Drawer.Popup data-testid="outer" keepMounted>
+              <Drawer.Title>Site</Drawer.Title>
+              <button type="button" data-testid="elsewhere">
+                Elsewhere
+              </button>
+              <NavigationMenu.Root aria-label="Main">
+                <NavigationMenu.List>
+                  <NavigationMenu.Item
+                    open={panel}
+                    onOpenChange={(next) => setPanel(next)}
+                    openChangeAction={async (next, details) => {
+                      action(next, details);
+                      if (next) await new Promise<void>((r) => (resolve = r));
+                      setPanel(next);
+                    }}
+                  >
+                    <NavigationMenu.Trigger data-testid="inner-trigger">
+                      Products
+                    </NavigationMenu.Trigger>
+                    <NavigationMenu.Popup data-testid="inner">
+                      <NavigationMenu.Link href="#a">A</NavigationMenu.Link>
+                    </NavigationMenu.Popup>
+                  </NavigationMenu.Item>
+                </NavigationMenu.List>
+              </NavigationMenu.Root>
+            </Drawer.Popup>
+          </Drawer.Root>
+        </>
+      );
+    }
+    render(<Harness />);
+    screen.getByTestId("opener").focus();
+    await act(async () => control.setOpen(true));
+    await settle(() => expect(isShown(innerQuery())).toBe(true));
+    await act(async () => control.setOpen(false));
+    await settle(() => expect(isShown(outer())).toBe(false));
+    await flushFor(20);
+    // The consumer closes the panel in state while it is out (a route change).
+    await act(async () => control.setPanel(false));
+    await act(async () => control.setOpen(true));
+    await settle(() => expect(isShown(outer())).toBe(true));
+    await flushFor(20);
+    expect(isShown(innerQuery())).toBe(false);
+    // An open by the Trigger, still pending; then focus leaves the item.
+    screen.getByTestId("inner-trigger").focus();
+    await act(async () => screen.getByTestId("inner-trigger").click());
+    await flushFor(20);
+    expect(action).toHaveBeenCalledWith(true, expect.anything());
+    await act(async () => screen.getByTestId("elsewhere").focus());
+    await flushFor(20);
+    expect(action.mock.calls.map((call) => call[0])).toEqual([true, false]);
+    await act(async () => resolve());
+  });
 });
 
 describe("the platform's own hides stay facts of every popup they hide (#259)", () => {

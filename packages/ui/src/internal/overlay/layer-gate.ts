@@ -40,10 +40,12 @@ export interface LayerGate {
   /** Whether the layer's element is in the document. */
   readonly connected: () => boolean;
   /**
-   * Whether the layer is hidden, or was removed together with the layers around it up to one
-   * that is in the document and hidden (#259: a submenu unmounted by its menu's close).
+   * Whether the layer is closed (committed closed and hidden), or was removed together with the
+   * layers around it up to one that is in the document and closed (#259: a submenu unmounted by
+   * its menu's close). A layer that only stepped out (hidden, still open in state) is not: a
+   * submenu removed then is a removal, which is never reported (conventions 3.9.2).
    */
-  readonly hiddenOrRemoved: () => boolean;
+  readonly closedOrRemoved: () => boolean;
   /**
    * Whether the layer is bringing back the popups inside it without moving focus (#259,
    * conventions 3.9.16 "Coming back"): true while its queue and `rejoin`s run after a show that
@@ -117,8 +119,10 @@ export interface OwnLayerGate extends LayerGate, NestedLayer {
    * `stepOut` reaches the element through it after an `<Activity>` detached the ref (#258).
    */
   readonly see: (element: HTMLElement) => void;
-  /** Records the enclosing layer (its apply effect, every run), for `hiddenOrRemoved`. */
+  /** Records the enclosing layer (its apply effect, every run), for `closedOrRemoved`. */
   readonly setOuter: (outer: LayerGate | null) => void;
+  /** Records the owner's committed `open` (its apply effect, every run), for `closedOrRemoved`. */
+  readonly setOpen: (open: boolean) => void;
   /** Sets this popup's `rejoin` (its apply effect, every run); `null` from the effect's cleanup. */
   readonly setRejoin: (rejoin: (() => void) | null) => void;
   /** `stepOut` of every popup registered inside this layer. */
@@ -130,7 +134,11 @@ export interface OwnLayerGate extends LayerGate, NestedLayer {
   readonly closeNested: () => void;
   /** Whether the popup was last hidden by a step out and is not shown again (#259). */
   readonly steppedOut: () => boolean;
-  /** The popup was shown again: it is no longer stepped out. */
+  /**
+   * The popup was shown again, or a run found it committed closed: it is no longer stepped out
+   * (review of #259, S1: a popup closed in state while out is not "stepped out" at its next
+   * pending open).
+   */
   readonly shown: () => void;
   /** Runs `run` with `showingQuietly()` as `quiet` (the owner's show: its flush and rejoins). */
   readonly quietly: (quiet: boolean, run: () => void) => void;
@@ -182,6 +190,7 @@ export function createLayerGate<Popup extends HTMLElement>(
   let stepped = false;
   let outer: LayerGate | null = null;
   let quiet = false;
+  let open = false;
   const element = (): Popup | null => {
     const current = popupRef.current ?? seen;
     return current !== null && current.isConnected ? current : null;
@@ -249,9 +258,13 @@ export function createLayerGate<Popup extends HTMLElement>(
       }
     },
     connected: () => element() !== null,
-    hiddenOrRemoved: () => (element() !== null ? !isShown() : (outer?.hiddenOrRemoved() ?? false)),
+    closedOrRemoved: () =>
+      element() !== null ? !open && !isShown() : (outer?.closedOrRemoved() ?? false),
     setOuter: (next) => {
       outer = next;
+    },
+    setOpen: (next) => {
+      open = next;
     },
     stepOut,
     closeWithLayer: () => {
@@ -353,7 +366,8 @@ export function createPanelGate(isOpen: (element: HTMLElement) => boolean): Pane
   return {
     isShown,
     connected,
-    hiddenOrRemoved: () => (connected() ? !isShown() : (outer?.hiddenOrRemoved() ?? false)),
+    // A panel closes nothing of its own: a popup removed inside a connected panel is a removal.
+    closedOrRemoved: () => (connected() ? false : (outer?.closedOrRemoved() ?? false)),
     // Asked through the panel by its enclosing layer's show: as that layer shows.
     showingQuietly: () => outer?.showingQuietly() ?? false,
     returnsQuietly: () => returning || (outer?.returnsQuietly() ?? false),
@@ -391,7 +405,7 @@ export function createPanelGate(isOpen: (element: HTMLElement) => boolean): Pane
         // Chromium keeps the content of a `<details>` or `hidden="until-found"` that just opened
         // locked (`content-visibility`) until its style is updated, and a modal dialog shown
         // inside before that finds nothing to focus: read the panel's box first.
-        element?.getBoundingClientRect();
+        if (queue.size > 0 || nested.size > 0) element?.getBoundingClientRect();
         returning = true;
         try {
           flush();
@@ -412,34 +426,45 @@ export function createPanelGate(isOpen: (element: HTMLElement) => boolean): Pane
 }
 
 /**
- * What tells a panel layer whether it shows its content, and the events that change it without
- * a commit of the panel (the browser's own changes).
+ * What tells a panel layer whether it shows its content, and how it hears the changes made
+ * without a commit of the panel (the browser's own): `watch` calls `changed` after each and
+ * returns its cleanup.
  */
 export interface PanelKind {
   readonly isOpen: (element: HTMLElement) => boolean;
-  readonly events: (element: HTMLElement) => readonly (readonly [EventTarget, string])[];
+  readonly watch: (element: HTMLElement, changed: () => void) => () => void;
 }
 
 /**
  * `Accordion.Panel`, `Collapsible.Panel`: open while the closest `<details>` is. Its `toggle`
- * (the browser's toggle in JS-free mode, find-in-page, a script) walks.
+ * (the browser's toggle in JS-free mode, find-in-page, a script) is queued after the change.
  */
 export const DETAILS_PANEL: PanelKind = {
   isOpen: (element) => element.closest("details")?.open ?? true,
-  events: (element) => {
+  watch: (element, changed) => {
     const details = element.closest("details");
-    return details === null ? [] : [[details, "toggle"]];
+    if (details === null) return () => {};
+    details.addEventListener("toggle", changed);
+    return () => details.removeEventListener("toggle", changed);
   },
 };
 
 /**
  * A `Tabs.Panel` with `keepMounted="until-found"`: open while it has no `hidden` attribute.
- * `beforematch` (find-in-page, a text fragment) walks; the walk runs a microtask later, after
- * the browser removed the attribute.
+ * Watched on the attribute itself: find-in-page fires `beforematch` and removes `hidden` after
+ * the listeners returned (HTML's ancestor revealing algorithm), so a walk from the event would
+ * still see it (review of #259, N1). The mutation record comes after the removal, whatever
+ * commit Tabs makes for the reveal.
  */
 export const UNTIL_FOUND_PANEL: PanelKind = {
   isOpen: (element) => !element.hasAttribute("hidden"),
-  events: (element) => [[element, "beforematch"]],
+  watch: (element, changed) => {
+    const view = element.ownerDocument.defaultView;
+    if (view === null || !("MutationObserver" in view)) return () => {};
+    const observer = new view.MutationObserver(changed);
+    observer.observe(element, { attributes: true, attributeFilter: ["hidden"] });
+    return () => observer.disconnect();
+  },
 };
 
 /** What a panel part gets from `usePanelLayer`. */
@@ -453,8 +478,8 @@ export interface PanelLayer {
 /**
  * The panel layer of a panel part (#259; popover.md 2.5, "Panels are layers"), in both modes:
  * a gate for its content, registered on the enclosing layer, walking after every commit of the
- * panel (a layout effect: after the popups inside, whose effects run first) and on `kind`'s
- * platform events (in a microtask). `enabled: false` (a `Tabs.Panel` without
+ * panel (a layout effect: after the popups inside, whose effects run first) and on the changes
+ * `kind` watches (the browser's own). `enabled: false` (a `Tabs.Panel` without
  * `keepMounted="until-found"`, which is hidden by an `<Activity>` or unmounted) provides nothing.
  */
 export function usePanelLayer(kind: PanelKind, enabled = true): PanelLayer {
@@ -464,12 +489,7 @@ export function usePanelLayer(kind: PanelKind, enabled = true): PanelLayer {
     (element: HTMLElement | null) => {
       if (!enabled || element === null) return undefined;
       gate.setElement(element);
-      const sync = (): void => queueMicrotask(gate.sync);
-      const events = kind.events(element);
-      for (const [target, type] of events) target.addEventListener(type, sync);
-      return () => {
-        for (const [target, type] of events) target.removeEventListener(type, sync);
-      };
+      return kind.watch(element, () => gate.sync());
     },
     [gate, kind, enabled],
   );

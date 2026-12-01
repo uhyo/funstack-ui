@@ -276,7 +276,9 @@ export function usePopoverPopup(
     } finally {
       reshowing.current = false;
     }
-    if (isPopoverOpen(element)) layer?.rejoinNested();
+    // Quietly: the move focuses the menu's first item, not a popup coming back (review of #259,
+    // N5). A submenu does not come back: it closed with the hide half.
+    if (isPopoverOpen(element) && layer !== null) layer.quietly(true, () => layer.rejoinNested());
     // Whether or not the engine fires the coalesced `toggle`, the close bookkeeping of the hide
     // half is void: the popup is open again.
     flags.endClose();

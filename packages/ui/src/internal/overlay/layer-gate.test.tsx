@@ -14,7 +14,7 @@ import { Popover } from "../../popover/index.js";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createLayerGate, createPanelGate, hideLayer } from "./layer-gate.js";
+import { createLayerGate, createPanelGate, hideLayer, UNTIL_FOUND_PANEL } from "./layer-gate.js";
 import type { LayerDriver } from "./layer-gate.js";
 
 /** Records the test id of every element the platform is asked to show, in call order. */
@@ -393,21 +393,26 @@ describe("closing walks and the fact-hide helper (#259)", () => {
     expect(log.at(-1)).toBe("hidePopover plain");
   });
 
-  it("hiddenOrRemoved: hidden, or removed with the layers around it up to a hidden one", () => {
+  it("closedOrRemoved: closed, or removed with the layers around it up to a closed one", () => {
     const shown = new Set(["menu", "submenu"]);
     const log: string[] = [];
     const menu = layer("menu", shown, log);
     const submenu = layer("submenu", shown, log);
     submenu.setOuter(menu);
-    expect(submenu.hiddenOrRemoved()).toBe(false);
+    menu.setOpen(true);
+    expect(submenu.closedOrRemoved()).toBe(false);
     screen.getByTestId("submenu").remove();
     // Removed while its menu is shown (the consumer unmounted it): not a close.
-    expect(submenu.hiddenOrRemoved()).toBe(false);
+    expect(submenu.closedOrRemoved()).toBe(false);
+    // The menu only stepped out (hidden, still open in state): a removal, not a close
+    // (review of #259, N2).
     shown.delete("menu");
-    expect(submenu.hiddenOrRemoved()).toBe(true);
-    // The whole tree left the page: nothing hidden in the document.
+    expect(submenu.closedOrRemoved()).toBe(false);
+    menu.setOpen(false);
+    expect(submenu.closedOrRemoved()).toBe(true);
+    // The whole tree left the page: nothing closed in the document.
     screen.getByTestId("menu").remove();
-    expect(submenu.hiddenOrRemoved()).toBe(false);
+    expect(submenu.closedOrRemoved()).toBe(false);
   });
 });
 
@@ -439,7 +444,26 @@ describe("the gate of a panel layer (#259)", () => {
     expect(panel.isShown()).toBe(true);
     setOuterShown(false);
     expect(panel.isShown()).toBe(false);
-    expect(panel.hiddenOrRemoved()).toBe(true);
+    // A panel closes nothing of its own.
+    expect(panel.closedOrRemoved()).toBe(false);
+  });
+
+  it("an until-found panel walks when the attribute goes, not at `beforematch` (review of #259, N1)", async () => {
+    const node = document.createElement("div");
+    node.setAttribute("hidden", "until-found");
+    document.body.append(node);
+    onCleanup(() => node.remove());
+    const walks: boolean[] = [];
+    const stop = UNTIL_FOUND_PANEL.watch(node, () => walks.push(UNTIL_FOUND_PANEL.isOpen(node)));
+    onCleanup(stop);
+    // The browser's order: the event first (its listeners run, microtasks included), then the
+    // attribute is removed.
+    node.dispatchEvent(new Event("beforematch"));
+    await Promise.resolve();
+    expect(walks).toEqual([]);
+    node.removeAttribute("hidden");
+    await Promise.resolve();
+    expect(walks).toEqual([true]);
   });
 
   it("holds back a queued show until it opens, then runs it as a first open (not quietly)", () => {
@@ -493,18 +517,26 @@ describe("the gate of a panel layer (#259)", () => {
 
 describe("no library-mode hidePopover() on a layer outside the helper (#259)", () => {
   // popover.md 2.5, "Every hide, not only the apply effect's": a library hide of a layer that
-  // bypasses `hideLayer` would let "hide all popovers until" dismiss the popups inside it. The
-  // calls that remain are listed with the reason they may stay.
-  const allowed: Record<string, string> = {
-    "internal/overlay/layer-gate.ts": "the helper itself",
-    "internal/overlay/use-popover-popup.ts":
-      "the apply effect's own hide and the step out (the walk ran before both)",
-    "popover/popover-close.tsx": "JS-free mode (no layer)",
-    "navigation-menu/navigation-menu-link.tsx": "JS-free mode (no layer)",
-    "tooltip/use-tooltip-interaction.ts": "a Tooltip is not a layer",
-    "toast/toast-viewport.tsx": "the toast region is not a layer",
+  // bypasses `hideLayer` would let "hide all popovers until" dismiss the popups inside it. Every
+  // `hidePopover()` / `togglePopover()` call that remains is counted per file, with the reason it
+  // may stay (review of #259, N3: a new call in a listed file fails too).
+  //
+  // Limit: a dialog's `close()` / `requestClose()` is not counted. A dialog's library close runs
+  // in its apply effect after the walk; its fact closes (`requestClose()`, a Drawer's swipe, the
+  // JS dismissals) step out what is inside in the commit that adopts the fact (3.9.16), and
+  // `close()` hides no popover, so there is nothing for "hide all popovers until" to dismiss.
+  const allowed: Record<string, { readonly calls: number; readonly why: string }> = {
+    "internal/overlay/layer-gate.ts": { calls: 1, why: "the helper itself" },
+    "internal/overlay/use-popover-popup.ts": {
+      calls: 3,
+      why: "the apply effect's own hide and the step out (the walk ran before both), JS-free mode",
+    },
+    "popover/popover-close.tsx": { calls: 1, why: "JS-free mode (no layer)" },
+    "navigation-menu/navigation-menu-link.tsx": { calls: 1, why: "JS-free mode (no layer)" },
+    "tooltip/use-tooltip-interaction.ts": { calls: 3, why: "a Tooltip is not a layer" },
+    "toast/toast-viewport.tsx": { calls: 2, why: "the toast region is not a layer" },
   };
-  it("every call site is the helper's or listed", () => {
+  it("every call is the helper's or counted", () => {
     const src = join(dirname(fileURLToPath(import.meta.url)), "../..");
     const walk = (dir: string): string[] =>
       readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -512,16 +544,17 @@ describe("no library-mode hidePopover() on a layer outside the helper (#259)", (
         if (entry.isDirectory()) return entry.name === "__tests__" ? [] : walk(path);
         return /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name) ? [path] : [];
       });
-    const found: string[] = [];
+    const found: Record<string, number> = {};
     for (const file of walk(src)) {
       const code = readFileSync(file, "utf8")
         .split("\n")
         .filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line))
         .join("\n");
-      if (/\.hidePopover\(\)/.test(code)) found.push(relative(src, file).split(sep).join("/"));
+      const calls = code.match(/\.(hidePopover|togglePopover)\(/g)?.length ?? 0;
+      if (calls > 0) found[relative(src, file).split(sep).join("/")] = calls;
     }
-    expect(found.filter((file) => !(file in allowed))).toEqual([]);
-    // The list stays honest: every entry still calls it.
-    expect(Object.keys(allowed).filter((file) => !found.includes(file))).toEqual([]);
+    expect(found).toEqual(
+      Object.fromEntries(Object.entries(allowed).map(([file, { calls }]) => [file, calls])),
+    );
   });
 });

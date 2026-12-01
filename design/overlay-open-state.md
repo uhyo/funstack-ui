@@ -492,7 +492,10 @@ commit already hid the content), while a Dialog container keeps them.
   commit that brings it back may be a tab selected with an arrow key or data arriving for a
   Suspense boundary while the user types elsewhere. A modal dialog is the exception: it makes
   the rest of the page inert, so it takes focus. The popups such a popup brings back with it
-  (nested inside it, stepped out with it) come back the same way, without moving focus.
+  (nested inside it, stepped out with it) come back the same way, without moving focus. The
+  show is still the platform's: a returning `auto` popover runs "hide all popovers until", so
+  an unrelated `auto` popover the user has open elsewhere is light-dismissed by it, a fact
+  reported to that popover (`"dismiss"`), as when any popover opens.
 - Only if it is still open in state. A popup closed while it was out (a controlled
   `open={false}`, a request that settled) stays closed.
 - Content that unmounts loses uncontrolled state as always: a nested uncontrolled Root inside a

@@ -413,7 +413,8 @@ nothing is in flight or when the rendered value is the latest intent (Dialog 2.5
         Menu's Tab-out, right-click, scroll and drag closes, Combobox's and MultiSelect's
         focus-leaving close, the lost-interest hide, HoverCard's Escape and press outside,
         NavigationMenu's focus-leaving close, a Menubar closing one of its menus, the fact
-        hide of 3.9.14, and the hide half of Menu's move). One helper of
+        hide of 3.9.14, and the hide half of Menu's move, whose show half then re-joins what
+        stepped out quietly: the move focuses the menu's first item). One helper of
         `internal/overlay/layer-gate.ts` does both steps for an element (it finds the
         element's gate); no library-mode code calls `hidePopover()` on a layer without it. A
         dialog's fact closes go through `requestClose()` / `close()` and are covered by the
@@ -461,9 +462,11 @@ nothing is in flight or when the rendered value is the latest intent (Dialog 2.5
       absent) **and** its own enclosing layer is shown; registered on the enclosing gate; a
       step out or `rejoin` asked of it is passed on to the popups inside. It walks after
       every commit (a layout effect: closed, step out what is shown inside; open, run the
-      queue and the `rejoin`s) and on the element's own platform events (`toggle` of the
-      `<details>`, `beforematch`), in JS-free mode too: the browser toggles a `<details>`
-      without a commit. A Popup inside a closed panel does not show itself: it queues on the
+      queue and the `rejoin`s) and on the browser's own changes, in JS-free mode too: the
+      `toggle` of the `<details>` (the browser toggles it without a commit), and for
+      `hidden="until-found"` the removal of the attribute itself, observed with a
+      `MutationObserver` (`beforematch` fires before the browser removes `hidden`, so a walk
+      from the event would still find it hidden). A Popup inside a closed panel does not show itself: it queues on the
       panel's gate as on any hidden layer, so a `defaultOpen` Popover in a closed Collapsible
       is shown when the Collapsible opens, as at a first open (initial focus). A dialog nested
       in a panel queues and steps out as a popover part does (`hiddenByLayerShow` is about a

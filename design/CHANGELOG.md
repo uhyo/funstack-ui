@@ -21250,3 +21250,39 @@ Implements "A Popup in JS-free mode" of the #259 design entry. No section change
   panel switched away or a Collapsible that closes is hidden by its own rules within the
   commit's frame in Chromium and Firefox (the trigger stops being rendered: the pointer leaves
   it, focus goes to `<body>`). Nothing to add; no row.
+
+## 2026-12-02, #259 review fixes (`dev/259`, `memo/reviewer/review-259.md`)
+
+Sections changed: popover.md 2.5 ("Panels are layers": the until-found panel watches the
+attribute; "Every hide": the move's show half re-joins quietly), conventions 3.9.16 ("Coming
+back": a quiet return still runs "hide all popovers until"). Corrects the step-3 entry's
+"`beforematch` walks a microtask later, after the browser removed it".
+
+- **S1.** A popup closed in state while stepped out kept the gate's `stepped` flag, so the
+  `isSteppedOut` guards (NavigationMenu's focus-leave request, Menubar's supersede, HoverCard's
+  and `use-interest-dismiss`'s pending-open closes) skipped the real close of its next pending
+  open. The apply effect's committed-closed branch now clears it (`gate.shown()`, next to
+  `returning`). Row: the reviewer's repro in `container-step-out.browser.test.tsx` (a controlled
+  NavigationMenu.Item in a `keepMounted` Drawer, closed in state while out, a pending open, focus
+  leaving): fails without the fix in Chromium and Firefox.
+- **N1.** HTML fires `beforematch` and removes `hidden` after its listeners returned, microtasks
+  included, so the step-3 walk "a microtask after `beforematch`" saw the panel still hidden; only
+  Tabs' own commit brought the popups back. `PanelKind` now has `watch(element, changed)`:
+  `<details>` listens to `toggle`, an until-found panel observes its `hidden` attribute with a
+  `MutationObserver` and walks once it is gone, whatever Tabs commits. jsdom row (event first,
+  attribute removed later: no walk at the event, one walk at the removal); the browser row now
+  dispatches the event and removes the attribute in separate steps (it cannot fail on the old
+  code: Tabs' commit reveals the panel there too).
+- **N2.** An open submenu unmounted while its menu had only stepped out (a Collapsible closed
+  around the root Menu) was reported `"dismiss"`, a removal (3.9.2). The unmount report now asks
+  `closedOrRemoved()` (replacing `hiddenOrRemoved()`): the layer is committed closed (the gate
+  records the owner's `open` each run, `setOpen`) and hidden, or was removed up to one that is; a
+  panel closes nothing of its own. Row in `submenu-close.browser.test.tsx`; fails without.
+- **N3.** The source check counts `hidePopover()` / `togglePopover()` calls per file. Dialog
+  `close()` / `requestClose()` are not counted; the test states why (a dialog's library close
+  walks first in its apply effect, its fact closes step out in the commit that adopts the fact,
+  and `close()` hides no popover).
+- **N4.** The panel reads its box only when something waits in its queue or is registered inside.
+- **N5.** The context-menu move's show half re-joins quietly: the move focuses the first item.
+  The move row now asserts focus on it; fails without.
+- **N6.** The sentence in 3.9.16 "Coming back".

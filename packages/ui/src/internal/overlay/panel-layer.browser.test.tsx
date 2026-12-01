@@ -332,10 +332,13 @@ describe("panels revealed by the platform (#259)", () => {
     await PANELS[6]!.close();
     await flushFor(50);
     expect(isShown(query("inner"))).toBe(false);
-    // What the browser does for find-in-page: `beforematch`, then the attribute goes.
+    // What the browser does for find-in-page: `beforematch` (its listeners and their microtasks
+    // run), then the attribute goes, in a later step (review of #259, N1).
     const hidden = byId("panel-a");
     await act(async () => {
       hidden.dispatchEvent(new Event("beforematch", { bubbles: true }));
+    });
+    await act(async () => {
       hidden.removeAttribute("hidden");
     });
     await settle(() => expect(isShown(query("inner"))).toBe(true));

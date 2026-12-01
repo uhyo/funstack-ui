@@ -12,6 +12,7 @@ import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { flushFor, settle } from "../__tests__/browser-helpers.js";
+import { Collapsible } from "../collapsible/index.js";
 import { Dialog } from "../dialog/index.js";
 import { Menu } from "./index.js";
 
@@ -264,4 +265,48 @@ describe("a menu that only steps out keeps its submenus (#259)", () => {
       expect(onSub).not.toHaveBeenCalled();
     });
   }
+});
+
+describe("a submenu removed while its menu only stepped out is a removal (review of #259, N2)", () => {
+  it("a root Menu in a Collapsible that closes; the open submenu unmounted then: no call", async () => {
+    const onSub = vi.fn<OnOpenChange>();
+    const host = { setShowSub: (_show: boolean) => {}, setPanel: (_open: boolean) => {} };
+    function Host() {
+      const [showSub, setShowSub] = useState(true);
+      const [panel, setPanel] = useState(true);
+      host.setShowSub = setShowSub;
+      host.setPanel = setPanel;
+      return (
+        <Collapsible.Root open={panel} openChangeAction={setPanel}>
+          <Collapsible.Trigger>More</Collapsible.Trigger>
+          <Collapsible.Panel>
+            <Menu.Root defaultOpen>
+              <Menu.Trigger data-testid="trigger">More</Menu.Trigger>
+              <Menu.Popup data-testid="root">
+                <Menu.Item>Rename</Menu.Item>
+                {showSub && (
+                  <Menu.Root defaultOpen onOpenChange={onSub}>
+                    <Menu.SubmenuTrigger>Move to</Menu.SubmenuTrigger>
+                    <Menu.Popup data-testid="sub">
+                      <Menu.Item>Inbox</Menu.Item>
+                    </Menu.Popup>
+                  </Menu.Root>
+                )}
+              </Menu.Popup>
+            </Menu.Root>
+          </Collapsible.Panel>
+        </Collapsible.Root>
+      );
+    }
+    render(<Host />);
+    await settle(() => expect(shown("sub")).toBe(true));
+    await act(async () => host.setPanel(false));
+    await flushFor(50);
+    expect(shown("root")).toBe(false);
+    expect(shown("sub")).toBe(false);
+    await act(async () => host.setShowSub(false));
+    await flushFor(50);
+    expect(screen.queryByTestId("sub")).toBeNull();
+    expect(onSub).not.toHaveBeenCalled();
+  });
 });

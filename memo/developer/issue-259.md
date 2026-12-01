@@ -51,6 +51,12 @@ CHANGELOG entries. Four commits, one per step.
 - NavigationMenu's JS-free `data-open` is on its Trigger (the popup's `syncOpen`).
 - Disabled: 24 / 24 fail.
 
+## Review fixes (review-259)
+
+- S1 stale `stepped` cleared in the closed branch; N1 until-found watched by MutationObserver;
+  N2 `closedOrRemoved` + gate `setOpen`; N3 per-call counts; N4 guarded layout read; N5 quiet
+  move rejoin; N6 3.9.16 sentence. New rows fail without (S1, N2, N5); N1 pinned in jsdom.
+
 ## Side findings
 
 - NavigationMenu focus-leave request on a stepped-out panel: real (probed), guarded.

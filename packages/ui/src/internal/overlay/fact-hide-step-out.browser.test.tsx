@@ -172,6 +172,9 @@ describe("a fact hide the library performs steps out what is open inside (#259)"
       expect(onOuter).not.toHaveBeenCalled();
       expect(onInner).not.toHaveBeenCalled();
       expect(shown("inner")).toBe(true);
+      // The move focuses the menu's first item; the popup coming back takes no focus (review of
+      // #259, N5).
+      expect(byId("rename")).toHaveFocus();
     });
 
     it("a scroll of the page closes a point menu", async () => {

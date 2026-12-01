@@ -207,14 +207,14 @@ export function useApplyOpenState<Popup extends HTMLElement>(
     }
     // Unmounted. A popup that closes with its layer, still open in state, unmounted by the close
     // of that layer (its content unmounts in the close commit when the layer has `transition`),
-    // or removed with the layers around it up to one that hid (a second-level submenu): the
+    // or removed with the layers around it up to one that closed (a second-level submenu): the
     // platform hid it silently with the element, so the close is reported here (#259). Not when
-    // the whole tree left the page.
+    // the whole tree left the page, nor when the layer around it only stepped out (a removal).
     if (
       closesWithLayer !== undefined &&
       link.current.open &&
       outer !== null &&
-      outer.hiddenOrRemoved() &&
+      outer.closedOrRemoved() &&
       !flags.awaitingClose()
     ) {
       link.current.open = false;
@@ -241,13 +241,16 @@ export function useApplyOpenState<Popup extends HTMLElement>(
     gate.see(element);
     outer?.adopt(gate);
     gate.setOuter(outer);
+    gate.setOpen(ctx.deferred);
     let cancel: (() => void) | undefined;
     // The fact was adopted (or anything else closed the popup in state): a later show is a new
     // open, with initial focus.
     if (!ctx.deferred) {
       flags.factAdopted();
-      // Closed in state while it was out: nothing returns.
+      // Closed in state while it was out: nothing returns, and it is no longer stepped out (an
+      // open asked for later is pending, not a return: review of #259, S1).
       shared.returning = false;
+      gate.shown();
     }
     // Conventions 3.9.15: when nothing is in flight, or when the value rendered is what the
     // latest request or fact asked for, even while that request is still held (an urgent
