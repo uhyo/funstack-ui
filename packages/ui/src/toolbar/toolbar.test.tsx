@@ -7,7 +7,7 @@ import { renderToString } from "react-dom/server";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { setupUser, flushTasks, silenceErrors } from "../__tests__/helpers.js";
+import { setupUser, flushTasks, silenceErrors, silenceWarnings } from "../__tests__/helpers.js";
 import { Button } from "../button/index.js";
 import { Dialog } from "../dialog/index.js";
 import { Menu } from "../menu/index.js";
@@ -471,6 +471,7 @@ describe("Toolbar", () => {
 
     it("the group renders no focusgroup and warns for each ignored prop once", () => {
       const error = silenceErrors();
+      const warn = silenceWarnings();
       const { rerender } = render(
         <Toolbar.Root aria-label="T">
           <ToggleGroup.Root
@@ -500,7 +501,9 @@ describe("Toolbar", () => {
       const group = screen.getByRole("group");
       expect(group).not.toHaveAttribute("focusgroup");
       expect(group).toHaveAttribute("data-orientation", "horizontal");
-      const messages = error.mock.calls.map(([m]) => String(m));
+      // Advice (conventions 9.5): warnings, not errors.
+      expect(error).not.toHaveBeenCalled();
+      const messages = warn.mock.calls.map(([m]) => String(m));
       for (const prop of ["`orientation`", "`loop`", "`experimental_focusGroup`"]) {
         expect(messages.filter((m) => m.includes(prop) && m.includes("ignored"))).toHaveLength(1);
       }

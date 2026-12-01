@@ -267,6 +267,14 @@ export function silenceErrors(): MockInstance<typeof console.error> {
 }
 
 /**
+ * Silences `console.warn` for the rest of the test (the development advice of conventions 9.5)
+ * and returns the spy. Restored after each test by vitest.setup.ts.
+ */
+export function silenceWarnings(): MockInstance<typeof console.warn> {
+  return vi.spyOn(console, "warn").mockImplementation(() => {});
+}
+
+/**
  * Records `defaultPrevented` of every click once it has bubbled past React's root listener (a
  * document listener runs after it), including the clicks user-event synthesises for Enter and
  * Space. The listener is removed after the test (`onCleanup`).

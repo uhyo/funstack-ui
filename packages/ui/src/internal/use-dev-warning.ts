@@ -5,8 +5,9 @@ const isDev = process.env.NODE_ENV !== "production";
 
 /**
  * Logs `message` through `console.error` once per component instance, the first time
- * `condition` is true. Runs in an effect (never during render) so the warning cannot fire for a
- * render that is discarded.
+ * `condition` is true: misuse that breaks behaviour or accessibility (conventions 9.5). Advice
+ * goes through `useDevAdvice`. Runs in an effect (never during render) so the warning cannot
+ * fire for a render that is discarded.
  *
  * Pass the message as `isDev && "..."` with the calling module's own `isDev` constant: the text
  * then folds away in a production build (`src/__tests__/production-bundle.test.ts` checks it).
@@ -16,13 +17,30 @@ export const useDevWarning: (condition: boolean, message: string | false) => voi
   ? useDevWarningDev
   : noop;
 
+/**
+ * `useDevWarning` for advice (conventions 9.5): logs through `console.warn`. For a prop that has
+ * no effect where it is given, or a better pattern, when the part still works for its users.
+ */
+export const useDevAdvice: (condition: boolean, message: string | false) => void = isDev
+  ? useDevAdviceDev
+  : noop;
+
 function useDevWarningDev(condition: boolean, message: string | false): void {
+  useDevLog(condition, message, false);
+}
+
+function useDevAdviceDev(condition: boolean, message: string | false): void {
+  useDevLog(condition, message, true);
+}
+
+function useDevLog(condition: boolean, message: string | false, advice: boolean): void {
   const warned = useRef(false);
   useEffect(() => {
     if (!condition || message === false || warned.current) return;
     warned.current = true;
-    console.error(message);
-  }, [condition, message]);
+    if (advice) console.warn(message);
+    else console.error(message);
+  }, [condition, message, advice]);
 }
 
 function noop(): void {}

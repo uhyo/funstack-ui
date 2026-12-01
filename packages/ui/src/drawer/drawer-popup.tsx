@@ -187,7 +187,7 @@ function warnVerticalListInSideDrawer(scroller: Element, checks: DevChecks): voi
   if (style.overflowX !== "auto" || style.overflowY === "visible") return;
   if (scroller.scrollWidth > scroller.clientWidth) return;
   checks.listWarned = true;
-  console.error(
+  console.warn(
     "Drawer.Popup: a press in a vertically scrolling element of this side drawer did not start " +
       "a swipe. `overflow-y: auto` makes `overflow-x` compute to `auto`, so the element is a " +
       "horizontal scroll container, which keeps its presses (also for touch). To let the drawer " +

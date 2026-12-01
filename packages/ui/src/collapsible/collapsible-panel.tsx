@@ -4,7 +4,7 @@ import type { ComponentPropsWithRef, CSSProperties, ReactNode, ViewTransitionCla
 import { dataAttr } from "../internal/data-attr.js";
 import { useTransitionBoundary } from "../internal/transition-boundary.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
-import { useDevWarning } from "../internal/use-dev-warning.js";
+import { useDevAdvice } from "../internal/use-dev-warning.js";
 import { useRender } from "../internal/use-render.js";
 import { CollapsibleContext } from "./collapsible-context.js";
 
@@ -83,7 +83,7 @@ export function CollapsiblePanel({
   }
   const isLibrary = root.library;
 
-  useDevWarning(
+  useDevAdvice(
     !isLibrary && transition !== undefined,
     isDev &&
       "Collapsible.Panel: `transition` has no effect in JS-free mode; the browser toggles the " +

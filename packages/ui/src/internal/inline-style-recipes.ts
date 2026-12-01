@@ -3,7 +3,7 @@
 // (conventions 7.1). A part takes a recipe's inline entries from `style`; the stand-in stylesheet
 // (`csp/inline-styles.ts`) takes its rule from the same constant, so the two cannot drift.
 import type { CSSProperties } from "react";
-import { warnOnce } from "./dev-warn.js";
+import { adviseOnce } from "./dev-warn.js";
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -204,7 +204,7 @@ const SAFE_ID = /^[\w-]+$/;
 export function valueRule(id: string, entries: Readonly<CSSProperties>): string | null {
   if (!SAFE_ID.test(id)) {
     if (isDev) {
-      warnOnce(
+      adviseOnce(
         `value-rule-id:${id}`,
         `FUNSTACK UI: the inline-style value rule refused the id ${JSON.stringify(id)} (a ` +
           "custom `identifierPrefix`?); the part's values are applied at hydration instead " +
@@ -227,7 +227,7 @@ export function valueRule(id: string, entries: Readonly<CSSProperties>): string 
       !/^(--)?[\w-]+$/.test(name)
     ) {
       if (isDev) {
-        warnOnce(
+        adviseOnce(
           `value-rule:${name}`,
           `FUNSTACK UI: the inline-style value rule refused \`${name}\` (${JSON.stringify(text)}); ` +
             "the part's values are applied at hydration instead (placement.md 12.1).",

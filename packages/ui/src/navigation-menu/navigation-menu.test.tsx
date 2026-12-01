@@ -18,6 +18,7 @@ import {
   hydrateFromServer,
   setupUser,
   silenceErrors,
+  silenceWarnings,
 } from "../__tests__/helpers.js";
 import { spyHide, spyShow } from "../__tests__/overlay-helpers.js";
 import { describeOverlayDisabledRenders } from "../__tests__/overlay-disabled-render-suite.js";
@@ -639,10 +640,10 @@ describe("NavigationMenu", () => {
     });
 
     it("transition and keepMounted in JS-free mode", () => {
-      const error = silenceErrors();
+      const warn = silenceWarnings();
       render(<Harness mode="static" popup={{ transition: "slide", keepMounted: false }} />);
-      expect(error).toHaveBeenCalledWith(expect.stringContaining("`transition` has no effect"));
-      expect(error).toHaveBeenCalledWith(expect.stringContaining("`keepMounted={false}`"));
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("`transition` has no effect"));
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("`keepMounted={false}`"));
     });
 
     it("a controlled Item without onOpenChange names the panel", () => {

@@ -43,6 +43,7 @@ import {
   flushTasks,
   hydrateFromServer,
   silenceErrors,
+  silenceWarnings,
 } from "../__tests__/helpers.js";
 import { capturedPointers } from "../__tests__/pointer-capture-shim.js";
 import { Dialog } from "../dialog/index.js";
@@ -355,6 +356,7 @@ describe("NumberField", () => {
 
     it("warns for render type number, NaN, min > max, lang disagreement and an empty aria-label", () => {
       const consoleError = silenceErrors();
+      const consoleWarn = silenceWarnings();
       document.documentElement.lang = "de";
       render(
         <>
@@ -365,7 +367,8 @@ describe("NumberField", () => {
         </>,
       );
       const messages = consoleError.mock.calls.map((c) => String(c[0]));
-      expect(messages.some((m) => m.includes('type="number"'))).toBe(true);
+      // Advice (conventions 9.5): the ignored render type is a warning, the rest are errors.
+      expect(consoleWarn.mock.calls.some((c) => String(c[0]).includes('type="number"'))).toBe(true);
       expect(messages.some((m) => m.includes("finite number"))).toBe(true);
       expect(messages.some((m) => m.includes("greater than `max`"))).toBe(true);
       expect(messages.some((m) => m.includes('lang="de"'))).toBe(true);

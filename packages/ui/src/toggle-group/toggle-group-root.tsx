@@ -15,7 +15,7 @@ import type {
   StateValue,
 } from "../internal/types.js";
 import { useControllableAction } from "../internal/action/use-controllable-action.js";
-import { useDevWarning } from "../internal/use-dev-warning.js";
+import { useDevAdvice } from "../internal/use-dev-warning.js";
 import { useMountFixed } from "../internal/use-mount-fixed.js";
 import { useItemOrder } from "../internal/use-item-order.js";
 import type { ItemLayout } from "../internal/use-item-order.js";
@@ -277,18 +277,18 @@ export function ToggleGroupRoot(props: ToggleGroupRootProps) {
 
   const toolbar = useToolbarContext();
   const inToolbar = toolbar !== null;
-  useDevWarning(
+  useDevAdvice(
     inToolbar && orientationProp !== undefined,
     isDev &&
       "ToggleGroup.Root: `orientation` is ignored inside a Toolbar.Root; the group follows the " +
         "Toolbar's orientation.",
   );
-  useDevWarning(
+  useDevAdvice(
     inToolbar && loopProp !== undefined,
     isDev &&
       "ToggleGroup.Root: `loop` is ignored inside a Toolbar.Root; the Toolbar's `loop` applies.",
   );
-  useDevWarning(
+  useDevAdvice(
     inToolbar && focusgroupProp === true,
     isDev &&
       "ToggleGroup.Root: `experimental_focusGroup` is ignored inside a Toolbar.Root. A nested " +

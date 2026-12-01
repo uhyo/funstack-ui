@@ -4,7 +4,7 @@ import type { ComponentPropsWithRef, CSSProperties, ReactNode, ViewTransitionCla
 import { useTransitionBoundary } from "../internal/transition-boundary.js";
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
-import { useDevWarning } from "../internal/use-dev-warning.js";
+import { useDevAdvice } from "../internal/use-dev-warning.js";
 import { useRender } from "../internal/use-render.js";
 import { AccordionItemContext } from "./accordion-context.js";
 
@@ -86,7 +86,7 @@ export function AccordionPanel({
   }
   const isLibrary = item.library;
 
-  useDevWarning(
+  useDevAdvice(
     !isLibrary && transition !== undefined,
     isDev &&
       "Accordion.Panel: `transition` has no effect in JS-free mode; the browser toggles the item " +

@@ -17,7 +17,7 @@ import {
   writeOpen,
 } from "../internal/details-summary.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
-import { useDevWarning } from "../internal/use-dev-warning.js";
+import { useDevAdvice } from "../internal/use-dev-warning.js";
 import { useRender } from "../internal/use-render.js";
 import { AccordionItemContext, AccordionRootContext } from "./accordion-context.js";
 import type { AccordionItemContextValue } from "./accordion-context.js";
@@ -132,13 +132,13 @@ export function AccordionItem({
   // rewrites the attribute the browser now owns.
   const [staticOpen] = useState(defaultOpen);
 
-  useDevWarning(
+  useDevAdvice(
     isLibrary && defaultOpen,
     isDev &&
       "Accordion.Item: `defaultOpen` is ignored in library mode. Use `defaultValue` or `value` on " +
         "Accordion.Root instead.",
   );
-  useDevWarning(
+  useDevAdvice(
     !isLibrary && transition !== undefined,
     isDev &&
       "Accordion.Item: `transition` has no effect in JS-free mode; the browser toggles the item " +

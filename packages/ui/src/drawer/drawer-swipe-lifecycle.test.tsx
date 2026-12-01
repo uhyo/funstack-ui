@@ -14,7 +14,13 @@ import {
   mockPopupRect,
   releaseAt,
 } from "../__tests__/drawer-harness.js";
-import { deferred, flushTasks, setupUser, silenceErrors } from "../__tests__/helpers.js";
+import {
+  deferred,
+  flushTasks,
+  setupUser,
+  silenceErrors,
+  silenceWarnings,
+} from "../__tests__/helpers.js";
 import { Drawer } from "./index.js";
 import type { DrawerPopupProps, DrawerRootProps, DrawerSide } from "./index.js";
 
@@ -196,6 +202,7 @@ describe("Drawer: a vertical list in a side drawer (design 5.1)", () => {
   it("warns once when a press is refused by a list that scrolls only vertically", async () => {
     const user = setupUser();
     const error = silenceErrors();
+    const warn = silenceWarnings();
     render(
       <Sheet root={{ defaultOpen: false }} popup={{ side: "right" }}>
         {/* What `overflow-y: auto` computes to in a browser. */}
@@ -210,13 +217,15 @@ describe("Drawer: a vertical list in a side drawer (design 5.1)", () => {
     await open(user);
     dragBy(screen.getByTestId("row"), [0], { dx: 40 });
     releaseAt(screen.getByTestId("row"), 0, { dx: 40 });
-    expect(error).toHaveBeenCalledTimes(1);
-    expect(String(error.mock.calls[0]![0])).toContain(
+    // Advice (conventions 9.5): a warning, not an error.
+    expect(error).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]![0])).toContain(
       "`overflow-x: hidden; touch-action: pan-y pinch-zoom`",
     );
     dragBy(screen.getByTestId("row"), [0], { dx: 40 });
     releaseAt(screen.getByTestId("row"), 0, { dx: 40 });
-    expect(error).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledTimes(1);
 
     // The recipe: the list drags.
     swipeFrom(screen.getByTestId("fixed-row"));
@@ -226,6 +235,7 @@ describe("Drawer: a vertical list in a side drawer (design 5.1)", () => {
   it("no warning for a bottom drawer's list, or a list that overflows horizontally", async () => {
     const user = setupUser();
     const error = silenceErrors();
+    const warn = silenceWarnings();
     const { unmount } = render(
       <Sheet root={{ defaultOpen: false }}>
         <div style={{ overflowX: "auto", overflowY: "auto" }}>
@@ -252,6 +262,7 @@ describe("Drawer: a vertical list in a side drawer (design 5.1)", () => {
     dragBy(screen.getByTestId("slide"), [0], { dx: 40 });
     releaseAt(screen.getByTestId("slide"), 0, { dx: 40 });
     expect(error).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
   });
 });
 

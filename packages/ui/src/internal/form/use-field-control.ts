@@ -5,7 +5,7 @@ import { dataAttr } from "../data-attr.js";
 import { mergeTokenLists } from "../merge-props.js";
 import { FieldContext } from "./field-context.js";
 import type { FieldContextValue, FieldState } from "./field-context.js";
-import { useDevWarning } from "../use-dev-warning.js";
+import { useDevAdvice, useDevWarning } from "../use-dev-warning.js";
 import type { ValidatableElement } from "./validity.js";
 
 const isDev = process.env.NODE_ENV !== "production";
@@ -159,7 +159,7 @@ export function useFieldControl(options: UseFieldControlOptions): FieldControlBi
     [registerControl, labelable, required, disabled, resolvedReadOnly, validityElement],
   );
 
-  useDevWarning(
+  useDevAdvice(
     field !== null && id !== undefined,
     isDev &&
       `${component}: the \`id\` prop is ignored inside a Field.Root; the Field owns the control's ` +

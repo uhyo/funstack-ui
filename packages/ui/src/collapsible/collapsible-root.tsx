@@ -29,7 +29,7 @@ import type {
   RenderProp,
   StateValue,
 } from "../internal/types.js";
-import { useDevWarning } from "../internal/use-dev-warning.js";
+import { useDevAdvice } from "../internal/use-dev-warning.js";
 import { useMountFixed } from "../internal/use-mount-fixed.js";
 import { INTERPOLATE_SIZE } from "../internal/inline-style-recipes.js";
 import type { StyleRecipe } from "../internal/inline-style-recipes.js";
@@ -213,7 +213,7 @@ export function CollapsibleRoot({
     warn: { component: "Collapsible.Root", prop: "open" },
   });
 
-  useDevWarning(
+  useDevAdvice(
     !isLibrary && transition !== undefined,
     isDev &&
       "Collapsible.Root: `transition` has no effect in JS-free mode; the browser toggles the " +

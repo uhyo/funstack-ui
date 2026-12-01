@@ -3202,9 +3202,8 @@ from the map and declared as the package's `bin`.
 away, and it can only do so when the text sits behind a `NODE_ENV` test it can evaluate. Every
 module that warns declares its own `const isDev = process.env.NODE_ENV !== "production"` and
 passes each message as `isDev && "..."` (or `isDev && ((element) => ...)`) to `useDevWarning`,
-`useMountFixed`, `useElementCheck`, `useNameWarning` and `useShownNameWarning`, which accept
-`false`; a direct
-`console.error` sits inside `if (isDev)`. The hooks themselves are exported as `isDev ? hook :
+`useDevAdvice`, `useMountFixed`, `useElementCheck`, `useNameWarning` and `useShownNameWarning`,
+which accept `false`; a direct `console.error` or `console.warn` sits inside `if (isDev)`. The hooks themselves are exported as `isDev ? hook :
 noop`, so a production render runs no warning hook at all. A dev check fires **once per
 instance** (`useDevWarning`: the first time its condition holds; the element and name checks:
 the first failing check). `src/__tests__/production-bundle.test.ts` bundles `src/index.ts` as a
@@ -3775,6 +3774,26 @@ and applies it to every value-bearing Root rather than some.
 
 ### 9.5 Errors and development warnings
 
+- **Two levels: `console.error` for misuse, `console.warn` for advice.** A development message
+  is a `console.error` when the part cannot do what was asked or the result is broken or
+  inaccessible: a missing accessible name or description, a `render` element of the wrong kind,
+  a part in the wrong place or a required part missing, an invalid or contradictory prop value
+  (`NaN`, `min > max`, `value` together with `defaultValue`), a mode switched after mount, an API
+  called where it cannot work (`toast()` on the server, `details.reject()` after the action
+  settled), and a hydration hazard. It is a `console.warn` when the part still works for its
+  users as rendered and the message is advice: a prop that has no effect where it is given
+  (`transition` or `keepMounted={false}` in JS-free mode, `orientation` on a ToggleGroup in a
+  Toolbar, `Select.Root multiple`, `id` on a control in a Field), a value the library applies
+  later instead (a refused inline-style value), a call that found nothing left to change
+  (`toast.update` of an unknown id), a duplicate that is simply not rendered (a second
+  `Toast.Viewport`), or a better pattern for an interaction that degrades without breaking (the
+  Drawer's swipe hint for a vertical list). In doubt, ask whether a user of the shipped page
+  meets a problem: if so, error. Errors go through `useDevWarning`, `useMountFixed`,
+  `useElementCheck`, the name checks and `warnOnce`; advice through `useDevAdvice`
+  (`use-dev-warning.ts`) and `adviseOnce` (`dev-warn.ts`), or a direct `console.warn`. React
+  draws the same line: its misuse warnings (a controlled input switching mode, a missing `key`)
+  are `console.error`, and `console.warn` is kept for messages that do not break the page.
+  A test spies on the matching method (`silenceErrors` / `silenceWarnings`, testing.md 10.2).
 - **A missing owner throws; a misplaced part warns.** A part rendered outside its Root throws,
   in every build, one sentence: `` `<Component>.<Part> must be rendered inside a
   <Component>.Root.` `` (the owner's name where it is not a Root). A part inside its Root but in

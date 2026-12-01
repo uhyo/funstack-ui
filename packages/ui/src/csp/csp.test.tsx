@@ -13,7 +13,7 @@ import { Tooltip } from "../tooltip/index.js";
 import * as root from "../index.js";
 import { CSPProvider, STYLE_SHA256 } from "./index.js";
 import { INLINE_STYLES_HREF, INLINE_STYLES_RULES } from "./inline-styles.js";
-import { silenceErrors } from "../__tests__/helpers.js";
+import { silenceErrors, silenceWarnings } from "../__tests__/helpers.js";
 import { CONSTANT_RECIPES, valueRule } from "../internal/inline-style-recipes.js";
 import { placementRecipes } from "../internal/overlay/anchor-position.js";
 import { resetWarnOnce } from "../internal/dev-warn.js";
@@ -314,10 +314,10 @@ describe("the value serialiser (placement.md 12.1)", () => {
     "refuses a value containing %s: no rule, a development warning",
     (char) => {
       resetWarnOnce();
-      const error = silenceErrors();
+      const warn = silenceWarnings();
       expect(valueRule("_R_1_", { "--x": `1${char}2` } as CSSProperties)).toBeNull();
-      expect(error).toHaveBeenCalledTimes(1);
-      expect(String(error.mock.calls[0]![0])).toContain("--x");
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0]![0])).toContain("--x");
     },
   );
 
@@ -325,20 +325,20 @@ describe("the value serialiser (placement.md 12.1)", () => {
     "refuses a value containing %s (a comment would swallow the next instances' rules)",
     (sequence) => {
       resetWarnOnce();
-      const error = silenceErrors();
+      const warn = silenceWarnings();
       expect(valueRule("_R_1_", { "--x": `1 ${sequence} 2` } as CSSProperties)).toBeNull();
-      expect(error).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledTimes(1);
     },
   );
 
   it("refuses an id that could leave the attribute selector, and the warning names the id", () => {
     resetWarnOnce();
-    const error = silenceErrors();
+    const warn = silenceWarnings();
     expect(valueRule('a"]{}', { "--x": "1" } as CSSProperties)).toBeNull();
     expect(valueRule("a b", { "--x": "1" } as CSSProperties)).toBeNull();
-    expect(error).toHaveBeenCalledTimes(2);
-    expect(String(error.mock.calls[0]![0])).toContain('"a\\"]{}"');
-    expect(String(error.mock.calls[1]![0])).toContain('"a b"');
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(String(warn.mock.calls[0]![0])).toContain('"a\\"]{}"');
+    expect(String(warn.mock.calls[1]![0])).toContain('"a b"');
   });
 
   it("writes nothing for no entries", () => {

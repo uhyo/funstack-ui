@@ -9,7 +9,7 @@ import type {
   UrgentChangeHandler,
 } from "../internal/types.js";
 import { useDelayedPair } from "../internal/use-delayed-pair.js";
-import { useDevWarning } from "../internal/use-dev-warning.js";
+import { useDevAdvice, useDevWarning } from "../internal/use-dev-warning.js";
 import { popoverDetails, usePopoverRoot } from "../internal/overlay/use-overlay-root.js";
 import { usePartPresence } from "../internal/use-part-presence.js";
 import { resolveStateValue } from "../internal/use-render.js";
@@ -145,7 +145,7 @@ export function MenuRoot({
   const parentMenu = list !== null ? list.menu : null;
   const submenu = parentMenu !== null;
 
-  useDevWarning(
+  useDevAdvice(
     !submenu && (delay !== undefined || closeDelay !== undefined),
     isDev &&
       "Menu.Root: `delay` and `closeDelay` only apply to a submenu (a Menu.Root inside a " +
