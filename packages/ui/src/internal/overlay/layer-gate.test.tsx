@@ -256,4 +256,34 @@ describe("createLayerGate", () => {
     expect(kept.connected()).toBe(true);
     expect(gone.connected()).toBe(false);
   });
+
+  it("adopt prunes the gates of removed elements while the layer stays shown (#258 review, S2)", () => {
+    const outer = createLayerGate(
+      { current: element("outer") },
+      driver(() => true),
+    );
+    // Nested Popups mounting and unmounting one after another while the layer stays shown (a
+    // Menu per row of a list in an open Drawer): fake layers that count the walks' visits.
+    let removedVisits = 0;
+    for (let i = 0; i < 1000; i++) {
+      outer.adopt({
+        connected: () => {
+          removedVisits += 1;
+          return false;
+        },
+        stepOut: () => {},
+        rejoin: () => {},
+      });
+    }
+    const visitsWhileAdopting = removedVisits;
+    removedVisits = 0;
+    const rejoin = vi.fn();
+    outer.adopt({ connected: () => true, stepOut: () => {}, rejoin });
+    outer.rejoinNested();
+    expect(rejoin).toHaveBeenCalledTimes(1);
+    // The walk visits only what the last amortised prune left: a bounded number.
+    expect(removedVisits).toBeLessThan(32);
+    // Amortised: about one visit per adopt.
+    expect(visitsWhileAdopting).toBeLessThan(2000);
+  });
 });

@@ -20854,3 +20854,47 @@ Corrects the previous entry's "Firefox" bullet: in CI, WebKit also runs no exit 
 the case 2 rows (the content is released at the close; the rows failed only on the `held`
 check), so only Chromium exercises the reopen while the content is held, and only Chromium
 asserts it. Firefox and WebKit take the ordinary reopen path and assert the same outcome.
+
+## 2026-12-01, #258 (review fixes): the dialog step out tags its event; dialogs step out first; adopt prunes
+
+From the review of `dev/258` (`memo/reviewer/review-258.md`), product owner's direction.
+Sections changed: popover.md 2.5 ("A hidden layer keeps nothing shown inside it", now with
+sub-items; "The container's next show brings them back"; "Focus"), dialog.md 2.5. Corrects
+the first #258 entry's "Dialogs step out too" bullet (the marker) and "Where the step out runs"
+(the order for a dialog container).
+
+- **B1.** The Dialog step out's `libraryClose` marker, set "only while the ref is attached",
+  outlived its listener: with no CSS exit (the default) or in Firefox / WebKit, the outer
+  `close` task releases the container's hold and the `<Activity>` hides the content, detaching
+  the nested ref and listener, before the nested `close` task runs. The marker stayed, and after
+  the reopen the user's Escape on the nested dialog was taken for the library's close: no
+  `onOpenChange`, state open, DOM closed (a regression for a non-modal container). Fixed by not
+  using the marker: the step out adds a one-shot capture listener to the element that tags the
+  next `close` event (a module `WeakSet` of events), and the `close` listener ends the wait and
+  returns for a tagged event. `close()` queues exactly one `close` event, before any later close
+  can, so the next one is the step out's; nothing remains when nobody hears it, and a listener
+  that re-subscribes (`modal` / `lightDismiss` change) does not matter, nor does the echo of a
+  library close in flight (a separate flag, untouched). Considered: clearing the marker at the
+  ref's detach of a closed element (depends on the release commit coming before the event task,
+  which held here but is scheduling, not a guarantee). Popover parts keep the marker (every
+  `toggle` consumes it, the next show's included; one sentence on the coalesced
+  show-and-dismissal case, N2). Rows: "a dismissal after a close/reopen cycle is reported"
+  (modal and non-modal Dialog container, with and without CSS exit, nested Popover and modal
+  Dialog, Escape after the reopen: one `onOpenChange(false, dismiss)`); with the old marker the
+  nested Dialog rows fail (Chromium 2 of 4, the no-exit ones; Firefox 4 of 4).
+- **S1.** A dialog container's library close now steps out what is shown inside it *before*
+  its own `close()` (`!hiddenByLayerShow` in the hide branch): a nested modal dialog closed
+  after it restored focus into the closed container (`<body>`). A popover container keeps the
+  order (2.6). The end-of-run step out stays for every other hidden run (a fact, a container
+  waiting for its own layer). Rows: Dialog, AlertDialog, Drawer and non-modal Dialog, with and
+  without `keepMounted`, a nested modal Dialog: focus ends on the element focused when the
+  container opened; all 8 fail in Chromium and Firefox with the old order.
+- **S2.** `adopt` prunes the registrations of removed elements whenever their number reaches
+  twice the last pruned size (at least 16): amortised constant, bounded while the layer stays
+  shown. jsdom row: 1000 removed registrations, then a walk visits fewer than 32 (1000 without
+  the prune).
+- **N1.** Recorded as a known limit in 2.5 "Focus" (a nested modal dialog shown by its
+  container's show returns focus, on its close, to the container's initial focus target, the
+  platform's restore). Not changed.
+- **N3.** The `rejoin` comment and 2.5 say which values are the run's (`open`, `pending`) and
+  which are read live.

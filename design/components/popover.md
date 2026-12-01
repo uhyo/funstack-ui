@@ -376,22 +376,41 @@ nothing is in flight or when the rendered value is the latest intent (Dialog 2.5
       container that hides would stay in the top layer: invisible once a `keepMounted`
       container's content is a hidden `<Activity>`, taking the next Escape or outside click
       (a nested modal dialog keeping the page inert), or still on top of a container fading
-      out. Every run of the enclosing Popup's apply effect that finds its popup hidden (after
-      its own hide, in the close commit) **steps out** every library popup still shown inside
-      it, the deepest first: the library's hide (`hidePopover()`, or `close()` for a dialog),
-      reported to nobody, its open state unchanged; for a popover part with the `libraryHide`
-      marker set (a hide its `toggle` listener may not hear: the marker is consumed by the
-      `toggle` of its next show), for a dialog with the `libraryClose` marker set only while
-      its ref is attached (the `close` listener ignores the event otherwise, and a marker
-      nobody consumes would hide the next dismissal); no `awaitingClose` either way. The
-      container reaches them through its gate, where every nested apply effect registers its
-      own gate on each run and which keeps them while their elements are connected: by the
-      container's hide the `<Activity>` of its content has already disconnected their effects.
-      A popover container's own `hidePopover()` still hides the popovers inside it first, with
-      what their `toggle` reports (2.6); only what it leaves shown steps out.
+      out. Every run of the enclosing Popup's apply effect that finds its popup hidden
+      **steps out** every library popup still shown inside it, the deepest first: the
+      library's hide (`hidePopover()`, or `close()` for a dialog), reported to nobody, its open
+      state unchanged, no `awaitingClose`.
+      - A popover part's hide sets the `libraryHide` marker. Its `toggle` listener may not hear
+        that hide (an `<Activity>` detached the ref first); the marker is then consumed by the
+        `toggle` of its next show, since the next `toggle` of a hidden popover is an open's
+        (only a show and a dismissal coalesced into one `toggle` in one task would be misread).
+      - A dialog's close sets no marker: its `close` event is consumed only by a close, and
+        may come when no listener hears it (the container's close releases its hold, the
+        `<Activity>` hides the content and detaches the nested ref before the event task), so
+        a marker would stay and make the next real dismissal look like the library's. The step
+        out instead adds a one-shot capture listener to the element that tags the next `close`
+        event (the step out's own: `close()` queues exactly one, before any later close can);
+        the `close` listener ignores a tagged event. Nothing is left behind when nobody hears it.
+      - **Order.** A dialog container steps out what is shown inside it right before its own
+        library `close()`: a nested modal dialog closed after its container would restore focus
+        to an element inside the closed container (focus on `<body>`); closed first, focus goes
+        back into the container, and the container's `close()` returns it to the container's
+        opener. A popover container keeps the platform's order: its own `hidePopover()` hides
+        the popovers inside it first, with what their `toggle` reports (2.6), and only what it
+        leaves shown (a `manual` popover, a dialog) steps out after it. Any other run that finds
+        the container hidden (a fact closed it, it waits for its own enclosing layer) steps
+        out what is still shown at its end.
+      - The container reaches them through its gate, where every nested apply effect registers
+        its own gate on each run, kept while its element is connected (by the container's hide
+        the `<Activity>` of its content has already disconnected their effects). The gate
+        prunes the registrations of removed elements on every walk, and in the registration
+        itself whenever their number doubles since the last prune, so Popups that mount and
+        unmount inside a layer that stays shown do not pile up.
     - **The container's next show brings them back.** Each nested apply effect run leaves the
-      gate a `rejoin`: its show decision with that run's values (committed open, settled as
-      above, hidden, no `awaitingClose`). The container's show first steps out the popover
+      gate a `rejoin`: its show decision (committed open, settled as above, hidden, no
+      `awaitingClose`), with that run's committed `open` and `pending` (any change of them
+      re-renders the Popup and replaces the `rejoin`) and the in-flight request, latest intent,
+      `awaitingClose` and shown state read when it runs. The container's show first steps out the popover
       parts still shown inside it (a nested popup shown inside a hidden layer, which its show
       would hide: also done by the nested apply effect itself when it runs first, then it
       queues as above), then runs its queue, then the `rejoin` of every popup inside it, so a
@@ -402,7 +421,11 @@ nothing is in flight or when the rendered value is the latest intent (Dialog 2.5
       reconnect. A shown nested popup re-joins the popups inside it in turn.
     - **Focus.** The nested popup is shown last, so its initial focus wins over the
       container's: a `defaultOpen` Menu in a Dialog focuses its first item, not the Dialog's
-      `initialFocus` or AlertDialog's default Cancel. A Combobox moves no focus.
+      `initialFocus` or AlertDialog's default Cancel. A Combobox moves no focus. Known
+      limit: a nested modal dialog shown by its container's show (at mount, or by `rejoin`)
+      records the container's initial focus target as the element the platform returns focus
+      to, so its close (Escape) focuses that element rather than the nested Trigger; the
+      platform's restore, left as it is.
     - A Popup in JS-free mode gives no gate (the browser shows it; nothing waits for it).
 - **Hide** (committed `false`, popup shown): set the `libraryHide` marker, so the `toggle`
   listener recognises the library's own hide and reports nothing (2.3); `hidePopover()`,

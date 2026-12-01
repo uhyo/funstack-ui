@@ -336,3 +336,84 @@ describe("a container reopened during its exit animation, the nested popup not r
     }
   }
 });
+describe("a dismissal after a close/reopen cycle is reported (#258 review, B1)", () => {
+  // The step out's own close event may come when no listener hears it (the container's close
+  // releases its hold and the <Activity> detaches the nested ref first): nothing it leaves behind
+  // may swallow the user's next dismissal of the nested popup.
+  for (const container of [CONTAINERS[0]!, CONTAINERS[3]!]) {
+    for (const exit of [false, true]) {
+      for (const innerCase of EXIT_INNER) {
+        it(`${container.name}${exit ? " (CSS exit)" : ""} > ${innerCase.name}: Escape after the reopen calls onOpenChange`, async () => {
+          if (exit) addStyle(EXIT_CSS);
+          const onOpenChange = vi.fn<OnOpenChange>();
+          const { setOpen } = setup(container, innerCase.render(onOpenChange), {
+            keepMounted: true,
+          });
+          await settle(() => {
+            expect(outer().open).toBe(true);
+            expect(innerCase.shown()).toBe(true);
+          });
+          setOpen(false);
+          await settle(() => expect(outer().open).toBe(false));
+          // Past any exit animation and every queued close / toggle task.
+          await flushFor(500);
+          setOpen(true);
+          await settle(() => {
+            expect(outer().open).toBe(true);
+            expect(innerCase.shown()).toBe(true);
+          });
+          await flushFor(0);
+          expect(onOpenChange).not.toHaveBeenCalled();
+          await userEvent.keyboard("{Escape}");
+          await settle(() => expect(onOpenChange).toHaveBeenCalledTimes(1));
+          expect(onOpenChange).toHaveBeenCalledWith(
+            false,
+            expect.objectContaining({ reason: "dismiss" }),
+          );
+          expect(innerCase.shown()).toBe(false);
+          expect(innerTrigger()).not.toHaveAttribute("data-open");
+          expect(outer().open).toBe(true);
+        });
+      }
+    }
+  }
+});
+
+describe("focus when a dialog container closes over a nested modal Dialog (#258 review, S1)", () => {
+  for (const container of CONTAINERS) {
+    for (const keepMounted of [false, true]) {
+      it(`${container.name}${keepMounted ? " (keepMounted)" : ""}: focus returns to the container's opener`, async () => {
+        const inner = (
+          <Dialog.Root defaultOpen onOpenChange={noop}>
+            <Dialog.Trigger data-testid="inner-trigger">Details</Dialog.Trigger>
+            <Dialog.Popup data-testid="inner-popup">
+              <Dialog.Title>Details</Dialog.Title>
+              <button type="button">OK</button>
+            </Dialog.Popup>
+          </Dialog.Root>
+        );
+        const Harness = ({ open }: { open: boolean }) => (
+          <>
+            <button type="button" data-testid="opener">
+              Open
+            </button>
+            {container.render({ open, keepMounted, children: inner })}
+          </>
+        );
+        const { rerender } = render(<Harness open={false} />);
+        // The opener holds focus when the container opens (what a Trigger click leaves).
+        screen.getByTestId("opener").focus();
+        rerender(<Harness open />);
+        await settle(() => {
+          expect(outer().open).toBe(true);
+          expect((innerPopup() as HTMLDialogElement).open).toBe(true);
+        });
+        expect(innerPopup().contains(document.activeElement)).toBe(true);
+        rerender(<Harness open={false} />);
+        await settle(() => expect(outer().open).toBe(false));
+        await flushFor(0);
+        expect(document.activeElement).toBe(screen.getByTestId("opener"));
+      });
+    }
+  }
+});

@@ -144,6 +144,15 @@ export interface DialogPopupProps extends Omit<
 
 const isDev = process.env.NODE_ENV !== "production";
 
+/**
+ * The `close` events of dialog step outs (#258), tagged by a one-shot capture listener on the
+ * element at the step out: the next `close` event of that element is the step out's (its
+ * `close()` queues exactly one, before any later close can). Tagging the event rather than
+ * setting the `libraryClose` marker leaves nothing behind when no Popup listener hears it (an
+ * `<Activity>` detached the ref and disconnected the listener before the event task ran).
+ */
+const steppedOutCloses = new WeakSet<Event>();
+
 /** The submitter's or invoker's `value` (`""` without one, or where the engine gives no source). */
 function valueOf(element: unknown): string {
   if (element instanceof HTMLButtonElement || element instanceof HTMLInputElement) {
@@ -329,10 +338,14 @@ export function useDialogPopup(
     stepOut: (element) => {
       // A dialog still open inside a container that closed (#258: `close()` closes no dialog
       // inside): the library's close, reported to nobody, open in state; the container's next
-      // show opens it again. The echo is marked only while the ref is attached: the `close`
-      // listener ignores an event while it is detached (an `<Activity>` hid the content), and a
-      // marker nobody consumes would make the next dismissal look like the library's own close.
-      if (popupRef.current === element) flags.markLibraryClose();
+      // show opens it again. Not the `libraryClose` marker: the `close` event may come when no
+      // listener hears it (the container's close releases its hold, the `<Activity>` hides the
+      // content and detaches this ref first), and a marker nobody consumes would make the next
+      // dismissal look like the library's own close. The event itself is tagged instead.
+      element.addEventListener("close", (event) => steppedOutCloses.add(event), {
+        once: true,
+        capture: true,
+      });
       withCssTransitionCut(element, transition !== undefined, () => element.close());
       flags.endClose();
     },
@@ -446,6 +459,12 @@ export function useDialogPopup(
   const onClose = useEffectEvent((event: Event) => {
     const element = popupRef.current;
     if (element === null || event.target !== element) return;
+    // The close of a step out (#258): the library's, reported to nobody, nothing to return
+    // focus for (the container decides), and it ends no close the apply effect waits for.
+    if (steppedOutCloses.has(event)) {
+      flags.endClose();
+      return;
+    }
     handleClose(element, event);
   });
 

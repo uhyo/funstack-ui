@@ -45,3 +45,14 @@ page inert. A dialog reopened while it was still fading out could also close the
 it and report `onOpenChange(false, { reason: "dismiss" })` although the user did nothing. The
 nested popup now stays open in state while its container is closed and is shown again, above
 the container, when the container opens; no callback is called (#258).
+
+## Review fixes (review-258)
+
+- B1: dialog step out no longer marks `libraryClose`; one-shot capture `close` listener tags the
+  event (`steppedOutCloses` WeakSet in dialog-popup.tsx), `onClose` ends the wait and returns.
+  Repro rows: Escape after close/reopen. Old code fails nested-Dialog rows (Chromium no-exit 2,
+  Firefox 4).
+- S1: hide branch steps out nested first for dialog containers. 8 focus rows, all fail with old
+  order in both engines.
+- S2: `adopt` amortised prune (PRUNE_MIN 16, doubling). jsdom row.
+- N1 documented as known limit; N2/N3 comments.

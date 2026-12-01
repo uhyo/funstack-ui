@@ -304,7 +304,9 @@ export function usePopoverPopup(
     stepOut: (element) => {
       // The hide is the library's (the echo marker: its `toggle` reports nothing, also when it
       // comes alone because the container waits; heard by no listener while an `<Activity>`
-      // has detached the ref, the marker is consumed by the `toggle` of the next show), and it
+      // has detached the ref, the marker is consumed by the `toggle` of the next show: the next
+      // `toggle` of a hidden popover is an open's. Only a show and a dismissal of the reattached
+      // popup coalesced into one `toggle`, in one task, would be read as this echo), and it
       // is not a close the apply effect must wait for: a show that follows right after the
       // container's coalesces with it, as in `reshow`. No focus return: the container's own
       // hide, or its show, decides where focus goes.

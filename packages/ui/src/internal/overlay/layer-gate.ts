@@ -85,6 +85,9 @@ export interface OwnLayerGate extends LayerGate, NestedLayer {
   readonly rejoinNested: () => void;
 }
 
+/** The registration count at which `adopt` first prunes the gates of removed elements. */
+const PRUNE_MIN = 16;
+
 /**
  * A gate over the popup element `popupRef` holds (else the last one `see` recorded) and the
  * Popup's driver, read through a ref at each call (the latest committed driver); keep one per
@@ -110,6 +113,10 @@ export function createLayerGate<Popup extends HTMLElement>(
     for (const layer of nested) if (!layer.connected()) nested.delete(layer);
     return [...nested];
   };
+  // `adopt` prunes too, amortised (whenever the set doubles from its last pruned size), so the
+  // gates of nested Popups that mount and unmount while this layer stays shown (a Menu per row
+  // of a list in an open Drawer) do not pile up until its next hide or show.
+  let pruneAt = PRUNE_MIN;
   let rejoin: (() => void) | null = null;
   const stepOutNested = (popoversOnly: boolean): void => {
     for (const layer of live()) layer.stepOut(popoversOnly);
@@ -137,6 +144,10 @@ export function createLayerGate<Popup extends HTMLElement>(
     },
     adopt: (layer) => {
       nested.add(layer);
+      if (nested.size >= pruneAt) {
+        live();
+        pruneAt = Math.max(PRUNE_MIN, nested.size * 2);
+      }
     },
     connected: () => element() !== null,
     stepOut: (popoversOnly) => {

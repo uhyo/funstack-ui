@@ -413,15 +413,19 @@ the dialog at once):
   in turn: a popover part open in content that mounts with the dialog (a Combobox with
   `defaultOpen`, or a controlled `open` set in the same update as the dialog's) is shown right
   after `showModal()` / `show()`, which would otherwise hide it ("hide all popovers until") and
-  report a dismissal. When the dialog closes, `close()` hides nothing inside it: the apply
-  effect then steps out every library popup still shown inside (a popover part, or a nested
-  dialog), reported to nobody and still open in state, so a `keepMounted` dialog's hidden
+  report a dismissal. `close()` hides nothing inside the dialog: the apply effect's library
+  close first steps out every library popup still shown inside (a popover part, or a nested
+  dialog), reported to nobody and still open in state, and then calls `close()`, so focus
+  returns to the dialog's opener rather than to `<body>` (a nested modal dialog closed after
+  it would restore focus into the closed dialog); after a fact closed the dialog, the commit
+  that adopts it steps them out, so a `keepMounted` dialog's hidden
   content keeps no invisible popup in the top layer and a nested modal dialog does not leave
   the page inert; the dialog's next show brings back the ones still open, also when they do
   not re-render in that commit (a reopen during the dialog's CSS exit animation; popover.md
   2.5, "A hidden layer keeps nothing shown inside it", #258). Shown last, it takes initial focus from the dialog: a `defaultOpen`
   Menu inside focuses its first item rather than `initialFocus` (or AlertDialog's Cancel).
-- committed `false`, dialog open: set the `libraryClose` marker (2.3) and call
+- committed `false`, dialog open: step out the popups shown inside (above), set the
+  `libraryClose` marker (2.3) and call
   `close(returnValue)`, inside the same cut when `transition` is set, with the part's value, `""` for a controlled close; not
   `requestClose()`: the veto point was `openChangeAction`. Then return focus if the close commit
   unmounted the focused content (6.2).

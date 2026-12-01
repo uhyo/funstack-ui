@@ -164,6 +164,12 @@ export function useApplyOpenState<Popup extends HTMLElement>(
         // The library's own hide: the `toggle` / `close` listener recognises it by the echo
         // marker and reports nothing.
         ctx.recordCloseIntent(undefined);
+        // A dialog steps what is shown inside it out before its own `close()` (#258): a nested
+        // modal dialog closed after it would restore focus to an element inside the closed
+        // container (focus on `<body>`); closed first, focus goes back into the container, and
+        // the container's `close()` returns it to the container's opener. A popover keeps the
+        // platform's order: its `hidePopover()` hides the popovers inside it (2.6).
+        if (!hiddenByLayerShow) gate.stepOutNested(false);
         flags.markLibraryClose();
         hide(element);
       }
@@ -188,6 +194,10 @@ export function useApplyOpenState<Popup extends HTMLElement>(
     // For the enclosing layer's next show (its `rejoinNested`): this popup may not re-render in
     // that commit (content held for an exit animation, or memoised), so its apply effect would not
     // run and decide again. Cleared with this run: a disconnected effect leaves it to the next run.
+    // What it reads: `ctx.deferred` and `ctx.pending` are this run's (committed) values, which
+    // stay current because any change of them re-renders the Popup and replaces the closure;
+    // `latestInFlight()`, `latestIntent()`, `awaitingClose()` and the element's shown state are
+    // read live at the call.
     gate.setRejoin(() => {
       if (!element.isConnected) return;
       if (ctx.deferred && settled() && !isShown(element) && !flags.awaitingClose()) {
