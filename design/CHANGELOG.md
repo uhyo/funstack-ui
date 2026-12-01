@@ -20657,3 +20657,88 @@ developer checks both before the change lands. WebKit (not runnable here; the ca
 Firefox against the two-step mount (the #245 row above is the check; the window cannot
 exist without a view transition). Submenus and Combobox in the mount rows (they share the
 code path of Menu and Popover, which were probed).
+
+## 2026-12-01, #257 (implementation): the two-step mount, and the points left open
+
+On `dev/257`. Code: `useTwoStepMount` in `internal/overlay/overlay-popup.tsx`, called by
+`useDialogPopup` (Dialog, AlertDialog, Drawer), Popover, HoverCard, Menu, Combobox and
+MultiSelect, which return `null` instead of their boundary while it is `false`; the Root's
+`popupsInStepOne` count (`OverlayRootRefs`, `use-overlay-root.ts`). One wording change in
+conventions 5.1 ("For implementers"), not a change of rule: the Popup counts itself in the Root
+from its **first commit**, in an insertion effect (a side effect cannot run in render, and the
+insertion effect runs before every ref and layout effect of that commit, so the Trigger's
+check, which runs at its ref, sees it). The paragraph also names the hidden `<Activity>` as the
+second way an open can reach a Popup in step one, and what `Menu.ContextTrigger` does in the
+window.
+
+The points the design left to the developer:
+
+- **The Trigger's check and `Menu.ContextTrigger`'s.** `Dialog.Trigger`'s "no Dialog.Popup is
+  rendered" check passes when `getElementById` finds the popup **or** `popupsInStepOne` is
+  above 0. `Menu.ContextTrigger` warns "no mounted Menu.Popup" only when the count is 0; with a
+  Popup in step one it has no element to capture the pointer on, so the right-click gets the
+  browser's menu (the window exists only right after a mount commit that ran a view
+  transition of its own, a frame at most). jsdom rows: no warning for a Popup in step one
+  (Dialog, AlertDialog, Drawer, through a transition mount; a Trigger mounted while the Popup
+  stays in step one under a hidden `<Activity>`; a contextmenu on the region then), and the
+  warning still fires without a Popup. Note: in the very first commit a hidden `<Activity>`'s
+  subtree is not rendered at all (it is deferred), so a Trigger mounted with a Popup inside a
+  hidden Activity warned before #257 and still does; unchanged.
+- **An open asked for in step one ends it in render.** `setState` during render, when
+  optimistic or deferred `open` is `true` and step one is not over. Browser row: a consumer's
+  `<ViewTransition>` entering with the Root (the mount commit runs a view transition), and a
+  Trigger click from a `MutationObserver` as soon as the Trigger is inserted (after the update
+  callback, before step two): one view transition, the popup within a frame, the popup opens,
+  no console output (Dialog, Popover, Menu). jsdom: a controlled open under a hidden
+  `<Activity>` renders the element while hidden; an open set in the parent's layout effect of
+  the mount commit is shown.
+- **The #247 layer gate.** No interaction to handle: a Popup in step one renders nothing, its
+  content included, so no nested Popup exists inside a container whose element does not exist
+  yet, and nothing can queue on its gate. A nested Popup that is itself in step one inside a
+  shown container does its step two in a sync commit like any mount; its apply effect returns
+  early while `popupRef` is empty and runs normally from step two. An open asked for in step
+  one renders the element in the same render as the open, so the apply effect takes the usual
+  gate path. `nested-open-on-mount.browser.test.tsx` (the #247 rows) is unchanged and green;
+  the new rows "closed inside an outer Dialog's content" cover all eight Popups.
+- **The two rows that failed with `transition` forced on.** Both fail with the unchanged code
+  too when `transition="fade"` is forced on every Popup, so neither is the two-step mount:
+  - Combobox "a quick click on `Combobox.Label` keeps the typed text": the whole family of 11
+    label rows fails, with and without the two-step mount (Chromium, forced). `user.clear()`
+    opens the popup, which with `transition` runs the open's view transition, and the test
+    types "Ja" at machine speed in the frame react-dom prepares it: `onInputValueChange` is
+    called with `""` only and the input ends empty before the label is pressed. That is
+    5.1 item 3 (every event dropped while a view transition is prepared), on the Combobox's
+    own open; documented, nothing to change.
+  - HoverCard "disabled removes `interestfor` and closes a shown card": fails in 2 of 4
+    full-file runs with the unchanged code as well, and passes alone. Probed: the open's view
+    transition is still running (`document.__reactViewTransition` set) when the row calls
+    `rerender(disabled)`; the attribute is gone once that view transition has finished
+    (6 of 6), and the row's synchronous assertion right after `rerender` sometimes reads the
+    DOM before the commit. A test-timing artefact of the forced class, not a library fault.
+
+  One full Chromium browser run each with `transition="fade"` forced, with the two-step mount
+  and with the old behaviour (the hook forced to one step): 158 and 261 failing rows (the old
+  behaviour also fails the new rows). Rows failing only with the two-step mount: the HoverCard
+  row above, Combobox "flips above the input near the viewport bottom", a Menu submenu
+  hover-intent row, a nested Popover press row and Toast's modal-Dialog row. Reruns, forced:
+  the four (HoverCard aside) together, filtered, three times with the two-step mount: the
+  Combobox flip row failed once; alone, four times each way: always passed. The four files
+  twice each way: the Menu row failed once (two-step mount); the Menu file six more times,
+  alternating: always passed. Forced-class flakes, not the mount.
+- **#245 as a row.** `two-step-mount.browser.test.tsx`: real `mouse.click` bursts on a button
+  outside a Suspense boundary whose reveal places a closed `AlertDialog.Popup
+  transition="fade"` (`createRoot`), 40 tries, every trusted click must reach `onClick` and no
+  view transition may start. With the old behaviour (forced locally) Firefox lost 2 of 160
+  clicks; with the two-step mount none, in Chromium and Firefox. Runs in all three engines.
+
+Tests changed: jsdom `transition-boundary.test.tsx` (a closed nested Popup mounting with the
+outer content starts none; one open at its mount starts one); browser
+`transition-boundary.browser.test.tsx` ("a Dialog.Root inserted by a transition": closed
+`"none"` 0, open at mount 1; the nested-Popup row of #35 now asserts none and an inner open
+that is not held) and `popover.browser.test.tsx` (a Root inserted by a transition runs none).
+New: `internal/overlay/two-step-mount.test.tsx` (jsdom: the commits, object and callback refs,
+keepMounted, the one-step cases, hydration, `renderToString`, hidden `<Activity>`, StrictMode,
+the checks) and `two-step-mount.browser.test.tsx` (the test plan's view-transition counts for
+the eight Popups and a submenu with `"fade"`, `"none"` and a type map, `keepMounted`,
+`defaultOpen`, the pinned second reveal, the first open and close against the second, the
+mount commit with its own view transition, #245). Shared table: `__tests__/two-step-popups.tsx`.

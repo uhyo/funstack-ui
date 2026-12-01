@@ -45,3 +45,17 @@ in Firefox, clicks made right after such a reveal are no longer lost (React drop
 while it prepares a view transition). One visible change: the Popup's `ref` is `null` in the
 layout and mount effects of the component that renders it; read it in handlers or use a
 callback ref. Popups open at mount, hydrated Popups and JS-free mode are unchanged.
+
+## The two forced-transition rows (architect's open question)
+
+Forcing harness: `scratchpad force.py` style edit (default `transition` param =
+`globalThis.__forceTransition`, set to `"fade"` in `vitest.browser.setup.ts`); "old behaviour"
+= `useTwoStepMount`'s initialiser forced to `true`. Never committed.
+
+- Combobox label rows: all 11 fail both ways. `user.clear()` opens the popup with a view
+  transition, "Ja" is typed during its preparation: `onInputValueChange` sees only `""`.
+  Conventions 5.1 item 3.
+- HoverCard "disabled removes interestfor": flaky both ways (2/4 file runs old behaviour).
+  `document.__reactViewTransition` is set at the `rerender`; attribute gone after it finishes.
+- Full forced Chromium runs: 158 (two-step) vs 261 (old) failures; the 5 two-step-only rows
+  did not reproduce on reruns.
