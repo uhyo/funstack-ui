@@ -2866,7 +2866,8 @@ What a consumer can observe, and the docs of `transition` on each of these Popup
 - **The Popup's `ref` is empty during the mount commit.** A layout effect or a mount effect
   (`useEffect(…, [])`) of the component that renders the Popup reads `ref.current === null`
   there; the element is attached in the commit that follows, before paint. A callback ref
-  gets the element then, once. Code that needs the element reads the ref when it uses it (an
+  is called with the element then, once it exists (in development StrictMode React attaches,
+  detaches and attaches it again, as for any mount). Code that needs the element reads the ref when it uses it (an
   event handler), or is a callback ref. The same holds for `document.getElementById` with
   the popup's id.
 - A Popup that mounts inside a hidden `<Activity>` (a `keepMounted` panel, an outer popup's
@@ -2884,9 +2885,18 @@ Popup renders its element in the first render in which the Root's optimistic or 
 view transition's update callback has returned, about a frame (measured: 2 to 7 ms), and a
 Trigger click can land in between; or under a hidden `<Activity>`, where step two waits for
 the reveal and a controlled `open` can change meanwhile. Otherwise no event runs between the
-two commits. A right-click on a `Menu.ContextTrigger` in that window finds no element to
-capture the pointer on: the browser's menu shows, without the "no mounted Menu.Popup"
-warning.
+two commits. Outside a hidden `<Activity>` the render-time switch is defensive: the click's
+own flush renders the pending step-two update in the same batch as the open, so measured, step
+one always ends through the state update (the hidden-`<Activity>` jsdom row is what needs the
+switch). A right-click on a `Menu.ContextTrigger` in a step-one window (the frame above, or a
+Popup under a hidden `<Activity>` until the reveal) finds no element to capture the pointer
+on: the browser's menu shows, without the "no mounted Menu.Popup" warning.
+
+An effect that reads the popup element (through `popupRef`, `getElementById`, or a ref the
+Popup was given) must not have dependencies that stay equal from step one to step two: its run
+in step one sees no element and it would never run again. Run it on every commit and follow the
+element (`useShownDescriptionWarning`, `internal/use-name-warning.ts`), key it on the element
+(Dialog.Popup's `dialog` state), or work in a callback ref.
 
 Not in the rule, because the boundary is already shielded at mount by a DOM element of the
 component that mounts with it (the Root's element, the Item's `<li>`):
@@ -2908,6 +2918,7 @@ revealed with the part lies between it and the top of the inserted or revealed s
 | A hydrated Popup in the same reveals | the same (its first reveal is hydration, which starts none) |
 | `Tabs.Panel` with `keepMounted` `false` or `true` on a switch, `Accordion.Item` inserted into a mounted Accordion | the mount or reveal is the animation asked for |
 | `Collapsible.Root`, `Button` placed by a transition or a reveal | the part is visible when it mounts; `enter` animates it |
+| A mounted Popup whose `transition` changes from `undefined` to a value inside a transition | the boundary is new and the element remounts (the prop is static, development warns) |
 | A consumer's own `<ViewTransition>` | React's rule |
 
 Each of them has the event window of item 3.

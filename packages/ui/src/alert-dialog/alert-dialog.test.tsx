@@ -1114,26 +1114,31 @@ describe("AlertDialog", () => {
       expect(descriptionWarnings(error)).toHaveLength(1);
     });
 
-    it("library mode: not before the first showing; logged when it ends", async () => {
-      const user = setupUser();
-      const error = silenceErrors();
-      render(
-        <AlertDialog.Root defaultOpen={false}>
-          <AlertDialog.Trigger data-testid="trigger">Open</AlertDialog.Trigger>
-          <AlertDialog.Popup data-testid="popup">
-            <AlertDialog.Title>Session expired</AlertDialog.Title>
-            <AlertDialog.Cancel data-testid="close">OK</AlertDialog.Cancel>
-          </AlertDialog.Popup>
-        </AlertDialog.Root>,
-      );
-      await flushTasks(2);
-      expect(descriptionWarnings(error)).toHaveLength(0);
-      await openThroughTrigger(user);
-      await user.click(cancel());
-      await flushTasks(2);
-      expect(popup().open).toBe(false);
-      expect(descriptionWarnings(error)).toHaveLength(1);
-    });
+    // With `transition` the closed Popup mounts in two steps (conventions 5.1, #257): its element
+    // appears one commit after the check's first effect ran.
+    it.each([[undefined], ["fade"]] as const)(
+      "library mode: not before the first showing; logged when it ends (transition=%s)",
+      async (transition) => {
+        const user = setupUser();
+        const error = silenceErrors();
+        render(
+          <AlertDialog.Root defaultOpen={false}>
+            <AlertDialog.Trigger data-testid="trigger">Open</AlertDialog.Trigger>
+            <AlertDialog.Popup data-testid="popup" transition={transition}>
+              <AlertDialog.Title>Session expired</AlertDialog.Title>
+              <AlertDialog.Cancel data-testid="close">OK</AlertDialog.Cancel>
+            </AlertDialog.Popup>
+          </AlertDialog.Root>,
+        );
+        await flushTasks(2);
+        expect(descriptionWarnings(error)).toHaveLength(0);
+        await openThroughTrigger(user);
+        await user.click(cancel());
+        await flushTasks(2);
+        expect(popup().open).toBe(false);
+        expect(descriptionWarnings(error)).toHaveLength(1);
+      },
+    );
 
     it("a Description behind a Suspense boundary pending at the open counts once it arrives", async () => {
       const user = setupUser();

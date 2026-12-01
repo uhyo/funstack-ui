@@ -44,7 +44,9 @@ paint. React starts no document view transition for it, so the page no longer cr
 in Firefox, clicks made right after such a reveal are no longer lost (React drops every event
 while it prepares a view transition). One visible change: the Popup's `ref` is `null` in the
 layout and mount effects of the component that renders it; read it in handlers or use a
-callback ref. Popups open at mount, hydrated Popups and JS-free mode are unchanged.
+callback ref. Popups open at mount, hydrated Popups and JS-free mode are unchanged. Each such Popup costs one extra synchronous render and commit right after its mount
+(batched across the Popups of one commit), which matters only for very long lists of rows that
+each hold one.
 
 ## The two forced-transition rows (architect's open question)
 

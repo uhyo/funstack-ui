@@ -159,9 +159,22 @@ function useShownDescriptionWarningDev(
   message: string | false,
 ): void {
   const done = useRef(false);
+  // The element the listeners are on, and their removal. Keyed on the element, not on the ref
+  // object: a Popup's element can appear after its mount (the two-step mount of a closed Popup,
+  // conventions 5.1, #257) or be replaced, while the ref object stays the same.
+  const attached = useRef<{ readonly target: HTMLElement; readonly stop: () => void } | null>(null);
+  const detach = useCallback(() => {
+    attached.current?.stop();
+    attached.current = null;
+  }, []);
+  useEffect(() => detach, [detach]);
+  // Dependency-free: after every commit of the owner, follow the element the ref holds now.
   useEffect(() => {
+    // An empty ref (step one, or a Suspense hide that detached the ref) keeps what is attached.
     const target = element.current;
-    if (message === false || target === null || done.current) return;
+    if (message === false || done.current || target === null) return;
+    if (attached.current?.target === target) return;
+    detach();
     let observer: MutationObserver | null = null;
     const stop = () => {
       observer?.disconnect();
@@ -189,10 +202,13 @@ function useShownDescriptionWarningDev(
     };
     target.addEventListener("toggle", onToggle);
     target.addEventListener("close", onClose);
-    return () => {
-      stop();
-      target.removeEventListener("toggle", onToggle);
-      target.removeEventListener("close", onClose);
+    attached.current = {
+      target,
+      stop: () => {
+        stop();
+        target.removeEventListener("toggle", onToggle);
+        target.removeEventListener("close", onClose);
+      },
     };
-  }, [element, message]);
+  });
 }

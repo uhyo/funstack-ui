@@ -154,12 +154,12 @@ export function TransitionsPage() {
         What you can see: the Popup&apos;s <code>ref</code> is still <code>null</code> in the layout
         effects and mount effects (<code>useEffect(…, [])</code>) of the component that renders it,
         and <code>document.getElementById</code> finds no popup there. Read the ref when you use it
-        (in an event handler), or use a callback ref, which is called once with the element. Not
-        affected: a Popup that is open when it mounts (its mount is its enter and animates), a
-        hydrated Popup, a Popup without <code>transition</code>, and JS-free mode. Still affected: a
-        mounted Popup that a Suspense boundary hides behind its fallback and reveals again, or that
-        an <code>&lt;Activity&gt;</code> hides and reveals: that reveal starts a view transition,
-        unless a DOM element around the popup is revealed with it.
+        (in an event handler), or use a callback ref, which is called with the element once it
+        exists. Not affected: a Popup that is open when it mounts (its mount is its enter and
+        animates), a hydrated Popup, a Popup without <code>transition</code>, and JS-free mode.
+        Still affected: a mounted Popup that a Suspense boundary hides behind its fallback and
+        reveals again, or that an <code>&lt;Activity&gt;</code> hides and reveals: that reveal
+        starts a view transition, unless a DOM element around the popup is revealed with it.
       </p>
       <ConceptExample component="Button" href="/components/button">
         <p>

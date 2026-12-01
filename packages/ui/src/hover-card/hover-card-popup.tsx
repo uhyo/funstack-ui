@@ -2,9 +2,9 @@
 import type { ComponentPropsWithRef, CSSProperties, ReactNode, ViewTransitionClass } from "react";
 import type { AnchorAlign, AnchorSide } from "../internal/overlay/anchor-position.js";
 import { eventSource } from "../internal/overlay/invokers.js";
+import { useTwoStepMount } from "../internal/overlay/overlay-popup.js";
 import { usePopoverPopup } from "../internal/overlay/use-popover-popup.js";
 import { useAnchoredPlacement } from "../internal/overlay/use-resolved-placement.js";
-import { useTwoStepMount } from "../internal/overlay/overlay-popup.js";
 import { useTransitionBoundary } from "../internal/transition-boundary.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";

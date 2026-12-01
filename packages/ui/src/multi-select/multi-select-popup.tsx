@@ -8,8 +8,8 @@ import type {
   ViewTransitionClass,
 } from "react";
 import { listenInvokerPresses } from "../internal/overlay/invokers.js";
-import { usePopoverPopup } from "../internal/overlay/use-popover-popup.js";
 import { useTwoStepMount } from "../internal/overlay/overlay-popup.js";
+import { usePopoverPopup } from "../internal/overlay/use-popover-popup.js";
 import { useTransitionBoundary } from "../internal/transition-boundary.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useElementCheck } from "../internal/use-element-check.js";

@@ -345,7 +345,10 @@ describe("the first open and close after a two-step mount animate as the second"
 describe("a mount commit that runs a view transition of its own", () => {
   // The consumer's boundary enters with the page: React runs that commit as a view transition,
   // and step two's sync render waits for its update callback. A click made as soon as the
-  // Trigger exists can land before step two; step one then ends in render (conventions 5.1).
+  // Trigger exists lands in that window; the row checks that it opens the popup and logs
+  // nothing, whatever ends step one. (In practice the click's flush renders the pending step-two
+  // update in the same batch; the render-time switch of `useTwoStepMount` is pinned by the jsdom
+  // row "a controlled open under a hidden <Activity>".)
   it.each([
     ["Dialog", TWO_STEP_POPUPS.find((entry) => entry.name === "Dialog")!.render],
     ["Popover", TWO_STEP_POPUPS.find((entry) => entry.name === "Popover")!.render],

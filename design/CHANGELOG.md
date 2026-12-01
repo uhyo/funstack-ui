@@ -20677,21 +20677,24 @@ The points the design left to the developer:
   rendered" check passes when `getElementById` finds the popup **or** `popupsInStepOne` is
   above 0. `Menu.ContextTrigger` warns "no mounted Menu.Popup" only when the count is 0; with a
   Popup in step one it has no element to capture the pointer on, so the right-click gets the
-  browser's menu (the window exists only right after a mount commit that ran a view
-  transition of its own, a frame at most). jsdom rows: no warning for a Popup in step one
+  browser's menu (the window exists right after a mount commit that ran a view transition of
+  its own, a frame at most, and while the Popup sits in a hidden `<Activity>`, until the
+  reveal). jsdom rows: no warning for a Popup in step one
   (Dialog, AlertDialog, Drawer, through a transition mount; a Trigger mounted while the Popup
   stays in step one under a hidden `<Activity>`; a contextmenu on the region then), and the
   warning still fires without a Popup. Note: in the very first commit a hidden `<Activity>`'s
   subtree is not rendered at all (it is deferred), so a Trigger mounted with a Popup inside a
   hidden Activity warned before #257 and still does; unchanged.
 - **An open asked for in step one ends it in render.** `setState` during render, when
-  optimistic or deferred `open` is `true` and step one is not over. Browser row: a consumer's
-  `<ViewTransition>` entering with the Root (the mount commit runs a view transition), and a
-  Trigger click from a `MutationObserver` as soon as the Trigger is inserted (after the update
-  callback, before step two): one view transition, the popup within a frame, the popup opens,
-  no console output (Dialog, Popover, Menu). jsdom: a controlled open under a hidden
-  `<Activity>` renders the element while hidden; an open set in the parent's layout effect of
-  the mount commit is shown.
+  optimistic or deferred `open` is `true` and step one is not over. The switch is pinned by
+  the jsdom row "a controlled open under a hidden `<Activity>`" (the element is rendered while
+  hidden). Browser row: a consumer's `<ViewTransition>` entering with the Root (the mount
+  commit runs a view transition), and a Trigger click from a `MutationObserver` as soon as the
+  Trigger is inserted: one view transition, the popup within a frame, the popup opens, no
+  console output (Dialog, Popover, Menu). It checks that a click in that window opens the
+  popup, whatever ends step one; it passes without the switch too (review of #257), because
+  the click's flush renders the pending step-two update in the same batch. jsdom also: an
+  open set in the parent's layout effect of the mount commit is shown.
 - **The #247 layer gate.** No interaction to handle: a Popup in step one renders nothing, its
   content included, so no nested Popup exists inside a container whose element does not exist
   yet, and nothing can queue on its gate. A nested Popup that is itself in step one inside a
@@ -20742,3 +20745,26 @@ the checks) and `two-step-mount.browser.test.tsx` (the test plan's view-transiti
 the eight Popups and a submenu with `"fade"`, `"none"` and a type map, `keepMounted`,
 `defaultOpen`, the pinned second reveal, the first open and close against the second, the
 mount commit with its own view transition, #245). Shared table: `__tests__/two-step-popups.tsx`.
+
+## 2026-12-01, #257 (review fixes): effects that read the popup element; one more mount in the list
+
+From the review of `dev/257` (`memo/reviewer/review-257.md`). Conventions 5.1:
+
+- "For implementers" gains a rule: an effect that reads the popup element must not have
+  dependencies that stay equal from step one to step two (its step-one run sees no element and
+  it never runs again); run it on every commit and follow the element, key it on the element,
+  or use a callback ref. Found by the review: AlertDialog's "no description" development check
+  (`useShownDescriptionWarning`, `internal/use-name-warning.ts`) read `popupRef` once with
+  stable deps, so it never fired for a closed client-mounted `AlertDialog.Popup` with
+  `transition`. It now follows the element after every commit of its owner (an empty ref keeps
+  what is attached). Row: alert-dialog.test.tsx "library mode: not before the first showing;
+  logged when it ends" with `transition` `undefined` and `"fade"` (the `"fade"` row fails
+  with the old hook).
+- The same paragraph says the render-time switch is defensive outside a hidden `<Activity>`
+  (measured: a click in the view-transition window is flushed with the pending step-two
+  update), and that a ContextTrigger's step-one window also lasts while the Popup sits in a
+  hidden `<Activity>`.
+- "Mounts that still start a view transition" lists a mounted Popup whose `transition` changes
+  from `undefined` to a value inside a transition (the remount places a new boundary).
+- The callback-ref sentence no longer says "once": in development StrictMode React attaches,
+  detaches and attaches a ref on mount.
