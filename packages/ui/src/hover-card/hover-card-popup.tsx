@@ -4,6 +4,7 @@ import type { AnchorAlign, AnchorSide } from "../internal/overlay/anchor-positio
 import { eventSource } from "../internal/overlay/invokers.js";
 import { usePopoverPopup } from "../internal/overlay/use-popover-popup.js";
 import { useAnchoredPlacement } from "../internal/overlay/use-resolved-placement.js";
+import { useTwoStepMount } from "../internal/overlay/overlay-popup.js";
 import { useTransitionBoundary } from "../internal/transition-boundary.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
@@ -146,6 +147,7 @@ export function HoverCardPopup({
   const ctx = useHoverCardContext("HoverCard.Popup");
   const { ids, suppressed, triggerRef } = ctx;
 
+  const rendered = useTwoStepMount(ctx, true, transition);
   const { setElement, renderContent } = usePopoverPopup(ctx, {
     part: "HoverCard.Popup",
     keepMounted,
@@ -191,13 +193,15 @@ export function HoverCardPopup({
     ref,
   });
 
-  return useTransitionBoundary(
+  const boundary = useTransitionBoundary(
     "HoverCard.Popup",
     transition,
     ctx.instanceType,
     element,
     ctx.deferred,
   );
+  // Step one of a closed Popup's two-step mount renders nothing (conventions 5.1, #257).
+  return rendered ? boundary : null;
 }
 
 HoverCardPopup.displayName = "HoverCardPopup";

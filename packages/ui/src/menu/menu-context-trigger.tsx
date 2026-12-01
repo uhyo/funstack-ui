@@ -195,10 +195,20 @@ export function MenuContextTrigger({
     };
   }, []);
 
-  /** The popup element to capture on and open, or `null` (no Popup mounted: nothing opens). */
+  /**
+   * The popup element to capture on and open, or `null` (no Popup mounted: nothing opens).
+   * A Popup in step one of its two-step mount (conventions 5.1, #257) has no element yet: that
+   * window exists only right after a mount commit that ran a view transition of its own, a frame
+   * at most, and the browser's menu shows then, without the warning.
+   */
   const popupElement = (): HTMLElement | null => {
     const popup = popover.popupRef.current;
-    if (popup === null && isDev && !warnedNoPopup.current) {
+    if (
+      popup === null &&
+      isDev &&
+      !warnedNoPopup.current &&
+      popover.popupsInStepOne.current === 0
+    ) {
       warnedNoPopup.current = true;
       console.error(
         "Menu.ContextTrigger: a context menu was requested but the Menu.Root has no mounted " +

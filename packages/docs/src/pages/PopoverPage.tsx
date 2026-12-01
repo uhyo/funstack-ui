@@ -359,7 +359,7 @@ export function PopoverPage() {
             name: "transition",
             type: "ViewTransitionClass",
             description:
-              "Library mode only. The class of the `<ViewTransition>` around the popup element; without it no boundary is rendered. A string animates this popover's own opens and closes that the library dispatched (the Trigger, a Close part) and its own mount and unmount ([only as the top of what is inserted or removed](/concepts/transitions#mount-unmount)), in all engines; nothing else (not another popover, not an unrelated transition, not content that changes inside). A controlled `open` you change in your own transition needs a map keyed on `fsui-popover-open` / `fsui-popover-close` plus `addTransitionType` ([recipe](/concepts/transitions#controlled)). A type map is React's: it names every popover that has it and that a commit with its types reaches, and each plays the class; end it with `default: \"none\"` ([Type maps](/concepts/transitions#type-maps)). Dismissals animate with CSS only.  Keep it static: changing it remounts the popup. Any value, `\"none\"` included, makes a mount or `<Activity>` reveal of the Popup inside a transition run the page cross-fade; a plain open does not. While a view transition runs, the popup's CSS transitions are cut for the library's own show or hide (a `@keyframes` animation is not, and a dismissal keeps its CSS exit).",
+              "Library mode only. The class of the `<ViewTransition>` around the popup element; without it no boundary is rendered. A string animates this popover's own opens and closes that the library dispatched (the Trigger, a Close part) and its own mount and unmount ([only as the top of what is inserted or removed](/concepts/transitions#mount-unmount)), in all engines; nothing else (not another popover, not an unrelated transition, not content that changes inside). A controlled `open` you change in your own transition needs a map keyed on `fsui-popover-open` / `fsui-popover-close` plus `addTransitionType` ([recipe](/concepts/transitions#controlled)). A type map is React's: it names every popover that has it and that a commit with its types reaches, and each plays the class; end it with `default: \"none\"` ([Type maps](/concepts/transitions#type-maps)). Dismissals animate with CSS only.  Keep it static: changing it remounts the popup. Any value, `\"none\"` included, makes a mount of the Popup while it is open, or a second reveal of a mounted Popup by `<Suspense>` or `<Activity>`, inside a transition run the page cross-fade; a plain open does not, and neither does the mount of a closed Popup: it renders its element one commit after its mount, before paint, so its `ref` is still empty in the mount effects of the component that renders it ([two-step mount](/concepts/transitions#closed-popups)). While a view transition runs, the popup's CSS transitions are cut for the library's own show or hide (a `@keyframes` animation is not, and a dismissal keeps its CSS exit).",
           },
           ...functionProps("PopoverPopupState"),
           renderProp("dialog", "PopoverPopupState"),
@@ -601,9 +601,12 @@ export function PopoverPage() {
           </li>
           <li>
             A plain open starts no document view transition: the content mounts under the
-            already-mounted popover element. A Popup with <code>transition</code> that itself mounts
+            already-mounted popover element. A closed Popup with <code>transition</code> that mounts
             inside a transition (a Root inserted by one, a nested Popup mounting with the outer
-            content) runs the page cross-fade (
+            content) starts none either: it renders its element one commit after its mount, before
+            paint (<a href="/concepts/transitions#closed-popups">two-step mount</a>). One that is
+            open when it mounts, or a mounted one that <code>&lt;Suspense&gt;</code> or{" "}
+            <code>&lt;Activity&gt;</code> reveals again, runs the page cross-fade (
             <a href="/concepts/transitions#transition-prop">the transition prop</a>, issue{" "}
             <a href="https://github.com/uhyo/funstack-ui/issues/35">#35</a>). The page receives no
             pointer events while a view transition runs: keep them short.
@@ -840,9 +843,10 @@ export function PopoverPage() {
 </Popover.Root>`}</CodeBlock>
       <p>
         Opening the inner keeps the outer open; Escape closes the inner and focus returns to
-        "Permissions"; a click outside closes both. Outer parts must sit outside the inner Root.
-        Leave <code>transition</code> off an inner Popup unless you want the animation (it pays the
-        page cross-fade when it mounts with the outer content). In Safari, a nested popover with{" "}
+        "Permissions"; a click outside closes both. Outer parts must sit outside the inner Root. An
+        inner Popup with <code>transition</code> that is closed when the outer content mounts costs
+        the outer open nothing (<a href="/concepts/transitions#closed-popups">two-step mount</a>);
+        one that is open then pays the page cross-fade. In Safari, a nested popover with{" "}
         <code>position-try-fallbacks</code> can hang (WebKit bug 302008): give the inner Popup{" "}
         <code>side={"{null}"}</code> and place it in CSS if you hit it.
       </p>

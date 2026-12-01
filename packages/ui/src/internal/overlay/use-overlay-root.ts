@@ -160,6 +160,14 @@ export interface OverlayRootRefs<Popup extends HTMLElement> {
   readonly triggerRef: RefObject<HTMLElement | null>;
   /** The popup element, set by the Popup's ref; how Close reaches `hidePopover()` / `close()`. */
   readonly popupRef: RefObject<Popup | null>;
+  /**
+   * How many of the Root's Popups are mounted and in step one of the two-step mount (conventions
+   * 5.1, "A closed Popup mounts in two steps", #257): rendered, but no element yet. Written by the
+   * Popup in an insertion effect, which runs before every ref and layout effect of the commit, so
+   * a part that looks for the Popup at mount (Dialog.Trigger's development check,
+   * Menu.ContextTrigger) counts it as rendered.
+   */
+  readonly popupsInStepOne: RefObject<number>;
 }
 
 /**
@@ -345,6 +353,7 @@ export function useOverlayRoot<
     });
   const triggerRef = useRef<HTMLElement | null>(null);
   const popupRef = useRef<Popup | null>(null);
+  const popupsInStepOne = useRef(0);
   const closeIntent = useRef<OverlayCloseIntent | undefined>(undefined);
 
   // The optimistic value of the last commit, for callers that run after an `await` (a Close
@@ -505,6 +514,7 @@ export function useOverlayRoot<
       latestIntent,
       triggerRef,
       popupRef,
+      popupsInStepOne,
       recordCloseIntent,
       takeCloseIntent,
     }),

@@ -309,7 +309,7 @@ export function DialogPage() {
             name: "transition",
             type: "ViewTransitionClass",
             description:
-              "Library mode only. The class of the `<ViewTransition>` around the dialog; without it no boundary is rendered. A string animates this dialog's own opens and closes that the library dispatched (the Trigger, a Close part, a Form submit or settled action, a foreign close command) and its own mount and unmount ([only as the top of what is inserted or removed](/concepts/transitions#mount-unmount)), in all engines; nothing else (not another dialog, not an unrelated transition, not content that changes inside). A controlled `open` you change in your own transition needs a map keyed on `fsui-dialog-open` / `fsui-dialog-close` plus `addTransitionType` ([recipe](/concepts/transitions#controlled)). A type map is React's: it names every dialog that has it and that a commit with its types reaches, and each plays the class; end it with `default: \"none\"` ([Type maps](/concepts/transitions#type-maps)). Dismissals animate with CSS only.  Keep it static: changing it remounts the popup. Any value, `\"none\"` included, makes a mount or `<Activity>` reveal of the Popup inside a transition run the page cross-fade; a plain open does not. While a view transition runs, the popup's CSS transitions are cut for the library's own show or hide (a `@keyframes` animation is not, and a dismissal keeps its CSS exit).",
+              "Library mode only. The class of the `<ViewTransition>` around the dialog; without it no boundary is rendered. A string animates this dialog's own opens and closes that the library dispatched (the Trigger, a Close part, a Form submit or settled action, a foreign close command) and its own mount and unmount ([only as the top of what is inserted or removed](/concepts/transitions#mount-unmount)), in all engines; nothing else (not another dialog, not an unrelated transition, not content that changes inside). A controlled `open` you change in your own transition needs a map keyed on `fsui-dialog-open` / `fsui-dialog-close` plus `addTransitionType` ([recipe](/concepts/transitions#controlled)). A type map is React's: it names every dialog that has it and that a commit with its types reaches, and each plays the class; end it with `default: \"none\"` ([Type maps](/concepts/transitions#type-maps)). Dismissals animate with CSS only.  Keep it static: changing it remounts the popup. Any value, `\"none\"` included, makes a mount of the Popup while it is open, or a second reveal of a mounted Popup by `<Suspense>` or `<Activity>`, inside a transition run the page cross-fade; a plain open does not, and neither does the mount of a closed Popup: it renders its element one commit after its mount, before paint, so its `ref` is still empty in the mount effects of the component that renders it ([two-step mount](/concepts/transitions#closed-popups)). While a view transition runs, the popup's CSS transitions are cut for the library's own show or hide (a `@keyframes` animation is not, and a dismissal keeps its CSS exit).",
           },
           ...functionProps("DialogPopupState"),
           renderProp("dialog", "DialogPopupState"),
@@ -675,9 +675,13 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
           </li>
           <li>
             A plain open with <code>transition="none"</code> starts no document view transition (the
-            content mounts under the already-mounted <code>&lt;dialog&gt;</code>). A Root inserted
-            by a transition with <code>transition</code> on its Popup, or a nested Popup with{" "}
-            <code>transition</code> that mounts with the outer content, runs the page cross-fade (
+            content mounts under the already-mounted <code>&lt;dialog&gt;</code>). A closed Popup
+            that mounts in a transition (a Root inserted by one, a nested Popup mounting with the
+            outer content, a table a Suspense boundary reveals) starts none either: it renders its{" "}
+            <code>&lt;dialog&gt;</code> one commit after its mount, before paint (
+            <a href="/concepts/transitions#closed-popups">two-step mount</a>). A Popup that is open
+            when it mounts, or a mounted one that <code>&lt;Suspense&gt;</code> or{" "}
+            <code>&lt;Activity&gt;</code> reveals again, runs the page cross-fade (
             <a href="https://github.com/uhyo/funstack-ui/issues/35">issue #35</a>).
           </li>
         </ul>
@@ -918,8 +922,10 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
         A <code>&lt;ViewTransition&gt;</code> that mounts inside a transition runs the page
         cross-fade (<a href="/concepts/transitions#transition-prop">the transition prop</a>, issue{" "}
         <a href="https://github.com/uhyo/funstack-ui/issues/35">#35</a>). In a library-mode dialog
-        that happens when the content mounts parts that render one, such as a nested Dialog or a
-        control with <code>transition</code> set.
+        that happens when the content mounts parts that render one, such as a control with{" "}
+        <code>transition</code> set. A nested Dialog that is closed at that moment does not: a
+        closed Popup mounts in two steps (
+        <a href="/concepts/transitions#closed-popups">two-step mount</a>).
       </p>
     </DocPage>
   );

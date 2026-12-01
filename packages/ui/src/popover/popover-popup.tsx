@@ -9,7 +9,7 @@ import type {
 import type { AnchorAlign, AnchorSide } from "../internal/overlay/anchor-position.js";
 import { useTransitionBoundary } from "../internal/transition-boundary.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
-import { useJsFreePropWarnings } from "../internal/overlay/overlay-popup.js";
+import { useJsFreePropWarnings, useTwoStepMount } from "../internal/overlay/overlay-popup.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
 import { usePopoverPopup } from "../internal/overlay/use-popover-popup.js";
 import { useAnchoredPlacement } from "../internal/overlay/use-resolved-placement.js";
@@ -176,6 +176,7 @@ export function PopoverPopup({
   const { ids } = ctx;
 
   useJsFreePropWarnings("Popover.Popup", "popover", isLibrary, transition, keepMounted);
+  const rendered = useTwoStepMount(ctx, isLibrary, transition);
 
   const { setElement, renderContent } = usePopoverPopup(ctx, {
     part: "Popover.Popup",
@@ -228,13 +229,15 @@ export function PopoverPopup({
     ref,
   });
 
-  return useTransitionBoundary(
+  const boundary = useTransitionBoundary(
     "Popover.Popup",
     isLibrary ? transition : undefined,
     ctx.instanceType,
     element,
     ctx.deferred,
   );
+  // Step one of a closed Popup's two-step mount renders nothing (conventions 5.1, #257).
+  return rendered ? boundary : null;
 }
 
 PopoverPopup.displayName = "PopoverPopup";

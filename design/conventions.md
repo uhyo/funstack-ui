@@ -2875,13 +2875,18 @@ What a consumer can observe, and the docs of `transition` on each of these Popup
 
 For implementers: a part or a development check that looks for the Popup at mount (the
 Trigger's "no Popup is rendered for this Root" check, `Menu.ContextTrigger`'s) must count a
-Popup in step one as rendered; the Popup registers itself with the Root from its first
-render, not from its element's ref. Step one ends early when an open is asked for: the
+Popup in step one as rendered; the Popup counts itself in the Root (`popupsInStepOne`) from
+its first commit, in an insertion effect, which runs before every ref and layout effect of
+that commit, not from its element's ref. Step one ends early when an open is asked for: the
 Popup renders its element in the first render in which the Root's optimistic or deferred
 `open` is `true`. That can only happen when the mount commit itself ran a view transition
 (a consumer's boundary entering with the page): React holds the sync render until that
 view transition's update callback has returned, about a frame (measured: 2 to 7 ms), and a
-Trigger click can land in between. Otherwise no event runs between the two commits.
+Trigger click can land in between; or under a hidden `<Activity>`, where step two waits for
+the reveal and a controlled `open` can change meanwhile. Otherwise no event runs between the
+two commits. A right-click on a `Menu.ContextTrigger` in that window finds no element to
+capture the pointer on: the browser's menu shows, without the "no mounted Menu.Popup"
+warning.
 
 Not in the rule, because the boundary is already shielded at mount by a DOM element of the
 component that mounts with it (the Root's element, the Item's `<li>`):

@@ -80,7 +80,9 @@ export function TransitionsPage() {
         has a cost: when the part mounts or is revealed in a transition (a tab switch with{" "}
         <code>keepMounted</code> <code>false</code> or <code>true</code>, a part inside a dialog
         that opens), React starts a document view transition. The browser then cross-fades the whole
-        page for 250 ms, and the next transition commit waits for it.
+        page for 250 ms, and the next transition commit waits for it. A closed popup is the
+        exception: it mounts in two steps and starts none (
+        <a href="#closed-popups">Closed popups</a>).
       </p>
       <ConceptExample component="Tabs" href="/components/tabs">
         <p>
@@ -134,6 +136,30 @@ export function TransitionsPage() {
         commit. To animate that, put your own <code>&lt;ViewTransition&gt;</code> around the
         outermost element that is inserted or removed. Like any boundary, it starts a document view
         transition when it mounts in a transition (<a href="#transition-prop">the cost above</a>).
+      </p>
+      <h4 id="closed-popups">Closed popups mount in two steps</h4>
+      <p>
+        A popup is usually placed long before it opens: a row's <code>AlertDialog</code> in a table
+        that a Suspense boundary reveals, a <code>Popover</code> on a page a navigation mounts, a
+        nested <code>Dialog</code> in the content of another. If its Popup has{" "}
+        <code>transition</code>, its boundary would be placed in that transition and start a
+        document view transition with nothing visible to animate. So the Popup of a Dialog,
+        AlertDialog, Drawer, Popover, HoverCard, Menu (a submenu&apos;s too), Combobox and
+        MultiSelect that is closed when it mounts on the client renders nothing in its mount commit,
+        and its element inside the boundary in a synchronous commit right after, before the browser
+        paints. React starts no view transition for that commit. The element is created once; every
+        open after that is an update and animates as usual.
+      </p>
+      <p>
+        What you can see: the Popup&apos;s <code>ref</code> is still <code>null</code> in the layout
+        effects and mount effects (<code>useEffect(…, [])</code>) of the component that renders it,
+        and <code>document.getElementById</code> finds no popup there. Read the ref when you use it
+        (in an event handler), or use a callback ref, which is called once with the element. Not
+        affected: a Popup that is open when it mounts (its mount is its enter and animates), a
+        hydrated Popup, a Popup without <code>transition</code>, and JS-free mode. Still affected: a
+        mounted Popup that a Suspense boundary hides behind its fallback and reveals again, or that
+        an <code>&lt;Activity&gt;</code> hides and reveals: that reveal starts a view transition,
+        unless a DOM element around the popup is revealed with it.
       </p>
       <ConceptExample component="Button" href="/components/button">
         <p>
@@ -412,11 +438,16 @@ useEffect(() => {
           needed for Firefox and does nothing for point 1.
         </li>
         <li>
-          <strong>A keystroke can be lost.</strong> A character typed in the frame in which React
-          starts a view transition never reaches <code>onChange</code>, and the commit writes the
-          old value back into a controlled input. Nothing in CSS prevents it: do not start view
-          transitions while the user types (a string <code>transition</code> on a Combobox popup
-          starts none after the open).
+          <strong>Every event in the frame in which React starts a view transition is lost.</strong>{" "}
+          React switches its event handling off while it prepares a view transition and back on in
+          the transition&apos;s update callback, about one frame later. An event the browser
+          delivers in between calls no handler, yours or the library&apos;s, and is not replayed: a
+          click is lost (Firefox delivers clicks there often; Chromium rarely), and a character
+          typed then never reaches <code>onChange</code>, so the commit writes the old value back
+          into a controlled input. Nothing in CSS prevents it, and a view transition in which
+          nothing animates has the same window: do not start view transitions while the user acts (a
+          string <code>transition</code> on a Combobox popup starts none after the open; a closed
+          popup starts none when it mounts, <a href="#closed-popups">Closed popups</a>).
         </li>
         <li>While a view transition runs, every later transition commit waits for it.</li>
       </ol>
@@ -428,15 +459,16 @@ useEffect(() => {
 
       <h4 id="background-updates">Background updates while the user types</h4>
       <p>
-        The lost keystroke (point 3) applies to every view transition, including one the user did
-        not cause. React starts a document view transition for a transition commit when a boundary
-        (your own <code>&lt;ViewTransition&gt;</code> or a part with <code>transition</code>):
+        The lost input (point 3) applies to every view transition, including one the user did not
+        cause. React starts a document view transition for a transition commit when a boundary (your
+        own <code>&lt;ViewTransition&gt;</code> or a part with <code>transition</code>):
       </p>
       <ul>
         <li>
           mounts, or is revealed by <code>&lt;Activity&gt;</code>, at the top of the inserted
           content (<a href="#mount-unmount">Mount and unmount</a>), whatever its classes resolve to,{" "}
-          <code>"none"</code> included;
+          <code>"none"</code> included (a closed popup excepted:{" "}
+          <a href="#closed-popups">Closed popups</a>);
         </li>
         <li>
           is reached by the commit or unmounts, when its class for that commit is not{" "}

@@ -241,11 +241,14 @@ describe("Dialog open", () => {
     expectNotHeld(result);
   });
 
-  it('with transition="none": the nested Popup mount starts one (react-dom 19.3)', async () => {
+  // The closed nested Popup mounts in two steps (conventions 5.1, #257): its boundary is placed in
+  // a sync-lane commit after the outer open's, so #35's cross-fade and delayed inner open are gone.
+  it('with transition="none": the closed nested Popup mount starts none (two-step mount), the inner open is not delayed', async () => {
     render(<Nested transition="none" />);
     const result = await run();
     log('Dialog nested transition="none"', result);
-    expect(vt.calls()).toBeGreaterThanOrEqual(1);
+    expectNotHeld(result);
+    expect(vt.calls()).toBe(0);
   });
 
   // memo/reviewer/dialog.md: a plain open mounts the content under the always-mounted <dialog>,
@@ -282,15 +285,18 @@ describe("Dialog open", () => {
     );
   }
 
-  it.each<[string, ViewTransitionClass | undefined, boolean, number]>([
-    ["library, no transition", undefined, true, 0],
-    ['library, transition="none"', "none", true, 1],
-    ['JS-free, transition="none" (ignored)', "none", false, 0],
-  ])("a Dialog.Root inserted by a transition (%s)", async (_label, transition, library, n) => {
+  // A closed library Popup mounts in two steps (conventions 5.1, #257): its boundary is placed in
+  // a sync-lane commit, which starts none. One that is open at its mount is an enter.
+  it.each<[string, ViewTransitionClass | undefined, { defaultOpen?: boolean }, number]>([
+    ["library, no transition", undefined, { defaultOpen: false }, 0],
+    ['library, closed, transition="none" (two-step mount)', "none", { defaultOpen: false }, 0],
+    ['library, open at mount, transition="none"', "none", { defaultOpen: true }, 1],
+    ['JS-free, transition="none" (ignored)', "none", {}, 0],
+  ])("a Dialog.Root inserted by a transition (%s)", async (_label, transition, rootProps, n) => {
     silenceErrors();
     render(
       <Inserted>
-        <Dialog.Root {...(library && { defaultOpen: false })}>
+        <Dialog.Root {...rootProps}>
           <Dialog.Popup data-testid="popup" aria-label="inserted" transition={transition}>
             content
           </Dialog.Popup>

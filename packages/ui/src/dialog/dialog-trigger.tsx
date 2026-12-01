@@ -133,13 +133,16 @@ export function useDialogTrigger(
           : null),
   );
   // A Trigger without a Popup opens nothing (design 14, dev warnings). Checked when the Trigger's
-  // element attaches: the commit's DOM is complete by then, Popup included.
+  // element attaches: the commit's DOM is complete by then, Popup included, except a Popup in
+  // step one of its two-step mount, which has no element yet and counts itself in the Root
+  // (conventions 5.1, #257).
+  const { popupsInStepOne } = ctx;
   const checkPopup = useElementCheck(
     isDev &&
       ((element) =>
         // The Trigger's own document: a root rendered into an iframe's document has its Popup
         // there.
-        element.ownerDocument.getElementById(ids.popup) === null
+        element.ownerDocument.getElementById(ids.popup) === null && popupsInStepOne.current === 0
           ? `${namespace}.Trigger: no ${namespace}.Popup is rendered for this ${namespace}.Root; ` +
             "the trigger opens nothing."
           : null),

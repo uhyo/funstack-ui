@@ -1059,7 +1059,8 @@ describe("Popover (browser)", () => {
       });
     });
 
-    it('transition="none": a plain open runs none (shielded); a Root inserted by a transition runs one', async () => {
+    // The Root inserted closed mounts its Popup in two steps (conventions 5.1, #257): none either.
+    it('transition="none": a plain open runs none (shielded); a Root inserted by a transition runs none (two-step mount)', async () => {
       function Inserted() {
         const [shown, setShown] = useState(false);
         return (
@@ -1077,13 +1078,13 @@ describe("Popover (browser)", () => {
       }
       render(<Inserted />);
       screen.getByTestId("insert").click();
-      await expect.poll(() => screen.queryByTestId("trigger")).not.toBeNull();
-      await expect.poll(() => vt.calls.length).toBe(1);
-      await vt.transitions[0]!.finished;
+      await expect.poll(() => screen.queryByTestId("popup")).not.toBeNull();
+      await quietPeriod(50, "the inserted Root must not start a view transition");
+      expect(vt.calls).toHaveLength(0);
       trigger().click();
       await expect.poll(() => isOpen()).toBe(true);
       await quietPeriod(50, "the shielded open must not start a view transition");
-      expect(vt.calls).toHaveLength(1);
+      expect(vt.calls).toHaveLength(0);
     });
   });
 

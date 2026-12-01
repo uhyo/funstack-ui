@@ -9,6 +9,7 @@ import type {
 } from "react";
 import { dataAttr } from "../internal/data-attr.js";
 import { listenInvokerPresses } from "../internal/overlay/invokers.js";
+import { useTwoStepMount } from "../internal/overlay/overlay-popup.js";
 import { useTransitionBoundary } from "../internal/transition-boundary.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useElementCheck } from "../internal/use-element-check.js";
@@ -129,6 +130,7 @@ export function ComboboxPopup({
   const ctx = useComboboxContext("Combobox.Popup");
   const { popover } = ctx;
 
+  const rendered = useTwoStepMount(popover, true, transition);
   const { setElement, renderContent } = usePopoverPopup(popover, {
     part: "Combobox.Popup",
     // Focus stays in the input: nothing inside the popup is ever focused.
@@ -186,13 +188,15 @@ export function ComboboxPopup({
     ref,
   });
 
-  return useTransitionBoundary(
+  const boundary = useTransitionBoundary(
     "Combobox.Popup",
     transition,
     popover.instanceType,
     element,
     popover.deferred,
   );
+  // Step one of a closed Popup's two-step mount renders nothing (conventions 5.1, #257).
+  return rendered ? boundary : null;
 }
 
 ComboboxPopup.displayName = "ComboboxPopup";

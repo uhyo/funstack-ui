@@ -17,6 +17,7 @@ import {
   useCloseHold,
   useInitialFocusTarget,
   useJsFreePropWarnings,
+  useTwoStepMount,
 } from "../internal/overlay/overlay-popup.js";
 import { createPopupFlags, showWithFocus } from "../internal/overlay/overlay-show.js";
 import { useApplyOpenState } from "../internal/overlay/use-apply-open-state.js";
@@ -262,6 +263,7 @@ export function useDialogPopup(
   useModalRegistration(dialog);
 
   useJsFreePropWarnings(part, "dialog", isLibrary, transition, keepMounted);
+  const rendered = useTwoStepMount(ctx, isLibrary, transition);
 
   const checkElement = useElementCheck<HTMLDialogElement>(
     isDev &&
@@ -579,11 +581,13 @@ export function useDialogPopup(
     ref: libraryRef,
   });
 
-  return useTransitionBoundary(
+  const boundary = useTransitionBoundary(
     part,
     isLibrary ? transition : undefined,
     ctx.instanceType,
     element,
     ctx.deferred,
   );
+  // Step one of a closed Popup's two-step mount renders nothing (conventions 5.1, #257).
+  return rendered ? boundary : null;
 }

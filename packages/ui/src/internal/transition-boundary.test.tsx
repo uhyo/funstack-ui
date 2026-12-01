@@ -393,11 +393,33 @@ describe("Dialog", () => {
     expect(calls).not.toHaveBeenCalled();
   });
 
-  it('with transition="none" the nested Popup mounting with the outer content starts one', async () => {
+  it('with transition="none" a closed nested Popup mounting with the outer content starts none (two-step mount, #257)', async () => {
     const user = setupUser();
     render(tree("none"));
     await user.click(screen.getByRole("button", { name: "Outer" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Inner" })).toBeInTheDocument());
+    await waitFor(() =>
+      expect(document.querySelector('dialog[aria-label="inner"]')).toBeInTheDocument(),
+    );
+    expect(calls).not.toHaveBeenCalled();
+  });
+
+  it('with transition="none" a nested Popup that is open when it mounts with the outer content starts one (its enter)', async () => {
+    const user = setupUser();
+    render(
+      <Dialog.Root defaultOpen={false}>
+        <Dialog.Trigger>Outer</Dialog.Trigger>
+        <Dialog.Popup aria-label="outer" transition="none">
+          <Dialog.Root defaultOpen>
+            <Dialog.Popup aria-label="inner" transition="none">
+              inner content
+            </Dialog.Popup>
+          </Dialog.Root>
+        </Dialog.Popup>
+      </Dialog.Root>,
+    );
+    await user.click(screen.getByRole("button", { name: "Outer" }));
+    await waitFor(() => expect(screen.getByText("inner content")).toBeInTheDocument());
     expect(calls).toHaveBeenCalled();
   });
 

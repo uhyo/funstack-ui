@@ -20499,9 +20499,10 @@ bullet), and the `internal/` index in internal-hooks.md (`layer-gate.ts`).
   page when the row read the offset. `touch.move` now waits for the `pointermove` at its point,
   as `start` and `end` already waited for theirs.
 
-## 2026-12-01, #257: a closed Popup mounts in two steps; every event is dropped while a view transition is prepared (proposed, one decision open)
+## 2026-12-01, #257: a closed Popup mounts in two steps; every event is dropped while a view transition is prepared
 
-Design only, on `design/257`; no library code changed. From #245 (a click lost in Firefox
+**Decided 2026-12-01: the user chose option 1, the two-step mount (option B).** Written on
+`design/257`; implemented on `dev/257` (next entry). From #245 (a click lost in Firefox
 right after a Suspense reveal) and #246 item 3. Notes and the options in full:
 `memo/architect/257-notes.md`. Probes (Chromium and Firefox, the prototype diff, raw output):
 `memo/architect/probes-257/`.
@@ -20591,8 +20592,7 @@ user's call:
 3. Change nothing in code (option C): item 1 above is documented, and the docs recommend a
    DOM element around a popup that mounts with a reveal.
 
-Until this is decided the two-step sections are a proposal on this branch; item 1 can be
-merged by itself.
+The user chose 1 (2026-12-01); the two-step sections are the rule.
 
 **Test plan (option B).**
 

@@ -4,10 +4,11 @@
 // use-apply-open-state.ts. The two stay separate: Dialog has showModal / show, `close` /
 // `cancel` / `submit` and light dismiss. What they still write twice: mount reconciliation, the
 // platform listeners and the JS-free `autofocus` write.
-import { Activity, useRef, useState } from "react";
+import { Activity, useInsertionEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode, RefObject, ViewTransitionClass } from "react";
 import { ToolbarContext } from "../toolbar-context.js";
 import { useDevAdvice } from "../use-dev-warning.js";
+import { useHydratedMount } from "../use-hydrated-mount.js";
 import { useExitAnimation } from "./use-exit-animation.js";
 import { LayerGateContext } from "./layer-gate.js";
 import type { LayerGate } from "./layer-gate.js";
@@ -53,6 +54,63 @@ export function renderOverlayContent(
       <LayerGateContext value={layer}>{node}</LayerGateContext>
     </ToolbarContext>
   );
+}
+
+/** What the two-step mount reads from the Root (every overlay Root has it). */
+export interface TwoStepMountRoot {
+  readonly optimistic: boolean;
+  readonly deferred: boolean;
+  readonly popupsInStepOne: RefObject<number>;
+}
+
+/**
+ * The two-step mount of a closed Popup (conventions 5.1, "A closed Popup mounts in two steps",
+ * #257). Returns whether the Popup renders its output (the element inside its boundary) in this
+ * render; `false` only in step one, where the Popup renders nothing (its hooks still run).
+ *
+ * Step one is taken by a library-mode Popup with `transition` (`"none"` included) whose Root is
+ * closed in its first render (optimistic and deferred `open` both `false`) and that is not
+ * hydrating (`useHydratedMount()`, read in the state initialiser: it is `true` in the hydration
+ * render only). Its mount layout effect sets the state, so React renders the element in a
+ * sync-lane commit right after the mount commit, before paint; react-dom starts no view
+ * transition for a sync-lane commit, so the boundary placed in it costs nothing. An open asked
+ * for before that render (possible only when the mount commit ran a view transition of its own,
+ * whose update callback the sync render waits for) ends step one in render. Never goes back: the
+ * element is created once. Under a hidden `<Activity>` step two waits for the reveal (layout
+ * effects do not run while hidden).
+ *
+ * While in step one the Popup counts itself in the Root's `popupsInStepOne` (an insertion
+ * effect: before every ref and layout effect of the mount commit), so the parts that look for it
+ * at mount count it as rendered.
+ *
+ * Call it unconditionally, before the Popup's other hooks or after, and return `null` instead of
+ * the boundary when it is `false`.
+ */
+export function useTwoStepMount(
+  root: TwoStepMountRoot,
+  isLibrary: boolean,
+  transition: ViewTransitionClass | undefined,
+): boolean {
+  const hydrating = useHydratedMount();
+  const opening = root.optimistic || root.deferred;
+  const [rendered, setRendered] = useState(
+    () => !isLibrary || transition === undefined || opening || hydrating,
+  );
+  // An open asked for in step one: the element and its boundary are rendered with it.
+  if (!rendered && opening) setRendered(true);
+  useLayoutEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- step two is the sync commit this schedules (#257)
+    if (!rendered) setRendered(true);
+  }, [rendered]);
+  const { popupsInStepOne } = root;
+  useInsertionEffect(() => {
+    if (rendered) return;
+    popupsInStepOne.current++;
+    return () => {
+      popupsInStepOne.current--;
+    };
+  }, [rendered, popupsInStepOne]);
+  return rendered;
 }
 
 export interface CloseHold extends ExitAnimation {

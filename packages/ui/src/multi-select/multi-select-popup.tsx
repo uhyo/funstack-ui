@@ -9,6 +9,7 @@ import type {
 } from "react";
 import { listenInvokerPresses } from "../internal/overlay/invokers.js";
 import { usePopoverPopup } from "../internal/overlay/use-popover-popup.js";
+import { useTwoStepMount } from "../internal/overlay/overlay-popup.js";
 import { useTransitionBoundary } from "../internal/transition-boundary.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useElementCheck } from "../internal/use-element-check.js";
@@ -119,6 +120,7 @@ export function MultiSelectPopup({
   const ctx = useMultiSelectContext("MultiSelect.Popup");
   const { popover } = ctx;
 
+  const rendered = useTwoStepMount(popover, true, transition);
   const { setElement, renderContent } = usePopoverPopup(popover, {
     part: "MultiSelect.Popup",
     // Focus stays on the Trigger: nothing inside the popup is ever focused.
@@ -169,13 +171,15 @@ export function MultiSelectPopup({
     ref,
   });
 
-  return useTransitionBoundary(
+  const boundary = useTransitionBoundary(
     "MultiSelect.Popup",
     transition,
     popover.instanceType,
     element,
     popover.deferred,
   );
+  // Step one of a closed Popup's two-step mount renders nothing (conventions 5.1, #257).
+  return rendered ? boundary : null;
 }
 
 MultiSelectPopup.displayName = "MultiSelectPopup";
