@@ -538,3 +538,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 - 2026-12-01 #259 design on design/259 (6f27e0b4): step-out rule 3.9.16. User approved: submenu exception, no focus move on return, full scope in 4 steps. Developer implementing on dev/259; then review.
 - 2026-12-02 #259 merged (269540bf) + review/259. Releasing 0.1.0-beta.10.
 - 2026-12-02 0.1.0-beta.10 RELEASED (latest=beta=beta.10). Open agent-workable: #162, #178 (2027-01-05).
+2026-12-02 Dogfood run 9 started (user request): Next.js App Router + cacheComponents (Activity-preserved routes), nested-popup / step-out focus, on beta.10. scratchpad/dogfood9/app.
