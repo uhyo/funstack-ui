@@ -544,3 +544,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-05 Started (user): dev-260 (dev/260), dev-263 (dev/263), tw-261 (docs/261, #261+#262), dev-deps (deps/dec-2026, Dependabot #264 #265 #266). Plan: review 260/263, merge, release beta.11.
 2026-12-05 #260: cause = close-watcher grouping before user activation (platform). User: document only. dev-260 resumed for docs+tests.
 2026-12-05 docs/261 ready cc66625d (gates green). #262: 'use onXChange' untrue for most parts (only overlays/Combobox/OTP have on*); TW wrote shared ACTION_WAITS sentence + concepts/action-props#logging instead (PO accepts, within 'docs callout'). Follow-ups after 260/263 merge: design 3.9.16 row + popover.md 2.6 read as inner-callback-first (true only for hide order); test for Drawer swipe with nested popup (F9).
+2026-12-05 Merged dev/260 + docs/261 -> master 2e9e6f39 (gates green); closed #260 #261 #262. Waiting: dev-263, dev-deps.
