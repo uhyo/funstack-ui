@@ -21656,3 +21656,37 @@ keeps the flagged path's interest open).
 - **Nits.** popover.md 2.5 reflowed and the fact table cited as 2.3; the
   `closes-when-hidden` header comment reflowed; its third row's name says the interest half runs
   in Chromium only.
+
+## 2026-12-05, #270 step 1: the flaky browser rows; a skipped re-open after a library close (`dev/270-flakes`)
+
+From `memo/reviewer/refactor-audit-2.md` 1.1 and issue #275. Changed: `dialog.md` 2.5 ("The
+re-open race": the library's own close sets the wait too, and its echo re-decides).
+
+- **Library bug (Dialog, AlertDialog, Drawer).** The library's own `close()` sets
+  `awaitingClose` like a native close (its `beforetoggle`), and the apply effect skips a show
+  while it is set. A re-open committed before that close's `close` event (a controlled parent's
+  `open={false}` then `open={true}` within one task, or a fast re-open while the event's task is
+  late under load) was skipped, and the echo's `close` listener re-rendered nothing, so the
+  dialog stayed closed with committed `true`. Without `transition` the close hold's release
+  re-rendered the Popup and hid the bug; Popover-based popups re-render through the Root's shown
+  mirror. Fix: the `close` listener that consumes the echo while committed state is `true`
+  re-renders the Popup (a local reducer), and the apply effect decides again. Seen as the
+  AlertDialog "unrelated updates" controlled row failing in full Chromium runs (its third show,
+  after a hide, was never applied; the failure screenshot shows the dialog closed). Probe:
+  Chromium stays closed without the fix, Firefox happened to recover. Row in
+  `overlay-open-state-suite` ("a controlled close, then a re-open before the close's event:
+  shown"), with and without `transition`; the `transition` variant fails for Dialog,
+  AlertDialog and Drawer without the fix.
+- **Tabs axe row (test).** The Panel mounts in the view transition's update callback, and the
+  presence it registers re-renders the Tabs in React's work after `ready`, so a poll could see
+  the Panel's text a frame before the Tab's `aria-controls` (probe: at the text's insertion the
+  attribute is absent and a view transition is running). The row now polls for the reference.
+  The window is the transition's frozen frame; the next row pins the reference at `ready`.
+- **two-step-mount #245 row (test, budget).** React throttles each reveal to about 300 ms after
+  its fallback, so 40 tries need at least 12 s (13.4 s measured alone in Chromium and Firefox)
+  against the default 15 s test timeout. Not a lost click: that fails the `handled` /
+  `delivered` count, not the timeout. The row's timeout is now its own bound (40 tries of at most
+  3 s each, plus 10 s).
+- **escape-last #195 nested Dialog row (test).** Found under a doubled load: a `settle` round
+  saw both dialogs closed before the second `close` event's task ran. The order assertion moved
+  into the `settle` check (still exact).

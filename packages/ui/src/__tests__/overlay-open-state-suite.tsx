@@ -2063,6 +2063,50 @@ export function describeOverlayOpenState<D extends OverlayDetailsLike>(
         expect(isOpen()).toBe(true);
       });
 
+    // #270: the library's own close sets `awaitingClose` until its `close` / `toggle` event, a task
+    // later; a re-open committed in that window was skipped by the apply effect and nothing ran it
+    // again after the echo, so the popup stayed hidden with `open={true}`. Without `transition`
+    // the close hold's release re-rendered the Popup and hid the bug; with it nothing re-renders.
+    for (const transition of [undefined, "pop"] as const)
+      it(`a controlled close, then a re-open before the close's event: shown${transition === undefined ? "" : ` (transition="${transition}")`}`, async () => {
+        render(
+          <Harness
+            mode="controlled"
+            initialOpen
+            fact={() => {}}
+            popup={transition === undefined ? {} : { transition }}
+            outsideUrgent={(setOpen) => (
+              <>
+                <button type="button" data-testid="app-open" onClick={() => setOpen(true)}>
+                  Open
+                </button>
+                <button type="button" data-testid="app-close" onClick={() => setOpen(false)}>
+                  Close
+                </button>
+              </>
+            )}
+          />,
+        );
+        await flushTasks(2);
+        expect(isOpen()).toBe(true);
+        const open = spyOpen();
+        const close = spyClose();
+        // Both in one task: the close's event is still queued when the re-open commits.
+        act(() => fireEvent.click(screen.getByTestId("app-close")));
+        expect(close).toHaveBeenCalledTimes(1);
+        expect(isOpen()).toBe(false);
+        act(() => fireEvent.click(screen.getByTestId("app-open")));
+        expect(committedText()).toBe("true");
+        await flushTasks(2);
+        expect(isOpen()).toBe(true);
+        expect(open).toHaveBeenCalledTimes(1);
+        expect(committedText()).toBe("true");
+        // Shown once, and not closed again by anything that came late.
+        await flushTasks(2);
+        expect(isOpen()).toBe(true);
+        expect(close).toHaveBeenCalledTimes(1);
+      });
+
     it("an open held behind an unrelated action, then an urgent open={true}: shown at once", async () => {
       const user = setupUser();
       const { unrelated, action } = await renderHeld(user, false);

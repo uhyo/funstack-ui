@@ -470,6 +470,13 @@ ref detached, still mounted) still gets the replay, as the fact happened before 
 first, so the attach runs before the Popup's own apply effect: that effect must stay in an
 ancestor of the `<dialog>`. The same element attached again (a new merged ref) changes nothing.
 
+The wait is also set by the library's own `close()`, so a re-open committed before that close's
+`close` event (a controlled parent that sets `open={false}` and then `open={true}` within one
+task, or before the event's task runs under load) is skipped too. The `close` listener that
+consumes the library echo while committed state is `true` re-renders the Popup (local state), so
+the apply effect decides again and shows the dialog. Nothing else would: a dialog has no shown
+mirror, and with `transition` the close holds no content whose release re-renders (#270).
+
 This one effect covers: the normal open (committed flipped by the user's dispatch), `defaultOpen`
 on mount, a controlled parent opening the dialog programmatically (`setOpen(true)` from a menu,
 a route, a timer; no Trigger needed), a controlled parent closing it (`setOpen(false)` after its
