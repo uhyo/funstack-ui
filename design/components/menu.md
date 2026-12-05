@@ -347,7 +347,7 @@ still an enabled item for the open focus.
   resolved (product-owner decision on review F1, 2026-11-24; conventions 2.5.1; the
   open-generation guard as before), so a rejection keeps the menu open in both modes; an older
   run's rejection goes to `reportError`, the latest one's to the boundary above the item
-  (conventions 2.4, #145; `menu.test.tsx` "whilePending (#146)").
+  (conventions 2.4, #145; `menu-items.test.tsx` "whilePending (#146)").
 - An Item without `action` only closes. It opens no transition of its own: the close request
   is made synchronously in the activation, outside any transition scope (as a Close part
   without `action`, conventions 4.3), so the synchronous prefix of `openChangeAction(false)`

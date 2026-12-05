@@ -21801,3 +21801,9 @@ Refactor, no behaviour change (user decision on #270: the A plan, rank 8 of
 - `field-root.tsx`: the validity element (`validityElement?.() ?? validityElementOf(element)`)
   and the value `validate` reads (form owner's data, patched, the entry under `name`) are each
   one module function, used by `writeSlot`, `validateNext` and the outside-`invalid` listener.
+
+## 2026-12-05, #270: menu and popover jsdom tests split by topic (`refactor/270-small-2`)
+
+No rule change. `menu.test.tsx` and `popover.test.tsx` are split into topic files so the jsdom
+project runs them in parallel; `menu.md`'s pointer to the "whilePending (#146)" rows now names
+`menu-items.test.tsx`, where they moved.
