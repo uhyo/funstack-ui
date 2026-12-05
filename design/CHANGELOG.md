@@ -21570,3 +21570,29 @@ From the #263 re-review (`memo/reviewer/review-263.md`, R1). Decided by the lead
   open after it steps out and comes back). Each part of the fix is load-bearing: without the
   echo guard in `handleHidden` the panel rows fail, without the commit clearing the Trigger-open
   rows fail (the #263 one included), without both all the refused rows fail.
+
+## 2026-12-05, #272: Dialog focus return when focus fixup comes before the `close` event (`dev/272`)
+
+From the flaky-test investigation of #272. Decided by the developer under the lead's task brief
+("a real library race, in which case fix the library"). Changed: `dialog.md` 6.2 rule 1.
+
+- **The cause.** jsdom 31 (Dependabot #266, merged with the #263 work) runs HTML's focus fixup on
+  its own rendering timer (a 16 ms `setInterval` started by a style change while an element has
+  focus). Whether that tick or a queued `toggle` / `close` task (`setTimeout(0)` in the shims)
+  comes first depends on when the interval started, so two rows flaked in CI's shared-window
+  jsdom run: Popover "a Trigger inside a hidden popover is not focused" and Dialog "focus returns
+  to the Trigger when the opener was removed and focus is left inside". Browsers have the same
+  ordering freedom: a rendering update can run between `close()` and its `close` event.
+- **Dialog (library bug).** Rule 1 read `document.activeElement` at the `close` event and acted
+  only when it was still inside; after a focus fixup it is `<body>`, so the Trigger was never
+  focused. The rule now records "focus was inside" at the synchronous `beforetoggle(closed)` (as
+  Popover's `focusWasInside`, Popover 6.2 rule 1) and applies the Popover rule (body or inside →
+  Trigger, else blur) when the record is set or focus is still inside. A modal close with the
+  opener present is unchanged: the platform has focused the opener, which is neither body nor
+  inside.
+- **Popover (test only).** The library already records focus at `beforetoggle`; a fixup first
+  only changes which branch puts focus on `<body>` (nothing to do vs `blur()`). The row keeps
+  both popovers rendered once hidden (a test stylesheet), so the fixup cannot move focus and the
+  Trigger stays focusable: a wrong `focus()` now fails the row, which it did not when the Trigger
+  sat under `display: none`. jsdom 31 also honours `blur()` on a hidden element (whatwg/html
+  #13157), so the row asserts `<body>` has focus.

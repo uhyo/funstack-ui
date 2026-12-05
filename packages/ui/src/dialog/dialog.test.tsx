@@ -1271,6 +1271,73 @@ describe("Dialog", () => {
       await flushTasks(2);
       expect(trigger()).toHaveFocus();
     });
+
+    // #272: a rendering update may run between `close()` and its queued `close` event; its focus
+    // fixup moves the focus left inside the hidden dialog to <body> first (jsdom 31 does this on
+    // its own 16 ms timer, which made the row above flaky). The `blur()` stands in for it.
+    it("focus returns to the Trigger when the opener was removed and focus fixup ran before the close event", async () => {
+      const user = setupUser();
+      function App() {
+        const [showOpener, setShowOpener] = useState(true);
+        return (
+          <Dialog.Root defaultOpen={false}>
+            {showOpener && (
+              <button type="button" data-testid="opener" commandfor="unused">
+                Opener
+              </button>
+            )}
+            <Dialog.Trigger data-testid="trigger">Open</Dialog.Trigger>
+            <Dialog.Popup data-testid="popup" aria-label="x">
+              <button type="button" data-testid="remove" onClick={() => setShowOpener(false)}>
+                Remove opener
+              </button>
+            </Dialog.Popup>
+          </Dialog.Root>
+        );
+      }
+      render(<App />);
+      screen.getByTestId("opener").focus();
+      await act(async () => dispatchCommand(popup(), "show-modal", screen.getByTestId("opener")));
+      await flushTasks(2);
+      await user.click(screen.getByTestId("remove"));
+      const remove = screen.getByTestId("remove");
+      remove.focus();
+      await act(async () => {
+        popup().close();
+        expect(remove).toHaveFocus();
+        remove.blur();
+        expect(document.body).toHaveFocus();
+      });
+      await flushTasks(2);
+      expect(trigger()).toHaveFocus();
+    });
+
+    it("a close that began with focus outside the dialog moves no focus at its close event", async () => {
+      render(
+        <>
+          <button type="button" data-testid="outside">
+            Outside
+          </button>
+          <Dialog.Root defaultOpen modal={false}>
+            <Dialog.Trigger data-testid="trigger">Open</Dialog.Trigger>
+            <Dialog.Popup data-testid="popup" aria-label="x">
+              <button type="button">Inside</button>
+            </Dialog.Popup>
+          </Dialog.Root>
+        </>,
+      );
+      await flushTasks(2);
+      expect(popup().open).toBe(true);
+      const outside = screen.getByTestId("outside");
+      outside.focus();
+      await act(async () => {
+        popup().close();
+        outside.blur();
+      });
+      await flushTasks(2);
+      expect(trigger()).not.toHaveFocus();
+      expect(document.body).toHaveFocus();
+    });
   });
 
   describe("nested confirm dialog", () => {

@@ -1262,11 +1262,17 @@ On close the platform focuses the element that was focused when the dialog opene
 dialogs, only if focus was inside). Verified for a `showModal()` deferred past the intercepted
 command. The library covers two platform gaps:
 
-1. **The opener is gone.** The `close` listener finds `document.activeElement` still inside the
-   closed dialog (the opener was removed while the dialog was open, research "Focus return"): it
-   focuses the Trigger element registered with Root if it is connected; if the Trigger is gone
-   too, it calls `blur()` on the active element so focus lands on `<body>` rather than staying
-   on an element inside a closed, `display: none` dialog (where keyboard input would go nowhere).
+1. **The opener is gone.** The platform leaves focus inside the closed dialog (the opener was
+   removed while the dialog was open, research "Focus return"), and a rendering update that runs
+   before the queued `close` event moves it to `<body>` (focus fixup). The Popup's synchronous
+   `beforetoggle` listener records, when `newState === "closed"`, whether focus was inside the
+   dialog (before the platform's own focus return); the `close` listener applies the Popover 6.2
+   rule when that record is set or focus is still inside: focus is on `<body>` or inside the
+   dialog → focus the Trigger element registered with Root if it is connected; if the Trigger is
+   gone too, `blur()` the active element so focus lands on `<body>` rather than staying on an
+   element inside a closed, `display: none` dialog (where keyboard input would go nowhere). When
+   the platform restored focus (to the opener), focus is elsewhere and nothing moves. A step-out
+   close (#258) clears the record: the container decides.
 2. **The close commit unmounted the focused content** (Popover review H1). A library-driven
    close with `transition` and the default mounting removes the children, the focused Close
    button included, *before* the apply effect's `close()`; focus falls to `<body>`. A modal
