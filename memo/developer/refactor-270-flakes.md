@@ -62,3 +62,10 @@ ran out). None of the three target rows failed.
   zz-b mounts the card): open at mount without the fix (2/2 runs with a-first order), closed
   with it. Fix: setup `beforeAll` parks the pointer bottom-right.
 - ff run 3 stopped (setup changed under it).
+
+## Round 3 (final tree, Firefox and Chromium full runs at the same time)
+
+- Chromium x3 alongside Firefox: one fail, latest-intent #256 Dialog row ("closed within 100 ms";
+  the screenshot shows it closed). Load; budget now AT_ONCE_MS, as the other rows (the save no
+  longer ends on a timer, so the budget does not carry the discriminator).
+- ff run 4: green.

@@ -21721,3 +21721,12 @@ Found in a full Firefox run. Test infrastructure only; no design rule changed.
   over the Trigger's spot; the second's card is open at mount in Firefox, not in Chromium. Fix:
   `vitest.browser.setup.ts` parks the pointer in the bottom-right corner of the empty frame
   before each file (`beforeAll`). Rows that need the pointer somewhere still move it there.
+
+## 2026-12-05, #270 step 1 (continued): the #256 Dialog row's budget (`dev/270-flakes`)
+
+- **latest-intent #256 Dialog row (test, load).** "Shown / closed within 100 ms" failed once in a
+  full Chromium run with a Firefox run and another checkout's runs beside it: the dialog closed,
+  later than 100 ms. The row's discriminator is "while the save is pending", and the save is now
+  settled by the row, so the urgent value cannot be confused with the held request whatever the
+  budget. The budget is now the file's `AT_ONCE_MS` (300 ms) like the other "at once" rows, and
+  the row is named "at once". Purely machine load.

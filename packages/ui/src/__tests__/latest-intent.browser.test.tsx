@@ -259,7 +259,7 @@ describe("#256: a held open, then the parent's urgent open={true} and open={fals
     );
   }
 
-  it("Dialog: shown within 100 ms of the urgent true, closed within 100 ms of the urgent false, while the save is pending", async () => {
+  it("Dialog: shown at once at the urgent true, closed at once at the urgent false, while the save is pending", async () => {
     leaveActEnvironment();
     const view = render(<HeldScene />);
     await sleep(50);
@@ -268,9 +268,9 @@ describe("#256: a held open, then the parent's urgent open={true} and open={fals
     $("trigger")!.click();
     expect(await holds(() => !dialogOpen("popup"), 200)).toBe(true);
     $("app-open")!.click();
-    expect(await within(() => dialogOpen("popup"), 100)).not.toBeNull();
+    expect(await within(() => dialogOpen("popup"), AT_ONCE_MS)).not.toBeNull();
     $("app-close")!.click();
-    expect(await within(() => !dialogOpen("popup"), 100)).not.toBeNull();
+    expect(await within(() => !dialogOpen("popup"), AT_ONCE_MS)).not.toBeNull();
     expect(savePending()).toBe(true);
     await settleSave();
     expect(await holds(() => !dialogOpen("popup"), 300)).toBe(true);
