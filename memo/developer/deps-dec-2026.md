@@ -44,6 +44,9 @@ jsdom 31 replaced its CSS engine (selectors, cascade, computed style, serialisat
    same broken Field (errors never shown on submit). Options: detect support by behaviour, or
    document it. A jsdom bug worth reporting upstream (human task): `CSS.supports` claims a selector
    the matcher never matches.
+   **Decided (#268, 2026-12-05): docs only.** Field page "Testing in jsdom" gives a `CSS.supports`
+   Proxy stub (verified: a consumer-style Field test fails without it, passes with it, on jsdom
+   31.0.1); pure-jsdom repro and draft upstream issue in `memo/developer/repro-268/`.
 2. **`position-area` serialisation (16 rows).** jsdom 31 prints it in grammar order (inline-axis
    keyword first: `span-self-x-end bottom`), as the engines do. The rows compared the written
    keyword order. New helper `serializedStyle(property, value)` (src/__tests__/helpers.tsx) gives
