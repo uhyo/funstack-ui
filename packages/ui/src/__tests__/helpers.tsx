@@ -258,6 +258,21 @@ export function flushTasks(rounds = 1): Promise<void> {
 }
 
 /**
+ * How this environment's CSSOM serialises `value` for `property`: a row compares an inline style
+ * the library wrote with the keywords it wrote, whatever order the engine prints them in (jsdom 31
+ * and the browsers print `position-area` in grammar order: `bottom span-self-x-end` reads back as
+ * `span-self-x-end bottom`). Throws when the environment rejects the value, so a row cannot pass
+ * on two empty strings.
+ */
+export function serializedStyle(property: string, value: string): string {
+  const probe = document.createElement("div");
+  probe.style.setProperty(property, value);
+  const serialized = probe.style.getPropertyValue(property);
+  if (serialized === "") throw new Error(`serializedStyle: ${property}: ${value} is rejected here`);
+  return serialized;
+}
+
+/**
  * Silences `console.error` for the rest of the test (React's report of an error a boundary
  * caught, expected dev warnings) and returns the spy, so the test can still assert the calls.
  * Restored after each test by vitest.setup.ts.

@@ -403,6 +403,10 @@ describe("MultiSelect (jsdom)", () => {
     it("a rejection rolls back that pick only; the listbox, the active option and focus stay", async () => {
       const user = setupUser();
       const errors = silenceErrors();
+      // The superseded rejection goes to `reportError` (jsdom 31 has one; an unhandled report
+      // there is an uncaught error of the run).
+      const reportError = vi.fn();
+      vi.stubGlobal("reportError", reportError);
       const first = deferred();
       const second = deferred();
       const calls = [first, second];
@@ -422,8 +426,10 @@ describe("MultiSelect (jsdom)", () => {
       expectPending(trigger());
       await act(async () => second.resolve());
       expectPending(trigger());
-      await act(async () => first.reject(new Error("ham failed")));
+      const failure = new Error("ham failed");
+      await act(async () => first.reject(failure));
       await flushTasks(2);
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(failure);
       expect(shown()).toBe("Olive");
       expect(option("ham")).toHaveAttribute("aria-selected", "false");
       expectNotPending(trigger());

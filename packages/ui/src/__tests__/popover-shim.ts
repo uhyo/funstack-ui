@@ -96,6 +96,21 @@ function firstSequentiallyFocusable(root: HTMLElement): HTMLElement | null {
   return null;
 }
 
+/** `<dialog>` popovers holding focus through a `tabindex` the focusing steps lent them. */
+const lentTabIndex = new WeakSet<HTMLElement>();
+
+/**
+ * Whether `element`'s `tabindex` is one the shim lent it to take focus (jsdom only): a row that
+ * checks the library wrote no `tabindex` on a focused popup accepts this one.
+ */
+export function hasLentTabIndex(element: Element): boolean {
+  return lentTabIndex.has(element as HTMLElement);
+}
+
+function returnTabIndex(popover: HTMLElement): void {
+  if (lentTabIndex.delete(popover)) popover.removeAttribute("tabindex");
+}
+
 /** HTML's popover focusing steps, run by `showPopover()` once the popover is shown. */
 function popoverFocusingSteps(popover: HTMLElement): void {
   // An inert popover has no focusable area: the focusing steps do nothing (jsdom ignores `inert`).
@@ -108,11 +123,20 @@ function popoverFocusingSteps(popover: HTMLElement): void {
       return;
     }
     // The dialog itself; jsdom only focuses elements it considers focusable, so lend it a
-    // `tabindex` for the call (the platform needs none).
-    const hadTabIndex = popover.hasAttribute("tabindex");
-    if (!hadTabIndex) popover.setAttribute("tabindex", "-1");
+    // `tabindex` (the platform needs none). Kept while the dialog has focus: jsdom 31's focus
+    // fixup moves focus off an element that stops being focusable. Returned on blur or hide.
+    if (popover.hasAttribute("tabindex")) {
+      popover.focus();
+      return;
+    }
+    popover.setAttribute("tabindex", "-1");
     popover.focus();
-    if (!hadTabIndex) popover.removeAttribute("tabindex");
+    if (popover.ownerDocument.activeElement !== popover) {
+      popover.removeAttribute("tabindex");
+      return;
+    }
+    lentTabIndex.add(popover);
+    popover.addEventListener("blur", () => returnTabIndex(popover), { once: true });
     return;
   }
   const control = popover.hasAttribute("autofocus") ? popover : autofocus;
@@ -191,6 +215,7 @@ function setOpen(element: HTMLElement, open: boolean, source: HTMLElement | null
   } else {
     openPopovers.delete(element);
     element.removeAttribute(SHOWN_ATTRIBUTE);
+    returnTabIndex(element);
   }
   queueToggle(element, open, source);
 }

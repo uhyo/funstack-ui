@@ -14,6 +14,22 @@ import { capturedPointers } from "./pointer-capture-shim.js";
 
 const isJsdom = typeof navigator !== "undefined" && navigator.userAgent.includes("jsdom");
 
+// jsdom 31 parses `:user-invalid` / `:user-valid`, so `CSS.supports("selector(:user-invalid)")`
+// is true, but its selector engine never matches them (no user-validity flag), so the Field would
+// treat every submission attempt as a `checkValidity()` call. Answer `false` as jsdom 30 did: the
+// Field runs its documented fallback (`supportsUserInvalid`, field.test.tsx). The real
+// `:user-invalid` rows are browser tests. Patched once per window (`isolate: false`).
+const PATCHED = Symbol.for("funstack-ui.test.userInvalidSupports");
+if (isJsdom && typeof CSS !== "undefined" && !(PATCHED in CSS)) {
+  const supports = CSS.supports;
+  const unmatched = /^\s*selector\(\s*:user-(in)?valid\s*\)\s*$/;
+  CSS.supports = ((...args: unknown[]) =>
+    args.length === 1 && typeof args[0] === "string" && unmatched.test(args[0])
+      ? false
+      : (Reflect.apply(supports, CSS, args) as boolean)) as typeof CSS.supports;
+  Object.defineProperty(CSS, PATCHED, { value: true });
+}
+
 /** Closes every open `<dialog>` and hides every open popover still in the document. */
 function closeOpenTopLayer(): void {
   if (typeof document === "undefined") return;
