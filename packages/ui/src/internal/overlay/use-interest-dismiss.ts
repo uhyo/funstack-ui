@@ -12,12 +12,17 @@ export interface InterestDismiss {
   onLoseInterest(event: Event): void;
   /** The opening `beforetoggle` the Root routes: whether it is the interest invoker's open. */
   noteOpen(event: ToggleEvent): void;
-  /** The popup's `toggle` reported it hidden: the interest open is over. */
+  /** The interest open is over: a fact hid the popup, or its close committed (#269). */
   noteClosed(): void;
   /** Whether the hide whose `toggle` arrived was the lost-interest hide; clears it. */
   takeLostInterest(): boolean;
-  /** The popup element detached: cancels a pending hide and forgets everything. Stable. */
-  reset(): void;
+  /**
+   * An element attached as the popup. A different element from the one the interest state is
+   * about (a remount) cancels a pending hide and forgets the invoker and the hide mark; the same
+   * element re-attached (a callback ref whose identity changed, an `<Activity>` reveal) keeps
+   * them (#271). Stable.
+   */
+  attach(element: HTMLElement): void;
   /**
    * Whether the popup's current open is the interest invoker's interest open (until its hide):
    * such a Popover closes rather than step out when what is around it hides (#263).
@@ -106,14 +111,20 @@ export function useInterestDismiss(
     return lostInterest;
   };
 
-  const reset = useCallback((): void => {
+  // The element the state above is about: the last one attached.
+  const attachedElement = useRef<HTMLElement | null>(null);
+  const attach = useCallback((element: HTMLElement): void => {
+    // The same element re-attached keeps everything: a detach is not a goodbye (a callback ref
+    // whose identity changed detaches and re-attaches it in one commit, and its button keeps
+    // interest, #271). A pending hide task captured the element and checks it is still shown.
+    if (attachedElement.current === element) return;
+    attachedElement.current = element;
     clearTimeout(interestHideTask.current);
     interestHideTask.current = undefined;
     interestHide.current = false;
     interestInvoker.current = null;
-    // `interestOpen` is kept: it describes the current open until its hide (`noteClosed`, a
-    // replayed lost hide) or the next open (`noteOpen`), and a boundary that hides a shown popup
-    // detaches the element before the step out reads it (`isInterestOpen`, #263).
+    // `interestOpen` is kept: it describes the current open until its close (`noteClosed`) or the
+    // next open (`noteOpen`), whatever element shows it.
   }, []);
 
   const isInterestOpen = (): boolean => interestOpen.current;
@@ -124,7 +135,7 @@ export function useInterestDismiss(
     noteOpen,
     noteClosed,
     takeLostInterest,
-    reset,
+    attach,
     isInterestOpen,
   };
 }

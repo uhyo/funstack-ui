@@ -3,9 +3,9 @@
 // steps out and comes back. The rows here are the interest cases the container and boundary
 // matrices cannot drive with `defaultOpen`: a Popover whose current open is an interest open
 // (the flag is read when the step out is asked, not at render; a refused close keeps it, #269),
-// a HoverCard hidden while its
-// close delay runs (one report), and a Tooltip inside a container the library hides by state
-// while the pointer rests on its Trigger (hidden by its own rules; the library adds nothing).
+// a HoverCard hidden while its close delay runs (one report), and a Tooltip inside a container
+// the library hides by state while the pointer rests on its Trigger (hidden by its own rules;
+// the library adds nothing).
 import { act, render, screen } from "@testing-library/react";
 import { Activity, useState } from "react";
 import type { ReactNode } from "react";
@@ -253,7 +253,8 @@ describe.each([
       },
     );
 
-    it("an accepted close still ends the interest open: a Trigger open after it steps out and comes back", async () => {
+    // Without Interest Invokers only the Trigger half runs: a Trigger open steps out and comes back.
+    it("an accepted close ends the interest open (Chromium); a Trigger open after it steps out and comes back", async () => {
       const onOpenChange = vi.fn<OnOpenChange>();
       let refusals = 1;
       setUp(onOpenChange, () => refusals-- > 0);

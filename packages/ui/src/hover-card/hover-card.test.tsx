@@ -1290,6 +1290,25 @@ describe("Flagged path (experimental_interestFor)", () => {
     expect(trigger()).not.toHaveAttribute("interestfor");
   });
 
+  // #274 review R2: only the library's own attribute is ever removed.
+  it("a consumer's own interestfor on a Trigger without the flag is left alone, disabled or not", () => {
+    const { rerender } = render(<Harness trigger={{ interestfor: "elsewhere" }} />);
+    expect(trigger()).toHaveAttribute("interestfor", "elsewhere");
+    rerender(<Harness root={{ disabled: true }} trigger={{ interestfor: "elsewhere" }} />);
+    expect(trigger()).toHaveAttribute("interestfor", "elsewhere");
+    rerender(<Harness trigger={{ interestfor: "elsewhere" }} />);
+    expect(trigger()).toHaveAttribute("interestfor", "elsewhere");
+  });
+
+  it("the flag on, then off: the library's attribute is removed and stays off", () => {
+    const { rerender } = render(<Harness trigger={{ experimental_interestFor: true }} />);
+    expect(trigger()).toHaveAttribute("interestfor", popup().id);
+    rerender(<Harness trigger={{ experimental_interestFor: false }} />);
+    expect(trigger()).not.toHaveAttribute("interestfor");
+    rerender(<Harness trigger={{ experimental_interestFor: false }} />);
+    expect(trigger()).not.toHaveAttribute("interestfor");
+  });
+
   it("where the element implements interestForElement, the JS hover path is off and the interest show is routed", async () => {
     defineInterestFor();
     const action = vi.fn<(next: boolean, details: Details) => void>();

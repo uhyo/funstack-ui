@@ -1667,6 +1667,53 @@ describe("Popover (browser)", () => {
       },
     );
 
+    // #271: an inline callback ref gives the Popup a new merged ref every render, so React
+    // detaches and re-attaches the same element; the interest invoker must survive that.
+    it.runIf(supportsInterestFor)(
+      "an inline ref and a re-render while shown: lost interest still hides it",
+      async () => {
+        const action = vi.fn<ActionFn>();
+        const fact = vi.fn<ActionFn>();
+        const refCalls: (HTMLElement | null)[] = [];
+        const host = { bump: () => {} };
+        function Host() {
+          const [count, setCount] = useState(0);
+          host.bump = () => setCount((c) => c + 1);
+          return (
+            <Library
+              action={action}
+              fact={fact}
+              popup={{ ref: (element: HTMLElement | null) => void refCalls.push(element) }}
+              before={
+                <button type="button" data-testid="foreign" style={{ display: "block" }}>
+                  Foreign {count}
+                </button>
+              }
+            >
+              <p>Preview {count}</p>
+            </Library>
+          );
+        }
+        render(<Host />);
+        const foreign = screen.getByTestId("foreign");
+        foreign.setAttribute("interestfor", popup().id);
+        foreign.style.setProperty("interest-delay", "0s");
+        await user.hover(foreign);
+        await settle(() => expect(isOpen()).toBe(true));
+        const attachedBefore = refCalls.length;
+        await act(async () => host.bump());
+        // The inline ref did detach and re-attach the element.
+        expect(refCalls.length).toBeGreaterThan(attachedBefore);
+        expect(refCalls.at(-1)).toBe(popup());
+        expect(isOpen()).toBe(true);
+        await user.hover(screen.getByTestId("outside"));
+        await settle(() => expect(isOpen()).toBe(false), 1000);
+        await settle(() => expect(fact).toHaveBeenCalledTimes(1));
+        expect(fact.mock.calls[0]![1].reason).toBe("dismiss");
+        expect(fact.mock.calls[0]![1].event!.type).toBe("loseinterest");
+      },
+    );
+
     // Only the interest button's own open is hidden on lost interest; an open the library routed
     // for anyone else stays (design/components/popover.md 2.3, amendment #127). The platform hides only what its interest show
     // opened, so it leaves this popup alone too.

@@ -160,8 +160,9 @@ export function HoverCardPage() {
         <code>&lt;Activity&gt;</code> hides it, an open card closes: its Root gets{" "}
         <code>onOpenChange(false, {'{ reason: "dismiss" }'})</code> once, and the card is still
         closed when they come back. A controlled Root whose parent keeps <code>open</code> refuses
-        the close and is shown again with them, without moving focus. The close does not wait for{" "}
-        <code>closeDelay</code>. See{" "}
+        the close and is shown again with them, without moving focus; with{" "}
+        <code>experimental_interestFor</code> the next loss of interest still closes it. The close
+        does not wait for <code>closeDelay</code>. See{" "}
         <a href="/components/popover#which-come-back">Which popups come back</a>.
       </p>
 
@@ -269,7 +270,9 @@ export function HoverCardPage() {
                 and renders <code>interest-delay-start</code> / <code>-end</code> from the Root's
                 delays, so the browser decides when interest starts and ends, long-press on touch
                 included. The library still owns the open, Escape and a press outside. Firefox and
-                Safari ignore the attribute and run the JS path. See{" "}
+                Safari ignore the attribute and run the JS path. Known Chromium bug: if{" "}
+                <code>disabled</code> turns on and off again while the pointer or focus is on the
+                Trigger, the link opens nothing afterwards. See{" "}
                 <a href="/concepts/experimental">Experimental features</a>.
               </>
             ),

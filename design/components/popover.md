@@ -524,14 +524,19 @@ nothing is in flight or when the rendered value is the latest intent (Dialog 2.5
       layer's content, the unmount check reports it as for a submenu ("Removed with its
       layer"). An interest open ends when that close commits: a later open by the Trigger is
       not an interest open. A close a controlled parent refuses does not end it: the popup
-      shown again is the same interest open, so losing interest hides it (Chromium ends the
-      button's interest inside the hide, so the next interest lost after the pointer comes back
-      to the button) and the next step out asked of it closes it again. The library's own hides
-      (echo) leave the interest flag to the close commit; a fact's hide (2.9: Escape, lost
-      interest, light dismiss) ends it at once. When its own step out before its layer's show closes it, that run of its
-      apply effect neither shows it nor queues it on the layer: the commit of the report decides
-      (a refused close re-runs it hidden and queues then), so the layer's show cannot bring it
-      back with initial focus first. A direct close leaves the popup "hidden with its
+      shown again is the same interest open, so losing interest hides it and the next step out
+      asked of it closes it again. Chromium ends the button's interest inside the hide, so what
+      hides it is the next loss of interest, after the pointer comes back to the button. The
+      library's own hides (echo) leave the interest flag to the close commit; a fact's hide
+      (2.3: Escape, lost interest, light dismiss) ends it at once. A close the parent accepts
+      and an open it sets again, both committed while a boundary hides the popup, leave the
+      flag set: the Popup's effects see neither value change (React may render the hidden
+      subtree once, with the last value), so they cannot tell that pair from a refusal. That
+      open then closes, rather than steps out, at the next hide of its surroundings, reported
+      to the parent as any such close. When its own step out before its layer's show closes it,
+      that run of its apply effect neither shows it nor queues it on the layer: the commit of
+      the report decides (a refused close re-runs it hidden and queues then), so the layer's
+      show cannot bring it back with initial focus first. A direct close leaves the popup "hidden with its
       surroundings" for `isSteppedOut` until it is shown again or found committed closed.
     - **A Popup in JS-free mode** inside a layer or a boundary that hides is hidden with it
       (`hidePopover()` / `close()`), which closes it: the DOM is its state, the Trigger's
@@ -787,6 +792,13 @@ library does the same here: a flag set in the task before `hidePopover()` and co
 `onToggle(closed)` suppresses the Trigger fallback for this one hide; a foreign button's hide
 behaves identically (focus to the previous element, else `<body>`). Nested interest-opened
 popups therefore leave focus on `<body>` after a lost-interest hide, as the platform does.
+What the Popup remembers (the button with interest, the pending lost-interest hide, the mark
+for that hide's `toggle`) belongs to the popup element, not to an attachment of it: a callback
+ref whose identity changes (an inline `ref` on the Popup, which gives a new merged ref every
+render) detaches and re-attaches the same element in one commit, and keeps all of it, as does
+an `<Activity>` that hides and reveals it (the button's interest itself ends inside the hide in
+Chromium; every reader checks again against the next platform event). Only a different element (a remount) starts without
+it; a pending hide captured the old element and does nothing once that element is hidden.
 Other engines: `interestfor` is inert in Firefox and WebKit, so the button does nothing there;
 a hover preview that works in every engine is a HoverCard (`hover-card.md`), whose JS path
 supplies the interest signal. Menu and Combobox inherit the rows (shared hook); HoverCard's

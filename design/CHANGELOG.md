@@ -21596,3 +21596,63 @@ From the flaky-test investigation of #272. Decided by the developer under the le
   Trigger stays focusable: a wrong `focus()` now fails the row, which it did not when the Trigger
   sat under `display: none`. jsdom 31 also honours `blur()` on a hidden element (whatwg/html
   #13157), so the row asserts `<body>` has focus.
+
+## 2026-12-05, #271 and the #269 review: interest state belongs to the element (`dev/271`)
+
+From `memo/reviewer/review-269.md` (side note, L1, L2, nits), issue #271, and from
+`memo/reviewer/review-271.md` (S1, S2 = #274). Decided by the lead's task briefs. Changed:
+`popover.md` 2.5 "Closes when hidden" (L1 stated, nits), 2.9 (what the Popup remembers about
+interest belongs to the element); `hover-card.md` 2.3 (`interestfor` kept through a detach) and
+3 (Trigger owned keys), 2.5 close table (the "what is around it hides" row: a refused close
+keeps the flagged path's interest open).
+
+- **#271.** An inline callback ref on `Popover.Popup` / `HoverCard.Popup` gives a new merged ref
+  every render (`useRender` memoises on the consumer's ref), so React detaches and re-attaches
+  the same element; the detach ran `useInterestDismiss().reset()`, which forgot the interest
+  invoker and cancelled a pending lost-interest hide, and the popup then ignored lost interest
+  (Chromium, 5 / 5 in the reviewer's probe). `reset()` at detach is replaced by `attach(element)`
+  at attach: a different element forgets the invoker, the pending hide and its `toggle` mark;
+  the same element keeps them. A pending hide on an element that left captured it and does
+  nothing once it is hidden. The #159 replay still sees the mark dropped (the new element's
+  attach runs before the replay task). Rows: Popover and HoverCard, inline ref plus a re-render
+  while shown, then lost interest closes (both fail without the change).
+- **L1, not fixed, documented.** A close the parent accepts and an open it sets again, both
+  committed while a boundary hides the Popup, leave the interest flag set. An open generation
+  does not help: the parent's re-open is not a request (nothing bumps `openGeneration`), and
+  React may render the hidden subtree once with the last value, so neither the Popup nor a Root
+  inside the same boundary ever sees `false`. The pair is indistinguishable from a refusal. The
+  consequence is narrow and reported: that open closes at the next hide of its surroundings
+  (`onOpenChange(false, { reason: "dismiss" })`, the parent decides) instead of stepping out;
+  lost interest is unaffected (the button's interest ended inside the hide).
+- **L2.** HoverCard's flagged path shares the flag: a controlled card whose parent refuses the
+  close when its surroundings hide comes back still an interest open, and the next loss of
+  interest closes it (before #269 it stayed until Escape or a press outside). Row in
+  `hover-card.browser.test.tsx`, with the link inside the boundary too. (A first version of the
+  row needed the link outside: `HoverCard.Trigger` removed `interestfor` in its ref cleanup, and
+  in Chromium removing `interestfor` while the element has interest leaves it unable to gain
+  interest again, #273. Hiding the link is not the cause; the reviewer's plain-DOM probes in
+  `memo/reviewer/review-271.md` show interest coming back after `display: none`. Fixed below.)
+- **#274: HoverCard.Trigger keeps `interestfor` through a detach.** The Trigger's ref removed
+  the attribute in its cleanup and wrote it again on attach, so an inline consumer `ref` (a
+  re-attach at every render), an `<Activity>` hiding the Trigger, or `disabled` turning true and
+  back, each while the link had interest, hit #273: the card stayed open after the pointer left
+  and the link was dead. The Trigger now tracks the element that carries the attribute: it is
+  removed only when the flag turns off (`disabled`, `experimental_interestFor` false) and moved
+  when a different element attaches, never at a detach; an unmounted element leaves the
+  document with it. Measured: re-setting the attribute to the **same value** is a write too: it
+  ends the link's interest without `loseinterest`, so a card open by interest stays open after
+  the pointer leaves (a `MutationObserver` saw one record with the old value equal to the new
+  one, and the link lost `:interest-source`); unlike a removal, the link gains interest again
+  when the pointer comes back (re-review of #274, R1). So the Trigger writes only when the value
+  differs. Only the library's own attribute is ever removed: a consumer's `interestfor` on a
+  Trigger without the flag is left alone (re-review R2; a first version removed it at mount;
+  jsdom row). `hover-card.md` 2.3 and the Trigger's owned keys (3) state it. The `disabled` true→false
+  case still hits #273 (`disabled` must remove the attribute): a row asserts the degraded
+  behaviour (the attribute is back, the link opens nothing) and is to be dropped when Chromium
+  fixes the bug. Rows (Chromium): inline ref on the Trigger plus a re-render (no attribute
+  write, lost interest closes, interest re-opens); an `<Activity>` hide of the Trigger with the
+  link having interest (no write, the card closes with the boundary, interest opens it after the
+  reveal); the `disabled` degraded row. The first two and the L2 row fail with the old Trigger.
+- **Nits.** popover.md 2.5 reflowed and the fact table cited as 2.3; the
+  `closes-when-hidden` header comment reflowed; its third row's name says the interest half runs
+  in Chromium only.
