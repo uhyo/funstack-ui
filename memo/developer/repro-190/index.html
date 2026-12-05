@@ -1,0 +1,234 @@
+<!doctype html>
+<!--
+  Chromium renderer crash: document.startViewTransition() inside an iframe while a popover runs a
+  `display` / `overlay` `allow-discrete` exit transition.
+
+  Tracking issue: https://github.com/uhyo/funstack-ui/issues/190
+
+  Standalone: open this file directly in Chromium (file://). No server, no library, no second
+  file. The iframe is embedded with `srcdoc`. Everything runs on load.
+
+  Steps performed by this page (inside the iframe for the crash case):
+    1. A popover with `transition: opacity 400ms, display 400ms allow-discrete,
+       overlay 400ms allow-discrete` is opened with showPopover().
+    2. Wait two animation frames.
+    3. popover.hidePopover()  (the exit transition starts)
+    4. document.startViewTransition(() => {})  in the same document, during the exit.
+
+  Expected (working build): the view transition's `ready` and `finished` settle, the page prints
+  "ALL DONE", and every row is green.
+  Actual (affected build): the renderer crashes in step 4 ("Aw, Snap!" / "Error code: 5" for the
+  whole tab, or headless reports a page crash). The three controls before it pass.
+
+  Controls (run first, so their results are visible on a working build and are logged to the
+  console before the crash):
+    A. iframe, same steps but the popover has NO exit transition        -> ok everywhere
+    B. iframe, exit transition but NO view transition                    -> ok everywhere
+    C. top-level document, exit transition + view transition (no iframe) -> ok everywhere
+    D. iframe, exit transition + view transition                        -> CRASH on affected builds
+
+  Run a single case with ?case=A|B|C|D (for example index.html?case=D).
+
+  Tested 2026-12-05, Linux x64, headless, this file opened from file:// by Playwright
+  (crash = Playwright `crash` event on the page). Controls A-C pass on every build listed.
+    Chromium 156.0.8078.4    Playwright 1.64.1 (build 1248), shell + full   D ok
+    Chrome   158.0.8127.107  Chrome for Testing, current Stable            D ok
+    Chrome   159.0.8129.0    Chrome for Testing (first 159 build)          D ok
+    Chrome   159.0.8142.0    Chrome for Testing                            D ok    (last good)
+    Chrome   159.0.8143.0    Chrome for Testing                            D CRASH (first bad)
+    Chromium 159.0.8154.6    Playwright 1.65.2 (build 1255), shell + full   D CRASH
+    Chrome   159.0.8154.6    Chrome for Testing                            D CRASH
+    Chrome   159.0.8154.13   Chrome for Testing                            D CRASH
+    Chrome   159.0.8154.33   Chrome for Testing, latest 159 (Beta)          D CRASH
+    Chrome   160.0.8156.0    Chrome for Testing (first 160 build)          D CRASH
+    Chrome   160.0.8169.0    Chrome for Testing                            D CRASH (last bad)
+    Chrome   160.0.8170.0    Chrome for Testing                            D ok    (first good)
+    Chromium 160.0.8195.7    Playwright 1.66.0-alpha-2026-12-04 (1258)     D ok
+    Chrome   160.0.8195.7    Chrome for Testing, Beta                      D ok
+    Chrome   161.0.8198.0    Chrome for Testing, Dev                       D ok
+    Chrome   161.0.8200.0    Chrome for Testing, Canary                    D ok
+  Details and the draft crbug report: README.md next to this file.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>crbug repro: view transition during popover exit transition in an iframe</title>
+    <style>
+      body {
+        font: 14px/1.4 system-ui, sans-serif;
+        margin: 16px;
+      }
+      #log {
+        font: 13px/1.5 ui-monospace, monospace;
+        white-space: pre-wrap;
+        border: 1px solid #ccc;
+        padding: 8px;
+        background: #fafafa;
+      }
+      .ok {
+        color: #070;
+      }
+      .bad {
+        color: #b00;
+        font-weight: bold;
+      }
+      iframe {
+        width: 320px;
+        height: 120px;
+        border: 1px solid #888;
+        margin: 4px 8px 4px 0;
+        vertical-align: top;
+      }
+      /* Used by the top-level control (C). Same rules as inside the iframes. */
+      .fade {
+        opacity: 0;
+        transition:
+          opacity 400ms,
+          display 400ms allow-discrete,
+          overlay 400ms allow-discrete;
+      }
+      .fade:popover-open {
+        opacity: 1;
+        transition-duration: 0s;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>View transition during a popover exit transition, inside an iframe</h1>
+    <p>
+      <b>Expected on a working Chromium:</b> four green rows, then <code>ALL DONE</code>.<br />
+      <b>Expected on an affected Chromium (159.0.8143.0 to 160.0.8169.0, including Chrome 159
+        Beta 159.0.8154.33):</b> rows A, B and C turn green, then
+      case D starts and the whole tab crashes ("Aw, Snap!", error code 5 / renderer crash).
+    </p>
+    <div id="log"></div>
+    <div id="frames"></div>
+    <!-- Popover for the top-level control (C). -->
+    <div id="top-popover" popover="auto" class="fade"><button>item</button></div>
+
+    <script>
+      // Source of the document loaded into each iframe. `__EXIT__` and `__VT__` are replaced
+      // per case. The iframe reports back with postMessage.
+      const FRAME_SRC = `<!doctype html>
+<style>
+  .fade { opacity: 0; transition: opacity 400ms, display 400ms allow-discrete, overlay 400ms allow-discrete; }
+  .fade:popover-open { opacity: 1; transition-duration: 0s; }
+</style>
+<button id="t" popovertarget="p">t</button>
+<div id="p" popover="auto" class="__EXIT__"><button>item</button></div>
+<script>
+  const say = (msg) => parent.postMessage({ id: "__ID__", msg }, "*");
+  const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+  (async () => {
+    const p = document.getElementById("p");
+    p.showPopover();
+    await frame(); await frame();
+    say("popover open; hidePopover()");
+    p.hidePopover();
+    if (__VT__) {
+      say("startViewTransition() during the exit");
+      const vt = document.startViewTransition(() => {});
+      await vt.ready.catch((e) => say("ready rejected: " + e.name));
+      say("view transition ready");
+      await vt.finished.catch(() => {});
+    } else {
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    say("DONE");
+  })().catch((e) => say("ERROR " + e));
+<\/script>`;
+
+      const log = document.getElementById("log");
+      function line(text, cls) {
+        const el = document.createElement("div");
+        el.textContent = text;
+        if (cls) el.className = cls;
+        log.append(el);
+        console.log(text);
+        return el;
+      }
+      const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+
+      function runInIframe(id, { exit, vt }) {
+        return new Promise((resolve, reject) => {
+          const onMessage = (e) => {
+            if (!e.data || e.data.id !== id) return;
+            line(`  [${id}] ${e.data.msg}`);
+            if (e.data.msg === "DONE") {
+              removeEventListener("message", onMessage);
+              resolve();
+            } else if (String(e.data.msg).startsWith("ERROR")) {
+              removeEventListener("message", onMessage);
+              reject(new Error(e.data.msg));
+            }
+          };
+          addEventListener("message", onMessage);
+          const iframe = document.createElement("iframe");
+          iframe.title = id;
+          iframe.srcdoc = FRAME_SRC.replace("__EXIT__", exit ? "fade" : "")
+            .replace("__VT__", vt ? "true" : "false")
+            .replace("__ID__", id);
+          document.getElementById("frames").append(iframe);
+        });
+      }
+
+      async function runTopLevel(id) {
+        const p = document.getElementById("top-popover");
+        p.showPopover();
+        await frame();
+        await frame();
+        line(`  [${id}] popover open; hidePopover()`);
+        p.hidePopover();
+        line(`  [${id}] startViewTransition() during the exit`);
+        const vt = document.startViewTransition(() => {});
+        await vt.ready.catch((e) => line(`  [${id}] ready rejected: ${e.name}`));
+        line(`  [${id}] view transition ready`);
+        await vt.finished.catch(() => {});
+        line(`  [${id}] DONE`);
+      }
+
+      const CASES = {
+        A: {
+          label: "A (control) iframe, NO exit transition, view transition",
+          run: () => runInIframe("A", { exit: false, vt: true }),
+        },
+        B: {
+          label: "B (control) iframe, exit transition, NO view transition",
+          run: () => runInIframe("B", { exit: true, vt: false }),
+        },
+        C: {
+          label: "C (control) top-level document, exit transition + view transition",
+          run: () => runTopLevel("C"),
+        },
+        D: {
+          label: "D (bug) iframe, exit transition + view transition",
+          run: () => runInIframe("D", { exit: true, vt: true }),
+        },
+      };
+
+      (async () => {
+        line(navigator.userAgent);
+        const only = new URLSearchParams(location.search).get("case");
+        const ids = only ? [only] : ["A", "B", "C", "D"];
+        for (const id of ids) {
+          const c = CASES[id];
+          line(`${c.label}: running...`);
+          if (id === "D") {
+            line("  (on an affected build the tab crashes here)", "bad");
+          }
+          // Let the log paint before a possible crash.
+          await frame();
+          await new Promise((r) => setTimeout(r, 100));
+          try {
+            await c.run();
+            line(`${c.label}: ok`, "ok");
+          } catch (e) {
+            line(`${c.label}: FAILED ${e}`, "bad");
+          }
+        }
+        line("ALL DONE", "ok");
+        document.title = "ALL DONE";
+      })();
+    </script>
+  </body>
+</html>
