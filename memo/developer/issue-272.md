@@ -35,3 +35,13 @@ busy-wait before `close()`.
 - 5 full `test:jsdom` runs (159 files, 7478 tests) green; 20 targeted runs of both rows green
   (before: the popover row alone failed about half the time).
 - Branch CI run 47480185721 (workflow_dispatch).
+
+## Follow-up dev/272b (review-272)
+- L1: Dialog step-out clear was dead (tagged close event skips handleClose; every other close
+  re-records at beforetoggle). Removed. New row pins the skip (container without Trigger so body
+  at the event); it fails without the skip, with or without the clear.
+- Popover companion fixup-first row (blur inside act).
+- Fallback "still inside" kept; row for it (later beforetoggle listener) keeps the dialog
+  rendered, since the fallback itself loses to a fixup-first order.
+- Stress mode: FUNSTACK_FOCUS_FIXUP=microtask (src/__tests__/vitest.jsdom.setup.ts, testing 10.3).
+  Pre-#272 rows fail 3/3 under it. Node-env files in the jsdom project: guard `typeof window`.

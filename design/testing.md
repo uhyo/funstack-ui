@@ -119,3 +119,21 @@ jsdom cannot observe.
 
 Tests interact through `user-event`, await `act`, and assert on the DOM (attributes, roles, text),
 never on internal hook state.
+
+### 10.3 Focus fixup in jsdom
+
+jsdom 31 runs HTML's focus fixup on its own rendering timer (a 16 ms interval started by a style
+change while an element has focus), not at a fixed point after a task. Focus left on an element
+inside a popup that just hid (`display: none`) moves to `<body>` either before or after the
+shims' queued `toggle` / `close` task, depending on when that interval started (#272). A row
+that reads focus at such an event pins the order:
+
+- To keep focus inside until the event, the row keeps the hidden popups rendered with a test
+  stylesheet (`display: block !important`), so the fixup has nothing to move.
+- To run the fixup first, the row calls `blur()` on the focused element inside the `act` that
+  hides the popup, before the queued event.
+
+`FUNSTACK_FOCUS_FIXUP=microtask pnpm test:jsdom` (`src/__tests__/vitest.jsdom.setup.ts`) also
+runs the fixup in a microtask after every request, so it always comes before a queued task: a row
+that depends on the other order fails every time instead of now and then. The suite passes in
+that mode; run it when a row reads focus at a queued event. Off by default and not run in CI.

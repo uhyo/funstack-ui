@@ -31,6 +31,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { startTransition, StrictMode, use, useRef, useState } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { onCleanup } from "../__tests__/cleanups.js";
 import { dispatchCommand, isModal } from "../__tests__/dialog-shim.js";
 import {
   deferred,
@@ -46,6 +47,7 @@ import { Drawer } from "../drawer/index.js";
 import { HoverCard } from "../hover-card/index.js";
 import { isPopoverOpen } from "../internal/overlay/popover-open.js";
 import { Menu } from "../menu/index.js";
+import { Popover } from "../popover/index.js";
 import { Tooltip } from "../tooltip/index.js";
 import { DialogContext } from "./dialog-context.js";
 import { Dialog } from "./index.js";
@@ -1337,6 +1339,76 @@ describe("Dialog", () => {
       await flushTasks(2);
       expect(trigger()).not.toHaveFocus();
       expect(document.body).toHaveFocus();
+    });
+
+    it("focus that enters after the record (a later beforetoggle listener) still returns to the Trigger", async () => {
+      render(
+        <>
+          <button type="button" data-testid="outside">
+            Outside
+          </button>
+          <Dialog.Root defaultOpen modal={false}>
+            <Dialog.Trigger data-testid="trigger">Open</Dialog.Trigger>
+            <Dialog.Popup data-testid="popup" aria-label="x">
+              <button type="button" data-testid="inside">
+                Inside
+              </button>
+            </Dialog.Popup>
+          </Dialog.Root>
+        </>,
+      );
+      await flushTasks(2);
+      // Rendered once closed, so no focus fixup moves that focus first (testing 10.3): after a
+      // fixup the record is all the rule has, and focus stays on <body>.
+      const style = document.createElement("style");
+      style.textContent = '[data-testid="popup"] { display: block !important; }';
+      document.head.append(style);
+      onCleanup(() => style.remove());
+      // Added after the Popup's own listener, so it runs after the record is taken.
+      popup().addEventListener("beforetoggle", (event) => {
+        if ((event as ToggleEvent).newState === "closed") screen.getByTestId("inside").focus();
+      });
+      screen.getByTestId("outside").focus();
+      await act(async () => popup().close());
+      await flushTasks(2);
+      expect(trigger()).toHaveFocus();
+    });
+
+    // #272 review, L1: a step out (#258) is the container's to place focus. Its `close` event
+    // finds focus on <body> (the container has no Trigger to return to, so its hide blurs), with
+    // the Dialog's Trigger focusable outside the container: still nothing moves there.
+    it("a step out moves no focus to the Dialog's Trigger at its close event", async () => {
+      const ui = (open: boolean) => (
+        <Dialog.Root defaultOpen modal={false}>
+          <Dialog.Trigger data-testid="trigger">Details</Dialog.Trigger>
+          <Popover.Root open={open} onOpenChange={() => {}}>
+            <Popover.Popup data-testid="container" keepMounted aria-label="Filters">
+              <Dialog.Popup data-testid="popup" aria-label="x">
+                <button type="button" data-testid="inside">
+                  Inside
+                </button>
+              </Dialog.Popup>
+            </Popover.Popup>
+          </Popover.Root>
+        </Dialog.Root>
+      );
+      const { rerender } = render(ui(true));
+      await flushTasks(2);
+      expect(popup().open).toBe(true);
+      const inside = screen.getByTestId("inside");
+      inside.focus();
+      expect(inside).toHaveFocus();
+      const focus = vi.spyOn(HTMLElement.prototype, "focus");
+      await act(async () => rerender(ui(false)));
+      expect(popup().open).toBe(false);
+      expect(document.body).toHaveFocus();
+      await flushTasks(2);
+      expect(focus.mock.contexts).not.toContain(trigger());
+      expect(document.body).toHaveFocus();
+      // Back with its container, still open in state.
+      rerender(ui(true));
+      await flushTasks(2);
+      expect(popup().open).toBe(true);
     });
   });
 

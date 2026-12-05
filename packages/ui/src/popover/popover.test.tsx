@@ -2041,18 +2041,19 @@ describe("Popover", () => {
       expect(document.activeElement).toBe(document.body);
     });
 
-    it("a Trigger inside a hidden popover is not focused (the outer stack closed)", async () => {
+    // The Popup inside a shown manual popover, opened by its Trigger, with focus on its Close.
+    // Both popovers stay rendered once hidden (#272): otherwise jsdom 31's focus fixup, which runs
+    // on its own 16 ms rendering timer, may move focus off the hidden Close before the `toggle`
+    // task, and a row would depend on which timer comes first. Rendered, the Trigger stays
+    // focusable, so a wrong `focus()` would show. A row that wants the fixup first runs it itself
+    // (a `blur()` inside the `act` of the hides).
+    async function openInsideOuterStack() {
       const user = setupUser();
       render(
         <div popover="manual" data-testid="outer">
           <Harness mode="static" />
         </div>,
       );
-      // Both popovers stay rendered once hidden (#272). Otherwise jsdom 31's focus fixup, which
-      // runs on its own 16 ms rendering timer, may move focus off the hidden Close before the
-      // `toggle` task, and the row would depend on which timer comes first. Rendered, the Trigger
-      // stays focusable, so a wrong `focus()` would show, and the move to `<body>` is the
-      // library's `blur()`.
       const style = document.createElement("style");
       style.textContent =
         '[data-testid="outer"], [data-testid="popup"] { display: block !important; }';
@@ -2064,6 +2065,11 @@ describe("Popover", () => {
       const close = screen.getByTestId("close");
       close.focus();
       expect(close).toHaveFocus();
+      return { outer, close };
+    }
+
+    it("a Trigger inside a hidden popover is not focused (the outer stack closed)", async () => {
+      const { outer, close } = await openInsideOuterStack();
       const blur = vi.spyOn(HTMLElement.prototype, "blur");
       await act(async () => {
         outer.hidePopover();
@@ -2073,6 +2079,23 @@ describe("Popover", () => {
       expect(trigger()).not.toHaveFocus();
       // The library blurs the focused element instead.
       expect(blur.mock.contexts).toContain(close);
+      expect(document.body).toHaveFocus();
+    });
+
+    it("a Trigger inside a hidden popover is not focused when focus fixup ran before the toggle (#272)", async () => {
+      const { outer, close } = await openInsideOuterStack();
+      await act(async () => {
+        outer.hidePopover();
+        popup().hidePopover();
+        // The fixup's move, before the queued `toggle`.
+        close.blur();
+        expect(document.body).toHaveFocus();
+      });
+      const focus = vi.spyOn(HTMLElement.prototype, "focus");
+      await flushTasks(2);
+      // Focus was inside when the close began, but the Trigger is no target for the rule.
+      expect(focus.mock.contexts).not.toContain(trigger());
+      expect(trigger()).not.toHaveFocus();
       expect(document.body).toHaveFocus();
     });
   });

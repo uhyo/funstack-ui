@@ -152,7 +152,7 @@ export default defineConfig({
             "src/**/*.browser.test.{ts,tsx}",
             ...isolatedTestFiles,
           ],
-          setupFiles: ["./src/__tests__/vitest.setup.ts"],
+          setupFiles: ["./src/__tests__/vitest.jsdom.setup.ts", "./src/__tests__/vitest.setup.ts"],
           globals: true,
           // Files share a worker's module graph and jsdom window (#107): vitest.setup.ts resets
           // what one file could leave behind for the next, and the files whose leftovers it
@@ -168,7 +168,7 @@ export default defineConfig({
           name: "jsdom-isolated",
           environment: "jsdom",
           include: isolatedTestFiles,
-          setupFiles: ["./src/__tests__/vitest.setup.ts"],
+          setupFiles: ["./src/__tests__/vitest.jsdom.setup.ts", "./src/__tests__/vitest.setup.ts"],
           globals: true,
         },
       },
