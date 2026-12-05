@@ -396,54 +396,66 @@ describe("a mount commit that runs a view transition of its own", () => {
 // transition, and react-dom drops every event between `startViewTransition()` and its update
 // callback; Firefox delivered real clicks there (5 to 16% of tries lost). With the two-step mount
 // the reveal starts none, so every click a real pointer makes around it is handled.
+//
+// The row's own timeout (#270, #275): React throttles every reveal to about 300 ms after its
+// fallback, so 40 tries take at least 12 s with no load (13.4 s measured in Chromium and Firefox
+// alone), close to vitest's default 15 s; a loaded machine timed it out. Each try is bounded by
+// its 3 s click loop, so 40 tries can never need more than 120 s. A lost click is not a timeout:
+// it fails the `handled` / `delivered` count below.
+const TRIES = 40;
+const TRY_BOUND_MS = 3000;
 describe("#245: real clicks around a Suspense reveal that places a closed AlertDialog.Popup", () => {
-  it("40 tries: every trusted click on the page reaches its React handler", async () => {
-    const root = mountRoot();
-    let handled = 0;
-    let delivered = 0;
-    const count = (event: Event) => {
-      if (event.isTrusted && (event.target as Element | null)?.id === "hit") delivered++;
-    };
-    document.addEventListener("click", count, true);
-    onCleanup(() => document.removeEventListener("click", count, true));
-    const vt = spyViewTransitions();
-    onCleanup(vt.restore);
-    for (let attempt = 0; attempt < 40; attempt++) {
-      const promise = sleep(30);
-      root.render(
-        <div key={attempt}>
-          <button type="button" id="hit" onClick={() => handled++}>
-            Developer
-          </button>
-          <Suspense fallback={<i>loading</i>}>
-            <Data promise={promise}>
-              <p>users</p>
-              <AlertDialog.Root defaultOpen={false}>
-                <AlertDialog.Popup data-testid="popup" transition="fade">
-                  <AlertDialog.Title>Delete?</AlertDialog.Title>
-                  <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
-                </AlertDialog.Popup>
-              </AlertDialog.Root>
-            </Data>
-          </Suspense>
-        </div>,
-      );
-      await expect.poll(() => document.getElementById("hit")).not.toBeNull();
-      const at = centre(document.getElementById("hit")!);
-      // Click until the reveal has placed the popup, and twice more after it. Time-bound, not
-      // count-bound: React throttles a Suspense reveal (about 300 ms after the fallback), and
-      // WebKit's clicks are quicker than that.
-      let after = 0;
-      const start = performance.now();
-      while (after < 2 && performance.now() - start < 3000) {
-        await mouse.click(at.x, at.y);
-        if (popup() !== null) after++;
+  it(
+    `${TRIES} tries: every trusted click on the page reaches its React handler`,
+    { timeout: TRIES * TRY_BOUND_MS + 10_000 },
+    async () => {
+      const root = mountRoot();
+      let handled = 0;
+      let delivered = 0;
+      const count = (event: Event) => {
+        if (event.isTrusted && (event.target as Element | null)?.id === "hit") delivered++;
+      };
+      document.addEventListener("click", count, true);
+      onCleanup(() => document.removeEventListener("click", count, true));
+      const vt = spyViewTransitions();
+      onCleanup(vt.restore);
+      for (let attempt = 0; attempt < TRIES; attempt++) {
+        const promise = sleep(30);
+        root.render(
+          <div key={attempt}>
+            <button type="button" id="hit" onClick={() => handled++}>
+              Developer
+            </button>
+            <Suspense fallback={<i>loading</i>}>
+              <Data promise={promise}>
+                <p>users</p>
+                <AlertDialog.Root defaultOpen={false}>
+                  <AlertDialog.Popup data-testid="popup" transition="fade">
+                    <AlertDialog.Title>Delete?</AlertDialog.Title>
+                    <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+                  </AlertDialog.Popup>
+                </AlertDialog.Root>
+              </Data>
+            </Suspense>
+          </div>,
+        );
+        await expect.poll(() => document.getElementById("hit")).not.toBeNull();
+        const at = centre(document.getElementById("hit")!);
+        // Click until the reveal has placed the popup, and twice more after it. Time-bound, not
+        // count-bound: React throttles a Suspense reveal (about 300 ms after the fallback), and
+        // WebKit's clicks are quicker than that.
+        let after = 0;
+        const start = performance.now();
+        while (after < 2 && performance.now() - start < TRY_BOUND_MS) {
+          await mouse.click(at.x, at.y);
+          if (popup() !== null) after++;
+        }
+        expect(popup()).not.toBeNull();
       }
-      expect(popup()).not.toBeNull();
-    }
-    await viewTransitionFinished();
-    expect(delivered).toBeGreaterThanOrEqual(80);
-    expect(handled).toBe(delivered);
-    expect(vt.calls()).toBe(0);
-  });
+      await viewTransitionFinished();
+      expect(delivered).toBeGreaterThanOrEqual(2 * TRIES);
+      expect(handled).toBe(delivered);
+      expect(vt.calls()).toBe(0);
+    },
+  );
 });
