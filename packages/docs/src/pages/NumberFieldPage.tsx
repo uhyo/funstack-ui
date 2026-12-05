@@ -7,7 +7,7 @@ import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { NumberFieldField } from "../examples/NumberFieldField.js";
 import { NumberFieldFormats } from "../examples/NumberFieldFormats.js";
 import { NumberFieldQuantity } from "../examples/NumberFieldQuantity.js";
-import { functionProps, renderProp } from "./shared-props.js";
+import { ACTION_WAITS, functionProps, renderProp } from "./shared-props.js";
 
 export function NumberFieldPage() {
   return (
@@ -220,13 +220,15 @@ export function NumberFieldPage() {
             name: "valueChangeAction",
             type: "ChangeAction<number | null, NumberFieldValueChangeDetails>",
             description:
-              "Runs in the Root's step transition on every step. Awaited; `data-pending` meanwhile. Adopt the value here in a controlled parent. Not the place for a save.",
+              "Runs in the Root's step transition on every step. Awaited; `data-pending` meanwhile. Adopt the value here in a controlled parent. Not the place for a save. " +
+              ACTION_WAITS,
           },
           {
             name: "valueCommitAction",
             type: "ChangeAction<number | null, NumberFieldValueCommitDetails>",
             description:
-              "Runs in the Root's commit transition once per gesture. Awaited; the field keeps the gesture's value with `data-pending` until it settles. Uncontrolled, the value is committed when it resolves and reverts when it rejects. May be a Server Function.",
+              "Runs in the Root's commit transition once per gesture. Awaited; the field keeps the gesture's value with `data-pending` until it settles. Uncontrolled, the value is committed when it resolves and reverts when it rejects. May be a Server Function. " +
+              ACTION_WAITS,
           },
           {
             name: "min, max",

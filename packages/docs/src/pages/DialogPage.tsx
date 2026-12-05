@@ -3,11 +3,11 @@ import { Callout } from "../components/Callout.js";
 import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
-import { PartFacts, PropsTable, Table } from "../components/Tables.js";
+import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
 import { DialogConfirm } from "../examples/DialogConfirm.js";
 import { DialogOrders } from "../examples/DialogOrders.js";
 import { DialogProfile } from "../examples/DialogProfile.js";
-import { functionProps, renderProp } from "./shared-props.js";
+import { ACTION_WAITS, functionProps, renderProp } from "./shared-props.js";
 
 export function DialogPage() {
   return (
@@ -169,7 +169,7 @@ export function DialogPage() {
                 <code>details</code>: <code>reason</code> (<code>"activate"</code> or{" "}
                 <code>"platform"</code>) and <code>returnValue</code> (the closing button's or
                 submitter's <code>value</code>, <code>undefined</code> on open). Selects library
-                mode.
+                mode. {inline(ACTION_WAITS)}
               </>
             ),
           },
@@ -409,8 +409,13 @@ export function DialogPage() {
                 <code>onSubmit</code> keeps it open in both modes. A function (may be a Server
                 Function) is React's form action, passed through unwrapped; the dialog closes, in
                 the same way, once the action's transition has settled, including any Suspense wait
-                it causes (see <code>closeOnSettle</code>). A rejection leaves the dialog open. A
-                string is a plain navigating form.
+                it causes (see <code>closeOnSettle</code>). A rejection reaches the nearest Error
+                Boundary, so the dialog stays open only if that boundary is inside the Popup: one
+                above the Root replaces the dialog with its fallback, and with no boundary of your
+                own the framework&apos;s replaces the whole page. To keep the dialog open with a
+                message, return the error instead (
+                <a href="/concepts/nextjs#dialog-toast">a dialog that saves</a>). A string is a
+                plain navigating form.
               </>
             ),
           },
@@ -429,10 +434,13 @@ export function DialogPage() {
                 errored field or announces the form-level error (
                 <a href="/components/field#form-level-errors">Form-level errors</a>). Without a{" "}
                 <code>Form.Root</code> the library never sees a result, so any settle that does not
-                throw counts, including a <code>useActionState</code> result that reports errors:
-                render the form as a <code>Form.Root</code> to route them, throw to keep the dialog
-                open, or set <code>false</code> and close it yourself (a <code>Dialog.Close</code>,
-                a submit button in a separate <code>method="dialog"</code> form, or a controlled{" "}
+                throw counts, including a <code>useActionState</code> result that reports errors. A
+                throw goes to the nearest Error Boundary (see <code>action</code>), so it is not the
+                way to keep the dialog open. Render the form as a <code>Form.Root</code> to route
+                the errors (with <code>Form.Error</code> for a form-level <code>error</code>:{" "}
+                <a href="/concepts/nextjs#dialog-toast">a dialog that saves</a>), or set{" "}
+                <code>false</code> and close it yourself (a <code>Dialog.Close</code>, a submit
+                button in a separate <code>method="dialog"</code> form, or a controlled{" "}
                 <code>open</code>; a <code>formMethod="dialog"</code> submitter inside this form
                 runs the action again instead). The dialog is never closed when it was closed while
                 the action ran, even if the user re-opened it meanwhile.

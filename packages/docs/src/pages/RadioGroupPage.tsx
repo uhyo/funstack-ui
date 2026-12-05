@@ -2,11 +2,11 @@ import { CodeBlock } from "../components/CodeBlock.js";
 import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
-import { PartFacts, PropsTable, Table } from "../components/Tables.js";
+import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
 import { RadioGroupForm } from "../examples/RadioGroupForm.js";
 import { RadioGroupRtl } from "../examples/RadioGroupRtl.js";
 import { RadioGroupTheme } from "../examples/RadioGroupTheme.js";
-import { functionProps, renderProp, stylingProps } from "./shared-props.js";
+import { ACTION_WAITS, functionProps, renderProp, stylingProps } from "./shared-props.js";
 
 export function RadioGroupPage() {
   return (
@@ -97,7 +97,7 @@ export function RadioGroupPage() {
                 <a href="/components/field#details-valid">
                   native constraints and the Field's <code>validate</code>
                 </a>
-                ); information only, the change is dispatched anyway.
+                ); information only, the change is dispatched anyway. {inline(ACTION_WAITS)}
               </>
             ),
           },

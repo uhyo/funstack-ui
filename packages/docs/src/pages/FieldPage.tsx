@@ -381,7 +381,8 @@ function NewTaskForm() {
         the dialog open (the typed values stay; the first errored field is focused, or the
         form-level error is announced), a result with no error resets the form and closes the dialog
         with the <code>Form.Submit</code>'s <code>value</code> as <code>returnValue</code>. An
-        action that throws keeps the dialog open and reaches the nearest Error Boundary. An error
+        action that throws reaches the nearest Error Boundary, and the dialog stays open only if
+        that boundary is inside the Popup: return a form-level <code>error</code> instead. An error
         hidden because the user changed that value while the action ran still counts: the dialog
         stays open and the user submits the new value.
       </p>

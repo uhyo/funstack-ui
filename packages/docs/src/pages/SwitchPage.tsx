@@ -2,8 +2,8 @@ import { CodeBlock } from "../components/CodeBlock.js";
 import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
-import { renderProp, stylingProps } from "./shared-props.js";
-import { PartFacts, PropsTable, Table } from "../components/Tables.js";
+import { ACTION_WAITS, renderProp, stylingProps } from "./shared-props.js";
+import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
 import { SwitchForm } from "../examples/SwitchForm.js";
 import { SwitchSettings } from "../examples/SwitchSettings.js";
 
@@ -73,7 +73,7 @@ export function SwitchPage() {
                 <a href="/components/field#details-valid">
                   native constraints and the Field's <code>validate</code>
                 </a>
-                ); information only, the change is dispatched anyway.
+                ); information only, the change is dispatched anyway. {inline(ACTION_WAITS)}
               </>
             ),
           },

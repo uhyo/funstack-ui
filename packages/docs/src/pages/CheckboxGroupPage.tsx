@@ -3,10 +3,10 @@ import { Callout } from "../components/Callout.js";
 import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
-import { PartFacts, PropsTable, Table } from "../components/Tables.js";
+import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
 import { CheckboxGroupForm } from "../examples/CheckboxGroupForm.js";
 import { CheckboxGroupToppings } from "../examples/CheckboxGroupToppings.js";
-import { functionProps, renderProp, stylingProps } from "./shared-props.js";
+import { ACTION_WAITS, functionProps, renderProp, stylingProps } from "./shared-props.js";
 
 export function CheckboxGroupPage() {
   return (
@@ -155,7 +155,7 @@ export function CheckboxGroupPage() {
                 Item or Parent click and <code>"platform"</code> for a form reset or a change found
                 at hydration; <code>valid</code>: the group would be valid with the next set
                 (&quot;at least one&quot; and the Field's <code>validate</code>, see{" "}
-                <a href="/components/field#details-valid">details.valid</a>).
+                <a href="/components/field#details-valid">details.valid</a>). {inline(ACTION_WAITS)}
               </>
             ),
           },

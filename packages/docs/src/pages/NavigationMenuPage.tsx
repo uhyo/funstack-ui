@@ -3,10 +3,10 @@ import { Callout } from "../components/Callout.js";
 import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
-import { PartFacts, PropsTable, Table } from "../components/Tables.js";
+import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
 import { NavigationMenuRecent } from "../examples/NavigationMenuRecent.js";
 import { NavigationMenuSite } from "../examples/NavigationMenuSite.js";
-import { functionProps, renderProp } from "./shared-props.js";
+import { ACTION_WAITS, functionProps, renderProp } from "./shared-props.js";
 
 export function NavigationMenuPage() {
   return (
@@ -245,7 +245,8 @@ export function NavigationMenuPage() {
                 Requests only: the Trigger's toggle and a followed Link's close. Awaited in the
                 Item's transition: the panel opens when it resolves and the content has rendered,
                 and closes when a close resolves. May be a Server Function. A rejection reaches the
-                nearest Error Boundary above the Item and the panel keeps its previous state.
+                nearest Error Boundary above the Item and the panel keeps its previous state.{" "}
+                {inline(ACTION_WAITS)}
               </>
             ),
           },

@@ -3,11 +3,11 @@ import { Callout } from "../components/Callout.js";
 import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
-import { PartFacts, PropsTable, Table } from "../components/Tables.js";
+import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
 import { SelectCountry } from "../examples/SelectCountry.js";
 import { SelectForm } from "../examples/SelectForm.js";
 import { SelectFruit } from "../examples/SelectFruit.js";
-import { functionProps, renderProp, stylingProps } from "./shared-props.js";
+import { ACTION_WAITS, functionProps, renderProp, stylingProps } from "./shared-props.js";
 
 export function SelectPage() {
   return (
@@ -112,7 +112,8 @@ export function SelectPage() {
                 Runs in the Root's transition whenever the selected option changes; sync, async or a
                 Server Function. Rejections reach the nearest Error Boundary and roll the selection
                 back. In engines whose closed select changes the value on every arrow press
-                (Firefox, Safari's native select) every press dispatches; the latest wins.
+                (Firefox, Safari's native select) every press dispatches; the latest wins.{" "}
+                {inline(ACTION_WAITS)}
               </>
             ),
           },

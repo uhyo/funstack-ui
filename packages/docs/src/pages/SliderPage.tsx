@@ -7,7 +7,7 @@ import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { SliderField } from "../examples/SliderField.js";
 import { SliderPrice } from "../examples/SliderPrice.js";
 import { SliderVolume } from "../examples/SliderVolume.js";
-import { functionProps, renderProp } from "./shared-props.js";
+import { ACTION_WAITS, functionProps, renderProp } from "./shared-props.js";
 
 export function SliderPage() {
   return (
@@ -164,13 +164,15 @@ export function SliderPage() {
             name: "valueChangeAction",
             type: "ChangeAction<SliderActionValue<T>, SliderValueChangeDetails>",
             description:
-              "Runs in the Root's step transition on every step. Awaited; `data-pending` meanwhile. Adopt the value here in a controlled parent. Not the place for a save. `next` is a `number`, or a fresh `number[]` with several thumbs (`SliderActionValue<T>`).",
+              "Runs in the Root's step transition on every step. Awaited; `data-pending` meanwhile. Adopt the value here in a controlled parent. Not the place for a save. `next` is a `number`, or a fresh `number[]` with several thumbs (`SliderActionValue<T>`). " +
+              ACTION_WAITS,
           },
           {
             name: "valueCommitAction",
             type: "ChangeAction<SliderActionValue<T>, SliderValueCommitDetails>",
             description:
-              "Runs in the Root's commit transition once per gesture. Awaited; the thumb keeps the gesture's value with `data-pending` until it settles. Uncontrolled, the value is committed when it resolves and reverts when it rejects. May be a Server Function. `next` is a `number`, or a fresh `number[]` with several thumbs.",
+              "Runs in the Root's commit transition once per gesture. Awaited; the thumb keeps the gesture's value with `data-pending` until it settles. Uncontrolled, the value is committed when it resolves and reverts when it rejects. May be a Server Function. `next` is a `number`, or a fresh `number[]` with several thumbs. " +
+              ACTION_WAITS,
           },
           { name: "min", type: "number", default: "0", description: "Lower bound." },
           {

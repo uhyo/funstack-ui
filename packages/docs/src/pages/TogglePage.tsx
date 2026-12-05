@@ -3,10 +3,10 @@ import { Callout } from "../components/Callout.js";
 import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
-import { PartFacts, PropsTable, Table } from "../components/Tables.js";
+import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
 import { ToggleErrors } from "../examples/ToggleErrors.js";
 import { ToggleFavorite } from "../examples/ToggleFavorite.js";
-import { functionProps, renderProp } from "./shared-props.js";
+import { ACTION_WAITS, functionProps, renderProp } from "./shared-props.js";
 
 export function TogglePage() {
   return (
@@ -59,7 +59,7 @@ export function TogglePage() {
                 Boundary. <code>details</code> carries <code>reason</code>, always{" "}
                 <code>"activate"</code> (a button has no platform path; every change details type
                 has the field), and <code>event</code> (the native click event; keyboard activation
-                also arrives as a click).
+                also arrives as a click). {inline(ACTION_WAITS)}
               </>
             ),
           },

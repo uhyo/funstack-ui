@@ -6,7 +6,7 @@ import { DocPage } from "../components/DocPage.js";
 import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { TextFieldNotes } from "../examples/TextFieldNotes.js";
 import { TextFieldRename } from "../examples/TextFieldRename.js";
-import { renderProp, stylingProps } from "./shared-props.js";
+import { ACTION_WAITS, renderProp, stylingProps } from "./shared-props.js";
 
 export function TextFieldPage() {
   return (
@@ -188,7 +188,8 @@ export function TextFieldPage() {
             name: "valueCommitAction",
             type: "ChangeAction<string, TextFieldValueCommitDetails>",
             description:
-              "Once per edit (blur, Enter in an input, Ctrl+Enter / Cmd+Enter in a textarea), and for a form reset or text adopted at mount. Runs in the field's transition and is awaited, with `data-pending`. Uncontrolled state is committed when it resolves. May be a Server Function.",
+              "Once per edit (blur, Enter in an input, Ctrl+Enter / Cmd+Enter in a textarea), and for a form reset or text adopted at mount. Runs in the field's transition and is awaited, with `data-pending`. Uncontrolled state is committed when it resolves. May be a Server Function. " +
+              ACTION_WAITS,
           },
           {
             name: "name",

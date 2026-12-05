@@ -3,10 +3,10 @@ import { Callout } from "../components/Callout.js";
 import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
-import { PartFacts, PropsTable, Table } from "../components/Tables.js";
+import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
 import { HoverCardMentions } from "../examples/HoverCardMentions.js";
 import { HoverCardRepos } from "../examples/HoverCardRepos.js";
-import { functionProps, renderProp } from "./shared-props.js";
+import { ACTION_WAITS, functionProps, renderProp } from "./shared-props.js";
 
 export function HoverCardPage() {
   return (
@@ -180,7 +180,8 @@ export function HoverCardPage() {
                 for the close of a shown card. Runs in the Root's transition; may be a Server
                 Function. A rejection reaches the nearest Error Boundary{" "}
                 <strong>above the Root</strong>, which takes the link with it: catch inside the
-                action, or load in the content with an Error Boundary inside the Popup.
+                action, or load in the content with an Error Boundary inside the Popup.{" "}
+                {inline(ACTION_WAITS)}
               </>
             ),
           },

@@ -3,11 +3,11 @@ import { Callout } from "../components/Callout.js";
 import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
-import { PartFacts, PropsTable, Table } from "../components/Tables.js";
+import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
 import { PopoverActions } from "../examples/PopoverActions.js";
 import { PopoverShare } from "../examples/PopoverShare.js";
 import { PopoverSlowOpen } from "../examples/PopoverSlowOpen.js";
-import { functionProps, renderProp } from "./shared-props.js";
+import { ACTION_WAITS, functionProps, renderProp } from "./shared-props.js";
 
 export function PopoverPage() {
   return (
@@ -200,15 +200,19 @@ export function PopoverPage() {
         <code>onOpenChange</code> is not called, its Trigger keeps <code>data-open</code>, and it is
         shown again, on top, the next time the outer popup opens (if it is still mounted: content
         without <code>keepMounted</code> remounts from its <code>defaultOpen</code>). Dialogs,
-        AlertDialogs and Drawers do the same for what is open inside them.
+        AlertDialogs and Drawers do the same for what is open inside them, also when a swipe
+        dismisses a Drawer: the library performs that close, so it is not a press outside.
       </p>
       <p>
         What the browser does itself is reported as before, for each popup it hides. Escape closes
         the innermost popup only. A press outside both closes both, the inner one first, each with{" "}
         <code>onOpenChange(false, {'{ reason: "dismiss" }'})</code>. A press inside the outer popup
         but outside the inner one, the outer Close part pressed with the pointer included, closes
-        the inner one (the press landed outside it) before the click closes the outer one. A submenu
-        is the exception: it is a part of its menu, and closes with it (see{" "}
+        the inner one (the press landed outside it) before the click closes the outer one. The inner{" "}
+        <code>onOpenChange</code> comes later than that hide: the browser fires the{" "}
+        <code>toggle</code> event it is called from after the click, so an outer{" "}
+        <code>openChangeAction(false)</code>, called in the click, runs first. A submenu is the
+        exception: it is a part of its menu, and closes with it (see{" "}
         <a href="/components/menu">Menu</a>).
       </p>
       <p>
@@ -255,7 +259,8 @@ export function PopoverPage() {
                 <code>details.reason</code>: <code>"activate"</code> (Trigger, Close, a foreign
                 open), <code>"dismiss"</code> (lost interest while an <code>interestfor</code> open
                 is still pending) or <code>"platform"</code> (found open on hydration;{" "}
-                <code>event</code> is <code>undefined</code>). Selects library mode.
+                <code>event</code> is <code>undefined</code>). Selects library mode.{" "}
+                {inline(ACTION_WAITS)}
               </>
             ),
           },
@@ -789,8 +794,11 @@ export function PopoverPage() {
 /* Without JavaScript: the Popup right after the Trigger. */
 .trigger:has(+ :popover-open) { color: var(--accent); }`}</CodeBlock>
       <p>
-        The Popup emits no <code>data-open</code>: <code>:popover-open</code> is exact. Enter and
-        exit animate in CSS, in both modes:
+        The Popup emits no <code>data-open</code>: <code>:popover-open</code> is exact. Set a{" "}
+        <code>display</code> of your own there only: on the Popup's class it overrides the
+        browser&apos;s <code>display: none</code> and shows the closed popup (
+        <a href="/getting-started#popup-display">Styling</a>). Enter and exit animate in CSS, in
+        both modes:
       </p>
       <CodeBlock language="css">{`.popover {
   margin: 0;
