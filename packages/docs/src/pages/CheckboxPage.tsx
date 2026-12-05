@@ -3,8 +3,8 @@ import { Callout } from "../components/Callout.js";
 import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
-import { renderProp, stylingProps } from "./shared-props.js";
-import { PartFacts, PropsTable, Table } from "../components/Tables.js";
+import { ACTION_WAITS, renderProp, stylingProps } from "./shared-props.js";
+import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
 import { CheckboxForm } from "../examples/CheckboxForm.js";
 import { CheckboxSelectAll } from "../examples/CheckboxSelectAll.js";
 
@@ -126,7 +126,7 @@ export function CheckboxPage() {
                 <a href="/components/field#details-valid">
                   native constraints and the Field's <code>validate</code>
                 </a>
-                ); information only, the change is dispatched anyway.
+                ); information only, the change is dispatched anyway. {inline(ACTION_WAITS)}
               </>
             ),
           },

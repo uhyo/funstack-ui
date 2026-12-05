@@ -3,10 +3,10 @@ import { Callout } from "../components/Callout.js";
 import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
-import { PartFacts, PropsTable, Table } from "../components/Tables.js";
+import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
 import { TabsSaved } from "../examples/TabsSaved.js";
 import { TabsSuspending } from "../examples/TabsSuspending.js";
-import { functionProps, renderProp } from "./shared-props.js";
+import { ACTION_WAITS, functionProps, renderProp } from "./shared-props.js";
 
 export function TabsPage() {
   return (
@@ -84,7 +84,7 @@ export function TabsPage() {
                 <code>details.reason</code> (a <code>ChangeReason</code>) is <code>"activate"</code>{" "}
                 (click, Enter/Space, or focus in automatic mode) or <code>"platform"</code>{" "}
                 (find-in-page revealed a <code>keepMounted="until-found"</code> panel;{" "}
-                <code>event</code> is the <code>beforematch</code> event).
+                <code>event</code> is the <code>beforematch</code> event). {inline(ACTION_WAITS)}
               </>
             ),
           },

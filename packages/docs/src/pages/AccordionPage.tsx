@@ -3,10 +3,10 @@ import { Callout } from "../components/Callout.js";
 import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
-import { PartFacts, PropsTable, Table } from "../components/Tables.js";
+import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
 import { AccordionFaq } from "../examples/AccordionFaq.js";
 import { AccordionThreads } from "../examples/AccordionThreads.js";
-import { functionProps, renderProp } from "./shared-props.js";
+import { ACTION_WAITS, functionProps, renderProp } from "./shared-props.js";
 
 export function AccordionPage() {
   return (
@@ -122,7 +122,7 @@ export function AccordionPage() {
                 <code>removed</code> (the items it closed), the diff every set-valued component
                 reports, in document order. With <code>exclusive</code>, opening B while A is open
                 is <code>added: ["b"]</code>, <code>removed: ["a"]</code>. In multiple mode the
-                array lists items in document order. Selects library mode.
+                array lists items in document order. Selects library mode. {inline(ACTION_WAITS)}
               </>
             ),
           },

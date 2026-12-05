@@ -151,6 +151,15 @@ export function FavoriteButton({ postId, initial }: { postId: string; initial: b
         <code>:focus-visible</code> and <code>:active</code>. Tailwind's <code>data-*</code>{" "}
         variants work as is: <code>data-pressed:bg-amber-300 data-pending:opacity-80</code>.
       </p>
+      <p id="popup-display">
+        A closed popup is hidden by the browser&apos;s own stylesheet, with{" "}
+        <code>display: none</code> on a popover that is not <code>:popover-open</code> and on a{" "}
+        <code>&lt;dialog&gt;</code> that is not open. A <code>display</code> in your stylesheet
+        overrides it, whatever the selector, so a popup class with <code>display: grid</code> shows
+        the popup while it is closed. Set <code>display</code> on the open state only:
+      </p>
+      <CodeBlock language="css">{`.card:popover-open { display: grid; } /* a popover */
+.sheet:open { display: flex; }        /* a <dialog>: Dialog, AlertDialog, Drawer */`}</CodeBlock>
       <p>
         When CSS is not enough, <code>className</code>, <code>style</code> and <code>children</code>{" "}
         also accept a function of the part's state:

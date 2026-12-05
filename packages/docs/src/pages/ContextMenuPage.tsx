@@ -77,12 +77,15 @@ export function ContextMenuPage() {
         <li>
           <strong>Render the Popup next to the region</strong>, so the reading order is natural. In
           a table row (<code>{"render={<tr />}"}</code>) put it inside a cell instead: a{" "}
-          <code>&lt;div&gt;</code> cannot be a sibling of a <code>&lt;tr&gt;</code>. Right-clicks
-          and long-presses inside a menu (this one, or any other <code>Menu.Popup</code> inside the
-          region) are never the region's. Other events inside the menu do bubble to the row, in the
-          DOM and in React: a row <code>onClick</code> (selection) also sees item clicks, and
-          selectors such as <code>.row:hover *</code> reach the menu. Check{" "}
-          <code>event.target</code> in row handlers.
+          <code>&lt;div&gt;</code> cannot be a sibling of a <code>&lt;tr&gt;</code>. In a list item
+          (<code>{"render={<li />}"}</code>, or <code>role="listitem"</code>) put it inside the item
+          too: a list may only contain list items, and axe reports an open popup next to them (
+          <code>aria-required-children</code>). The same goes for a dialog that a menu item opens.
+          Right-clicks and long-presses inside a menu (this one, or any other{" "}
+          <code>Menu.Popup</code> inside the region) are never the region's. Other events inside the
+          menu do bubble to the row, in the DOM and in React: a row <code>onClick</code> (selection)
+          also sees item clicks, and selectors such as <code>.row:hover *</code> reach the menu.
+          Check <code>event.target</code> in row handlers.
         </li>
         <li>
           A right-click inside a popup that is not a menu (a <code>Popover.Popup</code>, a Select

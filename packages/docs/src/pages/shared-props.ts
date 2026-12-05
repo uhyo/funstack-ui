@@ -26,6 +26,14 @@ export function stylingProps(state: string): PropRow[] {
   return functionProps(state).slice(0, 2);
 }
 
+/**
+ * The closing sentence of every state change action row (`xChangeAction`, `valueCommitAction`),
+ * identical on every page (#262). Inline Markdown: append it to a string description, or render
+ * it with `inline()` in a JSX one.
+ */
+export const ACTION_WAITS =
+  "With this prop, even a synchronous one, the change runs in a transition and waits for every pending action in the app. Don't add it only to log: see [Logging without waiting](/concepts/action-props#logging).";
+
 /** The opening sentence of every `render` row. */
 export function renderDescription(element: string): string {
   return `Replace the default <${element}> (element form) or take over rendering (function form).`;

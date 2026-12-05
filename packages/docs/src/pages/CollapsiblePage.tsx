@@ -3,11 +3,11 @@ import { Callout } from "../components/Callout.js";
 import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
-import { PartFacts, PropsTable, Table } from "../components/Tables.js";
+import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
 import { CollapsibleFilters } from "../examples/CollapsibleFilters.js";
 import { CollapsibleReplies } from "../examples/CollapsibleReplies.js";
 import { CollapsibleSpoiler } from "../examples/CollapsibleSpoiler.js";
-import { functionProps, renderProp } from "./shared-props.js";
+import { ACTION_WAITS, functionProps, renderProp } from "./shared-props.js";
 
 export function CollapsiblePage() {
   return (
@@ -114,7 +114,8 @@ export function CollapsiblePage() {
                 async or a Server Function. <code>details.reason</code> (a <code>ChangeReason</code>
                 ) is <code>"activate"</code> for the Trigger, or <code>"platform"</code> when the
                 browser opened or closed the <code>&lt;details&gt;</code> itself. There is no{" "}
-                <code>onOpenChange</code>: every change is a request. Selects library mode.
+                <code>onOpenChange</code>: every change is a request. Selects library mode.{" "}
+                {inline(ACTION_WAITS)}
               </>
             ),
           },

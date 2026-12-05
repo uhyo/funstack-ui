@@ -6,7 +6,7 @@ import { DocPage } from "../components/DocPage.js";
 import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { AlertDialogDeleteProject } from "../examples/AlertDialogDeleteProject.js";
 import { AlertDialogServerConfirm } from "../examples/AlertDialogServerConfirm.js";
-import { functionProps, renderProp } from "./shared-props.js";
+import { ACTION_WAITS, functionProps, renderProp } from "./shared-props.js";
 
 export function AlertDialogPage() {
   return (
@@ -185,7 +185,8 @@ export function AlertDialogPage() {
             name: "openChangeAction",
             type: "ChangeAction<boolean, AlertDialogOpenChangeDetails>",
             description:
-              "Requests only: the Trigger (`true`), a Cancel, an Action, a Form submit or settle, a foreign close command (`false`, with `details.returnValue` the part's `value`). Awaited; the dialog opens or closes when it resolves; a controlled parent that keeps `open` vetoes a close. Never called for Escape. Runs in the Root's transition; may be a Server Function; rejections reach the nearest Error Boundary above the Root. Selects library mode.",
+              "Requests only: the Trigger (`true`), a Cancel, an Action, a Form submit or settle, a foreign close command (`false`, with `details.returnValue` the part's `value`). Awaited; the dialog opens or closes when it resolves; a controlled parent that keeps `open` vetoes a close. Never called for Escape. Runs in the Root's transition; may be a Server Function; rejections reach the nearest Error Boundary above the Root. Selects library mode. " +
+              ACTION_WAITS,
           },
           {
             name: "onOpenChange",
@@ -571,8 +572,8 @@ export function AlertDialogPage() {
             ],
             [
               "Rejection",
-              "Error Boundary; the dialog stays open",
-              "Error Boundary; the dialog stays open",
+              "the nearest Error Boundary; the dialog stays open if that boundary is inside it",
+              "the nearest Error Boundary; the dialog stays open if that boundary is inside it",
             ],
             ["Arguments", "`FormData` (hidden inputs)", "a closure"],
           ]}

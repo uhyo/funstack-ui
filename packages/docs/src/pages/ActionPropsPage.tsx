@@ -132,7 +132,7 @@ type ChangeAction<T, Details extends ActionDetails = ActionDetails> =
           returns nothing:
         </p>
         <CodeBlock>{`<Toggle pressedChangeAction={(pressed) => api.setFavorite(id, pressed)}>Favorite</Toggle>
-<Tabs.Root defaultValue="general" valueChangeAction={(tab) => analytics.track(tab)}>...</Tabs.Root>`}</CodeBlock>
+<Tabs.Root value={tab} valueChangeAction={(next) => { setTab(next); }}>...</Tabs.Root>`}</CodeBlock>
       </ConceptExample>
 
       <h3 id="typed-values">Typed values</h3>
@@ -796,6 +796,59 @@ useEffect(() => {
         move) needs a cheap action. Where a component also has an action that runs once per gesture,
         put the save there.
       </p>
+
+      <h4 id="logging">Logging without waiting</h4>
+      <p>
+        An action prop costs a wait even when all it does is log. With it, the part&apos;s change
+        runs in a transition (<a href="#no-action">What happens on a click</a>), so while an action
+        is pending anywhere in the app, the change waits for it. Without it, an uncontrolled part
+        writes the change urgently and nothing waits. In a test app with a 1.5 s save pending, a
+        Tabs switch whose only action logged the value took 1.5 s (28 ms with no save pending),
+        while uncontrolled parts with no action opened in about 60 ms.
+      </p>
+      <p>Where to log instead:</p>
+      <ul>
+        <li>
+          <strong>In an action the part needs anyway</strong>, such as a controlled part&apos;s
+          setter or a save. The change runs in a transition with or without the log, so the log adds
+          no wait.
+        </li>
+        <li>
+          <strong>
+            In an{" "}
+            <a href="#handlers">
+              <code>on*</code> handler
+            </a>
+          </strong>
+          , where the component has one. A handler is called synchronously, outside any transition,
+          and never waits. It reports facts only, not every change: an overlay&apos;s{" "}
+          <code>onOpenChange</code> hears the closes the browser performed (Escape, a click
+          outside), not opens and not the closes a part asks for.
+        </li>
+        <li>
+          <strong>
+            In a DOM event handler on the part&apos;s{" "}
+            <a href="/concepts/render">
+              <code>render</code> element
+            </a>
+          </strong>
+          . It runs in the event, before the library&apos;s own handler, and never waits. It hears
+          the input, not the change: it also runs for a click that changes nothing (the tab that is
+          already selected), and not for a change made another way (arrow keys that select as they
+          move, a form reset, find-in-page).
+        </li>
+      </ul>
+      <ConceptExample component="Tabs" href="/components/tabs">
+        <CodeBlock>{`// Waits behind every pending save:
+<Tabs.Root defaultValue="general" valueChangeAction={(tab) => track("tab", tab)}>
+
+// Never waits: the click is logged, the switch is urgent.
+<Tabs.Root defaultValue="general">
+  <Tabs.List>
+    <Tabs.Tab value="general" render={<button onClick={() => track("tab", "general")} />}>
+      General
+    </Tabs.Tab>`}</CodeBlock>
+      </ConceptExample>
 
       <h3>Errors go to Error Boundaries</h3>
       <p>

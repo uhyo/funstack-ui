@@ -3,11 +3,11 @@ import { Callout } from "../components/Callout.js";
 import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
-import { PartFacts, PropsTable, Table } from "../components/Tables.js";
+import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
 import { MenuRowActions } from "../examples/MenuRowActions.js";
 import { MenuSlowOpen } from "../examples/MenuSlowOpen.js";
 import { MenuViewOptions } from "../examples/MenuViewOptions.js";
-import { functionProps, renderProp } from "./shared-props.js";
+import { ACTION_WAITS, functionProps, renderProp } from "./shared-props.js";
 
 const itemRows = (state: string, closeDefault: string, closeNote: string) => [
   {
@@ -255,7 +255,7 @@ export function MenuPage() {
                 the Root's transition; may be a Server Function. <code>details.reason</code>:{" "}
                 <code>"activate"</code>, <code>"dismiss"</code> (the hover close of a submenu) or{" "}
                 <code>"platform"</code> (found open on hydration; <code>event</code> is{" "}
-                <code>undefined</code>).
+                <code>undefined</code>). {inline(ACTION_WAITS)}
               </>
             ),
           },
@@ -457,7 +457,8 @@ export function MenuPage() {
             name: "checkedChangeAction",
             type: "ChangeAction<boolean, MenuCheckboxItemCheckedChangeDetails>",
             description:
-              'Awaited in the item\'s transition; `aria-checked` flips at once and rolls back on rejection. `details.reason` is `"activate"`. May be a Server Function.',
+              'Awaited in the item\'s transition; `aria-checked` flips at once and rolls back on rejection. `details.reason` is `"activate"`. May be a Server Function. ' +
+              ACTION_WAITS,
           },
           ...itemRows(
             "MenuCheckboxItemState",
@@ -497,7 +498,8 @@ export function MenuPage() {
             name: "valueChangeAction",
             type: "ChangeAction<V, MenuRadioGroupValueChangeDetails>",
             description:
-              "Receives the chosen item's value, awaited in the group's transition. `details.reason` is `\"activate\"`. May be a Server Function.",
+              "Receives the chosen item's value, awaited in the group's transition. `details.reason` is `\"activate\"`. May be a Server Function. " +
+              ACTION_WAITS,
           },
           ...functionProps("MenuRadioGroupState", "The RadioItems and a GroupLabel."),
           renderProp("div", "MenuRadioGroupState"),
@@ -999,6 +1001,27 @@ useEffect(() => {
           .
         </li>
       </ul>
+
+      <h4 id="radio-command">A radio submenu that is a command</h4>
+      <p>
+        Radio items keep the menu open by default, which suits view options. When picking is the
+        whole task, as in &quot;Move to&quot; a project, pass <code>closeOnActivate</code> on each{" "}
+        <code>RadioItem</code>: the whole menu closes once the change settles. If the submenu shows
+        no current choice, use plain <code>Menu.Item</code>s, which close by default.
+      </p>
+      <CodeBlock>{`<Menu.Root>
+  <Menu.SubmenuTrigger>Move to</Menu.SubmenuTrigger>
+  <Menu.Popup>
+    {/* moveIssue: a Server Function that saves and refreshes issue.project */}
+    <Menu.RadioGroup value={issue.project} valueChangeAction={(next) => moveIssue(issue.id, next)}>
+      {projects.map((project) => (
+        <Menu.RadioItem key={project.id} value={project.id} closeOnActivate>
+          {project.name}
+        </Menu.RadioItem>
+      ))}
+    </Menu.RadioGroup>
+  </Menu.Popup>
+</Menu.Root>`}</CodeBlock>
 
       <h4 id="open-from-item">Open a dialog or navigate from an item</h4>
       <p>

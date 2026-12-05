@@ -6,7 +6,7 @@ import { DocPage } from "../components/DocPage.js";
 import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { MultiSelectForm } from "../examples/MultiSelectForm.js";
 import { MultiSelectToppings } from "../examples/MultiSelectToppings.js";
-import { functionProps, renderProp, stylingProps } from "./shared-props.js";
+import { ACTION_WAITS, functionProps, renderProp, stylingProps } from "./shared-props.js";
 
 export function MultiSelectPage() {
   return (
@@ -173,7 +173,8 @@ export function MultiSelectPage() {
             name: "valueChangeAction",
             type: "ChangeAction<V[], MultiSelectValueChangeDetails<V>>",
             description:
-              "Runs in the Root's transition for every change of the selection (a pick, a form reset). `next` is the whole intended selection; `details.added` / `details.removed` say what this dispatch changed. Awaited; a rejection undoes that change only. May be a Server Function. A `setState` after your own `await` needs `startTransition`.",
+              "Runs in the Root's transition for every change of the selection (a pick, a form reset). `next` is the whole intended selection; `details.added` / `details.removed` say what this dispatch changed. Awaited; a rejection undoes that change only. May be a Server Function. A `setState` after your own `await` needs `startTransition`. " +
+              ACTION_WAITS,
           },
           {
             name: "open",
@@ -191,7 +192,8 @@ export function MultiSelectPage() {
             name: "openChangeAction",
             type: "ChangeAction<boolean, MultiSelectOpenChangeDetails>",
             description:
-              'Requests only: awaited for opens and for the closes a part asks for (the Trigger, Alt+ArrowUp). Never called for a dismissal. `details.reason`: `"activate"` (the Trigger, the opening keys, Alt+ArrowUp, a foreign `showPopover()`) or `"platform"` (found open on mount).',
+              'Requests only: awaited for opens and for the closes a part asks for (the Trigger, Alt+ArrowUp). Never called for a dismissal. `details.reason`: `"activate"` (the Trigger, the opening keys, Alt+ArrowUp, a foreign `showPopover()`) or `"platform"` (found open on mount). ' +
+              ACTION_WAITS,
           },
           {
             name: "onOpenChange",
