@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useRef } from "react";
 import { eventSource } from "./invokers.js";
-import { hideLayer, isSteppedOut } from "./layer-gate.js";
+import { dismissShown, isOpenStillPending } from "./fact-hide.js";
 import { isPopoverOpen } from "./popover-open.js";
 import type { PopoverRootValue } from "./use-overlay-root.js";
 
@@ -81,13 +81,11 @@ export function useInterestDismiss(
         if (!isPopoverOpen(element) || !ctx.intended()) return;
         // Interest regained meanwhile (the pointer came back): the popup stays.
         if (interestInvoker.current !== null) return;
-        // Recorded right before the hide, so its one-task clear cannot run first.
-        ctx.recordCloseIntent({ reason: "dismiss", event });
         interestHide.current = true;
         options.beforeHide?.(element);
-        hideLayer(element);
+        dismissShown(element, ctx, event);
       }, 0);
-    } else if (ctx.intended() && !isSteppedOut(element)) {
+    } else if (isOpenStillPending(element, ctx, { hiddenBeforeToggle: false })) {
       // An open still pending (not one that stepped out with a container that hid, #259).
       interestOpen.current = false;
       ctx.requestClose(event, "dismiss");

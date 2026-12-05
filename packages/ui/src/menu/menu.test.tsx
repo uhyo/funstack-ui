@@ -1004,8 +1004,9 @@ describe("right- and middle-click (context-menu.md 5, every menu)", () => {
     render(<Harness root={{ onOpenChange: action }} />);
     await openMenu(user);
     const hide = spyHide();
+    const event = contextMenuEvent();
     act(() => {
-      screen.getByTestId("elsewhere").dispatchEvent(contextMenuEvent());
+      screen.getByTestId("elsewhere").dispatchEvent(event);
     });
     expect(hide).toHaveBeenCalledTimes(1);
     expect(isOpen()).toBe(false);
@@ -1014,6 +1015,8 @@ describe("right- and middle-click (context-menu.md 5, every menu)", () => {
       false,
       expect.objectContaining({ reason: "dismiss" }),
     ]);
+    // The `contextmenu` is the fact's cause (B1, #270), not the `toggle`.
+    expect(action.mock.calls.at(-1)![1].event).toBe(event);
   });
 
   it("an inline Popup ref re-run by a re-render while open keeps the outside listeners and the invoker guard", async () => {
@@ -1033,16 +1036,21 @@ describe("right- and middle-click (context-menu.md 5, every menu)", () => {
     expect(isOpen()).toBe(false);
   });
 
-  it("a Trigger-opened menu closes on a middle-button pointerdown outside", async () => {
+  it("a Trigger-opened menu closes on a middle-button pointerdown outside; the fact names it (B1, #270)", async () => {
     const user = setupUser();
-    render(<Harness />);
+    const onOpenChange = vi.fn<OpenAction>();
+    render(<Harness root={{ onOpenChange }} />);
     await openMenu(user);
+    const event = new PointerEvent("pointerdown", { bubbles: true, button: 1, buttons: 4 });
     act(() => {
-      screen
-        .getByTestId("elsewhere")
-        .dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 1, buttons: 4 }));
+      screen.getByTestId("elsewhere").dispatchEvent(event);
     });
     expect(isOpen()).toBe(false);
+    await flushTasks(2);
+    expect(onOpenChange.mock.calls).toEqual([
+      [false, expect.objectContaining({ reason: "dismiss" })],
+    ]);
+    expect(onOpenChange.mock.calls[0]![1].event).toBe(event);
   });
 });
 

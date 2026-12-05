@@ -2,8 +2,7 @@
 import { useCallback } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
 import { dataAttr } from "../internal/data-attr.js";
-import { hideLayer, isSteppedOut } from "../internal/overlay/layer-gate.js";
-import { isPopoverOpen } from "../internal/overlay/popover-open.js";
+import { dismissShown, isOpenStillPending } from "../internal/overlay/fact-hide.js";
 import { popoverDetails, usePopoverRoot } from "../internal/overlay/use-overlay-root.js";
 import type {
   ActionDetails,
@@ -131,21 +130,13 @@ export function NavigationMenuItem({
         const next = event.relatedTarget;
         if (!(next instanceof Node) || element.contains(next)) return;
         const popup = popupRef.current;
-        if (popup !== null && isPopoverOpen(popup)) {
-          // A fact in library mode, named by this event; a DOM-level hide in JS-free mode.
-          if (mode === "library") recordCloseIntent({ reason: "dismiss", event });
-          hideLayer(popup);
-        } else if (
-          mode === "library" &&
-          intended() &&
-          // Hidden by the browser, its `toggle` not arrived yet (an Escape whose focus return
-          // left the Item): that close is a fact the `toggle` reports, not an open still
-          // pending (#276; Menubar's check).
-          !hiddenBeforeToggle() &&
-          // A panel that stepped out with a container that hid is not an open still pending,
-          // and that hide's focus move is not the user leaving it (conventions 3.9.16).
-          !(popup !== null && isSteppedOut(popup))
-        ) {
+        const isLibrary = mode === "library";
+        // A fact in library mode, named by this event; a DOM-level hide in JS-free mode.
+        if (dismissShown(popup, isLibrary ? { recordCloseIntent } : undefined, event)) return;
+        // Not a panel the browser just hid (an Escape whose focus return left the Item: its
+        // `toggle` reports it, #276), nor one that stepped out with a container that hid (that
+        // hide's focus move is not the user leaving it, conventions 3.9.16).
+        if (isLibrary && isOpenStillPending(popup, { intended, hiddenBeforeToggle })) {
           requestClose(event, "dismiss");
         }
       };

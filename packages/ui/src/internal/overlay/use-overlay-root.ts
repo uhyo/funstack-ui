@@ -3,7 +3,7 @@ import { useCallback, useId, useInsertionEffect, useMemo, useRef, useState } fro
 import type { RefObject } from "react";
 import { createActionDetails } from "../action/action-details.js";
 import { callUrgentHandler } from "../action/call-urgent-handler.js";
-import { hideLayer } from "./layer-gate.js";
+import { dismissShown } from "./fact-hide.js";
 import { isPopoverOpen } from "./popover-open.js";
 import { instanceTransitionType, transitionTypes } from "../transition-types.js";
 import type { ActionDetails, ChangeAction, ChangeReason, UrgentChangeHandler } from "../types.js";
@@ -281,7 +281,8 @@ const nouns: Record<string, string> = {
  * element's type: `Popover.Popup` is a `<dialog popover>`.
  */
 const hidePopup = (popup: HTMLElement): void => {
-  if (isPopoverOpen(popup)) hideLayer(popup);
+  // The intent was recorded by `requestClose` (3.9.14).
+  dismissShown(popup);
 };
 
 /** The `details` of a popover-like component: `{ reason }` (and `event`). */

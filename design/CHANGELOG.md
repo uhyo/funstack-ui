@@ -21839,3 +21839,31 @@ agree"). The code was read for each; no behaviour changes, the texts now say wha
 No rule change. `menu.test.tsx` and `popover.test.tsx` are split into topic files so the jsdom
 project runs them in parallel; `menu.md`'s pointer to the "whilePending (#146)" rows now names
 `menu-items.test.tsx`, where they moved.
+
+## 2026-12-05, #270 A1 and B1: one fact-hide helper; every library hide records its cause (`refactor/270-a1`)
+
+Ranks 1 and B1 of `memo/architect/refactor-audit-2.md`; B1 approved by the user on #270
+(2026-12-05). Changed: conventions 3.9.6 (`overlay-open-state.md`), `nested-popups.md` 2.4 and
+2.7, `menu.md` 2.2 (the Tab row), `context-menu.md` 5 (the outside, scroll and release rows),
+`menubar.md` 2.4 (the `details.event` column).
+
+- **A1.** The fact hide a component performs on a shown popup ("shown: record the cause, then
+  `hideLayer`") and the "open still pending" check that follows it were written out at ten
+  sites. `internal/overlay/fact-hide.ts` now has `dismissShown(popup, root?, event?)` and
+  `isOpenStillPending(popup, root, { hiddenBeforeToggle? })`; each site passes what it had
+  (JS-free NavigationMenu records nothing; the lost-interest request keeps skipping the
+  `hiddenBeforeToggle()` check, as before). No behaviour change besides B1.
+- **B1 (behaviour change).** Menu and Menubar hid a shown menu without recording a cause, so
+  `onOpenChange(false, details)` carried the popup's `ToggleEvent`, while Combobox,
+  MultiSelect, NavigationMenu and HoverCard named the event that caused their hide. Now every
+  hide the library performs as a fact records its cause: Menu's Tab or focus leaving (the
+  `focusout`), a right-click or middle-button press outside (the `contextmenu`,
+  `pointerdown`), a context menu's scroll (`scroll`) and drag release (`pointerup`), and a
+  Menubar switch or the bar's focus-leave close (the `keydown` / `pointermove`, or the
+  `focusout`). `reason` stays `"dismiss"`; types do not change. The `ToggleEvent` is now what
+  a consumer gets only when the browser hid the popup. A submenu closed with its menu still
+  reports its own `toggle` (the browser hides it with its parent; recording a cause on each
+  submenu Root would need the walk to know the event). Rows: menu.test.tsx (focusout,
+  contextmenu, middle-button), menu-context-trigger.test.tsx (scroll, pointerup),
+  menubar.test.tsx (focusout, pointermove), and the shared browser suite's "a real press on a
+  button outside" row for Menu (`focusout` where the press moved focus).

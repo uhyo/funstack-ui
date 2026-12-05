@@ -90,8 +90,10 @@ import { Menubar } from "@funstack/ui/menubar";
       <ul>
         <li>
           The menu you leave is <strong>dismissed</strong>, a fact:{" "}
-          <code>onOpenChange(false, {'{ reason: "dismiss" }'})</code> on its Root. A menu whose open
-          was still pending is superseded instead:{" "}
+          <code>onOpenChange(false, {'{ reason: "dismiss" }'})</code> on its Root, with the event
+          that closed it as <code>details.event</code> (the key or pointer move of the switch, or
+          the <code>focusout</code> when focus left the menu first). A menu whose open was still
+          pending is superseded instead:{" "}
           <code>openChangeAction(false, {'{ reason: "dismiss" }'})</code>, and it never appears.
         </li>
         <li>

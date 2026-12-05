@@ -284,16 +284,20 @@ export function MenuPage() {
                 <code>"activate"</code> (a{" "}
                 <a href="/concepts/browser-owned-state#foreign-invoker">foreign invoker</a>, whose
                 press does not move focus out of the menu; a Trigger rendered as another element,
-                pressed while open). Called synchronously in the browser's <code>toggle</code>{" "}
-                event, outside any transition, and not awaited: nothing is pending and no view
-                transition runs. In controlled mode set state directly here (
-                <code>onOpenChange={"{setOpen}"}</code>), never in <code>startTransition</code> or
-                after an <code>await</code>; a parent that keeps <code>open</code> gets the menu
-                shown again at once. Each submenu's Root has its own. May return a promise (a Server
-                Function); a rejection or a throw goes to <code>reportError</code>. On a controlled
-                Root with no <code>openChangeAction</code>, also a part&apos;s close (an item, the
-                Trigger while open): the library performs it at once and calls this with{" "}
-                <code>"activate"</code> (
+                pressed while open). <code>details.event</code> is the event that caused the close
+                when the library hid the menu (the <code>focusout</code> of Tab or focus leaving,
+                the <code>contextmenu</code> or middle-button <code>pointerdown</code> outside, the{" "}
+                <code>scroll</code> or <code>pointerup</code> of a context menu), else the browser's{" "}
+                <code>ToggleEvent</code> (Escape, a click outside, script; a submenu closed with its
+                parent). Called synchronously in the browser's <code>toggle</code> event, outside
+                any transition, and not awaited: nothing is pending and no view transition runs. In
+                controlled mode set state directly here (<code>onOpenChange={"{setOpen}"}</code>),
+                never in <code>startTransition</code> or after an <code>await</code>; a parent that
+                keeps <code>open</code> gets the menu shown again at once. Each submenu's Root has
+                its own. May return a promise (a Server Function); a rejection or a throw goes to{" "}
+                <code>reportError</code>. On a controlled Root with no <code>openChangeAction</code>
+                , also a part&apos;s close (an item, the Trigger while open): the library performs
+                it at once and calls this with <code>"activate"</code> (
                 <a href="/concepts/action-props#urgent-open">nothing waits</a>). Also when what is
                 around it hides (
                 <a href="/components/popover#which-come-back">Which popups come back</a>): for a
@@ -744,7 +748,8 @@ export function MenuPage() {
         <li>
           <strong>Tab closes immediately</strong>, without asking <code>openChangeAction</code>: a
           menu must not linger once focus has moved on. It is a fact, reported to{" "}
-          <code>onOpenChange</code> as <code>"dismiss"</code>.
+          <code>onOpenChange</code> as <code>"dismiss"</code>, with the <code>focusout</code> as{" "}
+          <code>details.event</code>.
         </li>
         <li>
           <strong>ARIA:</strong> the Trigger and SubmenuTrigger have{" "}

@@ -1,5 +1,6 @@
 "use client";
 import { createContext, use } from "react";
+import type { ChangeReason } from "./types.js";
 
 /**
  * Where focus goes when a switch opens a menu of the bar (design/components/menubar.md 2.2): the
@@ -26,6 +27,13 @@ export interface MenubarMenu {
   readonly popup: () => HTMLElement | null;
   /** Request the open (`openChangeAction(true, "activate")`) with this focus target. */
   readonly open: (event: Event, focus: MenubarOpenFocus) => void;
+  /**
+   * Records the cause of the menu's next close (its Root's `recordCloseIntent`): a switch that
+   * hides it names the event that switched (conventions 3.9.6).
+   */
+  readonly recordCloseIntent: (
+    intent: { readonly reason: ChangeReason; readonly event: Event | undefined } | undefined,
+  ) => void;
   /** Supersede a pending open: `requestClose(event, "dismiss")`. */
   readonly supersede: (event: Event) => void;
 }

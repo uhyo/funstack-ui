@@ -513,13 +513,21 @@ describe("submenus", () => {
     });
   });
 
-  it("focusout to the Trigger (Shift+Tab) closes the menu", async () => {
+  it("focusout to the Trigger (Shift+Tab) closes the menu; the fact names the focusout (B1, #270)", async () => {
     const user = setupUser();
-    render(<Harness />);
+    const onOpenChange = vi.fn<OpenAction>();
+    render(<Harness root={{ onOpenChange }} />);
     await openMenu(user);
     act(() => {
       fireEvent.blur(item("rename"), { relatedTarget: trigger() });
     });
     expect(isOpen()).toBe(false);
+    await flushTasks(2);
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    const [next, details] = onOpenChange.mock.calls[0]!;
+    expect(next).toBe(false);
+    expect(details.reason).toBe("dismiss");
+    expect(details.event?.type).toBe("focusout");
+    expect((details.event as FocusEvent).relatedTarget).toBe(trigger());
   });
 });

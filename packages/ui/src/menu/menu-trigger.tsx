@@ -197,6 +197,7 @@ export function MenuTrigger({
         hiddenBeforeToggle: () => latest.current.menu.popover.hiddenBeforeToggle(),
         popup: () => latest.current.menu.popover.popupRef.current,
         open: (event, focus) => openFromBar(latest.current.menu, event, focus),
+        recordCloseIntent: (intent) => latest.current.menu.popover.recordCloseIntent(intent),
         supersede: (event) => latest.current.menu.popover.requestClose(event, "dismiss"),
       }),
     [bar, latest],

@@ -1,6 +1,7 @@
 // The pointer gestures of Menu.ContextTrigger (design/components/context-menu.md 2.2, 2.6). No
 // "use client" directive: DOM listeners only (conventions 7.1).
-import { hideLayer } from "../internal/overlay/layer-gate.js";
+import { dismissShown } from "../internal/overlay/fact-hide.js";
+import type { CauseRecorder } from "../internal/overlay/fact-hide.js";
 import { isPopoverOpen } from "../internal/overlay/popover-open.js";
 import { submenuHover } from "./menu-context.js";
 import { isDisabledItem, ITEM_SELECTOR } from "./menu-dom.js";
@@ -26,6 +27,8 @@ interface DragOptions {
    * out of the way and armed again for the click an engine may synthesise from this release.
    */
   readonly activate: (item: HTMLElement) => void;
+  /** The menu's Root: a release outside records itself as the dismissal's cause. */
+  readonly root: CauseRecorder;
 }
 
 export const isTouchLike = (pointerType: string) =>
@@ -97,12 +100,8 @@ export function startDrag(popup: HTMLElement, options: DragOptions): () => void 
       options.activate(item);
       return;
     }
-    if (
-      shownAt !== null &&
-      performance.now() - shownAt >= DRAG_DISMISS_DELAY &&
-      isPopoverOpen(popup)
-    ) {
-      hideLayer(popup);
+    if (shownAt !== null && performance.now() - shownAt >= DRAG_DISMISS_DELAY) {
+      dismissShown(popup, options.root, event);
     }
   };
   const onEnd = (event: Event) => {

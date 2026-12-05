@@ -121,9 +121,13 @@ HoverCard's Escape and press outside, NavigationMenu's focus-leaving close, a Me
 one of its menus, the fact hide of 3.9.14, and the hide half of Menu's move, whose show half
 then re-joins what stepped out quietly: the move focuses the menu's first item.
 
-One helper of `internal/overlay/layer-gate.ts` does both steps for an element (it finds the
-element's gate); no library-mode code calls `hidePopover()` on a layer without it. A dialog's
-fact closes go through `requestClose()` / `close()` and are covered by 2.5.
+One helper of `internal/overlay/layer-gate.ts` (`hideLayer`) does both steps for an element (it
+finds the element's gate); no library-mode code calls `hidePopover()` on a layer without it.
+The components reach it through `dismissShown` of `internal/overlay/fact-hide.ts`: when the popup
+is shown, it records the event that caused the close on the popup's Root (conventions 3.9.6:
+`details.event` of the fact), then hides it; the hide half of Menu's move calls `hideLayer`
+directly (not a close). A dialog's fact closes go through `requestClose()` / `close()` and are
+covered by 2.5.
 
 ### 2.5 A layer found hidden
 
@@ -153,7 +157,11 @@ second close.
 
 `isSteppedOut(element)` of `internal/overlay/layer-gate.ts` tells them apart: hidden by the walk
 or the boundary check, and since then neither shown nor found committed closed by a run of its
-apply effect (the same end as "returns" has, 4.1).
+apply effect (the same end as "returns" has, 4.1). The components ask
+`isOpenStillPending` of `internal/overlay/fact-hide.ts`, which also leaves out a popup the browser
+hid whose `toggle` has not arrived (that close is a fact its `toggle` reports; #276). The
+lost-interest request skips that second check: Chromium fires `loseinterest` inside the hide,
+while the popup still reads as shown, so it never runs in that window.
 
 ### 2.8 Removed with its layer
 

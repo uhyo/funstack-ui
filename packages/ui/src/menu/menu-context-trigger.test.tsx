@@ -1692,6 +1692,8 @@ describe("Menu.ContextTrigger", () => {
       expect(isOpen()).toBe(false);
       await flushTasks(2);
       expect(open.mock.calls.at(-1)![1].reason).toBe("dismiss");
+      // The release is the fact's cause (B1, #270), not the `toggle`.
+      expect(open.mock.calls.at(-1)![1].event?.type).toBe("pointerup");
     });
 
     it("the 500 ms count from the show, not the press: a pending openChangeAction", async () => {
@@ -1952,6 +1954,8 @@ describe("Menu.ContextTrigger", () => {
       expect(isOpen()).toBe(false);
       await flushTasks(2);
       expect(open.mock.calls.at(-1)![1].reason).toBe("dismiss");
+      // The scroll is the fact's cause (B1, #270), not the `toggle`.
+      expect(open.mock.calls.at(-1)![1].event?.type).toBe("scroll");
       // Removed with the close.
       await rightClick(region());
       hide.mockClear();
