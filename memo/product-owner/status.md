@@ -582,3 +582,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 - LESSON: when a notification says a report was refused / not delivered, immediately check `git log origin/<branch>` + `gh run list --branch` and act on the branch state. Never idle on an undelivered report.
 - MERGED dev/272b 13819829 (review MERGE; popover rows re-applied to popover-focus.test.tsx after split; gates pass incl. FUNSTACK_FOCUS_FIXUP=microtask). #272 thread done.
 - MERGED refactor/270-a3 (4e27311b); review MERGE. Nits to fold into a4/a6: rename closesWhenHidden case field in two browser tests; optional layerCloses simplification. a4 in review (rev-272b); dev on a6.
+- a6 review MERGE after rebase (drop duplicate a3) + CHANGELOG sentence (listeners exist in mount commit → beforetoggle heard). Asked dev. Waiting a4 review (rev-272b). LESSON: agents must use private scratchpad subdirs (rev-269's mutation script got overwritten).
