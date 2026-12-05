@@ -21833,3 +21833,9 @@ agree"). The code was read for each; no behaviour changes, the texts now say wha
 - **Less restated in 3.9.16.** 3.9.16.3 to 3.9.16.6 keep what a consumer observes and name the
   section of `nested-popups.md` that has who calls what (5, 6.2, 6.3, 2.8, 3, 7, 8, 9.1);
   "Reported where it hides" lost its account of the walk and the checks.
+
+## 2026-12-05, #270: menu and popover jsdom tests split by topic (`refactor/270-small-2`)
+
+No rule change. `menu.test.tsx` and `popover.test.tsx` are split into topic files so the jsdom
+project runs them in parallel; `menu.md`'s pointer to the "whilePending (#146)" rows now names
+`menu-items.test.tsx`, where they moved.

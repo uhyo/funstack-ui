@@ -62,3 +62,21 @@ Branch from origin/master b7297de9. Four commits:
 
 Scripts used (scratchpad, not committed): export scan, tag replacement, comment reflow, test
 split and import pruning by oxlint output.
+
+## `refactor/270-small-2`
+
+- `2f3bc397`: re-indented the two bullet continuations the reflow broke (report-dropped.ts,
+  types.ts), review nit.
+- `73d3c7be`: menu.test.tsx (307 rows) -> menu, -open-state, -items, -checkable, -submenu;
+  popover.test.tsx (333 rows) -> popover, -open-state, -close-part, -invokers, -focus. Harnesses
+  `src/__tests__/menu-harness.tsx`, `popover-harness.tsx`. Sorted full names identical (JSON
+  reporter). Same scripts as the combobox split (generic `split2.cjs` with a per-file config).
+  menu.md's pointer to "whilePending (#146)" now names menu-items.test.tsx (+ changelog).
+  Pointers left alone: `internal/overlay/invokers.test.ts` and `use-popover-hooks.test.tsx`
+  (overlay dir, another developer) still say menu.test.tsx / popover.test.tsx; both still hold
+  (the menu foreign-invoker rows stayed in menu.test.tsx; "Popover's own behaviour" is general).
+- Timings (full test:jsdom, shared machine): before 38.3 / 69.2 (load 29) / 32.6 / 32.3 s;
+  after 32.1 / 32.5 / 33.4 s. The longest file went from menu (~20-23 s) to alert-dialog
+  (~15.6 s), but the wall did not move in the comparable runs: at ~32 s the run is bound by the
+  total work over 16 workers, not by one file. Further splits will not shorten it much; less
+  work per row (or fewer shared-suite instances) would.
