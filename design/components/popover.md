@@ -522,8 +522,13 @@ nothing is in flight or when the rendered value is the latest intent (Dialog 2.5
       not reported again (closed already, or open because a controlled parent refused the
       close: its next show is then the refused re-open's, no initial focus). Unmounted with its
       layer's content, the unmount check reports it as for a submenu ("Removed with its
-      layer"). An interest open ends with that close: a later open by the Trigger is not an
-      interest open. When its own step out before its layer's show closes it, that run of its
+      layer"). An interest open ends when that close commits: a later open by the Trigger is
+      not an interest open. A close a controlled parent refuses does not end it: the popup
+      shown again is the same interest open, so losing interest hides it (Chromium ends the
+      button's interest inside the hide, so the next interest lost after the pointer comes back
+      to the button) and the next step out asked of it closes it again. The library's own hides
+      (echo) leave the interest flag to the close commit; a fact's hide (2.9: Escape, lost
+      interest, light dismiss) ends it at once. When its own step out before its layer's show closes it, that run of its
       apply effect neither shows it nor queues it on the layer: the commit of the report decides
       (a refused close re-runs it hidden and queues then), so the layer's show cannot bring it
       back with initial focus first. A direct close leaves the popup "hidden with its

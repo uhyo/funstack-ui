@@ -345,12 +345,10 @@ export function usePopoverPopup(
             whenHidden: () =>
               options.closesWhenHidden === true ||
               (options.closesWhenHidden === "interest" && interest.isInterestOpen()),
-            // As `stepOut`'s hide: the echo marked, no wait, no focus return. The open it ends is
-            // over, an interest open included (its `toggle` may go unheard under a boundary).
-            hide: (element) => {
-              stepOutPopup(element);
-              interest.noteClosed();
-            },
+            // As `stepOut`'s hide: the echo marked, no wait, no focus return. An interest open
+            // stays one until the close commits (below): a controlled parent may refuse it, and
+            // the popup shown again is the same interest open (#269).
+            hide: (element) => stepOutPopup(element),
             // The fact with no event heard (the close commit hid the content first): what the
             // `toggle` listener does for a fact, then the Root.
             report: () => {
@@ -369,6 +367,18 @@ export function usePopoverPopup(
       // restores focus only from inside the popover, so do it now.
       if (focusWasInside.current) returnFocus(element);
     },
+  });
+
+  // An interest open ends when the popup is committed closed (#269): the library's own hides
+  // (their echo) leave the flag, so that a close a controlled parent refuses, shown again, is
+  // still the interest open (losing interest hides it, the next step out closes it), and the
+  // commit that adopts a close clears it, so a later open by the Trigger is not one. A fact's
+  // `toggle` clears it at once (`handleHidden`). Across a boundary too: the ref survives an
+  // `<Activity>`, and the reveal's run sees a close committed while hidden.
+  const committedOpen = useRef(false);
+  useLayoutEffect(() => {
+    if (committedOpen.current && !ctx.deferred) interest.noteClosed();
+    committedOpen.current = ctx.deferred;
   });
 
   // --- Native listeners (conventions 7.4; filtered on target: React 19.3.1 emulates bubbling
@@ -421,7 +431,8 @@ export function usePopoverPopup(
     echo: boolean,
     lostInterest: boolean,
   ): void => {
-    interest.noteClosed();
+    // A fact ends an interest open; the library's own hide leaves it to the close commit (above).
+    if (!echo) interest.noteClosed();
     // Focus return for what the platform leaves out (design 6.2): a nested popover restores
     // nothing, and an opener that is gone leaves focus inside the hidden popup. Not after a
     // lost-interest hide: the platform never focuses the invoker there, and focusing a Trigger
