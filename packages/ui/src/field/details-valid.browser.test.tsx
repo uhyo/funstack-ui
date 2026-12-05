@@ -159,4 +159,25 @@ describe("details.valid in a real engine", () => {
     expect(commit.mock.calls.map((c) => c[0])).toEqual([0, 4, null, 5]);
     expect(valids(commit)).toEqual([false, false, false, true]);
   });
+
+  // #270 safety net (internal/form/validity.ts `nativeValid`, VA1): jsdom never sets `badInput`.
+  it('TextField type="number" with unparsable text: badInput, details.valid false', async () => {
+    const commit = vi.fn();
+    render(
+      <form>
+        <TextField aria-label="Amount" type="number" defaultValue="5" valueCommitAction={commit} />
+      </form>,
+    );
+    const input = screen.getByRole("spinbutton", { name: "Amount" }) as HTMLInputElement;
+    await user.click(input);
+    await user.clear(input);
+    // An exponent with no digits: a number input's value sanitises to "" with badInput.
+    await user.keyboard("1e");
+    expect(input.validity.badInput).toBe(true);
+    expect(input.value).toBe("");
+    await user.keyboard("{Enter}");
+    await flushTasks(2);
+    expect(commit.mock.calls.map((c) => c[0])).toEqual([""]);
+    expect(valids(commit)).toEqual([false]);
+  });
 });

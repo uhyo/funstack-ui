@@ -11,6 +11,7 @@ import { cdp } from "vitest/browser";
 import { user } from "../__tests__/browser-user.js";
 import { browserName } from "../__tests__/engine.js";
 import { Form } from "../form/index.js";
+import { NumberField } from "../number-field/index.js";
 import { RadioGroup } from "../radio-group/index.js";
 import { Field } from "./index.js";
 import { flushTasks } from "../__tests__/helpers.js";
@@ -191,6 +192,50 @@ describe("Field: group", () => {
     expect(document.activeElement).toBe(radios[0]);
     await user.click(radios[1]!);
     await settle(() => expect(screen.queryByTestId("error")).toBeNull());
+  });
+});
+
+// #270 safety net (field-root.tsx `writeSlot`, FD2): NumberField's validity lives on its hidden
+// input; the Field mirrors the slot onto the visible input, whose `:user-invalid` the user's
+// interaction set, also when another field's edit changes the result (no NumberField write).
+describe("Field: NumberField's visible input follows a cross-field rule", () => {
+  it("another field's edit makes it invalid: the visible input matches :user-invalid and the error shows", async () => {
+    render(
+      <TestForm>
+        <Field.Root name="limit">
+          <Field.Label>Limit</Field.Label>
+          <Field.Control defaultValue="10" data-testid="limit-control" />
+        </Field.Root>
+        <Field.Root
+          name="qty"
+          validate={(value, formData) =>
+            Number(value) <= Number(formData.get("limit")) ? null : "Over the limit."
+          }
+        >
+          <NumberField.Root locale="en-US">
+            <NumberField.Label>Quantity</NumberField.Label>
+            <NumberField.Input data-testid="qty-control" />
+          </NumberField.Root>
+          <Field.Error data-testid="qty-error" />
+        </Field.Root>
+      </TestForm>,
+    );
+    await flushTasks();
+    const qty = control("qty");
+    await user.type(qty, "5");
+    await user.click(screen.getByRole("button", { name: "Elsewhere" }));
+    await flushTasks();
+    expect(qty.matches(":user-invalid")).toBe(false);
+    expect(error("qty")).toBeNull();
+    // One keystroke ("10" → "1"), so one refresh decides: the visible input must be invalid when
+    // the Field reads its `:user-invalid` right after writing the slot.
+    await user.click(control("limit"));
+    await user.keyboard("{End}{Backspace}");
+    await flushTasks();
+    expect(control("limit").value).toBe("1");
+    expect(qty.validationMessage).toBe("Over the limit.");
+    expect(qty.matches(":user-invalid")).toBe(true);
+    expect(error("qty")).toHaveTextContent("Over the limit.");
   });
 });
 
