@@ -338,6 +338,109 @@ export function setUpViewTransitionRows(isOpen: (popup: Element) => boolean): Vi
   };
 }
 
+/** What the exit rows need (`describeExitRows`). */
+export interface ExitRowsConfig {
+  /**
+   * The harness: the Popup (`data-testid="popup"`) takes `className`, and its first content is
+   * `data-testid="content"`, followed by `inside`.
+   */
+  readonly Harness: ComponentType<{ className?: string; inside?: ReactNode }>;
+  /** Shows the popup (as a user does, or `defaultOpen`) and waits for it. */
+  readonly open: () => Promise<void>;
+  readonly openPseudo: ":open" | ":popover-open";
+  /** The event the platform's close fires (`close`, `toggle`). */
+  readonly dismissEvent: "close" | "toggle";
+  readonly isOpen: (popup: Element) => boolean;
+  /** Each close the rows run, by name (a library-owned one and a dismissal at least). */
+  readonly closes: readonly (readonly [string, () => Promise<void>])[];
+}
+
+/**
+ * The exit-animation rows (design 4.4): the content is held while a CSS exit runs and released
+ * when it ends (none in Firefox), and a finite animation already running inside is not the exit.
+ * Part of `describeOverlayInBrowser`; called alone by the overlays that do not run that suite
+ * (MultiSelect, HoverCard; #270).
+ */
+export function describeExitRows(exit: ExitRowsConfig): void {
+  const { Harness, openPseudo } = exit;
+  const popup = () => screen.getByTestId("popup");
+  const content = () => screen.queryByTestId("content");
+  const isOpen = () => exit.isOpen(popup());
+  describe("exit animation and the deferred unmount", () => {
+    async function expectHeldThenReleased(watched: Promise<Animation[]>) {
+      let animations: Animation[] = [];
+      await act(async () => {
+        animations = await watched;
+      });
+      // Chromium animates the exit: the held branch below must not pass vacuously there.
+      if (browserName === "chromium") expect(animations.length).toBeGreaterThan(0);
+      if (animations.length > 0) {
+        // Chromium / WebKit: the popup is still fading out; the content stays.
+        expect(content()).not.toBeNull();
+        await finishExit(animations);
+        expect(content()).toBeNull();
+      } else {
+        // Firefox: `display` flips at once (bug 1834877); nothing to wait for.
+        expect(content()).toBeNull();
+      }
+    }
+
+    // A fade whose exit outlasts any test (#71): the enter is instant and the exit takes 60 s,
+    // so the "content still there" check cannot race a 300 ms fade against Playwright round
+    // trips under load. The row ends the exit itself with `finish()` and expects the release.
+    it.each(exit.closes)(
+      "%s keeps the content while the CSS exit runs; none in Firefox",
+      async (_, close) => {
+        addExitStyle("held-exit", "60s", { openPseudo, instantEnter: true });
+        render(<Harness className="held-exit" />);
+        await exit.open();
+        const watched = watchExit(popup(), exit.dismissEvent);
+        await close();
+        await settle(() => expect(isOpen()).toBe(false));
+        await expectHeldThenReleased(watched);
+      },
+    );
+
+    // A finite animation already running inside (a progress bar) is not the exit: the release
+    // waits for the CSS exit only, not for the bar (#64). A Web Animations API animation keeps
+    // running on a hidden element in every engine, so without the baseline all three would
+    // hold the content for the bar's 10 s.
+    it.each(exit.closes)(
+      "%s ignores a finite animation that was already running inside",
+      async (_, close) => {
+        addExitStyle("fade", "100ms", { openPseudo });
+        let bar: Animation | undefined;
+        render(
+          <Harness
+            className="fade"
+            inside={
+              <div
+                ref={(element) => {
+                  bar ??= element?.animate([{ width: "0px" }, { width: "100px" }], 10_000);
+                }}
+                style={{ height: 4, background: "currentColor" }}
+              />
+            }
+          />,
+        );
+        await exit.open();
+        // The enter fade has run its course (the bar keeps running for 10 s).
+        await animationsFinished(popup(), [bar]);
+        expect(bar?.playState).toBe("running");
+        await close();
+        await settle(() => expect(isOpen()).toBe(false));
+        await settle(
+          () => expect(content()).toBeNull(),
+          3000,
+          () => flushFor(50),
+        );
+        expect(bar?.playState).toBe("running");
+        bar?.cancel();
+      },
+    );
+  });
+}
+
 export function describeOverlayInBrowser<D extends OverlayDetailsLike>(
   config: OverlayBrowserConfig<D>,
 ): void {
@@ -412,83 +515,16 @@ export function describeOverlayInBrowser<D extends OverlayDetailsLike>(
       if (config.popoverTarget) await expectInvokerExpanded(trigger(), popup(), false);
     });
 
-    describe("exit animation and the deferred unmount", () => {
-      async function expectHeldThenReleased(exit: Promise<Animation[]>) {
-        let animations: Animation[] = [];
-        await act(async () => {
-          animations = await exit;
-        });
-        // Chromium animates the exit: the held branch below must not pass vacuously there.
-        if (browserName === "chromium") expect(animations.length).toBeGreaterThan(0);
-        if (animations.length > 0) {
-          // Chromium / WebKit: the popup is still fading out; the content stays.
-          expect(content()).not.toBeNull();
-          await finishExit(animations);
-          expect(content()).toBeNull();
-        } else {
-          // Firefox: `display` flips at once (bug 1834877); nothing to wait for.
-          expect(content()).toBeNull();
-        }
-      }
-
-      const closes = [
+    describeExitRows({
+      Harness,
+      open: config.open,
+      openPseudo,
+      dismissEvent: config.dismissEvent,
+      isOpen: config.isOpen,
+      closes: [
         ["a part-initiated close", () => config.partClose()],
         ["an Escape dismissal", () => user.keyboard("{Escape}")],
-      ] as const;
-
-      // A fade whose exit outlasts any test (#71): the enter is instant and the exit takes 60 s,
-      // so the "content still there" check cannot race a 300 ms fade against Playwright round
-      // trips under load. The row ends the exit itself with `finish()` and expects the release.
-      it.each(closes)(
-        "%s keeps the content while the CSS exit runs; none in Firefox",
-        async (_, close) => {
-          addExitStyle("held-exit", "60s", { openPseudo, instantEnter: true });
-          render(<Harness className="held-exit" />);
-          await config.open();
-          const exit = watchExit(popup(), config.dismissEvent);
-          await close();
-          await settle(() => expect(isOpen()).toBe(false));
-          await expectHeldThenReleased(exit);
-        },
-      );
-
-      // A finite animation already running inside (a progress bar) is not the exit: the release
-      // waits for the CSS exit only, not for the bar (#64). A Web Animations API animation keeps
-      // running on a hidden element in every engine, so without the baseline all three would
-      // hold the content for the bar's 10 s.
-      it.each(closes)(
-        "%s ignores a finite animation that was already running inside",
-        async (_, close) => {
-          addExitStyle("fade", "100ms", { openPseudo });
-          let bar: Animation | undefined;
-          render(
-            <Harness
-              className="fade"
-              inside={
-                <div
-                  ref={(element) => {
-                    bar ??= element?.animate([{ width: "0px" }, { width: "100px" }], 10_000);
-                  }}
-                  style={{ height: 4, background: "currentColor" }}
-                />
-              }
-            />,
-          );
-          await config.open();
-          // The enter fade has run its course (the bar keeps running for 10 s).
-          await animationsFinished(popup(), [bar]);
-          expect(bar?.playState).toBe("running");
-          await close();
-          await settle(() => expect(isOpen()).toBe(false));
-          await settle(
-            () => expect(content()).toBeNull(),
-            3000,
-            () => flushFor(50),
-          );
-          expect(bar?.playState).toBe("running");
-          bar?.cancel();
-        },
-      );
+      ],
     });
 
     // #117: real presses with real timing. React's act environment is left for the press, so the

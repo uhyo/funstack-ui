@@ -19,6 +19,7 @@
 //   with `popovertarget` and an explicit `aria-expanded`, a multiselectable listbox, `selected`.
 import { act, render, screen } from "@testing-library/react";
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { axNodeOf, axProperty } from "../__tests__/ax-tree.js";
 import { mouse } from "../__tests__/browser-commands.js";
@@ -28,6 +29,7 @@ import { onCleanup, unrelatedUpdateRows } from "../__tests__/browser-helpers.js"
 import type { UnrelatedUpdateHarnessProps } from "../__tests__/browser-helpers.js";
 import { browserName, supportsAriaNotify } from "../__tests__/engine.js";
 import { deferred } from "../__tests__/helpers.js";
+import { describeExitRows } from "../__tests__/overlay-browser-suite.js";
 import { Dialog } from "../dialog/index.js";
 import { Field } from "../field/index.js";
 import { MultiSelect } from "./index.js";
@@ -560,4 +562,46 @@ unrelatedUpdateRows("MultiSelect.Popup", {
   dispatch: { name: "the Trigger's open", run: openVtMultiSelect },
   isShown: vtShown,
   kind: "fsui-multi-select-open",
+});
+
+// #270 safety net (memo/reviewer/refactor-audit-2.md 1.5): MultiSelect does not run
+// `describeOverlayInBrowser`, but its Popup shares `usePopoverPopup` and the close hold with
+// Popover and Combobox: the shared exit rows, with the Trigger's close (library-owned) and Escape
+// (a dismissal).
+function ExitHarness({ className, inside }: { className?: string; inside?: ReactNode }) {
+  return (
+    <MultiSelect.Root name="toppings">
+      <MultiSelect.Label>Toppings</MultiSelect.Label>{" "}
+      <MultiSelect.Trigger data-testid="trigger" style={{ width: 200, height: 30 }}>
+        <MultiSelect.Value placeholder="Choose" />
+      </MultiSelect.Trigger>
+      <MultiSelect.Popup data-testid="popup" className={className} style={popupStyle}>
+        <MultiSelect.List data-testid="content">
+          {TOPPINGS.map(([v, name]) => (
+            <MultiSelect.Option key={v} value={v}>
+              {name}
+            </MultiSelect.Option>
+          ))}
+        </MultiSelect.List>
+        {inside}
+      </MultiSelect.Popup>
+    </MultiSelect.Root>
+  );
+}
+
+describe("MultiSelect (browser, shared exit rows)", () => {
+  describeExitRows({
+    Harness: ExitHarness,
+    open: async () => {
+      await user.click(trigger());
+      await settle(() => expect(isOpen()).toBe(true));
+    },
+    openPseudo: ":popover-open",
+    dismissEvent: "toggle",
+    isOpen: (element) => element.matches(":popover-open"),
+    closes: [
+      ["the Trigger's close", () => user.click(trigger())],
+      ["an Escape dismissal", () => user.keyboard("{Escape}")],
+    ],
+  });
 });
