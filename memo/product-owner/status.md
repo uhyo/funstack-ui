@@ -552,3 +552,8 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-05 0.1.0-beta.11 RELEASED (latest=beta=beta.11): #263 step-out criterion, #260/#261/#262 docs, deps. Open: #269 (nit), #268 (jsdom :user-invalid), #190 (wait Chrome 160 / PW 1.66), #162, #178.
 2026-12-05 #268 docs-only done (Field 'Testing in jsdom' section + stub, repro memo/developer/repro-268/; 20de8261..3e790dad). Upstream jsdom report = human task (draft in README; no existing upstream issue). Issue kept open for that.
 2026-12-05 #268 upstream filed by user: https://github.com/jsdom/jsdom/issues/4484. Keep #268 open to track; remove docs stub once fixed. Note: user trims drafts so they don't read as AI text; keep future upstream drafts short.
+
+## Wave: #269 + refactoring #270 (2026-12-05)
+- User: work on #269, then another refactoring session.
+- dev-269 on dev/269 (keep interest flag across refused close; Chromium browser test).
+- #270 filed (refactor plan as #157). Read-only audits running: architect → memo/architect/refactor-audit-2.md, reviewer → memo/reviewer/refactor-audit-2.md. Then ranked A/B/C list to user.
