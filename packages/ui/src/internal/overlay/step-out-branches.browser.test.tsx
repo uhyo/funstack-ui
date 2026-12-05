@@ -7,7 +7,7 @@ import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { addStyle, flushFor, settle } from "../../__tests__/browser-helpers.js";
-import { supportsInterestFor } from "../../__tests__/engine.js";
+import { browserName, supportsInterestFor } from "../../__tests__/engine.js";
 import { Collapsible } from "../../collapsible/index.js";
 import { Dialog } from "../../dialog/index.js";
 import { HoverCard } from "../../hover-card/index.js";
@@ -262,14 +262,13 @@ describe("a popup still shown inside a layer that a script hid steps out at its 
 });
 
 describe("a popup that closes when hidden, closed by its container's show, is not shown back before its close commits (AO3)", () => {
-  // KNOWN BUG (reported in memo/developer/refactor-270-tests.md, for an issue): a script hides
-  // the Popover (a fact), the parent refuses, and the re-open's step out closes the manual
-  // HoverCard inside (reported once). The same show then re-joins the popups inside, and the
-  // HoverCard's `rejoin` (its last run's values: committed open) shows it again until its close
-  // commits: `beforetoggle` reads closed, open, closed. `closedByStepOut` in the apply effect
-  // keeps the queue from doing the same; the `rejoin` has no such check, so that line has no
-  // observable effect today. Remove `.fails` once the flash is fixed.
-  it.fails("a manual HoverCard in a Popover a script hides, refused by the parent: one dismissal, never shown again", async () => {
+  // #277: a script hides the Popover (a fact), the parent refuses, and the re-open's step out
+  // closes the manual HoverCard inside (reported once). The same show then re-joins the popups
+  // inside; the HoverCard's `rejoin` was left by a run that saw it committed open, and before
+  // #277 it showed the card again until its close committed (`beforetoggle`: closed, open,
+  // closed). A popup whose close was reported is shown neither by the queue (`closedByStepOut`)
+  // nor by a `rejoin` until that report's commit decides.
+  it("a manual HoverCard in a Popover a script hides, refused by the parent: one dismissal, never shown again", async () => {
     const onInner = vi.fn<OnOpenChange>();
     render(
       <Popover.Root open onOpenChange={() => {}}>
@@ -308,8 +307,16 @@ describe("a layer hidden by a fact walks what is still shown inside it (AO10)", 
     // The platform's light dismiss hides the Popover, not the dialog inside. The fact's commit
     // runs the Popover's apply effect with nothing to show or hide: its trailing walk is what
     // steps the dialog out, while the CSS exit keeps the content mounted (no boundary hides it
-    // yet). Where an engine runs no exit the content goes at once and the row holds trivially.
-    addStyle(EXIT_CSS);
+    // yet). The exit lasts 60 s (ended by hand below), so the check cannot fall outside it on a
+    // slow runner; where the engine runs no exit (Firefox) the content goes at once and the row
+    // holds trivially, so Chromium must find the exit running.
+    addStyle(`
+      [data-testid="outer"] {
+        opacity: 0;
+        transition: opacity 60s, display 60s allow-discrete, overlay 60s allow-discrete;
+      }
+      [data-testid="outer"]:popover-open { opacity: 1; transition-duration: 0s; }
+    `);
     const onDialog = vi.fn<OnOpenChange>();
     const control = { setOpen: (_: boolean) => {} };
     function Harness() {
@@ -339,9 +346,18 @@ describe("a layer hidden by a fact walks what is still shown inside it (AO10)", 
     await settle(() => expect(isShown(query("dialog"))).toBe(true));
     await userEvent.click(byId("outside"));
     await settle(() => expect(byId("outer-trigger")).not.toHaveAttribute("data-open"));
-    // Still inside the 300 ms exit.
-    expect(isShown(byId("dialog"))).toBe(false);
-    await flushFor(450);
+    const exit = byId("outer").getAnimations({ subtree: true });
+    if (browserName === "chromium") expect(exit.length).toBeGreaterThan(0);
+    if (exit.length > 0) {
+      // Inside the exit: the content (and the dialog element) is still mounted.
+      expect(screen.queryByTestId("dialog")).not.toBeNull();
+    }
+    expect(isShown(screen.queryByTestId("dialog"))).toBe(false);
+    await act(async () => {
+      for (const animation of exit) animation.finish();
+      await Promise.allSettled(exit.map((animation) => animation.finished));
+    });
+    await flushFor(50);
     expect(isShown(byId("dialog"))).toBe(false);
     expect(onDialog).not.toHaveBeenCalled();
     await act(async () => control.setOpen(true));
@@ -410,10 +426,16 @@ describe("a Popover that stepped out is not an open still pending (LG3)", () => 
       await settle(() => expect(isShown(byId("popup"))).toBe(false));
       await flushFor(50);
       action.mockClear();
+      // Positive anchors: the branch under test runs only once both events reached the popup.
+      const heard: string[] = [];
+      for (const type of ["interest", "loseinterest"]) {
+        byId("popup").addEventListener(type, () => heard.push(type));
+      }
       await userEvent.hover(byId("interest"));
-      await flushFor(50);
+      await settle(() => expect(heard).toContain("interest"));
       await userEvent.hover(byId("outside"));
-      await flushFor(100);
+      await settle(() => expect(heard).toContain("loseinterest"));
+      await flushFor(50);
       expect(action).not.toHaveBeenCalledWith(false, expect.anything());
       expect(onOpenChange).not.toHaveBeenCalled();
       expect(byId("trigger")).toHaveAttribute("data-open");
