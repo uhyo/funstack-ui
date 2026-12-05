@@ -69,3 +69,6 @@ ran out). None of the three target rows failed.
   the screenshot shows it closed). Load; budget now AT_ONCE_MS, as the other rows (the save no
   longer ends on a timer, so the budget does not carry the discriminator).
 - ff run 4: green.
+- ff run 5 (with Chromium x5 beside it): green; #245 row 14.0 s.
+- Final Chromium x5 (d95b5d12 tree, Firefox beside): all green.
+- Branch CI d95b5d12: https://github.com/uhyo/funstack-ui/actions/runs/47491167578 (green).
