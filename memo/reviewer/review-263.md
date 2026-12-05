@@ -139,3 +139,98 @@ in a keepMounted Dialog")** asserts only "not inside the container". The memo sa
 `<body>` or the button, depending on the engine. Overlay-open-state 3.9.16 "Focus" says "a Dialog
 to the element focused when it was shown". Either assert that per engine, or soften the design
 sentence to match.
+
+## Re-review (round 2, head 769300d7)
+
+Scope: `git diff be5e18e7..origin/dev/263`. The substance is f6a35b19 (the `design/stepout`
+criterion, conventions 3.9.16 "Which popups come back") and 39849e98 (implementation, docs,
+and fixes for N1 to N4). The rest is master merges (deps, #260 docs).
+
+### Verdict
+
+**Acceptable.** No blocker and no should-fix. Round 1's S1 is resolved: the user confirmed in
+round 2 that submenus close, and the CHANGELOG records it. S2 is resolved: dialog.md 2.5,
+accordion.md, collapsible.md 345 and tabs.md 386 now apply the test. N1 to N4 are addressed
+(N1 still has no row, by necessity; see below).
+
+### What I ran (scratch worktree at 769300d7)
+
+- jsdom: all files pass except `directives.test.ts` (it needs `dist/`, which was not built;
+  unrelated).
+- Full browser suite, Chromium and Firefox: 128 / 128 files, 3320 tests pass.
+- **Without the change:** I turned the flag off for Popover (`"interest"` → `false`), HoverCard
+  and Combobox. That makes 48 rows fail in Chromium across `closes-when-hidden`,
+  `container-step-out` and `boundary-step-out`: the HoverCard, hint HoverCard and Combobox
+  matrices, both interest Popover rows, the HoverCard close-delay row, the Combobox text row,
+  and the Combobox focus rows. The developer's broader count (97 with all five flags off) is
+  consistent with this.
+- **Probe rows** (a throwaway file, Chromium and Firefox; 20 pass, the 2 interest rows run
+  only in Chromium):
+  - a Combobox, MultiSelect and NavigationMenu panel, each with focus where it holds the popup
+    open (the input, the Trigger, a link), inside a modal Dialog closed by state, with and
+    without `keepMounted`: one `onOpenChange` (`"dismiss"`), **no `openChangeAction(false)`**,
+    nothing more at the reopen. So the focus-leave paths racing the container's hide (the
+    Combobox's deferred leave, MultiSelect's blur, NavigationMenu's `focusout` request) add
+    no second report;
+  - the same three in a consumer `<Activity>` that hides with focus inside: one fact, no
+    action, still closed at the reveal;
+  - an interest-opened Popover closed by a controlled `open={false}` (without and with
+    `transition="none"`), then opened by state, then hidden by an `<Activity>`: it steps out
+    (no new `onOpenChange`) and comes back. So the interest flag is not left stale by a library
+    close.
+
+### On the focus points of the request
+
+- **Consistency of the rule.** Every flagged Popup matches a "Closes" row of the table: Menu
+  (including submenus), Combobox, MultiSelect, the NavigationMenu panel (library mode; JS-free
+  mode goes through the JS-free path), HoverCard, and a Popover during an interest open.
+  Popover, Dialog, AlertDialog and Drawer set nothing and step out. These all agree with the
+  table: the per-page "When what is around it hides" sections (Combobox, HoverCard, Menu,
+  MultiSelect, NavigationMenu, Popover "Which popups come back"), the panel notes on the
+  Accordion, Collapsible and Tabs pages, the skill bullet, and the per-component design rows
+  (menu.md 2.2, combobox.md, multi-select.md, hover-card.md, navigation-menu.md 197, popover.md
+  2.5 "Closes when hidden").
+- **Interest-flag lifecycle.**
+  - The flag is set only by `noteOpen` (routed opens; a non-interest routed open sets it
+    `false`).
+  - It is cleared by `noteClosed`: the hidden `toggle`, the #159 replay, and now `closes.hide`.
+  - `reset()` keeps it, because the boundary check reads it after the ref detaches. That was
+    the developer's bug, and the "opened by interest" row covers it.
+  - Nothing stale was found: the probe above, and the developer's "Trigger open after an
+    interest open closed with a boundary" row. See nit R1 for the refused case.
+- **Combobox text.** It is left to the browser's `focusout`. The developer's Activity row pins
+  that the text survives. With a container, the `focusout` does arrive and runs the usual
+  leave (revert or commit). This is as documented in 3.9.16 "Nothing but the open state".
+- **HoverCard close delay.** The row (leave, then hide before `closeDelay` ends) gets one
+  report and nothing when the delay ends.
+- **NavigationMenu focus-leave racing.** `stepped = self && shown` keeps `isSteppedOut` true
+  after a direct close, so the item's `focusout` request does not fire for a refused panel. The
+  developer's refused and accepted Drawer rows cover it, and so does my Dialog probe.
+- **#247 / #257 / #258 / #259.** Every existing row in those files passes in both engines. A
+  Popover outside an interest open still reaches `stepOut`: the gate's `closeWithLayer` checks
+  `partOfLayer || closesWhenHidden()` before it chooses `closeWith`, so the presence of `closes`
+  alone does not turn a Popover into a closing popup. That was the developer's own catch; the
+  Popover rows of every matrix pin it.
+- **N1.** `closedByStepOut` (`ctx.deferred && !shown && !shared.open` right after the own step
+  out) is correct by construction: `shared.open` is set from `ctx.deferred` at the top of the
+  same run, and only that run's report can clear it. No row reaches it, as the developer says,
+  and neither could I. It is acceptable as a guard.
+
+### Nits (round 2)
+
+**R1. A refused interest-opened Popover loses its interest semantics after it comes back.**
+`closes.hide` calls `interest.noteClosed()`. The refused re-open's show is a library show
+(`opening` set, so no `noteOpen`), so `isInterestOpen()` is then `false`. Scenario: a
+controlled Popover with an `interestfor` preview button; the parent keeps `open` when the
+boundary close is reported; the boundary reveals it.
+  - From then on, `onLoseInterest` returns early, because `interestOpen` is false. The popup
+    stays open when the pointer leaves the button, although it was opened by interest.
+  - The next boundary hide steps it out instead of closing it.
+
+  Before #263 the step out's `reset()` cleared the flag too, so this is not a regression, and a
+  refused interest close is rare. Either document it in popover.md 2.5 ("a refused re-open is
+  not an interest open") or keep the flag across a refused close.
+
+**R2. The "own step out before its layer's show" path still has no row (N1).** It is
+acceptable as defensive code, and the popover.md 2.5 sentence describes it. If a scenario ever
+reaches it, add a row there.
