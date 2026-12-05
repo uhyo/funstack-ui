@@ -843,6 +843,20 @@ describe("MultiSelect (jsdom)", () => {
       expect(shown()).toBe("Jambon");
     });
 
+    // B.7: a value that joins from outside (here a controlled parent, while the listbox is closed
+    // and no Option is mounted) takes the label cache's entry from an earlier open.
+    it("a value set from outside shows the label an Option showed before", async () => {
+      const user = setupUser();
+      const ui = (value: string[]) => <Harness root={{ value, valueChangeAction: () => {} }} />;
+      const { rerender } = render(ui(["ham"]));
+      await openWithClick(user);
+      act(() => popup().hidePopover());
+      await flushTasks(2);
+      expect(screen.queryByTestId("opt-olive")).toBeNull();
+      rerender(ui(["ham", "olive"]));
+      expect(shown()).toBe("Ham, Olive");
+    });
+
     describe("placeholder wins while the selection is empty (#209)", () => {
       it("function children, empty: the placeholder is rendered and the function is not called", () => {
         const fn = vi.fn(({ value }: MultiSelectValueState) => `${value.length} toppings`);
