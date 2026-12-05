@@ -27,6 +27,7 @@ import {
   dispatchLoseInterest,
   gainInterest,
 } from "../__tests__/interest-shim.js";
+import { onCleanup } from "../__tests__/cleanups.js";
 import { dispatchCommand } from "../__tests__/invoker-shim.js";
 import { stubComputedPlacement } from "../__tests__/placement-stub.js";
 import { hasLentTabIndex, popoverSource } from "../__tests__/popover-shim.js";
@@ -2047,6 +2048,16 @@ describe("Popover", () => {
           <Harness mode="static" />
         </div>,
       );
+      // Both popovers stay rendered once hidden (#272). Otherwise jsdom 31's focus fixup, which
+      // runs on its own 16 ms rendering timer, may move focus off the hidden Close before the
+      // `toggle` task, and the row would depend on which timer comes first. Rendered, the Trigger
+      // stays focusable, so a wrong `focus()` would show, and the move to `<body>` is the
+      // library's `blur()`.
+      const style = document.createElement("style");
+      style.textContent =
+        '[data-testid="outer"], [data-testid="popup"] { display: block !important; }';
+      document.head.append(style);
+      onCleanup(() => style.remove());
       const outer = screen.getByTestId("outer");
       act(() => outer.showPopover());
       await user.click(trigger());
@@ -2060,9 +2071,9 @@ describe("Popover", () => {
       });
       await flushTasks(2);
       expect(trigger()).not.toHaveFocus();
-      // The library blurs the focused element instead (jsdom ignores `blur()` on an element
-      // under `display: none`, so the result is not observable here; browsers move it to body).
+      // The library blurs the focused element instead.
       expect(blur.mock.contexts).toContain(close);
+      expect(document.body).toHaveFocus();
     });
   });
 

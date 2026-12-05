@@ -297,6 +297,10 @@ export function useDialogPopup(
   const contentProbe = useContentFocusProbe(popupRef);
   const { wrapContent } = contentProbe;
 
+  // Whether focus was inside the dialog when its last close began (design 6.2 rule 1): read by
+  // the `close` listener, which may run after a rendering update moved that focus to `<body>`.
+  const focusWasInside = useRef(false);
+
   // Toast's Viewport moves its region into the topmost open modal (design/components/toast.md 4.3).
   useModalRegistration(dialog);
 
@@ -374,8 +378,10 @@ export function useDialogPopup(
       tagStepOutClose(element);
       withCssTransitionCut(element, transition !== undefined, () => element.close());
       // The wait the close's `beforetoggle` began (synchronous, inside `close()`) is this step
-      // out's: ended here, so the tagged event later ends nothing (a later close's wait).
+      // out's: ended here, so the tagged event later ends nothing (a later close's wait). Its
+      // focus record too: the container decides where focus goes.
       flags.endClose();
+      focusWasInside.current = false;
     },
     show: openDialog,
     // JS-free mode: what a script would do; the Trigger's `data-open` follows the `toggle`.
@@ -463,9 +469,12 @@ export function useDialogPopup(
     flags.endClose();
 
     // Focus return is the platform's; it leaves focus inside the hidden dialog only when the
-    // opener is gone (design 6.2).
+    // opener is gone (design 6.2), and a rendering update before this task may already have moved
+    // it to `<body>` (#272): the rule applies whenever the close began with focus inside.
+    const wasInside = focusWasInside.current;
+    focusWasInside.current = false;
     const active = element.ownerDocument.activeElement;
-    if (active !== null && element.contains(active)) {
+    if (wasInside || (active !== null && element.contains(active))) {
       returnFocusToTrigger(element, triggerRef.current);
     }
 
@@ -539,6 +548,9 @@ export function useDialogPopup(
       flags.beginClose();
       // What already runs inside is not the exit.
       exit.recordBaseline(element);
+      // Before the platform's own focus return, which runs after this event.
+      const active = element.ownerDocument.activeElement;
+      focusWasInside.current = active !== null && element.contains(active);
     }
     // Every native open counts as a new opening (design 3.4, as Popover 14.1): foreign,
     // pre-hydration and JS-free opens too, so a Close action from an earlier opening skips its
