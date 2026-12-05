@@ -558,3 +558,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 - dev-269 on dev/269 (keep interest flag across refused close; Chromium browser test).
 - #270 filed (refactor plan as #157). Read-only audits running: architect → memo/architect/refactor-audit-2.md, reviewer → memo/reviewer/refactor-audit-2.md. Then ranked A/B/C list to user.
 - Architect audit done (c3ff649a): A1–A9, B1 (details.event cause), B2 (possible double report; test first), spec debt (nested-popups.md part file, conventions split, direction-locale). A1/A3/A4 wait for #269. Waiting on reviewer audit before presenting.
+- MERGED dev/269 aaa8ff84 (#269 closed; review MERGE). Review found real bug → #271 (inline Popup ref + re-render → lost interest ignored). dev-269 on dev/271: #271 + L1 stale flag + L2 HoverCard record + nits. Refactor A1/A3/A4 wait for #271 (same files).
