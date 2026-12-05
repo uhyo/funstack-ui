@@ -871,6 +871,22 @@ describe("Combobox multiple (jsdom)", () => {
       expect(screen.getByTestId("tags")).toHaveTextContent("jp,fr");
       expect(chipTexts()).toEqual(["Japan", "France"]);
     });
+
+    // 15.1: a value that joins from outside (the parent, while the listbox is closed and no
+    // Option is mounted) takes the label cache's entry from an earlier open.
+    it("a value set by the parent shows the label an Option showed before", async () => {
+      const user = setupUser();
+      const ui = (value: string[]) => <Harness root={{ value, valueChangeAction: () => {} }} />;
+      const { rerender } = render(ui(["jp"]));
+      await user.click(screen.getByTestId("trigger"));
+      await flushTasks(2);
+      expect(isOpen()).toBe(true);
+      act(() => popup().hidePopover());
+      await flushTasks(2);
+      expect(screen.queryByTestId("opt-fr")).toBeNull();
+      rerender(ui(["jp", "fr"]));
+      expect(chipTexts()).toEqual(["Japan", "France"]);
+    });
   });
 
   describe("states", () => {

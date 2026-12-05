@@ -6,7 +6,7 @@ import { callUrgentHandler } from "../internal/action/call-urgent-handler.js";
 import type { ChangeReason, UrgentChangeHandler } from "../internal/types.js";
 import { useModeWarnings } from "../internal/use-dev-warning.js";
 import { useLatest } from "../internal/use-latest.js";
-import type { ComboboxInputValueChangeDetails } from "./combobox-root.js";
+import type { ComboboxInputValueChangeDetails } from "./combobox-root-types.js";
 
 export interface ComboboxTextOptions {
   /** The Root's props of the text. */

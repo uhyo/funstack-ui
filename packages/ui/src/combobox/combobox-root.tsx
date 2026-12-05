@@ -3,7 +3,6 @@ import {
   use,
   useCallback,
   useEffect,
-  useEffectEvent,
   useId,
   useLayoutEffect,
   useMemo,
@@ -15,26 +14,17 @@ import { createActionDetails } from "../internal/action/action-details.js";
 import { callAction } from "../internal/action/call-action.js";
 import { announce, canAnnounce } from "../internal/announce.js";
 import { FieldContext } from "../internal/form/field-context.js";
-import { isComposingKey } from "../internal/escape-key.js";
 import { dismissShown } from "../internal/overlay/fact-hide.js";
 import { isPopoverOpen } from "../internal/overlay/popover-open.js";
 import { capturePointer } from "../internal/pointer-capture.js";
 import { resolveFieldDefaults, useFieldValueChange } from "../internal/form/use-field-control.js";
-import type {
-  ActionDetails,
-  ChangeAction,
-  ChangeReason,
-  InferredValue,
-  StateValue,
-  UrgentChangeHandler,
-} from "../internal/types.js";
+import type { ChangeAction, ChangeReason, InferredValue, StateValue } from "../internal/types.js";
 import { transitionTypes } from "../internal/transition-types.js";
 import { useControllableAction } from "../internal/action/use-controllable-action.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
 import { useLatest } from "../internal/use-latest.js";
 import { popoverDetails, usePopoverRoot } from "../internal/overlay/use-overlay-root.js";
 import { resolveStateValue } from "../internal/use-render.js";
-import { sortByDocumentOrder } from "../internal/dom-order.js";
 import { useResetTarget } from "../internal/form/use-form-reset.js";
 import { HiddenValues } from "../internal/form/hidden-values.js";
 import { useNextValidity } from "../internal/form/use-next-validity.js";
@@ -43,337 +33,42 @@ import { useMountFixed } from "../internal/use-mount-fixed.js";
 import { toSet } from "../internal/value-set.js";
 import type { SetPatch } from "../internal/value-set.js";
 import { ComboboxContext } from "./combobox-context.js";
-import { chipText } from "./chip-text.js";
 import { useActiveOption } from "../internal/use-active-option.js";
 import { useComboboxForm } from "./use-combobox-form.js";
 import { createComboboxKeyDown } from "./combobox-keyboard.js";
 import type { ComboboxMultipleKeys } from "./combobox-keyboard.js";
 import { useComboboxText } from "./use-combobox-text.js";
-import { useDeferredLeave } from "../internal/use-deferred-leave.js";
+import { useLabelCache, useLearnJoinedLabels } from "../internal/use-label-cache.js";
+import { useListboxPopup } from "../internal/use-listbox-popup.js";
+import { createChipKeyDown, useComboboxChips } from "./use-combobox-chips.js";
 import { useMultipleSelection } from "../internal/action/use-multiple-selection.js";
 import { useOptionRegistry } from "../internal/use-option-registry.js";
 import { usePartPresence } from "../internal/use-part-presence.js";
+import type { ComboboxChipsValue, ComboboxContextValue } from "./combobox-context.js";
+
+export type {
+  ComboboxValueChangeDetails,
+  ComboboxInputValueChangeDetails,
+  ComboboxOpenChangeDetails,
+  ComboboxRootState,
+  ComboboxMultipleValueChangeDetails,
+  ComboboxMultipleRootState,
+  ComboboxRootBaseProps,
+  ComboboxRootSingleProps,
+  ComboboxRootMultipleProps,
+  ComboboxRootProps,
+} from "./combobox-root-types.js";
 import type {
-  ComboboxChipEntry,
-  ComboboxChipsValue,
-  ComboboxContextValue,
-} from "./combobox-context.js";
-
-const NO_LABELS: ReadonlyMap<string, string> = new Map();
-
-/** Details passed as the second argument of `Combobox.Root`'s `valueChangeAction`. */
-export interface ComboboxValueChangeDetails extends ActionDetails {
-  /**
-   * `"activate"`: the user accepted an option (Enter, click; `details.event` is the `keydown` or
-   * `click`), committed free text with `allowCustomValue` (Enter: the `keydown`; focus leaving:
-   * the `focusout`), or pressed Clear (`click`).
-   * `"platform"`: a form reset (`details.event` is the `reset` event).
-   */
-  readonly reason: ChangeReason;
-  /** `true` when `next` is free text committed under `allowCustomValue`, not an option's value. */
-  readonly custom: boolean;
-  /**
-   * The control would be valid holding this value: the Input's `required` (a selection) and,
-   * inside a Field, `validate` for the next value. Other constraints on the Input (`pattern`,
-   * `minLength`) describe the typed text and are not included. Not a server error. Information
-   * only: the change is dispatched either way (conventions 2.2).
-   */
-  readonly valid: boolean;
-}
-
-/** Details passed as the second argument of `Combobox.Root`'s `onInputValueChange`. */
-export interface ComboboxInputValueChangeDetails extends ActionDetails {
-  /**
-   * `"activate"`: typing (the `input` event), an accepted option's label, Clear.
-   * `"dismiss"`: a revert: focus left with unmatched text, the selection rolled back, or Escape
-   * with the listbox closed and edited text (the `keydown`).
-   * `"platform"`: form reset (the `reset` event), or text found in the input at mount
-   * (`undefined`).
-   */
-  readonly reason: ChangeReason;
-}
-
-/** Details passed as the second argument of `Combobox.Root`'s `openChangeAction` and `onOpenChange`. */
-export interface ComboboxOpenChangeDetails extends ActionDetails {
-  /**
-   * `"activate"`: typing, ArrowDown / ArrowUp / Alt+ArrowDown, the Trigger, a click on the input
-   * with `openOnClick`, an accepted option (the close after it), Alt+ArrowUp, a foreign
-   * `showPopover()`; with `multiple`, a chip taking focus while an open is on its way (the cancel).
-   * `"dismiss"`: Escape, light dismiss, focus leaving the combobox, another top-layer element.
-   * `"platform"`: the popup was found open on mount (only script can cause it).
-   */
-  readonly reason: ChangeReason;
-}
-
-/** State of `Combobox.Root`, passed to the function forms of `announce` and `children`. */
-export interface ComboboxRootState<V extends string = string> {
-  /** Optimistic selection. Content rendered from it must not suspend. */
-  readonly value: V | null;
-  /** The text in the input (urgent). */
-  readonly inputValue: string;
-  /** The deferred text the mounted results are for. */
-  readonly query: string;
-  /** `inputValue !== query`: the results shown are for an older text. */
-  readonly stale: boolean;
-  /** The value of the option `aria-activedescendant` points at, or `null`. */
-  readonly activeValue: V | null;
-  /** Optimistic open state. */
-  readonly open: boolean;
-  /** A `valueChangeAction` or `openChangeAction` dispatched through this Combobox is in flight. */
-  readonly pending: boolean;
-  /** The `disabled` prop, or the enclosing Field's. */
-  readonly disabled: boolean;
-  /** The `readOnly` prop, or the enclosing Field's (`data-readonly`). */
-  readonly readOnly: boolean;
-}
-
-/** Details passed as the second argument of `valueChangeAction` with `multiple` (design 15.2). */
-export interface ComboboxMultipleValueChangeDetails<
-  V extends string = string,
-> extends ActionDetails {
-  /**
-   * `"activate"`: the user toggled an option (Enter, click), added free text
-   * (`allowCustomValue`), removed a chip (Backspace or Delete: the `keydown`; `ChipRemove`: the
-   * `click`) or pressed Clear.
-   * `"platform"`: a form reset (`details.event` is the `reset` event).
-   */
-  readonly reason: ChangeReason;
-  /** Values this dispatch added, in the order they join the value. */
-  readonly added: readonly V[];
-  /** Values this dispatch removed, in value order. */
-  readonly removed: readonly V[];
-  /** `true` when `added` is free text committed under `allowCustomValue`. */
-  readonly custom: boolean;
-  /**
-   * The control would be valid holding this value: the Input's `required` ("at least one")
-   * and, inside a Field, `validate` for the next selection. Not a server error. Information
-   * only: the change is dispatched either way (conventions 2.2).
-   */
-  readonly valid: boolean;
-}
-
-/** State of `Combobox.Root multiple`: as `ComboboxRootState`, with the selection as a list. */
-export interface ComboboxMultipleRootState<V extends string = string> extends Omit<
-  ComboboxRootState<V>,
-  "value"
-> {
-  /** Optimistic selection, in pick order. Content rendered from it must not suspend. */
-  readonly value: readonly V[];
-}
-
-/** The props `Combobox.Root` has in both modes (design 15.2). */
-export interface ComboboxRootBaseProps {
-  /**
-   * Controlled input text. `undefined`: uncontrolled.
-   *
-   * Single selection: a change you make on your own (not in answer to `onInputValueChange`, and
-   * not to `""`) renames the selection, so focus leaving keeps it, as after a language switch.
-   * Transform typed text in `onInputValueChange`, not in an effect: a change in a later render is
-   * read as the selection's name. Set `value` and `inputValue` in the same update: a text that
-   * commits before its value (the value set in a transition, the text urgently) renames the old
-   * selection.
-   */
-  inputValue?: string;
-  /**
-   * Initial input text. Single selection: pass the selected value's label when `defaultValue`
-   * is set (the library never derives the text from the value). With `multiple` the text is only
-   * a search and usually starts empty; the chips show the selection.
-   *
-   * @defaultValue `""`
-   */
-  defaultInputValue?: string;
-  /**
-   * The urgent lane, a handler and not an action: called synchronously, outside any Transition,
-   * on every change of the text (typing, and the library's own writes: an accepted option's
-   * label, a revert, Clear, a form reset, text typed before hydration). Not awaited; nothing is
-   * pending for it. A controlled parent updates its state in the body (an urgent update, which is
-   * what a controlled text input needs). It may return a promise; a rejection, like a throw,
-   * goes to `reportError` (the rule of every `on*` handler). A fetch that results should render
-   * belongs in a transition (`useDeferredValue` of `inputValue`).
-   */
-  onInputValueChange?: UrgentChangeHandler<string, ComboboxInputValueChangeDetails>;
-
-  /** Controlled open state. `undefined`: uncontrolled. */
-  open?: boolean;
-  /**
-   * Initial open state when uncontrolled. Opens after hydration.
-   *
-   * @defaultValue `false`
-   */
-  defaultOpen?: boolean;
-  /**
-   * Requests only: awaited for opens and for the close after an accepted option (or the
-   * Trigger, or Alt+ArrowUp; with `multiple`, the cancel of an open still on its way when a
-   * chip takes focus). Never called for a dismissal: that goes to `onOpenChange`.
-   */
-  openChangeAction?: ChangeAction<boolean, ComboboxOpenChangeDetails>;
-  /**
-   * Facts only: the listbox was closed without the library closing it on request (Escape, focus
-   * leaving the input, a click outside, Clear while open, a foreign invoker, script). Always
-   * `false`. Called synchronously, outside any Transition, and not awaited: nothing is pending.
-   * Controlled: set your state **directly** here (`onOpenChange={setOpen}`); a parent that keeps
-   * `open={true}` gets the listbox re-opened. May return a promise; a rejection or a throw goes
-   * to `reportError`.
-   */
-  onOpenChange?: UrgentChangeHandler<boolean, ComboboxOpenChangeDetails>;
-
-  /**
-   * Free text is a value: Enter with no active option, or focus leaving with text that is not
-   * the selected option's label, dispatches the text with `details.custom: true` (empty text
-   * dispatches `null`). When `false`, unmatched text reverts to the selection's label when focus
-   * leaves. With `multiple`: Enter with no active option (the key prevented, listbox open or
-   * closed) or focus leaving **adds** the text as a value (`added: [text]`, `custom: true`) and
-   * clears it; text already selected adds nothing. When `false`, unmatched text is cleared.
-   *
-   * @defaultValue `false`
-   */
-  allowCustomValue?: boolean;
-  /**
-   * Make the first enabled option active when the results for an open or an edit settle (APG
-   * "automatic selection"). Stale results are never highlighted.
-   *
-   * @defaultValue `false`
-   */
-  autoHighlight?: boolean;
-  /**
-   * Open the listbox on a pointer click in the input (not on focus).
-   *
-   * @defaultValue `false`
-   */
-  openOnClick?: boolean;
-  /**
-   * Wrap from the last option to the first and back with the arrow keys.
-   *
-   * @defaultValue `false`
-   */
-  loop?: boolean;
-
-  /**
-   * Form participation through a hidden input with this name (value `""` for `null`); with
-   * `multiple`, one hidden input per value (nothing posted for an empty selection).
-   */
-  name?: string;
-  /** The `form` attribute of the hidden input(s). */
-  form?: string;
-  /**
-   * Disables the Input, Trigger and Clear (and, with `multiple`, every `ChipRemove`); nothing
-   * dispatches for user interaction.
-   *
-   * @defaultValue `false`
-   */
-  disabled?: boolean;
-  /**
-   * The selection is shown, focusable and submitted, and cannot be changed: the Input renders
-   * native `readonly` (its text stays selectable), the popup never opens, the Trigger, Clear and
-   * every `ChipRemove` are disabled, and nothing dispatches (`allowCustomValue` commits nothing).
-   * The hidden inputs are not disabled. Inside a `Field.Root`, the Field's `readOnly` also
-   * applies.
-   *
-   * @defaultValue `false`
-   */
-  readOnly?: boolean;
-}
-
-/**
- * Props of `Combobox.Root` with a single selection (the default): `value` is `string | null`.
- *
- * @see https://ui.funstack.work/components/combobox
- */
-export interface ComboboxRootSingleProps<V extends string = string> extends ComboboxRootBaseProps {
-  /**
-   * `true` switches to multiple selection (see `ComboboxRootMultipleProps`). Fixed at mount.
-   *
-   * @defaultValue `false`
-   */
-  multiple?: false;
-  /** Controlled selection. `null`: nothing selected. `undefined`: uncontrolled. */
-  value?: V | null;
-  /**
-   * Initial selection in uncontrolled mode.
-   *
-   * @defaultValue `null`
-   */
-  defaultValue?: V | null;
-  /**
-   * Runs inside the Root's transition when the user accepts an option, commits free text
-   * (`allowCustomValue`), presses Clear, or the form resets. Awaited; the listbox closes in the
-   * commit that ends it; a rejection rolls the input text and `data-selected` back and leaves
-   * the listbox open. May be a Server Function. A `setState` after your own `await` needs
-   * `startTransition`.
-   */
-  valueChangeAction?: ChangeAction<V | null, ComboboxValueChangeDetails>;
-  /**
-   * The message `ariaNotify()` announces on the List when the results settle, from the number
-   * of mounted options. Override for localisation or a richer message; return `null` to announce
-   * nothing. Ignored where `ariaNotify` is missing.
-   *
-   * @defaultValue English: `"No results"`, `"1 result"`, `"N results"`
-   */
-  announce?: (count: number, state: ComboboxRootState<InferredValue<V>>) => string | null;
-  /** `multiple` only: a type error here (the union's excess-property check would let it through). */
-  announceRemoved?: never;
-  /** The parts, or a function of the Root's state. */
-  children?: StateValue<ReactNode, ComboboxRootState<InferredValue<V>>>;
-}
-
-/**
- * Props of `Combobox.Root multiple`: the selection is a list of values shown as chips
- * (`Combobox.Chips`). A pick toggles the option, clears the text and leaves the listbox open.
- *
- * @see https://ui.funstack.work/components/combobox
- */
-export interface ComboboxRootMultipleProps<
-  V extends string = string,
-> extends ComboboxRootBaseProps {
-  /** The selection is a list of values, shown as chips. Fixed at mount. */
-  multiple: true;
-  /**
-   * Controlled selection. `[]`: nothing selected. `undefined`: uncontrolled. The order is the
-   * chip order; duplicates are ignored.
-   */
-  value?: readonly V[];
-  /**
-   * Initial selection in uncontrolled mode; also the form-reset target (the latest value).
-   *
-   * @defaultValue `[]`
-   */
-  defaultValue?: readonly V[];
-  /**
-   * Runs inside the Root's transition for every change of the selection. `next` is the whole
-   * intended selection as a fresh array; `details.added` / `details.removed` say what this
-   * dispatch changed. Awaited; a rejection rolls this change back (the chip, `data-selected`)
-   * and nothing else. May be a Server Function. Persist the diff, not `next`: `next` can contain
-   * an earlier change that fails later.
-   */
-  valueChangeAction?: ChangeAction<
-    InferredValue<V>[],
-    ComboboxMultipleValueChangeDetails<InferredValue<V>>
-  >;
-  /**
-   * The message `ariaNotify()` announces on the Input when chips are removed outside the
-   * listbox (Backspace, Delete, `ChipRemove`, Clear), from the removed chips' labels. Return
-   * `null` to announce nothing. Ignored where `ariaNotify` is missing.
-   *
-   * @defaultValue English: the labels joined with `", "`, then `" removed"`
-   */
-  announceRemoved?: (
-    labels: readonly string[],
-    state: ComboboxMultipleRootState<InferredValue<V>>,
-  ) => string | null;
-  /** See {@link ComboboxRootSingleProps.announce}. */
-  announce?: (count: number, state: ComboboxMultipleRootState<InferredValue<V>>) => string | null;
-  /** The parts, or a function of the Root's state. */
-  children?: StateValue<ReactNode, ComboboxMultipleRootState<InferredValue<V>>>;
-}
-
-/**
- * Props of `Combobox.Root`, discriminated on `multiple`.
- *
- * @see https://ui.funstack.work/components/combobox
- */
-export type ComboboxRootProps<V extends string = string> =
-  | ComboboxRootSingleProps<V>
-  | ComboboxRootMultipleProps<V>;
+  ComboboxValueChangeDetails,
+  ComboboxOpenChangeDetails,
+  ComboboxRootState,
+  ComboboxMultipleValueChangeDetails,
+  ComboboxMultipleRootState,
+  ComboboxRootBaseProps,
+  ComboboxRootSingleProps,
+  ComboboxRootMultipleProps,
+  ComboboxRootProps,
+} from "./combobox-root-types.js";
 
 /**
  * The `allowCustomValue` restriction of the public signatures (conventions 9.4.1): committed free
@@ -575,12 +270,16 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
 
   // --- Labels (design 2.3) -------------------------------------------------------------------
 
-  const [labels] = useState(() => {
-    const map = new Map<string, string>();
+  // `multiple`: the chips render from the cache's snapshot of its entries for the selected values
+  // (design 15.1), written in the pick's event (before the render that shows the chip) and when an
+  // Option for a selected value registers.
+  const labelCache = useLabelCache(() => {
     const initialValue = value !== undefined ? value : (defaultValue ?? null);
-    if (initialValue !== null) map.set(initialValue, defaultInputValue ?? inputValueProp ?? "");
-    return map;
+    return initialValue === null
+      ? []
+      : [[initialValue, defaultInputValue ?? inputValueProp ?? ""] as const];
   });
+  const { labels, shown: chipLabels, learn: learnChipLabels } = labelCache;
   const labelFor = useCallback(
     (v: string | null): string => (v === null ? "" : (labels.get(v) ?? "")),
     [labels],
@@ -596,24 +295,6 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     const shown = shownText.current;
     return shown !== null && shown.writes === writeCountRef.current && shown.text === t;
   };
-
-  // `multiple`: the chips' labels as render state (design 15.1). The cache above is a mutable map
-  // read by handlers; a chip renders from this snapshot of its entries for the selected values,
-  // written in the pick's event (before the render that shows the chip) and when an Option for a
-  // selected value registers.
-  const [chipLabels, setChipLabels] = useState<ReadonlyMap<string, string>>(NO_LABELS);
-  const learnChipLabels = useCallback((entries: readonly (readonly [string, string])[]) => {
-    if (entries.length === 0) return;
-    setChipLabels((prev) => {
-      let next: Map<string, string> | null = null;
-      for (const [v, label] of entries) {
-        if (prev.get(v) === label) continue;
-        next ??= new Map(prev);
-        next.set(v, label);
-      }
-      return next ?? prev;
-    });
-  }, []);
 
   // --- Selection: a transition (design 3.1, 5.2) --------------------------------------------
 
@@ -778,18 +459,8 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
   // Seeded with the open state: a closed Popup renders no List, on the server too, so the server
   // HTML of a closed Root has no dangling `aria-controls`; hydration reads the same state.
   const { present: listPresent, register: registerList } = usePartPresence(popover.deferred);
-  // A value that joined the selection from outside (a controlled parent, a reset) takes the
-  // cache's entry, if an Option for it was ever mounted.
-  useLayoutEffect(() => {
-    if (!multiple) return;
-    const entries: [string, string][] = [];
-    for (const v of multi.values) {
-      const label = labels.get(v);
-      if (label !== undefined) entries.push([v, label]);
-    }
-    // oxlint-disable-next-line react/set-state-in-effect -- the cache is a ref map render cannot read
-    learnChipLabels(entries);
-  }, [multiple, multi.values, labels, learnChipLabels]);
+  // `multiple`: a value that joined the selection from outside (a controlled parent, a reset).
+  useLearnJoinedLabels(labelCache, multi.values, multiple);
 
   const active = useActiveOption({ popover, orderedOptions, autoHighlight, stale });
   const { activeValue, activeRef, setActive, pendingEdgeRef, autoArmedRef } = active;
@@ -941,89 +612,9 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
 
   // --- Chips (design 15.1, 15.6, 15.7) -------------------------------------------------------
 
-  const [chipRegistry] = useState(() => new Map<string, ComboboxChipEntry>());
-  /** The mounted `ChipRemove` elements: left out of a chip's announced text (design 15.7). */
-  const [chipRemoves] = useState(() => new Set<Element>());
-  const registerRemove = useCallback(
-    (element: Element) => {
-      chipRemoves.add(element);
-      return () => {
-        chipRemoves.delete(element);
-      };
-    },
-    [chipRemoves],
-  );
-  /** The mounted chips in document order. Reads the DOM: handlers and effects only. */
-  const orderedChips = useCallback(
-    (): { value: string; element: HTMLElement }[] =>
-      sortByDocumentOrder(
-        [...chipRegistry]
-          .filter(([, entry]) => entry.element.isConnected)
-          .map(([chipValue, entry]) => ({ value: chipValue, element: entry.element })),
-        (chip) => chip.element,
-      ),
-    [chipRegistry],
-  );
-  /**
-   * A chip that held focus as its registration ended (design 15.6): the element, and the chips
-   * that may take focus over, next ones first, then the previous ones nearest first.
-   */
-  const focusedChipGone = useRef<{
-    element: HTMLElement;
-    candidates: readonly string[];
-  } | null>(null);
-  const registerChip = useCallback(
-    (chipValue: string, entry: ComboboxChipEntry) => {
-      chipRegistry.set(chipValue, entry);
-      return () => {
-        // A layout cleanup runs before React removes the host node, so focus is still there.
-        const element = entry.element;
-        if (element.contains(element.ownerDocument.activeElement)) {
-          const chips = orderedChips();
-          const index = chips.findIndex((chip) => chip.element === element);
-          if (index >= 0) {
-            const record = {
-              element,
-              candidates: [...chips.slice(index + 1), ...chips.slice(0, index).reverse()].map(
-                (chip) => chip.value,
-              ),
-            };
-            focusedChipGone.current = record;
-            // Good for this commit only: the Root's layout effect below runs before microtasks
-            // when the Root commits too. A cleanup in a commit without the Root (a `label` from
-            // state below it, a boundary inside it toggled from below) must not leave a record
-            // that a later Root commit acts on, pulling focus back from wherever it went.
-            queueMicrotask(() => {
-              if (focusedChipGone.current === record) focusedChipGone.current = null;
-            });
-          }
-        }
-        if (chipRegistry.get(chipValue) === entry) chipRegistry.delete(chipValue);
-      };
-    },
-    [chipRegistry, orderedChips],
-  );
-  // A focused chip unmounted by anything but its own keys (a rolled-back addition, a controlled
-  // parent dropping the value, a reset): focus goes to the next chip, else the previous one,
-  // else the Input, as Backspace and Delete on a chip move it (design 15.6). After the children's
-  // layout effects: a chip that only re-registered (a new `label`) is still connected.
-  useLayoutEffect(() => {
-    const gone = focusedChipGone.current;
-    if (gone === null) return;
-    focusedChipGone.current = null;
-    if (gone.element.isConnected) return;
-    const doc = gone.element.ownerDocument;
-    const active = doc.activeElement;
-    if (active !== null && active !== doc.body) return;
-    for (const candidate of gone.candidates) {
-      const element = chipRegistry.get(candidate)?.element;
-      if (element !== undefined && element.isConnected) {
-        element.focus();
-        return;
-      }
-    }
-    inputRef.current?.focus();
-  });
+  // The registry and the focus repair of a focused chip that unmounted (after the children's
+  // layout effects, as this position puts them).
+  const { registerChip, registerRemove, orderedChips, announcedName } = useComboboxChips(inputRef);
 
   /**
    * Announces removed chips on the Input (design 15.7): the Chip's `label`, else the cache's
@@ -1032,11 +623,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
   const announceRemoval = (removed: readonly string[]): void => {
     const input = inputRef.current;
     if (removed.length === 0 || input === null || !canAnnounce(input)) return;
-    const chipTexts = removed.map((v) => {
-      const entry = chipRegistry.get(v);
-      const text = entry === undefined ? "" : chipText(entry.element, (el) => chipRemoves.has(el));
-      return entry?.label ?? labels.get(v) ?? (text !== "" ? text : v);
-    });
+    const chipTexts = removed.map((v) => announcedName(v, labels.get(v)));
     const compose = propsRef.current.announceRemoved ?? defaultRemovedAnnouncement;
     const message = compose(chipTexts, state as ComboboxMultipleRootState);
     if (message !== null) announce(input, message);
@@ -1056,25 +643,6 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
   const focusInput = (): void => {
     inputRef.current?.focus();
   };
-
-  /** Closes a shown listbox at once, as a dismissal (focus left the input, design 5.4, 15.6). */
-  const hideListbox = (event: Event): void => {
-    dismissShown(popover.popupRef.current, popover, event);
-    pendingEdgeRef.current = null;
-  };
-
-  // When `readOnly` turns on (conventions 3.6.1 rule 8): a popup that is open, or on its way,
-  // gets a close request, so a controlled `open` parent decides as for any other; edited text
-  // goes back to the committed value's text (a search is cleared) with `"dismiss"`, as TextField
-  // and NumberField drop their draft: the native `readonly` would leave it unfixable.
-  const closeForReadOnly = useEffectEvent(() => {
-    pendingEdgeRef.current = null;
-    if (popover.intended()) popover.requestClose(undefined, "dismiss");
-    revertText(undefined);
-  });
-  useLayoutEffect(() => {
-    if (readOnly) closeForReadOnly();
-  }, [readOnly]);
 
   // --- Interaction (design 5, 8, 15.3, 15.6) -------------------------------------------------
 
@@ -1236,11 +804,14 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     multiple: multiple ? multipleKeys : undefined,
   });
 
-  /** Focus has left the input, the popup and the chips (design 5.4, 15.6). */
-  const leave = (event: Event): void => {
+  /**
+   * Focus has left the input, the popup and the chips (design 5.4, 15.6): `hide` closes a shown
+   * listbox at once, as a dismissal.
+   */
+  const leave = (event: Event, hide: (event: Event) => void): void => {
     // `disabled`: nothing dispatches (disabling a focused input blurs it).
     if (disabled) return;
-    hideListbox(event);
+    hide(event);
     // Read-only: nothing commits; text that differs (edited before the lock) is reverted.
     if (readOnly) {
       revertText(event);
@@ -1262,78 +833,38 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     }
     if (textRef.current !== label) writeText(label, "dismiss", event, true);
   };
-  const { focusIn, focusOut } = useDeferredLeave({
+  // When `readOnly` turns on (conventions 3.6.1 rule 8): a popup that is open, or on its way,
+  // gets a close request, so a controlled `open` parent decides as for any other; edited text
+  // goes back to the committed value's text (a search is cleared) with `"dismiss"`, as TextField
+  // and NumberField drop their draft: the native `readonly` would leave it unfixable.
+  const {
+    hide: hideListbox,
+    focusIn,
+    focusOut,
+  } = useListboxPopup({
+    popover,
+    pendingEdgeRef,
+    readOnly,
+    onReadOnly: () => {
+      revertText(undefined);
+    },
+    dismiss: (event) => dismissShown(popover.popupRef.current, popover, event),
     surfaceRef: inputRef,
-    popupRef: popover.popupRef,
     chipsRef,
     leave,
   });
 
-  /** The keys of a focused chip (design 15.6). */
-  const chipKeyDown = (event: KeyboardEvent): void => {
-    if (disabled || !multiple) return;
-    // Read-only (conventions 3.6.1 rule 3): the chip keys still move focus; Backspace and Delete
-    // remove nothing (and move nothing).
-    if (readOnly && (event.key === "Backspace" || event.key === "Delete")) return;
-    const chips = orderedChips();
-    const index = chips.findIndex((chip) => chip.element === event.target);
-    if (index < 0) return;
-    // AltGr is reported as Ctrl+Alt on Windows: a character typed with it is still a character.
-    const modified = (event.ctrlKey || event.metaKey) && !event.getModifierState?.("AltGraph");
-    // A printable key types into the Input: focused in the `keydown`, the character lands there
-    // (an astral character is one code point, two code units). An IME start (`"Process"`,
-    // keyCode 229) hands over the same way, so the composition runs in the Input. Space does
-    // nothing (a chip has no action of its own).
-    if (isComposingKey(event)) {
-      focusInput();
-      return;
-    }
-    if ([...event.key].length === 1 && event.key !== " ") {
-      if (!modified) focusInput();
-      return;
-    }
-    if (modified) return;
-    const element = chips[index]!.element;
-    const rtl = element.ownerDocument.defaultView?.getComputedStyle(element).direction === "rtl";
-    const focusChip = (i: number): void => {
-      chips[i]?.element.focus();
-    };
-    switch (event.key) {
-      case rtl ? "ArrowRight" : "ArrowLeft":
-        event.preventDefault();
-        if (index > 0) focusChip(index - 1);
-        return;
-      case rtl ? "ArrowLeft" : "ArrowRight":
-        event.preventDefault();
-        if (index < chips.length - 1) focusChip(index + 1);
-        else focusInput();
-        return;
-      case "Home":
-        event.preventDefault();
-        focusChip(0);
-        return;
-      case "End":
-        event.preventDefault();
-        focusChip(chips.length - 1);
-        return;
-      case "Backspace":
-      case "Delete": {
-        event.preventDefault();
-        // Focus moves before the dispatch: the next chip, else the previous one, else the Input.
-        const target = chips[index + 1] ?? chips[index - 1];
-        if (target !== undefined) target.element.focus();
-        else focusInput();
-        removeValue(chips[index]!.value, event);
-        return;
-      }
-      case "Escape":
-        // Prevented: the close request of an enclosing Dialog or Popover is not run.
-        event.preventDefault();
-        focusInput();
-        return;
-    }
-    // Enter and the rest: nothing.
-  };
+  // The keys of a focused chip (design 15.6). The factory only builds the handler: the refs it
+  // reads are read when a key is pressed, never during render.
+  // oxlint-disable-next-line react/refs
+  const chipKeyDown = createChipKeyDown({
+    disabled,
+    readOnly,
+    multiple,
+    orderedChips,
+    focusInput,
+    removeValue,
+  });
 
   const chips: ComboboxChipsValue = {
     chipsRef,
