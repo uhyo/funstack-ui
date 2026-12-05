@@ -220,6 +220,7 @@ menu whose pre-hydration experience matters is rare; it is recorded as question 
 | Escape | browser | innermost menu only (the platform's close-watcher stack); focus returns to its trigger (platform for the root menu, library for a submenu); a fact (`onOpenChange`) | `"dismiss"` |
 | Light dismiss, another `auto` popover or modal dialog opening outside | browser | the whole stack; a fact on every Root | `"dismiss"` |
 | Controlled parent sets `open={false}` | library | apply effect; echo | (none) |
+| What is around the menu hides: the library hides a layer it is in (a Dialog, Drawer, Popover, HoverCard or NavigationMenu panel closing), a panel closes (Accordion, Collapsible, until-found Tabs), a boundary hides it (an `<Activity>`, a `keepMounted` Tabs panel switched away, a Suspense fallback shown again) | library (a fact) | the menu never steps out: focus holds it open (the Tab row above), and the hide takes focus away (conventions 3.9.16, "Which popups come back", "Closing instead"; `popover.md` 2.5, "Closes when hidden"): the walk that hides it, or its end-of-commit check under a boundary, hides it with the echo marked and reports it at once, its open submenus first; committed `false`, not shown when what is around it comes back. A controlled parent that keeps `open={true}` refuses it: shown again with what is around it, without moving focus | `"dismiss"` |
 | Right-click (`contextmenu`) or middle-button `pointerdown` outside the menu tree | library-initiated, browser-shaped (a fact) | a document listener the root Popup installs while open calls `rootPopup.hidePopover()` at once, as the Tab path does (Chromium's click-based light dismiss ignores those buttons; native menus close on any click); a `contextmenu` inside the popup is only `preventDefault()`ed; one inside this Root's `ContextTrigger` is a move, not a close | `"dismiss"` |
 
 Why item activation closes **through the root Root** rather than the item's own menu: the APG
@@ -913,9 +914,11 @@ No `returnFocus` prop.
   closes, the hide half of a context-menu move) the library does it, and reports it whether or
   not the submenu's `toggle` is heard (`popover.md` 2.5, "Closes with its layer"; with
   `transition` on the parent Popup the close commit hides the content first, and
-  `details.event` is then `undefined`). A menu that only steps out, because the Dialog,
-  panel or boundary around it hid, keeps its submenus: they step out with it and come back
-  with it. Any other popup rendered inside a `Menu.Popup` follows the general rule.
+  `details.event` is then `undefined`). A menu never only steps out: when the Dialog, panel or
+  boundary around it hides, it closes (section 2.2, last row), and its submenus with it. A
+  submenu is a menu too: a boundary inside its menu's content that hides it (an `<Activity>`
+  or Suspense boundary around the submenu's Root) closes it alone, its menu staying open. Any
+  other popup rendered inside a `Menu.Popup` follows the general rule.
 - **Placement.** `side="inline-end"`, `align="start"`:
   `position-area: self-x-end span-bottom` (the submenu's top edge aligns with the item's top,
   its inline-start edge with the item's inline-end edge: to the right in LTR, to the left in

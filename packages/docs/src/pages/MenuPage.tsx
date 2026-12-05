@@ -157,10 +157,22 @@ export function MenuPage() {
           <code>onOpenChange(false, {'{ reason: "dismiss" }'})</code>, also when{" "}
           <code>transition</code> on the Popup hid the content first (its <code>details.event</code>{" "}
           is then <code>undefined</code>). A menu reopens at its first level, focus on its first
-          item. A menu that is only hidden with what is around it (a <code>keepMounted</code> Dialog
-          that closes, a tab switched away) keeps its submenus and shows them again with it. Any
-          other popup open inside a <code>Menu.Popup</code> follows the Popover rule (
+          item. Any other popup open inside a <code>Menu.Popup</code> follows the Popover rule (
           <a href="/components/popover#nested-popups">Popups inside a popup</a>).
+        </li>
+        <li>
+          <strong>When what is around it hides.</strong> Focus in the menu holds it open, so it does
+          not come back with its surroundings. When the Dialog, Drawer or Popover it is in closes (
+          <code>keepMounted</code> or not), an Accordion or Collapsible panel around it closes, a
+          tab switches away, a <code>&lt;Suspense&gt;</code> fallback is shown again over it or an{" "}
+          <code>&lt;Activity&gt;</code> hides it, an open menu closes: its Root gets{" "}
+          <code>onOpenChange(false, {'{ reason: "dismiss" }'})</code> once, each open submenu one
+          too, and the menu is still closed when they come back. A controlled Root whose parent
+          keeps <code>open</code> refuses the close and is shown again with them, without moving
+          focus. The same holds for a <a href="/components/context-menu">context menu</a>, a{" "}
+          <a href="/components/menubar">Menubar</a>&apos;s menus and a submenu (a boundary around
+          the submenu alone closes only the submenu). See{" "}
+          <a href="/components/popover#which-come-back">Which popups come back</a>.
         </li>
         <li>
           If the menu was dismissed and opened again while an action ran, that action's close is
@@ -267,8 +279,8 @@ export function MenuPage() {
                 Facts only: the menu was closed without the library closing it on request. Always{" "}
                 <code>false</code>. <code>details.reason</code>: <code>"dismiss"</code> (Escape, a
                 click outside, Tab or focus leaving the menu, a right- or middle-click outside, the
-                parent menu closing a submenu, a scroll or a release outside under a{" "}
-                <a href="/components/context-menu">context menu</a>, script) or{" "}
+                parent menu closing a submenu, what is around the menu hiding, a scroll or a release
+                outside under a <a href="/components/context-menu">context menu</a>, script) or{" "}
                 <code>"activate"</code> (a{" "}
                 <a href="/concepts/browser-owned-state#foreign-invoker">foreign invoker</a>, whose
                 press does not move focus out of the menu; a Trigger rendered as another element,
@@ -282,7 +294,11 @@ export function MenuPage() {
                 Root with no <code>openChangeAction</code>, also a part&apos;s close (an item, the
                 Trigger while open): the library performs it at once and calls this with{" "}
                 <code>"activate"</code> (
-                <a href="/concepts/action-props#urgent-open">nothing waits</a>).
+                <a href="/concepts/action-props#urgent-open">nothing waits</a>). Also when what is
+                around it hides (
+                <a href="/components/popover#which-come-back">Which popups come back</a>): for a
+                container the library closes, that call runs inside React&apos;s commit, where a{" "}
+                <code>flushSync</code> makes React warn.
               </>
             ),
           },

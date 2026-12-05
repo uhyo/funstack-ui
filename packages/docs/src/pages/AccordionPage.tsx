@@ -253,7 +253,7 @@ export function AccordionPage() {
         }
         owned={"`data-disabled`."}
         note={
-          "Panels have no `keepMounted`: closed content is always in the DOM, which keeps it searchable. A popup open inside a panel that closes (a Popover, Menu, Combobox, Dialog) leaves the screen with it, still open and with no `onOpenChange`, and is shown again without moving focus when the panel opens (a modal Dialog takes focus); one open on mount inside a closed panel is shown when the panel opens. A popup in JS-free mode inside it is closed with it."
+          'Panels have no `keepMounted`: closed content is always in the DOM, which keeps it searchable. A popup open inside a panel that closes (a Popover, Dialog) leaves the screen with it, still open and with no `onOpenChange`, and is shown again without moving focus when the panel opens (a modal Dialog takes focus); a popup held open by focus or the pointer (a Menu, a Combobox or MultiSelect listbox, a NavigationMenu panel, a HoverCard) closes instead, with a `"dismiss"` ([Which popups come back](/components/popover#which-come-back)); one open on mount inside a closed panel is shown when the panel opens. A popup in JS-free mode inside it is closed with it.'
         }
       />
 

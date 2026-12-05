@@ -137,6 +137,9 @@ export function ComboboxPopup({
     initialFocus: () => null,
     keepMounted,
     transition,
+    // Focus in the input holds it open, and a hide of what is around it takes focus away: it closes
+    // rather than step out (conventions 3.9.16, "Which popups come back"; #263).
+    closesWhenHidden: true,
     // While shown, a press on a foreign invoker of the popup keeps focus in the input (design
     // 5.4).
     whileShown: listenInvokerPresses,

@@ -8,7 +8,7 @@
 // Also pinned here: the hides the platform makes itself stay facts of every popup they hide
 // (Escape, a press outside, a press on the container's Close part).
 import { act, render, screen } from "@testing-library/react";
-import { useState } from "react";
+import { Activity, useState } from "react";
 import type { ReactNode, ViewTransitionClass } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -47,6 +47,8 @@ function onTop(element: HTMLElement): boolean {
 interface NestedCase {
   readonly name: string;
   readonly render: (onOpenChange: OnOpenChange) => ReactNode;
+  /** A menu closes, reported as a dismissal, instead of stepping out (#263). */
+  readonly closesWhenHidden?: boolean;
 }
 
 const NESTED: Record<string, NestedCase> = {
@@ -66,6 +68,7 @@ const NESTED: Record<string, NestedCase> = {
   },
   Combobox: {
     name: "Combobox",
+    closesWhenHidden: true,
     render: (onOpenChange) => (
       <Combobox.Root defaultOpen onOpenChange={onOpenChange}>
         <Combobox.Label>Command</Combobox.Label>
@@ -81,6 +84,7 @@ const NESTED: Record<string, NestedCase> = {
   },
   MultiSelect: {
     name: "MultiSelect",
+    closesWhenHidden: true,
     render: (onOpenChange) => (
       <MultiSelect.Root defaultOpen onOpenChange={onOpenChange}>
         <MultiSelect.Label>Toppings</MultiSelect.Label>
@@ -98,6 +102,7 @@ const NESTED: Record<string, NestedCase> = {
   },
   Menu: {
     name: "root Menu",
+    closesWhenHidden: true,
     render: (onOpenChange) => (
       <Menu.Root defaultOpen onOpenChange={onOpenChange}>
         <Menu.Trigger data-testid="inner-trigger">Actions</Menu.Trigger>
@@ -110,6 +115,7 @@ const NESTED: Record<string, NestedCase> = {
   },
   HoverCard: {
     name: "hint HoverCard",
+    closesWhenHidden: true,
     render: (onOpenChange) => (
       <HoverCard.Root defaultOpen onOpenChange={onOpenChange}>
         <HoverCard.Trigger
@@ -123,6 +129,22 @@ const NESTED: Record<string, NestedCase> = {
           Ada Lovelace
         </HoverCard.Popup>
       </HoverCard.Root>
+    ),
+  },
+  NavigationMenu: {
+    name: "NavigationMenu panel",
+    closesWhenHidden: true,
+    render: (onOpenChange) => (
+      <NavigationMenu.Root aria-label="Site">
+        <NavigationMenu.List>
+          <NavigationMenu.Item defaultOpen onOpenChange={onOpenChange}>
+            <NavigationMenu.Trigger data-testid="inner-trigger">Products</NavigationMenu.Trigger>
+            <NavigationMenu.Popup data-testid="inner">
+              <NavigationMenu.Link href="#analytics">Analytics</NavigationMenu.Link>
+            </NavigationMenu.Popup>
+          </NavigationMenu.Item>
+        </NavigationMenu.List>
+      </NavigationMenu.Root>
     ),
   },
   NonModalDialog: {
@@ -305,6 +327,38 @@ for (const container of CONTAINERS) {
       }`;
       describe(`a ${container.name} (${variant}) closed through its state with a popup open inside (#259)`, () => {
         for (const nested of container.nested) {
+          if (nested.closesWhenHidden === true) {
+            it(`${nested.name}: closes with it, one dismissal; ${keepMounted ? "closed" : "remounted open"} at the reopen (#263)`, async () => {
+              const onOpenChange = vi.fn<OnOpenChange>();
+              const { setOpen } = setup(container, nested.render(onOpenChange), {
+                keepMounted,
+                exit,
+              });
+              await settle(() => {
+                expect(isShown(outer())).toBe(true);
+                expect(isShown(innerQuery())).toBe(true);
+              });
+              await setOpen(false);
+              await settle(() => expect(isShown(outer())).toBe(false));
+              await flushFor(exit === "css" ? 450 : 50);
+              expect(isShown(innerQuery())).toBe(false);
+              // Reported closed once, whether its content was kept or unmounted with the
+              // container's (a controlled Menu is told, and stays closed at the reopen).
+              expect(onOpenChange).toHaveBeenCalledTimes(1);
+              expect(onOpenChange).toHaveBeenCalledWith(
+                false,
+                expect.objectContaining({ reason: "dismiss" }),
+              );
+              if (keepMounted) expect(innerTrigger()).not.toHaveAttribute("data-open");
+              await setOpen(true);
+              await settle(() => expect(isShown(outer())).toBe(true));
+              await flushFor(0);
+              expect(onOpenChange).toHaveBeenCalledTimes(1);
+              // Kept, it stays closed; unmounted, its `defaultOpen` opens it again (a new open).
+              expect(isShown(innerQuery())).toBe(!keepMounted);
+            });
+            continue;
+          }
           it(`${nested.name}: hidden with it, no call; shown again on top at the reopen; an Escape then is reported once`, async () => {
             const onOpenChange = vi.fn<OnOpenChange>();
             const { setOpen } = setup(container, nested.render(onOpenChange), {
@@ -448,14 +502,14 @@ describe("focus when a container closes with focus in the nested popup (#259)", 
   };
   for (const [containerName, container] of Object.entries(containers)) {
     for (const nested of [NESTED.Menu!, NESTED.Combobox!]) {
-      it(`${nested.name} with focus inside, in a keepMounted ${containerName}: no call, back at the reopen`, async () => {
+      it(`${nested.name} with focus inside, in a keepMounted ${containerName}: closes (one dismissal), focus out of the container (#263)`, async () => {
         const onOpenChange = vi.fn<OnOpenChange>();
         const { setOpen } = setup(container, nested.render(onOpenChange), {
           keepMounted: true,
           exit: "none",
         });
         await settle(() => expect(isShown(innerQuery())).toBe(true));
-        // Focus inside the nested popup (a menu item; the Combobox's input, its focus owner).
+        // Focus where it holds the popup open: a menu item; the Combobox's input.
         const focus =
           innerQuery()!.querySelector<HTMLElement>("[role^='menuitem']") ?? innerTrigger();
         focus.focus();
@@ -464,83 +518,148 @@ describe("focus when a container closes with focus in the nested popup (#259)", 
         await setOpen(false);
         await settle(() => expect(isShown(outer())).toBe(false));
         await flushFor(50);
-        // The container's hide moved focus out: that closes nothing.
-        expect(onOpenChange).not.toHaveBeenCalled();
-        expect(innerTrigger()).toHaveAttribute("data-open");
+        expect(onOpenChange).toHaveBeenCalledTimes(1);
+        expect(onOpenChange).toHaveBeenCalledWith(
+          false,
+          expect.objectContaining({ reason: "dismiss" }),
+        );
+        expect(innerTrigger()).not.toHaveAttribute("data-open");
+        // The guarantee (conventions 3.9.16, "Closing instead", Focus): focus does not stay
+        // inside what hid; a Popover container ends on its Trigger. Where a Dialog container
+        // leaves it is the platform's and differs by engine.
+        expect(outer().contains(document.activeElement)).toBe(false);
+        if (containerName === "Popover") {
+          expect(document.activeElement).toBe(screen.getByTestId("outer-trigger"));
+        }
         await setOpen(true);
-        await settle(() => expect(isShown(innerQuery())).toBe(true));
+        await settle(() => expect(isShown(outer())).toBe(true));
         await flushFor(0);
-        expect(onOpenChange).not.toHaveBeenCalled();
+        expect(isShown(innerQuery())).toBe(false);
+        expect(onOpenChange).toHaveBeenCalledTimes(1);
       });
     }
   }
 
-  it("a NavigationMenu panel with focus inside, in a Drawer closed through its state: no openChangeAction(false)", async () => {
-    const action = vi.fn<OnOpenChange>();
+  it("a Combobox's text follows only the browser's focusout: the close itself reverts nothing (#263)", async () => {
+    // Inside an <Activity> that hides, no focusout reaches the input before the close; the
+    // typed text must still be there at the reveal (the close changes the open state only).
     const onOpenChange = vi.fn<OnOpenChange>();
-    const control: { setOpen: (open: boolean) => void } = { setOpen: () => {} };
+    const control = { setMode: (_mode: "visible" | "hidden") => {} };
     function Harness() {
-      const [open, setOpen] = useState(false);
-      const [panel, setPanel] = useState(true);
-      control.setOpen = setOpen;
+      const [mode, setMode] = useState<"visible" | "hidden">("visible");
+      control.setMode = setMode;
       return (
-        <>
-          <button type="button" data-testid="opener">
-            Open
-          </button>
-          <Drawer.Root open={open} onOpenChange={setOpen}>
-            <Drawer.Popup data-testid="outer" keepMounted>
-              <Drawer.Title>Site</Drawer.Title>
-              <NavigationMenu.Root aria-label="Main">
-                <NavigationMenu.List>
-                  <NavigationMenu.Item
-                    open={panel}
-                    onOpenChange={(next, details) => {
-                      onOpenChange(next, details);
-                      setPanel(next);
-                    }}
-                    openChangeAction={(next, details) => {
-                      action(next, details);
-                      setPanel(next);
-                    }}
-                  >
-                    <NavigationMenu.Trigger data-testid="inner-trigger">
-                      Products
-                    </NavigationMenu.Trigger>
-                    <NavigationMenu.Popup data-testid="inner">
-                      <NavigationMenu.Link href="#analytics" data-testid="inner-link">
-                        Analytics
-                      </NavigationMenu.Link>
-                    </NavigationMenu.Popup>
-                  </NavigationMenu.Item>
-                </NavigationMenu.List>
-              </NavigationMenu.Root>
-            </Drawer.Popup>
-          </Drawer.Root>
-        </>
+        <Activity mode={mode}>
+          <Combobox.Root defaultOpen onOpenChange={onOpenChange}>
+            <Combobox.Label>Command</Combobox.Label>
+            <Combobox.Input data-testid="inner-trigger" />
+            <Combobox.Popup data-testid="inner">
+              <Combobox.List>
+                <Combobox.Option value="copy">Copy</Combobox.Option>
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Root>
+        </Activity>
       );
     }
     render(<Harness />);
-    // The opener holds focus when the Drawer opens: its close returns focus there, outside the
-    // NavigationMenu.Item, which is the item's focus-leave rule (a `focusout` to an element
-    // outside it) while its panel is stepped out, open in state but not shown.
-    screen.getByTestId("opener").focus();
-    await act(async () => control.setOpen(true));
     await settle(() => expect(isShown(innerQuery())).toBe(true));
-    screen.getByTestId("inner-link").focus();
-    await act(async () => control.setOpen(false));
-    await settle(() => expect(isShown(outer())).toBe(false));
-    await flushFor(50);
-    expect(document.activeElement).toBe(screen.getByTestId("opener"));
-    expect(action).not.toHaveBeenCalled();
-    expect(onOpenChange).not.toHaveBeenCalled();
+    const input = innerTrigger() as HTMLInputElement;
+    // Typed without a focus move into the input: no focusout can follow from the hide.
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "co");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => control.setMode("hidden"));
+    await settle(() => expect(onOpenChange).toHaveBeenCalledTimes(1));
     expect(isShown(innerQuery())).toBe(false);
-    await act(async () => control.setOpen(true));
-    await settle(() => expect(isShown(innerQuery())).toBe(true));
-    await flushFor(0);
-    expect(action).not.toHaveBeenCalled();
-    expect(onOpenChange).not.toHaveBeenCalled();
+    await act(async () => control.setMode("visible"));
+    await flushFor(50);
+    expect(isShown(innerQuery())).toBe(false);
+    expect((innerTrigger() as HTMLInputElement).value).toBe("co");
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
   });
+
+  for (const refuse of [false, true]) {
+    it(`a NavigationMenu panel with focus inside, in a Drawer closed through its state: one dismissal, no openChangeAction(false)${refuse ? "; refused, shown again at the reopen without moving focus" : ""} (#263)`, async () => {
+      const action = vi.fn<OnOpenChange>();
+      const onOpenChange = vi.fn<OnOpenChange>();
+      const control: { setOpen: (open: boolean) => void } = { setOpen: () => {} };
+      function Harness() {
+        const [open, setOpen] = useState(false);
+        const [panel, setPanel] = useState(true);
+        control.setOpen = setOpen;
+        return (
+          <>
+            <button type="button" data-testid="opener">
+              Open
+            </button>
+            <Drawer.Root open={open} onOpenChange={setOpen}>
+              <Drawer.Popup data-testid="outer" keepMounted>
+                <Drawer.Title>Site</Drawer.Title>
+                <NavigationMenu.Root aria-label="Main">
+                  <NavigationMenu.List>
+                    <NavigationMenu.Item
+                      open={panel}
+                      onOpenChange={(next, details) => {
+                        onOpenChange(next, details);
+                        if (!refuse) setPanel(next);
+                      }}
+                      openChangeAction={(next, details) => {
+                        action(next, details);
+                        setPanel(next);
+                      }}
+                    >
+                      <NavigationMenu.Trigger data-testid="inner-trigger">
+                        Products
+                      </NavigationMenu.Trigger>
+                      <NavigationMenu.Popup data-testid="inner">
+                        <NavigationMenu.Link href="#analytics" data-testid="inner-link">
+                          Analytics
+                        </NavigationMenu.Link>
+                      </NavigationMenu.Popup>
+                    </NavigationMenu.Item>
+                  </NavigationMenu.List>
+                </NavigationMenu.Root>
+              </Drawer.Popup>
+            </Drawer.Root>
+          </>
+        );
+      }
+      render(<Harness />);
+      // The opener holds focus when the Drawer opens: its close returns focus there, outside the
+      // NavigationMenu.Item, which is the item's focus-leave rule (a `focusout` to an element
+      // outside it). The panel was already closed by the Drawer's walk (focus held it open, the
+      // hide took focus away): that focus move must not ask for a second close.
+      screen.getByTestId("opener").focus();
+      await act(async () => control.setOpen(true));
+      await settle(() => expect(isShown(innerQuery())).toBe(true));
+      screen.getByTestId("inner-link").focus();
+      await act(async () => control.setOpen(false));
+      await settle(() => expect(isShown(outer())).toBe(false));
+      await flushFor(50);
+      expect(document.activeElement).toBe(screen.getByTestId("opener"));
+      expect(action).not.toHaveBeenCalled();
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+      expect(onOpenChange).toHaveBeenCalledWith(
+        false,
+        expect.objectContaining({ reason: "dismiss" }),
+      );
+      expect(isShown(innerQuery())).toBe(false);
+      await act(async () => control.setOpen(true));
+      await settle(() => expect(isShown(outer())).toBe(true));
+      await flushFor(50);
+      expect(action).not.toHaveBeenCalled();
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+      if (refuse) {
+        // The parent kept it open: shown again with the Drawer, as a refused re-open.
+        expect(isShown(innerQuery())).toBe(true);
+        expect(innerQuery()!.contains(document.activeElement)).toBe(false);
+      } else {
+        expect(isShown(innerQuery())).toBe(false);
+      }
+    });
+  }
 
   it("a panel closed in state while stepped out is not stepped out at its next pending open: focus leaving supersedes it (review of #259, S1)", async () => {
     const action = vi.fn<OnOpenChange>();

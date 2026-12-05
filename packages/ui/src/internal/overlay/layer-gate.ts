@@ -15,7 +15,8 @@
 // inside it first, its apply effect's and the fact hides it performs (`hideLayer`), so "hide all
 // popovers until" finds nothing to hide and no nested popup is reported as dismissed. The one
 // exception is a popup that "closes with its layer" (a submenu): a closing walk closes it as a
-// fact instead.
+// fact instead. A menu goes further (#263, "closes when hidden"): it never steps out, every step
+// out asked of it closes it as a fact.
 import { createContext, createElement, use, useCallback, useLayoutEffect, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 
@@ -77,9 +78,11 @@ export interface NestedLayer {
    * The enclosing layer is hidden as a close (its apply effect's hide, a fact hide the library
    * performs, a run that finds it committed closed): `stepOut(false)`, except for a popup that
    * closes with its layer (a submenu, #259), which is closed as a fact (popover.md 2.5, "Closes
-   * with its layer"). Optional: a layer without it steps out.
+   * with its layer"), and for one that closes when hidden (a menu, #263). `direct`: the layer
+   * closed directly (its hide is not one the popup's listeners will hear, #263), so the popup
+   * must be hidden and reported by the walk. Optional: a layer without it steps out.
    */
-  readonly closeWithLayer?: () => void;
+  readonly closeWithLayer?: (direct: boolean) => void;
   /**
    * What the popup's apply effect would do right after its layer's show, with the values of its
    * last run: show it when it is committed open and hidden (then the popups inside it in turn),
@@ -102,11 +105,26 @@ export interface LayerDriver<Popup extends HTMLElement> {
    */
   readonly hiddenByLayerShow: boolean;
   /**
-   * The popup closes with its layer instead of stepping out (a submenu, #259): called by a
-   * closing walk once the popups inside it were handled, with whether it is shown. Without it,
-   * the popup steps out.
+   * The popup closes with its layer instead of stepping out (a submenu, #259; a menu, #263):
+   * called by a closing walk once the popups inside it were handled, with whether it is shown and
+   * whether it closes directly (`direct`: hidden and reported by the walk itself, not left to the
+   * layer's own `hidePopover()`). Without it, the popup steps out.
    */
-  readonly closeWithLayer?: ((element: Popup, shown: boolean) => void) | undefined;
+  readonly closeWithLayer?: ((element: Popup, shown: boolean, direct: boolean) => void) | undefined;
+  /**
+   * The popup is a part of its layer (a submenu, #259): a closing walk of the layer that is not
+   * direct leaves it to the layer's own `hidePopover()` while its listeners hear that. Otherwise a
+   * popup with `closeWithLayer` always closes directly.
+   */
+  readonly partOfLayer?: boolean | undefined;
+  /**
+   * Whether the popup never steps out now (conventions 3.9.16, "Which popups come back": focus
+   * or interest holds it open; #263): every step out asked of it (a walk of its layer, a panel
+   * that closes, a boundary that hid it, its own before its layer's show) is a direct close
+   * instead. Read when the step out is asked (a Popover closes only during an interest open).
+   * Needs `closeWithLayer`.
+   */
+  readonly closesWhenHidden?: (() => boolean) | undefined;
 }
 
 export interface OwnLayerGate extends LayerGate, NestedLayer {
@@ -130,8 +148,9 @@ export interface OwnLayerGate extends LayerGate, NestedLayer {
   /**
    * The closing walk (#259): `closeWithLayer` of every popup registered inside this layer, the
    * deepest first. Run right before every hide the library makes of this layer as a close.
+   * `direct` (#263): this layer closes directly (no hide its nested popups' listeners will hear).
    */
-  readonly closeNested: () => void;
+  readonly closeNested: (direct?: boolean) => void;
   /** Whether the popup was last hidden by a step out and is not shown again (#259). */
   readonly steppedOut: () => boolean;
   /**
@@ -214,13 +233,39 @@ export function createLayerGate<Popup extends HTMLElement>(
   const stepOutNested = (popoversOnly: boolean): void => {
     for (const layer of live()) layer.stepOut(popoversOnly);
   };
-  const closeNested = (): void => {
+  const closeNested = (direct = false): void => {
     for (const layer of live()) {
-      if (layer.closeWithLayer !== undefined) layer.closeWithLayer();
+      if (layer.closeWithLayer !== undefined) layer.closeWithLayer(direct);
       else layer.stepOut(false);
     }
   };
+  // A part of its layer (a submenu), or a popup that never steps out (a menu, #263): what is
+  // inside it is handled as inside a closing layer, then the popup itself closes (one unmounted
+  // by the close reports from its own cleanup). Closed directly (#263: a step out turned into a
+  // close, or a popup that is not a part of its layer), its parts inside close directly too: its
+  // close commit may unmount them before the `toggle` of its hide would reach them.
+  // A direct close of a shown popup leaves it "stepped out" for `isSteppedOut` until it is shown
+  // again or found closed: a controlled parent that refuses the close keeps it open and hidden
+  // with its surroundings, and the closes a component has for a pending open must not act on it
+  // (popover.md 2.5).
+  const closeWith = (direct: boolean): void => {
+    const close = driver.current.closeWithLayer;
+    if (close === undefined) return;
+    const self = direct || driver.current.partOfLayer !== true;
+    closeNested(self);
+    const current = element();
+    if (current === null) return;
+    const shown = driver.current.isShown(current);
+    stepped = self && shown;
+    close(current, shown, self);
+  };
+  const closesWhenHidden = (): boolean =>
+    driver.current.closeWithLayer !== undefined && driver.current.closesWhenHidden?.() === true;
   const stepOut = (popoversOnly: boolean): void => {
+    if (closesWhenHidden()) {
+      closeWith(true);
+      return;
+    }
     stepOutNested(popoversOnly);
     const current = element();
     if (current === null || !driver.current.isShown(current)) return;
@@ -267,19 +312,9 @@ export function createLayerGate<Popup extends HTMLElement>(
       open = next;
     },
     stepOut,
-    closeWithLayer: () => {
-      const close = driver.current.closeWithLayer;
-      if (close === undefined) {
-        stepOut(false);
-        return;
-      }
-      // A part of its layer (a submenu): what is inside it is handled as inside a closing layer,
-      // then the popup itself closes (one unmounted by the close reports from its own cleanup).
-      closeNested();
-      const current = element();
-      if (current === null) return;
-      stepped = false;
-      close(current, driver.current.isShown(current));
+    closeWithLayer: (direct) => {
+      if (driver.current.partOfLayer === true || closesWhenHidden()) closeWith(direct);
+      else stepOut(false);
     },
     steppedOut: () => stepped && !isShown(),
     shown: () => {

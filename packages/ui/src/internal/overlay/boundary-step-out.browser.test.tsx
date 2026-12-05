@@ -22,7 +22,10 @@ import {
 } from "../../__tests__/browser-helpers.js";
 import { Combobox } from "../../combobox/index.js";
 import { Dialog } from "../../dialog/index.js";
+import { HoverCard } from "../../hover-card/index.js";
 import { Menu } from "../../menu/index.js";
+import { MultiSelect } from "../../multi-select/index.js";
+import { NavigationMenu } from "../../navigation-menu/index.js";
 import { Popover } from "../../popover/index.js";
 import { Tabs } from "../../tabs/index.js";
 
@@ -53,6 +56,8 @@ interface NestedCase {
   readonly modal?: boolean;
   /** Focus moved to a tab closes it by its own rule (a Menu's focus leaving). */
   readonly closesOnFocusLeave?: boolean;
+  /** A menu closes, reported as a dismissal, instead of stepping out (#263). */
+  readonly closesWhenHidden?: boolean;
 }
 
 const POPOVER: NestedCase = {
@@ -86,10 +91,25 @@ const dialogCase = (modal: boolean): NestedCase => ({
   ),
 });
 
+const MENU: NestedCase = {
+  name: "Menu",
+  closesOnFocusLeave: true,
+  closesWhenHidden: true,
+  render: (onOpenChange) => (
+    <Menu.Root defaultOpen onOpenChange={onOpenChange}>
+      <Menu.Trigger data-testid="inner-trigger">Actions</Menu.Trigger>
+      <Menu.Popup data-testid="inner">
+        <Menu.Item>Rename</Menu.Item>
+      </Menu.Popup>
+    </Menu.Root>
+  ),
+};
+
 const NESTED: readonly NestedCase[] = [
   POPOVER,
   {
     name: "Combobox",
+    closesWhenHidden: true,
     render: (onOpenChange) => (
       <Combobox.Root defaultOpen onOpenChange={onOpenChange}>
         <Combobox.Label>Command</Combobox.Label>
@@ -102,16 +122,54 @@ const NESTED: readonly NestedCase[] = [
       </Combobox.Root>
     ),
   },
+  MENU,
   {
-    name: "Menu",
-    closesOnFocusLeave: true,
+    name: "MultiSelect",
+    closesWhenHidden: true,
     render: (onOpenChange) => (
-      <Menu.Root defaultOpen onOpenChange={onOpenChange}>
-        <Menu.Trigger data-testid="inner-trigger">Actions</Menu.Trigger>
-        <Menu.Popup data-testid="inner">
-          <Menu.Item>Rename</Menu.Item>
-        </Menu.Popup>
-      </Menu.Root>
+      <MultiSelect.Root defaultOpen onOpenChange={onOpenChange}>
+        <MultiSelect.Label>Toppings</MultiSelect.Label>
+        <MultiSelect.Trigger data-testid="inner-trigger">
+          <MultiSelect.Value placeholder="Choose" />
+        </MultiSelect.Trigger>
+        <MultiSelect.Popup data-testid="inner">
+          <MultiSelect.List>
+            <MultiSelect.Option value="olive">Olive</MultiSelect.Option>
+          </MultiSelect.List>
+        </MultiSelect.Popup>
+      </MultiSelect.Root>
+    ),
+  },
+  {
+    name: "HoverCard",
+    closesWhenHidden: true,
+    render: (onOpenChange) => (
+      <HoverCard.Root defaultOpen onOpenChange={onOpenChange}>
+        <HoverCard.Trigger
+          href="#ada"
+          data-testid="inner-trigger"
+          onClick={(event) => event.preventDefault()}
+        >
+          @ada
+        </HoverCard.Trigger>
+        <HoverCard.Popup data-testid="inner">Ada Lovelace</HoverCard.Popup>
+      </HoverCard.Root>
+    ),
+  },
+  {
+    name: "NavigationMenu panel",
+    closesWhenHidden: true,
+    render: (onOpenChange) => (
+      <NavigationMenu.Root aria-label="Site">
+        <NavigationMenu.List>
+          <NavigationMenu.Item defaultOpen onOpenChange={onOpenChange}>
+            <NavigationMenu.Trigger data-testid="inner-trigger">Products</NavigationMenu.Trigger>
+            <NavigationMenu.Popup data-testid="inner">
+              <NavigationMenu.Link href="#analytics">Analytics</NavigationMenu.Link>
+            </NavigationMenu.Popup>
+          </NavigationMenu.Item>
+        </NavigationMenu.List>
+      </NavigationMenu.Root>
     ),
   },
   dialogCase(false),
@@ -205,6 +263,32 @@ for (const container of CONTAINERS) {
         // The modal dialog makes the tabs inert; a Menu closes when focus goes to the tab (its own
         // rule): neither can be switched from the keyboard.
         if (hider === "an arrow key on the tab" && (nested.modal || nested.closesOnFocusLeave)) {
+          continue;
+        }
+        if (nested.closesWhenHidden === true) {
+          it(`${nested.name}: closes, one dismissal; still closed when shown again (#263)`, async () => {
+            const onOpenChange = vi.fn<OnOpenChange>();
+            render(
+              inContainer(container, <Panels hider={hider} inner={nested.render(onOpenChange)} />),
+            );
+            await settle(() => expect(isShown(query("inner"))).toBe(true));
+            await select(hider, "b");
+            await settle(() => expect(onOpenChange).toHaveBeenCalledTimes(1));
+            expect(onOpenChange).toHaveBeenCalledWith(
+              false,
+              expect.objectContaining({ reason: "dismiss" }),
+            );
+            expect(isShown(query("inner"))).toBe(false);
+            expect(byId("inner-trigger")).not.toHaveAttribute("data-open");
+            if (container !== "the page") expect(isShown(query("outer"))).toBe(true);
+            byId("tab-a").focus();
+            await select(hider, "a");
+            await flushFor(100);
+            expect(isShown(query("inner"))).toBe(false);
+            expect(byId("inner-trigger")).not.toHaveAttribute("data-open");
+            expect(onOpenChange).toHaveBeenCalledTimes(1);
+            expect(document.activeElement).toBe(byId("tab-a"));
+          });
           continue;
         }
         it(`${nested.name}: steps out, no call; back without moving focus`, async () => {
@@ -424,7 +508,7 @@ describe("a popup that came back after a boundary (#259)", () => {
     expect(byId("inner").contains(document.activeElement)).toBe(true);
   });
 
-  it("a submenu open in a root Menu in a panel switched away: no call for either, both back", async () => {
+  it("a submenu open in a root Menu in a panel switched away: both close, one dismissal each, neither back (#263)", async () => {
     const onRoot = vi.fn<OnOpenChange>();
     const onSub = vi.fn<OnOpenChange>();
     render(
@@ -448,17 +532,91 @@ describe("a popup that came back after a boundary (#259)", () => {
     );
     await settle(() => expect(isShown(query("sub"))).toBe(true));
     await select("the value", "b");
-    await flushFor(50);
+    await settle(() => {
+      expect(onRoot).toHaveBeenCalledTimes(1);
+      expect(onSub).toHaveBeenCalledTimes(1);
+    });
+    expect(onRoot).toHaveBeenCalledWith(false, expect.objectContaining({ reason: "dismiss" }));
+    expect(onSub).toHaveBeenCalledWith(false, expect.objectContaining({ reason: "dismiss" }));
     expect(isShown(query("root"))).toBe(false);
     expect(isShown(query("sub"))).toBe(false);
     await select("the value", "a");
-    await settle(() => {
-      expect(isShown(query("root"))).toBe(true);
-      expect(isShown(query("sub"))).toBe(true);
-    });
+    await flushFor(100);
+    expect(isShown(query("root"))).toBe(false);
+    expect(query("sub")).toBeNull();
+    expect(onRoot).toHaveBeenCalledTimes(1);
+    expect(onSub).toHaveBeenCalledTimes(1);
+  });
+
+  it("a controlled Menu whose parent keeps it open: the dismissal is reported, and it comes back without moving focus (#263)", async () => {
+    const onOpenChange = vi.fn<OnOpenChange>();
+    render(
+      <Panels
+        hider="a consumer <Activity>"
+        inner={
+          <Menu.Root open onOpenChange={onOpenChange}>
+            <Menu.Trigger data-testid="inner-trigger">Actions</Menu.Trigger>
+            <Menu.Popup data-testid="inner">
+              <Menu.Item>Rename</Menu.Item>
+            </Menu.Popup>
+          </Menu.Root>
+        }
+      />,
+    );
+    await settle(() => expect(isShown(query("inner"))).toBe(true));
+    await select("a consumer <Activity>", "b");
+    await settle(() => expect(onOpenChange).toHaveBeenCalledTimes(1));
+    expect(onOpenChange).toHaveBeenCalledWith(
+      false,
+      expect.objectContaining({ reason: "dismiss" }),
+    );
+    expect(isShown(query("inner"))).toBe(false);
+    byId("tab-a").focus();
+    await select("a consumer <Activity>", "a");
+    await settle(() => expect(isShown(query("inner"))).toBe(true));
     await flushFor(50);
+    // The parent's `open` decided: shown again, with no focus move and no second report.
+    expect(document.activeElement).toBe(byId("tab-a"));
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("a submenu hidden by a boundary inside its shown menu closes alone (#263)", async () => {
+    const onRoot = vi.fn<OnOpenChange>();
+    const onSub = vi.fn<OnOpenChange>();
+    const hide = { set: (_hidden: boolean) => {} };
+    function Host() {
+      const [hidden, setHidden] = useState(false);
+      hide.set = setHidden;
+      return (
+        <Menu.Root defaultOpen onOpenChange={onRoot}>
+          <Menu.Trigger data-testid="inner-trigger">More</Menu.Trigger>
+          <Menu.Popup data-testid="root">
+            <Menu.Item>Rename</Menu.Item>
+            <Activity mode={hidden ? "hidden" : "visible"}>
+              <Menu.Root defaultOpen onOpenChange={onSub}>
+                <Menu.SubmenuTrigger>Move to</Menu.SubmenuTrigger>
+                <Menu.Popup data-testid="sub">
+                  <Menu.Item>Inbox</Menu.Item>
+                </Menu.Popup>
+              </Menu.Root>
+            </Activity>
+          </Menu.Popup>
+        </Menu.Root>
+      );
+    }
+    render(<Host />);
+    await settle(() => expect(isShown(query("sub"))).toBe(true));
+    await act(async () => hide.set(true));
+    await settle(() => expect(onSub).toHaveBeenCalledTimes(1));
+    expect(onSub).toHaveBeenCalledWith(false, expect.objectContaining({ reason: "dismiss" }));
+    expect(isShown(query("sub"))).toBe(false);
+    expect(isShown(query("root"))).toBe(true);
+    await act(async () => hide.set(false));
+    await flushFor(100);
+    expect(isShown(query("sub"))).toBe(false);
+    expect(isShown(query("root"))).toBe(true);
+    expect(onSub).toHaveBeenCalledTimes(1);
     expect(onRoot).not.toHaveBeenCalled();
-    expect(onSub).not.toHaveBeenCalled();
   });
 });
 
@@ -507,6 +665,42 @@ describe("a Suspense fallback shown again over a popup (#259)", () => {
     use(promise);
     return children;
   }
+
+  it("Menu: closes at the fallback, one dismissal, still closed at the reveal (#263)", async () => {
+    leaveActEnvironment();
+    const host = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(host);
+    onCleanup(() => {
+      root.unmount();
+      host.remove();
+    });
+    const onOpenChange = vi.fn<OnOpenChange>();
+    const inner = MENU.render(onOpenChange);
+    let resolve: () => void = () => {};
+    const app = (promise: Promise<void>) => (
+      <Suspense fallback={<p data-testid="fallback">Loading</p>}>
+        <Data promise={promise}>{inner}</Data>
+      </Suspense>
+    );
+    flushSync(() => root.render(app(Promise.resolve())));
+    await expect.poll(() => isShown(query("inner"))).toBe(true);
+    await sleep(50);
+    const pending = new Promise<void>((r) => (resolve = r));
+    flushSync(() => root.render(app(pending)));
+    await expect.poll(() => query("fallback") !== null).toBe(true);
+    await expect.poll(() => onOpenChange.mock.calls.length).toBe(1);
+    expect(onOpenChange).toHaveBeenCalledWith(
+      false,
+      expect.objectContaining({ reason: "dismiss" }),
+    );
+    expect(isShown(query("inner"))).toBe(false);
+    resolve();
+    await expect.poll(() => query("fallback")).toBeNull();
+    await sleep(100);
+    expect(isShown(query("inner"))).toBe(false);
+    expect(byId("inner-trigger")).not.toHaveAttribute("data-open");
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+  });
 
   for (const nested of [POPOVER, dialogCase(false), dialogCase(true)]) {
     it(`${nested.name}: steps out at the fallback, back at the reveal without moving focus`, async () => {

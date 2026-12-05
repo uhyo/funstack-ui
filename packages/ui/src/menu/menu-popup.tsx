@@ -280,9 +280,12 @@ export function MenuPopup({
     keepMounted,
     transition,
     // A submenu is a part of its menu (design 7, "A menu closes its submenus"; #259): a library
-    // hide of the parent menu as a close closes it too, as a fact; a parent that only steps out
-    // keeps it.
+    // hide of the parent menu as a close closes it too, as a fact.
     closesWithLayer: submenu,
+    // Focus in the menu tree holds a menu open (a Trigger's, a ContextTrigger's, a Menubar's, a
+    // submenu), and a hide of what is around it takes focus away: it closes rather than step out
+    // (conventions 3.9.16, "Which popups come back", "Closing instead"; #263).
+    closesWhenHidden: true,
     // A point open nests through the region that opened it (context-menu.md 3.1).
     source: () => (point !== null ? point.source : popover.triggerRef.current),
     // The outside right- / middle-click listeners and the foreign invoker press guard of a

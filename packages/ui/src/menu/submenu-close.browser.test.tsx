@@ -4,8 +4,8 @@
 // `toggle` is heard (the parent's `hidePopover()` hides it) or the close commit already hid the
 // content (`transition` on the root Popup: no event, `details.event` is `undefined`). The menu
 // reopens at its first level. Before #259 the `transition` cells reported nothing, and a
-// `keepMounted` menu reopened with the submenu shown. A menu that only steps out (its Dialog
-// closed) keeps its submenus.
+// `keepMounted` menu reopened with the submenu shown. A menu never only steps out (#263): one in a
+// Dialog that closes closes too, and its submenus with it.
 import { act, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import type { ReactNode } from "react";
@@ -210,9 +210,9 @@ describe("two levels of submenus: one call each (#259)", () => {
   }
 });
 
-describe("a menu that only steps out keeps its submenus (#259)", () => {
+describe("a menu closes with what is around it, and its submenus with it (#263)", () => {
   for (const transition of [false, true]) {
-    it(`a root Menu with a submenu open inside a keepMounted Dialog that closes${transition ? ' (transition="none")' : ""}: no call for either, both back`, async () => {
+    it(`a root Menu with a submenu open inside a keepMounted Dialog that closes${transition ? ' (transition="none")' : ""}: one dismissal each, neither back`, async () => {
       const onRoot = vi.fn<OnOpenChange>();
       const onSub = vi.fn<OnOpenChange>();
       const dialog = { setOpen: (_open: boolean) => {} };
@@ -253,22 +253,24 @@ describe("a menu that only steps out keeps its submenus (#259)", () => {
       await flushFor(50);
       expect(shown("root")).toBe(false);
       expect(shown("sub")).toBe(false);
-      expect(onRoot).not.toHaveBeenCalled();
-      expect(onSub).not.toHaveBeenCalled();
+      expect(onRoot).toHaveBeenCalledTimes(1);
+      expect(onRoot).toHaveBeenCalledWith(false, expect.objectContaining({ reason: "dismiss" }));
+      expect(onSub).toHaveBeenCalledTimes(1);
+      expect(onSub).toHaveBeenCalledWith(false, expect.objectContaining({ reason: "dismiss" }));
+      expect(byId("trigger")).not.toHaveAttribute("data-open");
       await act(async () => dialog.setOpen(true));
-      await settle(() => {
-        expect(shown("root")).toBe(true);
-        expect(shown("sub")).toBe(true);
-      });
-      await flushFor(0);
-      expect(onRoot).not.toHaveBeenCalled();
-      expect(onSub).not.toHaveBeenCalled();
+      await settle(() => expect((byId("dialog") as HTMLDialogElement).open).toBe(true));
+      await flushFor(50);
+      expect(shown("root")).toBe(false);
+      expect(shown("sub")).toBe(false);
+      expect(onRoot).toHaveBeenCalledTimes(1);
+      expect(onSub).toHaveBeenCalledTimes(1);
     });
   }
 });
 
-describe("a submenu removed while its menu only stepped out is a removal (review of #259, N2)", () => {
-  it("a root Menu in a Collapsible that closes; the open submenu unmounted then: no call", async () => {
+describe("a submenu removed after its menu closed with a panel (review of #259, N2; #263)", () => {
+  it("a root Menu in a Collapsible that closes: the submenu reported once, at the close; its removal then adds nothing", async () => {
     const onSub = vi.fn<OnOpenChange>();
     const host = { setShowSub: (_show: boolean) => {}, setPanel: (_open: boolean) => {} };
     function Host() {
@@ -304,9 +306,10 @@ describe("a submenu removed while its menu only stepped out is a removal (review
     await flushFor(50);
     expect(shown("root")).toBe(false);
     expect(shown("sub")).toBe(false);
+    expect(onSub).toHaveBeenCalledTimes(1);
     await act(async () => host.setShowSub(false));
     await flushFor(50);
     expect(screen.queryByTestId("sub")).toBeNull();
-    expect(onSub).not.toHaveBeenCalled();
+    expect(onSub).toHaveBeenCalledTimes(1);
   });
 });

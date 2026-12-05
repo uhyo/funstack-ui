@@ -607,10 +607,13 @@ but takes nothing out of the top layer: a Popover, Menu, Combobox listbox or Dia
 would stay there, invisible, taking the next Escape or outside press, and a modal Dialog would
 keep the page inert. The Panel is therefore a layer (conventions 3.9.16; `popover.md` 2.5,
 "Panels are layers"), in both modes: when the item closes, the library popups shown inside it
-step out, open in state and reported to nobody, and when it opens again they are shown again
-without moving focus (a modal Dialog takes focus). A popup that is `defaultOpen` inside a
-closed item is shown when the item opens. A popup in JS-free mode is hidden with the item and
-stays closed.
+leave the top layer, each by the one test of 3.9.16 ("Which popups come back"). A Popover or a
+Dialog steps out, open in state and reported to nobody, and when the item opens again it is
+shown again without moving focus (a modal Dialog takes focus). A Menu, a Combobox or
+MultiSelect listbox, a NavigationMenu panel or a HoverCard closes,
+`onOpenChange(false, { reason: "dismiss" })`, and stays closed. A popup that is `defaultOpen`
+inside a closed item is shown when the item opens. A popup in JS-free mode is hidden with the
+item and stays closed.
 
 ---
 

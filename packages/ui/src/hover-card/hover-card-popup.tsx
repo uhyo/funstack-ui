@@ -152,6 +152,9 @@ export function HoverCardPopup({
     part: "HoverCard.Popup",
     keepMounted,
     transition,
+    // Interest holds it open, and nothing hidden has the pointer or focus: it closes rather than
+    // step out when what is around it hides (conventions 3.9.16, "Which popups come back"; #263).
+    closesWhenHidden: true,
     // Opening never moves focus (design 6.2).
     quietShow: true,
     // No open until fresh interest (design 2.4): the flagged path's interest show after Escape,

@@ -378,9 +378,12 @@ nothing is in flight or when the rendered value is the latest intent (Dialog 2.5
       there: invisible, taking the next Escape or outside click (a nested modal dialog keeping
       the page inert), or still on top of a container fading out. And the `auto` popovers that
       a container's `hidePopover()` does hide would be reported as dismissed. So every library
-      popup still shown inside a layer that hides **steps out**, the deepest first: the
-      library's hide (`hidePopover()`, or `close()` for a dialog), reported to nobody, its open
-      state unchanged, no `awaitingClose`.
+      popup still shown inside a layer that hides is hidden by the library first, the deepest
+      first. Which of two things that is follows the one test of conventions 3.9.16 ("Which
+      popups come back"): a popup that stays open until it is dismissed or closed **steps
+      out** (`hidePopover()`, or `close()` for a dialog, reported to nobody, its open state
+      unchanged, no `awaitingClose`); one that focus or interest holds open closes ("Closes
+      when hidden" below).
       - A popover part's hide sets the `libraryHide` marker. Its `toggle` listener may not hear
         that hide (an `<Activity>` detached the ref first); the marker is then consumed by the
         `toggle` of its next show, since the next `toggle` of a hidden popover is an open's
@@ -428,17 +431,19 @@ nothing is in flight or when the rendered value is the latest intent (Dialog 2.5
         prunes the registrations of removed elements on every walk, and in the registration
         itself whenever their number doubles since the last prune, so Popups that mount and
         unmount inside a layer that stays shown do not pile up.
-      - **A stepped-out popup is not an open that is still pending.** The closes a component
-        has for a popup that is intended open but not shown yet (NavigationMenu's focus-leave
-        request, a Menubar superseding a pending open, HoverCard's close of a pending open on
-        Escape, a press or lost interest, the lost-interest request of 2.9) and its closes on
-        focus leaving do not act on a popup that stepped out: the focus move of its container's
-        hide is not the user leaving it. `isSteppedOut(element)` of
-        `internal/overlay/layer-gate.ts` tells them apart: hidden by a step out and not shown
-        since.
-      - **Removed with its layer.** A popup that closes with its layer and is unmounted by
-        that layer's close (its content unmounts in the close commit when the layer has
-        `transition`) is reported closed by its own unmount check (below, "A boundary that
+      - **A popup hidden with its surroundings is not an open that is still pending.** The
+        closes a component has for a popup that is intended open but not shown yet
+        (NavigationMenu's focus-leave request, a Menubar superseding a pending open,
+        HoverCard's close of a pending open on Escape, a press or lost interest, the
+        lost-interest request of 2.9) do not act on a popup that is committed open and hidden
+        with what is around it: a popup that stepped out, or one of the closing kinds whose
+        controlled parent refused the close ("Closes when hidden"). It was reported once, or
+        is not to be reported at all; the focus move of its container's hide adds no second
+        close. `isSteppedOut(element)` of `internal/overlay/layer-gate.ts` tells them apart:
+        hidden by the walk or the boundary check and not shown since.
+      - **Removed with its layer.** A popup that closes with its layer (or when hidden, below)
+        and is unmounted by that layer's close (its content unmounts in the close commit when
+        the layer has `transition`) is reported closed by its own unmount check (below, "A boundary that
         hides": the microtask finds the element gone) when the layer around it is hidden, or
         was removed with it up to one that is (a second-level submenu). Not when the whole tree
         left the page.
@@ -452,7 +457,9 @@ nothing is in flight or when the rendered value is the latest intent (Dialog 2.5
       the end of the commit (a microtask: before the browser paints or handles input). The
       check does nothing when the effects have run again, or when the element has left the
       document (an unmount, which fires no event, as before). Otherwise the popup steps out
-      (the popups inside it first) and, when it is committed open, remembers that it did. Its
+      (the popups inside it first; a popup that focus or interest holds open closes
+      instead, "Closes when hidden" below) and,
+      when it is committed open, remembers that it did. Its
       listeners are detached by then; the echo rules of the first two sub-items above cover
       that. When the effects reconnect, the apply effect runs and shows it again (below).
     - **Panels are layers** (#259). `Accordion.Panel`, `Collapsible.Panel` and a `Tabs.Panel`
@@ -488,15 +495,39 @@ nothing is in flight or when the rendered value is the latest intent (Dialog 2.5
         brings anything back.
     - **Closes with its layer** (#259). A Popup may declare that it closes when its layer
       closes rather than step out: Menu sets it on a submenu's Popup (conventions 3.9.16,
-      "Parts of one widget"). When the library hides the parent menu as a close (the apply
+      "A submenu needs no rule of its own"). When the library hides the parent menu as a close (the apply
       effect's hide, a fact hide, the hide half of a move), the submenu is closed as a fact
       instead: committed `false`, `onOpenChange(false, { reason: "dismiss" })` once. While
       its `toggle` listener is attached, the parent's own `hidePopover()` hides it and that
       `toggle` reports it, with the `toggle` as `details.event`; when the close commit
       already hid the content (`transition`: the ref is detached), the walk hides it with the
       echo marked and reports directly, `details.event` being `undefined` (no event is
-      heard). When the parent only steps out, the submenu steps out with it like any nested
-      popup.
+      heard).
+    - **Closes when hidden** (#263). A Popup declares that it never steps out when focus or
+      interest holds it open (conventions 3.9.16, "Which popups come back", "Closing
+      instead"): every menu Popup, top-level and submenu; the Combobox and MultiSelect
+      listbox; a NavigationMenu panel; a HoverCard; and a Popover for the length of an
+      interest open (2.9: read when the step out is asked, not at render). Every step out
+      asked of it (the walk of a layer that hides as a
+      close or only steps out, a panel that closes, the boundary check, its own step out before
+      its layer's show) closes it instead, **directly**: when it is shown, the popups inside it
+      are handled first (its submenus closed directly too, a Popover stepped out), then it is
+      hidden with the echo marked and the fact reported at once (committed `false`,
+      `onOpenChange(false, { reason: "dismiss" })`, `details.event` `undefined`), whether or
+      not its listeners are attached: the hide around it is one its `toggle` cannot be left to
+      (a dialog's `close()` and a panel hide no popover, a boundary has detached them), and its
+      own close commit may unmount its submenus before their `toggle` task. A popup that is not
+      a part of its layer (a top-level menu) is closed directly by its layer's closing walk
+      too; a submenu reached by its own menu's closing walk keeps the rule above. Hidden, it is
+      not reported again (closed already, or open because a controlled parent refused the
+      close: its next show is then the refused re-open's, no initial focus). Unmounted with its
+      layer's content, the unmount check reports it as for a submenu ("Removed with its
+      layer"). An interest open ends with that close: a later open by the Trigger is not an
+      interest open. When its own step out before its layer's show closes it, that run of its
+      apply effect neither shows it nor queues it on the layer: the commit of the report decides
+      (a refused close re-runs it hidden and queues then), so the layer's show cannot bring it
+      back with initial focus first. A direct close leaves the popup "hidden with its
+      surroundings" for `isSteppedOut` until it is shown again or found committed closed.
     - **A Popup in JS-free mode** inside a layer or a boundary that hides is hidden with it
       (`hidePopover()` / `close()`), which closes it: the DOM is its state, the Trigger's
       `data-open` follows it, and it is not shown again. It registers on the enclosing gate
@@ -600,7 +631,13 @@ Close part, its Trigger or a controlled `open={false}` with a popup open inside 
 dismiss that popup. It leaves the top layer with the container, unreported and still open, and
 comes back with the container's next show, exactly as inside a Dialog (2.5, "A hidden layer
 keeps nothing shown inside it"). The same holds when a panel or a boundary around a popup
-hides.
+hides. That is the outcome for a popup that stays open until it is dismissed or closed: a
+Popover, a Dialog, an AlertDialog, a Drawer. A popup that focus or interest holds open (a Menu,
+a Combobox or MultiSelect listbox, a NavigationMenu panel, a HoverCard, a Popover opened by
+interest) closes instead, `onOpenChange(false, { reason: "dismiss" })`, and stays closed when
+that comes back: the hide took away what held it open. One test decides (conventions 3.9.16,
+"Which popups come back"): would the popup still be open if the user had only moved focus and
+the pointer away from it?
 
 ```tsx
 <Popover.Root open={open} onOpenChange={setOpen}>

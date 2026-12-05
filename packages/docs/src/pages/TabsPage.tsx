@@ -208,11 +208,14 @@ export function TabsPage() {
                 inside <code>&lt;Activity mode="hidden"&gt;</code> (DOM and state kept, effects
                 stopped, not in server HTML); a popup open inside leaves the screen with the panel,
                 still open and with no <code>onOpenChange</code>, and is shown again without moving
-                focus when the tab is selected again (a modal Dialog takes focus).{" "}
+                focus when the tab is selected again (a modal Dialog takes focus); a popup held open
+                by focus or the pointer (a Menu, a Combobox or MultiSelect listbox, a NavigationMenu
+                panel, a HoverCard) closes instead, with a <code>"dismiss"</code> (
+                <a href="/components/popover#which-come-back">Which popups come back</a>).{" "}
                 <code>"until-found"</code>: rendered with <code>hidden="until-found"</code> (in the
                 server HTML as plain <code>hidden</code>, upgraded after hydration; effects live);
                 find-in-page or a text fragment selects the tab. A popup open inside leaves the
-                screen and comes back with the panel in both modes.
+                screen and comes back with the panel in both modes, by the same rule.
               </>
             ),
           },

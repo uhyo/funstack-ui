@@ -21315,3 +21315,229 @@ the nested-layer table), conventions 15 ("Against the native close watchers").
 - **Tests.** `internal/overlay/close-watcher-group.browser.test.tsx`: the raw platform rows and
   Popover-in-Popover, Menu-in-modal-Dialog, Popover-in-modal-Dialog hydrated in a fresh iframe,
   without and with a click before hydration.
+
+## 2026-12-05, #263: a menu closes when what is around it hides
+
+Decided by the user (issue #263, option 3), from dogfood run 9 (F7,
+`memo/product-owner/dogfood-9-friction.md`). Sections changed: conventions 3.9.16 (the opening
+sentence names the exception; new paragraph "A menu closes when what is around it hides"; "Parts
+of one widget close together" loses "a menu that only steps out keeps its submenus"; "Per
+component, the same rule" no longer lists Menu), popover.md 2.5 (new item "Closes when hidden";
+"A boundary that hides" and "Removed with its layer" point to it) and 2.6 (the exception after
+"exactly as inside a Dialog"), menu.md 2.2 (a row for the close) and 7 ("A menu closes its
+submenus": a menu never only steps out; a submenu hidden by a boundary inside its menu closes
+alone).
+
+- **The problem.** Under #259 a Menu whose surroundings hid (a route's `<Activity>`, a Suspense
+  re-suspend, a collapsed Collapsible, a `keepMounted` Dialog that closed) stepped out and came
+  back open without focus. A `role="menu"` shown with focus on `<body>` ignores its arrow keys
+  and typeahead until the user clicks into it; Escape still closed it. Radix and React Aria close
+  such a menu.
+- **Options** (the issue): 1. leave it, documented; 2. a menu (and the Combobox listbox?) coming
+  back takes focus, like a modal Dialog; 3. a top-level menu closes, extending the submenu
+  exception. The user chose 3. Option 2 was not taken: a return can be a tab selected with an
+  arrow key or data arriving while the user types elsewhere, and a menu taking focus then steals
+  it.
+- **Which popups are "menus".** The question asked: does the popup have a roving-focus
+  `role="menu"` that is useless without focus? Yes for every `Menu.Popup`: a Trigger's, a
+  `Menu.ContextTrigger`'s (the same Popup, top-level), a Menubar's, and a submenu. So the rule is
+  set on every menu Popup, submenus included: a boundary inside a shown menu's content (an
+  `<Activity>` or Suspense boundary around a submenu's Root) closes the submenu alone, where #259
+  stepped it out and brought it back without focus. No: Select (no open state; the picker is the
+  browser's, not a library popup), Combobox and MultiSelect (focus stays in the input or Trigger;
+  the listbox is driven through `aria-activedescendant` or the Trigger), NavigationMenu (a
+  disclosure panel of links, not a menu), Popover, HoverCard and the dialogs. They keep stepping
+  out and coming back.
+- **Every cause of 3.9.16.** A library hide of a layer around the menu (the apply effect's hide
+  of a Dialog, Drawer, Popover, HoverCard or NavigationMenu panel, `keepMounted` or not, and the
+  fact hides of `hideLayer`), a panel that closes (Accordion, Collapsible, until-found Tabs) and
+  a boundary (an `<Activity>`, a `keepMounted` Tabs panel, a Suspense fallback). The mechanism is
+  one flag on the gate's driver (`closesWhenHidden`): every `stepOut` asked of the gate becomes a
+  close, whatever walk asked (a container's closing walk, a stepping walk of a layer that itself
+  only stepped out, a panel's `sync`, the boundary check after the effects stayed disconnected,
+  the Popup's own step out before its layer's show).
+- **Direct close.** The submenu rule of #259 leaves a shown submenu with listeners attached to
+  its menu's own `hidePopover()` ("hide all popovers until" hides it, its `toggle` reports it).
+  A menu closing because of what is around it cannot rely on that: a dialog's `close()` and a
+  panel hide nothing inside, a boundary has detached its listeners, and its own report commits
+  `false` at once, so its content (and the submenus in it) may unmount before a `toggle` task
+  would run (measured: a root Menu in a Collapsible that closes, the submenu never reported).
+  So the close is **direct**: hidden with the echo marked and reported at once
+  (`notifyClosed`, `details.event` `undefined`), the menu's submenus closed directly first
+  (`closeNested(direct)`). The gate learns which popups are parts of their layer
+  (`partOfLayer`): a top-level menu reached by its container's closing walk closes directly; a
+  submenu reached by its own menu's closing walk (the menu's own close, unchanged) keeps the
+  #259 path.
+- **Edge cases.** Only a shown menu is closed and reported: a hidden one is closed already, or
+  open because a controlled parent refused the dismissal; it is not reported again by a later
+  walk. That refusal follows 3.9.4: the menu is shown again with what is around it, as a refused
+  re-open (no initial focus). Under a boundary the close is reported by the end-of-commit check,
+  in the microtask after the commit that hid it (effects are disconnected; the same timing as
+  #259's detached submenus); the report's state update renders in the hidden tree and the menu
+  is closed when it is revealed. A menu unmounted with its container's content (no
+  `keepMounted`, the close commit) is reported by its own unmount check, as a submenu is: a
+  controlled Menu is told and stays closed at the next open, instead of coming back open.
+  Focus: the menu's hide adds no library focus return (as a step out); the platform's restore
+  and the container's own hide move focus out of the container (rows: a Popover container ends
+  on its Trigger; a Dialog opened by state on whatever was focused when it was shown).
+- **Not taken.** Reporting `openChangeAction(false)`: the close is a fact (the library did not
+  hold it, nothing to await), so only `onOpenChange` is called, as for every dismissal.
+- **Rows.** jsdom (`layer-gate.test.tsx`): the gate (a step out of a menu closes it directly,
+  its submenu first; a container's closing walk closes a menu directly; a menu's own walk leaves
+  its submenu to the menu's hide; a panel that closes closes the menu) and the components (a
+  `keepMounted` Popover closed by state, a consumer `<Activity>`; a Popover beside it still steps
+  out). Browser, rows changed from "steps out, no call, back" to "one dismissal, closed at the
+  reopen": `nested-layer-close` (modal and non-modal Dialog, AlertDialog, Drawer, `keepMounted`,
+  with and without `transition`), `container-step-out` (Popover container in six variants, focus
+  inside with a Popover and a Dialog container), `boundary-step-out` (Tabs value, arrow key and
+  consumer `<Activity>` on the page, in a Dialog and in a Popover; a Suspense fallback; a submenu
+  in a panel; new: a controlled Menu whose parent refuses, a submenu hidden by an `<Activity>`
+  inside its shown menu), `panel-layer` (seven panels), `submenu-close` (a root Menu with a
+  submenu in a `keepMounted` Dialog; N2's Collapsible row now reports the submenu once, at the
+  close).
+- **Also changed.** The agent skill's sentence on hiding what is around a popup
+  (`packages/ui/skills/funstack-ui-knowledge/SKILL.md`) names the menu exception.
+## 2026-12-05, #259 / #263: one test for which popups come back (`design/stepout`)
+
+A consistency audit of conventions 3.9.16 after #263, asked for by the user: #259 let every
+popup step out and come back, #263 made the Menu an exception by name ("useless without focus"),
+and the user asked for one criterion applied to every popup instead of a list. Design only;
+based on `dev/263` (be5e18e7). Sections changed: conventions 3.9.16 (`overlay-open-state.md`:
+the rule's sentence; new "Which popups come back" with the table; "A menu closes when what is
+around it hides" becomes "Closing instead", for every popup of the closing kind; "Parts of one
+widget close together" becomes "A submenu needs no rule of its own"; "Per component, the same
+rule" removed; "Not covered" gains Toast and says why Tooltip agrees), 3.9.2 (the close is in
+the list of facts), popover.md 2.5 ("A hidden layer keeps nothing shown inside it", "Closes when
+hidden", the pending-open guard) and 2.6, menu.md 2.2, combobox.md 5.4, multi-select.md,
+navigation-menu.md 3.2, hover-card.md (one row each), dialog.md 2.5, accordion.md 4.4,
+collapsible.md, tabs.md (the review's S2: they still said a Menu steps out).
+
+**Status: the rows that change behaviour against `dev/263` wait for the user's confirmation**
+(Combobox, MultiSelect, NavigationMenu, HoverCard, an interest-opened Popover). The rest
+restates what `dev/263` does.
+
+- **The working wording, and why it was refined.** "A popup comes back only if it works without
+  focus inside it; one that needs focus inside to be usable closes." It fails on two rows. A
+  modal Dialog needs focus inside and comes back. A Combobox never has focus inside its popup
+  (it stays in the input), so read literally it would come back, into a listbox that takes no
+  key. "Usable" also has to be judged per component, which is how a list of exceptions starts.
+- **The test.** Would the popup still be open if the user had only moved focus and the pointer
+  away from it? Each component answers it already, in its closing table: the library-performed
+  closes on focus or interest leaving (3.9.2). A hide takes focus and the pointer away, so those
+  popups close, the same fact; the ones that outlive focus leaving step out. A popup with no
+  state of its own (JS-free) cannot be hidden and open, so it closes: the #259 rule, now the
+  third case of one test rather than an exception. A modal dialog is not an exception either:
+  focus cannot leave it, so it is of the kind that stays, and its focus on return is what
+  `showModal()` does. Focus on return is a second, independent rule ("Coming back", unchanged):
+  a show moves focus only when it is a container's show or a modal dialog's.
+- **What the test changes against `dev/263`** (to be implemented; each is the `closesWhenHidden`
+  flag of #263 on one more Popup):
+  - Combobox and MultiSelect listbox: close (were: step out, come back with the input or
+    Trigger unfocused, so the arrow keys did nothing and no `focusout` would ever close the
+    listbox, a state `combobox.md` 5.4 exists to prevent). Reverses the #258 row "a Combobox
+    comes back in a Dialog" and #259 decision 5.
+  - NavigationMenu panel, library mode: closes (was: steps out). Its JS-free mode already
+    closed, so the two modes now agree.
+  - HoverCard: closes (was: steps out, and came back shown with no pointer over it and no
+    focus on its Trigger, where nothing but Escape or a press would close it). Tooltip already
+    behaved this way through its own rules; the two now agree.
+  - Popover during an interest open (`interestfor`, Chromium): closes. A Popover opened any
+    other way is unchanged. The flag is read when the step out is asked.
+  - The `isSteppedOut` guards of #259 (NavigationMenu's focus-leave request, HoverCard's
+    lost-interest request, Menubar's supersede) stay only for a refused close waiting for its
+    surroundings.
+- **Unchanged.** Popover (any content), Dialog and Drawer modal or not, AlertDialog: step out
+  and come back; focus as before. Menu, Menubar and ContextMenu menus, submenus: close (#263).
+  JS-free popups: close (#259).
+- **Submenus (review-263 S1).** #263 set the close on every `Menu.Popup`, submenus included: a
+  boundary inside a shown menu that hides a submenu closes the submenu alone. That went beyond
+  the decision as first worded ("a top-level Menu closes"): **the decision was extended to
+  submenus, and the user has confirmed the extension.** Under the test it is not an extension:
+  a submenu closes when focus leaves its tree, like its menu. The older rule "a submenu closes
+  with its menu" (#259) is the same test with the menu as the layer that hides.
+- **Focus after the close (review-263 N4).** 3.9.16 said a Dialog container returns focus "to
+  the element focused when it was shown". The row pins only "not inside the container"; the
+  result is that element or `<body>` depending on the engine. The text now guarantees what is
+  pinned: focus does not stay inside what hid; a Popover container ends on its Trigger; the
+  rest is the platform's.
+- **`onOpenChange` during a commit (review-263 N3).** The close is reported from the container's
+  layout effect. "Closing instead" says so and that `flushSync` in the handler warns. With more
+  popups of the closing kind this is the common case for a listbox in a Dialog; the
+  `onOpenChange` docs should carry the sentence.
+- **Weighed and not taken.**
+  - _Keep "useless without focus" and list Menu, Combobox, MultiSelect._ It leaves HoverCard
+    coming back with nobody pointing at it while Tooltip hides, and NavigationMenu differing
+    between its two modes; and the modal Dialog stays an unexplained exception.
+  - _Decide by where focus is at the hide._ A menu opened by state with focus elsewhere would
+    then come back and a Popover with focus inside would close: the same popup, two outcomes.
+  - _Closing popups come back and take focus when their container is the one opening._ The
+    return would depend on what hid the popup; #263 already chose one outcome for every cause.
+  - _Run the whole focus-leaving rule at the close_ (Combobox's text revert or custom-value
+    commit). A route's `<Activity>` hiding a form would then commit typed text as a value. The
+    rule changes the open state only.
+- **To verify when implemented.** Nothing was probed for this entry. (1) Tooltip in WebKit:
+  #259 measured that its own rules hide it under an `<Activity>`, an until-found panel and a
+  Collapsible in Chromium and Firefox only; and no row covers a Tooltip inside a container the
+  library hides by state while the pointer rests on its Trigger. If an engine delivers no
+  leave, the Tooltip needs the gate. (2) A HoverCard or interest Popover hidden while its close
+  delay runs: one report. (3) A Combobox under a boundary: whether a `focusout` arrives per
+  engine, and so what the text shows at the reveal. (4) An open that is still pending when its
+  surroundings hide is not covered by this entry: it is shown at the next show as before.
+- **Follow-ups outside `design/`.** The docs pages (Popover "Popups inside a popup", Menu,
+  Combobox, MultiSelect, NavigationMenu, HoverCard, Accordion, Collapsible, Tabs), the agent
+  skill's sentence, and the source comment in `menu-popup.tsx` that cites the old paragraph
+  title.
+
+## 2026-12-05, #263: the closing kinds implemented (`dev/263`)
+
+Implements the criterion of the entry "#259 / #263: one test for which popups come back"
+(`design/stepout`), which the user confirmed in full: the Combobox and MultiSelect listboxes, a
+library-mode NavigationMenu panel, HoverCard and a Popover during an interest open close
+(`"dismiss"`) when their surroundings hide; a controlled popup whose parent refuses is shown
+again with its surroundings without moving focus, for every closing kind; submenus close
+(confirmed). Also the fixes of `memo/reviewer/review-263.md`. Sections changed: popover.md 2.5
+("Closes when hidden": the interest open ends with the close, the own step out before the
+layer's show neither shows nor queues, `isSteppedOut` after a direct close).
+
+- **Mechanism.** The `closesWhenHidden` flag of #263, now a function the gate reads when a step
+  out is asked (`LayerDriver.closesWhenHidden?: () => boolean`); `usePopoverPopup` takes
+  `closesWhenHidden: true | "interest"`. `true` on Menu, Combobox, MultiSelect, NavigationMenu
+  and HoverCard Popups; `"interest"` on Popover, true while `useInterestDismiss` says the current
+  open is the interest invoker's (`isInterestOpen()`). A popup without the flag in effect is
+  stepped out by its layer's closing walk as before (the gate checks `partOfLayer` or the flag
+  before closing), and its unmount is never reported.
+- **Interest state under a boundary.** The interest flag was cleared by the element's detach
+  (`reset()`), which a boundary runs before the end-of-commit check reads it: the interest
+  Popover stepped out. `reset()` keeps it; it ends at the popup's hidden `toggle`, at the next
+  routed open, and at a direct close (which may go unheard under a boundary), so a later Trigger
+  open is not taken for an interest open (row).
+- **Refused closes and the pending-open guards.** A direct close of a shown popup now leaves the
+  gate's `stepped` set (cleared when it is shown again or a run finds it committed closed), so
+  `isSteppedOut` covers a refused close waiting for its surroundings: NavigationMenu's
+  focus-leave request does not act on it (row: a controlled Item in a `keepMounted` Drawer whose
+  parent refuses: no `openChangeAction(false)`, shown again at the reopen without focus).
+- **Review N1.** The apply effect's own step out before its layer's show: when it closed the
+  popup, the run neither shows nor queues it (`closedByStepOut`). No row reaches that branch
+  (the reviewer instrumented it; every container close walks first): the guard is by reading.
+- **Review N2.** `ApplyOpenStateOptions.closesWithLayer` is renamed `closes` (`partOfLayer`,
+  `whenHidden()`).
+- **Review N3.** The public `onOpenChange` rows of Menu, Combobox, MultiSelect, HoverCard and
+  NavigationMenu, and the Popover page's "Which popups come back", say the call runs inside
+  React's commit for a container the library closes, where `flushSync` warns.
+- **Review N4.** The focus rows assert the design's guarantee: focus is not inside what hid; a
+  Popover container ends on its Trigger.
+- **To verify, results** (Chromium and Firefox locally, WebKit in CI): (1) a Tooltip inside a
+  `keepMounted` Popover closed by state with the pointer resting on its Trigger is hidden by its
+  own rules (row); (2) a HoverCard hidden by a boundary while its close delay runs reports once,
+  nothing when the delay ends (row); (3) a Combobox under a boundary: the close leaves the typed
+  text alone when no `focusout` comes (row; text typed without focus moving to the input);
+  whether an engine delivers a `focusout` for a focused input under `<Activity>` was not probed;
+  (4) a pending open hidden with its surroundings: out of scope, unchanged.
+- **Rows.** The container, boundary, panel and nested-layer matrices mark Combobox, MultiSelect,
+  HoverCard and NavigationMenu (added to the container and boundary matrices) as closing kinds;
+  `fact-hide-step-out` (a Combobox in a HoverCard that loses interest closes once);
+  `container-step-out` (Combobox with focus inside a `keepMounted` Popover or Dialog; the text
+  row; the NavigationMenu Drawer row, plain and refused); new `closes-when-hidden` (interest
+  Popover, a Trigger open after it, HoverCard close delay, Tooltip); jsdom gate rows (the flag
+  read per step out; `isSteppedOut` after a direct close). With the five new flags off, 97
+  browser rows fail in Chromium.

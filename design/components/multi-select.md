@@ -414,6 +414,7 @@ with "the Trigger" for "the input", except the rows below.
 | Escape | the auto popover's close watcher; focus stays on the Trigger | `onOpenChange(false)`, `"dismiss"` |
 | Light dismiss; another `auto` popover or modal dialog opening | browser | `onOpenChange(false)`, `"dismiss"` |
 | Focus leaving the Trigger for anything outside the Popup (Tab, a click elsewhere) | the library's immediate `hidePopover()` (`useDeferredLeave`, combobox.md 5.4) | `onOpenChange(false)`, `"dismiss"` |
+| What is around it hides: the library hides a layer it is in (a Dialog, Drawer or Popover closing), a panel closes (Accordion, Collapsible, until-found Tabs), a boundary hides it (an `<Activity>`, a `keepMounted` Tabs panel switched away, a Suspense fallback shown again) | the listbox never steps out: focus on the Trigger holds it open (the row above), and the hide takes focus away (conventions 3.9.16, "Which popups come back", "Closing instead"); hidden and reported at once, not shown when what is around it comes back | `onOpenChange(false)`, `"dismiss"` |
 | **A pick** | **nothing: the listbox stays open** (combobox.md 15.3) | |
 
 - **The Trigger is an invoker of the popup after hydration.** It writes `popovertarget`

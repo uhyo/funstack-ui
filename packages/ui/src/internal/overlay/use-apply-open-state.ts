@@ -51,14 +51,31 @@ export interface ApplyOpenStateOptions<Popup extends HTMLElement> {
    */
   readonly hide: (element: Popup) => void;
   /**
-   * The popup closes with its layer (a submenu, popover.md 2.5 "Closes with its layer", #259):
-   * when the library hides the enclosing layer as a close, this popup is closed as a fact rather
-   * than stepped out. `hide` is the library's hide with the echo marked (for a popup whose
-   * listeners are detached); `report` tells the Root the fact (`onOpenChange(false, { reason:
-   * "dismiss" })`, no event). Without it, the popup steps out like any nested popup.
+   * The popup closes, as a fact, instead of stepping out. `hide` is the library's hide with the
+   * echo marked; `report` tells the Root the fact (`onOpenChange(false, { reason: "dismiss" })`,
+   * no event). Without it, the popup steps out like any nested popup.
+   *
+   * - `partOfLayer`: it closes with its layer (a submenu, popover.md 2.5 "Closes with its layer",
+   *   #259): when the library hides the enclosing layer as a close, this popup is closed too.
+   *   Shown with its listeners attached, the enclosing layer's own `hidePopover()` hides it and
+   *   its `toggle` reports it; otherwise the library hides it and reports here.
+   * - `whenHidden()`: whether it never steps out now (conventions 3.9.16, "Which popups come
+   *   back": focus or interest holds it open; #263), read when a step out is asked: every step
+   *   out asked of it closes it instead, when it is shown, with the echo marked and the fact
+   *   reported here, its listeners attached or not (a panel, a boundary or a dialog container
+   *   hides nothing inside). Unless it is `partOfLayer`, the closing walk of its layer does the
+   *   same. False: it steps out like any nested popup.
+   *
+   * Either way, one unmounted by the close of the layer around it is reported by its own
+   * unmount check.
    */
-  readonly closesWithLayer?:
-    | { readonly hide: (element: Popup) => void; readonly report: () => void }
+  readonly closes?:
+    | {
+        readonly hide: (element: Popup) => void;
+        readonly report: () => void;
+        readonly partOfLayer: boolean;
+        readonly whenHidden: () => boolean;
+      }
     | undefined;
   /**
    * JS-free mode (#259, popover.md 2.5 "A Popup in JS-free mode"): the hide that closes the
@@ -111,7 +128,7 @@ export function useApplyOpenState<Popup extends HTMLElement>(
     hide,
     stepOut,
     hiddenByLayerShow,
-    closesWithLayer,
+    closes,
     jsFreeHide,
   }: ApplyOpenStateOptions<Popup>,
 ): OwnLayerGate | null {
@@ -123,20 +140,28 @@ export function useApplyOpenState<Popup extends HTMLElement>(
   // open and not shown since (`returning`, #259: unless it comes back with its container's show,
   // its next show moves no focus).
   const link = useRef({ connected: false, open: false, returning: false });
-  // "Closes with its layer" (#259): a closing walk of the enclosing layer closes this popup as a
-  // fact. Shown with its listeners attached, it is left to the enclosing layer's `hidePopover()`,
-  // which hides it with its own `toggle` (the fact, with that event); otherwise (an `<Activity>`
-  // detached them: the close commit hid the content first) the library hides it with the echo
-  // marked and reports it here, once, unless a close of its own is on its way.
+  // "Closes with its layer" (#259): a closing walk of the enclosing layer closes a popup that is
+  // part of it as a fact. Shown with its listeners attached, it is left to the enclosing layer's
+  // `hidePopover()`, which hides it with its own `toggle` (the fact, with that event); otherwise
+  // (an `<Activity>` detached them: the close commit hid the content first) the library hides it
+  // with the echo marked and reports it here, once, unless a close of its own is on its way.
+  // A direct close (#263: a step out turned into a close, a popup that is not part of its layer,
+  // or a part of a layer that closed directly): only while shown, hidden and reported here.
+  // Hidden, it is closed already or open only because a controlled parent refused that close (its
+  // next show is the parent's decision), and nothing is reported twice.
   const closeWithLayer =
-    closesWithLayer === undefined
+    closes === undefined
       ? undefined
-      : (element: Popup, shown: boolean): void => {
-          if (shown && popupRef.current === element) return;
-          if (shown) closesWithLayer.hide(element);
+      : (element: Popup, shown: boolean, direct: boolean): void => {
+          if (!direct) {
+            if (shown && popupRef.current === element) return;
+          } else if (!shown) {
+            return;
+          }
+          if (shown) closes.hide(element);
           if (link.current.open && !flags.awaitingClose()) {
             link.current.open = false;
-            closesWithLayer.report();
+            closes.report();
           }
         };
   // The gate outlives renders: it reads the latest committed driver, not the first render's.
@@ -148,6 +173,8 @@ export function useApplyOpenState<Popup extends HTMLElement>(
     },
     hiddenByLayerShow,
     closeWithLayer,
+    partOfLayer: closes?.partOfLayer === true,
+    closesWhenHidden: closes?.whenHidden,
   });
   const [gate] = useState(() => createLayerGate(popupRef, driver));
   // A Popup in JS-free mode (#259): no gate for its content (the browser shows it, nothing waits
@@ -205,20 +232,22 @@ export function useApplyOpenState<Popup extends HTMLElement>(
       if (link.current.open) link.current.returning = true;
       return;
     }
-    // Unmounted. A popup that closes with its layer, still open in state, unmounted by the close
+    // Unmounted. A popup that closes with its layer or when hidden (#263: a menu inside a
+    // container without `keepMounted`), still open in state, unmounted by the close
     // of that layer (its content unmounts in the close commit when the layer has `transition`),
     // or removed with the layers around it up to one that closed (a second-level submenu): the
     // platform hid it silently with the element, so the close is reported here (#259). Not when
     // the whole tree left the page, nor when the layer around it only stepped out (a removal).
     if (
-      closesWithLayer !== undefined &&
+      closes !== undefined &&
+      (closes.partOfLayer || closes.whenHidden()) &&
       link.current.open &&
       outer !== null &&
       outer.closedOrRemoved() &&
       !flags.awaitingClose()
     ) {
       link.current.open = false;
-      closesWithLayer.report();
+      closes.report();
     }
   };
   useLayoutEffect(() => {
@@ -275,7 +304,12 @@ export function useApplyOpenState<Popup extends HTMLElement>(
         gate.stepOut(true);
         shown = isShown(element);
       }
-      if (ctx.deferred && !shown) {
+      // A popup that closes when hidden was closed by that step out, not stepped out (#263,
+      // review N1): reported, `open` cleared; the commit of that report decides again (a
+      // controlled parent that refuses it re-runs this with the popup hidden). Neither shown
+      // nor queued here, so the container's show cannot bring it back with initial focus first.
+      const closedByStepOut = ctx.deferred && !shown && !shared.open;
+      if (ctx.deferred && !shown && !closedByStepOut) {
         // Hidden, but its `toggle` / `close` event has not arrived yet: wait for it.
         if (!flags.awaitingClose()) {
           if (outer === null || outer.isShown()) {

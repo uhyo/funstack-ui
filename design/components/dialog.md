@@ -424,9 +424,13 @@ the dialog at once):
   not re-render in that commit (a reopen during the dialog's CSS exit animation; popover.md
   2.5, "A hidden layer keeps nothing shown inside it", #258). Shown last, it takes initial focus from the dialog: a `defaultOpen`
   Menu inside focuses its first item rather than `initialFocus` (or AlertDialog's Cancel).
-  This is the one rule of conventions 3.9.16 for every container, a popover part included:
-  no hide the library makes of a container dismisses what is open inside it. The dialog is
-  itself subject to it as a nested popup: inside a container, a panel (`Accordion.Panel`,
+  This is the one rule of conventions 3.9.16 for every container, a popover part included,
+  and it holds for the popups that stay open until dismissed or closed (a Popover, a
+  Dialog, an AlertDialog, a Drawer). A popup that focus or interest holds open (a Menu, a
+  Combobox or MultiSelect listbox, a NavigationMenu panel, a HoverCard) is closed by the
+  same walk instead, `onOpenChange(false, { reason: "dismiss" })`, and is not back at the
+  next show (3.9.16, "Which popups come back"). The dialog is
+  itself subject to the rule as a nested popup, and is of the first kind, modal or not: inside a container, a panel (`Accordion.Panel`,
   `Collapsible.Panel`, an `"until-found"` `Tabs.Panel`) or an `<Activity>` / Suspense
   boundary that hides, it steps out (a modal dialog would otherwise keep the page inert
   with nothing to see) and is shown again when that comes back: with its container as
