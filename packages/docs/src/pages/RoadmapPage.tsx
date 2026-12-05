@@ -626,6 +626,12 @@ export function RoadmapPage() {
           indeterminate; jsdom toggles instead of restoring a checkbox after a cancelled click (
           <a href={issue(34)}>#34</a>).
         </li>
+        <li>
+          jsdom 31 reports <code>:user-invalid</code> as supported but never matches it, so Field
+          errors stay hidden in jsdom 31 tests without{" "}
+          <a href="/components/field#testing-in-jsdom">a setup stub</a> (
+          <a href={issue(268)}>#268</a>).
+        </li>
       </ul>
       <p>
         Ideas and bug reports are welcome as <a href={`${ISSUES_URL}/new`}>new issues</a>.

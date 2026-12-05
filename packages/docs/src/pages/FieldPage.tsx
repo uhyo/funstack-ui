@@ -987,6 +987,36 @@ form[data-pending]           { cursor: progress; }
         The text of an input is a fact, not a request, so there is no <code>valueChangeAction</code>{" "}
         on a text control.
       </p>
+
+      <h3 id="testing-in-jsdom">Testing in jsdom</h3>
+      <p>
+        Where the environment has no <code>:user-invalid</code>, the Field falls back to showing
+        errors after the first <code>invalid</code> event, so a test that clicks submit sees the
+        error. jsdom 31 breaks that detection: <code>CSS.supports("selector(:user-invalid)")</code>{" "}
+        returns <code>true</code>, but the selector never matches, not even after{" "}
+        <code>requestSubmit()</code>. The Field then takes every <code>invalid</code> event for a{" "}
+        <code>checkValidity()</code> call: in a jsdom 31 test a submit with an invalid field renders
+        no <code>Field.Error</code> and moves no focus (nor does a blocked MultiSelect). jsdom 30
+        and earlier are not affected (Jest's <code>jest-environment-jsdom</code> ships jsdom 26),
+        nor is a real browser (Vitest browser mode, Playwright).
+      </p>
+      <p>
+        Add this to your test setup file (Vitest <code>setupFiles</code>, Jest{" "}
+        <code>setupFiles</code>, or any file that runs before the tests); it is the same JavaScript
+        and TypeScript:
+      </p>
+      <CodeBlock language="typescript">{`// jsdom 31 claims :user-invalid support but never matches it: report it unsupported.
+if (navigator.userAgent.includes("jsdom")) {
+  CSS.supports = new Proxy(CSS.supports, {
+    apply: (supports, self, args) =>
+      !/^selector\\(:user-(in)?valid\\)$/.test(args[0]) && Reflect.apply(supports, self, args),
+  });
+}`}</CodeBlock>
+      <p>
+        The <code>userAgent</code> check leaves a real browser alone when the file is shared with
+        browser tests. It can go once jsdom matches <code>:user-invalid</code> (
+        <a href="https://github.com/uhyo/funstack-ui/issues/268">#268</a>).
+      </p>
     </DocPage>
   );
 }

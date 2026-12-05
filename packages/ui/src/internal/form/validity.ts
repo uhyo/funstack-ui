@@ -143,9 +143,12 @@ let userInvalidSupport: boolean | undefined;
  * Decided once per module, so the read is not on a hot path.
  *
  * Detected with `CSS.supports("selector(:user-invalid)")` rather than by `matches()` throwing:
- * jsdom 30's selector engine knows the name and silently answers `false` (it does not throw), and
- * its `CSS.supports` reports `false`, so the fallback engages there and nowhere else
- * (memo/developer/field-form.md).
+ * jsdom's selector engine knows the name and silently answers `false` (it does not throw). jsdom
+ * 30 and earlier report `false` here, so the fallback engages there and nowhere else
+ * (memo/developer/field-form.md). jsdom 31 reports `true` but never matches the selector, so the
+ * fallback stays off and errors never show on a submission attempt: consumers stub `CSS.supports`
+ * in their test setup (the Field docs page, "Testing in jsdom"; #268, repro in
+ * memo/developer/repro-268), as our own src/__tests__/vitest.setup.ts does.
  */
 export function supportsUserInvalid(): boolean {
   if (userInvalidSupport === undefined) {
