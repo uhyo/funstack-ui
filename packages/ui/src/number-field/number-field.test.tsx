@@ -10,7 +10,7 @@
 // the visible input, a real wheel and page scroll, a real hold with focus staying put, the
 // accessibility tree, `startViewTransition` never called.
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { startTransition, useState } from "react";
+import { startTransition, useActionState, useState } from "react";
 import type { ComponentPropsWithRef, ReactElement, ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -1655,6 +1655,56 @@ describe("NumberField", () => {
       expect(input().validationMessage).toBe("");
     });
 
+    // #270 safety net (use-step-commit.ts `takeEdit`, SC8): the edit mark is consumed by the
+    // change it describes; a later change the parent makes is not an edit.
+    it("a + press dismisses a server error; the next settle's error then stays through the parent's own value change", async () => {
+      const control = { setValue: (_: number) => {} };
+      const messages = ["Only 24 left.", "Only 3 left."];
+      function Controlled() {
+        const [value, setValue] = useState(1);
+        control.setValue = setValue;
+        const [state, formAction] = useActionState(
+          async (): Promise<{ errors?: Record<string, string> }> => ({
+            errors: { quantity: messages.shift() ?? "" },
+          }),
+          {},
+        );
+        return (
+          <Form.Root data-testid="form" action={formAction} errors={state.errors}>
+            <Field.Root name="quantity">
+              <NumberField.Root
+                data-testid="root"
+                locale="en-US"
+                value={value}
+                valueCommitAction={(next) => setValue(next ?? 0)}
+              >
+                <Parts />
+              </NumberField.Root>
+              <Field.Error data-testid="error" />
+            </Field.Root>
+          </Form.Root>
+        );
+      }
+      const submit = () =>
+        act(async () => (screen.getByTestId("form") as HTMLFormElement).requestSubmit());
+      render(<Controlled />);
+      await submit();
+      await flushMicrotasks();
+      expect(screen.getByTestId("error")).toHaveTextContent("Only 24 left.");
+      press(inc());
+      await flushMicrotasks();
+      expect(input().value).toBe("2");
+      expect(screen.queryByTestId("error")).toBeNull();
+      await submit();
+      await flushMicrotasks();
+      expect(screen.getByTestId("error")).toHaveTextContent("Only 3 left.");
+      // Not an edit: the step core's mark was consumed by the + press's own change.
+      await act(async () => control.setValue(10));
+      await flushMicrotasks();
+      expect(input().value).toBe("10");
+      expect(screen.getByTestId("error")).toHaveTextContent("Only 3 left.");
+    });
+
     it("a platform reset notifies with edit = false: a shown server error stays", async () => {
       const onCommit = vi.fn<Fn>();
       function Latest() {
@@ -2396,6 +2446,76 @@ describe("NumberField: an invalid typed value stays a draft (#220)", () => {
       expect(dismisses(change)).toEqual([8]);
       expect(input().value).toBe("8");
     });
+  });
+
+  // #270 safety net (use-step-commit.ts, SC11): a stateless rejection reports the end of its
+  // kept draft only when no writing commit began after it. A writing commit that does not drop the
+  // kept draft: the release of a hold that was held while the draft was typed and committed.
+  it("a kept draft S, then a hold's release commits W (the draft stays), S rejects, W resolves: no dismiss notice", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const change = vi.fn<Fn>();
+    const s = deferred();
+    const w = deferred();
+    const commit = vi.fn<CommitFn>(async (next, details) => {
+      if (next === 0) {
+        try {
+          await s.promise;
+        } catch {
+          details.reject();
+        }
+        return;
+      }
+      await w.promise;
+    });
+    render(<Inline change={change} commit={commit} />);
+    // The press steps 5 → 6 and holds; the text typed meanwhile is out of range (min 1).
+    pointer("pointerDown", inc());
+    expect(input().value).toBe("6");
+    typeText("0");
+    key("Enter");
+    await flushMicrotasks();
+    expect(commit.mock.calls.map(([n]) => n)).toEqual([0]);
+    pointer("pointerUp", inc());
+    await flushMicrotasks();
+    expect(commit.mock.calls.map(([n]) => n)).toEqual([0, 6]);
+    await act(async () => s.reject(new Error("s")));
+    await flushMicrotasks(2);
+    await act(async () => w.resolve());
+    await flushMicrotasks(2);
+    expect(change.mock.calls.filter(([, d]) => d.reason === "dismiss")).toEqual([]);
+    expect(input().value).toBe("6");
+  });
+
+  // #270 safety net (use-step-commit.ts `commitStateless`): the stateless dispatch holds `live` on
+  // screen, so it must show what is shown now, not an earlier gesture's value (here a + press
+  // whose commit was rejected). Today every path that changes the shown value also writes `live`
+  // (the rollback's "dismiss" step runs while the commit still holds), so this row pins the
+  // outcome rather than the `setLive` call (memo/developer/refactor-270-tests.md, SC9).
+  it("an invalid draft committed while its action pends shows the value, not an earlier rejected gesture's", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const seen: NumberFieldState[] = [];
+    const s = deferred();
+    render(
+      <Inline
+        seen={seen}
+        commit={async (next, details) => {
+          if (next === 6) details.reject();
+          else await s.promise;
+        }}
+      />,
+    );
+    press(inc());
+    await flushMicrotasks(3);
+    expect(seen.at(-1)).toMatchObject({ value: 5, pending: false });
+    typeText("0");
+    key("Enter");
+    await flushMicrotasks();
+    expect(seen.at(-1)).toMatchObject({ value: 5, text: "0", pending: true });
+    await act(async () => s.resolve());
+    await flushMicrotasks(2);
+    expect(seen.at(-1)).toMatchObject({ value: 5, text: "0", pending: false });
   });
 });
 
