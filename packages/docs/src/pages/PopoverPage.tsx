@@ -204,7 +204,10 @@ export function PopoverPage() {
       </p>
       <p>
         What the browser does itself is reported as before, for each popup it hides. Escape closes
-        the innermost popup only. A press outside both closes both, the inner one first, each with{" "}
+        the innermost popup only, for popups shown after a user interaction; popups the page shows
+        by itself before the first one share one Escape (see{" "}
+        <a href="/concepts/browser-owned-state#one-escape">One Escape closes one layer</a>). A press
+        outside both closes both, the inner one first, each with{" "}
         <code>onOpenChange(false, {'{ reason: "dismiss" }'})</code>. A press inside the outer popup
         but outside the inner one, the outer Close part pressed with the pointer included, closes
         the inner one (the press landed outside it) before the click closes the outer one. A submenu

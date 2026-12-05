@@ -1,7 +1,7 @@
 # #260: nested defaultOpen popups at hydration, one Escape closes both (2026-12-05)
 
-Branch `dev/260`. Investigation only: the cause is a platform rule, every fix is a user-visible
-trade-off, so no library change was made (options reported to the PO).
+Branch `dev/260`. The cause is a platform rule, every fix is a user-visible trade-off. The user
+chose option 1 (2026-12-05): document it, no library code change.
 
 ## Root cause: HTML close watcher grouping (anti-abuse), not hydration
 
@@ -12,7 +12,7 @@ activation); otherwise the watcher joins the last group. A close request (Escape
 closes a whole group, last watcher first. So two layers shown before the user's first
 interaction share one group, and one Escape closes both.
 
-Repro (`issue-260-repro.browser.test.tsx.txt`, a fresh same-origin iframe = a document with no
+Repro (first version of `close-watcher-group.browser.test.tsx`, a fresh same-origin iframe = a document with no
 activation; Chromium + Firefox, local, 2026-12-05):
 
 - Raw platform, no library: `showPopover()` outer + nested `showPopover()`, Escape: both closed.
@@ -41,7 +41,7 @@ time its `toggle` would arrive, which is never reported (conventions 3.9.2), the
 the Dialog with a Close button while the Menu is open. Firefox delivers the inner `toggle` first,
 so it reports `inner dismiss`. Consistent with the current rules; no separate bug.
 
-## Options (reported, none implemented)
+## Options (option 1 chosen)
 
 1. Accept the platform rule, document it (recommended). Docs and design: one Escape closes one
    layer for layers shown on user interaction; layers the page shows on its own before the
@@ -54,10 +54,27 @@ so it reports `inner dismiss`. Consistent with the current rules; no separate bu
 3. Re-show the grouped inner layers at the first user activation so each gets its own group.
    Does not help a first Escape (Escape is no activation); extra toggles and focus handling.
 
-## Release note (draft, option 1)
+## Done (option 1)
 
-**Nested popups open at page load close together on the first Escape.** Browsers group the
-popups and modal dialogs a page shows before the user's first interaction, so one Escape (or
-the Android back gesture) closes them all; this is the platform's anti-abuse rule, and the raw
-`showPopover()` / `showModal()` behave the same. Popups opened after an interaction still close
-one layer per Escape. Documented on the Popover page (#260).
+- Design: overlay-open-state.md 3.9.16 Escape row, conventions 15 "Against the native close
+  watchers"; CHANGELOG entry.
+- Docs site: concepts/browser-owned-state "One Escape closes one layer" (new paragraph),
+  popover "Popups inside a popup" (one clause + link). Skill bullet.
+- Tests: `internal/overlay/close-watcher-group.browser.test.tsx` (20 rows in Chromium + Firefox,
+  3 local runs green). Raw platform rows, and the three hydrated cases with and without a click
+  before. WebKit's event order for the dialog cases was not observable locally: the row accepts
+  either documented outcome there.
+
+## Release note
+
+**Nested popups open at page load close together on the first Escape (#260, documented).**
+Browsers put the close watchers of popups and modal dialogs a page shows before the user's first
+interaction into one group, so one Escape (or the Android back gesture) closes them all: a
+Popover inside a Popover, or a Menu or Popover inside a modal Dialog, both `defaultOpen` and
+open at hydration. This is the platform's anti-abuse rule; the raw `showPopover()` and
+`showModal()` behave the same, and the library does not override it. Popups shown after an
+interaction still close one layer per Escape. Each popup the browser hid reports
+`onOpenChange(false, { reason: "dismiss" })`, except one removed with its container before its
+event arrives (a removal is not reported): Chromium closes a modal Dialog first, so there only the
+Dialog reports. Documented under "One Escape closes one layer" on the browser-owned state page
+and in the agent skill.
