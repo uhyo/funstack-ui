@@ -159,9 +159,9 @@ algorithm that sets the flag, so it could match them.
 `"CSS.supports"`, `CSS.supports selector`, `userInvalid`: **no existing report** of this bug.
 Related but different:
 
-- jsdom/jsdom#3721 (open): "Implement popover attribute and related APIs".
-- jsdom/jsdom#3851 (open): "Implement `:modal` pseudo-class".
-- jsdom/jsdom#2898 (closed): "form submitted despite required input" (interactive validation; the
+- jsdom issue 3721 (open): "Implement popover attribute and related APIs".
+- jsdom issue 3851 (open): "Implement `:modal` pseudo-class".
+- jsdom issue 2898 (closed): "form submitted despite required input" (interactive validation; the
   algorithm now validates, as row 2's `invalid` event shows).
 
 ## Draft upstream issue (for a human to file; not filed)
