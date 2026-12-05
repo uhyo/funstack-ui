@@ -21,7 +21,6 @@
 // entry transition that `data-instant` suppresses on a warm open (counted `transitionrun`). Not
 // covered anywhere automated: the exit animation and Safari's `hint` -> `manual` degradation.
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { userEvent } from "@testing-library/user-event";
 import { Suspense, useState } from "react";
 import type { ComponentPropsWithRef, ReactNode } from "react";
 import { renderToString } from "react-dom/server";
@@ -30,6 +29,14 @@ import type { MockInstance } from "vitest";
 import { createSuspender, silenceErrors, serializedStyle } from "../__tests__/helpers.js";
 import { stubComputedPlacement } from "../__tests__/placement-stub.js";
 import { isPopoverOpen } from "../__tests__/popover-shim.js";
+import {
+  escape,
+  fakeTimeouts,
+  renderAsync,
+  restoreRealTimers,
+  stubFocusVisible,
+  timerUser,
+} from "../__tests__/interest-helpers.js";
 import { CSPProvider } from "../csp/index.js";
 import { TOOLTIP_WARM_RULES } from "./tooltip-warm.js";
 import { Combobox } from "../combobox/index.js";
@@ -77,87 +84,27 @@ const popup = () => screen.getByTestId("popup");
 let showSpy: MockInstance<HTMLElement["showPopover"]>;
 let hideSpy: MockInstance<HTMLElement["hidePopover"]>;
 
-/**
- * jsdom's `:focus-visible` (via @asamuzakjp/dom-selector) keeps heuristic state across tests, so
- * after a few tests a Tab-focused element stops matching. The shim below models the browser rule
- * the Tooltip relies on instead: focus is visible when the last input was a key press, not a
- * pointer press.
- */
-let lastInputWasKeyboard = false;
-const onKeyInput = () => {
-  lastInputWasKeyboard = true;
-};
-const onPointerInput = () => {
-  lastInputWasKeyboard = false;
-};
+stubFocusVisible();
 
 beforeEach(() => {
   showSpy = vi.spyOn(HTMLElement.prototype, "showPopover");
   hideSpy = vi.spyOn(HTMLElement.prototype, "hidePopover");
-  lastInputWasKeyboard = false;
-  document.addEventListener("keydown", onKeyInput, true);
-  document.addEventListener("pointerdown", onPointerInput, true);
-  document.addEventListener("mousedown", onPointerInput, true);
-  const matches = Element.prototype.matches;
-  vi.spyOn(Element.prototype, "matches").mockImplementation(function (
-    this: Element,
-    selector: string,
-  ) {
-    if (selector === ":focus-visible") {
-      return this === this.ownerDocument.activeElement && lastInputWasKeyboard;
-    }
-    return matches.call(this, selector);
-  });
 });
 
 afterEach(() => {
-  document.removeEventListener("keydown", onKeyInput, true);
-  document.removeEventListener("pointerdown", onPointerInput, true);
-  document.removeEventListener("mousedown", onPointerInput, true);
-  vi.useRealTimers();
-  delete (globalThis as { jest?: unknown }).jest;
+  restoreRealTimers();
 });
 
-/**
- * Fake timers plus a `user-event` instance that advances them. Testing Library's async wrapper
- * waits on a `setTimeout(0)` and only advances it when it sees Jest's fake timers, so a minimal
- * `jest` global pointing at vitest's clock is installed for the test (removed in `afterEach`).
- */
+/** Fake timers plus a `user-event` instance that advances them (removed in `afterEach`). */
 function setupTimers() {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  (globalThis as { jest?: unknown }).jest = {
-    advanceTimersByTime: (ms: number) => vi.advanceTimersByTime(ms),
-  };
-  return userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
-}
-
-/** Renders inside an awaited `act` so React can attach its ping to a suspending child. */
-async function renderAsync(ui: ReactNode): Promise<void> {
-  await act(async () => {
-    render(ui);
-  });
+  fakeTimeouts();
+  return timerUser();
 }
 
 function advance(ms: number): void {
   act(() => {
     vi.advanceTimersByTime(ms);
   });
-}
-
-function escape(
-  target: Element = document.activeElement ?? document.body,
-  init: KeyboardEventInit = {},
-): KeyboardEvent {
-  const event = new KeyboardEvent("keydown", {
-    key: "Escape",
-    bubbles: true,
-    cancelable: true,
-    ...init,
-  });
-  act(() => {
-    target.dispatchEvent(event);
-  });
-  return event;
 }
 
 function pointer(
