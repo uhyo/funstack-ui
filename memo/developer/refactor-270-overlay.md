@@ -64,4 +64,5 @@ then-current origin/master, pushed for review before the next. Behaviour-preserv
   for Tab or focus leaving, the `contextmenu` / `pointerdown` of a right- or middle-click
   outside, the `scroll` and `pointerup` of a context menu, the `keydown` / `pointermove` of a
   Menubar switch. It was the popup's `ToggleEvent`. `reason` and the types are unchanged; the
-  `ToggleEvent` now means the browser hid the menu (Escape, a click outside, a script).
+  `ToggleEvent` now means the browser hid the menu (Escape, a press outside that moves no
+  focus, a script; a submenu closed with its menu).

@@ -202,7 +202,8 @@ press or right-click outside, a scroll, a release, a Menubar switch (its `keydow
 `pointermove`), Escape handled in JS (the `keydown`). The `ToggleEvent` (or the dialog's
 `close` event) is `details.event` only when the browser hid the popup: Escape through a close
 watcher, light dismiss, a script, and a popup the browser closed together with the one the
-library hid (a submenu under its menu).
+library hid: a submenu hidden by the platform's cascade under its menu is a browser hide, so its
+Root reports its own `ToggleEvent`, while the menu's Root carries the recorded cause.
 
 ### 3.9.7 What each surface shows after a dismissal
 
