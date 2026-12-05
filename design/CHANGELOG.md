@@ -21603,7 +21603,7 @@ keeps the flagged path's interest open).
   interest closes it (before #269 it stayed until Escape or a press outside). Row in
   `hover-card.browser.test.tsx`, with the link inside the boundary too. (A first version of the
   row needed the link outside: `HoverCard.Trigger` removed `interestfor` in its ref cleanup, and
-  in Chromium a write of `interestfor` while the element has interest leaves it unable to gain
+  in Chromium removing `interestfor` while the element has interest leaves it unable to gain
   interest again, #273. Hiding the link is not the cause; the reviewer's plain-DOM probes in
   `memo/reviewer/review-271.md` show interest coming back after `display: none`. Fixed below.)
 - **#274: HoverCard.Trigger keeps `interestfor` through a detach.** The Trigger's ref removed
@@ -21613,10 +21613,14 @@ keeps the flagged path's interest open).
   and the link was dead. The Trigger now tracks the element that carries the attribute: it is
   removed only when the flag turns off (`disabled`, `experimental_interestFor` false) and moved
   when a different element attaches, never at a detach; an unmounted element leaves the
-  document with it. Measured: re-setting the attribute to the **same value** is a write too and
-  ends the interest the same way (a `MutationObserver` saw one record with the old value equal
-  to the new one, and the link lost `:interest-source`), so the Trigger writes only when the
-  value differs. `hover-card.md` 2.3 and the Trigger's owned keys (3) state it. The `disabled` true→false
+  document with it. Measured: re-setting the attribute to the **same value** is a write too: it
+  ends the link's interest without `loseinterest`, so a card open by interest stays open after
+  the pointer leaves (a `MutationObserver` saw one record with the old value equal to the new
+  one, and the link lost `:interest-source`); unlike a removal, the link gains interest again
+  when the pointer comes back (re-review of #274, R1). So the Trigger writes only when the value
+  differs. Only the library's own attribute is ever removed: a consumer's `interestfor` on a
+  Trigger without the flag is left alone (re-review R2; a first version removed it at mount;
+  jsdom row). `hover-card.md` 2.3 and the Trigger's owned keys (3) state it. The `disabled` true→false
   case still hits #273 (`disabled` must remove the attribute): a row asserts the degraded
   behaviour (the attribute is back, the link opens nothing) and is to be dropped when Chromium
   fixes the bug. Rows (Chromium): inline ref on the Trigger plus a re-render (no attribute

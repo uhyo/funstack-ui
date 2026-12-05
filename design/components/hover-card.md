@@ -266,11 +266,12 @@ Trigger's element detaches (a callback ref whose identity changes, such as an in
 and not re-set to the value it already has. It is removed only when the flag turns off
 (`disabled`, or `experimental_interestFor` false) and moved when a different element attaches.
 The reason is a Chromium bug (#273): any write of `interestfor` (a removal, or a set, even to
-the same value) while the element has interest ends that interest without a `loseinterest`, and
-the element never gains interest again. So a card open by interest would stay open after the
-pointer left, and the link would be dead. `disabled` going true and back to false while the link
-has interest still hits it: after that the link opens nothing (a row pins the degraded
-behaviour).
+the same value) while the element has interest ends that interest without `loseinterest`, so a
+card open by interest stays open after the pointer leaves. A removal also leaves the element
+unable to gain interest again: the link is dead. `disabled` going true and back to false while
+the link has interest still hits it: after that the link opens nothing (a row pins the degraded
+behaviour). Only the library's own attribute is ever removed: a consumer's `interestfor` on a
+Trigger whose flag is off is left alone.
 
 What the flag adds over the JS path: long-press on touch in Chromium (a context-menu item on a
 link, immediate on a button; "explicit interest", which a press outside or Escape ends), the

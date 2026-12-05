@@ -37,7 +37,8 @@ with an inline `ref` on its Popup now still closes when interest is lost after a
 - #274: `hover-card-trigger.tsx` tracks `attributed` (element carrying the attribute). No removal
   in the ref cleanup; removed when the flag turns off or moved to a different element. Also
   **never re-set to the same value**: measured that a same-value `setAttribute` while the link has
-  interest kills interest exactly like a removal (MutationObserver: one record, old == new;
+  interest ends that interest without `loseinterest` (card stays open after leaving), but unlike
+  a removal the link gains interest again when the pointer comes back (re-review R1) (MutationObserver: one record, old == new;
   `:interest-source` false after). Worth adding to #273's upstream report.
 - Rows (Chromium): Trigger inline ref + re-render; `<Activity>` hide of the Trigger; disabled
   true->false degraded row (attribute back, opens nothing). Old Trigger: the first two plus L2 fail.
@@ -49,3 +50,11 @@ with an inline `ref` on its Popup now still closes when interest is lost after a
 HoverCard with `experimental_interestFor` (Chromium) no longer stays open after the pointer
 leaves when its Trigger has an inline `ref` and re-renders, or when an `<Activity>` hid the
 Trigger; the link keeps opening the card (#274).
+
+## Round 3 (re-review of b22528a2: R1, R2, nit)
+
+- R1 wording fixed (hover-card.md 2.3, trigger comment, CHANGELOG #274 bullet, this memo).
+- R2: `writeInterestFor` no longer removes from the target when the flag is off; only the
+  element the library wrote (`attributed`) loses it. jsdom rows: consumer `interestfor` kept
+  (flag never on, disabled toggled; fails with the old code), flag on -> off removes.
+- Nit: degraded `disabled` row comment says only the pointer is driven.

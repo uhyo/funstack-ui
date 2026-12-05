@@ -597,8 +597,8 @@ describe("HoverCard (browser)", () => {
 
     // Degraded, by a Chromium bug (#273): `disabled` must remove `interestfor` (design 2.3), and
     // removing it while the link has interest leaves the link unable to gain interest again. So
-    // after `disabled` goes back to false the attribute is back but neither the pointer nor
-    // focus opens the card. When this row fails, Chromium fixed it: drop the row and #273's note.
+    // after `disabled` goes back to false the attribute is back but the pointer (the only input
+    // driven here) opens nothing. When this row fails, Chromium fixed it: drop the row and #273's note.
     it("disabled true then false while the link has interest: the link gains no interest again (Chromium bug #273)", async () => {
       const onOpenChange = vi.fn();
       const openChangeAction = vi.fn();
