@@ -550,3 +550,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-05 #190 standalone repro done (memo/developer/repro-190/, 195dd6ef): crashes Chrome 159.0.8143.0-160.0.8169.0, incl. 159 Beta 8154.33 (Stable 2026-12-08); fixed 160.0.8170.0 (not merged to 159). Playwright 1.66 (Chromium 160.0.8195.7) ok -> unpin then. crbug report = human task (draft in README; ask for 159 merge).
 2026-12-05 #190: user — no library workaround; upstream report + wait for Chrome 160 stable; unpin playwright at 1.66.
 2026-12-05 0.1.0-beta.11 RELEASED (latest=beta=beta.11): #263 step-out criterion, #260/#261/#262 docs, deps. Open: #269 (nit), #268 (jsdom :user-invalid), #190 (wait Chrome 160 / PW 1.66), #162, #178.
+2026-12-05 #268 docs-only done (Field 'Testing in jsdom' section + stub, repro memo/developer/repro-268/; 20de8261..3e790dad). Upstream jsdom report = human task (draft in README; no existing upstream issue). Issue kept open for that.
