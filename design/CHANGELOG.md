@@ -21570,3 +21570,38 @@ From the #263 re-review (`memo/reviewer/review-263.md`, R1). Decided by the lead
   open after it steps out and comes back). Each part of the fix is load-bearing: without the
   echo guard in `handleHidden` the panel rows fail, without the commit clearing the Trigger-open
   rows fail (the #263 one included), without both all the refused rows fail.
+
+## 2026-12-05, #271 and the #269 review: interest state belongs to the element (`dev/271`)
+
+From `memo/reviewer/review-269.md` (side note, L1, L2, nits) and issue #271. Decided by the
+lead's task brief. Changed: `popover.md` 2.5 "Closes when hidden" (L1 stated, nits), 2.9 (what
+the Popup remembers about interest belongs to the element); `hover-card.md` 2.5 close table
+(the "what is around it hides" row: a refused close keeps the flagged path's interest open).
+
+- **#271.** An inline callback ref on `Popover.Popup` / `HoverCard.Popup` gives a new merged ref
+  every render (`useRender` memoises on the consumer's ref), so React detaches and re-attaches
+  the same element; the detach ran `useInterestDismiss().reset()`, which forgot the interest
+  invoker and cancelled a pending lost-interest hide, and the popup then ignored lost interest
+  (Chromium, 5 / 5 in the reviewer's probe). `reset()` at detach is replaced by `attach(element)`
+  at attach: a different element forgets the invoker, the pending hide and its `toggle` mark;
+  the same element keeps them. A pending hide on an element that left captured it and does
+  nothing once it is hidden. The #159 replay still sees the mark dropped (the new element's
+  attach runs before the replay task). Rows: Popover and HoverCard, inline ref plus a re-render
+  while shown, then lost interest closes (both fail without the change).
+- **L1, not fixed, documented.** A close the parent accepts and an open it sets again, both
+  committed while a boundary hides the Popup, leave the interest flag set. An open generation
+  does not help: the parent's re-open is not a request (nothing bumps `openGeneration`), and
+  React may render the hidden subtree once with the last value, so neither the Popup nor a Root
+  inside the same boundary ever sees `false`. The pair is indistinguishable from a refusal. The
+  consequence is narrow and reported: that open closes at the next hide of its surroundings
+  (`onOpenChange(false, { reason: "dismiss" })`, the parent decides) instead of stepping out;
+  lost interest is unaffected (the button's interest ended inside the hide).
+- **L2.** HoverCard's flagged path shares the flag: a controlled card whose parent refuses the
+  close when its surroundings hide comes back still an interest open, and the next loss of
+  interest closes it (before #269 it stayed until Escape or a press outside). Row in
+  `hover-card.browser.test.tsx`. Measured: with the link itself inside the hidden `<Activity>`,
+  Chromium grants the link no interest again (pointer or keyboard focus) while the card is
+  shown, so the row keeps only the card inside the boundary.
+- **Nits.** popover.md 2.5 reflowed and the fact table cited as 2.3; the
+  `closes-when-hidden` header comment reflowed; its third row's name says the interest half runs
+  in Chromium only.

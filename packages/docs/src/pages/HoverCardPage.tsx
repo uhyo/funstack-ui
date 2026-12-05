@@ -160,8 +160,9 @@ export function HoverCardPage() {
         <code>&lt;Activity&gt;</code> hides it, an open card closes: its Root gets{" "}
         <code>onOpenChange(false, {'{ reason: "dismiss" }'})</code> once, and the card is still
         closed when they come back. A controlled Root whose parent keeps <code>open</code> refuses
-        the close and is shown again with them, without moving focus. The close does not wait for{" "}
-        <code>closeDelay</code>. See{" "}
+        the close and is shown again with them, without moving focus; with{" "}
+        <code>experimental_interestFor</code> the next loss of interest still closes it. The close
+        does not wait for <code>closeDelay</code>. See{" "}
         <a href="/components/popover#which-come-back">Which popups come back</a>.
       </p>
 

@@ -5,7 +5,8 @@
 // where a press leaves focus, and the `interestfor` flag in Chromium (elsewhere the JS path runs
 // under it). Real input comes from Playwright (`userEvent` from `vitest/browser`, `mouse`). The
 // card's updates land in timers outside any `act` scope, so the rows leave the act environment.
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
+import { Activity, useState } from "react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -416,6 +417,94 @@ describe("HoverCard (browser)", () => {
       await quietPeriod(600, "a focus restore to the link would grant interest and re-open it");
       expect(isOpen()).toBe(false);
       expect(trigger()).not.toHaveFocus();
+    });
+
+    // #271: an inline callback ref detaches and re-attaches the Popup's element at every render;
+    // the interest invoker must survive that.
+    it("an inline ref and a re-render while shown: lost interest still closes it", async () => {
+      const onOpenChange = vi.fn();
+      const props = (label: string) => ({
+        root: { delay: 100, closeDelay: 100, onOpenChange },
+        trigger: { experimental_interestFor: true },
+        popup: { ref: (_element: HTMLElement | null) => {} },
+        content: <span>{label}</span>,
+      });
+      const { rerender } = render(<Harness {...props("first")} />);
+      await userEvent.hover(trigger());
+      await expect.poll(isOpen, { timeout: 3000 }).toBe(true);
+      rerender(<Harness {...props("second")} />);
+      expect(isOpen()).toBe(true);
+      await userEvent.hover(after());
+      await expect.poll(isOpen, { timeout: 3000 }).toBe(false);
+      await expect.poll(() => onOpenChange.mock.calls.length).toBe(1);
+      expect(onOpenChange.mock.calls[0]?.[1].event.type).toBe("loseinterest");
+    });
+
+    // #269 (L2 of its review): a controlled card whose parent refuses the close when what is
+    // around it hides comes back still an interest open, so lost interest closes it. Only the
+    // card is inside the boundary: a link hidden by an `<Activity>` while it had interest gains
+    // none again in Chromium while the card is shown (#271 notes).
+    it("refused close when its boundary hides: shown again, lost interest closes it", async () => {
+      const onOpenChange = vi.fn();
+      const control = { setMode: (_mode: "visible" | "hidden") => {} };
+      let refusals = 1;
+      function Host() {
+        const [mode, setMode] = useState<"visible" | "hidden">("visible");
+        const [open, setOpen] = useState(false);
+        control.setMode = setMode;
+        return (
+          <div style={{ padding: 80, display: "flex", gap: 40, alignItems: "flex-start" }}>
+            <button type="button">Before</button>
+            <HoverCard.Root
+              delay={100}
+              closeDelay={100}
+              open={open}
+              openChangeAction={(next) => setOpen(next)}
+              onOpenChange={(next, details) => {
+                onOpenChange(next, details);
+                if (refusals-- <= 0) setOpen(next);
+              }}
+            >
+              <HoverCard.Trigger
+                href="#ada"
+                experimental_interestFor
+                onClick={(event) => event.preventDefault()}
+                style={{ display: "inline-block", width: 100, height: 24 }}
+              >
+                @ada
+              </HoverCard.Trigger>
+              {/* Only the card is inside the boundary: the link keeps its box. */}
+              <Activity mode={mode}>
+                <HoverCard.Popup
+                  data-testid="popup"
+                  style={{ margin: 0, padding: 8, border: 0, width: 160 }}
+                >
+                  <span>Ada Lovelace</span>
+                </HoverCard.Popup>
+              </Activity>
+            </HoverCard.Root>
+            <button type="button">After</button>
+          </div>
+        );
+      }
+      render(<Host />);
+      await userEvent.hover(trigger());
+      await expect.poll(isOpen, { timeout: 3000 }).toBe(true);
+      await act(async () => control.setMode("hidden"));
+      await expect.poll(() => onOpenChange.mock.calls.length).toBe(1);
+      expect(onOpenChange.mock.calls[0]?.[1]).toMatchObject({ reason: "dismiss" });
+      await act(async () => control.setMode("visible"));
+      await expect.poll(isOpen, { timeout: 3000 }).toBe(true);
+      onOpenChange.mockClear();
+      // Chromium ended the link's interest inside the hide: interest again, then lose it.
+      await userEvent.hover(before());
+      await userEvent.hover(trigger());
+      await quietPeriod(300, "interest regained; the card stays");
+      expect(isOpen()).toBe(true);
+      await userEvent.hover(after());
+      await expect.poll(isOpen, { timeout: 3000 }).toBe(false);
+      await expect.poll(() => onOpenChange.mock.calls.length).toBe(1);
+      expect(onOpenChange.mock.calls[0]?.[1].event.type).toBe("loseinterest");
     });
 
     it("disabled removes interestfor and closes a shown card", async () => {

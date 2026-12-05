@@ -459,7 +459,7 @@ export function usePopoverPopup(
   // `toggle` would have done. The lost element is hidden; its shown mirror and `whileShown` listeners went at detach.
   const replayLostHide = (element: HTMLElement): void => {
     flags.endClose();
-    // Echo `false`: only facts are replayed. `lostInterest` `false`: the detach's `interest.reset()`
+    // Echo `false`: only facts are replayed. `lostInterest` `false`: the new element's `interest.attach()`
     // dropped the mark, as `takeLostInterest()` would read now; a lost-interest hide never has
     // focus inside (interest is lost once focus left), so no focus return follows from it.
     handleHidden(element, undefined, false, false);
@@ -540,11 +540,13 @@ export function usePopoverPopup(
           : // A <div> or <dialog> inside a <p> breaks the server HTML (conventions 9.5).
             paragraphBreakMessage(part, element, elements.includes("SPAN"))),
   );
-  const resetInterest = interest.reset;
+  const attachInterest = interest.attach;
   const setElement = useCallback(
     (element: HTMLElement) => {
       checkElement?.(element);
       popupRef.current = element;
+      // Interest state is forgotten only for a different element, not at every detach (#271).
+      attachInterest(element);
       // A new element (a remount mid-hide): the old one's `toggle` never comes (#159). A lost
       // fact is replayed a timer task later, unless the Popup unmounted meanwhile; also while a
       // Suspense boundary hides it (the fact happened before the hide).
@@ -580,7 +582,6 @@ export function usePopoverPopup(
 
       return () => {
         for (const [type, listener] of listeners) element.removeEventListener(type, listener);
-        resetInterest();
         stopListeningWhileShown();
         if (isLibrary) setShown(false);
         autofocused?.removeAttribute("autofocus");
@@ -596,7 +597,7 @@ export function usePopoverPopup(
       latestWhileShown,
       isLibrary,
       staticFocus,
-      resetInterest,
+      attachInterest,
     ],
   );
 
