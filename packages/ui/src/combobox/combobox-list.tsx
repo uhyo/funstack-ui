@@ -72,7 +72,7 @@ export function ComboboxList({ className, style, children, render, ...rest }: Co
         "which is the element the library shows and hides.",
   );
   const { listRef, registerList } = ctx;
-  // The owner's `aria-controls` names this element only while it is mounted (#236).
+  // The owner's `aria-controls` names this element only while it is mounted (conventions 1.1.1).
   useLayoutEffect(registerList, [registerList]);
   // A mounted Label registers in a layout effect whose re-render is flushed before the check's
   // microtask, so `aria-labelledby` is in the DOM by then if it ever will be.

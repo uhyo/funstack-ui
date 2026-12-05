@@ -9,16 +9,16 @@ export type SwipeDirection = "up" | "down" | "left" | "right";
 /** How far a press must move before it is a drag or is dropped, in px. */
 export const SWIPE_SLOP = 6;
 /** A release at least this fraction of the extent toward the edge dismisses. */
-export const SWIPE_DISMISS_FRACTION = 0.25;
+const SWIPE_DISMISS_FRACTION = 0.25;
 /** A release at least this fast toward the edge dismisses, in px/ms. */
-export const SWIPE_FLICK_VELOCITY = 0.5;
+const SWIPE_FLICK_VELOCITY = 0.5;
 /** A release moving back faster than this (away from the edge) returns, in px/ms. */
-export const SWIPE_REVERSAL_VELOCITY = 0.1;
+const SWIPE_REVERSAL_VELOCITY = 0.1;
 /** The release velocity is measured over this much of the gesture's end, in ms. */
-export const SWIPE_VELOCITY_WINDOW = 100;
+const SWIPE_VELOCITY_WINDOW = 100;
 
 /** The unit vector of a direction. */
-export function swipeVector(direction: SwipeDirection): readonly [x: number, y: number] {
+function swipeVector(direction: SwipeDirection): readonly [x: number, y: number] {
   switch (direction) {
     case "up":
       return [0, -1];

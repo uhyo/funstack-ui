@@ -20,16 +20,16 @@ export interface PartPresence {
 /**
  * Tracks whether an optional part whose id another element references (an `aria-labelledby` /
  * `aria-describedby` token) is mounted, so the reference is never left dangling after the first
- * commit (#217). Unlike `useRegisterCount`, which starts at none, the part counts as present until
- * the owner has committed once: the server HTML carries the reference whenever the part may be
- * rendered, and the hydration render matches it. The owner's own layout effect, which runs after
- * its children's, then settles the real presence before the first paint, and every registration
- * or unregistration after it updates it. Only a change schedules a render.
+ * commit (conventions 1.1.1). Unlike `useRegisterCount`, which starts at none, the part counts as
+ * present until the owner has committed once: the server HTML carries the reference whenever the
+ * part may be rendered, and the hydration render matches it. The owner's own layout effect, which
+ * runs after its children's, then settles the real presence before the first paint, and every
+ * registration or unregistration after it updates it. Only a change schedules a render.
  *
  * `initial` overrides the "present until the first commit" assumption for an owner that knows at
  * render whether the part can be rendered: the Combobox and MultiSelect List exists only while
  * the popup is open, so their Roots pass the committed open state, which the server render and
- * the hydration render read alike (conventions 1.1.1, #236).
+ * the hydration render read alike (conventions 1.1.1).
  */
 export function usePartPresence(initial = true): PartPresence {
   const countRef = useRef(0);
@@ -84,7 +84,7 @@ function presentKeys(counts: ReadonlyMap<string, number>): Set<string> {
 
 /**
  * `usePartPresence` with one part per key: the Tabs Panels by `value`, which their Tabs reference
- * through `aria-controls` (conventions 1.1.1, #241). Registrations are counted per key, so two
+ * through `aria-controls` (conventions 1.1.1). Registrations are counted per key, so two
  * parts with one key (a consumer error, or StrictMode's double effects) keep the key present
  * until both are gone. Every key is present until the owner's first commit, whose layout effect
  * (after its children's) settles the real set before paint; after that only a change of the set

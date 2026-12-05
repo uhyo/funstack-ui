@@ -110,7 +110,7 @@ export function PopoverRoot({
     onOpenChange,
     details: popoverDetails,
   });
-  // The Popup names a Title and a Description only while they are mounted (conventions 1.1.1, #218).
+  // The Popup names a Title and a Description only while they are mounted (conventions 1.1.1).
   const parts = useTitleDescriptionPresence(root.ids);
   const context = useMemo<PopoverContextValue>(() => ({ ...root, parts }), [root, parts]);
 

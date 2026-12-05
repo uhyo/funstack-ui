@@ -138,7 +138,7 @@ export function ComboboxPopup({
     keepMounted,
     transition,
     // Focus in the input holds it open, and a hide of what is around it takes focus away: it closes
-    // rather than step out (conventions 3.9.16, "Which popups come back"; #263).
+    // rather than step out (conventions 3.9.16, "Which popups come back").
     closesWhenHidden: true,
     // While shown, a press on a foreign invoker of the popup keeps focus in the input (design
     // 5.4).
@@ -198,7 +198,7 @@ export function ComboboxPopup({
     element,
     popover.deferred,
   );
-  // Step one of a closed Popup's two-step mount renders nothing (conventions 5.1, #257).
+  // Step one of a closed Popup's two-step mount renders nothing (conventions 5.1).
   return rendered ? boundary : null;
 }
 

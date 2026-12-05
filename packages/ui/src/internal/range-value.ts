@@ -32,6 +32,7 @@ export type RangeLocale = string | readonly string[];
  * One `Intl.NumberFormat` per `locale` + `format`, so an update loop does not construct one per
  * render. Bounded: past 32 entries the oldest is dropped. The key is JSON, as in
  * `number-field/number-field-format.ts`, so a list and a string never collide.
+ * Exported for tests only.
  */
 export function getNumberFormat(
   locale: RangeLocale | undefined,

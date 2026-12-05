@@ -74,7 +74,7 @@ export function listenDialogDismiss(
   const listeners: [string, EventListener][] = [];
 
   // Non-modal dialogs get no close watcher Escape from the platform (design 2.6). Record at the
-  // dialog, decide last (#177, conventions 15 rule 4): a capture listener on the dialog records
+  // dialog, decide last (conventions 15 rule 4): a capture listener on the dialog records
   // the Escape and the inner-layer snapshot (the path is complete there in any shadow mode, and
   // no close watcher has closed a layer yet); `decideEscapeLast` decides after every element and
   // document listener, or after the dispatch when propagation was stopped, with the global

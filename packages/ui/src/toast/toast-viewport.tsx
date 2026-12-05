@@ -205,9 +205,9 @@ export function ToastViewport({
   };
 
   /**
-   * A toast's `onClose` (#148: a handler, not an action): called synchronously where the close is
-   * applied to the queue, after the entry is marked ending, outside any transition, and not
-   * awaited (`callUrgentHandler`: a throw or a returned promise's rejection goes to
+   * A toast's `onClose` (conventions 2.1: a handler, not an action): called synchronously where the
+   * close is applied to the queue, after the entry is marked ending, outside any transition, and
+   * not awaited (`callUrgentHandler`: a throw or a returned promise's rejection goes to
    * `reportError`, the queue write above stands).
    */
   const callCloseHandlers = (

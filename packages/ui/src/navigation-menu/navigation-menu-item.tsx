@@ -143,7 +143,7 @@ export function NavigationMenuItem({
           // pending (#276; Menubar's check).
           !hiddenBeforeToggle() &&
           // A panel that stepped out with a container that hid is not an open still pending,
-          // and that hide's focus move is not the user leaving it (#259).
+          // and that hide's focus move is not the user leaving it (conventions 3.9.16).
           !(popup !== null && isSteppedOut(popup))
         ) {
           requestClose(event, "dismiss");

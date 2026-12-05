@@ -84,7 +84,7 @@ function closeMenu(menu: MenubarMenu, event: Event): void {
   } else if (
     menu.intended() &&
     !menu.hiddenBeforeToggle() &&
-    // Stepped out with a container that hid (#259): not an open still pending.
+    // Stepped out with a container that hid (conventions 3.9.16): not an open still pending.
     !(popup !== null && isSteppedOut(popup))
   ) {
     menu.supersede(event);

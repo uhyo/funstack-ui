@@ -344,8 +344,8 @@ export function ToggleGroupRoot(props: ToggleGroupRootProps) {
       ...(details.removed.length > 0 ? ["fsui-toggle-group-release"] : []),
     ],
     // Multiple: a patch, re-based on the committed set; it is also how the uncontrolled commit is
-    // folded over the resolved dispatches (#150). Exclusive is single-valued: no reducer, so the
-    // optimistic value is `next` and the latest dispatch commits it, like Tabs.
+    // folded over the resolved dispatches (conventions 3.3). Exclusive is single-valued: no
+    // reducer, so the optimistic value is `next` and the latest dispatch commits it, like Tabs.
     reducer: mountExclusive ? undefined : (prev, _next, details) => applyPatch(prev, details),
     warn: { component: "ToggleGroup.Root", prop: "value" },
   });

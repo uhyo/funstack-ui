@@ -774,7 +774,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     }
   });
   // The List the Input's and Trigger's `aria-controls` name, only while it is mounted
-  // (conventions 1.1.1, #236): closed, the Popup renders no children.
+  // (conventions 1.1.1): closed, the Popup renders no children.
   // Seeded with the open state: a closed Popup renders no List, on the server too, so the server
   // HTML of a closed Root has no dangling `aria-controls`; hydration reads the same state.
   const { present: listPresent, register: registerList } = usePartPresence(popover.deferred);

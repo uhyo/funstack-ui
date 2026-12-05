@@ -90,7 +90,7 @@ export function MenuSubmenuTrigger({
   // Its prop, its `render` element's `disabled` or an outer part (conventions 3.6.2).
   const avail = availability(rest, render, { disabled: disabledProp });
   const { disabled } = avail;
-  // The submenu Popup is labelled by this id only while it is mounted (#218).
+  // The submenu Popup is labelled by this id only while it is mounted (conventions 1.1.1).
   const { registerTrigger } = menu;
   useLayoutEffect(registerTrigger, [registerTrigger]);
   useDevWarning(

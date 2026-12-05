@@ -12,7 +12,7 @@ const isDev = process.env.NODE_ENV !== "production";
  * renders no boundary at all.
  *
  * - A string `c` other than `"none"` (`"auto"` included) is a type map keyed on the owner's
- *   instance type (#242, conventions 5.1 "The instance type"):
+ *   instance type (conventions 5.1 "The instance type"):
  *   `default={{ [instanceType]: c, default: "none" }}` (memoised), `enter={c}`, `exit={c}`.
  *   react-dom names every boundary whose `update` class is not `"none"` for the commit's types,
  *   before it knows whether the boundary changed, in every transition, retry or idle commit,
@@ -29,7 +29,7 @@ const isDev = process.env.NODE_ENV !== "production";
  * Exits and updates of a `"none"` boundary are free, so an explicit `transition="none"` keeps the
  * boundary and lets a consumer switch between `"none"` and a class without remounting.
  *
- * **Live for one commit** (conventions 5.1, #251 rulings): the string's map is named only in the
+ * **Live for one commit** (conventions 5.1): the string's map is named only in the
  * render where `value` (the value the boundary shows: an overlay's deferred `open`, a Panel's
  * deferred value, a Button's `pending`) differs from the value of the last commit, and is
  * `"none"` again once a passive effect has recorded it. React queues the types of a transition

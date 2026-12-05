@@ -48,7 +48,7 @@ export function useDialogTitle(
   namespace: DialogNamespace,
 ): ReactNode {
   const ctx = useDialogContext(`${namespace}.Title`);
-  // The Popup's `aria-labelledby` names it only while it is mounted (#218).
+  // The Popup's `aria-labelledby` names it only while it is mounted (conventions 1.1.1).
   const { registerTitle } = ctx.parts;
   useLayoutEffect(registerTitle, [registerTitle]);
   const state: DialogTitleState = { open: ctx.deferred, modal: ctx.modal };

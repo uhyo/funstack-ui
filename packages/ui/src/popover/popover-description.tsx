@@ -43,7 +43,7 @@ export function PopoverDescription({
   ...rest
 }: PopoverDescriptionProps) {
   const ctx = usePopoverContext("Popover.Description");
-  // The Popup's `aria-describedby` names it only while it is mounted (#218).
+  // The Popup's `aria-describedby` names it only while it is mounted (conventions 1.1.1).
   const { registerDescription } = ctx.parts;
   useLayoutEffect(registerDescription, [registerDescription]);
   const state = usePopoverPopupState(ctx);

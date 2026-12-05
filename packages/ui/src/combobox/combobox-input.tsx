@@ -196,7 +196,7 @@ export function ComboboxInput({ className, style, render, ...rest }: ComboboxInp
     "aria-autocomplete": "list",
     // Shown (the listbox is in the top layer); `data-open` is the optimistic one.
     "aria-expanded": popover.shown,
-    // Only while the List is mounted (conventions 1.1.1, #236): closed, the Popup renders none.
+    // Only while the List is mounted (conventions 1.1.1): closed, the Popup renders none.
     ...(ctx.listPresent && { "aria-controls": ids.list }),
     "aria-activedescendant":
       ctx.activeValue === null ? undefined : optionId(ids.optionPrefix, ctx.activeValue),

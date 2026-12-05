@@ -42,9 +42,9 @@ export interface UseControllableActionOptions<T, Details extends ActionDetails> 
    *
    * With a reducer, uncontrolled state is also committed through it: once every overlapping
    * dispatch has settled, the dispatches that resolved are folded onto the committed value in
-   * dispatch order, and a rejected one leaves no trace (#150). Without one, the latest dispatch's
-   * `next` is committed when it resolves (the latest-dispatch guard). A dispatch made with
-   * `{ whole: true }` bypasses the reducer: its `next` replaces the value in both places.
+   * dispatch order, and a rejected one leaves no trace (conventions 3.3). Without one, the latest
+   * dispatch's `next` is committed when it resolves (the latest-dispatch guard). A dispatch made
+   * with `{ whole: true }` bypasses the reducer: its `next` replaces the value in both places.
    */
   reducer?: (prev: T, next: T, details: Details) => T;
   /**
@@ -100,7 +100,7 @@ export interface ControllableAction<T, Details extends ActionDetails> {
    */
   readonly adopt: (next: T) => void;
   /**
-   * A fact (#148, conventions 3.9.5): `next` is already true in the DOM
+   * A fact (conventions 3.9.5): `next` is already true in the DOM
    * (the browser hid a popup the library did not hide). Supersedes every dispatch in flight (none
    * of them commits uncontrolled state; a later rejection is reported, not thrown), makes `next`
    * the in-flight intent, drops the optimistic patches of those dispatches, and in uncontrolled
@@ -200,7 +200,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
   // deferred"): hiding cannot suspend, and the apply effects compare the DOM with the fact's
   // value in that commit. Only while `committed` is still the fact's value: an urgent-path
   // write that lands before the fact's deferred commit must be deferred itself, or content
-  // that suspends would mount urgently and show a fallback (#206 review N1). On the first
+  // that suspends would mount urgently and show a fallback. On the first
   // render both return their argument (hydration).
   const deferredCommitted = useDeferredValue(committed);
   const deferredEpoch = useDeferredValue(epoch);
@@ -295,7 +295,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       // The urgent path (conventions 2.3, 3.3): uncontrolled with no action prop, nothing to
       // await. Any action prop, even one that returns no promise, takes the awaited path below:
       // its `setState` calls are transition updates that a pending action holds, and content
-      // they drive would show the new value with stale consumer state meanwhile (#206 S3(f)).
+      // they drive would show the new value with stale consumer state meanwhile.
       // A stateless dispatch writes nothing and has no urgent path.
       if (!isControlled && !stateless && action === undefined) {
         // Supersede every dispatch in flight as a later awaited dispatch would: none of them
@@ -320,7 +320,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
         }
         // The companion transition (conventions 5.1): the dispatch's types on the deferred
         // commit. Started whenever there are types: it starts no view transition of its own,
-        // idle or held, a consumer's boundary nearby included (#206 S2).
+        // idle or held, a consumer's boundary nearby included (internal-hooks.md 3.4).
         const types = transitionTypes?.(next, prev, details) ?? [];
         if (types.length > 0) {
           startTransition(() => {
@@ -368,7 +368,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
           if (isHandledRejection(error)) return;
           // The latest dispatch's rejection takes React's own route to the boundary while the
           // owner is there to render it. React drops a superseded one (it keeps only the newest
-          // thenable) and one whose owner unmounted or is hidden: reported instead (2.4, #152).
+          // thenable) and one whose owner unmounted or is hidden: reported instead (2.4).
           if (id === latest.current && connected.current) throw error;
           reportDropped(error);
           return;
@@ -408,8 +408,8 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       latest.current += 1;
       latestWrite.current += 1;
       if (inFlight.current.count > 0) inFlight.current.next = next;
-      // An urgent write no commit contains yet stops being the intent: the fact is (#206
-      // review N2). Same serial, so it is dropped with that write's commit.
+      // An urgent write no commit contains yet stops being the intent: the fact is the intent
+      // now. Same serial, so it is dropped with that write's commit.
       const urgent = urgentIntent.current;
       if (urgent !== null) urgentIntent.current = { next, serial: urgent.serial };
       burst.current = [];

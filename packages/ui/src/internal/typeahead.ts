@@ -2,7 +2,7 @@
 // the characters typed within 500 ms, matched case-insensitively as a prefix. No "use client"
 // directive: pure functions over a mutable buffer (conventions 7.1).
 
-/** Buffer lifetime after the last keystroke (menu.md 5.1). */
+/** Buffer lifetime after the last keystroke (menu.md 5.1). Exported for tests only. */
 export const TYPEAHEAD_RESET_MS = 500;
 
 /** The typed prefix and the time of its last character. Kept in a ref by the part. */

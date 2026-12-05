@@ -107,7 +107,7 @@ export function ToastRoot({
     () => ({ title: `${baseId}title`, description: `${baseId}description` }),
     [baseId],
   );
-  // The Root names a Title and a Description only while they are mounted (#218).
+  // The Root names a Title and a Description only while they are mounted (conventions 1.1.1).
   const parts = useTitleDescriptionPresence(ids);
   const elementRef = useRef<HTMLElement | null>(null);
   const titleRef = useRef<HTMLElement | null>(null);
@@ -297,7 +297,7 @@ export function ToastRoot({
   const libraryProps: ComponentPropsWithRef<"div"> & DataAttributes = {
     role: priority === "high" ? "alertdialog" : "dialog",
     tabIndex: 0,
-    // Only the parts that are mounted (#218); a key without one is omitted.
+    // Only the parts that are mounted (conventions 1.1.1); a key without one is omitted.
     ...titleDescriptionRefs(parts),
     inert: item.ending || undefined,
     "data-type": item.type,

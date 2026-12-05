@@ -44,7 +44,7 @@ export function useToastViewportContext(part: string): ToastViewportContextValue
 export interface ToastRootContextValue {
   readonly toast: ToastItem;
   readonly ids: { readonly title: string; readonly description: string };
-  /** Which of Title and Description are mounted: the Root names a part only then (#218). */
+  /** Which of Title and Description are mounted; the Root names only those (conventions 1.1.1). */
   readonly parts: TitleDescriptionPresence;
   /** Root state, so Title and Description can resolve their function props against it. */
   readonly state: ToastRootState;

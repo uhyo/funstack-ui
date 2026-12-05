@@ -46,7 +46,7 @@ export interface MultiSelectGroupProps extends Omit<
 
 /**
  * A labelled set of options: `<div role="group" aria-labelledby>` named by the
- * `MultiSelect.GroupLabel` inside it, while one is mounted (#218). Owned keys: `role`,
+ * `MultiSelect.GroupLabel` inside it, while one is mounted (conventions 1.1.1). Owned keys: `role`,
  * `aria-labelledby` (token-merged).
  *
  * @see https://ui.funstack.work/components/multi-select

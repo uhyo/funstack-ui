@@ -21788,3 +21788,16 @@ notes and the old-to-new map: `memo/architect/nested-popups-split.md`).
 - **Not done here.** 3.9.16 and the mechanism still restate each other in places (audit item
   2), and three places where the two texts do not say the same thing were kept as they are and
   listed in the memo: the move was to be content-preserving.
+
+## 2026-12-05, #270 A8: Field internals (`refactor/270-small`)
+
+Refactor, no behaviour change (user decision on #270: the A plan, rank 8 of
+`memo/architect/refactor-audit-2.md`).
+
+- `field-form.md` 7.5: `useNextValidity()` returns a `NextValidity`, the same function plus
+  `native(element)` for the controls whose element already holds the requested value
+  (Checkbox / Switch, RadioGroup, Select, TextField, NumberField), which all wrote
+  `nextValidity(el === null || nativeValid(el), null)`.
+- `field-root.tsx`: the validity element (`validityElement?.() ?? validityElementOf(element)`)
+  and the value `validate` reads (form owner's data, patched, the entry under `name`) are each
+  one module function, used by `writeSlot`, `validateNext` and the outside-`invalid` listener.

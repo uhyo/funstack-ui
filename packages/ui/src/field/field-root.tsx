@@ -148,6 +148,30 @@ function mirrorEquals(a: Mirror, b: Mirror): boolean {
   );
 }
 
+/**
+ * The element whose validity is real (field-form.md, `validityElement`): the control's
+ * `validityElement` when it declares one, else the validatable element it renders.
+ */
+function validityTarget(registration: FieldControlRegistration): ValidatableElement | null {
+  return registration.validityElement?.() ?? validityElementOf(registration.element);
+}
+
+/**
+ * What `validate` reads (design 2.1, 7.5): the data of `el`'s form owner (empty without one),
+ * with `patch` applied, and the entry under `name` as a string (`""` when absent or a file).
+ */
+function validateInput(
+  el: ValidatableElement | null,
+  name: string | undefined,
+  patch: ((formData: FormData) => void) | null,
+): { readonly formData: FormData; readonly value: string } {
+  const owner = el?.form ?? null;
+  const formData = owner === null ? new FormData() : new FormData(owner);
+  patch?.(formData);
+  const entry = name === undefined ? null : formData.get(name);
+  return { formData, value: typeof entry === "string" ? entry : "" };
+}
+
 /** `FormData` entries as comparable strings; a `File` counts as unchanged (design 3.2 item 2). */
 function entryStrings(entries: readonly FormDataEntryValue[]): string[] {
   return entries.map((entry) => (typeof entry === "string" ? entry : "\u0000file"));
@@ -232,7 +256,8 @@ export function FieldRoot({
   }, []);
 
   // The optional parts a control references (design 4.2, "Referenced only while mounted"): each
-  // id is listed only while its part is mounted, assumed mounted until the first commit (#217).
+  // id is listed only while its part is mounted, assumed mounted until the first commit
+  // (field-form.md 4.2).
   const { present: labelPresent, register: registerLabel } = usePartPresence();
   const { present: descriptionPresent, register: registerDescription } = usePartPresence();
   const {
@@ -302,14 +327,11 @@ export function FieldRoot({
       // element whose `:user-invalid` the user's interaction sets; the same for every control but
       // NumberField.
       const surface = validityElementOf(registration.element);
-      const el = registration.validityElement?.() ?? surface;
+      const el = validityTarget(registration);
       if (el === null) return null;
       const { name, validate, serverMessages, serverShown, readOnly } = latest.current;
 
-      const owner = el.form;
-      const formData = owner === null ? new FormData() : new FormData(owner);
-      const entry = name === undefined ? null : formData.get(name);
-      const value = typeof entry === "string" ? entry : "";
+      const { formData, value } = validateInput(el, name, null);
       const custom =
         validate === undefined || readOnly ? NONE : normaliseErrorValue(validate(value, formData));
 
@@ -405,7 +427,7 @@ export function FieldRoot({
         // would give these writes the default lane and a paint could show the old error state.
         // The dispatch is over, so a synchronous commit can no longer clobber the keystroke.
         // Not while a view transition runs (a Combobox's open the same keystroke started, say):
-        // a flushSync then would make React skip it (#227, conventions 5.5).
+        // a flushSync then would make React skip it (conventions 5.5).
         const target = event.target;
         flushSyncOutsideViewTransition(
           () => {
@@ -477,7 +499,7 @@ export function FieldRoot({
     // `invalid` fires there. NumberField's surface validates itself (its hidden input's `invalid`
     // is cancelled and the visible input reports), so it is not listened to twice.
     const outside =
-      validityElementOf(element) === null ? (control?.validityElement?.() ?? null) : null;
+      validityElementOf(element) === null && control !== null ? validityTarget(control) : null;
     const listenOutside = outside !== null && !element.contains(outside);
     if (listenOutside) outside.addEventListener("invalid", onInvalid, true);
     return () => {
@@ -557,12 +579,7 @@ export function FieldRoot({
       if (validate === undefined || readOnly) return true;
       const registration = controlRef.current;
       if (registration === null) return true;
-      const el = registration.validityElement?.() ?? validityElementOf(registration.element);
-      const owner = el?.form ?? null;
-      const formData = owner === null ? new FormData() : new FormData(owner);
-      patch?.(formData);
-      const entry = name === undefined ? null : formData.get(name);
-      const value = typeof entry === "string" ? entry : "";
+      const { formData, value } = validateInput(validityTarget(registration), name, patch);
       return normaliseErrorValue(validate(value, formData)).length === 0;
     },
     [latest],

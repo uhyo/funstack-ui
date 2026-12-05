@@ -153,7 +153,7 @@ export function HoverCardPopup({
     keepMounted,
     transition,
     // Interest holds it open, and nothing hidden has the pointer or focus: it closes rather than
-    // step out when what is around it hides (conventions 3.9.16, "Which popups come back"; #263).
+    // step out when what is around it hides (conventions 3.9.16, "Which popups come back").
     closesWhenHidden: true,
     // Opening never moves focus (design 6.2).
     quietShow: true,
@@ -203,7 +203,7 @@ export function HoverCardPopup({
     element,
     ctx.deferred,
   );
-  // Step one of a closed Popup's two-step mount renders nothing (conventions 5.1, #257).
+  // Step one of a closed Popup's two-step mount renders nothing (conventions 5.1).
   return rendered ? boundary : null;
 }
 

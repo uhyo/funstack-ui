@@ -14,6 +14,7 @@ function escapeChar(char: string): string {
  * Makes `value` safe as both an HTML id fragment and a CSS dashed-ident suffix. Every character
  * outside `[A-Za-z0-9-]` becomes `_<hex code point>_`. `_` itself is escaped too (`_5f_`), so the
  * mapping is injective: `"a b"` and `"a_20_"` never share an id.
+ * Exported for tests only.
  */
 export function slug(value: string): string {
   return value.replace(/[^A-Za-z0-9-]/gu, escapeChar);

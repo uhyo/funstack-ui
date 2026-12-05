@@ -49,7 +49,7 @@ export function ToastTitle({ children, className, style, render, ...rest }: Toas
   // Mounted, or revealed by a Suspense boundary inside the Root: announce the text now present.
   const { contentCommitted } = root;
   useLayoutEffect(() => contentCommitted(), [contentCommitted]);
-  // The Root's `aria-labelledby` names it only while it is mounted (#218).
+  // The Root's `aria-labelledby` names it only while it is mounted (conventions 1.1.1).
   const { registerTitle } = root.parts;
   useLayoutEffect(registerTitle, [registerTitle]);
   return useRender<ComponentPropsWithRef<"div">, ToastTitleState>({

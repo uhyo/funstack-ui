@@ -198,7 +198,7 @@ export function useDialogRoot(
 
   // Memoised: `root` changes only with the open state and pending, so the value changes only
   // with those and `modal`, and the parts do not re-render for an unrelated render of the Root.
-  // The Popup names a Title and a Description only while they are mounted (#218).
+  // The Popup names a Title and a Description only while they are mounted (conventions 1.1.1).
   const parts = useTitleDescriptionPresence(root.ids);
   const context = useMemo<DialogContextValue>(
     () => ({ ...root, modal, parts, requestClose, takeCloseReturnValue }),

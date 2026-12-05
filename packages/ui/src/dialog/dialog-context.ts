@@ -16,7 +16,7 @@ export interface DialogContextValue extends OverlayRootValue<
   [returnValue: string]
 > {
   readonly modal: boolean;
-  /** Which of Title and Description are mounted: the Popup names a part only then (#218). */
+  /** Which of Title and Description are mounted; the Popup names only those (conventions 1.1.1). */
   readonly parts: TitleDescriptionPresence;
   /**
    * A library-owned close (library mode, design 2.3): a Close part, a `method="dialog"` submit,
@@ -69,6 +69,6 @@ export function useDialogContext(part: string): DialogContextValue {
 }
 
 /** `"AlertDialog.Cancel"` -> `"AlertDialog.Root"`. */
-export function rootPartOf(part: string): string {
+function rootPartOf(part: string): string {
   return `${part.slice(0, part.indexOf("."))}.Root`;
 }

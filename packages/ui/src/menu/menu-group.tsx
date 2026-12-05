@@ -39,7 +39,8 @@ export interface MenuGroupProps extends Omit<
 
 /**
  * A labelled set of items: `<div role="group" aria-labelledby>` named by the `Menu.GroupLabel`
- * inside it, while one is mounted (#218). Owned keys: `role`, `aria-labelledby` (token-merged).
+ * inside it, while one is mounted (conventions 1.1.1). Owned keys: `role`, `aria-labelledby`
+ * (token-merged).
  *
  * @see https://ui.funstack.work/components/menu
  */
@@ -93,7 +94,7 @@ export function MenuGroupLabel({
   ...rest
 }: MenuGroupLabelProps) {
   const group = use(MenuGroupContext);
-  // The group references this id only while a GroupLabel is mounted (#218).
+  // The group references this id only while a GroupLabel is mounted (conventions 1.1.1).
   useGroupLabelId(group);
   useDevWarning(
     group === null,

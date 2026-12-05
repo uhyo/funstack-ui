@@ -183,7 +183,7 @@ export function Button({
   const resolvedType = type ?? (formAction !== undefined ? "submit" : "button");
   // The browser acts on the click (with or without `action`) when it submits, resets or runs a
   // JS-free invoker command. Then an element that may be a button keeps native `disabled`, the
-  // only state that stops it before hydration (conventions 1.2, #158). Otherwise the Button's
+  // only state that stops it before hydration (conventions 1.2). Otherwise the Button's
   // handler is all the click does, and a link or component render takes `aria-disabled` with
   // the cancelled click. A host `<input>` render keeps its own `type` (the Button owns `type` on
   // a button only), so that is the type the browser acts on.

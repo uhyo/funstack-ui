@@ -55,9 +55,9 @@ export interface FieldControlRegistration {
 /**
  * The Field ids a control may reference (design/components/field-form.md 4.2, "Referenced only
  * while mounted"): a part's id while that part is mounted, `undefined` otherwise, so no
- * `aria-labelledby` / `aria-describedby` token dangles (#217). Before the Field's first commit
- * every part counts as mounted (the server HTML and the hydration render). `error` also needs
- * the error to be shown: `Field.Error` renders nothing while valid.
+ * `aria-labelledby` / `aria-describedby` token dangles (field-form.md 4.2). Before the Field's
+ * first commit every part counts as mounted (the server HTML and the hydration render). `error`
+ * also needs the error to be shown: `Field.Error` renders nothing while valid.
  */
 export interface FieldReferencedIds {
   readonly label: string | undefined;

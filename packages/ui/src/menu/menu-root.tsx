@@ -245,7 +245,7 @@ export function MenuRoot({
   }, []);
 
   // The Popup is labelled by the Trigger only while one is mounted: a menu opened only from a
-  // `Menu.ContextTrigger` has none (context-menu.md 10, #218).
+  // `Menu.ContextTrigger` has none (context-menu.md 10).
   const triggerId = `${popover.ids.popup}-trigger`;
   const { present: triggerPresent, register: registerTrigger } = usePartPresence();
   const resolvedDelay = delay ?? 100;

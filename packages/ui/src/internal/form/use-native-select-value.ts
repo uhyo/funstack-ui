@@ -59,7 +59,7 @@ export interface UseNativeSelectValueResult {
 }
 
 /** The first option whose value is `value` (react-dom's `updateOptions` selects the first). */
-export function findOption(select: HTMLSelectElement, value: string): HTMLOptionElement | null {
+function findOption(select: HTMLSelectElement, value: string): HTMLOptionElement | null {
   for (const option of select.options) {
     if (option.value === value) return option;
   }
@@ -83,7 +83,7 @@ function firstEnabled(select: HTMLSelectElement): string {
  * The spec's reset result for a single select: the last option whose `defaultSelected` is true,
  * else the first enabled option, else `""` (nothing selected).
  */
-export function readResetValue(select: HTMLSelectElement): string {
+function readResetValue(select: HTMLSelectElement): string {
   let last: HTMLOptionElement | null = null;
   for (const option of select.options) {
     if (option.defaultSelected) last = option;
@@ -95,6 +95,7 @@ export function readResetValue(select: HTMLSelectElement): string {
  * The option a `<select>` rendered with the value `""` selects: an option whose value is `""`
  * (react-dom's `updateOptions("")` and Fizz's `selected` attribute both pick it, even when it is
  * disabled), else the first enabled option (the selectedness setting algorithm), else `""`.
+ * Exported for tests only.
  */
 export function implicitDefault(select: HTMLSelectElement): string {
   return findOption(select, "") !== null ? "" : firstEnabled(select);
@@ -106,7 +107,7 @@ export function implicitDefault(select: HTMLSelectElement): string {
  * dirtiness is false selects it, so the intended option is re-selected right after. Writes only
  * what differs: the common commit writes nothing.
  */
-export function applySelection(
+function applySelection(
   select: HTMLSelectElement,
   target: string,
   resetTarget: string | undefined,

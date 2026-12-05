@@ -10,7 +10,8 @@
  * - a **superseded** run's (a later run of the same hook replaced its thenable), and
  * - the **latest** run's once the owner is **gone**: unmounted, or hidden (a consumer's
  *   `<Activity>`, the library's `keepMounted` overlays in `overlay-popup.tsx`, Toast's Suspense
- *   guard, any Suspense boundary showing its fallback): no render reads it (#152). Hidden counts
+ *   guard, any Suspense boundary showing its fallback): no render reads it (conventions 2.4).
+ * Hidden counts
  *   as gone: the rejection is reported once and does not reach the boundary on re-show, where
  *   React would deliver it (a deliberate deviation, conventions resolved question 43).
  *

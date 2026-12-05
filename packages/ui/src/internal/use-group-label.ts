@@ -5,7 +5,7 @@ import { usePartPresence } from "./use-part-presence.js";
 /**
  * What a group (`Menu.Group`, `Menu.RadioGroup`, `Combobox.Group`, `MultiSelect.Group`) gives
  * its GroupLabel: the id to render and the registration that makes the group reference it
- * (conventions 1.1.1, #218).
+ * (conventions 1.1.1).
  */
 export interface GroupLabelContextValue {
   readonly labelId: string;

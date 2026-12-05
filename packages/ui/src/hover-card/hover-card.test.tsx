@@ -13,7 +13,6 @@
 // with the delays, `:focus-visible`, Tab into the card, Escape inside a modal dialog, and the
 // `interestfor` flag in Chromium.
 import { act, render, screen } from "@testing-library/react";
-import { userEvent } from "@testing-library/user-event";
 import { Suspense, useState } from "react";
 import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
@@ -28,6 +27,14 @@ import {
   silenceErrors,
 } from "../__tests__/helpers.js";
 import { gainInterest, dispatchLoseInterest } from "../__tests__/interest-shim.js";
+import {
+  escape,
+  fakeTimeouts,
+  renderAsync,
+  restoreRealTimers,
+  stubFocusVisible,
+  timerUser,
+} from "../__tests__/interest-helpers.js";
 import { isPopoverOpen, popoverSource } from "../__tests__/popover-shim.js";
 import { Tooltip } from "../tooltip/index.js";
 import { HoverCard } from "./index.js";
@@ -80,48 +87,19 @@ const follow = () => screen.getByRole("button", { name: "Follow", hidden: true }
 let showSpy: MockInstance<HTMLElement["showPopover"]>;
 
 // jsdom's `:focus-visible` keeps heuristic state across tests; model the browser rule the
-// HoverCard relies on instead (as tooltip.test.tsx): visible when the last input was a key.
-let lastInputWasKeyboard = false;
-const onKeyInput = () => {
-  lastInputWasKeyboard = true;
-};
-const onPointerInput = () => {
-  lastInputWasKeyboard = false;
-};
+// HoverCard relies on instead (interest-helpers.ts): visible when the last input was a key.
+const modality = stubFocusVisible();
 
 beforeEach(() => {
   showSpy = vi.spyOn(HTMLElement.prototype, "showPopover");
-  lastInputWasKeyboard = false;
-  document.addEventListener("keydown", onKeyInput, true);
-  document.addEventListener("pointerdown", onPointerInput, true);
-  document.addEventListener("mousedown", onPointerInput, true);
-  const matches = Element.prototype.matches;
-  vi.spyOn(Element.prototype, "matches").mockImplementation(function (
-    this: Element,
-    selector: string,
-  ) {
-    if (selector === ":focus-visible") {
-      return this === this.ownerDocument.activeElement && lastInputWasKeyboard;
-    }
-    return matches.call(this, selector);
-  });
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  (globalThis as { jest?: unknown }).jest = {
-    advanceTimersByTime: (ms: number) => vi.advanceTimersByTime(ms),
-  };
+  fakeTimeouts();
 });
 
 afterEach(() => {
-  document.removeEventListener("keydown", onKeyInput, true);
-  document.removeEventListener("pointerdown", onPointerInput, true);
-  document.removeEventListener("mousedown", onPointerInput, true);
-  vi.useRealTimers();
-  delete (globalThis as { jest?: unknown }).jest;
+  restoreRealTimers();
 });
 
-function setupUser() {
-  return userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
-}
+const setupUser = timerUser;
 
 /** Advances the fake clock inside an async `act`, so transitions and promises settle too. */
 async function advance(ms: number): Promise<void> {
@@ -143,12 +121,6 @@ async function flush(): Promise<void> {
   await act(async () => {});
 }
 
-async function renderAsync(ui: ReactNode): Promise<void> {
-  await act(async () => {
-    render(ui);
-  });
-}
-
 function pointer(
   type: "pointerenter" | "pointerleave" | "pointerdown" | "pointerup",
   el: Element,
@@ -167,22 +139,6 @@ function pointer(
   return event;
 }
 
-function escape(
-  target: Element = document.activeElement ?? document.body,
-  init: KeyboardEventInit = {},
-): KeyboardEvent {
-  const event = new KeyboardEvent("keydown", {
-    key: "Escape",
-    bubbles: true,
-    cancelable: true,
-    ...init,
-  });
-  act(() => {
-    target.dispatchEvent(event);
-  });
-  return event;
-}
-
 /** Hover the Trigger and let the open delay and the toggle task pass. */
 async function hoverOpen(ms = 600): Promise<void> {
   pointer("pointerenter", trigger());
@@ -192,7 +148,7 @@ async function hoverOpen(ms = 600): Promise<void> {
 
 /** Keyboard focus on the Trigger (`:focus-visible` in the shim's model). */
 function keyboardFocus(el: HTMLElement): void {
-  lastInputWasKeyboard = true;
+  modality.keyboard();
   act(() => {
     el.focus();
   });
@@ -440,7 +396,7 @@ describe("Opening on interest (JS path)", () => {
 
   it("pointer focus (a click) does not open", async () => {
     await renderAsync(<Harness />);
-    lastInputWasKeyboard = false;
+    modality.pointer();
     act(() => trigger().focus());
     await advance(1000);
     expect(isPopoverOpen(popup())).toBe(false);
