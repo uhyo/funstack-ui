@@ -10,7 +10,7 @@
 // while open, the validity element in each engine (blocked submit, focus hand-over), the real
 // keyboard (Space on a button), anchoring.
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { Suspense, startTransition, useState } from "react";
+import { Suspense, startTransition, use, useState } from "react";
 import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -26,22 +26,95 @@ import {
   silenceErrors,
   silenceWarnings,
 } from "../__tests__/helpers.js";
+import {
+  createOverlayHarness,
+  describeOverlayOpenState,
+  popoverLikeDriver,
+} from "../__tests__/overlay-open-state-suite.js";
 import { describeValueAction } from "../__tests__/value-action-suite.js";
 import { Field } from "../field/index.js";
 import { Select } from "../select/index.js";
 import { MultiSelect } from "./index.js";
+import { MultiSelectContext } from "./multi-select-context.js";
 import { describeStrictStyle } from "../__tests__/strict-style-suite.js";
 import type { Rejectable } from "../internal/types.js";
 import type {
   MultiSelectOpenChangeDetails,
+  MultiSelectPopupProps,
   MultiSelectRootProps,
   MultiSelectRootState,
+  MultiSelectTriggerProps,
   MultiSelectTriggerState,
   MultiSelectValueChangeDetails,
   MultiSelectValueState,
 } from "./index.js";
 
 describeValueAction(multiSelectDriver);
+
+interface OpenStateHarnessProps {
+  trigger?: Partial<MultiSelectTriggerProps> | false;
+  popup?: Partial<MultiSelectPopupProps>;
+  /** Popup content; default: a List (`content`) with two options. */
+  content?: ReactNode;
+}
+
+/** The parity harness of the shared open-state suite (`createOverlayHarness`). */
+const OpenStateHarness = createOverlayHarness<MultiSelectOpenChangeDetails, OpenStateHarnessProps>(
+  (rootProps, { trigger, popup, content }) => (
+    <MultiSelect.Root {...rootProps}>
+      <MultiSelect.Label>Toppings</MultiSelect.Label>
+      {trigger !== false && (
+        <MultiSelect.Trigger data-testid="trigger" {...trigger}>
+          <MultiSelect.Value placeholder="Choose" />
+        </MultiSelect.Trigger>
+      )}
+      <MultiSelect.Popup data-testid="popup" {...popup}>
+        {content ?? (
+          // The List carries `content`: the top-level element of the Popup's content, which
+          // `keepMounted`'s Activity hides with `display: none`.
+          <MultiSelect.List data-testid="content">
+            <MultiSelect.Option value="ham">Ham</MultiSelect.Option>
+            <MultiSelect.Option value="olive">Olive</MultiSelect.Option>
+          </MultiSelect.List>
+        )}
+      </MultiSelect.Popup>
+    </MultiSelect.Root>
+  ),
+);
+
+// #270 safety net (memo/reviewer/refactor-audit-2.md 1.5): MultiSelect's open state is the
+// useOverlayRoot contract of Popover, Menu and Combobox. A pick keeps the listbox open, so the
+// one part-initiated close is a Trigger click while open (a `popovertarget` invoker); a
+// dismissal is a `hidePopover()` (Escape, light dismiss). The Trigger renders `aria-expanded`
+// and must be a `<button>` (no link variant), as Dialog's rows run.
+describeOverlayOpenState<MultiSelectOpenChangeDetails>({
+  ...popoverLikeDriver(),
+  name: "MultiSelect",
+  component: "multi-select",
+  Harness: OpenStateHarness,
+  popoverTarget: false,
+  partCloses: [
+    {
+      name: "the Trigger",
+      close: (user) => user.click(screen.getByTestId("trigger")),
+      cancelsClick: true,
+      closeArgs: [],
+      returnsFocus: false,
+    },
+  ],
+  closeIntents: {
+    render: (probe) => (
+      <MultiSelect.Root defaultOpen>
+        {probe}
+        <MultiSelect.Trigger aria-label="Probe" />
+        <MultiSelect.Popup data-testid="popup">
+          <MultiSelect.List aria-label="Probe" />
+        </MultiSelect.Popup>
+      </MultiSelect.Root>
+    ),
+    useIntents: () => use(MultiSelectContext)!.popover,
+  },
+});
 
 type Action = (next: string[], details: MultiSelectValueChangeDetails) => unknown;
 

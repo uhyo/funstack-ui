@@ -15,7 +15,7 @@
 // state is an urgent mirror of browser-owned state (design 2.4) with no consumer-facing action.
 // The form channel (pending, server errors, the reset policy) is covered in `form.test.tsx`.
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { StrictMode, useState } from "react";
+import { StrictMode, useActionState, useState } from "react";
 import { flushSync } from "react-dom";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -25,6 +25,7 @@ import {
   silenceWarnings,
 } from "../__tests__/helpers.js";
 import { Checkbox } from "../checkbox/index.js";
+import { CheckboxGroup } from "../checkbox-group/index.js";
 import { Combobox } from "../combobox/index.js";
 import { RadioGroup } from "../radio-group/index.js";
 import { Toggle } from "../toggle/index.js";
@@ -749,6 +750,70 @@ describe("Field: group controls", () => {
 
     await user.click(radios[1]!);
     expect(screen.queryByTestId("error")).toBeNull();
+  });
+});
+
+// #270 safety net (internal/form/validity.ts): which member of a group the Field reads
+// (`validityElementOf`, VA3) and focuses (`focusTargetOf`, VA4).
+describe("Field: the member of a group it reads and focuses", () => {
+  it("a CheckboxGroup with a Parent first: the slot is on the first named Item, not the Parent", async () => {
+    render(
+      <Form.Root action={() => {}}>
+        <Field.Root name="toppings" validate={() => "Pick two."}>
+          <Field.Label>Toppings</Field.Label>
+          <CheckboxGroup.Root>
+            <CheckboxGroup.Parent values={["a", "b"]} aria-label="All" />
+            <CheckboxGroup.Item value="a" aria-label="A" />
+            <CheckboxGroup.Item value="b" aria-label="B" />
+          </CheckboxGroup.Root>
+          <Field.Error data-testid="error" />
+        </Field.Root>
+      </Form.Root>,
+    );
+    await flushMicrotasks();
+    const parent = screen.getByRole("checkbox", { name: "All" }) as HTMLInputElement;
+    const first = screen.getByRole("checkbox", { name: "A" }) as HTMLInputElement;
+    // The Parent posts nothing (no name) but takes part in validation: only the name decides.
+    expect(parent.name).toBe("");
+    expect(parent.willValidate).toBe(true);
+    expect(first.validationMessage).toBe("Pick two.");
+    expect(parent.validationMessage).toBe("");
+  });
+
+  it("a RadioGroup with the second radio checked: a server error's focus lands on the checked radio", async () => {
+    function Harness() {
+      const [state, formAction] = useActionState(
+        async (): Promise<{ errors?: Record<string, string> }> => ({
+          errors: { plan: "Not available." },
+        }),
+        {},
+      );
+      return (
+        <Form.Root action={formAction} errors={state.errors}>
+          <Field.Root name="plan">
+            <Field.Label>Plan</Field.Label>
+            <RadioGroup.Root defaultValue="pro">
+              <label>
+                <RadioGroup.Item value="free" /> Free
+              </label>
+              <label>
+                <RadioGroup.Item value="pro" /> Pro
+              </label>
+            </RadioGroup.Root>
+            <Field.Error data-testid="error" />
+          </Field.Root>
+          <Form.Submit>Save</Form.Submit>
+        </Form.Root>
+      );
+    }
+    render(<Harness />);
+    await flushMicrotasks();
+    const user = setupUser();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await flushMicrotasks();
+    expect(screen.getByTestId("error")).toHaveTextContent("Not available.");
+    const radios = screen.getAllByRole("radio");
+    expect(document.activeElement).toBe(radios[1]);
   });
 });
 
