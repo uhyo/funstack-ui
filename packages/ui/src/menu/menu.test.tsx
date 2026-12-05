@@ -36,6 +36,7 @@ import {
   silenceErrors,
   silenceWarnings,
   recordClicks,
+  serializedStyle,
 } from "../__tests__/helpers.js";
 import { Menu } from "./index.js";
 import { describeStrictStyle } from "../__tests__/strict-style-suite.js";
@@ -250,7 +251,9 @@ describe("Menu", () => {
       expect(p).toHaveAttribute("tabindex", "-1");
       expect(p).toHaveAttribute("data-side", "bottom");
       expect(p).toHaveAttribute("data-align", "start");
-      expect(p.style.getPropertyValue("position-area")).toBe("bottom span-self-x-end");
+      expect(p.style.getPropertyValue("position-area")).toBe(
+        serializedStyle("position-area", "bottom span-self-x-end"),
+      );
       expect(p.style.getPropertyValue("position-try-fallbacks")).toBe(
         "flip-block, flip-inline, flip-block flip-inline",
       );
@@ -399,7 +402,9 @@ describe("Menu", () => {
       // Wave 11 (#53): the inline-end side, the right in LTR and the left in RTL.
       expect(sub).toHaveAttribute("data-side", "inline-end");
       expect(sub).toHaveAttribute("data-align", "start");
-      expect(sub.style.getPropertyValue("position-area")).toBe("self-x-end span-bottom");
+      expect(sub.style.getPropertyValue("position-area")).toBe(
+        serializedStyle("position-area", "self-x-end span-bottom"),
+      );
       expect(sub.style.getPropertyValue("position-try-fallbacks")).toBe("flip-inline");
     });
 
@@ -2464,7 +2469,9 @@ describe("submenus", () => {
           }}
         />,
       );
-      expect(popup().style.getPropertyValue("position-area")).toBe("bottom span-self-x-end");
+      expect(popup().style.getPropertyValue("position-area")).toBe(
+        serializedStyle("position-area", "bottom span-self-x-end"),
+      );
       expect(popup()).toHaveAttribute("data-side", "bottom");
       await openMenu(user);
       expect(popup()).toHaveAttribute("data-side", "top");
@@ -2486,7 +2493,9 @@ describe("submenus", () => {
       await openSub(user);
       expect(sub()).toHaveAttribute("data-side", "left");
       expect(sub()).toHaveAttribute("data-align", "start");
-      expect(sub().style.getPropertyValue("position-area")).toBe("self-x-end span-bottom");
+      expect(sub().style.getPropertyValue("position-area")).toBe(
+        serializedStyle("position-area", "self-x-end span-bottom"),
+      );
       await act(async () => sub().hidePopover());
       await flushTasks(2);
       expect(sub()).toHaveAttribute("data-side", "inline-end");

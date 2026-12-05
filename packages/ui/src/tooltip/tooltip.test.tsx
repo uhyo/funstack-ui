@@ -27,7 +27,7 @@ import type { ComponentPropsWithRef, ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { MockInstance } from "vitest";
-import { createSuspender, silenceErrors } from "../__tests__/helpers.js";
+import { createSuspender, silenceErrors, serializedStyle } from "../__tests__/helpers.js";
 import { stubComputedPlacement } from "../__tests__/placement-stub.js";
 import { isPopoverOpen } from "../__tests__/popover-shim.js";
 import { CSPProvider } from "../csp/index.js";
@@ -1621,7 +1621,9 @@ describe("Positioning", () => {
 
   it.each(matrix)("side=%s align=%s sets position-area: %s", (side, align, area) => {
     render(<Harness popup={{ side, align }} />);
-    expect(popup().style.getPropertyValue("position-area")).toBe(area);
+    expect(popup().style.getPropertyValue("position-area")).toBe(
+      serializedStyle("position-area", area),
+    );
     expect(popup().style.getPropertyValue("position-try-fallbacks")).toBe(
       "flip-block, flip-inline, flip-block flip-inline",
     );
@@ -1631,7 +1633,9 @@ describe("Positioning", () => {
 
   it("defaults to side top, align center", () => {
     render(<Harness />);
-    expect(popup().style.getPropertyValue("position-area")).toBe("top");
+    expect(popup().style.getPropertyValue("position-area")).toBe(
+      serializedStyle("position-area", "top"),
+    );
   });
 
   it("side={null} emits no inline positioning and no data-side / data-align", () => {
@@ -1648,7 +1652,9 @@ describe("Positioning", () => {
 
   it("the consumer's style wins over the inline placement", () => {
     render(<Harness popup={{ style: { positionArea: "bottom span-right" } }} />);
-    expect(popup().style.getPropertyValue("position-area")).toBe("bottom span-right");
+    expect(popup().style.getPropertyValue("position-area")).toBe(
+      serializedStyle("position-area", "bottom span-right"),
+    );
     expect(popup().style.getPropertyValue("position-try-fallbacks")).toBe(
       "flip-block, flip-inline, flip-block flip-inline",
     );
@@ -1722,7 +1728,9 @@ describe("Resolved placement", () => {
     expect(arrow()).toHaveClass("arrow-bottom");
     expect(states.at(-1)).toEqual({ disabled: false, side: "bottom", align: "end" });
     // The inline style keeps the requested keywords: the browser keeps choosing from them.
-    expect(popup().style.getPropertyValue("position-area")).toBe("top");
+    expect(popup().style.getPropertyValue("position-area")).toBe(
+      serializedStyle("position-area", "top"),
+    );
 
     await setShown(false);
     expect(popup()).toHaveAttribute("data-side", "top");
@@ -1765,7 +1773,9 @@ describe("Resolved placement", () => {
       direction: "ltr",
     });
     render(<Placed popup={{ side: "inline-end" }} />);
-    expect(popup().style.getPropertyValue("position-area")).toBe("self-x-end");
+    expect(popup().style.getPropertyValue("position-area")).toBe(
+      serializedStyle("position-area", "self-x-end"),
+    );
     expect(popup()).toHaveAttribute("data-side", "inline-end");
     expect(arrow()).toHaveAttribute("data-side", "inline-end");
     await setShown(true);

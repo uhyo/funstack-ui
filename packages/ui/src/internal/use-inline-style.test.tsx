@@ -10,7 +10,13 @@ import { describe, expect, it, vi } from "vitest";
 import { Accordion } from "../accordion/index.js";
 import { Button } from "../button/index.js";
 import { CSPProvider } from "../csp/index.js";
-import { fulfilledPromise, Gate, hydrateFromServer, hydrationGate } from "../__tests__/helpers.js";
+import {
+  fulfilledPromise,
+  Gate,
+  hydrateFromServer,
+  hydrationGate,
+  serializedStyle,
+} from "../__tests__/helpers.js";
 
 const strict = (ui: ReactNode) => <CSPProvider inlineStyles="after-hydration">{ui}</CSPProvider>;
 
@@ -42,7 +48,9 @@ describe("a consumer style and a render element's style", () => {
     const text = expected.getByTestId("b").getAttribute("style");
     expected.unmount();
     expected.container.remove();
-    expect(text).toBe("color: blue; background: white; outline: none;");
+    // jsdom 31 prints `outline: none` as `outline: medium`.
+    const outline = serializedStyle("outline", "none");
+    expect(text).toBe(`color: blue; background: white; outline: ${outline};`);
     const error = vi.spyOn(console, "error");
     const result = await hydrateFromServer(strict(ui));
     expect(error).not.toHaveBeenCalled();

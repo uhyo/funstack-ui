@@ -21,6 +21,7 @@ import {
   setupUser,
   flushTasks,
   silenceErrors,
+  serializedStyle,
 } from "../__tests__/helpers.js";
 import { stubComputedPlacement } from "../__tests__/placement-stub.js";
 import { CSPProvider } from "../csp/index.js";
@@ -1137,7 +1138,9 @@ describe("Menu.ContextTrigger", () => {
       await flushTasks(2);
       expect(calls.at(-1)!.source).toBe(t);
       expect(popup()).toHaveAttribute("data-side", "bottom");
-      expect(popup().style.getPropertyValue("position-area")).toBe("bottom span-self-x-end");
+      expect(popup().style.getPropertyValue("position-area")).toBe(
+        serializedStyle("position-area", "bottom span-self-x-end"),
+      );
       await act(async () => popup().hidePopover());
       await flushTasks(2);
       await rightClick(screen.getByTestId("label"));
