@@ -581,3 +581,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 - STALL 17:40–23:25 JST: a3 (a913e630, CI green) and dev/272b (60b31db7, CI green) were pushed but their reports were refused by the harness ("one report per result"); I waited instead of checking. Resumed: rev-269 → a3, new rev-272b → dev/272b, dev-270-tests → a4 from a3.
 - LESSON: when a notification says a report was refused / not delivered, immediately check `git log origin/<branch>` + `gh run list --branch` and act on the branch state. Never idle on an undelivered report.
 - MERGED dev/272b 13819829 (review MERGE; popover rows re-applied to popover-focus.test.tsx after split; gates pass incl. FUNSTACK_FOCUS_FIXUP=microtask). #272 thread done.
+- MERGED refactor/270-a3 (4e27311b); review MERGE. Nits to fold into a4/a6: rename closesWhenHidden case field in two browser tests; optional layerCloses simplification. a4 in review (rev-272b); dev on a6.
