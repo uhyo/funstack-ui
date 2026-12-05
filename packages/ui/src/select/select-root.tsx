@@ -20,7 +20,6 @@ import {
 } from "../internal/form/use-field-control.js";
 import { useResetTarget } from "../internal/form/use-form-reset.js";
 import { useNextValidity } from "../internal/form/use-next-validity.js";
-import { nativeValid } from "../internal/form/validity.js";
 import { useDevAdvice } from "../internal/use-dev-warning.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
 import type { ElementCheck } from "../internal/use-element-check.js";
@@ -244,7 +243,7 @@ export function SelectRoot({
   const dispatchChange = (next: string, event: Event | undefined, reason: ChangeReason) => {
     established.current = true;
     const el = selectRef.current;
-    const valid = nextValidity(el === null || nativeValid(el), null);
+    const valid = nextValidity.native(el);
     dispatch(next, createActionDetails(event, { reason, valid }));
   };
 

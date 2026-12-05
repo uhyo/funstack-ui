@@ -29,7 +29,6 @@ import { useLatest } from "../internal/use-latest.js";
 import { syncValueTracker } from "../internal/form/sync-value-tracker.js";
 import { useResetTarget } from "../internal/form/use-form-reset.js";
 import { useNextValidity } from "../internal/form/use-next-validity.js";
-import { nativeValid } from "../internal/form/validity.js";
 import { useRegisterCount } from "../internal/use-register-count.js";
 import { useNativeGroupReconciliation } from "../internal/form/use-native-group-reconciliation.js";
 import { useRender } from "../internal/use-render.js";
@@ -460,7 +459,7 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
     // checked against `min`, `max`, `step` and `required`).
     details: (reason, source) => {
       const hidden = hiddenRef.current;
-      return { reason, source, valid: nextValidity(hidden === null || nativeValid(hidden), null) };
+      return { reason, source, valid: nextValidity.native(hidden) };
     },
     captured: hold !== null,
     // What the text can show is what the form posts (5.4): a step finer than the format's
@@ -573,7 +572,7 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
       if (uncontrolled && !Object.is(next, shownRef.current)) {
         syncHidden(next);
         const hidden = hiddenRef.current;
-        const valid = nextValidity(hidden === null || nativeValid(hidden), null);
+        const valid = nextValidity.native(hidden);
         if (!valid) {
           // Rule 5: a kept draft that has not changed (an edit drops it) is not dispatched again.
           if (keptRef.current !== null) return;

@@ -19,7 +19,6 @@ import { useFieldControl, useFieldValueChange } from "../internal/form/use-field
 import { syncValueTracker } from "../internal/form/sync-value-tracker.js";
 import { useResetTarget } from "../internal/form/use-form-reset.js";
 import { useNextValidity } from "../internal/form/use-next-validity.js";
-import { nativeValid } from "../internal/form/validity.js";
 import type { FormAssociatedElement } from "../internal/form/use-form-owner-event.js";
 import { useNativeGroupReconciliation } from "../internal/form/use-native-group-reconciliation.js";
 import { transitionTypes } from "../internal/transition-types.js";
@@ -257,7 +256,7 @@ export function TextField(props: TextFieldProps) {
   const details = useCallback(
     (event: Event | undefined, reason: ChangeReason): TextFieldValueCommitDetails => {
       const element = elementRef.current;
-      const valid = nextValidity(element === null || nativeValid(element), null);
+      const valid = nextValidity.native(element);
       return createActionDetails(event, { reason, valid });
     },
     [nextValidity],

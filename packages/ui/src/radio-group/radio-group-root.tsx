@@ -18,7 +18,6 @@ import {
 } from "../internal/action/use-controllable-action.js";
 import { useFieldValueChange } from "../internal/form/use-field-control.js";
 import { useNextValidity } from "../internal/form/use-next-validity.js";
-import { nativeValid } from "../internal/form/validity.js";
 import { useFieldsetGroup } from "../internal/form/use-fieldset-group.js";
 import { useNativeGroupReconciliation } from "../internal/form/use-native-group-reconciliation.js";
 import { useRender } from "../internal/use-render.js";
@@ -244,7 +243,7 @@ export function RadioGroupRoot({
     (event: Event | undefined, reason: ChangeReason): RadioGroupValueChangeDetails => {
       const radios = fieldsetRef.current?.querySelectorAll<HTMLInputElement>('input[type="radio"]');
       const first = [...(radios ?? [])].find((r) => r.name === name && r.willValidate) ?? null;
-      const valid = nextValidity(first === null || nativeValid(first), null);
+      const valid = nextValidity.native(first);
       return createActionDetails(event, { reason, valid });
     },
     [fieldsetRef, name, nextValidity],

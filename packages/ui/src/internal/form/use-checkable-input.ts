@@ -10,7 +10,6 @@ import { fieldInputProps, useFieldControl, useFieldValueChange } from "./use-fie
 import { useMergedRefs } from "../use-merged-refs.js";
 import { guardCheckableChange, useNativeChecked } from "./use-native-checked.js";
 import { useNextValidity } from "./use-next-validity.js";
-import { nativeValid } from "./validity.js";
 
 /** The details shape `Checkbox` and `Switch` share (each declares its own public name). */
 export interface CheckableChangeDetails extends ActionDetails {
@@ -115,7 +114,7 @@ export function useCheckableInput(options: UseCheckableInputOptions): CheckableI
   const nextValidity = useNextValidity();
   const details = (event: Event | undefined, reason: ChangeReason) => {
     const el = node.current;
-    const valid = nextValidity(el === null || nativeValid(el), null);
+    const valid = nextValidity.native(el);
     return createActionDetails(event, { reason, valid });
   };
 

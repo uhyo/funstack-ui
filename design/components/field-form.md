@@ -1356,13 +1356,18 @@ valid = native(next) && custom(next)
 One internal hook does the second half and the conjunction, next to `useFieldControl`:
 
 ```ts
-/**
- * Returns a function for event handlers: `(native, patch) => native && custom`. `patch` writes
- * the control's own entries for the requested value into the FormData `validate` will see;
- * `null` when the form's DOM already holds them. Reads the latest `validate`; writes no state
- * and no custom-validity slot (the Field's own refresh does that after the dispatch, 2.4).
- */
-export function useNextValidity(): (native: boolean, patch: ((formData: FormData) => void) | null) => boolean;
+interface NextValidity {
+  /**
+   * For event handlers: `native && custom`. `patch` writes the control's own entries for the
+   * requested value into the FormData `validate` will see; `null` when the form's DOM already
+   * holds them. Reads the latest `validate`; writes no state and no custom-validity slot (the
+   * Field's own refresh does that after the dispatch, 2.4).
+   */
+  (native: boolean, patch: ((formData: FormData) => void) | null): boolean;
+  /** The "read" controls of the table below: `nativeValid(element)` (`true` without one), no patch. */
+  native(element: ValidatableElement | null): boolean;
+}
+export function useNextValidity(): NextValidity;
 ```
 
 `validate` is therefore called once more per dispatch. It is already required to be a sync,
