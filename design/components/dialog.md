@@ -1270,15 +1270,21 @@ command. The library covers two platform gaps:
 
 1. **The opener is gone.** The platform leaves focus inside the closed dialog (the opener was
    removed while the dialog was open, research "Focus return"), and a rendering update that runs
-   before the queued `close` event moves it to `<body>` (focus fixup). The Popup's synchronous
+   before the queued `close` event may move it to `<body>` (focus fixup). The Popup's synchronous
    `beforetoggle` listener records, when `newState === "closed"`, whether focus was inside the
    dialog (before the platform's own focus return); the `close` listener applies the Popover 6.2
    rule when that record is set or focus is still inside: focus is on `<body>` or inside the
    dialog → focus the Trigger element registered with Root if it is connected; if the Trigger is
    gone too, `blur()` the active element so focus lands on `<body>` rather than staying on an
-   element inside a closed, `display: none` dialog (where keyboard input would go nowhere). When
-   the platform restored focus (to the opener), focus is elsewhere and nothing moves. A step-out
-   close (#258) clears the record: the container decides.
+   element inside a closed, `display: none` dialog (where keyboard input would go nowhere). Focus
+   still inside without the record is focus that entered after it was taken (a `beforetoggle`
+   listener added after the Popup's), which the platform's return also leaves inside when the
+   opener is gone; it is caught only when no focus fixup ran before the event (otherwise focus
+   stays on `<body>`). Popover requires the record. Unlike Popover, Dialog does not skip a Trigger
+   inside a hidden popover: any connected Trigger is focused. When the platform restored focus
+   (to the opener), focus is elsewhere and nothing moves. A step out's (#258) `close` event is
+   not handled here (the container decides where focus goes), so the record it took is never
+   read: every other close takes its own record first.
 2. **The close commit unmounted the focused content** (Popover review H1). A library-driven
    close with `transition` and the default mounting removes the children, the focused Close
    button included, *before* the apply effect's `close()`; focus falls to `<body>`. A modal

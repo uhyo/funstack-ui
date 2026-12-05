@@ -388,10 +388,11 @@ export function useDialogPopup(
       tagStepOutClose(element);
       withCssTransitionCut(element, transition !== undefined, () => element.close());
       // The wait the close's `beforetoggle` began (synchronous, inside `close()`) is this step
-      // out's: ended here, so the tagged event later ends nothing (a later close's wait). Its
-      // focus record too: the container decides where focus goes.
+      // out's: ended here, so the tagged event later ends nothing (a later close's wait). The
+      // focus record its `beforetoggle` took is left: only `handleClose` reads it, which the
+      // tagged event never reaches (the container decides where focus goes), and every other
+      // close takes its own record first.
       flags.endClose();
-      focusWasInside.current = false;
     },
     show: openDialog,
     // JS-free mode: what a script would do; the Trigger's `data-open` follows the `toggle`.
@@ -480,7 +481,8 @@ export function useDialogPopup(
 
     // Focus return is the platform's; it leaves focus inside the hidden dialog only when the
     // opener is gone (design 6.2), and a rendering update before this task may already have moved
-    // it to `<body>` (#272): the rule applies whenever the close began with focus inside.
+    // it to `<body>` (#272): the rule applies whenever the close began with focus inside, or when
+    // focus is inside now (it entered after the record, from a later `beforetoggle` listener).
     const wasInside = focusWasInside.current;
     focusWasInside.current = false;
     const active = element.ownerDocument.activeElement;

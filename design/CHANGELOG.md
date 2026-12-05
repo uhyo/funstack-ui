@@ -21867,3 +21867,30 @@ Ranks 1 and B1 of `memo/architect/refactor-audit-2.md`; B1 approved by the user 
   contextmenu, middle-button), menu-context-trigger.test.tsx (scroll, pointerup),
   menubar.test.tsx (focusout, pointermove), and the shared browser suite's "a real press on a
   button outside" row for Menu (`focusout` where the press moved focus).
+
+## 2026-12-05, #272 review follow-up (`dev/272b`)
+
+From `memo/reviewer/review-272.md` (L1 and the nits), by the lead's task brief. Changed:
+`dialog.md` 6.2 rule 1 (wording, the fallback and `canFocus` explained, the step-out sentence),
+`testing.md` new 10.3 (focus fixup in jsdom).
+
+- **L1, the step-out clear.** The `focusWasInside.current = false` in Dialog's step-out hide could
+  not be pinned by any row: only `handleClose` reads the record, the step out's tagged `close`
+  event never reaches it, and every other close takes its own record at its `beforetoggle` first
+  (the #159 replay too: it needs the wait the step out ends). The line was dead and is removed;
+  the rule now says why the record needs no clearing. (Popover's step-out clear is different and
+  stays: its echo `toggle` does run `handleHidden`.) The new row "a step out moves no focus to
+  the Dialog's Trigger at its close event" (container with no Trigger, so focus is on `<body>` at
+  the event, the Dialog Trigger outside) pins the skip of the tagged event: without it the row
+  fails, with or without the clear.
+- **The "or still inside" fallback is kept**, with its case named: focus that entered after the
+  record (a `beforetoggle` listener added after the Popup's). It is order-dependent itself (a
+  fixup first leaves focus on `<body>`), so its row keeps the closed dialog rendered.
+- **Popover fixup-first row** added: `toggle` finds `<body>`, the record is set, the Trigger
+  inside the hidden popover is no target; nothing is focused.
+- **Stress mode.** `FUNSTACK_FOCUS_FIXUP=microtask` runs jsdom's fixup in a microtask after every
+  request (`src/__tests__/vitest.jsdom.setup.ts`, the reviewer's experiment made opt-in). The
+  pre-#272 Popover and Dialog rows fail 3 / 3 under it; the whole jsdom suite passes.
+- **Correction to the #272 entry above:** the Popover row's mutation claim was overstated. The
+  old row also failed with `canFocus` forced true, through its `blur` assertion; only its
+  `not.toHaveFocus` line was vacuous. The gain was determinism and the `<body>` assertion.
