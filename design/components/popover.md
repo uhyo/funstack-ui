@@ -546,7 +546,10 @@ nothing is in flight or when the rendered value is the latest intent (Dialog 2.5
       gate a `rejoin`: its show decision (committed open, settled as above, hidden, no
       `awaitingClose`), with that run's committed `open` and `pending` (any change of them
       re-renders the Popup and replaces the `rejoin`) and the in-flight request, latest intent,
-      `awaitingClose` and shown state read when it runs. The container's show first steps out the popover
+      `awaitingClose` and shown state read when it runs. A popup that a step out or a closing
+      walk closed and reported since that run (it closes when hidden, or with its layer) is not
+      shown by its `rejoin`: the commit of the report decides, as for the queue above, so a
+      container shown again in the same commit (a refused fact) does not flash it open. The container's show first steps out the popover
       parts still shown inside it (a nested popup shown inside a hidden layer, which its show
       would hide: also done by the nested apply effect itself when it runs first, then it
       queues as above), then runs its queue, then the `rejoin` of every popup inside it, so a

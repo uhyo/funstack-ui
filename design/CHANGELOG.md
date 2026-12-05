@@ -21730,3 +21730,29 @@ Found in a full Firefox run. Test infrastructure only; no design rule changed.
   settled by the row, so the urgent value cannot be confused with the held request whatever the
   budget. The budget is now the file's `AT_ONCE_MS` (300 ms) like the other "at once" rows, and
   the row is named "at once". Purely machine load.
+
+## 2026-12-05, #276 and #277: one report per close; no flash at a container's re-show (`dev/276-277`)
+
+Found by the #270 safety-net rows (`memo/developer/refactor-270-tests.md`, B2 and AO3), decided
+by the lead's task brief. Changed: `navigation-menu.md` 3.2 "Focus leaving the Item";
+`popover.md` 2.5 "The container's next show brings them back".
+
+- **#276.** NavigationMenu's focus-leave rule treated a panel the browser had just hidden as an
+  open still pending. An Escape with focus in a panel that was opened while focus was outside
+  the Item hides it and returns focus outside at once; the `focusout` came before the hide's
+  `toggle`, so the rule called `openChangeAction(false)` and the `toggle` then reported the same
+  Escape to `onOpenChange(false)`. The rule now also skips a popup hidden before its `toggle`
+  (`hiddenBeforeToggle()`), as Menubar's switch and HoverCard's lost-interest rule do. Row:
+  `internal/overlay/double-report.browser.test.tsx` (Chromium, Firefox, WebKit). The same window
+  in the lost-interest rule of `use-interest-dismiss.ts` was not reached (Chromium fires
+  `loseinterest` inside the hide while the popup still reads as shown); a guard row stays.
+- **#277.** A popup that closes when hidden, closed by its container's own show (the re-open of
+  a fact the parent refused), was shown again by its `rejoin` in the same show and hidden again
+  when its close committed (`beforetoggle`: closed, open, closed). The `rejoin` read the
+  committed `open` of the run that left it; it now also requires the popup not to have been
+  closed and reported since (`shared.open`, which a closing walk or a step out clears when it
+  reports), the condition `closedByStepOut` already gave the queue. The report's commit decides:
+  a refusing parent re-runs the effect with the popup open in state, which leaves a new `rejoin`.
+  The queued show (`afterShow`) was not changed: it is queued only for a popup hidden at that
+  run, which no walk reports before the next run cancels the entry. Row:
+  `step-out-branches.browser.test.tsx` (the manual HoverCard in a Popover a script hides).

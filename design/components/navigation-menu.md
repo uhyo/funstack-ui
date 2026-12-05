@@ -198,7 +198,10 @@ link.
 
 **Focus leaving the Item.** The `li` listens to `focusout`. When `relatedTarget` is an element
 outside the Item, a shown Popup is hidden at once with `hidePopover()`; in library mode an open
-that is still pending is superseded with `requestClose(event, "dismiss")`. A null
+that is still pending is superseded with `requestClose(event, "dismiss")`. A panel the browser
+has just hidden (Escape, light dismiss) whose `toggle` has not arrived is not an open still
+pending, nor is one that stepped out with what is around it: an Escape whose focus return leaves
+the Item is reported once, by that `toggle` (`hiddenBeforeToggle()`, as Menubar's switch). A null
 `relatedTarget` (window blur, a removed element) closes nothing. This is Menu's Tab rule
 (menu.md 2.2) on a different container. Without it, a keyboard user who tabs past the last link
 of a panel leaves it open over the page, and the next focused element may sit under it.

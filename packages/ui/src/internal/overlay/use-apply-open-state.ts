@@ -381,7 +381,10 @@ export function useApplyOpenState<Popup extends HTMLElement>(
       // Asked by the enclosing layer's show, or by a panel that opens: as that layer shows.
       const quiet =
         outer !== null && (outer.showingQuietly() || (outer.returnsQuietly() && shared.returning));
-      if (ctx.deferred && settled() && !isShown(element) && !flags.awaitingClose()) {
+      // `shared.open`, not only this run's committed `open`: a step out or a closing walk since
+      // this run may have closed the popup and reported it (closes when hidden, #263). Until the
+      // report's commit decides, it is not shown again (#277; `closedByStepOut` above).
+      if (ctx.deferred && shared.open && settled() && !isShown(element) && !flags.awaitingClose()) {
         showNow(element, quiet);
       } else if (isShown(element)) {
         gate.quietly(quiet, () => gate.rejoinNested());

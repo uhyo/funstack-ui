@@ -2,9 +2,10 @@
 // NavigationMenu's focus-leave rule (navigation-menu-item.tsx) and of the lost-interest rule
 // (use-interest-dismiss.ts) runs when it finds the popup hidden while it is still intended open.
 // Menubar and HoverCard also skip it when the browser has hidden the popup and its `toggle` has
-// not arrived (`hiddenBeforeToggle()`); these two do not. In that window the close would be sent
-// as `openChangeAction(false)`, and the `toggle` then reports the same close as a fact: one
-// dismissal told twice. These rows drive the window and count the reports.
+// not arrived (`hiddenBeforeToggle()`), and since #276 so does NavigationMenu. Without it the
+// close would be sent as `openChangeAction(false)` in that window, and the `toggle` then reports
+// the same close as a fact: one dismissal told twice. These rows drive the window and count the
+// reports.
 import { act, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -32,11 +33,11 @@ describe("one dismissal is reported once (#270 B2)", () => {
     await userEvent.unhover(document.body);
   });
 
-  // KNOWN BUG (#270 B2, confirmed 2026-12-05 in Chromium and Firefox): the focus-leave rule
-  // finds the panel hidden and still intended open, and asks `openChangeAction(false)`; the
-  // `toggle` then reports the same Escape to `onOpenChange(false)`. With the Menubar's
-  // `!hiddenBeforeToggle()` check added to the rule the row passes. Remove `.fails` with the fix.
-  it.fails("NavigationMenu: Escape with focus in a panel opened while focus was outside the item: focus goes back outside before the toggle", async () => {
+  // #276: before the fix the focus-leave rule found the panel hidden and still intended open and
+  // asked `openChangeAction(false)`; the `toggle` then reported the same Escape to
+  // `onOpenChange(false)`. The rule now skips a popup the browser has hidden whose `toggle` has
+  // not arrived (`hiddenBeforeToggle()`, as Menubar's).
+  it("NavigationMenu: Escape with focus in a panel opened while focus was outside the item: focus goes back outside before the toggle", async () => {
     // The panel opens (by the parent) while a button outside the nav has focus, so that button
     // is the popover's previously focused element. Focus moves into the panel; Escape (the
     // panel's close watcher) hides it and the platform moves focus back to that button at once,
@@ -84,9 +85,15 @@ describe("one dismissal is reported once (#270 B2)", () => {
     await settle(() => expect(shown("panel")).toBe(true));
     await act(async () => byId("link").focus());
     expect(byId("link")).toHaveFocus();
+    // Anchor: the focus move left the Item while the panel was already hidden.
+    let leftWhileHidden = false;
+    byId("link").addEventListener("focusout", (event) => {
+      leftWhileHidden = event.relatedTarget === byId("elsewhere") && !shown("panel");
+    });
     await userEvent.keyboard("{Escape}");
     await settle(() => expect(shown("panel")).toBe(false));
     await flushFor(100);
+    expect(leftWhileHidden).toBe(true);
     expect(closeReports(action, onOpenChange)).toEqual(["onOpenChange"]);
   });
 
@@ -132,11 +139,19 @@ describe("one dismissal is reported once (#270 B2)", () => {
       button.setAttribute("interestfor", byId("popup").id);
       // Interest is lost a long time after the pointer leaves: the press outside hides first.
       button.style.setProperty("interest-delay", "0s 400ms");
+      const heard: string[] = [];
+      for (const type of ["interest", "loseinterest"]) {
+        byId("popup").addEventListener(type, () => heard.push(type));
+      }
       await userEvent.hover(button);
       await settle(() => expect(shown("popup")).toBe(true));
+      // Anchors: the open was the button's interest open, and its interest was then lost.
+      expect(heard).toContain("interest");
+      expect(action.mock.calls[0]?.[0]).toBe(true);
       await userEvent.click(byId("outside"));
       await settle(() => expect(shown("popup")).toBe(false));
-      await flushFor(600);
+      await settle(() => expect(heard).toContain("loseinterest"), 2000);
+      await flushFor(100);
       expect(closeReports(action, onOpenChange)).toEqual(["onOpenChange"]);
     },
   );

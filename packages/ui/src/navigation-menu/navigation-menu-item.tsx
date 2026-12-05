@@ -121,7 +121,7 @@ export function NavigationMenuItem({
     onOpenChange,
     details: popoverDetails,
   });
-  const { mode, popupRef, intended, requestClose, recordCloseIntent } = context;
+  const { mode, popupRef, intended, hiddenBeforeToggle, requestClose, recordCloseIntent } = context;
 
   // The focus-leave close (design 3.2, Menu's Tab rule on the `li`). A null `relatedTarget`
   // (window blur, a removed element) closes nothing.
@@ -138,6 +138,10 @@ export function NavigationMenuItem({
         } else if (
           mode === "library" &&
           intended() &&
+          // Hidden by the browser, its `toggle` not arrived yet (an Escape whose focus return
+          // left the Item): that close is a fact the `toggle` reports, not an open still
+          // pending (#276; Menubar's check).
+          !hiddenBeforeToggle() &&
           // A panel that stepped out with a container that hid is not an open still pending,
           // and that hide's focus move is not the user leaving it (#259).
           !(popup !== null && isSteppedOut(popup))
@@ -148,7 +152,7 @@ export function NavigationMenuItem({
       element.addEventListener("focusout", onFocusOut);
       return () => element.removeEventListener("focusout", onFocusOut);
     },
-    [mode, popupRef, intended, requestClose, recordCloseIntent],
+    [mode, popupRef, intended, hiddenBeforeToggle, requestClose, recordCloseIntent],
   );
 
   const state: NavigationMenuItemState = { open: context.optimistic, pending: context.pending };

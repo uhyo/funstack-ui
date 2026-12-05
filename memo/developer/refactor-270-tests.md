@@ -36,10 +36,10 @@ memo/architect/refactor-audit-2.md (B2), user decisions on #270 (2026-12-05).
 | VA3 no named-member preference | CheckboxGroup with a Parent first in a Field with `validate`: the slot is on the first named Item, not the Parent (`field/field.test.tsx`, jsdom) | killed |
 | VA4 no checked-radio preference | RadioGroup with the second radio checked, a server error at a settle: focus on the checked radio (`field/field.test.tsx`, jsdom) | killed |
 | EX1 `visible` without `exit.held` (use-popover-popup) | shared exit rows for MultiSelect (Trigger close, Escape) and HoverCard (lost hover, Escape with focus inside) (`multi-select/multi-select.browser.test.tsx`, `hover-card/hover-card-exit.browser.test.tsx`) | killed, 4 rows |
-| ESa `isComposingKey` without `keyCode === 229` | escape-layer suite (`__tests__/escape-layer.test.tsx`) | killed in all 8 drivers |
-| ESb no late path (`afterDispatch`) | same | killed in the 4 recorded layers |
-| ESc decision leaves the window listener | same | killed in the 4 recorded layers |
-| ESd `isRequest` ignores `defaultPrevented` | same | killed in all 8 drivers |
+| ESa `isComposingKey`: `event.isComposing \|\| event.keyCode === 229 \|\| …` → without `event.keyCode === 229 \|\|` | escape-layer suite (`__tests__/escape-layer.test.tsx`) | killed in all 8 drivers |
+| ESb `createEntry`: `cancelLate = afterDispatch(event, run);` → `cancelLate = () => {};` (no late path) | same | killed in the 4 recorded layers |
+| ESc `createEntry`'s `dispose`: the line `win?.removeEventListener("keydown", onWindow);` deleted (the decision leaves the per-event window listener in place; the reviewer's variant, no window listener at all, kills the same 4) | same | killed in the 4 recorded layers |
+| ESd `isRequest`: the line `!event.defaultPrevented &&` deleted | same | killed in all 8 drivers |
 
 Also added: MultiSelect in `describeOverlayOpenState` (98 rows, all pass; not mutation-tested
 beyond the existing AO/LG kills, it is coverage of a missing member).
@@ -105,3 +105,39 @@ beyond the existing AO/LG kills, it is coverage of a missing member).
 - Test infra change: `describeExitRows` extracted from `describeOverlayInBrowser` (same rows,
   same titles) so MultiSelect and HoverCard can run them.
 - `.vitest/attachments` failure screenshots from mutation runs are untracked; not committed.
+
+## Follow-up: #276 and #277 fixed, review items (branch `dev/276-277`)
+
+- **#276** fix: `navigation-menu-item.tsx` focus-leave rule adds `!hiddenBeforeToggle()`. The
+  double-report row is a plain `it` now; removing the check fails it in Chromium and Firefox.
+- **#277** fix: the `rejoin` in `use-apply-open-state.ts` shows only while `shared.open`.
+  Why that is the condition and not just one that passes: `shared.open` is written to the run's
+  committed `open` at every run (each run also replaces the `rejoin`), and is cleared only when
+  this popup itself reported a close (a closing walk's `closeWithLayer`, or `afterDisconnect`,
+  which runs after the `rejoin` was cleared). So within one `rejoin`'s life it turns false
+  exactly when "closed and reported, the report's commit not yet run", the state in which the
+  Root has been told closed and showing would contradict it. A refused report re-runs the
+  effect with `open` true, which sets `shared.open` again and leaves a new `rejoin`. The same
+  meaning `closedByStepOut` gives the queue. I first added the check to the queued
+  `afterShow` show too; no row could tell (mutation R277q survived), and by the AO3 analysis
+  that entry is never live after a report (queued only while hidden; walks report a hidden popup
+  only when its layer is closing, and the next run cancels the entry), so it was left out.
+  Removing `shared.open` from the `rejoin` fails the AO3 row in Chromium and Firefox.
+- Design: `popover.md` 2.5 ("The container's next show brings them back") and
+  `navigation-menu.md` 3.2 ("Focus leaving the Item") amended; CHANGELOG entry appended.
+- T1: the LG3 row now waits for `interest` and `loseinterest` at the popup before its negative
+  checks (still killed by LG3); the double-report guard row asserts the interest open
+  (`interest` heard, first `openChangeAction` is `true`) and the `loseinterest`; the
+  NavigationMenu row asserts the `focusout` left the Item while the panel was already hidden.
+- T2: the AO10 row has its own 60 s exit (instant enter), asserts in Chromium that the exit runs
+  and the content is still mounted, then finishes the exit by hand (still killed by AO10).
+
+### Release notes
+
+- NavigationMenu: an Escape that closes a panel and returns focus outside the Item (a panel
+  opened while focus was elsewhere) is reported once, to `onOpenChange(false, { reason:
+  "dismiss" })`; it no longer also called `openChangeAction(false)` (#276).
+- Nested popups: a popup that closes when what is around it hides (Menu, Combobox, MultiSelect,
+  HoverCard, NavigationMenu panel, a Popover opened by interest) no longer flashes open for a
+  moment when its container is shown again right after hiding (a container whose dismissal the
+  parent refused) (#277).
