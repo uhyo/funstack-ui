@@ -21690,3 +21690,21 @@ re-open race": the library's own close sets the wait too, and its echo re-decide
 - **escape-last #195 nested Dialog row (test).** Found under a doubled load: a `settle` round
   saw both dialogs closed before the second `close` event's task ran. The order assertion moved
   into the `settle` check (still exact).
+
+## 2026-12-05, #270 step 1 (continued): two more rows found under load (`dev/270-flakes`)
+
+Found by full Chromium runs with the jsdom suite looping beside them. Changed:
+`overlay-open-state.md` 3.9.16 (the Escape row: the event order of a grouped dialog container
+and its inner popup is the engine's).
+
+- **close-watcher-group, nested popups open at hydration, Menu / Popover in a modal Dialog
+  (Chromium).** The rows asserted that only the Dialog reports, because Chromium fires the
+  dialog's `close` before the inner `toggle`. In one loaded run the inner `toggle` came first and
+  the inner popup reported its `"dismiss"` too. The order is engine scheduling, not a rule:
+  Chromium now accepts either outcome, as WebKit did; Firefox (always `toggle` first so far)
+  keeps its exact row. No library change: each outcome is what 3.9.2 says for that order.
+- **latest-intent #251 (test).** The unrelated save was a 1.5 s `sleep`; under load the clicks
+  took over a second each and the save settled before the row looked ("the save is still
+  pending" failed). The save is now settled by the row (`settleSave`) or the test's teardown,
+  so the row observes inside it by construction; the `savePending()` checks stay and would still
+  catch a Button that drops its pending state.

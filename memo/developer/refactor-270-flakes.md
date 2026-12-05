@@ -42,3 +42,13 @@ Branch `dev/270-flakes` from origin/master 1015d447. Source: reviewer's
 - Two-step-mount row logs React act() warnings ("An update to Root ... not wrapped in act")
   although `mountRoot` leaves the act environment; harmless, not investigated.
 - `pnpm lint` warns on `combobox-root.tsx:1077` (pre-existing).
+
+## Found under load (6 full Chromium runs with the jsdom suite looping beside them)
+
+Runs 1, 4, 5, 6 green; run 2: close-watcher-group hydration rows (Menu / Popover in a modal
+Dialog: the inner reported `"dismiss"`, so `toggle` came before the dialog's `close`); run 3:
+latest-intent #251 ("the save is still pending": clicks took 1.0-1.3 s each, the 1.5 s save
+ran out). None of the three target rows failed.
+- close-watcher-group: Chromium now accepts either order (as WebKit); design 3.9.16 Escape row
+  amended. Firefox kept exact.
+- latest-intent: the save is a promise the row settles (`releaseSave`), teardown settles it too.
