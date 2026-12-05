@@ -575,3 +575,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 - MERGED refactor/270-small (A8, A9, combobox.test split, interest-helpers). Nit left: two JSDoc bullet continuations (report-dropped.ts, types.ts) — fold into a later branch.
 - MERGED docs/270-nested-popups-2 8afdcca9 (ff): submenu cascade exception stated, stepped-out end unified, 3.9.16.1–.7 numbered. Spec part of #270 done (CLAUDE.md line pending user OK).
 - MERGED refactor/270-small-2 (menu/popover test split, JSDoc nit). jsdom wall ~32s, now work-bound (16 workers); further gains need fewer shared-suite copies, not splits. dev-270-small next: A7 after A1 lands.
+- MERGED refactor/270-a2 46cdb61a (registry; review MERGE; rebased version identical by range-diff). Survivor mutation closeNested fallback stepOut → row requested in a1.
