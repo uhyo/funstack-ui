@@ -196,7 +196,14 @@ Controlled: the handler is called at once and the parent adopts urgently. If the
 `internal/action/call-urgent-handler.ts`: synchronous, not awaited, may return a promise, a rejection
 or a throw goes to `reportError`. It is called once per fact with `(false, details)`;
 `details.event` is the platform event or the recorded cause (the `CommandEvent`, the
-`loseinterest` event, the `click`).
+`loseinterest` event, the `click`). **Every hide the library performs as a fact records its
+cause** (`internal/overlay/fact-hide.ts` `dismissShown`): focus leaving (the `focusout`), a
+press or right-click outside, a scroll, a release, a Menubar switch (its `keydown` or
+`pointermove`), Escape handled in JS (the `keydown`). The `ToggleEvent` (or the dialog's
+`close` event) is `details.event` only when the browser hid the popup: Escape through a close
+watcher, light dismiss, a script, and a popup the browser closed together with the one the
+library hid: a submenu hidden by the platform's cascade under its menu is a browser hide, so its
+Root reports its own `ToggleEvent`, while the menu's Root carries the recorded cause.
 
 ### 3.9.7 What each surface shows after a dismissal
 

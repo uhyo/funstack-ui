@@ -3,7 +3,7 @@ import { useCallback, useEffect, useEffectEvent, useRef } from "react";
 import type { RefObject } from "react";
 import { consumeEscape, createEscapeRecord, isEscapeRequest } from "../internal/escape-key.js";
 import { containsOpenLayer } from "../internal/overlay/open-layer.js";
-import { hideLayer, isSteppedOut } from "../internal/overlay/layer-gate.js";
+import { dismissShown, isOpenStillPending } from "../internal/overlay/fact-hide.js";
 import { isPopoverOpen } from "../internal/overlay/popover-open.js";
 import type { PopoverRootValue } from "../internal/overlay/use-overlay-root.js";
 import { createDelayedPair } from "../internal/use-delayed-pair.js";
@@ -165,9 +165,7 @@ function attachInterest(
       // Escape with focus inside: the focus return that follows is not interest (2.4). Set
       // before the hide, which may restore focus to the Trigger itself (`hint`).
       if (focusInside && returnFocus) suppressed.current = true;
-      // Recorded right before the hide, so its one-task clear cannot run first.
-      root.recordCloseIntent({ reason: "dismiss", event });
-      hideLayer(popup);
+      dismissShown(popup, root, event);
       if (
         focusInside &&
         returnFocus &&
@@ -177,7 +175,7 @@ function attachInterest(
       ) {
         trigger.focus();
       }
-    } else if (root.intended() && !root.hiddenBeforeToggle() && !isSteppedOut(popup)) {
+    } else if (isOpenStillPending(popup, root)) {
       // Nothing shown yet: the open is still pending, and this supersedes it. Not a card that
       // was just hidden and whose `toggle` (the fact) has not arrived, nor one that stepped out
       // with a container that hid (conventions 3.9.16).

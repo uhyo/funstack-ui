@@ -207,7 +207,7 @@ Menu's table (menu.md 2.4) applies to each Root. The bar adds these causes:
 | Cause | Channel | `next` | `reason` | `details.event` |
 | --- | --- | --- | --- | --- |
 | A switch opens this menu | `openChangeAction` | `true` | `"activate"` | the `keydown` or `pointermove` |
-| A switch closes this menu while it is shown; focus left the bar | **`onOpenChange`** | `false` | `"dismiss"` | the `toggle` `ToggleEvent` |
+| A switch closes this menu while it is shown; focus left the bar | **`onOpenChange`** | `false` | `"dismiss"` | the `keydown` or `pointermove` of the switch; the `focusout` when focus left the bar, or when the menu hid itself first because focus left it (its own Tab rule, menu.md 2.2) |
 | A switch supersedes this menu's pending open | `openChangeAction` | `false` | `"dismiss"` | the `keydown` or `pointermove` |
 
 ---

@@ -16,7 +16,7 @@ import { callAction } from "../internal/action/call-action.js";
 import { announce, canAnnounce } from "../internal/announce.js";
 import { FieldContext } from "../internal/form/field-context.js";
 import { isComposingKey } from "../internal/escape-key.js";
-import { hideLayer } from "../internal/overlay/layer-gate.js";
+import { dismissShown } from "../internal/overlay/fact-hide.js";
 import { isPopoverOpen } from "../internal/overlay/popover-open.js";
 import { capturePointer } from "../internal/pointer-capture.js";
 import { resolveFieldDefaults, useFieldValueChange } from "../internal/form/use-field-control.js";
@@ -1059,11 +1059,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
 
   /** Closes a shown listbox at once, as a dismissal (focus left the input, design 5.4, 15.6). */
   const hideListbox = (event: Event): void => {
-    const popup = popover.popupRef.current;
-    if (popup !== null && isPopoverOpen(popup)) {
-      popover.recordCloseIntent({ reason: "dismiss", event });
-      hideLayer(popup);
-    }
+    dismissShown(popover.popupRef.current, popover, event);
     pendingEdgeRef.current = null;
   };
 

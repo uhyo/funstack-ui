@@ -114,6 +114,60 @@ describe("three levels inside a container the library closes through its state (
   }
 });
 
+describe("the closing walk passes through a layer that does not close with it (LG13)", () => {
+  // `closeNested` asks `closeWithLayer` of each popup registered inside; a nested layer without
+  // one (a panel's gate, a JS-free Popup's registration) is stepped out instead, which for a
+  // panel steps out the popups inside it. Without that, the Popover in the panel stays shown
+  // and the container's own `hidePopover()` hides it as a dismissal its listeners hear.
+  for (const keepMounted of [false, true]) {
+    for (const exit of ["none", "css"] as const) {
+      it(`Popover > open Collapsible.Panel > Popover (${keepMounted ? "keepMounted" : "unmounting"}, ${exit === "css" ? "CSS exit" : "no exit"}): no dismissal, back on top at the reopen`, async () => {
+        if (exit === "css") addStyle(EXIT_CSS);
+        const onInner = vi.fn<OnOpenChange>();
+        const control = { setOpen: (_: boolean) => {} };
+        function Harness() {
+          const [open, setOpen] = useState(true);
+          control.setOpen = setOpen;
+          return (
+            <Popover.Root open={open} onOpenChange={setOpen}>
+              <Popover.Trigger data-testid="outer-trigger">Filters</Popover.Trigger>
+              <Popover.Popup data-testid="outer" keepMounted={keepMounted}>
+                <Popover.Title>Filters</Popover.Title>
+                <Collapsible.Root defaultOpen>
+                  <Collapsible.Trigger>More</Collapsible.Trigger>
+                  <Collapsible.Panel>
+                    <Popover.Root defaultOpen onOpenChange={onInner}>
+                      <Popover.Trigger data-testid="inner-trigger">Dates</Popover.Trigger>
+                      <Popover.Popup data-testid="inner">
+                        <Popover.Title>Dates</Popover.Title>
+                      </Popover.Popup>
+                    </Popover.Root>
+                  </Collapsible.Panel>
+                </Collapsible.Root>
+              </Popover.Popup>
+            </Popover.Root>
+          );
+        }
+        render(<Harness />);
+        await settle(() => expect(isShown(query("inner"))).toBe(true));
+        await act(async () => control.setOpen(false));
+        await settle(() => expect(isShown(byId("outer"))).toBe(false));
+        await flushFor(exit === "css" ? 450 : 50);
+        expect(isShown(query("inner"))).toBe(false);
+        expect(onInner).not.toHaveBeenCalled();
+        await act(async () => control.setOpen(true));
+        await settle(() => {
+          expect(isShown(byId("outer"))).toBe(true);
+          expect(isShown(query("inner"))).toBe(true);
+        });
+        await flushFor(exit === "css" ? 400 : 0);
+        expect(onInner).not.toHaveBeenCalled();
+        expect(onTop(byId("inner"))).toBe(true);
+      });
+    }
+  }
+});
+
 describe("a dialog inside a layer that is shown again is passed through, not stepped out (LG2, AO9)", () => {
   it("a non-modal Dialog in a Popover whose dismissal the parent refused: no close event, still open, no call", async () => {
     // The press outside hides the Popover (a fact), the parent keeps `open`, and the refused

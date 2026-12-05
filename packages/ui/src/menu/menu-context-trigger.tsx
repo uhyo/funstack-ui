@@ -237,6 +237,7 @@ export function MenuContextTrigger({
       x: point.x,
       y: point.y,
       slop,
+      root: popover,
       activate: (item) => {
         disarmSwallow.current?.();
         item.click();

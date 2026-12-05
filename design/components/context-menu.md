@@ -731,12 +731,12 @@ Tab, left-click light dismiss, another auto popover, controlled `open={false}`).
 
 | Close | Owner | What happens | `reason` |
 | --- | --- | --- | --- |
-| `contextmenu` outside the menu tree, not handled by this Root's ContextTrigger | library-initiated, browser-shaped | a document `contextmenu` listener (bubble phase, so the region's handler ran first and could mark the event as a move) calls `rootPopup.hidePopover()` at once; a fact: every Root's `onOpenChange` is called from its `toggle` | `"dismiss"` |
-| middle-button `pointerdown` outside the menu tree | same | same listener family (`pointerdown`, `button === 1`) | `"dismiss"` |
+| `contextmenu` outside the menu tree, not handled by this Root's ContextTrigger | library-initiated, browser-shaped | a document `contextmenu` listener (bubble phase, so the region's handler ran first and could mark the event as a move) calls `rootPopup.hidePopover()` at once; a fact: every Root's `onOpenChange` is called from its `toggle`, the root Root's with the `contextmenu` as `details.event` (the recorded cause, conventions 3.9.6) | `"dismiss"` |
+| middle-button `pointerdown` outside the menu tree | same | same listener family (`pointerdown`, `button === 1`); `details.event` the `pointerdown` | `"dismiss"` |
 | `contextmenu` inside the popup tree | nothing | the Popup's owned `onContextMenu` calls `preventDefault()`; it never reaches a region as a move (the Popup is a sibling of the region) | |
 | `contextmenu` inside this Root's ContextTrigger | nothing | a move (4.3) | |
-| `scroll` of the document or of an ancestor of the region, while placed at a point (wave 11, 4.8) | library-initiated, browser-shaped | the same listener family (`scroll`, capture, passive) calls `rootPopup.hidePopover()` at once | `"dismiss"` |
-| captured-pointer release outside the tree after moving more than the slop and at least 500 ms after the open (wave 11, 2.6) | same | `rootPopup.hidePopover()` at once | `"dismiss"` |
+| `scroll` of the document or of an ancestor of the region, while placed at a point (wave 11, 4.8) | library-initiated, browser-shaped | the same listener family (`scroll`, capture, passive) calls `rootPopup.hidePopover()` at once; `details.event` the `scroll` | `"dismiss"` |
+| captured-pointer release outside the tree after moving more than the slop and at least 500 ms after the open (wave 11, 2.6) | same | `rootPopup.hidePopover()` at once; `details.event` the `pointerup` | `"dismiss"` |
 | `wheel` over the menu (every menu, wave 11, 4.8) | nothing | `preventDefault()` unless the menu under the pointer can scroll that way; the page never scrolls | |
 
 Why for every menu: Chromium's light dismiss runs on `click`, and the right and middle buttons

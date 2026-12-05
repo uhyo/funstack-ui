@@ -16,8 +16,7 @@ import type {
   MenubarMenu,
   MenubarOpenFocus,
 } from "../internal/menubar-context.js";
-import { hideLayer, isSteppedOut } from "../internal/overlay/layer-gate.js";
-import { isPopoverOpen } from "../internal/overlay/popover-open.js";
+import { dismissShown, isOpenStillPending } from "../internal/overlay/fact-hide.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useLatest } from "../internal/use-latest.js";
 import { useRender } from "../internal/use-render.js";
@@ -74,21 +73,13 @@ function firstItem(items: readonly HTMLElement[]): HTMLElement | undefined {
 }
 
 /**
- * The shown popup of a menu of the bar is hidden at once (a dismissal, reported by its `toggle`);
- * an open still pending is superseded (design/components/menubar.md 2.2 step 2, 4).
+ * The shown popup of a menu of the bar is hidden at once (a dismissal, reported by its `toggle`
+ * with `event` as its cause); an open still pending is superseded (design/components/menubar.md
+ * 2.2 step 2, 4).
  */
 function closeMenu(menu: MenubarMenu, event: Event): void {
   const popup = menu.popup();
-  if (popup !== null && isPopoverOpen(popup)) {
-    hideLayer(popup);
-  } else if (
-    menu.intended() &&
-    !menu.hiddenBeforeToggle() &&
-    // Stepped out with a container that hid (conventions 3.9.16): not an open still pending.
-    !(popup !== null && isSteppedOut(popup))
-  ) {
-    menu.supersede(event);
-  }
+  if (!dismissShown(popup, menu, event) && isOpenStillPending(popup, menu)) menu.supersede(event);
 }
 
 /**

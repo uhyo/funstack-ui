@@ -1,8 +1,7 @@
 // The outside right- and middle-click, scroll and wheel handling of an open top-level menu
 // (design/components/context-menu.md 5). No "use client" directive: DOM listeners only
 // (conventions 7.1).
-import { hideLayer } from "../internal/overlay/layer-gate.js";
-import { isPopoverOpen } from "../internal/overlay/popover-open.js";
+import { dismissShown } from "../internal/overlay/fact-hide.js";
 import { isHandledBy } from "./menu-context.js";
 import type { MenuContextValue, MenuPlacement } from "./menu-context.js";
 
@@ -54,17 +53,18 @@ export function listenOutside(
 ): () => void {
   const doc = popup.ownerDocument;
   const inside = (target: EventTarget | null) => target instanceof Node && popup.contains(target);
-  const close = () => {
-    if (isPopoverOpen(popup)) hideLayer(popup);
+  // The event is the close's cause: `details.event` of the fact (conventions 3.9.6).
+  const close = (event: Event) => {
+    dismissShown(popup, menu.popover, event);
   };
   // Bubble phase: the region's handler ran first and marked a move.
   const onContextMenu = (event: Event) => {
     if (inside(event.target) || isHandledBy(event, menu)) return;
-    close();
+    close(event);
   };
   const onPointerDown = (event: Event) => {
     if ((event as globalThis.PointerEvent).button !== 1 || inside(event.target)) return;
-    close();
+    close(event);
   };
   // Scroll events run in a frame's rendering steps, before its animation frame callbacks: the
   // first callback that saw none since the last one ends the in-flight scroll window.
@@ -92,7 +92,7 @@ export function listenOutside(
     if (target instanceof Node && target.nodeType !== Node.DOCUMENT_NODE) {
       if (inside(target) || !target.contains(current.source)) return;
     }
-    close();
+    close(event);
   };
   // Native menus never scroll the page from inside the menu; a non-overflowing popup would chain
   // the wheel to the page (Firefox ignores `overscroll-behavior` there).

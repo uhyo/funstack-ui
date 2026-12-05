@@ -17,7 +17,7 @@ import { dataAttr } from "../internal/data-attr.js";
 import { MenubarContext, useMenubarContext } from "../internal/menubar-context.js";
 import { listenInvokerPresses } from "../internal/overlay/invokers.js";
 import { useTwoStepMount } from "../internal/overlay/overlay-popup.js";
-import { hideLayer } from "../internal/overlay/layer-gate.js";
+import { dismissShown } from "../internal/overlay/fact-hide.js";
 import { isPopoverOpen } from "../internal/overlay/popover-open.js";
 import { capturePointer } from "../internal/pointer-capture.js";
 import { FSUI_PRECEDENCE } from "../internal/shipped-styles.js";
@@ -371,7 +371,8 @@ export function MenuPopup({
     const popup = event.currentTarget;
     const next = event.relatedTarget;
     if (!(next instanceof Node) || popup.contains(next)) return;
-    if (isPopoverOpen(popup)) hideLayer(popup);
+    // The `focusout` is the close's cause: `details.event` of the fact (conventions 3.9.6).
+    dismissShown(popup, popover, event.nativeEvent);
   };
 
   // A press on non-item space (padding, a Separator, a GroupLabel) would focus the popup itself

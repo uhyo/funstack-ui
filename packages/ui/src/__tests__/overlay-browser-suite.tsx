@@ -138,6 +138,12 @@ interface DismissedPress<D> extends PressBase<D> {
    * `pressFocusesButtons()`); elsewhere it is the release's light dismiss.
    */
   readonly hiddenAtPressIfFocused?: boolean;
+  /**
+   * `details.event.type` of the fact (default: the config's `dismissEvent`). A close the
+   * library performs records its cause (conventions 3.9.6): Menu's focus-leave close reports the
+   * `focusout` where the press moved focus.
+   */
+  readonly eventType?: (ctx: { readonly pressFocused: boolean }) => string;
   readonly focusAfter: FocusAfter;
 }
 
@@ -609,7 +615,9 @@ export function describeOverlayInBrowser<D extends OverlayDetailsLike>(
             const [next, details] = fact.mock.calls[0]!;
             expect(next).toBe(false);
             expect(details.reason).toBe("dismiss");
-            expect(details.event?.type).toBe(config.dismissEvent);
+            expect(details.event?.type).toBe(
+              press.eventType?.({ pressFocused }) ?? config.dismissEvent,
+            );
             expect(action).toHaveBeenCalledTimes(calls);
             expect(trigger()).not.toHaveAttribute("data-pending");
             work.resolve();

@@ -362,6 +362,8 @@ describe("Menubar", () => {
       expect(fileFacts).toHaveBeenCalledTimes(1);
       expect(fileFacts.mock.calls[0]![0]).toBe(false);
       expect(fileFacts.mock.calls[0]![1].reason).toBe("dismiss");
+      // B1 (#270): the focus move off File's item is the fact's cause, not the `toggle`.
+      expect(fileFacts.mock.calls[0]![1].event?.type).toBe("focusout");
       expect(editAction).toHaveBeenCalledTimes(1);
       expect(editAction.mock.calls[0]![0]).toBe(true);
       expect(editAction.mock.calls[0]![1].reason).toBe("activate");
@@ -1010,6 +1012,26 @@ describe("Menubar", () => {
       expect(isOpen("edit-popup")).toBe(false);
       await flushTasks(2);
       expect(editFacts).toHaveBeenCalledWith(false, expect.objectContaining({ reason: "dismiss" }));
+      // B1 (#270): the bar's focus-leave close names the focus move, not the `toggle`.
+      expect(editFacts.mock.calls.at(-1)?.[1].event?.type).toBe("focusout");
+    });
+
+    it("a switch hides a menu still shown: the fact names the switch's event (B1, #270)", async () => {
+      const editFacts = vi.fn<(next: boolean, details: MenuOpenChangeDetails) => void>();
+      render(<Bar edit={{ onOpenChange: editFacts }} />);
+      const user = setupUser();
+      await openFile(user);
+      // Edit opens by a hover switch: focus stays on its Trigger, not in the menu.
+      fireEvent.pointerMove(el("edit"), { pointerType: "mouse" });
+      await flushTasks(2);
+      expect(isOpen("edit-popup")).toBe(true);
+      fireEvent.pointerMove(el("file"), { pointerType: "mouse" });
+      expect(isOpen("edit-popup")).toBe(false);
+      await flushTasks(2);
+      expect(editFacts).toHaveBeenCalledTimes(1);
+      expect(editFacts.mock.calls[0]![0]).toBe(false);
+      expect(editFacts.mock.calls[0]![1].reason).toBe("dismiss");
+      expect(editFacts.mock.calls[0]![1].event?.type).toBe("pointermove");
     });
 
     it("window blur (null relatedTarget) closes nothing", async () => {
