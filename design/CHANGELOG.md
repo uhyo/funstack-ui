@@ -21894,3 +21894,22 @@ From `memo/reviewer/review-272.md` (L1 and the nits), by the lead's task brief. 
 - **Correction to the #272 entry above:** the Popover row's mutation claim was overstated. The
   old row also failed with `canFocus` forced true, through its `blur` assertion; only its
   `not.toHaveFocus` line was vacuous. The gain was determinism and the `<body>` assertion.
+
+## 2026-12-05, #270 A3: one name for what a popup does when hidden (`refactor/270-a3`)
+
+Rank 3 of `memo/architect/refactor-audit-2.md`. No behaviour change. Changed: `nested-popups.md`
+5 and 6.1 name the value.
+
+- The kinds of conventions 3.9.16.1 were spelled four ways: `closesWithLayer` +
+  `closesWhenHidden: boolean | "interest"` (popover hook options), `closes.partOfLayer` +
+  `closes.whenHidden()` (apply effect), `closeWithLayer` + `partOfLayer` + `closesWhenHidden`
+  (gate driver) and `NestedLayer.closeWithLayer(direct)`. Now one value, `WhenHidden =
+  "returns" | "closes" | "closes-with-layer"` (`layer-gate.ts`), read when the hide is asked:
+  the hook option `whenHidden({ interestOpen })`, the apply effect's `closes.whenHidden()`, the
+  driver's `whenHidden` with `close(element, shown, direct)`; the walk entry is
+  `NestedLayer.layerCloses(direct)`. The gate's two conditions (`partOfLayer === true ||
+  closesWhenHidden()` and `self = direct || partOfLayer !== true`) became `whenHidden() !==
+  "returns"` and `direct || whenHidden() !== "closes-with-layer"`.
+- The combination "closes with its layer, steps out otherwise" (the submenu before #263) is no
+  longer expressible; no component used it. The gate unit row that drove it ("a stepping walk
+  steps out both") now drives two popups that return.

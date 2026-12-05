@@ -160,7 +160,7 @@ export function NavigationMenuPopup({
     elements: POPUP_ELEMENTS,
     // Focus in the Item holds it open, and a hide of what is around it takes focus away: it closes
     // rather than step out (conventions 3.9.16.1).
-    closesWhenHidden: true,
+    whenHidden: () => "closes",
     // While shown, a primary press on any `popovertarget` / `commandfor` invoker of the panel
     // moves no focus: a foreign one outside the Item (the focus-leave close would otherwise hide
     // the panel before the invoker's own toggle), and the panel's own Trigger as well. The latter

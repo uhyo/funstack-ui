@@ -8,7 +8,7 @@ import type { RefObject } from "react";
 import type { ContentFocusProbeHook } from "./content-focus-probe.js";
 import { useLatest } from "../use-latest.js";
 import { createLayerGate, LayerGateContext } from "./layer-gate.js";
-import type { NestedLayer, OwnLayerGate } from "./layer-gate.js";
+import type { NestedLayer, OwnLayerGate, WhenHidden } from "./layer-gate.js";
 import type { CloseHold } from "./overlay-popup.js";
 import type { PopupFlags } from "./overlay-show.js";
 import type { OverlayRootValue } from "./use-overlay-root.js";
@@ -51,20 +51,18 @@ export interface ApplyOpenStateOptions<Popup extends HTMLElement> {
    */
   readonly hide: (element: Popup) => void;
   /**
-   * The popup closes, as a fact, instead of stepping out. `hide` is the library's hide with the
-   * echo marked; `report` tells the Root the fact (`onOpenChange(false, { reason: "dismiss" })`,
-   * no event). Without it, the popup steps out like any nested popup.
+   * What the popup does when what is around it hides (`WhenHidden`, read when the hide is
+   * asked), and how it closes when it closes: `hide` is the library's hide with the echo marked;
+   * `report` tells the Root the fact (`onOpenChange(false, { reason: "dismiss" })`, no event).
+   * Without it, the popup returns, like any nested popup.
    *
-   * - `partOfLayer`: it closes with its layer (a submenu, nested-popups.md 5, #259): when the
-   *   library hides the enclosing layer as a close, this popup is closed too.
-   *   Shown with its listeners attached, the enclosing layer's own `hidePopover()` hides it and
-   *   its `toggle` reports it; otherwise the library hides it and reports here.
-   * - `whenHidden()`: whether it never steps out now (conventions 3.9.16, "Which popups come
-   *   back": focus or interest holds it open; #263), read when a step out is asked: every step
-   *   out asked of it closes it instead, when it is shown, with the echo marked and the fact
-   *   reported here, its listeners attached or not (a panel, a boundary or a dialog container
-   *   hides nothing inside). Unless it is `partOfLayer`, the closing walk of its layer does the
-   *   same. False: it steps out like any nested popup.
+   * - `"closes"`: every step out asked of it closes it instead, when it is shown, with the echo
+   *   marked and the fact reported here, its listeners attached or not (a panel, a boundary or a
+   *   dialog container hides nothing inside); the closing walk of its layer does the same
+   *   (nested-popups.md 6).
+   * - `"closes-with-layer"`: as `"closes"`, except that a closing walk of a layer that is not
+   *   closing directly leaves it, shown with its listeners attached, to the layer's own
+   *   `hidePopover()`, whose `toggle` reports it (nested-popups.md 5).
    *
    * Either way, one unmounted by the close of the layer around it is reported by its own
    * unmount check.
@@ -73,8 +71,7 @@ export interface ApplyOpenStateOptions<Popup extends HTMLElement> {
     | {
         readonly hide: (element: Popup) => void;
         readonly report: () => void;
-        readonly partOfLayer: boolean;
-        readonly whenHidden: () => boolean;
+        readonly whenHidden: () => WhenHidden;
       }
     | undefined;
   /**
@@ -151,7 +148,7 @@ export function useApplyOpenState<Popup extends HTMLElement>(
   // or a part of a layer that closed directly): only while shown, hidden and reported here.
   // Hidden, it is closed already or open only because a controlled parent refused that close (its
   // next show is the parent's decision), and nothing is reported twice.
-  const closeWithLayer =
+  const close =
     closes === undefined
       ? undefined
       : (element: Popup, shown: boolean, direct: boolean): void => {
@@ -174,9 +171,8 @@ export function useApplyOpenState<Popup extends HTMLElement>(
       if (link.current.open) link.current.returning = true;
     },
     hiddenByLayerShow,
-    closeWithLayer,
-    partOfLayer: closes?.partOfLayer === true,
-    closesWhenHidden: closes?.whenHidden,
+    close,
+    whenHidden: closes?.whenHidden,
   });
   const [gate] = useState(() => createLayerGate(popupRef, driver));
   // A Popup in JS-free mode (#259): no gate for its content (the browser shows it, nothing waits
@@ -242,7 +238,7 @@ export function useApplyOpenState<Popup extends HTMLElement>(
     // the whole tree left the page, nor when the layer around it only stepped out (a removal).
     if (
       closes !== undefined &&
-      (closes.partOfLayer || closes.whenHidden()) &&
+      closes.whenHidden() !== "returns" &&
       link.current.open &&
       outer !== null &&
       outer.closedOrRemoved() &&

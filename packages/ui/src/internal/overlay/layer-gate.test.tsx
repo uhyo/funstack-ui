@@ -304,14 +304,15 @@ describe("closing walks and the fact-hide helper (#259)", () => {
 
   /**
    * A gate over a fresh element, shown while its id is in `shown`, recording into `log`. `kind`:
-   * a popup that steps out (`"popup"`), one that closes with its layer only (`"part"`, a submenu
-   * before #263), a menu (`"menu"`: closes when hidden, #263) or a submenu (`"submenu"`: both).
+   * a popup that returns (`"popup"`), a menu (`"menu"`: `"closes"`, #263) or a submenu
+   * (`"submenu"`: `"closes-with-layer"`). (A popup that closes with its layer but steps out
+   * otherwise, the submenu before #263, is no longer expressible: `WhenHidden` has no such kind.)
    */
   function layer(
     id: string,
     shown: Set<string>,
     log: string[],
-    kind: "popup" | "part" | "menu" | "submenu" = "popup",
+    kind: "popup" | "menu" | "submenu" = "popup",
   ): ReturnType<typeof createLayerGate> {
     const node = element(id);
     const gate = createLayerGate(
@@ -324,17 +325,14 @@ describe("closing walks and the fact-hide helper (#259)", () => {
             shown.delete(id);
           },
           hiddenByLayerShow: true,
-          closeWithLayer:
+          close:
             kind === "popup"
               ? undefined
               : (_element, isShown, direct) => {
-                  log.push(
-                    `close ${id}${isShown ? "" : " (hidden)"}${direct && kind !== "part" ? " directly" : ""}`,
-                  );
+                  log.push(`close ${id}${isShown ? "" : " (hidden)"}${direct ? " directly" : ""}`);
                   shown.delete(id);
                 },
-          partOfLayer: kind === "part" || kind === "submenu",
-          closesWhenHidden: () => kind === "menu" || kind === "submenu",
+          whenHidden: () => (kind === "submenu" ? "closes-with-layer" : "closes"),
         },
       },
     );
@@ -346,7 +344,7 @@ describe("closing walks and the fact-hide helper (#259)", () => {
     const shown = new Set(["menu", "submenu", "popover", "inner"]);
     const log: string[] = [];
     const menu = layer("menu", shown, log);
-    const submenu = layer("submenu", shown, log, "part");
+    const submenu = layer("submenu", shown, log, "submenu");
     const popover = layer("popover", shown, log);
     const inner = layer("inner", shown, log);
     menu.adopt(submenu);
@@ -360,20 +358,20 @@ describe("closing walks and the fact-hide helper (#259)", () => {
   });
 
   it("a stepping walk steps out both when neither closes when hidden", () => {
-    const shown = new Set(["menu", "submenu", "popover"]);
+    const shown = new Set(["menu", "first", "popover"]);
     const log: string[] = [];
     const menu = layer("menu", shown, log);
-    const submenu = layer("submenu", shown, log, "part");
+    const first = layer("first", shown, log);
     const popover = layer("popover", shown, log);
-    menu.adopt(submenu);
+    menu.adopt(first);
     menu.adopt(popover);
     menu.stepOutNested(false);
-    expect(log).toEqual(["step out submenu", "step out popover"]);
-    expect(submenu.steppedOut()).toBe(true);
+    expect(log).toEqual(["step out first", "step out popover"]);
+    expect(first.steppedOut()).toBe(true);
     // Shown again: no longer stepped out.
-    shown.add("submenu");
-    submenu.shown();
-    expect(submenu.steppedOut()).toBe(false);
+    shown.add("first");
+    first.shown();
+    expect(first.steppedOut()).toBe(false);
   });
 
   it("a menu never steps out: a step out asked of it closes it directly, its submenu directly first (#263)", () => {
@@ -410,12 +408,11 @@ describe("closing walks and the fact-hide helper (#259)", () => {
             shown.delete("popover");
           },
           hiddenByLayerShow: true,
-          closeWithLayer: (_element, _shown, direct) => {
+          close: (_element, _shown, direct) => {
             log.push(`close popover${direct ? " directly" : ""}`);
             shown.delete("popover");
           },
-          partOfLayer: false,
-          closesWhenHidden: () => interest,
+          whenHidden: () => (interest ? "closes" : "returns"),
         },
       },
     );
@@ -471,7 +468,7 @@ describe("closing walks and the fact-hide helper (#259)", () => {
     const shown = new Set<string>();
     const log: string[] = [];
     const menu = layer("menu", shown, log);
-    const submenu = layer("submenu", shown, log, "part");
+    const submenu = layer("submenu", shown, log, "submenu");
     menu.adopt(submenu);
     menu.closeNested();
     expect(log).toEqual(["close submenu (hidden)"]);

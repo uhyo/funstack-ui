@@ -129,7 +129,7 @@ export function MultiSelectPopup({
     transition,
     // Focus on the Trigger holds it open, and a hide of what is around it takes focus away: it closes
     // rather than step out (conventions 3.9.16.1).
-    closesWhenHidden: true,
+    whenHidden: () => "closes",
     // While shown, a press on an invoker of the popup (the Trigger included) moves no focus.
     whileShown: listenInvokerPresses,
   });

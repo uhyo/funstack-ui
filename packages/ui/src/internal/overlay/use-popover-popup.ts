@@ -17,6 +17,7 @@ import {
 import { createPopupFlags, showWithFocus } from "./overlay-show.js";
 import { useApplyOpenState } from "./use-apply-open-state.js";
 import { hideLayer } from "./layer-gate.js";
+import type { WhenHidden } from "./layer-gate.js";
 import { isPopoverOpen } from "./popover-open.js";
 import { paragraphBreakMessage } from "../paragraph-break.js";
 import { useElementCheck } from "../use-element-check.js";
@@ -88,19 +89,14 @@ export interface UsePopoverPopupOptions {
    */
   readonly onRoutedOpen?: ((event: ToggleEvent) => void) | undefined;
   /**
-   * The popup closes with its enclosing layer instead of stepping out when the library hides that
-   * layer as a close (a submenu, design/components/menu.md 7, "A menu closes its submenus"; #259).
+   * What the popup does when what is around it hides (`WhenHidden`, conventions 3.9.16.1),
+   * read when the hide is asked, with whether its current open is an interest open (popover.md
+   * 2.9). `"closes"`: Menu, the Combobox and MultiSelect listboxes, a NavigationMenu panel,
+   * HoverCard, a Popover during an interest open. `"closes-with-layer"`: a submenu
+   * (design/components/menu.md 7, "A menu closes its submenus"). Without it the popup returns
+   * (`"returns"`).
    */
-  readonly closesWithLayer?: boolean | undefined;
-  /**
-   * The popup closes, rather than step out, whenever what is around it hides: a layer the library
-   * hides, a panel that closes, a boundary that hides it, as a fact reported directly
-   * (conventions 3.9.16.1: focus or interest holds it open; #263).
-   * `true`: always (Menu, the Combobox and MultiSelect listboxes, a NavigationMenu panel,
-   * HoverCard). `"interest"`: while its current open is an interest open (Popover, popover.md
-   * 2.9), read when the step out is asked.
-   */
-  readonly closesWhenHidden?: boolean | "interest" | undefined;
+  readonly whenHidden?: ((popup: { readonly interestOpen: boolean }) => WhenHidden) | undefined;
 }
 
 export interface PopoverPopupHook {
@@ -338,13 +334,9 @@ export function usePopoverPopup(
     // A container's show hides a popover ("hide all popovers until").
     hiddenByLayerShow: true,
     closes:
-      options.closesWithLayer === true ||
-      (options.closesWhenHidden !== undefined && options.closesWhenHidden !== false)
+      options.whenHidden !== undefined
         ? {
-            partOfLayer: options.closesWithLayer === true,
-            whenHidden: () =>
-              options.closesWhenHidden === true ||
-              (options.closesWhenHidden === "interest" && interest.isInterestOpen()),
+            whenHidden: () => options.whenHidden!({ interestOpen: interest.isInterestOpen() }),
             // As `stepOut`'s hide: the echo marked, no wait, no focus return. An interest open
             // stays one until the close commits (below): a controlled parent may refuse it, and
             // the popup shown again is the same interest open (#269).
