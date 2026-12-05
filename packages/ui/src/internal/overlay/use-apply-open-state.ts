@@ -133,12 +133,6 @@ export function useApplyOpenState<Popup extends HTMLElement>(
 ): OwnLayerGate | null {
   const outer = use(LayerGateContext);
   const { popupRef } = ctx;
-  // What the effects below share across commits: whether they are connected (`connected`, set by
-  // the apply effect, cleared by its cleanup), the committed `open` of its last run (`open`;
-  // cleared when a closing walk reported this popup closed), and whether it was stepped out while
-  // open and not shown since (`returning`, #259: unless it comes back with its container's show,
-  // its next show moves no focus).
-  const link = useRef({ connected: false, open: false, returning: false });
   // "Closes with its layer" (#259): a closing walk of the enclosing layer closes a popup that is
   // part of it as a fact. Shown with its listeners attached, it is left to the enclosing layer's
   // `hidePopover()`, which hides it with its own `toggle` (the fact, with that event); otherwise
@@ -158,18 +152,15 @@ export function useApplyOpenState<Popup extends HTMLElement>(
             return;
           }
           if (shown) closes.hide(element);
-          if (link.current.open && !flags.awaitingClose()) {
-            link.current.open = false;
+          if (gate.stillOpen() && !flags.awaitingClose()) {
+            gate.reportClosed();
             closes.report();
           }
         };
   // The gate outlives renders: it reads the latest committed driver, not the first render's.
   const driver = useLatest({
     isShown,
-    stepOut: (element: Popup) => {
-      stepOut(element);
-      if (link.current.open) link.current.returning = true;
-    },
+    stepOut,
     hiddenByLayerShow,
     close,
     whenHidden: closes?.whenHidden,
@@ -196,13 +187,12 @@ export function useApplyOpenState<Popup extends HTMLElement>(
   // them, a dismissal), then whatever nested Popup waited for it, then every nested popup still
   // open comes back, also one that did not re-render in this commit (#258). `quiet`: the popup
   // comes back with no container being shown (after a boundary, or a panel that opens, #259,
-  // conventions 3.9.16.3): the refused re-open's show (no initial focus, `inert`
-  // for the call; a modal dialog still takes focus), and the popups it brings back come back
-  // the same way.
+  // conventions 3.9.16.3): a quiet show (`quietNextShow`: no initial focus, `inert` for the
+  // call; a modal dialog still takes focus), and the popups it brings back come back the same
+  // way.
   const showNow = (element: Popup, quiet: boolean): void => {
     gate.stepOutNested(true);
-    if (quiet) flags.markFact();
-    link.current.returning = false;
+    if (quiet) flags.markQuiet();
     show(element);
     gate.shown();
     gate.quietly(quiet, () => {
@@ -213,7 +203,7 @@ export function useApplyOpenState<Popup extends HTMLElement>(
   // The check the apply effect's cleanup schedules: its effects stayed disconnected through the
   // commit.
   const afterDisconnect = (): void => {
-    if (link.current.connected) return;
+    if (gate.effectsConnected()) return;
     if (ctx.mode !== "library") {
       // A boundary hid a JS-free popup (or it unmounted): hidden with it, which closes it.
       closeJsFree(false);
@@ -227,7 +217,7 @@ export function useApplyOpenState<Popup extends HTMLElement>(
       // of the step out cover that. Committed open, it comes back when the effects reconnect,
       // without moving focus.
       gate.stepOut(false);
-      if (link.current.open) link.current.returning = true;
+      gate.markReturning();
       return;
     }
     // Unmounted. A popup that closes with its layer or when hidden (#263: a menu inside a
@@ -239,46 +229,36 @@ export function useApplyOpenState<Popup extends HTMLElement>(
     if (
       closes !== undefined &&
       closes.whenHidden() !== "returns" &&
-      link.current.open &&
+      gate.stillOpen() &&
       outer !== null &&
       outer.closedOrRemoved() &&
       !flags.awaitingClose()
     ) {
-      link.current.open = false;
+      gate.reportClosed();
       closes.report();
     }
   };
   useLayoutEffect(() => {
     const element = ctx.popupRef.current;
     if (element === null || !element.isConnected) return;
+    gate.setEffectsConnected(true);
     if (ctx.mode !== "library") {
-      const shared = link.current;
-      shared.connected = true;
       jsFreeElement.current = element;
       outer?.adopt(jsFreeLayer);
       return () => {
-        shared.connected = false;
+        gate.setEffectsConnected(false);
         queueMicrotask(afterDisconnect);
       };
     }
-    // One object for the Popup's life (the ref is never reassigned).
-    const shared = link.current;
-    shared.connected = true;
-    shared.open = ctx.deferred;
     gate.see(element);
     outer?.adopt(gate);
     gate.setOuter(outer);
-    gate.setOpen(ctx.deferred);
+    // Closed in state (the fact was adopted, or anything else closed it, also while it was out):
+    // nothing returns, it is no longer stepped out, and a later show is a new open, with initial
+    // focus.
+    gate.commit(ctx.deferred);
+    if (!ctx.deferred) flags.clearQuiet();
     let cancel: (() => void) | undefined;
-    // The fact was adopted (or anything else closed the popup in state): a later show is a new
-    // open, with initial focus.
-    if (!ctx.deferred) {
-      flags.factAdopted();
-      // Closed in state while it was out: nothing returns, and it is no longer stepped out (an
-      // open asked for later is pending, not a return: review of #259, S1).
-      shared.returning = false;
-      gate.shown();
-    }
     // Conventions 3.9.15: when nothing is in flight, or when the value rendered is what the
     // latest request or fact asked for, even while that request is still held (an urgent
     // controlled value wins over a held request). Not keyed on `latestInFlight()`: a synchronous
@@ -306,25 +286,31 @@ export function useApplyOpenState<Popup extends HTMLElement>(
       // review N1): reported, `open` cleared; the commit of that report decides again (a
       // controlled parent that refuses it re-runs this with the popup hidden). Neither shown
       // nor queued here, so the container's show cannot bring it back with initial focus first.
-      const closedByStepOut = ctx.deferred && !shown && !shared.open;
+      const closedByStepOut = ctx.deferred && !shown && !gate.stillOpen();
       if (ctx.deferred && !shown && !closedByStepOut) {
         // Hidden, but its `toggle` / `close` event has not arrived yet: wait for it.
         if (!flags.awaitingClose()) {
           if (outer === null || outer.isShown()) {
             // Shown with no container being shown: a return (after a boundary or a panel that
             // hid it) moves no focus (conventions 3.9.16); otherwise an open, with initial focus.
-            showNow(element, shared.returning);
+            showNow(element, gate.returning());
           } else {
             // Inside a layer that is not shown yet (it opens in this commit, its layout effect
             // runs after this one): show right after it, or its show would hide this popup.
             // Cancelled by the next run of this effect, which decides again.
             cancel = outer.afterShow(() => {
-              if (element.isConnected && !isShown(element) && !flags.awaitingClose()) {
+              // Not once its close was reported since this run (as the `rejoin` below, #277).
+              if (
+                gate.stillOpen() &&
+                element.isConnected &&
+                !isShown(element) &&
+                !flags.awaitingClose()
+              ) {
                 // Shown with its container: as the container is shown; a panel that opens brings
                 // back what returns quietly (#259).
                 showNow(
                   element,
-                  outer.showingQuietly() || (outer.returnsQuietly() && shared.returning),
+                  outer.showingQuietly() || (outer.returnsQuietly() && gate.returning()),
                 );
               }
             });
@@ -378,11 +364,17 @@ export function useApplyOpenState<Popup extends HTMLElement>(
       if (!element.isConnected) return;
       // Asked by the enclosing layer's show, or by a panel that opens: as that layer shows.
       const quiet =
-        outer !== null && (outer.showingQuietly() || (outer.returnsQuietly() && shared.returning));
-      // `shared.open`, not only this run's committed `open`: a step out or a closing walk since
+        outer !== null && (outer.showingQuietly() || (outer.returnsQuietly() && gate.returning()));
+      // `stillOpen()`, not only this run's committed `open`: a step out or a closing walk since
       // this run may have closed the popup and reported it (closes when hidden, #263). Until the
       // report's commit decides, it is not shown again (#277; `closedByStepOut` above).
-      if (ctx.deferred && shared.open && settled() && !isShown(element) && !flags.awaitingClose()) {
+      if (
+        ctx.deferred &&
+        gate.stillOpen() &&
+        settled() &&
+        !isShown(element) &&
+        !flags.awaitingClose()
+      ) {
         showNow(element, quiet);
       } else if (isShown(element)) {
         gate.quietly(quiet, () => gate.rejoinNested());
@@ -391,7 +383,7 @@ export function useApplyOpenState<Popup extends HTMLElement>(
     return () => {
       cancel?.();
       gate.setRejoin(null);
-      shared.connected = false;
+      gate.setEffectsConnected(false);
       // The cleanup runs for an ordinary re-run, StrictMode's simulated unmount, an unmount and
       // a boundary that hides the Popup's effects; it cannot tell them apart. So it only
       // schedules a check for the end of the commit (a microtask: before the browser paints or

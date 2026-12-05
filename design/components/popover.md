@@ -348,7 +348,8 @@ nothing is in flight or when the rendered value is the latest intent (Dialog 2.5
     one through). `source` is the Trigger, or what the component supplies (Combobox: the
     input), and is passed only when it is connected;
   - when the Popup has `transition`, the call runs inside `withCssTransitionCut` (10.2);
-  - **the re-show of a refused fact** (`refusedFact`, conventions 3.9.4): no initial focus
+  - **the re-show of a refused fact** (`quietNextShow`, conventions 3.9.4; also set for a return
+    with no container being shown, 3.9.16.3): no initial focus
     target, and the popup is `inert` for the duration of the call (unless the consumer set
     `inert`), so the focusing steps find nothing. The flag is set when a fact hides the popup,
     cleared by any commit with committed `false` and consumed by this show;

@@ -144,8 +144,34 @@ export interface OwnLayerGate extends LayerGate, NestedLayer {
   readonly see: (element: HTMLElement) => void;
   /** Records the enclosing layer (its apply effect, every run), for `closedOrRemoved`. */
   readonly setOuter: (outer: LayerGate | null) => void;
-  /** Records the owner's committed `open` (its apply effect, every run), for `closedOrRemoved`. */
-  readonly setOpen: (open: boolean) => void;
+  /**
+   * Records the owner's committed `open` (its apply effect, every run): for `closedOrRemoved`,
+   * and as `stillOpen()` until a report clears it. Committed closed, nothing returns and the
+   * popup is no longer stepped out (an open asked for later is pending, not a return: review of
+   * #259, S1).
+   */
+  readonly commit: (open: boolean) => void;
+  /**
+   * The committed `open` of the owner's last run, unless the popup reported its close since (a
+   * closing walk or the unmount check; nested-popups.md 6.2, 2.8): a popup whose close was
+   * reported is neither reported again nor shown again until the report's commit decides.
+   */
+  readonly stillOpen: () => boolean;
+  /** The popup reported its close (`stillOpen()` is false until the next `commit`). */
+  readonly reportClosed: () => void;
+  /**
+   * Whether the popup was stepped out while open and not shown since (#259; nested-popups.md 4.1,
+   * 8.2): unless it comes back with its container's show, its next show moves no focus.
+   */
+  readonly returning: () => boolean;
+  /** A boundary hid the popup while open (nested-popups.md 3): it returns, as after a step out. */
+  readonly markReturning: () => void;
+  /**
+   * Whether the owner's apply effect is connected (set by each run, cleared by its cleanup), for
+   * the end-of-commit check after a cleanup: the effects stayed disconnected through the commit.
+   */
+  readonly effectsConnected: () => boolean;
+  readonly setEffectsConnected: (connected: boolean) => void;
   /** Sets this popup's `rejoin` (its apply effect, every run); `null` from the effect's cleanup. */
   readonly setRejoin: (rejoin: (() => void) | null) => void;
   /** `stepOut` of every popup registered inside this layer. */
@@ -156,13 +182,13 @@ export interface OwnLayerGate extends LayerGate, NestedLayer {
    * `direct` (#263): this layer closes directly (no hide its nested popups' listeners will hear).
    */
   readonly closeNested: (direct?: boolean) => void;
-  /** Whether the popup was last hidden by a step out and is not shown again (#259). */
-  readonly steppedOut: () => boolean;
   /**
-   * The popup was shown again, or a run found it committed closed: it is no longer stepped out
-   * (review of #259, S1: a popup closed in state while out is not "stepped out" at its next
-   * pending open).
+   * Whether the popup was last hidden by a step out, or by a direct close (nested-popups.md 2.7),
+   * and has not been shown again or found committed closed since. Its callers ask only about a
+   * popup that is not shown (`isSteppedOut`).
    */
+  readonly steppedOut: () => boolean;
+  /** The popup was shown again: it is no longer stepped out, and nothing returns. */
   readonly shown: () => void;
   /** Runs `run` with `showingQuietly()` as `quiet` (the owner's show: its flush and rejoins). */
   readonly quietly: (quiet: boolean, run: () => void) => void;
@@ -291,7 +317,12 @@ export function createLayerGate<Popup extends HTMLElement>(
   let stepped = false;
   let outer: LayerGate | null = null;
   let quiet = false;
+  // The committed `open` of the owner's last run (`closedOrRemoved`), and the same unless the
+  // popup reported its close since (`stillOpen`).
+  let committed = false;
   let open = false;
+  let returning = false;
+  let effectsConnected = false;
   const element = (): Popup | null => {
     const current = popupRef.current ?? seen;
     return current !== null && current.isConnected ? current : null;
@@ -339,6 +370,7 @@ export function createLayerGate<Popup extends HTMLElement>(
     if (popoversOnly && !driver.current.hiddenByLayerShow) return;
     driver.current.stepOut(current);
     stepped = true;
+    if (open) returning = true;
   };
   const gate: OwnLayerGate = {
     isShown,
@@ -351,21 +383,39 @@ export function createLayerGate<Popup extends HTMLElement>(
     adopt: registry.adopt,
     connected: () => element() !== null,
     closedOrRemoved: () =>
-      element() !== null ? !open && !isShown() : (outer?.closedOrRemoved() ?? false),
+      element() !== null ? !committed && !isShown() : (outer?.closedOrRemoved() ?? false),
     setOuter: (next) => {
       outer = next;
     },
-    setOpen: (next) => {
+    commit: (next) => {
+      committed = next;
       open = next;
+      if (!next) {
+        stepped = false;
+        returning = false;
+      }
+    },
+    stillOpen: () => open,
+    reportClosed: () => {
+      open = false;
+    },
+    returning: () => returning,
+    markReturning: () => {
+      if (open) returning = true;
+    },
+    effectsConnected: () => effectsConnected,
+    setEffectsConnected: (next) => {
+      effectsConnected = next;
     },
     stepOut,
     layerCloses: (direct) => {
       if (whenHidden() !== "returns") closeWith(direct);
       else stepOut(false);
     },
-    steppedOut: () => stepped && !isShown(),
+    steppedOut: () => stepped,
     shown: () => {
       stepped = false;
+      returning = false;
     },
     showingQuietly: () => quiet,
     returnsQuietly: () => false,

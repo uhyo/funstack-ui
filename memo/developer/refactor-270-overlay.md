@@ -94,3 +94,21 @@ closes through the focus-leave rule first, with the `focusout`).
 - Unit test `layer-gate.test.tsx`: driver fields renamed; the `"part"` kind (closes with its
   layer, steps out otherwise) is not expressible any more, so its rows use `"submenu"` (same
   expectations) and "a stepping walk steps out both" drives two returning popups.
+
+## Step 4: `refactor/270-a4`, step-out state in the gate, `quietNextShow`, LG8, queued check
+
+- Gate (`OwnLayerGate`): `setOpen` → `commit(open)` (also resets `stepped` and `returning` when
+  closed, which the effect did by hand with `gate.shown()` + `shared.returning = false`);
+  `stillOpen()` / `reportClosed()` replace `link.current.open`; `returning()` /
+  `markReturning()` replace `link.current.returning` (the gate's own step out sets it where the
+  driver wrapper did; the boundary check calls `markReturning()`, as it set it by hand even when
+  the step out did nothing); `shown()` now also ends `returning`; `effectsConnected()` /
+  `setEffectsConnected()` replace `link.current.connected` (JS-free mode included). `committed`
+  (for `closedOrRemoved`) stays separate from `open` (cleared by a report): merging them would
+  make a reported-but-uncommitted menu read as closed to its submenu's unmount check.
+- `refusedFact` → `quietNextShow`: `markQuiet` / `clearQuiet` / `takeQuiet`,
+  `showWithFocus({ quiet })`; Dialog's `wasQuiet` / `quiet`; design text (3.9.4, popover.md 2.5,
+  dialog.md 2.5, internal-hooks.md) and the unit test renamed.
+- LG8: `steppedOut: () => stepped`.
+- Queued `afterShow` show: `gate.stillOpen() &&` added (the reviewer's optional item; no row can
+  reach it, as R277q showed).
