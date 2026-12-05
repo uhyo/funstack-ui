@@ -21867,3 +21867,22 @@ Ranks 1 and B1 of `memo/architect/refactor-audit-2.md`; B1 approved by the user 
   contextmenu, middle-button), menu-context-trigger.test.tsx (scroll, pointerup),
   menubar.test.tsx (focusout, pointermove), and the shared browser suite's "a real press on a
   button outside" row for Menu (`focusout` where the press moved focus).
+
+## 2026-12-05, #270 A3: one name for what a popup does when hidden (`refactor/270-a3`)
+
+Rank 3 of `memo/architect/refactor-audit-2.md`. No behaviour change. Changed: `nested-popups.md`
+5 and 6.1 name the value.
+
+- The kinds of conventions 3.9.16.1 were spelled four ways: `closesWithLayer` +
+  `closesWhenHidden: boolean | "interest"` (popover hook options), `closes.partOfLayer` +
+  `closes.whenHidden()` (apply effect), `closeWithLayer` + `partOfLayer` + `closesWhenHidden`
+  (gate driver) and `NestedLayer.closeWithLayer(direct)`. Now one value, `WhenHidden =
+  "returns" | "closes" | "closes-with-layer"` (`layer-gate.ts`), read when the hide is asked:
+  the hook option `whenHidden({ interestOpen })`, the apply effect's `closes.whenHidden()`, the
+  driver's `whenHidden` with `close(element, shown, direct)`; the walk entry is
+  `NestedLayer.layerCloses(direct)`. The gate's two conditions (`partOfLayer === true ||
+  closesWhenHidden()` and `self = direct || partOfLayer !== true`) became `whenHidden() !==
+  "returns"` and `direct || whenHidden() !== "closes-with-layer"`.
+- The combination "closes with its layer, steps out otherwise" (the submenu before #263) is no
+  longer expressible; no component used it. The gate unit row that drove it ("a stepping walk
+  steps out both") now drives two popups that return.

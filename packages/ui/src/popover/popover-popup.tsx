@@ -184,9 +184,8 @@ export function PopoverPopup({
     keepMounted,
     transition: isLibrary ? transition : undefined,
     // An interest open (`interestfor`, design 2.9) is held by interest: it closes rather than step
-    // out when what is around it hides; any other open steps out (conventions 3.9.16, "Which
-    // popups come back").
-    closesWhenHidden: "interest",
+    // out when what is around it hides; any other open returns (conventions 3.9.16.1).
+    whenHidden: ({ interestOpen }) => (interestOpen ? "closes" : "returns"),
   });
 
   // Resolved while shown, in library and JS-free mode alike (it hangs off the element's ref and

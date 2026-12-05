@@ -236,7 +236,11 @@ that finds nothing to focus (focus lands on `<body>`). The panel reads its own b
 ## 5. Closes with its layer
 
 A Popup may declare that it closes when its layer closes rather than step out: Menu sets it on a
-submenu's Popup (conventions 3.9.16.4).
+submenu's Popup (conventions 3.9.16.4). Each Popup declares what it does when what is around it
+hides as one value, read when the hide is asked (`WhenHidden` of `layer-gate.ts`, the
+`whenHidden` option of the popover hook): `"returns"` (it steps out and comes back; the default,
+and every Dialog), `"closes"` (section 6) or `"closes-with-layer"` (section 6, and this section
+for its own layer's closing walk: a submenu).
 
 When the library hides the parent menu as a close (the apply effect's hide, a fact hide, the
 hide half of a move), the submenu is closed as a fact instead: committed `false`,
@@ -256,6 +260,8 @@ A Popup declares that it never steps out when focus or interest holds it open (c
 3.9.16.1, 3.9.16.5): every menu Popup, top-level and submenu;
 the Combobox and MultiSelect listbox; a NavigationMenu panel; a HoverCard; and a Popover for the
 length of an interest open (`popover.md` 2.9: read when the step out is asked, not at render).
+Their `whenHidden` is `"closes"`, a submenu's `"closes-with-layer"`, a Popover's `"closes"` only
+during an interest open (otherwise `"returns"`).
 
 ### 6.2 The direct close
 

@@ -115,7 +115,7 @@ describe("three levels inside a container the library closes through its state (
 });
 
 describe("the closing walk passes through a layer that does not close with it (LG13)", () => {
-  // `closeNested` asks `closeWithLayer` of each popup registered inside; a nested layer without
+  // `closeNested` asks `layerCloses` of each popup registered inside; a nested layer without
   // one (a panel's gate, a JS-free Popup's registration) is stepped out instead, which for a
   // panel steps out the popups inside it. Without that, the Popover in the panel stays shown
   // and the container's own `hidePopover()` hides it as a dismissal its listeners hear.

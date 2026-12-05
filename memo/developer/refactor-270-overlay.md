@@ -66,3 +66,31 @@ then-current origin/master, pushed for review before the next. Behaviour-preserv
   Menubar switch. It was the popup's `ToggleEvent`. `reason` and the types are unchanged; the
   `ToggleEvent` now means the browser hid the menu (Escape, a press outside that moves no
   focus, a script; a submenu closed with its menu).
+
+## a1 follow-up (on `refactor/270-a1`, ad065051)
+
+Coordinator decision: submenus stay as they are (a cascade hide is a browser hide). menu.md 2.2
+(the Tab row) and 2.4 (a new bullet) and conventions 3.9.6 now say so explicitly. Review R1 in the same commit: the Menu page lists "a press outside
+that moves no focus" among the `ToggleEvent` cases (a press that focuses something outside
+closes through the focus-leave rule first, with the `focusout`).
+
+## Step 3: `refactor/270-a3`, one name for what a popup does when hidden (rank 3)
+
+- `WhenHidden = "returns" | "closes" | "closes-with-layer"` in `layer-gate.ts`.
+- Popover hook option `whenHidden?: ({ interestOpen }) => WhenHidden` replaces `closesWithLayer`
+  and `closesWhenHidden`. Values: Menu `submenu ? "closes-with-layer" : "closes"`; Combobox,
+  MultiSelect, NavigationMenu, HoverCard `"closes"`; Popover `interestOpen ? "closes" :
+  "returns"`; Dialog none (returns).
+- Apply effect `closes` keeps `hide`, `report`, `whenHidden()` (lost `partOfLayer`); the
+  driver has `whenHidden` + `close(element, shown, direct)` (lost `closeWithLayer`,
+  `partOfLayer`, `closesWhenHidden`); `NestedLayer.closeWithLayer` → `layerCloses`.
+- Gate logic, written out: `whenHidden()` is `"returns"` without `close`; step out → close
+  directly unless `"returns"`; `layerCloses(direct)` → close unless `"returns"`; the close is
+  direct when the walk is, or always unless `"closes-with-layer"`. Equivalence: every user of
+  `partOfLayer` (the submenu) also had `closesWhenHidden` true, so `partOfLayer ||
+  closesWhenHidden()` = `whenHidden() !== "returns"` (LG12 was this redundancy; it is gone).
+- I kept `direct` as the parameter name rather than the audit's `byWalk`: "direct" is what the
+  design text and the comments call it (hidden and reported by the walk itself).
+- Unit test `layer-gate.test.tsx`: driver fields renamed; the `"part"` kind (closes with its
+  layer, steps out otherwise) is not expressible any more, so its rows use `"submenu"` (same
+  expectations) and "a stepping walk steps out both" drives two returning popups.
