@@ -1,7 +1,7 @@
-// HoverCard's exit-animation rows (design 4.4, the shared `describeExitRows` of
-// overlay-browser-suite.tsx; #270). HoverCard does not run `describeOverlayInBrowser` (no part
-// close, no Trigger click), but its Popup shares `usePopoverPopup` and the close hold with
-// Popover and Combobox. Its own file: hover-card.browser.test.tsx leaves React's act environment
+// HoverCard's exit-animation rows (the close hold, design/components/popover.md 4.4; the shared
+// `describeExitRows` of overlay-browser-suite.tsx; #270). HoverCard does not run
+// `describeOverlayInBrowser` (no part close, no Trigger click), but its Popup shares
+// `usePopoverPopup` and the close hold with Popover and Combobox. Its own file: hover-card.browser.test.tsx leaves React's act environment
 // for every row, and these rows drive the shared helpers inside `act`. The closes are the
 // lost-hover close (the library's hide after the pointer left) and Escape with focus inside;
 // both are facts the library performs.
