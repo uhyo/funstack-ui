@@ -1,9 +1,11 @@
-// Two pieces of the popup state machine that usePopoverPopup (Popover, Menu, Combobox) and
-// Dialog.Popup share: the close / echo / quiet-show flags, and the show wrapper (a quiet show's
-// `inert` guard and the `autofocus` write around the show call). What differs stays with the
-// caller: whether a quiet show applies (Dialog: non-modal dialogs only),
+// Pieces of the popup state machine that usePopoverPopup (Popover, Menu, Combobox) and
+// Dialog.Popup share: the close / echo / quiet-show flags, the show wrapper (a quiet show's
+// `inert` guard and the `autofocus` write around the show call) and the report of a fact. What
+// differs stays with the caller: whether a quiet show applies (Dialog: non-modal dialogs only),
 // the initial focus target, the show call itself. No "use client" directive: no hook, no React
 // (conventions 7.1); a Popup keeps its flags with `useState(createPopupFlags)`.
+import type { ChangeReason } from "../types.js";
+import type { OverlayCloseIntent } from "./use-overlay-root.js";
 
 /**
  * The bookkeeping flags of one Popup between a platform event and the apply effect
@@ -169,4 +171,35 @@ export function showWithFocus(
   ) {
     focused.focus({ preventScroll: true });
   }
+}
+
+/** What `reportFact` tells: the Root's fact channel. */
+export interface FactReceiver<Args extends unknown[]> {
+  readonly notifyClosed: (event: Event | undefined, reason: ChangeReason, ...args: Args) => void;
+}
+
+/**
+ * Reports a fact (a close that was not the library's own hide; conventions 3.9.3): the next
+ * show is quiet while the fact is not adopted (`markQuiet`, 3.9.4), then `onOpenChange(false)`
+ * through the Root with the recorded intent's reason (else `"dismiss"`) and its event. `intent`
+ * is the one the caller took (`takeCloseIntent()`); `event` is the platform's (`undefined` for
+ * a replayed or a reported-directly close).
+ *
+ * `recordedEventWins`: an intent recorded with `event: undefined` names no event (HoverCard's
+ * close when it becomes disabled, hover-card.md 2.5), the popover parts; `false`: the platform
+ * event is used then (Dialog, whose recorded intents always carry one but for a Dialog.Form
+ * settle close with no submission recorded).
+ */
+export function reportFact<Args extends unknown[]>(
+  root: FactReceiver<Args>,
+  flags: Pick<PopupFlags, "markQuiet">,
+  intent: OverlayCloseIntent | undefined,
+  event: Event | undefined,
+  recordedEventWins: boolean,
+  ...args: Args
+): void {
+  flags.markQuiet();
+  const cause =
+    intent === undefined ? event : recordedEventWins ? intent.event : (intent.event ?? event);
+  root.notifyClosed(cause, intent?.reason ?? "dismiss", ...args);
 }

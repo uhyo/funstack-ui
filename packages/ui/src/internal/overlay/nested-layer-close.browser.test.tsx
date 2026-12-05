@@ -21,6 +21,7 @@ import { Dialog } from "../../dialog/index.js";
 import { Drawer } from "../../drawer/index.js";
 import { Menu } from "../../menu/index.js";
 import { Popover } from "../../popover/index.js";
+import type { WhenHidden } from "./layer-gate.js";
 
 type OnOpenChange = (open: boolean, details: { reason: string }) => void;
 
@@ -56,8 +57,8 @@ function onTop(element: HTMLElement): boolean {
 interface InnerCase {
   readonly name: string;
   readonly render: (onOpenChange: OnOpenChange) => ReactNode;
-  /** A menu closes, reported as a dismissal, instead of stepping out (#263). */
-  readonly closesWhenHidden?: boolean;
+  /** `"closes"`: a menu closes, reported as a dismissal, instead of stepping out (#263). */
+  readonly whenHidden?: WhenHidden;
 }
 
 const INNER: readonly InnerCase[] = [
@@ -75,7 +76,7 @@ const INNER: readonly InnerCase[] = [
   },
   {
     name: "Combobox",
-    closesWhenHidden: true,
+    whenHidden: "closes",
     render: (onOpenChange) => (
       <Combobox.Root defaultOpen onOpenChange={onOpenChange}>
         <Combobox.Label>Command</Combobox.Label>
@@ -91,7 +92,7 @@ const INNER: readonly InnerCase[] = [
   },
   {
     name: "Menu",
-    closesWhenHidden: true,
+    whenHidden: "closes",
     render: (onOpenChange) => (
       <Menu.Root defaultOpen onOpenChange={onOpenChange}>
         <Menu.Trigger data-testid="inner-trigger">Actions</Menu.Trigger>
@@ -188,7 +189,7 @@ for (const container of CONTAINERS) {
     const variant = transition === undefined ? "" : `, transition="${transition}"`;
     describe(`a keepMounted ${container.name}${variant} closed with a nested popup open (#258)`, () => {
       for (const innerCase of INNER) {
-        if (innerCase.closesWhenHidden === true) {
+        if (innerCase.whenHidden === "closes") {
           it(`${innerCase.name}: closes with the container, one dismissal, closed at the reopen (#263)`, async () => {
             const onOpenChange = vi.fn<OnOpenChange>();
             const { setOpen } = setup(container, innerCase.render(onOpenChange), {

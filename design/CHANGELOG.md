@@ -21936,3 +21936,31 @@ No behaviour change. Changed: conventions 3.9.4 (the flag's name), `popover.md` 
 - **The queued show checks `stillOpen()`** as the `rejoin` does since #277: a popup whose close
   was reported is not shown by its layer's queue either (no row can reach it: the entry is
   cancelled by the next run, which the report causes).
+
+## 2026-12-05, #270 A6: Dialog.Popup catches up with the popover hook (`refactor/270-a6`)
+
+Rank 6 of `memo/architect/refactor-audit-2.md`, with two items of `memo/reviewer/review-270-a3.md`.
+No rule change. Changed: `internal-hooks.md` (the module map).
+
+- **Listeners in the callback ref.** Dialog.Popup attached its `command`, `submit`, `close` and
+  `beforetoggle` listeners in a passive effect on a `useState` copy of the element, a render
+  after the element and again on every change of `modal`, `lightDismiss` or
+  `experimental_closedBy`. They are now attached by the callback ref with `useLatest` handlers,
+  as `usePopoverPopup`'s: in place from the commit that mounts the element. The element copy
+  stays for what needs a render or reads props: the modal registration, the name warning, the
+  Escape / light-dismiss listeners of `listenDialogDismiss` (re-installed when those props
+  change), the component's own dismissal gesture and the JS-free `autofocus` write (an
+  `initialFocus` function would re-run the ref every render).
+- **`useMountedRef()`** (`overlay-popup.tsx`) for the #159 replay's mounted check, in both
+  Popups (Dialog's effect listed `[mounted]`, Popover's `[]`: the same).
+- **`reportFact(root, flags, intent, event, recordedEventWins, ...args)`** (`overlay-show.ts`)
+  for the three copies of "a fact: `markQuiet`, `notifyClosed` with the recorded intent" (the
+  popover `toggle`, the popover's direct report, Dialog's `close`). The one difference stays
+  explicit: an intent recorded with `event: undefined` names no event on the popover path
+  (HoverCard's close when it becomes disabled), while Dialog falls back to its `close` event
+  (only a Dialog.Form settle close with no submission recorded reaches it); aligning them would
+  be a behaviour change.
+- Review of a3: the browser test case field `closesWhenHidden` is `whenHidden: WhenHidden` in
+  the four step-out matrices; `layerCloses` reads `whenHidden() === "closes-with-layer" ?
+  closeWith(direct) : stepOut(false)` (equivalent: a step out asked of a popup that closes is a
+  direct close).

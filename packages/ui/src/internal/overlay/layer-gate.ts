@@ -408,8 +408,10 @@ export function createLayerGate<Popup extends HTMLElement>(
       effectsConnected = next;
     },
     stepOut,
+    // A part of its layer closes as the walk says (`direct` or left to the layer's own hide);
+    // every other popup is asked to step out, which a popup that closes turns into a direct close.
     layerCloses: (direct) => {
-      if (whenHidden() !== "returns") closeWith(direct);
+      if (whenHidden() === "closes-with-layer") closeWith(direct);
       else stepOut(false);
     },
     steppedOut: () => stepped,
