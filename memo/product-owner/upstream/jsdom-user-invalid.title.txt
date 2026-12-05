@@ -1,0 +1,1 @@
+`CSS.supports("selector(:user-invalid)")` is true in jsdom 31, but `:user-invalid` / `:user-valid` never match
