@@ -1,0 +1,402 @@
+// Combobox tests (jsdom), mapped to design/components/combobox.md section 12.1: mount
+// reconciliation, form reset, a Combobox inside a Field.
+// Split by topic from combobox.test.tsx, whose header lists what only the browser tests cover;
+// the harness is src/__tests__/combobox-harness.tsx.
+import { act, render, screen } from "@testing-library/react";
+import * as React from "react";
+import { StrictMode } from "react";
+import type { ReactNode } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  deferred,
+  expectNotPending,
+  expectPending,
+  renderBoth,
+  setupUser,
+  flushTasks,
+  hydrateFromServer,
+} from "../__tests__/helpers.js";
+import { Field } from "../field/index.js";
+import { Form } from "../form/index.js";
+import type { FormErrors } from "../form/index.js";
+import { Combobox } from "./index.js";
+import type { ComboboxRootSingleProps } from "./index.js";
+import {
+  Harness,
+  ValueHarness,
+  TextHarness,
+  input,
+  list,
+  option,
+  isOpen,
+  optionTexts,
+  hidden,
+  typeText,
+} from "../__tests__/combobox-harness.js";
+import type { ValueAction, TextAction, OpenAction } from "../__tests__/combobox-harness.js";
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("Combobox", () => {
+  describe("platform: mount reconciliation", () => {
+    const hydrate = (ui: ReactNode, typed: string) =>
+      hydrateFromServer(ui, {
+        mutate: (c) => {
+          c.querySelector<HTMLInputElement>('[role="combobox"]')!.value = typed;
+        },
+        flush: () => flushTasks(2),
+      });
+
+    renderBoth("typed before hydration", (mode) => {
+      it("adopts the DOM text once with reason platform, opens nothing, dispatches no value", async () => {
+        const texts = vi.fn<TextAction>();
+        const action = vi.fn<ValueAction>();
+        const openAction = vi.fn<OpenAction>();
+        await hydrate(
+          <StrictMode>
+            <TextHarness
+              mode={mode}
+              action={texts}
+              root={{ valueChangeAction: action, openChangeAction: openAction }}
+            />
+          </StrictMode>,
+          "jap",
+        );
+        expect(texts).toHaveBeenCalledTimes(1);
+        expect(texts.mock.calls[0]![0]).toBe("jap");
+        expect(texts.mock.calls[0]![1].reason).toBe("platform");
+        expect(texts.mock.calls[0]![1].event).toBeUndefined();
+        expect(input().value).toBe("jap");
+        expect(action).not.toHaveBeenCalled();
+        expect(openAction).not.toHaveBeenCalled();
+        expect(isOpen()).toBe(false);
+        if (mode === "controlled")
+          expect(screen.getByTestId("parent-text")).toHaveTextContent("jap");
+        // The next ArrowDown opens with results for the adopted text.
+        const user = setupUser();
+        await user.click(input());
+        await user.keyboard("{ArrowDown}");
+        await flushTasks(2);
+        expect(optionTexts()).toEqual(["Japan"]);
+      });
+    });
+
+    it("dispatches nothing when the DOM text matches", async () => {
+      const texts = vi.fn<TextAction>();
+      await hydrate(
+        <Harness root={{ defaultInputValue: "Fr", onInputValueChange: texts }} />,
+        "Fr",
+      );
+      expect(texts).not.toHaveBeenCalled();
+    });
+  });
+
+  renderBoth("platform: form reset", (mode) => {
+    function Form({ action, texts }: { action?: ValueAction; texts?: TextAction }) {
+      return (
+        <form data-testid="form">
+          <ValueHarness
+            mode={mode}
+            action={action}
+            root={{
+              name: "country",
+              defaultValue: "fr",
+              defaultInputValue: "France",
+              onInputValueChange: texts,
+            }}
+          />
+          <button type="reset">Reset</button>
+        </form>
+      );
+    }
+
+    it("form.reset(): one platform value dispatch and one text write, from the mirrored defaults", async () => {
+      const action = vi.fn<ValueAction>();
+      const texts = vi.fn<TextAction>();
+      const user = setupUser();
+      render(<Form action={action} texts={texts} />);
+      await user.click(input());
+      await user.clear(input());
+      await user.keyboard("ja");
+      await flushTasks(2);
+      await user.keyboard("{ArrowDown}{ArrowDown}{Enter}");
+      await flushTasks(2);
+      expect(hidden()!.value).toBe("jm");
+      expect(input().value).toBe("Jamaica");
+      action.mockClear();
+      texts.mockClear();
+      await act(async () => {
+        (screen.getByTestId("form") as HTMLFormElement).reset();
+      });
+      await flushTasks(2);
+      expect(action).toHaveBeenCalledTimes(1);
+      expect(action.mock.calls[0]![0]).toBe("fr");
+      expect(action.mock.calls[0]![1].reason).toBe("platform");
+      expect(action.mock.calls[0]![1].event?.type).toBe("reset");
+      expect(texts).toHaveBeenCalledTimes(1);
+      expect(texts.mock.calls[0]![0]).toBe("France");
+      expect(texts.mock.calls[0]![1].reason).toBe("platform");
+      expect(input().value).toBe("France");
+      expect(input().defaultValue).toBe("France");
+      expect(hidden()!.value).toBe("fr");
+    });
+
+    it("<button type=reset> resets too; a cancelled reset dispatches nothing", async () => {
+      const action = vi.fn<ValueAction>();
+      const user = setupUser();
+      render(<Form action={action} />);
+      await user.click(input());
+      await user.clear(input());
+      await user.keyboard("ja");
+      await flushTasks(2);
+      await user.click(option("jp"));
+      await flushTasks(2);
+      action.mockClear();
+      const form = screen.getByTestId("form");
+      const cancel = (event: Event) => event.preventDefault();
+      form.addEventListener("reset", cancel);
+      await user.click(screen.getByRole("button", { name: "Reset" }));
+      await flushTasks(2);
+      expect(action).not.toHaveBeenCalled();
+      form.removeEventListener("reset", cancel);
+      await user.click(screen.getByRole("button", { name: "Reset" }));
+      await flushTasks(2);
+      expect(action).toHaveBeenCalledTimes(1);
+      expect(input().value).toBe("France");
+      expect(hidden()!.value).toBe("fr");
+    });
+  });
+
+  it("reset targets: the latest defaults (uncontrolled), the mount-time values (controlled)", async () => {
+    const action = vi.fn<ValueAction>();
+    const texts = vi.fn<TextAction>();
+    const form = () => screen.getByTestId("form") as HTMLFormElement;
+    const ui = (root: Partial<ComboboxRootSingleProps>) => (
+      <form data-testid="form">
+        <Harness
+          root={{ name: "c", valueChangeAction: action, onInputValueChange: texts, ...root }}
+        />
+      </form>
+    );
+    const { rerender, unmount } = render(ui({ defaultValue: "fr", defaultInputValue: "France" }));
+    rerender(ui({ defaultValue: "jp", defaultInputValue: "Japan" }));
+    await act(async () => form().reset());
+    await flushTasks(2);
+    expect(action.mock.calls.map(([n]) => n)).toEqual(["jp"]);
+    expect(texts.mock.calls.map(([t]) => t)).toEqual(["Japan"]);
+    unmount();
+    action.mockClear();
+    texts.mockClear();
+    const controlled = render(ui({ value: "fr", inputValue: "France" }));
+    controlled.rerender(ui({ value: "jm", inputValue: "Jamaica" }));
+    await act(async () => form().reset());
+    await flushTasks(2);
+    expect(action.mock.calls.map(([n]) => n)).toEqual(["fr"]);
+    expect(texts.mock.calls.map(([t]) => t)).toEqual(["France"]);
+  });
+
+  it("React's automatic reset after a form action restores the defaults", async () => {
+    const submit = deferred();
+    const action = vi.fn<ValueAction>();
+    const user = setupUser();
+    render(
+      <form
+        action={async () => {
+          await submit.promise;
+        }}
+      >
+        <Harness root={{ name: "country", valueChangeAction: action }} />
+        <button type="submit">Send</button>
+      </form>,
+    );
+    await typeText(user, "fr");
+    await user.keyboard("{ArrowDown}{Enter}");
+    await flushTasks(2);
+    expect(hidden()!.value).toBe("fr");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await act(async () => submit.resolve());
+    await flushTasks(2);
+    expect(action).toHaveBeenCalledTimes(2);
+    expect(action.mock.calls[1]![0]).toBeNull();
+    expect(action.mock.calls[1]![1].reason).toBe("platform");
+    expect(input().value).toBe("");
+    expect(hidden()!.value).toBe("");
+  });
+
+  it("a controlled text parent that refuses the reset gets the DOM re-synced", async () => {
+    const user = setupUser();
+    render(
+      <form data-testid="form">
+        <Harness root={{ inputValue: "Kept", onInputValueChange: () => {} }} />
+      </form>,
+    );
+    await user.click(input());
+    await act(async () => {
+      (screen.getByTestId("form") as HTMLFormElement).reset();
+    });
+    await flushTasks(2);
+    expect(input().value).toBe("Kept");
+  });
+});
+
+// design/components/field-form.md 13.1, "Controls inside a Field".
+describe("Combobox inside a Field.Root", () => {
+  it("the Input is the Field's control; the List is named by Field.Label; name / disabled / required from the Field", async () => {
+    const own = deferred();
+    const submission = deferred();
+    render(
+      <Form.Root action={() => submission.promise}>
+        <Field.Root name="country" required data-testid="root">
+          <Field.Label data-testid="label">Country</Field.Label>
+          <Combobox.Root valueChangeAction={() => own.promise}>
+            <Combobox.Input data-testid="input" />
+            <Combobox.Popup>
+              <Combobox.List data-testid="list">
+                <Combobox.Option value="jp" data-testid="opt-jp">
+                  Japan
+                </Combobox.Option>
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Root>
+          <Field.Description data-testid="desc">Where you live.</Field.Description>
+          <Field.Error data-testid="error" />
+        </Field.Root>
+        <Form.Submit>Save</Form.Submit>
+      </Form.Root>,
+    );
+    await act(async () => {});
+    const i = input();
+    expect(screen.getByTestId("label")).toHaveAttribute("for", i.id);
+    expect(i).toHaveAccessibleName("Country");
+    expect(i).toBeRequired();
+    expect(i).toHaveAttribute("aria-describedby", screen.getByTestId("desc").id);
+    expect(i).toHaveAttribute("aria-invalid", "false");
+    expect(hidden()).toHaveAttribute("name", "country");
+
+    const user = setupUser();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await act(async () => {});
+    expect(i).toHaveAttribute("aria-invalid", "true");
+    expect(document.activeElement).toBe(i);
+
+    await typeText(user, "j");
+    expect(list()).toHaveAttribute("aria-labelledby", screen.getByTestId("label").id);
+    await user.click(option("jp"));
+    expectPending(i);
+    expectNotPending(screen.getByTestId("root"));
+    await act(async () => own.resolve());
+    expect(hidden()).toHaveValue("jp");
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expectPending(screen.getByTestId("root"));
+    expectNotPending(i);
+    await act(async () => submission.resolve());
+  });
+
+  // Review H1: React writes the hidden input with no `input` / `change` event; the Field is told
+  // after the commit.
+  function Country({
+    errors,
+    validate,
+    action,
+    cities = false,
+  }: {
+    errors?: FormErrors;
+    validate?: (value: string) => string | null;
+    action: (formData: FormData) => unknown;
+    cities?: boolean;
+  }) {
+    return (
+      <Form.Root action={action} errors={errors} autoReset={false}>
+        <Field.Root name="country" validate={validate} data-testid="root">
+          <Field.Label>Country</Field.Label>
+          <Combobox.Root openOnClick>
+            <Combobox.Input data-testid="input" />
+            <Combobox.Popup>
+              <Combobox.List>
+                <Combobox.Option value="jp" data-testid="opt-jp">
+                  Japan
+                </Combobox.Option>
+                <Combobox.Option value="fr" data-testid="opt-fr">
+                  France
+                </Combobox.Option>
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Root>
+          <Field.Error data-testid="error" />
+        </Field.Root>
+        {cities && (
+          <Field.Root
+            name="city"
+            validate={(_value, formData) =>
+              formData.get("country") === "" ? "Pick a country first." : null
+            }
+          >
+            <Field.Label>City</Field.Label>
+            <Field.Control data-testid="city" />
+          </Field.Root>
+        )}
+        <Form.Submit>Save</Form.Submit>
+      </Form.Root>
+    );
+  }
+
+  it("a selection re-runs validate at once: Enter right after picking submits", async () => {
+    const action = vi.fn();
+    render(
+      <Country action={action} validate={(v) => (v === "" ? "Pick a country." : null)} cities />,
+    );
+    await act(async () => {});
+    expect(input().validationMessage).toBe("Pick a country.");
+    expect((screen.getByTestId("city") as HTMLInputElement).validationMessage).toBe(
+      "Pick a country first.",
+    );
+    const user = setupUser();
+    await typeText(user, "Jap");
+    await user.keyboard("{ArrowDown}{Enter}");
+    await act(async () => {});
+    expect(hidden()).toHaveValue("jp");
+    expect(input().validationMessage).toBe("");
+    // A cross-field rule on another Field of the Form follows too.
+    expect((screen.getByTestId("city") as HTMLInputElement).validationMessage).toBe("");
+    await user.keyboard("{Enter}");
+    await act(async () => {});
+    expect(action).toHaveBeenCalledTimes(1);
+    expect((action.mock.calls[0]![0] as FormData).get("country")).toBe("jp");
+    expect(screen.queryByTestId("error")).toBeNull();
+  });
+
+  it("picking another option dismisses a server error, so the corrected value can be saved", async () => {
+    const action = vi.fn();
+    render(<Country action={action} errors={{ country: "We do not ship there." }} />);
+    await act(async () => {});
+    expect(screen.getByTestId("error")).toHaveTextContent("We do not ship there.");
+    const user = setupUser();
+    await user.click(input());
+    await user.click(option("fr"));
+    await act(async () => {});
+    expect(hidden()).toHaveValue("fr");
+    expect(screen.queryByTestId("error")).toBeNull();
+    expect(input()).toHaveAttribute("aria-invalid", "false");
+    expect(input().validationMessage).toBe("");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await act(async () => {});
+    expect(action).toHaveBeenCalledTimes(1);
+    expect((action.mock.calls[0]![0] as FormData).get("country")).toBe("fr");
+  });
+
+  it("Field disabled disables the Input", async () => {
+    render(
+      <Field.Root name="country" disabled>
+        <Field.Label>Country</Field.Label>
+        <Combobox.Root>
+          <Combobox.Input data-testid="input" />
+        </Combobox.Root>
+      </Field.Root>,
+    );
+    await act(async () => {});
+    expect(input()).toBeDisabled();
+  });
+});
