@@ -252,11 +252,13 @@ export function PopoverPage() {
       </p>
       <p>
         A controlled popup whose parent keeps <code>open</code> refuses that close: it stays hidden
-        while its surroundings are, and is shown again with them, without moving focus. Focus is
-        never left inside what hid (a Popover container hands it to its Trigger; elsewhere the
-        browser decides). For a container the library closes, that <code>onOpenChange</code> runs
-        inside React&apos;s commit (the container&apos;s layout effect): set state directly, as in
-        every <code>onOpenChange</code>; a <code>flushSync</code> there makes React warn. A
+        while its surroundings are, and is shown again with them, without moving focus. A Popover
+        opened by interest that comes back this way is still an interest open: losing interest hides
+        it, and the next hide of its surroundings closes it again. Focus is never left inside what
+        hid (a Popover container hands it to its Trigger; elsewhere the browser decides). For a
+        container the library closes, that <code>onOpenChange</code> runs inside React&apos;s commit
+        (the container&apos;s layout effect): set state directly, as in every{" "}
+        <code>onOpenChange</code>; a <code>flushSync</code> there makes React warn. A
         Combobox&apos;s typed text is left alone by the close: it reverts or commits only on a real{" "}
         <code>focusout</code>.
       </p>

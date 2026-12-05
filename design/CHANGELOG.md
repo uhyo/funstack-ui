@@ -21541,3 +21541,32 @@ layer's show neither shows nor queues, `isSteppedOut` after a direct close).
   Popover, a Trigger open after it, HoverCard close delay, Tooltip); jsdom gate rows (the flag
   read per step out; `isSteppedOut` after a direct close). With the five new flags off, 97
   browser rows fail in Chromium.
+
+## 2026-12-05, #269: a refused close keeps an interest open (`dev/269`)
+
+From the #263 re-review (`memo/reviewer/review-263.md`, R1). Decided by the lead's task brief
+(the issue's preferred option: keep the flag, rather than document the loss). Changed:
+`popover.md` 2.5 "Closes when hidden" (when an interest open ends).
+
+- **The bug.** A Popover opened by interest (Chromium `interestfor`), whose controlled parent
+  refuses the close when its surroundings hide, came back as a Trigger-style open: the direct
+  close's hide called `noteClosed`, and the library's re-show never calls `noteOpen`. Losing
+  interest did not hide it, and the next boundary or panel hide stepped it out (it came back
+  again) instead of closing it. Not a #263 regression: the old `reset()` cleared the flag too.
+- **The rule.** An interest open ends when its close commits, or at once on a fact's hide. The
+  library's own hides (the echo: a direct close, a step out, the apply effect's hide) leave the
+  flag; `usePopoverPopup` clears it in a layout effect that sees the committed state go from open
+  to closed (a ref, so a close committed under an `<Activity>` is seen at the reveal). A routed
+  open sets the flag at its `beforetoggle` while committed closed, so the clearing (on the
+  open-to-closed edge only) cannot undo it.
+- **Platform finding.** Chromium fires `loseinterest` from inside the hide of the popup and the
+  button loses `:interest-source`: after the reveal the pointer resting on the button holds no
+  interest. The re-shown popup is hidden by the next interest lost after the pointer comes back
+  to the button. Keeping the interest invoker across the element's detach was tried and is not
+  needed (no interest survives the hide); `reset()` still forgets it.
+- **Rows** (`closes-when-hidden.browser.test.tsx`, for a boundary and a Collapsible panel):
+  shown again, losing interest hides it (one `loseinterest` dismissal); shown again, the next
+  hide closes it and it stays closed; an accepted close still ends the interest open (a Trigger
+  open after it steps out and comes back). Each part of the fix is load-bearing: without the
+  echo guard in `handleHidden` the panel rows fail, without the commit clearing the Trigger-open
+  rows fail (the #263 one included), without both all the refused rows fail.
