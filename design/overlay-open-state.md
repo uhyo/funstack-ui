@@ -430,7 +430,8 @@ stayed open for about 1.3 s after the parent's value was already `false`.
 ### 3.9.16 Nested popups: hiding what is around a popup is not a dismissal
 
 A popup rendered inside something that can hide it (another popup, a panel, an `<Activity>` or
-Suspense boundary) follows one rule, whatever the kind of either:
+Suspense boundary) follows one rule, whatever the kind of either, menus excepted (below, "A menu
+closes when what is around it hides"):
 
 **A popup's open state changes only through its own request or its own fact. Nothing is shown
 inside hidden content. So when what is around a popup hides, the popup leaves the top layer
@@ -506,11 +507,43 @@ commit already hid the content), while a Dialog container keeps them.
 around it. A submenu is a part of its menu: a menu that closes, for any cause, closes its open
 submenus, each with `onOpenChange(false, { reason: "dismiss" })` (`menu.md` 2.4, 7), and
 always: whether the submenu's `toggle` is heard or the close commit already hid the content.
-A menu opens at its first level. A menu that only steps out (it is content of a Dialog that
-closed, or a boundary hid it) keeps its submenus open with it. No other pair of library popups
-is one widget in this sense.
+A menu opens at its first level. No other pair of library popups is one widget in this sense.
 
-**Per component, the same rule.** A Combobox, MultiSelect, Menu or NavigationMenu panel open
+**A menu closes when what is around it hides.** A menu (`role="menu"`: a `Menu.Popup` opened
+by a Trigger, a ContextTrigger or a Menubar, and a submenu) is a roving-focus widget that is
+useless shown without focus: shown again without moving focus, its arrow keys and typeahead do
+nothing until the user clicks into it. So a menu never steps out. Every cause in the table above
+that steps a popup out closes a shown menu instead, as a fact, `onOpenChange(false, { reason:
+"dismiss" })` once (a fact, so no `openChangeAction`, 3.9.2), committed `false`, its open
+submenus closed with it: the library hiding a layer around it (a Dialog, Drawer, Popover,
+HoverCard or NavigationMenu panel closing, `keepMounted` or not), a panel closing (Accordion,
+Collapsible, an until-found Tabs panel), a boundary hiding it (an `<Activity>`, a `keepMounted`
+Tabs panel switched away, a Suspense fallback shown again). Details:
+
+- **Reported where it hides.** The close is reported by the walk that hides the menu, before the
+  container's own hide, or, for a boundary, by the menu's end-of-commit check (the boundary has
+  already disconnected its effects and listeners). A menu whose content unmounts with the
+  container's close (no `keepMounted`) is reported by its own unmount check, as a submenu is
+  (`popover.md` 2.5, "Removed with its layer"). The platform's own hides stay facts as in the
+  table (Escape, a press outside); none is reported twice.
+- **Focus** is where the hides leave it, as for a step out: the menu's hide is the library's
+  hide with the echo marked, which adds no focus return of its own; the platform's restore of
+  the menu's hide, then the container's hide, move focus out of the container (a Popover
+  container to its Trigger, a Dialog to the element focused when it was shown). Inside a
+  boundary nothing is focusable any more and the browser moves focus to `<body>`. The library
+  adds no focus move: what is around the menu is going away.
+- **Controlled.** The dismissal is reported and the parent decides. A parent that keeps
+  `open={true}` refuses it (3.9.4): the menu stays hidden while what is around it is, and is
+  shown when that comes back (the container's show, the panel opening, the boundary's reveal)
+  as a refused re-open, without moving focus.
+- **Only while shown.** A menu that is hidden already (closed, or a refused re-open still
+  waiting for its container) is not reported again.
+
+Select has no open state (its picker is the browser's) and is not a library popup. A Combobox
+or MultiSelect listbox keeps focus in its input or Trigger and NavigationMenu's panel is a
+disclosure, not a menu: they step out.
+
+**Per component, the same rule.** A Combobox, MultiSelect or NavigationMenu panel open
 inside a container that the library hides steps out and comes back like a Popover. Their own
 closes still apply while they are shown (focus leaving closes them as a fact). The focus move
 of the container's hide comes after they stepped out and is not the user leaving them: it

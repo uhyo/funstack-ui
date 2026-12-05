@@ -36,6 +36,8 @@ interface NestedCase {
   readonly name: string;
   readonly render: (onOpenChange: OnOpenChange, defaultOpen?: boolean) => ReactNode;
   readonly modal?: boolean;
+  /** A menu closes, reported as a dismissal, instead of stepping out (#263). */
+  readonly closesWhenHidden?: boolean;
 }
 
 const POPOVER: NestedCase = {
@@ -87,6 +89,7 @@ const NESTED: readonly NestedCase[] = [
   },
   {
     name: "Menu",
+    closesWhenHidden: true,
     render: (onOpenChange) => (
       <Menu.Root defaultOpen onOpenChange={onOpenChange}>
         <Menu.Trigger data-testid="inner-trigger">Actions</Menu.Trigger>
@@ -259,6 +262,29 @@ function harness(panel: PanelCase, inner: ReactNode, startClosed = false) {
 for (const panel of PANELS) {
   describe(`a popup open inside a ${panel.name} (#259)`, () => {
     for (const nested of NESTED) {
+      if (nested.closesWhenHidden === true) {
+        it(`${nested.name}: closes with the panel, one dismissal; still closed when it opens (#263)`, async () => {
+          const onOpenChange = vi.fn<OnOpenChange>();
+          harness(panel, nested.render(onOpenChange));
+          if (panel.jsFree === true) await panel.open();
+          await settle(() => expect(isShown(query("inner"))).toBe(true));
+          await panel.close();
+          await settle(() => expect(onOpenChange).toHaveBeenCalledTimes(1));
+          expect(onOpenChange).toHaveBeenCalledWith(
+            false,
+            expect.objectContaining({ reason: "dismiss" }),
+          );
+          expect(isShown(query("inner"))).toBe(false);
+          expect(byId("inner-trigger")).not.toHaveAttribute("data-open");
+          byId("elsewhere").focus();
+          await panel.open();
+          await flushFor(100);
+          expect(isShown(query("inner"))).toBe(false);
+          expect(onOpenChange).toHaveBeenCalledTimes(1);
+          expect(document.activeElement).toBe(byId("elsewhere"));
+        });
+        continue;
+      }
       it(`${nested.name}: steps out with the panel, no call; back without moving focus`, async () => {
         const onOpenChange = vi.fn<OnOpenChange>();
         harness(panel, nested.render(onOpenChange));

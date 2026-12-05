@@ -192,7 +192,7 @@ export function PopoverPage() {
 
       <h4 id="nested-popups">Popups inside a popup</h4>
       <p>
-        A popup open inside another one (a Popover, Combobox, Menu or Dialog in a Popover's content)
+        A popup open inside another one (a Popover, Combobox or Dialog in a Popover's content)
         changes state only through its own request or its own dismissal. When the library closes the
         outer popup (its Close part or Trigger from the keyboard, a controlled{" "}
         <code>open={"{false}"}</code>, an item's activation, focus leaving a Menu or Combobox, lost
@@ -214,16 +214,24 @@ export function PopoverPage() {
         the inner one (the press landed outside it) before the click closes the outer one. The inner{" "}
         <code>onOpenChange</code> comes later than that hide: the browser fires the{" "}
         <code>toggle</code> event it is called from after the click, so an outer{" "}
-        <code>openChangeAction(false)</code>, called in the click, runs first. A submenu is the
-        exception: it is a part of its menu, and closes with it (see{" "}
-        <a href="/components/menu">Menu</a>).
+        <code>openChangeAction(false)</code>, called in the click, runs first.
+      </p>
+      <p>
+        <strong>A Menu is the exception.</strong> A menu is useless on screen without focus (its
+        arrow keys and typeahead act on the focused item), so it never waits hidden: when what is
+        around it hides, in any of the ways on this page, an open Menu closes, with{" "}
+        <code>onOpenChange(false, {'{ reason: "dismiss" }'})</code> once and its submenus with it,
+        and it is still closed when that comes back. A controlled Menu whose parent keeps{" "}
+        <code>open</code> is shown again with what is around it, without moving focus. This holds
+        for every menu: a Trigger&apos;s, a ContextTrigger&apos;s, a Menubar&apos;s, and a submenu,
+        which also closes whenever its own menu closes (see <a href="/components/menu">Menu</a>).
       </p>
       <p>
         The same holds when what hides is not a popup: a <code>keepMounted</code> Tabs panel
         switched away, an Accordion or Collapsible panel that closes, a{" "}
         <code>&lt;Suspense&gt;</code> fallback shown again over content that was shown, an{" "}
-        <code>&lt;Activity&gt;</code> of your own. A popup open inside leaves the screen with it,
-        still open and with no <code>onOpenChange</code>, and comes back with it{" "}
+        <code>&lt;Activity&gt;</code> of your own. A popup open inside (a Menu aside) leaves the
+        screen with it, still open and with no <code>onOpenChange</code>, and comes back with it{" "}
         <strong>without moving focus</strong> (the commit that brings it back may be an arrow key on
         a tab, or data arriving while the user types elsewhere); a modal Dialog takes focus, as it
         must. A popup in JS-free mode inside any of them, or inside a popup the library closes, is

@@ -92,6 +92,12 @@ export interface UsePopoverPopupOptions {
    * layer as a close (a submenu, design/components/menu.md 7, "A menu closes its submenus"; #259).
    */
   readonly closesWithLayer?: boolean | undefined;
+  /**
+   * The popup closes, rather than step out, whenever what is around it hides: a layer the library
+   * hides, a panel that closes, a boundary that hides it (a menu, conventions 3.9.16, "A menu
+   * closes when what is around it hides"; #263). As a fact, reported directly.
+   */
+  readonly closesWhenHidden?: boolean | undefined;
 }
 
 export interface PopoverPopupHook {
@@ -328,19 +334,22 @@ export function usePopoverPopup(
     show: showPopup,
     // A container's show hides a popover ("hide all popovers until").
     hiddenByLayerShow: true,
-    closesWithLayer: options.closesWithLayer
-      ? {
-          // As `stepOut`'s hide: the echo marked, no wait, no focus return.
-          hide: (element) => stepOutPopup(element),
-          // The fact with no event heard (the close commit hid the content first): what the
-          // `toggle` listener does for a fact, then the Root.
-          report: () => {
-            flags.markFact();
-            const intent = ctx.takeCloseIntent();
-            ctx.notifyClosed(intent?.event, intent?.reason ?? "dismiss");
-          },
-        }
-      : undefined,
+    closesWithLayer:
+      options.closesWithLayer || options.closesWhenHidden
+        ? {
+            partOfLayer: options.closesWithLayer === true,
+            whenHidden: options.closesWhenHidden === true,
+            // As `stepOut`'s hide: the echo marked, no wait, no focus return.
+            hide: (element) => stepOutPopup(element),
+            // The fact with no event heard (the close commit hid the content first): what the
+            // `toggle` listener does for a fact, then the Root.
+            report: () => {
+              flags.markFact();
+              const intent = ctx.takeCloseIntent();
+              ctx.notifyClosed(intent?.event, intent?.reason ?? "dismiss");
+            },
+          }
+        : undefined,
     stepOut: (element) => stepOutPopup(element),
     // JS-free mode: what a script would do; the `toggle` writes the Trigger's `data-open`.
     jsFreeHide: (element) => element.hidePopover(),

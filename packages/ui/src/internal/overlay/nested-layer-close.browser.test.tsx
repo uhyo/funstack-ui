@@ -56,6 +56,8 @@ function onTop(element: HTMLElement): boolean {
 interface InnerCase {
   readonly name: string;
   readonly render: (onOpenChange: OnOpenChange) => ReactNode;
+  /** A menu closes, reported as a dismissal, instead of stepping out (#263). */
+  readonly closesWhenHidden?: boolean;
 }
 
 const INNER: readonly InnerCase[] = [
@@ -88,6 +90,7 @@ const INNER: readonly InnerCase[] = [
   },
   {
     name: "Menu",
+    closesWhenHidden: true,
     render: (onOpenChange) => (
       <Menu.Root defaultOpen onOpenChange={onOpenChange}>
         <Menu.Trigger data-testid="inner-trigger">Actions</Menu.Trigger>
@@ -184,6 +187,35 @@ for (const container of CONTAINERS) {
     const variant = transition === undefined ? "" : `, transition="${transition}"`;
     describe(`a keepMounted ${container.name}${variant} closed with a nested popup open (#258)`, () => {
       for (const innerCase of INNER) {
+        if (innerCase.closesWhenHidden === true) {
+          it(`${innerCase.name}: closes with the container, one dismissal, closed at the reopen (#263)`, async () => {
+            const onOpenChange = vi.fn<OnOpenChange>();
+            const { setOpen } = setup(container, innerCase.render(onOpenChange), {
+              keepMounted: true,
+              transition,
+            });
+            await settle(() => {
+              expect(outer().open).toBe(true);
+              expect(innerPopup().matches(":popover-open")).toBe(true);
+            });
+            setOpen(false);
+            await settle(() => expect(outer().open).toBe(false));
+            expect(innerPopup().matches(":popover-open")).toBe(false);
+            await settle(() => expect(onOpenChange).toHaveBeenCalledTimes(1));
+            expect(onOpenChange).toHaveBeenCalledWith(
+              false,
+              expect.objectContaining({ reason: "dismiss" }),
+            );
+            expect(innerTrigger()).not.toHaveAttribute("data-open");
+            setOpen(true);
+            await settle(() => expect(outer().open).toBe(true));
+            await flushFor(0);
+            expect(onOpenChange).toHaveBeenCalledTimes(1);
+            expect(innerPopup().matches(":popover-open")).toBe(false);
+            expect(innerTrigger()).not.toHaveAttribute("data-open");
+          });
+          continue;
+        }
         it(`${innerCase.name}: steps out with the container, open in state, and comes back on reopen`, async () => {
           const onOpenChange = vi.fn<OnOpenChange>();
           const toggles = watchInnerToggles();

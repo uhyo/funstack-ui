@@ -4,6 +4,7 @@
 // that opens in the same commit is shown after the container. The effect of the wrong order (the
 // nested popup hidden and a dismissal reported) is in nested-open-on-mount.browser.test.tsx.
 import { act, render, screen } from "@testing-library/react";
+import { Activity } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { onCleanup } from "../../__tests__/cleanups.js";
 import { flushTasks } from "../../__tests__/helpers.js";
@@ -301,12 +302,16 @@ describe("closing walks and the fact-hide helper (#259)", () => {
     return node;
   }
 
-  /** A gate over a fresh element, shown while its id is in `shown`, recording into `log`. */
+  /**
+   * A gate over a fresh element, shown while its id is in `shown`, recording into `log`. `kind`:
+   * a popup that steps out (`"popup"`), one that closes with its layer only (`"part"`, a submenu
+   * before #263), a menu (`"menu"`: closes when hidden, #263) or a submenu (`"submenu"`: both).
+   */
   function layer(
     id: string,
     shown: Set<string>,
     log: string[],
-    closesWithLayer = false,
+    kind: "popup" | "part" | "menu" | "submenu" = "popup",
   ): ReturnType<typeof createLayerGate> {
     const node = element(id);
     const gate = createLayerGate(
@@ -319,12 +324,17 @@ describe("closing walks and the fact-hide helper (#259)", () => {
             shown.delete(id);
           },
           hiddenByLayerShow: true,
-          closeWithLayer: closesWithLayer
-            ? (_element, isShown) => {
-                log.push(`close ${id}${isShown ? "" : " (hidden)"}`);
-                shown.delete(id);
-              }
-            : undefined,
+          closeWithLayer:
+            kind === "popup"
+              ? undefined
+              : (_element, isShown, direct) => {
+                  log.push(
+                    `close ${id}${isShown ? "" : " (hidden)"}${direct && kind !== "part" ? " directly" : ""}`,
+                  );
+                  shown.delete(id);
+                },
+          partOfLayer: kind === "part" || kind === "submenu",
+          closesWhenHidden: kind === "menu" || kind === "submenu",
         },
       },
     );
@@ -336,7 +346,7 @@ describe("closing walks and the fact-hide helper (#259)", () => {
     const shown = new Set(["menu", "submenu", "popover", "inner"]);
     const log: string[] = [];
     const menu = layer("menu", shown, log);
-    const submenu = layer("submenu", shown, log, true);
+    const submenu = layer("submenu", shown, log, "part");
     const popover = layer("popover", shown, log);
     const inner = layer("inner", shown, log);
     menu.adopt(submenu);
@@ -349,11 +359,11 @@ describe("closing walks and the fact-hide helper (#259)", () => {
     expect(popover.steppedOut()).toBe(true);
   });
 
-  it("a stepping walk steps out both: a menu that only steps out keeps its submenu", () => {
+  it("a stepping walk steps out both when neither closes when hidden", () => {
     const shown = new Set(["menu", "submenu", "popover"]);
     const log: string[] = [];
     const menu = layer("menu", shown, log);
-    const submenu = layer("submenu", shown, log, true);
+    const submenu = layer("submenu", shown, log, "part");
     const popover = layer("popover", shown, log);
     menu.adopt(submenu);
     menu.adopt(popover);
@@ -366,11 +376,63 @@ describe("closing walks and the fact-hide helper (#259)", () => {
     expect(submenu.steppedOut()).toBe(false);
   });
 
+  it("a menu never steps out: a step out asked of it closes it directly, its submenu directly first (#263)", () => {
+    const shown = new Set(["menu", "submenu", "popover"]);
+    const log: string[] = [];
+    const menu = layer("menu", shown, log, "menu");
+    const submenu = layer("submenu", shown, log, "submenu");
+    const popover = layer("popover", shown, log);
+    menu.adopt(submenu);
+    menu.adopt(popover);
+    // A panel that closes, or a boundary that hid it, asks the menu to step out.
+    menu.stepOut(false);
+    expect(log).toEqual(["close submenu directly", "step out popover", "close menu directly"]);
+    expect(menu.steppedOut()).toBe(false);
+    expect(submenu.steppedOut()).toBe(false);
+  });
+
+  it("a container's closing walk closes a menu inside it directly, and its submenu (#263)", () => {
+    const shown = new Set(["dialog", "menu", "submenu"]);
+    const log: string[] = [];
+    const dialog = layer("dialog", shown, log);
+    const menu = layer("menu", shown, log, "menu");
+    const submenu = layer("submenu", shown, log, "submenu");
+    dialog.adopt(menu);
+    menu.adopt(submenu);
+    dialog.closeNested();
+    expect(log).toEqual(["close submenu directly", "close menu directly"]);
+  });
+
+  it("a menu's own closing walk leaves its submenu to the menu's hide: not direct (#259)", () => {
+    const shown = new Set(["menu", "submenu"]);
+    const log: string[] = [];
+    const menu = layer("menu", shown, log, "menu");
+    const submenu = layer("submenu", shown, log, "submenu");
+    menu.adopt(submenu);
+    menu.closeNested();
+    expect(log).toEqual(["close submenu"]);
+  });
+
+  it("a panel that closes closes the menu inside it (#263)", () => {
+    const shown = new Set(["menu"]);
+    const log: string[] = [];
+    const panelElement = element("panel");
+    let open = true;
+    const panel = createPanelGate(() => open);
+    panel.setElement(panelElement);
+    const menu = layer("menu", shown, log, "menu");
+    panel.adopt(menu);
+    panel.sync();
+    open = false;
+    panel.sync();
+    expect(log).toEqual(["close menu directly"]);
+  });
+
   it("a closing walk reaches a hidden submenu too (it may still be open in state)", () => {
     const shown = new Set<string>();
     const log: string[] = [];
     const menu = layer("menu", shown, log);
-    const submenu = layer("submenu", shown, log, true);
+    const submenu = layer("submenu", shown, log, "part");
     menu.adopt(submenu);
     menu.closeNested();
     expect(log).toEqual(["close submenu (hidden)"]);
@@ -413,6 +475,102 @@ describe("closing walks and the fact-hide helper (#259)", () => {
     // The whole tree left the page: nothing closed in the document.
     screen.getByTestId("menu").remove();
     expect(submenu.closedOrRemoved()).toBe(false);
+  });
+});
+
+describe("a menu closes when what is around it hides (#263)", () => {
+  type OnOpenChange = (open: boolean, details: { reason: string }) => void;
+
+  function Actions({ onOpenChange }: { onOpenChange: OnOpenChange }) {
+    return (
+      <Menu.Root defaultOpen onOpenChange={onOpenChange}>
+        <Menu.Trigger data-testid="menu-trigger">Actions</Menu.Trigger>
+        <Menu.Popup data-testid="menu">
+          <Menu.Item>Rename</Menu.Item>
+        </Menu.Popup>
+      </Menu.Root>
+    );
+  }
+
+  it("a keepMounted Popover closed through its state: one dismissal, closed at the reopen", async () => {
+    const onOpenChange = vi.fn<OnOpenChange>();
+    const onPopover = vi.fn<OnOpenChange>();
+    const ui = (open: boolean) => (
+      <Popover.Root open={open} onOpenChange={onPopover}>
+        <Popover.Trigger>Filters</Popover.Trigger>
+        <Popover.Popup data-testid="popover" keepMounted>
+          <Popover.Title>Filters</Popover.Title>
+          <Actions onOpenChange={onOpenChange} />
+        </Popover.Popup>
+      </Popover.Root>
+    );
+    const { rerender } = render(ui(true));
+    await act(flushTasks);
+    expect(screen.getByTestId("menu").matches(":popover-open")).toBe(true);
+    rerender(ui(false));
+    await act(flushTasks);
+    expect(screen.getByTestId("menu").matches(":popover-open")).toBe(false);
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    expect(onOpenChange).toHaveBeenCalledWith(
+      false,
+      expect.objectContaining({ reason: "dismiss" }),
+    );
+    expect(screen.getByTestId("menu-trigger")).not.toHaveAttribute("data-open");
+    rerender(ui(true));
+    await act(flushTasks);
+    expect(screen.getByTestId("popover").matches(":popover-open")).toBe(true);
+    expect(screen.getByTestId("menu").matches(":popover-open")).toBe(false);
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    // The container's own state was the parent's: nothing reported for it.
+    expect(onPopover).not.toHaveBeenCalled();
+  });
+
+  it("a consumer <Activity> that hides it: one dismissal, still closed when visible again", async () => {
+    const onOpenChange = vi.fn<OnOpenChange>();
+    const ui = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <Actions onOpenChange={onOpenChange} />
+      </Activity>
+    );
+    const { rerender } = render(ui("visible"));
+    await act(flushTasks);
+    expect(screen.getByTestId("menu").matches(":popover-open")).toBe(true);
+    rerender(ui("hidden"));
+    await act(flushTasks);
+    expect(screen.getByTestId("menu").matches(":popover-open")).toBe(false);
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    expect(onOpenChange).toHaveBeenCalledWith(
+      false,
+      expect.objectContaining({ reason: "dismiss" }),
+    );
+    rerender(ui("visible"));
+    await act(flushTasks);
+    expect(screen.getByTestId("menu").matches(":popover-open")).toBe(false);
+    expect(screen.getByTestId("menu-trigger")).not.toHaveAttribute("data-open");
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("a Popover beside it keeps stepping out: no call, back with its container", async () => {
+    const onOpenChange = vi.fn<OnOpenChange>();
+    const ui = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <Popover.Root defaultOpen onOpenChange={onOpenChange}>
+          <Popover.Trigger>Dates</Popover.Trigger>
+          <Popover.Popup data-testid="dates">
+            <Popover.Title>Dates</Popover.Title>
+          </Popover.Popup>
+        </Popover.Root>
+      </Activity>
+    );
+    const { rerender } = render(ui("visible"));
+    await act(flushTasks);
+    rerender(ui("hidden"));
+    await act(flushTasks);
+    expect(screen.getByTestId("dates").matches(":popover-open")).toBe(false);
+    rerender(ui("visible"));
+    await act(flushTasks);
+    expect(screen.getByTestId("dates").matches(":popover-open")).toBe(true);
+    expect(onOpenChange).not.toHaveBeenCalled();
   });
 });
 

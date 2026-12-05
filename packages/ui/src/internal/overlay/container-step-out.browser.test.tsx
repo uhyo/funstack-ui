@@ -47,6 +47,8 @@ function onTop(element: HTMLElement): boolean {
 interface NestedCase {
   readonly name: string;
   readonly render: (onOpenChange: OnOpenChange) => ReactNode;
+  /** A menu closes, reported as a dismissal, instead of stepping out (#263). */
+  readonly closesWhenHidden?: boolean;
 }
 
 const NESTED: Record<string, NestedCase> = {
@@ -98,6 +100,7 @@ const NESTED: Record<string, NestedCase> = {
   },
   Menu: {
     name: "root Menu",
+    closesWhenHidden: true,
     render: (onOpenChange) => (
       <Menu.Root defaultOpen onOpenChange={onOpenChange}>
         <Menu.Trigger data-testid="inner-trigger">Actions</Menu.Trigger>
@@ -305,6 +308,38 @@ for (const container of CONTAINERS) {
       }`;
       describe(`a ${container.name} (${variant}) closed through its state with a popup open inside (#259)`, () => {
         for (const nested of container.nested) {
+          if (nested.closesWhenHidden === true) {
+            it(`${nested.name}: closes with it, one dismissal; ${keepMounted ? "closed" : "remounted open"} at the reopen (#263)`, async () => {
+              const onOpenChange = vi.fn<OnOpenChange>();
+              const { setOpen } = setup(container, nested.render(onOpenChange), {
+                keepMounted,
+                exit,
+              });
+              await settle(() => {
+                expect(isShown(outer())).toBe(true);
+                expect(isShown(innerQuery())).toBe(true);
+              });
+              await setOpen(false);
+              await settle(() => expect(isShown(outer())).toBe(false));
+              await flushFor(exit === "css" ? 450 : 50);
+              expect(isShown(innerQuery())).toBe(false);
+              // Reported closed once, whether its content was kept or unmounted with the
+              // container's (a controlled Menu is told, and stays closed at the reopen).
+              expect(onOpenChange).toHaveBeenCalledTimes(1);
+              expect(onOpenChange).toHaveBeenCalledWith(
+                false,
+                expect.objectContaining({ reason: "dismiss" }),
+              );
+              if (keepMounted) expect(innerTrigger()).not.toHaveAttribute("data-open");
+              await setOpen(true);
+              await settle(() => expect(isShown(outer())).toBe(true));
+              await flushFor(0);
+              expect(onOpenChange).toHaveBeenCalledTimes(1);
+              // Kept, it stays closed; unmounted, its `defaultOpen` opens it again (a new open).
+              expect(isShown(innerQuery())).toBe(!keepMounted);
+            });
+            continue;
+          }
           it(`${nested.name}: hidden with it, no call; shown again on top at the reopen; an Escape then is reported once`, async () => {
             const onOpenChange = vi.fn<OnOpenChange>();
             const { setOpen } = setup(container, nested.render(onOpenChange), {
@@ -447,7 +482,39 @@ describe("focus when a container closes with focus in the nested popup (#259)", 
     } satisfies ContainerCase,
   };
   for (const [containerName, container] of Object.entries(containers)) {
-    for (const nested of [NESTED.Menu!, NESTED.Combobox!]) {
+    it(`root Menu with focus inside, in a keepMounted ${containerName}: closes (one dismissal), focus on the container's Trigger (#263)`, async () => {
+      const onOpenChange = vi.fn<OnOpenChange>();
+      const { setOpen } = setup(container, NESTED.Menu!.render(onOpenChange), {
+        keepMounted: true,
+        exit: "none",
+      });
+      await settle(() => expect(isShown(innerQuery())).toBe(true));
+      innerQuery()!.querySelector<HTMLElement>("[role^='menuitem']")!.focus();
+      await flushFor(0);
+      expect(isShown(innerQuery())).toBe(true);
+      await setOpen(false);
+      await settle(() => expect(isShown(outer())).toBe(false));
+      await flushFor(50);
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+      expect(onOpenChange).toHaveBeenCalledWith(
+        false,
+        expect.objectContaining({ reason: "dismiss" }),
+      );
+      expect(innerTrigger()).not.toHaveAttribute("data-open");
+      // Focus is not left in the hidden container: the menu's hide returned it into the
+      // container, whose own hide moved it on (a Popover: to its Trigger; this Dialog was opened
+      // by state, so the platform restores whatever held focus then).
+      expect(outer().contains(document.activeElement)).toBe(false);
+      if (containerName === "Popover") {
+        expect(document.activeElement).toBe(screen.getByTestId("outer-trigger"));
+      }
+      await setOpen(true);
+      await settle(() => expect(isShown(outer())).toBe(true));
+      await flushFor(0);
+      expect(isShown(innerQuery())).toBe(false);
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+    });
+    for (const nested of [NESTED.Combobox!]) {
       it(`${nested.name} with focus inside, in a keepMounted ${containerName}: no call, back at the reopen`, async () => {
         const onOpenChange = vi.fn<OnOpenChange>();
         const { setOpen } = setup(container, nested.render(onOpenChange), {
@@ -455,10 +522,8 @@ describe("focus when a container closes with focus in the nested popup (#259)", 
           exit: "none",
         });
         await settle(() => expect(isShown(innerQuery())).toBe(true));
-        // Focus inside the nested popup (a menu item; the Combobox's input, its focus owner).
-        const focus =
-          innerQuery()!.querySelector<HTMLElement>("[role^='menuitem']") ?? innerTrigger();
-        focus.focus();
+        // Focus inside the nested popup (the Combobox's input, its focus owner).
+        innerTrigger().focus();
         await flushFor(0);
         expect(isShown(innerQuery())).toBe(true);
         await setOpen(false);
