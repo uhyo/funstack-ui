@@ -168,6 +168,83 @@ export interface OwnLayerGate extends LayerGate, NestedLayer {
 /** The registration count at which `adopt` first prunes the gates of removed elements. */
 const PRUNE_MIN = 16;
 
+/**
+ * The nested-popup registry a layer keeps for the popups inside it, shared by the popup gate
+ * (`createLayerGate`) and the panel gate (`createPanelGate`): the show queue (`afterShow`,
+ * `flush`) and the registered gates of the popups inside (`adopt` and the walks), each dropped
+ * once its element left the document. `isShown` is the layer's own: `flush` runs nothing while
+ * the layer is hidden.
+ */
+interface NestedRegistry {
+  readonly afterShow: LayerGate["afterShow"];
+  /** Runs (and dequeues) what waited for the show; nothing while the layer is still hidden. */
+  readonly flush: () => void;
+  readonly adopt: LayerGate["adopt"];
+  /** Whether nothing is queued and no popup is registered (the panel's read before its walk). */
+  readonly isEmpty: () => boolean;
+  /** `stepOut` of every popup registered inside the layer. */
+  readonly stepOutNested: (popoversOnly: boolean) => void;
+  /**
+   * The closing walk: `closeWithLayer` of every popup registered inside the layer (a popup
+   * without it steps out). Each handles the popups inside it first, so the deepest go first.
+   */
+  readonly closeNested: (direct?: boolean) => void;
+  /** `rejoin` of every popup registered inside the layer, in registration order. */
+  readonly rejoinNested: () => void;
+}
+
+function createNestedRegistry(isShown: () => boolean): NestedRegistry {
+  const queue = new Set<() => void>();
+  // The gates of the popups inside, while their elements are connected.
+  const nested = new Set<NestedLayer>();
+  const live = (): NestedLayer[] => {
+    for (const layer of nested) if (!layer.connected()) nested.delete(layer);
+    return [...nested];
+  };
+  // `adopt` prunes too, amortised (whenever the set doubles from its last pruned size), so the
+  // gates of nested Popups that mount and unmount while this layer stays shown (a Menu per row
+  // of a list in an open Drawer) do not pile up until its next hide or show.
+  let pruneAt = PRUNE_MIN;
+  return {
+    afterShow: (run) => {
+      // A fresh wrapper per call: the same function queued twice stays two entries.
+      const entry = () => run();
+      queue.add(entry);
+      return () => {
+        queue.delete(entry);
+      };
+    },
+    flush: () => {
+      if (queue.size === 0 || !isShown()) return;
+      const pending = [...queue];
+      queue.clear();
+      // In tree order of registration: the nested Popups' effects ran children first, so an
+      // inner-inner popup queued on the inner gate, not here.
+      for (const run of pending) run();
+    },
+    adopt: (layer) => {
+      nested.add(layer);
+      if (nested.size >= pruneAt) {
+        live();
+        pruneAt = Math.max(PRUNE_MIN, nested.size * 2);
+      }
+    },
+    isEmpty: () => queue.size === 0 && nested.size === 0,
+    stepOutNested: (popoversOnly) => {
+      for (const layer of live()) layer.stepOut(popoversOnly);
+    },
+    closeNested: (direct = false) => {
+      for (const layer of live()) {
+        if (layer.closeWithLayer !== undefined) layer.closeWithLayer(direct);
+        else layer.stepOut(false);
+      }
+    },
+    rejoinNested: () => {
+      for (const layer of live()) layer.rejoin();
+    },
+  };
+}
+
 /** The gate of each popup element its apply effect ran on (`see`), for `hideLayer`. */
 const gates = new WeakMap<Element, OwnLayerGate>();
 
@@ -218,27 +295,9 @@ export function createLayerGate<Popup extends HTMLElement>(
     const current = element();
     return current !== null && driver.current.isShown(current);
   };
-  const queue = new Set<() => void>();
-  // The gates of the popups inside, while their elements are connected.
-  const nested = new Set<NestedLayer>();
-  const live = (): NestedLayer[] => {
-    for (const layer of nested) if (!layer.connected()) nested.delete(layer);
-    return [...nested];
-  };
-  // `adopt` prunes too, amortised (whenever the set doubles from its last pruned size), so the
-  // gates of nested Popups that mount and unmount while this layer stays shown (a Menu per row
-  // of a list in an open Drawer) do not pile up until its next hide or show.
-  let pruneAt = PRUNE_MIN;
+  const registry = createNestedRegistry(isShown);
+  const { stepOutNested, closeNested } = registry;
   let rejoin: (() => void) | null = null;
-  const stepOutNested = (popoversOnly: boolean): void => {
-    for (const layer of live()) layer.stepOut(popoversOnly);
-  };
-  const closeNested = (direct = false): void => {
-    for (const layer of live()) {
-      if (layer.closeWithLayer !== undefined) layer.closeWithLayer(direct);
-      else layer.stepOut(false);
-    }
-  };
   // A part of its layer (a submenu), or a popup that never steps out (a menu, #263): what is
   // inside it is handled as inside a closing layer, then the popup itself closes (one unmounted
   // by the close reports from its own cleanup). Closed directly (#263: a step out turned into a
@@ -279,29 +338,9 @@ export function createLayerGate<Popup extends HTMLElement>(
       seen = current as Popup;
       gates.set(current, gate);
     },
-    afterShow: (run) => {
-      // A fresh wrapper per call: the same function queued twice stays two entries.
-      const entry = () => run();
-      queue.add(entry);
-      return () => {
-        queue.delete(entry);
-      };
-    },
-    flush: () => {
-      if (queue.size === 0 || !isShown()) return;
-      const pending = [...queue];
-      queue.clear();
-      // In tree order of registration: the nested Popups' effects ran children first, so an
-      // inner-inner popup queued on the inner gate, not here.
-      for (const run of pending) run();
-    },
-    adopt: (layer) => {
-      nested.add(layer);
-      if (nested.size >= pruneAt) {
-        live();
-        pruneAt = Math.max(PRUNE_MIN, nested.size * 2);
-      }
-    },
+    afterShow: registry.afterShow,
+    flush: registry.flush,
+    adopt: registry.adopt,
     connected: () => element() !== null,
     closedOrRemoved: () =>
       element() !== null ? !open && !isShown() : (outer?.closedOrRemoved() ?? false),
@@ -337,9 +376,7 @@ export function createLayerGate<Popup extends HTMLElement>(
     },
     stepOutNested,
     closeNested,
-    rejoinNested: () => {
-      for (const layer of live()) layer.rejoin();
-    },
+    rejoinNested: registry.rejoinNested,
   };
   return gate;
 }
@@ -379,25 +416,8 @@ export function createPanelGate(isOpen: (element: HTMLElement) => boolean): Pane
   const connected = (): boolean => element !== null && element.isConnected;
   const isShown = (): boolean =>
     element !== null && element.isConnected && isOpen(element) && (outer?.isShown() ?? true);
-  const queue = new Set<() => void>();
-  const nested = new Set<NestedLayer>();
-  const live = (): NestedLayer[] => {
-    for (const layer of nested) if (!layer.connected()) nested.delete(layer);
-    return [...nested];
-  };
-  let pruneAt = PRUNE_MIN;
-  const flush = (): void => {
-    if (queue.size === 0 || !isShown()) return;
-    const pending = [...queue];
-    queue.clear();
-    for (const run of pending) run();
-  };
-  const rejoinNested = (): void => {
-    for (const layer of live()) layer.rejoin();
-  };
-  const stepOutNested = (popoversOnly: boolean): void => {
-    for (const layer of live()) layer.stepOut(popoversOnly);
-  };
+  const registry = createNestedRegistry(isShown);
+  const { flush, rejoinNested, stepOutNested } = registry;
   return {
     isShown,
     connected,
@@ -406,21 +426,8 @@ export function createPanelGate(isOpen: (element: HTMLElement) => boolean): Pane
     // Asked through the panel by its enclosing layer's show: as that layer shows.
     showingQuietly: () => outer?.showingQuietly() ?? false,
     returnsQuietly: () => returning || (outer?.returnsQuietly() ?? false),
-    afterShow: (run) => {
-      // A fresh wrapper per call: the same function queued twice stays two entries.
-      const entry = () => run();
-      queue.add(entry);
-      return () => {
-        queue.delete(entry);
-      };
-    },
-    adopt: (layer) => {
-      nested.add(layer);
-      if (nested.size >= pruneAt) {
-        live();
-        pruneAt = Math.max(PRUNE_MIN, nested.size * 2);
-      }
-    },
+    afterShow: registry.afterShow,
+    adopt: registry.adopt,
     stepOut: (popoversOnly) => stepOutNested(popoversOnly),
     rejoin: () => {
       if (!isShown()) return;
@@ -440,7 +447,7 @@ export function createPanelGate(isOpen: (element: HTMLElement) => boolean): Pane
         // Chromium keeps the content of a `<details>` or `hidden="until-found"` that just opened
         // locked (`content-visibility`) until its style is updated, and a modal dialog shown
         // inside before that finds nothing to focus: read the panel's box first.
-        if (queue.size > 0 || nested.size > 0) element?.getBoundingClientRect();
+        if (!registry.isEmpty()) element?.getBoundingClientRect();
         returning = true;
         try {
           flush();
