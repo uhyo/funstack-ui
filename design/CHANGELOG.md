@@ -21913,3 +21913,17 @@ Rank 3 of `memo/architect/refactor-audit-2.md`. No behaviour change. Changed: `n
 - The combination "closes with its layer, steps out otherwise" (the submenu before #263) is no
   longer expressible; no component used it. The gate unit row that drove it ("a stepping walk
   steps out both") now drives two popups that return.
+
+## 2026-12-05, #270 A7: a listbox core for Combobox and MultiSelect (`refactor/270-a7`)
+
+Refactor, no behaviour change (user decision on #270: the A plan, rank 7 of
+`memo/architect/refactor-audit-2.md`).
+
+- `internal-hooks.md`, the files of `internal/`: three shared modules. `use-label-cache.ts`
+  (the label cache with its render snapshot and the "joined from outside" effect),
+  `use-listbox-popup.ts` (the focus-leave hide and the read-only close),
+  `use-listbox-option.ts` (the body of `Combobox.Option` and `MultiSelect.Option`).
+- `combobox-root.tsx` (1,462 lines) loses the chip registry, its focus repair and the chip keys to
+  `combobox/use-combobox-chips.ts`, and its public types to `combobox/combobox-root-types.ts`
+  (re-exported from the root; the package's exports are unchanged); `direction-locale.md` names the
+  new file for the chip arrows.

@@ -1,18 +1,10 @@
 "use client";
-import { use, useCallback, useLayoutEffect, useRef } from "react";
-import type {
-  ComponentPropsWithRef,
-  CSSProperties,
-  MouseEvent,
-  PointerEvent,
-  ReactNode,
-} from "react";
-import { dataAttr } from "../internal/data-attr.js";
+import { use } from "react";
+import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
 import type { RenderProp, StateValue } from "../internal/types.js";
-import { useDevWarning } from "../internal/use-dev-warning.js";
-import { availability, useRender } from "../internal/use-render.js";
-import type { DataAttributes } from "../internal/use-render.js";
-import { ComboboxListContext, optionId, useComboboxContext } from "./combobox-context.js";
+import { useListboxOption } from "../internal/use-listbox-option.js";
+import { useRender } from "../internal/use-render.js";
+import { ComboboxListContext, useComboboxContext } from "./combobox-context.js";
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -84,8 +76,6 @@ export interface ComboboxOptionProps<V extends string = string> extends Omit<
   render?: RenderProp<ComponentPropsWithRef<"div">, ComboboxOptionState<V>>;
 }
 
-const preventDefault = (event: { preventDefault(): void }) => event.preventDefault();
-
 /**
  * One result: `<div role="option" id aria-selected>`, never focused (virtual focus through the
  * input's `aria-activedescendant`). A click (or Enter while it is active) accepts it: the input
@@ -112,61 +102,29 @@ export function ComboboxOption({
   ...rest
 }: ComboboxOptionProps) {
   const ctx = useComboboxContext("Combobox.Option");
-  // Its prop, its `render` element's `disabled` or an outer part (conventions 3.6.2).
-  const avail = availability(rest, render, { disabled: disabledProp });
-  const { disabled } = avail;
   const inList = use(ComboboxListContext);
-  useDevWarning(
-    !inList,
-    isDev && "Combobox.Option: rendered outside a Combobox.List. Options belong in the listbox.",
-  );
-  const { registerOption } = ctx;
-
-  const elementRef = useRef<HTMLElement | null>(null);
-  const ref = useCallback((element: HTMLElement) => {
-    elementRef.current = element;
-    return () => {
-      if (elementRef.current === element) elementRef.current = null;
-    };
-  }, []);
-
   // Registration (design 14): the Root's registry drives the arrow keys, `Empty`, the active
   // option's revalidation, the announcements and the label cache.
-  useLayoutEffect(() => {
-    const element = elementRef.current;
-    if (element === null) return;
-    return registerOption(value, { element, label, disabled });
-  }, [registerOption, value, label, disabled]);
-
-  const selected = ctx.isSelected(value);
-  const state: ComboboxOptionState = {
+  const option = useListboxOption({
+    root: {
+      optionPrefix: ctx.ids.optionPrefix,
+      activeValue: ctx.activeValue,
+      isSelected: ctx.isSelected,
+      isPending: ctx.isPending,
+      registerOption: ctx.registerOption,
+      setActive: ctx.setActive,
+      pick: ctx.accept,
+    },
     value,
-    selected,
-    active: ctx.activeValue === value,
-    pending: ctx.isPending(value),
-    disabled,
-  };
-
-  const libraryProps: ComponentPropsWithRef<"div"> & DataAttributes = {
-    id: optionId(ctx.ids.optionPrefix, value),
-    role: "option",
-    "aria-selected": selected,
-    "aria-disabled": disabled ? true : undefined,
-    // Replaced by `cancelClick` while unavailable (conventions 3.6.2).
-    onClick: (event: MouseEvent<HTMLDivElement>) => {
-      ctx.accept(value, event.nativeEvent);
-    },
-    // The input keeps focus (design 7.1), also for an Option rendered outside a Popup.
-    onPointerDown: (event: PointerEvent<HTMLDivElement>) => preventDefault(event),
-    onMouseDown: (event: MouseEvent<HTMLDivElement>) => preventDefault(event),
-    onPointerMove: () => {
-      if (!disabled && ctx.activeValue !== value) ctx.setActive(value);
-    },
-    "data-selected": dataAttr(selected),
-    "data-active": dataAttr(state.active),
-    "data-pending": dataAttr(state.pending),
-    "data-disabled": dataAttr(disabled),
-  };
+    label,
+    disabled: disabledProp,
+    rest,
+    render,
+    inList,
+    outsideListWarning:
+      isDev && "Combobox.Option: rendered outside a Combobox.List. Options belong in the listbox.",
+  });
+  const state: ComboboxOptionState = option.state;
 
   return useRender<ComponentPropsWithRef<"div">, ComboboxOptionState>({
     defaultElement: "div",
@@ -176,9 +134,9 @@ export function ComboboxOption({
     style,
     children,
     props: rest,
-    libraryProps,
-    ref,
-    unavailable: avail.unavailable,
+    libraryProps: option.libraryProps,
+    ref: option.ref,
+    unavailable: option.unavailable,
   });
 }
 

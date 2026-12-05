@@ -372,6 +372,9 @@ packages/ui/src/internal/
   use-option-registry.ts  # the mounted Options, Statuses and Labels of a listbox, the label cache, optionId, optionLabel (Combobox, MultiSelect; combobox.md 2, multi-select.md B.15)
   use-active-option.ts    # the active option (urgent virtual focus) and its revalidation; the pending edge, a resolver, the `loading` hold (combobox.md 6.5, multi-select.md B.8)
   use-deferred-leave.ts   # the focus-leave decision of a listbox's focus surface, deferred past a press (combobox.md 5.4)
+  use-label-cache.ts      # useLabelCache(initial?) (the label cache and its render snapshot, learn), useLearnJoinedLabels(cache, values, enabled?) (Combobox, MultiSelect; combobox.md 2.3, 15.1, multi-select.md B.7)
+  use-listbox-popup.ts    # useListboxPopup: the hide when focus leaves (useDeferredLeave) and the close when `readOnly` turns on, with the pending edge dropped (Combobox, MultiSelect; combobox.md 5.4, multi-select.md B.4, conventions 3.6.1 rule 8)
+  use-listbox-option.ts   # useListboxOption: an Option's registration, state and owned props (Combobox, MultiSelect; combobox.md 7.1, 14)
   typeahead.ts            # the 500 ms typeahead buffer and its prefix match (Menu, MultiSelect; menu.md 5.1); directive-free
   action/                 # actions and triggers (section 3.4, conventions 2); imports flat modules only
     action-details.ts     # createActionDetails (section 2.2); directive-free

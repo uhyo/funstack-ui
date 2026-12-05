@@ -44,7 +44,7 @@ Every read is `getComputedStyle(element).direction`, at the event, never at rend
 | Menu | the key that opens and closes a submenu; the open key of a Trigger in a vertical Toolbar | the popup; the parent popup; the Trigger | each `keydown` | `menu/use-menu-keyboard.ts`, `menu/menu-submenu-trigger.tsx`, `menu/menu-trigger.tsx` |
 | Menu at a point (ContextTrigger) | which edge of the menu sits at the pointer | the popup | once per open or move | `menu/menu-root.tsx`, `menu/menu-point.ts` |
 | Menu | wheel hand-off of a horizontal scroller | the scroller | each wheel event | `menu/menu-outside.ts` |
-| Combobox `multiple` | inline-start arrow from the input to the chips; arrows between chips | the input; the chip | each `keydown` | `combobox/combobox-keyboard.ts`, `combobox/combobox-root.tsx` |
+| Combobox `multiple` | inline-start arrow from the input to the chips; arrows between chips | the input; the chip | each `keydown` | `combobox/combobox-keyboard.ts`, `combobox/use-combobox-chips.ts` |
 | Drawer | the swipe direction of an `inline-start` / `inline-end` drawer | the dialog | each press | `drawer/drawer-swipe.ts` |
 | Tooltip, Popover, HoverCard, Menu, Select, Combobox, MultiSelect | placement (`inline-start` / `inline-end` sides, `start` / `end` align) | none in JS: `self-*` keywords of CSS Anchor Positioning | CSS | `internal/overlay/anchor-position.ts` |
 | the same popups | `data-side` / `data-align` (the resolved placement) | the popup and the root, to parse the computed `position-area` | while shown | `internal/overlay/use-resolved-placement.ts` |

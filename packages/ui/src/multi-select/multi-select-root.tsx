@@ -1,14 +1,5 @@
 "use client";
-import {
-  use,
-  useCallback,
-  useEffectEvent,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { use, useId, useMemo, useRef } from "react";
 import type { ReactNode, RefObject } from "react";
 import { useMultipleSelection } from "../internal/action/use-multiple-selection.js";
 import { FieldContext } from "../internal/form/field-context.js";
@@ -32,7 +23,8 @@ import type {
 } from "../internal/types.js";
 import { useActiveOption } from "../internal/use-active-option.js";
 import type { PendingEdge } from "../internal/use-active-option.js";
-import { useDeferredLeave } from "../internal/use-deferred-leave.js";
+import { useLabelCache, useLearnJoinedLabels } from "../internal/use-label-cache.js";
+import { useListboxPopup } from "../internal/use-listbox-popup.js";
 import { useLatest } from "../internal/use-latest.js";
 import { optionLabel, useOptionRegistry } from "../internal/use-option-registry.js";
 import { usePartPresence } from "../internal/use-part-presence.js";
@@ -41,8 +33,6 @@ import { toSet } from "../internal/value-set.js";
 import { MultiSelectContext } from "./multi-select-context.js";
 import type { MultiSelectContextValue } from "./multi-select-context.js";
 import { createMultiSelectKeyDown } from "./multi-select-keyboard.js";
-
-const NO_LABELS: ReadonlyMap<string, string> = new Map();
 
 /** Details passed as the second argument of `MultiSelect.Root`'s `valueChangeAction`. */
 export interface MultiSelectValueChangeDetails<V extends string = string> extends ActionDetails {
@@ -280,23 +270,11 @@ export function MultiSelectRoot(props: MultiSelectRootProps) {
 
   // --- Labels (B.7; the label cache of combobox.md 2.3) --------------------------------------
 
-  const [labels] = useState(() => new Map<string, string>());
-  // The cache is a mutable map read by handlers; `Value` renders from this snapshot of its
+  // The cache is a mutable map read by handlers; `Value` renders from its snapshot of the
   // entries for the selected values, written in the pick's event and when an Option for a
   // selected value registers.
-  const [valueLabels, setValueLabels] = useState<ReadonlyMap<string, string>>(NO_LABELS);
-  const learnLabels = useCallback((entries: readonly (readonly [string, string])[]) => {
-    if (entries.length === 0) return;
-    setValueLabels((prev) => {
-      let next: Map<string, string> | null = null;
-      for (const [v, label] of entries) {
-        if (prev.get(v) === label) continue;
-        next ??= new Map(prev);
-        next.set(v, label);
-      }
-      return next ?? prev;
-    });
-  }, []);
+  const labelCache = useLabelCache();
+  const { labels, shown: valueLabels, learn: learnLabels } = labelCache;
 
   const {
     registry,
@@ -316,17 +294,8 @@ export function MultiSelectRoot(props: MultiSelectRootProps) {
   // Seeded with the open state: a closed Popup renders no List, on the server too, so the server
   // HTML of a closed Root has no dangling `aria-controls`; hydration reads the same state.
   const { present: listPresent, register: registerList } = usePartPresence(popover.deferred);
-  // A value that joined the selection from outside (a controlled parent, a reset) takes the
-  // cache's entry, if an Option for it was ever mounted.
-  useLayoutEffect(() => {
-    const entries: [string, string][] = [];
-    for (const v of multi.values) {
-      const label = labels.get(v);
-      if (label !== undefined) entries.push([v, label]);
-    }
-    // oxlint-disable-next-line react/set-state-in-effect -- the cache is a ref map render cannot read
-    learnLabels(entries);
-  }, [multi.values, labels, learnLabels]);
+  // A value that joined the selection from outside (a controlled parent, a reset).
+  useLearnJoinedLabels(labelCache, multi.values);
 
   // A Status inside the List is a Suspense fallback: the options are loading (combobox.md 6.3).
   const loading = statusCount > 0;
@@ -394,8 +363,8 @@ export function MultiSelectRoot(props: MultiSelectRootProps) {
   const typeahead = useRef(createTypeaheadBuffer());
   // The factory only builds the `keydown` handler: the refs it reads are read when a key is
   // pressed, never during render.
-  // oxlint-disable-next-line react/refs
   // Read-only (conventions 3.6.1 rule 8): no key opens, toggles or types ahead.
+  // oxlint-disable-next-line react/refs
   const keyDown = createMultiSelectKeyDown({
     disabled,
     readOnly,
@@ -422,25 +391,19 @@ export function MultiSelectRoot(props: MultiSelectRootProps) {
   };
 
   // A popup that is open, or on its way, when `readOnly` turns on closes (conventions 3.6.1
-  // rule 8): a close request, so a controlled `open` parent decides as for any other.
-  const closeForReadOnly = useEffectEvent(() => {
-    pendingEdgeRef.current = null;
-    if (popover.intended()) popover.requestClose(undefined, "dismiss");
-  });
-  useLayoutEffect(() => {
-    if (readOnly) closeForReadOnly();
-  }, [readOnly]);
-
-  /** Focus has left the Trigger and the Popup (B.4): a shown listbox closes as a dismissal. */
-  const leave = (event: Event): void => {
-    pendingEdgeRef.current = null;
-    if (disabled) return;
-    dismissShown(popover.popupRef.current, popover, event);
-  };
-  const { focusIn, focusOut } = useDeferredLeave({
+  // rule 8). Focus leaving the Trigger and the Popup (B.4): a shown listbox closes as a
+  // dismissal.
+  const { focusIn, focusOut } = useListboxPopup({
+    popover,
+    pendingEdgeRef,
+    readOnly,
+    dismiss: (event) => dismissShown(popover.popupRef.current, popover, event),
     surfaceRef: triggerRef,
-    popupRef: popover.popupRef,
-    leave,
+    leave: (event, hide) => {
+      pendingEdgeRef.current = null;
+      if (disabled) return;
+      hide(event);
+    },
   });
 
   const labelClick = (event: MouseEvent): void => {
