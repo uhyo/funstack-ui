@@ -21886,3 +21886,26 @@ Rank 3 of `memo/architect/refactor-audit-2.md`. No behaviour change. Changed: `n
 - The combination "closes with its layer, steps out otherwise" (the submenu before #263) is no
   longer expressible; no component used it. The gate unit row that drove it ("a stepping walk
   steps out both") now drives two popups that return.
+
+## 2026-12-05, #270 A4: the step-out state in the gate; `quietNextShow` (`refactor/270-a4`)
+
+Rank 4 of `memo/architect/refactor-audit-2.md`, with the reviewer's LG8 and `afterShow` items.
+No behaviour change. Changed: conventions 3.9.4 (the flag's name), `popover.md` 2.5,
+`dialog.md` 2.5, `internal-hooks.md` (the module map).
+
+- **One owner for the step-out state.** The apply effect kept `{ connected, open, returning }` in
+  a ref next to the gate's `{ stepped, open }`, written in pairs. The gate now owns all of it:
+  `commit(open)` (every run: the committed value, and committed closed ends a step out and a
+  return), `stillOpen()` / `reportClosed()` (the committed open unless the popup reported its
+  close since), `returning()` / `markReturning()` (set by the gate's own step out, or by the
+  boundary check), `shown()` (no longer stepped out, nothing returns) and
+  `effectsConnected()` / `setEffectsConnected()`.
+- **`refusedFact` is `quietNextShow`.** The flag meant "the next show moves no focus" for three
+  writers (a fact, a return with no container being shown, HoverCard's `quietShow`), and the
+  apply effect set it through `markFact()` for a return. Now `markQuiet()`, `clearQuiet()`,
+  `takeQuiet()`, and `showWithFocus({ quiet })`.
+- **LG8 removed.** `steppedOut()` no longer also checks `!isShown()`: every caller of
+  `isSteppedOut` asks only about a popup it found not shown (`memo/reviewer/review-270-tests.md`).
+- **The queued show checks `stillOpen()`** as the `rejoin` does since #277: a popup whose close
+  was reported is not shown by its layer's queue either (no row can reach it: the entry is
+  cancelled by the next run, which the report causes).

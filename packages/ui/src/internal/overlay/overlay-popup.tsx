@@ -1,6 +1,6 @@
 "use client";
 // The pieces Dialog.Popup shares with usePopoverPopup (Popover, Menu, Combobox); the close /
-// echo / refused-fact flags and the show wrapper are in overlay-show.ts, the apply effect in
+// echo / quiet-show flags and the show wrapper are in overlay-show.ts, the apply effect in
 // use-apply-open-state.ts. The two stay separate: Dialog has showModal / show, `close` /
 // `cancel` / `submit` and light dismiss. What they still write twice: mount reconciliation, the
 // platform listeners and the JS-free `autofocus` write.

@@ -292,7 +292,7 @@ export function useDialogPopup(
   const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
   // `awaitingClose` (the `close` event of a close has not arrived), the library echo
   // `libraryClose` (every other close is a fact, dialog.md 2.7, reported the moment it happens,
-  // also while a part's close is in flight) and `refusedFact` (conventions 3.9.4), as
+  // also while a part's close is in flight) and `quietNextShow` (conventions 3.9.4), as
   // usePopoverPopup's.
   const [flags] = useState(createPopupFlags);
   // Re-renders the Popup so its apply effect runs again (a re-open the close's wait skipped).
@@ -334,12 +334,12 @@ export function useDialogPopup(
     // nothing (a consumer's own `inert` is left alone). A modal dialog must hold focus: its
     // re-open is a normal open. Two steps on purpose: the flag is taken (and cleared) on every
     // show, a modal one included; `!modal && take()` would leave it set for a modal dialog.
-    const wasRefused = flags.takeRefusedFact();
-    const refused = wasRefused && !modal;
+    const wasQuiet = flags.takeQuiet();
+    const quiet = wasQuiet && !modal;
     // Otherwise the platform's dialog focusing steps honour `autofocus` (design 6.1).
     showWithFocus(element, {
-      refused,
-      autofocus: refused
+      quiet,
+      autofocus: quiet
         ? null
         : initialFocus === undefined && defaultInitialFocus !== undefined
           ? defaultInitialFocus(element)
@@ -503,7 +503,7 @@ export function useDialogPopup(
       if (ctx.deferred) decideAgain();
       return;
     }
-    flags.markFact();
+    flags.markQuiet();
     // Closed by the browser: a returnValue a pending part close recorded will never be used.
     ctx.takeCloseReturnValue();
     // A fact, also while a part's close is in flight: it supersedes that request (committed
