@@ -270,7 +270,9 @@ export function HoverCardPage() {
                 and renders <code>interest-delay-start</code> / <code>-end</code> from the Root's
                 delays, so the browser decides when interest starts and ends, long-press on touch
                 included. The library still owns the open, Escape and a press outside. Firefox and
-                Safari ignore the attribute and run the JS path. See{" "}
+                Safari ignore the attribute and run the JS path. Known Chromium bug: if{" "}
+                <code>disabled</code> turns on and off again while the pointer or focus is on the
+                Trigger, the link opens nothing afterwards. See{" "}
                 <a href="/concepts/experimental">Experimental features</a>.
               </>
             ),

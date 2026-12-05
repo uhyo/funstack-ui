@@ -260,6 +260,18 @@ HTML (as Combobox's Trigger writes `popovertarget`, combobox.md 3.3). A hover be
 would otherwise open an empty card. The inline delays are in the server HTML; they are inert
 without the attribute.
 
+Once written, the attribute is left alone while it is wanted: it is not removed when the
+Trigger's element detaches (a callback ref whose identity changes, such as an inline consumer
+`ref`, detaches and re-attaches the same element at every render; an `<Activity>` hides it),
+and not re-set to the value it already has. It is removed only when the flag turns off
+(`disabled`, or `experimental_interestFor` false) and moved when a different element attaches.
+The reason is a Chromium bug (#273): any write of `interestfor` (a removal, or a set, even to
+the same value) while the element has interest ends that interest without a `loseinterest`, and
+the element never gains interest again. So a card open by interest would stay open after the
+pointer left, and the link would be dead. `disabled` going true and back to false while the link
+has interest still hits it: after that the link opens nothing (a row pins the degraded
+behaviour).
+
 What the flag adds over the JS path: long-press on touch in Chromium (a context-menu item on a
 link, immediate on a button; "explicit interest", which a press outside or Escape ends), the
 `:interest-source` / `:interest-target` pseudo-classes, and the platform's own accessibility
@@ -461,7 +473,8 @@ export interface HoverCardTriggerProps
 ```
 
 Owned keys: `data-open`, `data-pending`, `data-disabled`, and `interestfor` while the flag is
-on (written through the ref, removed while `disabled`). Nothing else: no ARIA attribute, no
+on (written through the ref, removed while `disabled`, kept through a detach of the same
+element: 2.3). Nothing else: no ARIA attribute, no
 event prop, no `href` handling. `aria-details`, `aria-describedby` and the rest pass through.
 
 ### 3.3 `HoverCard.Popup`

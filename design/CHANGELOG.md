@@ -21573,10 +21573,12 @@ From the #263 re-review (`memo/reviewer/review-263.md`, R1). Decided by the lead
 
 ## 2026-12-05, #271 and the #269 review: interest state belongs to the element (`dev/271`)
 
-From `memo/reviewer/review-269.md` (side note, L1, L2, nits) and issue #271. Decided by the
-lead's task brief. Changed: `popover.md` 2.5 "Closes when hidden" (L1 stated, nits), 2.9 (what
-the Popup remembers about interest belongs to the element); `hover-card.md` 2.5 close table
-(the "what is around it hides" row: a refused close keeps the flagged path's interest open).
+From `memo/reviewer/review-269.md` (side note, L1, L2, nits), issue #271, and from
+`memo/reviewer/review-271.md` (S1, S2 = #274). Decided by the lead's task briefs. Changed:
+`popover.md` 2.5 "Closes when hidden" (L1 stated, nits), 2.9 (what the Popup remembers about
+interest belongs to the element); `hover-card.md` 2.3 (`interestfor` kept through a detach) and
+3 (Trigger owned keys), 2.5 close table (the "what is around it hides" row: a refused close
+keeps the flagged path's interest open).
 
 - **#271.** An inline callback ref on `Popover.Popup` / `HoverCard.Popup` gives a new merged ref
   every render (`useRender` memoises on the consumer's ref), so React detaches and re-attaches
@@ -21599,9 +21601,28 @@ the Popup remembers about interest belongs to the element); `hover-card.md` 2.5 
 - **L2.** HoverCard's flagged path shares the flag: a controlled card whose parent refuses the
   close when its surroundings hide comes back still an interest open, and the next loss of
   interest closes it (before #269 it stayed until Escape or a press outside). Row in
-  `hover-card.browser.test.tsx`. Measured: with the link itself inside the hidden `<Activity>`,
-  Chromium grants the link no interest again (pointer or keyboard focus) while the card is
-  shown, so the row keeps only the card inside the boundary.
+  `hover-card.browser.test.tsx`, with the link inside the boundary too. (A first version of the
+  row needed the link outside: `HoverCard.Trigger` removed `interestfor` in its ref cleanup, and
+  in Chromium a write of `interestfor` while the element has interest leaves it unable to gain
+  interest again, #273. Hiding the link is not the cause; the reviewer's plain-DOM probes in
+  `memo/reviewer/review-271.md` show interest coming back after `display: none`. Fixed below.)
+- **#274: HoverCard.Trigger keeps `interestfor` through a detach.** The Trigger's ref removed
+  the attribute in its cleanup and wrote it again on attach, so an inline consumer `ref` (a
+  re-attach at every render), an `<Activity>` hiding the Trigger, or `disabled` turning true and
+  back, each while the link had interest, hit #273: the card stayed open after the pointer left
+  and the link was dead. The Trigger now tracks the element that carries the attribute: it is
+  removed only when the flag turns off (`disabled`, `experimental_interestFor` false) and moved
+  when a different element attaches, never at a detach; an unmounted element leaves the
+  document with it. Measured: re-setting the attribute to the **same value** is a write too and
+  ends the interest the same way (a `MutationObserver` saw one record with the old value equal
+  to the new one, and the link lost `:interest-source`), so the Trigger writes only when the
+  value differs. `hover-card.md` 2.3 and the Trigger's owned keys (3) state it. The `disabled` true→false
+  case still hits #273 (`disabled` must remove the attribute): a row asserts the degraded
+  behaviour (the attribute is back, the link opens nothing) and is to be dropped when Chromium
+  fixes the bug. Rows (Chromium): inline ref on the Trigger plus a re-render (no attribute
+  write, lost interest closes, interest re-opens); an `<Activity>` hide of the Trigger with the
+  link having interest (no write, the card closes with the boundary, interest opens it after the
+  reveal); the `disabled` degraded row. The first two and the L2 row fail with the old Trigger.
 - **Nits.** popover.md 2.5 reflowed and the fact table cited as 2.3; the
   `closes-when-hidden` header comment reflowed; its third row's name says the interest half runs
   in Chromium only.

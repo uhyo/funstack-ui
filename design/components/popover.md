@@ -796,7 +796,8 @@ What the Popup remembers (the button with interest, the pending lost-interest hi
 for that hide's `toggle`) belongs to the popup element, not to an attachment of it: a callback
 ref whose identity changes (an inline `ref` on the Popup, which gives a new merged ref every
 render) detaches and re-attaches the same element in one commit, and keeps all of it, as does
-an `<Activity>` that hides and reveals it. Only a different element (a remount) starts without
+an `<Activity>` that hides and reveals it (the button's interest itself ends inside the hide in
+Chromium; every reader checks again against the next platform event). Only a different element (a remount) starts without
 it; a pending hide captured the old element and does nothing once that element is hidden.
 Other engines: `interestfor` is inert in Firefox and WebKit, so the button does nothing there;
 a hover preview that works in every engine is a HoverCard (`hover-card.md`), whose JS path

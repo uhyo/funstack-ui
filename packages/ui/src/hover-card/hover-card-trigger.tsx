@@ -82,7 +82,7 @@ function isFocusable(target: HTMLElement): boolean {
  *
  * Owned keys (conventions 1.2): `data-open` (optimistic), `data-pending`, `data-disabled`, and
  * `interestfor` while `experimental_interestFor` is on (written through the ref, removed while
- * disabled). No ARIA attribute.
+ * disabled; kept through a detach of the same element). No ARIA attribute.
  *
  * @see https://ui.funstack.work/components/hover-card
  */
@@ -101,11 +101,31 @@ export function HoverCardTrigger({
   // The attribute is written after hydration (design 2.3): a hover before hydration would
   // otherwise open an empty card.
   const element = useRef<HTMLElement | null>(null);
+  // The element that carries the library's `interestfor`. The attribute stays through a detach of
+  // that element (#274): an inline consumer `ref` detaches and re-attaches it at every render, an
+  // `<Activity>` hides it, and in Chromium removing `interestfor` while the element has interest
+  // leaves it unable to gain interest again (#273). It goes only when the flag turns off
+  // (`disabled`, or `experimental_interestFor` false) or when a different element attaches; an
+  // element that unmounts leaves the document with it.
+  const attributed = useRef<HTMLElement | null>(null);
   const writes = useLatest({ native, popupId: ids.popup });
   const writeInterestFor = (target: HTMLElement): void => {
     const { native: on, popupId } = writes.current;
-    if (on) target.setAttribute("interestfor", popupId);
-    else target.removeAttribute("interestfor");
+    const previous = attributed.current;
+    if (previous !== null && (!on || previous !== target)) {
+      previous.removeAttribute("interestfor");
+      attributed.current = null;
+    }
+    if (on) {
+      // Not re-set to the same value: in Chromium any write of `interestfor` while the element has
+      // interest ends that interest for good (#273).
+      if (target.getAttribute("interestfor") !== popupId) {
+        target.setAttribute("interestfor", popupId);
+      }
+      attributed.current = target;
+    } else {
+      target.removeAttribute("interestfor");
+    }
   };
   useLayoutEffect(() => {
     if (element.current !== null) writeInterestFor(element.current);
@@ -128,10 +148,12 @@ export function HoverCardTrigger({
       element.current = target;
       const unregister = registerTrigger(triggerRef, target, "HoverCard.Trigger");
       setTriggerElement(target);
-      if (writes.current.native) writeInterestFor(target);
+      // Writes the attribute; or removes it from an element that still carries it although the
+      // flag turned off while it was detached. A consumer's own `interestfor` on a Trigger whose
+      // flag was never on is left alone.
+      if (writes.current.native || attributed.current !== null) writeInterestFor(target);
       return () => {
         unregister();
-        if (writes.current.native) target.removeAttribute("interestfor");
         if (element.current === target) element.current = null;
         setTriggerElement(null);
       };

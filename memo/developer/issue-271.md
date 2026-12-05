@@ -29,3 +29,23 @@ with pre-#269 behaviour (closes.hide + handleHidden clearing).
 An interest-opened Popover or HoverCard (`interestfor` / `experimental_interestFor`, Chromium)
 with an inline `ref` on its Popup now still closes when interest is lost after a re-render
 (#271).
+
+## Round 2 (review-271: S1, S2 = #274, nit)
+
+- S1: CHANGELOG L2 bullet corrected (cause is the Trigger removing `interestfor`, Chromium bug
+  #273, not `display: none`); the row's comment too; L2 row now keeps the link inside the boundary.
+- #274: `hover-card-trigger.tsx` tracks `attributed` (element carrying the attribute). No removal
+  in the ref cleanup; removed when the flag turns off or moved to a different element. Also
+  **never re-set to the same value**: measured that a same-value `setAttribute` while the link has
+  interest kills interest exactly like a removal (MutationObserver: one record, old == new;
+  `:interest-source` false after). Worth adding to #273's upstream report.
+- Rows (Chromium): Trigger inline ref + re-render; `<Activity>` hide of the Trigger; disabled
+  true->false degraded row (attribute back, opens nothing). Old Trigger: the first two plus L2 fail.
+- Nit "inline-ref row not gated": it is inside `describe.runIf(supportsInterestFor)` already;
+  renamed it "on the Popup" to tell it from the Trigger row.
+
+## Release note (#274)
+
+HoverCard with `experimental_interestFor` (Chromium) no longer stays open after the pointer
+leaves when its Trigger has an inline `ref` and re-renders, or when an `<Activity>` hid the
+Trigger; the link keeps opening the card (#274).

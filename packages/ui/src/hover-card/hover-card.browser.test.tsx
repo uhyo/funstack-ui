@@ -421,7 +421,7 @@ describe("HoverCard (browser)", () => {
 
     // #271: an inline callback ref detaches and re-attaches the Popup's element at every render;
     // the interest invoker must survive that.
-    it("an inline ref and a re-render while shown: lost interest still closes it", async () => {
+    it("an inline ref on the Popup and a re-render while shown: lost interest still closes it", async () => {
       const onOpenChange = vi.fn();
       const props = (label: string) => ({
         root: { delay: 100, closeDelay: 100, onOpenChange },
@@ -440,64 +440,142 @@ describe("HoverCard (browser)", () => {
       expect(onOpenChange.mock.calls[0]?.[1].event.type).toBe("loseinterest");
     });
 
-    // #269 (L2 of its review): a controlled card whose parent refuses the close when what is
-    // around it hides comes back still an interest open, so lost interest closes it. Only the
-    // card is inside the boundary: a link hidden by an `<Activity>` while it had interest gains
-    // none again in Chromium while the card is shown (#271 notes).
-    it("refused close when its boundary hides: shown again, lost interest closes it", async () => {
+    // #274: the Trigger keeps `interestfor` through a detach of the same element. Removing it
+    // while the link has interest leaves the link unable to gain interest again in Chromium
+    // (#273), so a re-attach that removed and re-wrote it left the card open after the pointer
+    // left, and the link dead.
+    it("an inline ref on the Trigger and a re-render while shown: lost interest closes it, and interest opens it again", async () => {
       const onOpenChange = vi.fn();
-      const control = { setMode: (_mode: "visible" | "hidden") => {} };
-      let refusals = 1;
-      function Host() {
-        const [mode, setMode] = useState<"visible" | "hidden">("visible");
-        const [open, setOpen] = useState(false);
-        control.setMode = setMode;
-        return (
-          <div style={{ padding: 80, display: "flex", gap: 40, alignItems: "flex-start" }}>
-            <button type="button">Before</button>
-            <HoverCard.Root
-              delay={100}
-              closeDelay={100}
-              open={open}
-              openChangeAction={(next) => setOpen(next)}
-              onOpenChange={(next, details) => {
-                onOpenChange(next, details);
-                if (refusals-- <= 0) setOpen(next);
-              }}
-            >
-              <HoverCard.Trigger
-                href="#ada"
-                experimental_interestFor
-                onClick={(event) => event.preventDefault()}
-                style={{ display: "inline-block", width: 100, height: 24 }}
-              >
-                @ada
-              </HoverCard.Trigger>
-              {/* Only the card is inside the boundary: the link keeps its box. */}
-              <Activity mode={mode}>
-                <HoverCard.Popup
-                  data-testid="popup"
-                  style={{ margin: 0, padding: 8, border: 0, width: 160 }}
-                >
-                  <span>Ada Lovelace</span>
-                </HoverCard.Popup>
-              </Activity>
-            </HoverCard.Root>
-            <button type="button">After</button>
-          </div>
-        );
-      }
-      render(<Host />);
+      const props = (label: string) => ({
+        root: { delay: 100, closeDelay: 100, onOpenChange },
+        trigger: {
+          experimental_interestFor: true,
+          ref: (_element: HTMLElement | null) => {},
+        },
+        content: <span>{label}</span>,
+      });
+      const { rerender } = render(<Harness {...props("first")} />);
       await userEvent.hover(trigger());
       await expect.poll(isOpen, { timeout: 3000 }).toBe(true);
-      await act(async () => control.setMode("hidden"));
+      const attribute = trigger().getAttribute("interestfor");
+      const attributeWrites: string[] = [];
+      const observer = new MutationObserver((records) => {
+        for (const record of records) attributeWrites.push(String(record.oldValue));
+      });
+      observer.observe(trigger(), { attributeFilter: ["interestfor"], attributeOldValue: true });
+      rerender(<Harness {...props("second")} />);
+      for (const record of observer.takeRecords()) attributeWrites.push(String(record.oldValue));
+      observer.disconnect();
+      // Not even re-set to the same value: any write ends the link's interest in Chromium (#273).
+      expect(attributeWrites).toEqual([]);
+      expect(trigger()).toHaveAttribute("interestfor", attribute!);
+      expect(isOpen()).toBe(true);
+      await userEvent.hover(after());
+      await expect.poll(isOpen, { timeout: 3000 }).toBe(false);
+      await expect.poll(() => onOpenChange.mock.calls.length).toBe(1);
+      expect(onOpenChange.mock.calls[0]?.[1].event.type).toBe("loseinterest");
+      await userEvent.hover(trigger());
+      await expect.poll(isOpen, { timeout: 3000 }).toBe(true);
+    });
+
+    /** `children` inside an `<Activity>` switched through the returned `setMode`. */
+    function boundary() {
+      const control = { setMode: (_mode: "visible" | "hidden") => {} };
+      function Boundary({ children }: { children: ReactNode }) {
+        const [mode, setMode] = useState<"visible" | "hidden">("visible");
+        control.setMode = setMode;
+        // Somewhere for the pointer to rest outside the boundary (above it, so it does not move
+        // into the link's place while the boundary is hidden).
+        return (
+          <>
+            <button type="button" data-testid="away">
+              Away
+            </button>
+            <Activity mode={mode}>{children}</Activity>
+          </>
+        );
+      }
+      return { Boundary, setMode: (mode: "visible" | "hidden") => control.setMode(mode) };
+    }
+
+    // #274: an `<Activity>` that hides the Trigger while the link has interest leaves its
+    // `interestfor` alone; the card closes with the boundary (#263) and the link works after the
+    // reveal.
+    it("an <Activity> hides the Trigger while the link has interest: after the reveal, interest opens the card again", async () => {
+      const onOpenChange = vi.fn();
+      const { Boundary, setMode } = boundary();
+      render(
+        <Boundary>
+          <Harness
+            root={{ delay: 100, closeDelay: 100, onOpenChange }}
+            trigger={{ experimental_interestFor: true }}
+          />
+        </Boundary>,
+      );
+      await userEvent.hover(trigger());
+      await expect.poll(isOpen, { timeout: 3000 }).toBe(true);
+      // Held: hidden, the link is out of the accessibility tree.
+      const link = trigger();
+      const observer = new MutationObserver(() => {});
+      observer.observe(link, { attributeFilter: ["interestfor"] });
+      await act(async () => setMode("hidden"));
+      expect(link).toHaveAttribute("interestfor", popup().id);
+      await expect.poll(() => onOpenChange.mock.calls.length).toBe(1);
+      expect(isOpen()).toBe(false);
+      // The pointer leaves first: a link revealed under the pointer may gain interest at once.
+      await userEvent.hover(screen.getByTestId("away"));
+      await act(async () => setMode("visible"));
+      expect(observer.takeRecords()).toEqual([]);
+      observer.disconnect();
+      await quietPeriod(200, "closed when its surroundings come back");
+      expect(isOpen()).toBe(false);
+      await userEvent.hover(trigger());
+      await expect.poll(isOpen, { timeout: 3000 }).toBe(true);
+      await userEvent.hover(after());
+      await expect.poll(isOpen, { timeout: 3000 }).toBe(false);
+    });
+
+    // #269 (L2 of its review): a controlled card whose parent refuses the close when what is
+    // around it hides comes back still an interest open, so lost interest closes it. The link is
+    // inside the boundary too: its `interestfor` stays through the hide (#274).
+    it("refused close when its boundary hides: shown again, lost interest closes it", async () => {
+      const onOpenChange = vi.fn();
+      const { Boundary, setMode } = boundary();
+      let refusals = 1;
+      function Controlled() {
+        const [open, setOpen] = useState(false);
+        return (
+          <Harness
+            root={{
+              delay: 100,
+              closeDelay: 100,
+              open,
+              openChangeAction: (next: boolean) => setOpen(next),
+              onOpenChange: (next: boolean, details: unknown) => {
+                onOpenChange(next, details);
+                if (refusals-- <= 0) setOpen(next);
+              },
+            }}
+            trigger={{ experimental_interestFor: true }}
+          />
+        );
+      }
+      render(
+        <Boundary>
+          <Controlled />
+        </Boundary>,
+      );
+      await userEvent.hover(trigger());
+      await expect.poll(isOpen, { timeout: 3000 }).toBe(true);
+      await act(async () => setMode("hidden"));
       await expect.poll(() => onOpenChange.mock.calls.length).toBe(1);
       expect(onOpenChange.mock.calls[0]?.[1]).toMatchObject({ reason: "dismiss" });
-      await act(async () => control.setMode("visible"));
+      // The pointer leaves first: a link revealed under the pointer may gain interest at once.
+      await userEvent.hover(screen.getByTestId("away"));
+      await act(async () => setMode("visible"));
       await expect.poll(isOpen, { timeout: 3000 }).toBe(true);
       onOpenChange.mockClear();
       // Chromium ended the link's interest inside the hide: interest again, then lose it.
-      await userEvent.hover(before());
       await userEvent.hover(trigger());
       await quietPeriod(300, "interest regained; the card stays");
       expect(isOpen()).toBe(true);
@@ -515,6 +593,29 @@ describe("HoverCard (browser)", () => {
       rerender(<Harness root={{ delay: 50, closeDelay: 10_000, disabled: true }} {...flags} />);
       expect(trigger()).not.toHaveAttribute("interestfor");
       await expect.poll(isOpen).toBe(false);
+    });
+
+    // Degraded, by a Chromium bug (#273): `disabled` must remove `interestfor` (design 2.3), and
+    // removing it while the link has interest leaves the link unable to gain interest again. So
+    // after `disabled` goes back to false the attribute is back but neither the pointer nor
+    // focus opens the card. When this row fails, Chromium fixed it: drop the row and #273's note.
+    it("disabled true then false while the link has interest: the link gains no interest again (Chromium bug #273)", async () => {
+      const onOpenChange = vi.fn();
+      const openChangeAction = vi.fn();
+      const root = { delay: 50, closeDelay: 50, onOpenChange, openChangeAction };
+      const flags = { trigger: { experimental_interestFor: true } };
+      const { rerender } = render(<Harness root={root} {...flags} />);
+      await userEvent.hover(trigger());
+      await expect.poll(isOpen, { timeout: 3000 }).toBe(true);
+      rerender(<Harness root={{ ...root, disabled: true }} {...flags} />);
+      await expect.poll(isOpen).toBe(false);
+      rerender(<Harness root={root} {...flags} />);
+      expect(trigger()).toHaveAttribute("interestfor", popup().id);
+      await userEvent.hover(after());
+      await userEvent.hover(trigger());
+      await quietPeriod(600, "a working link would open the card");
+      expect(isOpen()).toBe(false);
+      expect(openChangeAction).toHaveBeenCalledTimes(1);
     });
   });
 });
