@@ -52,3 +52,13 @@ ran out). None of the three target rows failed.
 - close-watcher-group: Chromium now accepts either order (as WebKit); design 3.9.16 Escape row
   amended. Firefox kept exact.
 - latest-intent: the save is a promise the row settles (`releaseSave`), teardown settles it too.
+
+## Firefox full runs
+
+- ff run 1 (jsdom load beside): green; #245 row 16.5 s (over the old 15 s default).
+- #245 row alone x5 under load: 16.9, 17.6, 13.3, 13.4, 13.4 s, all pass.
+- ff run 2: not-held HoverCard row (no VT recorded). Cause: the pointer a previous file left
+  over the Trigger's spot (Firefox hovers on mount). Two-file probe (zz-a leaves the pointer,
+  zz-b mounts the card): open at mount without the fix (2/2 runs with a-first order), closed
+  with it. Fix: setup `beforeAll` parks the pointer bottom-right.
+- ff run 3 stopped (setup changed under it).

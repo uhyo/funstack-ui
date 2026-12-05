@@ -21708,3 +21708,16 @@ and its inner popup is the engine's).
   pending" failed). The save is now settled by the row (`settleSave`) or the test's teardown,
   so the row observes inside it by construction; the `savePending()` checks stay and would still
   catch a Button that drops its pending state.
+
+## 2026-12-05, #270 step 1 (continued): Firefox's shared pointer between files (`dev/270-flakes`)
+
+Found in a full Firefox run. Test infrastructure only; no design rule changed.
+
+- **not-held, HoverCard.Popup "one view transition ..." (Firefox).** The card was shown with no
+  `startViewTransition` call recorded. Firefox runs the files one after another in one page with
+  one mouse (#62), the pointer stays where the previous file left it, and Firefox hovers an
+  element that mounts under it without any movement: the Trigger rendered there opened its card
+  at mount, before the row installed its spy. Probe: two files, the first leaving the pointer
+  over the Trigger's spot; the second's card is open at mount in Firefox, not in Chromium. Fix:
+  `vitest.browser.setup.ts` parks the pointer in the bottom-right corner of the empty frame
+  before each file (`beforeAll`). Rows that need the pointer somewhere still move it there.
