@@ -1,5 +1,5 @@
 // #258: a container that hides keeps nothing shown inside it, and its next show brings back what
-// is still open (layer-gate.ts, design/components/popover.md 2.5 "after the enclosing layer").
+// is still open (layer-gate.ts, design/nested-popups.md 2, 7).
 //
 // 1. A `keepMounted` dialog container that closes with a nested popup open: `close()` hides no
 //    popover (and closes no dialog), so before #258 the nested popup stayed in the top layer,

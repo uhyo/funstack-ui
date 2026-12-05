@@ -460,8 +460,8 @@ closed `<details>` or a hidden `<Activity>`.
 
 **Step out** is the library's hide of a popup whose state stays open: `hidePopover()` or
 `close()`, no `onOpenChange`, no `openChangeAction`, the Trigger keeps `data-open`. It is
-neither a request nor a fact (3.9.2). The mechanism is in `popover.md` 2.5 ("after the
-enclosing layer").
+neither a request nor a fact (3.9.2). The mechanism is in
+`design/nested-popups.md` (`nested-popups.md` 2 for the step out).
 
 **Which popups come back.** A hide takes three things from a popup inside it: focus (nothing
 hidden can hold it, and the hide of a container moves it out), the pointer, and its place in
@@ -537,8 +537,8 @@ commit already hid the content), while a Dialog container keeps them.
 **Coming back** (the popups that step out).
 
 - With its container (the container's show, at any time later): the nested popup is shown
-  right after it, on top, and takes initial focus as at a first open (`popover.md` 2.5,
-  "Focus"): the user opened the container and focus is moving into it anyway.
+  right after it, on top, and takes initial focus as at a first open (`nested-popups.md` 8.1):
+  the user opened the container and focus is moving into it anyway.
 - Without a container being shown (a boundary shows its content again, a panel opens): the
   popup is shown **without moving focus**, as the re-open of a refused fact is (3.9.4). The
   commit that brings it back may be a tab selected with an arrow key or data arriving for a
@@ -573,7 +573,7 @@ submenu is a menu: a boundary inside its menu's content that hides it closes it 
   the container's own hide, or, for a boundary, by the popup's end-of-commit check (the
   boundary has already disconnected its effects and listeners). A popup whose content unmounts
   with the container's close (no `keepMounted`) is reported by its own unmount check
-  (`popover.md` 2.5, "Removed with its layer"). The platform's own hides stay facts as in the
+  (`nested-popups.md` 2.8). The platform's own hides stay facts as in the
   table (Escape, a press outside); none is reported twice.
 - **When `onOpenChange` runs.** Synchronously where the popup is hidden, which for a library
   hide of a container is inside React's commit (the container's layout effect), and for a
@@ -595,7 +595,7 @@ submenu is a menu: a boundary inside its menu's content that hides it closes it 
   `open={true}` refuses it (3.9.4): the popup stays hidden while what is around it is, and is
   shown when that comes back (the container's show, the panel opening, the boundary's reveal)
   as a refused re-open, without moving focus. The component's closes for an open that is not
-  shown yet do not act on it meanwhile (`popover.md` 2.5).
+  shown yet do not act on it meanwhile (`nested-popups.md` 2.7).
 - **Only while shown.** A popup that is hidden already (closed, or a refused re-open still
   waiting for its container) is not reported again. A popup that becomes open inside content
   that is already hidden (`defaultOpen` in a closed panel, a request that settles after the
@@ -610,7 +610,7 @@ callback: a JS-free Root has none.
 
 - Content hidden by the consumer's own CSS (`display: none` on an ancestor, a consumer's
   `<details>`): the library is not told. Close the popup, or render it outside.
-- A container in JS-free mode gives no layer (`popover.md` 2.5): the browser hides it, and
+- A container in JS-free mode gives no layer (`nested-popups.md` 9.2): the browser hides it, and
   what it leaves in the top layer stays there.
 - Tooltip has no open state and registers on no layer: the pointer or focus leaving its
   Trigger, which the hide causes, hides it by its own rules (`tooltip.md` 2), which is what

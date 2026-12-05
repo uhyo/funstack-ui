@@ -1,6 +1,6 @@
 // #259: the fact hides the library performs on a layer go through one helper (`hideLayer`,
-// layer-gate.ts) that steps out what is shown inside first (popover.md 2.5, "Every hide, not
-// only the apply effect's"). The container's own hide is still the fact its `toggle` reports;
+// layer-gate.ts) that steps out what is shown inside first (nested-popups.md 2.4). The container's
+// own hide is still the fact its `toggle` reports;
 // a Popover open inside it is not reported (before #259, "hide all popovers until" hid it with a
 // `toggle` its listener reported as `"dismiss"`) and comes back with the container.
 import { act, render, screen } from "@testing-library/react";

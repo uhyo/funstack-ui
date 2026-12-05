@@ -605,8 +605,7 @@ opened.
 **A popup open inside a Panel that closes.** A closed `<details>` stops rendering its content
 but takes nothing out of the top layer: a Popover, Menu, Combobox listbox or Dialog open inside
 would stay there, invisible, taking the next Escape or outside press, and a modal Dialog would
-keep the page inert. The Panel is therefore a layer (conventions 3.9.16; `popover.md` 2.5,
-"Panels are layers"), in both modes: when the item closes, the library popups shown inside it
+keep the page inert. The Panel is therefore a layer (conventions 3.9.16; `nested-popups.md` 4), in both modes: when the item closes, the library popups shown inside it
 leave the top layer, each by the one test of 3.9.16 ("Which popups come back"). A Popover or a
 Dialog steps out, open in state and reported to nobody, and when the item opens again it is
 shown again without moving focus (a modal Dialog takes focus). A Menu, a Combobox or

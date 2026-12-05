@@ -157,7 +157,7 @@ function PanelElement({
 
   // `hidden="until-found"` hides the content with its effects running: the Panel is a layer for
   // the popups inside (conventions 3.9.16, design 5.1). An `<Activity>` panel needs none: the
-  // Popups inside notice it themselves (popover.md 2.5, "A boundary that hides").
+  // Popups inside notice it themselves (nested-popups.md 3).
   const layer = usePanelLayer(UNTIL_FOUND_PANEL, untilFound);
   const untilFoundRefs = useMergedRefs<HTMLDivElement>(untilFoundRef, layer.ref);
 

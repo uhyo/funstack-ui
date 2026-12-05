@@ -21756,3 +21756,35 @@ by the lead's task brief. Changed: `navigation-menu.md` 3.2 "Focus leaving the I
   The queued show (`afterShow`) was not changed: it is queued only for a popup hidden at that
   run, which no walk reports before the next run cancels the entry. Row:
   `step-out-branches.browser.test.tsx` (the manual HoverCard in a Popover a script hides).
+
+## 2026-12-05, #270: the nested-popup mechanism is a part file (`docs/270-nested-popups`)
+
+A move, with no rule changed (audit: `memo/architect/refactor-audit-2.md` 3, items 1 and 2;
+notes and the old-to-new map: `memo/architect/nested-popups-split.md`).
+
+- **`design/nested-popups.md` (new).** The layer gate was specified inside `popover.md` 2.5 as
+  one bullet of the Show step, nested four levels deep, although it is the mechanism of every
+  library popup (conventions 3.9.16 has the rule). It is now a part of the conventions with
+  numbered sections of its own, one per former bullet title: 1 the show order (1.1 the queue,
+  1.2 "shown"), 2 a hidden layer keeps nothing shown inside it (2.1 to 2.8), 3 a boundary that
+  hides, 4 panels are layers (4.1, 4.2), 5 closes with its layer, 6 closes when hidden (6.1 to
+  6.5), 7 the container's next show, 8 focus (8.1, 8.2), 9 JS-free mode (9.1, 9.2). Sentences
+  were kept; "above" and "below" and the quoted titles became section numbers, the lists were
+  flattened, and the issue tags after the titles were dropped. "Closes when hidden", one
+  paragraph before, is five subsections; its last sentence (`isSteppedOut` after a direct
+  close) moved up to 6.3. The two JS-free bullets are 9.1 and 9.2.
+- **`popover.md` 2.5** keeps the apply effect of one popup. Its "after the enclosing layer"
+  bullet is a pointer, with what is Popover's own (an interest open closes when hidden). The
+  section number stays; `dialog.md` 2.5 is unchanged but for its citations.
+- **Citations.** `overlay-open-state.md` 3.9.16, `internal-hooks.md`, `dialog.md`, `menu.md`,
+  `hover-card.md`, `accordion.md`, `tabs.md`, `popover.md` 2.6 and the source comments under
+  `internal/overlay/` and in `tabs/tabs-panel.tsx` cited the mechanism as `popover.md` 2.5 with
+  a quoted bullet title, which nothing could verify. They cite `nested-popups.md` by number.
+  `conventions.md` names the new part under its table of parts.
+- **`scripts/check-design-refs.mjs`.** The source check needed no change (`nested-popups.md 2.4`
+  resolves like any document in `design/`). New, check 3: a citation of `nested-popups.md` with
+  a number in a design document must resolve to one of its headings (`numberedParts`; the other
+  citations between design documents stay unchecked).
+- **Not done here.** 3.9.16 and the mechanism still restate each other in places (audit item
+  2), and three places where the two texts do not say the same thing were kept as they are and
+  listed in the memo: the move was to be content-preserving.

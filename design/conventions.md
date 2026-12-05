@@ -18,6 +18,10 @@ keep their numbers, and this document keeps each heading as a stub that names th
 | 10 | `design/testing.md` |
 | 12, 13 | `design/placement.md` |
 
+One part has section numbers of its own: `design/nested-popups.md`, the mechanism behind 3.9.16
+(the layer gate: what a popup inside a popup, a panel or a boundary does when that shows and
+hides). Cite it by name, as `nested-popups.md` 2.3.
+
 Each component has a design document in `design/components/`, except two that are designed in
 another's: Toolbar in `toggle-group.md` and Meter in `progress.md`.
 

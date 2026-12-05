@@ -37,11 +37,20 @@
 // document such as `overlay-open-change.md`). A number with a letter glued to
 // it (`3.4a`) does not resolve.
 //
+// 3. A design document's citation of a part with its own section numbers must
+//    resolve too.
+//
+// `design/nested-popups.md` is a part of the conventions that other documents
+// cite by number: "`nested-popups.md` 2.3", "nested-popups.md 3, 4, 8". Scans
+// `design/**/*.md` (not the changelog), fenced blocks included, for the names
+// in `numberedParts` followed by a number or a list of numbers, with or without
+// backticks and a `design/` prefix, also across a line break.
+//
 // Not checked (known gaps): a component name without `.md` ("Popover 3.4"), a
 // second number after prose ("design 11, walkthrough 10, and 12.5": only 11),
-// ranges ("3.4-3.9": only the first), `popover.md (3.4)`, "section 9 of
-// conventions", a backtick after the name, and citations between the design
-// documents themselves.
+// ranges ("3.4-3.9", "1 to 9": only the first), `popover.md (3.4)`, "section 9
+// of conventions", a backtick after the name in the source, and citations
+// between the design documents other than those of check 3.
 //
 // Run: `node scripts/check-design-refs.mjs` (part of `pnpm lint`).
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -274,6 +283,37 @@ for (const root of sourceRoots) {
   }
 }
 
+// --- 3. Citations of the numbered parts in the design documents ---
+
+// Parts of the conventions with section numbers of their own, cited by name and number.
+const numberedParts = ["nested-popups"];
+const partCitationPattern = new RegExp(
+  String.raw`\`?(?:design/)?\b(${numberedParts.join("|")})\.md\`?` +
+    String.raw`,?\s+(?:sections?\s+|§\s*)?` +
+    String.raw`(${sectionNumber}(?:(?:\s*[,/]\s*|\s+and\s+)${sectionNumber})*)`,
+  "g",
+);
+
+const unresolvedParts = [];
+let partCitations = 0;
+for (const doc of walk(designDir)) {
+  if (!doc.endsWith(".md") || skippedDocs.has(relative(designDir, doc))) continue;
+  // One string, so a citation that wraps is one match; a line break is one character either way.
+  const text = readFileSync(doc, "utf8");
+  for (const match of text.matchAll(partCitationPattern)) {
+    const line = text.slice(0, match.index).split("\n").length;
+    const part = join(designDir, `${match[1]}.md`);
+    for (const section of match[2].match(new RegExp(sectionNumber, "g"))) {
+      partCitations++;
+      if (!existsSync(part) || !sectionsOf(part).numbers.has(section)) {
+        unresolvedParts.push(
+          `${relative(repo, doc)}:${line}: design/${match[1]}.md ${section} (in "${match[0].replace(/\s+/g, " ")}")`,
+        );
+      }
+    }
+  }
+}
+
 // --- Report ---
 
 if (missing.length > 0) {
@@ -290,6 +330,12 @@ if (unresolved.length > 0) {
     '\nFix the number in the comment. A section that leaves a document keeps its heading and a\none-line stub ("Moved to `design/<file>.md` ..."), so citations of it keep resolving.\n',
   );
 }
-if (missing.length > 0 || unresolved.length > 0) process.exit(1);
+if (unresolvedParts.length > 0) {
+  console.error(`design/ cites ${unresolvedParts.length} section(s) that do not exist:\n`);
+  for (const line of unresolvedParts) console.error(`  ${line}`);
+  console.error("\nFix the number, or add the section to the part it names.\n");
+}
+if (missing.length > 0 || unresolved.length > 0 || unresolvedParts.length > 0) process.exit(1);
 console.log("design/: every file reference resolves.");
+console.log(`design/: all ${partCitations} citations of ${numberedParts.join(", ")}.md resolve.`);
 console.log(`source: all ${citations} section citations resolve.`);

@@ -34,7 +34,7 @@ export interface ApplyOpenStateOptions<Popup extends HTMLElement> {
    * runs. For a popup still shown inside an enclosing layer that is hidden: the layer hides it
    * when it hides (a `keepMounted` container that closed keeps nothing shown in its hidden
    * content, #258), and a popover part steps out before the layer's show, which would hide it as
-   * a dismissal (#247, design 2.5).
+   * a dismissal (#247, nested-popups.md 2, 7).
    */
   readonly stepOut: (element: Popup) => void;
   /**
@@ -55,8 +55,8 @@ export interface ApplyOpenStateOptions<Popup extends HTMLElement> {
    * echo marked; `report` tells the Root the fact (`onOpenChange(false, { reason: "dismiss" })`,
    * no event). Without it, the popup steps out like any nested popup.
    *
-   * - `partOfLayer`: it closes with its layer (a submenu, popover.md 2.5 "Closes with its layer",
-   *   #259): when the library hides the enclosing layer as a close, this popup is closed too.
+   * - `partOfLayer`: it closes with its layer (a submenu, nested-popups.md 5, #259): when the
+   *   library hides the enclosing layer as a close, this popup is closed too.
    *   Shown with its listeners attached, the enclosing layer's own `hidePopover()` hides it and
    *   its `toggle` reports it; otherwise the library hides it and reports here.
    * - `whenHidden()`: whether it never steps out now (conventions 3.9.16, "Which popups come
@@ -78,7 +78,7 @@ export interface ApplyOpenStateOptions<Popup extends HTMLElement> {
       }
     | undefined;
   /**
-   * JS-free mode (#259, popover.md 2.5 "A Popup in JS-free mode"): the hide that closes the
+   * JS-free mode (#259, nested-popups.md 9.1): the hide that closes the
    * popup when what is around it hides, as a script's would (`hidePopover()`, `close()`). The
    * DOM is its state: the Trigger's `data-open` follows it, and nothing shows it again.
    */
@@ -100,14 +100,16 @@ export interface ApplyOpenStateOptions<Popup extends HTMLElement> {
  * Also forgets content that unmounted while the popup stays open, and releases a `held` no exit
  * animation is going to release (4.4).
  *
- * A show waits for the enclosing library Popup's layer (#247, design 2.5): inside a layer that is
+ * A show waits for the enclosing library Popup's layer (#247, nested-popups.md 1): inside a layer
+ * that is
  * not shown yet it is queued on that layer's gate and runs right after the layer's own show, so
  * the container's `showModal()` / `show()` / `showPopover()` cannot hide it ("hide all popovers
  * until"). A popup still shown inside a hidden layer steps out first (`stepOut`). Every run
  * ends by flushing this Popup's own gate. Returns that gate, for its content (`null` in JS-free
  * mode).
  *
- * The layer keeps its nested popups in step with it (#258, design 2.5): every run registers this
+ * The layer keeps its nested popups in step with it (#258, nested-popups.md 2, 7): every run
+ * registers this
  * Popup's gate on the enclosing one and leaves it a `rejoin` (this run's show decision, for the
  * enclosing layer's next show: the popup may not re-render in that commit). A run that finds this
  * popup hidden steps the popups inside it out of the top layer, their open state unchanged; this
@@ -223,8 +225,8 @@ export function useApplyOpenState<Popup extends HTMLElement>(
     }
     if (gate.connected()) {
       // A boundary hid the Popup's effects with its element still in the document (an
-      // `<Activity>` that hides, a Suspense fallback shown again; popover.md 2.5, "A boundary
-      // that hides"): the platform leaves the popup in the top layer under `display: none`.
+      // `<Activity>` that hides, a Suspense fallback shown again; nested-popups.md 3): the platform
+      // leaves the popup in the top layer under `display: none`.
       // Step out (the popups inside first); its listeners are already detached, the echo rules
       // of the step out cover that. Committed open, it comes back when the effects reconnect,
       // without moving focus.

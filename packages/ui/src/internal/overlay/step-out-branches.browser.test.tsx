@@ -1,5 +1,5 @@
 // Behaviour rows for branches of the step-out logic (layer-gate.ts, use-apply-open-state.ts;
-// popover.md 2.5, conventions 3.9.16) that only the gate's unit rows held, or nothing did, before
+// nested-popups.md, conventions 3.9.16) that only the gate's unit rows held, or nothing did, before
 // the #270 refactors (memo/reviewer/refactor-audit-2.md 1.2; memo/developer/refactor-270-tests.md
 // names the mutation each row catches).
 import { act, render, screen } from "@testing-library/react";

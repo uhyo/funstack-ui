@@ -409,7 +409,7 @@ the dialog at once):
   refused fact on a non-modal dialog: no `autofocus`, `inert` for the call (conventions 3.9.4);
   the `refusedFact` flag is cleared by any commit with committed `false`. Inside an enclosing
   library Popup that is not shown yet, the show waits for it and runs right after its show
-  (popover.md 2.5, "after the enclosing layer"). The Popup gives its own content a layer gate
+  (`nested-popups.md` 1). The Popup gives its own content a layer gate
   in turn: a popover part open in content that mounts with the dialog (a Combobox with
   `defaultOpen`, or a controlled `open` set in the same update as the dialog's) is shown right
   after `showModal()` / `show()`, which would otherwise hide it ("hide all popovers until") and
@@ -421,8 +421,8 @@ the dialog at once):
   that adopts it steps them out, so a `keepMounted` dialog's hidden
   content keeps no invisible popup in the top layer and a nested modal dialog does not leave
   the page inert; the dialog's next show brings back the ones still open, also when they do
-  not re-render in that commit (a reopen during the dialog's CSS exit animation; popover.md
-  2.5, "A hidden layer keeps nothing shown inside it", #258). Shown last, it takes initial focus from the dialog: a `defaultOpen`
+  not re-render in that commit (a reopen during the dialog's CSS exit animation;
+  `nested-popups.md` 2, 7). Shown last, it takes initial focus from the dialog: a `defaultOpen`
   Menu inside focuses its first item rather than `initialFocus` (or AlertDialog's Cancel).
   This is the one rule of conventions 3.9.16 for every container, a popover part included,
   and it holds for the popups that stay open until dismissed or closed (a Popover, a
@@ -435,9 +435,8 @@ the dialog at once):
   boundary that hides, it steps out (a modal dialog would otherwise keep the page inert
   with nothing to see) and is shown again when that comes back: with its container as
   above; after a boundary or a panel without moving focus when it is non-modal, with its
-  focusing steps when it is modal (popover.md 2.5, "A boundary that hides", "Panels are
-  layers", "Focus").
-- committed `false`, dialog open: step out the popups shown inside (above), set the
+  focusing steps when it is modal (`nested-popups.md` 3, 4, 8).
+- committed `false`, dialog open: step out the popups shown inside (above; `nested-popups.md` 2.3), set the
   `libraryClose` marker (2.3) and call
   `close(returnValue)`, inside the same cut when `transition` is set, with the part's value, `""` for a controlled close; not
   `requestClose()`: the veto point was `openChangeAction`. Then return focus if the close commit

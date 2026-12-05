@@ -143,7 +143,7 @@ function PanelHider({ before, children }: { before?: ReactNode; children: ReactN
 }
 
 // The refused close leaves the interest open as it was: shown again with its surroundings, it is
-// still an interest open (popover.md 2.5 "Closes when hidden"). A boundary hides the popup with
+// still an interest open (nested-popups.md 6.4). A boundary hides the popup with
 // its listeners detached (the hide's `toggle` unheard); a panel with them attached (heard as the
 // library's echo).
 describe.each([

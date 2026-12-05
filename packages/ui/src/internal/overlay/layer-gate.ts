@@ -1,5 +1,5 @@
 "use client";
-// The show order of nested popups (#247; design/components/popover.md 2.5, dialog.md 2.5). A
+// The show order of nested popups (#247; design/nested-popups.md 1). A
 // library Popup shows itself in a layout effect, and layout effects run children first, so a
 // popup rendered open inside a layer that opens in the same commit (a Combobox with `defaultOpen`
 // in a Dialog's content) would be shown before its container. The container's `showModal()`,
@@ -77,8 +77,8 @@ export interface NestedLayer {
   /**
    * The enclosing layer is hidden as a close (its apply effect's hide, a fact hide the library
    * performs, a run that finds it committed closed): `stepOut(false)`, except for a popup that
-   * closes with its layer (a submenu, #259), which is closed as a fact (popover.md 2.5, "Closes
-   * with its layer"), and for one that closes when hidden (a menu, #263). `direct`: the layer
+   * closes with its layer (a submenu, #259), which is closed as a fact (nested-popups.md 5), and
+   * for one that closes when hidden (a menu, #263). `direct`: the layer
    * closed directly (its hide is not one the popup's listeners will hear, #263), so the popup
    * must be hidden and reported by the walk. Optional: a layer without it steps out.
    */
@@ -172,8 +172,8 @@ const PRUNE_MIN = 16;
 const gates = new WeakMap<Element, OwnLayerGate>();
 
 /**
- * The one helper for a fact hide the library performs on a shown layer (#259; popover.md 2.5,
- * "Every hide, not only the apply effect's"): Menu's Tab-out, right-click, scroll and drag
+ * The one helper for a fact hide the library performs on a shown layer (#259; nested-popups.md
+ * 2.4): Menu's Tab-out, right-click, scroll and drag
  * closes, Combobox's and MultiSelect's focus-leaving close, the lost-interest hide, HoverCard's
  * Escape and press outside, NavigationMenu's focus-leaving close, a Menubar closing one of its
  * menus, the fact hide of conventions 3.9.14 and the hide half of Menu's move. The popups shown
@@ -247,7 +247,7 @@ export function createLayerGate<Popup extends HTMLElement>(
   // A direct close of a shown popup leaves it "stepped out" for `isSteppedOut` until it is shown
   // again or found closed: a controlled parent that refuses the close keeps it open and hidden
   // with its surroundings, and the closes a component has for a pending open must not act on it
-  // (popover.md 2.5).
+  // (nested-popups.md 2.7, 6.3).
   const closeWith = (direct: boolean): void => {
     const close = driver.current.closeWithLayer;
     if (close === undefined) return;
@@ -366,7 +366,7 @@ export interface PanelGate extends LayerGate, NestedLayer {
 
 /**
  * The gate of a panel that hides content it keeps mounted with its effects running (#259;
- * popover.md 2.5, "Panels are layers"): `Accordion.Panel`, `Collapsible.Panel` (a closed
+ * nested-popups.md 4): `Accordion.Panel`, `Collapsible.Panel` (a closed
  * `<details>`), a `Tabs.Panel` with `keepMounted="until-found"`. It has no popup of its own: it
  * is shown while `isOpen(element)` and its enclosing layer is shown. A step out or a `rejoin`
  * asked of it is passed on to the popups inside.
@@ -511,7 +511,7 @@ export interface PanelLayer {
 }
 
 /**
- * The panel layer of a panel part (#259; popover.md 2.5, "Panels are layers"), in both modes:
+ * The panel layer of a panel part (#259; nested-popups.md 4), in both modes:
  * a gate for its content, registered on the enclosing layer, walking after every commit of the
  * panel (a layout effect: after the popups inside, whose effects run first) and on the changes
  * `kind` watches (the browser's own). `enabled: false` (a `Tabs.Panel` without

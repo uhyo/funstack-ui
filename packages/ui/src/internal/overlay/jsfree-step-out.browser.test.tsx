@@ -1,7 +1,7 @@
 // #259: a popup in JS-free mode has no state but the DOM. Inside a layer, a panel or a boundary
 // that hides, it is hidden with it (`hidePopover()` / `close()`), which closes it: the Trigger
-// loses `data-open` and it is not shown again when its surroundings come back (popover.md 2.5,
-// "A Popup in JS-free mode"). Before #259 it stayed in the top layer, not rendered, taking the
+// loses `data-open` and it is not shown again when its surroundings come back (nested-popups.md
+// 9.1). Before #259 it stayed in the top layer, not rendered, taking the
 // next Escape (a modal dialog keeping the page inert). Menu has no JS-free mode; NavigationMenu's
 // panel stands in for a menu-like popup.
 import { act, render, screen } from "@testing-library/react";

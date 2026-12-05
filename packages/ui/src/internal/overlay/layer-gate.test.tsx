@@ -1,5 +1,5 @@
-// #247: the show order of nested popups (layer-gate.ts, design/components/popover.md 2.5 "after
-// the enclosing layer"). The jsdom shims do not run the show half of "hide all popovers until",
+// #247: the show order of nested popups (layer-gate.ts, design/nested-popups.md 1). The jsdom shims
+// do not run the show half of "hide all popovers until",
 // so these rows pin the order of the platform calls: a popup open on mount inside a container
 // that opens in the same commit is shown after the container. The effect of the wrong order (the
 // nested popup hidden and a dismissal reported) is in nested-open-on-mount.browser.test.tsx.
@@ -713,7 +713,7 @@ describe("the gate of a panel layer (#259)", () => {
 });
 
 describe("no library-mode hidePopover() on a layer outside the helper (#259)", () => {
-  // popover.md 2.5, "Every hide, not only the apply effect's": a library hide of a layer that
+  // nested-popups.md 2.4, "Every hide, not only the apply effect's": a library hide of a layer that
   // bypasses `hideLayer` would let "hide all popovers until" dismiss the popups inside it. Every
   // `hidePopover()` / `togglePopover()` call that remains is counted per file, with the reason it
   // may stay (review of #259, N3: a new call in a listed file fails too).

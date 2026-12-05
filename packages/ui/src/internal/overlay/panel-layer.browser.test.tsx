@@ -2,7 +2,7 @@
 // `Tabs.Panel` with `keepMounted="until-found"` hide content whose effects keep running, so a
 // popup inside cannot notice; the platform leaves it in the top layer, not rendered, taking the
 // next Escape (a modal Dialog keeping the page inert). Each panel gives its content a gate
-// (layer-gate.ts `usePanelLayer`; popover.md 2.5, "Panels are layers"): a popup open inside steps
+// (layer-gate.ts `usePanelLayer`; nested-popups.md 4): a popup open inside steps
 // out when the panel closes, open in state and reported to nobody, and comes back without moving
 // focus when it opens (a modal Dialog takes focus); a popup open on mount inside a closed panel is
 // shown when it opens. In library mode and in JS-free mode (the browser toggles the `<details>`).

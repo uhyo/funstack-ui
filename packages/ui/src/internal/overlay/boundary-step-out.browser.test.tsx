@@ -3,7 +3,7 @@
 // popup open inside it out of the top layer, open in state and reported to nobody, and shows it
 // again when it comes back, without moving focus (a modal Dialog takes focus). The Popup notices
 // by itself: its layout effects are cleaned up and stay disconnected through the commit
-// (use-apply-open-state.ts, popover.md 2.5 "A boundary that hides"). Before #259 the popup stayed
+// (use-apply-open-state.ts, nested-popups.md 3). Before #259 the popup stayed
 // in the top layer, `display: none` on an ancestor: invisible, taking the next Escape (which hid
 // it with no callback, its listeners detached), and a modal Dialog kept the page inert.
 import { act, render, screen } from "@testing-library/react";
