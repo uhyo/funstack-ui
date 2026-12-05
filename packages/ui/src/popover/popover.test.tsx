@@ -29,7 +29,7 @@ import {
 } from "../__tests__/interest-shim.js";
 import { dispatchCommand } from "../__tests__/invoker-shim.js";
 import { stubComputedPlacement } from "../__tests__/placement-stub.js";
-import { popoverSource } from "../__tests__/popover-shim.js";
+import { hasLentTabIndex, popoverSource } from "../__tests__/popover-shim.js";
 import {
   deferred,
   expectNotPending,
@@ -40,6 +40,7 @@ import {
   hydrateFromServer,
   silenceErrors,
   silenceWarnings,
+  serializedStyle,
 } from "../__tests__/helpers.js";
 import { PopoverContext } from "./popover-context.js";
 import { Popover } from "./index.js";
@@ -200,7 +201,9 @@ describe("Popover", () => {
       expect(p).toHaveAttribute("data-align", "center");
       expect(p).not.toHaveAttribute("open");
       expect(p).not.toHaveAttribute("data-open");
-      expect(p.style.getPropertyValue("position-area")).toBe("bottom");
+      expect(p.style.getPropertyValue("position-area")).toBe(
+        serializedStyle("position-area", "bottom"),
+      );
       expect(p.style.getPropertyValue("position-try-fallbacks")).toBe(
         "flip-block, flip-inline, flip-block flip-inline",
       );
@@ -1256,7 +1259,9 @@ describe("Popover", () => {
       expect(titleStates.at(-1)).toEqual({ open: true, side: "top", align: "end" });
       expect(screen.getByRole("heading")).toHaveTextContent("Filters true");
       expect(screen.getByRole("heading")).toHaveClass("title-open");
-      expect(popup().style.getPropertyValue("position-area")).toBe("top span-self-x-start");
+      expect(popup().style.getPropertyValue("position-area")).toBe(
+        serializedStyle("position-area", "top span-self-x-start"),
+      );
     });
 
     it("JS-free mode passes open: false and pending: false", () => {
@@ -1849,7 +1854,10 @@ describe("Popover", () => {
         render(<Harness mode="uncontrolled" content={<p>Read only</p>} />);
         await openThroughTrigger(user);
         expect(popup()).toHaveFocus();
-        // Nothing written by the library (the old 6.1 fallback left `tabindex="-1"` behind).
+        // Nothing written by the library (the old 6.1 fallback left `tabindex="-1"` behind): the
+        // only one is the shim's, lent for the focus (popover-shim.ts) and returned on hide.
+        expect(hasLentTabIndex(popup())).toBe(true);
+        await act(async () => popup().hidePopover());
         expect(popup()).not.toHaveAttribute("tabindex");
       });
 
@@ -2075,7 +2083,9 @@ describe("Popover", () => {
 
     it.each(matrix)("side=%s align=%s sets position-area: %s", (side, align, area) => {
       render(<Harness mode="static" popup={{ side, align }} />);
-      expect(popup().style.getPropertyValue("position-area")).toBe(area);
+      expect(popup().style.getPropertyValue("position-area")).toBe(
+        serializedStyle("position-area", area),
+      );
       expect(popup()).toHaveAttribute("data-side", side);
       expect(popup()).toHaveAttribute("data-align", align);
     });
@@ -2091,7 +2101,9 @@ describe("Popover", () => {
 
     it("the consumer's style wins over the inline placement", () => {
       render(<Harness mode="static" popup={{ style: { positionArea: "block-end" } }} />);
-      expect(popup().style.getPropertyValue("position-area")).toBe("block-end");
+      expect(popup().style.getPropertyValue("position-area")).toBe(
+        serializedStyle("position-area", "block-end"),
+      );
     });
   });
 
@@ -2141,7 +2153,9 @@ describe("Popover", () => {
         expect(popup()).toHaveClass("pop-top");
         expect(states.at(-1)).toMatchObject({ side: "top", align: "start" });
         // The inline style keeps the requested keywords.
-        expect(popup().style.getPropertyValue("position-area")).toBe("bottom span-self-x-end");
+        expect(popup().style.getPropertyValue("position-area")).toBe(
+          serializedStyle("position-area", "bottom span-self-x-end"),
+        );
 
         await act(async () => popup().hidePopover());
         await flushTasks(2);
@@ -2176,7 +2190,9 @@ describe("Popover", () => {
       const user = setupUser();
       stub("self-x-end span-bottom", "rtl");
       render(<Harness mode="uncontrolled" popup={{ side: "inline-end", align: "start" }} />);
-      expect(popup().style.getPropertyValue("position-area")).toBe("self-x-end span-bottom");
+      expect(popup().style.getPropertyValue("position-area")).toBe(
+        serializedStyle("position-area", "self-x-end span-bottom"),
+      );
       expect(popup()).toHaveAttribute("data-side", "inline-end");
       await openThroughTrigger(user);
       expect(popup()).toHaveAttribute("data-side", "left");

@@ -622,7 +622,9 @@ describe("Drawer", () => {
               <span data-testid="inner-content">inner</span>
             </Dialog.Popup>
           </Dialog.Root>
-          <div popover="manual" data-testid="tip">
+          {/* Not a scroll container: the UA sheet's `[popover] { overflow: auto }` (applied by
+              jsdom 31) would refuse the closed press below as a scroller. */}
+          <div popover="manual" data-testid="tip" style={{ overflow: "visible" }}>
             <span data-testid="tip-content">tip</span>
           </div>
         </Sheet>,

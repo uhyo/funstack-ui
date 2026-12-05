@@ -19,6 +19,7 @@ import {
   setupUser,
   silenceErrors,
   silenceWarnings,
+  serializedStyle,
 } from "../__tests__/helpers.js";
 import { spyHide, spyShow } from "../__tests__/overlay-helpers.js";
 import { describeOverlayDisabledRenders } from "../__tests__/overlay-disabled-render-suite.js";
@@ -178,7 +179,9 @@ describe("NavigationMenu", () => {
       expect(p).not.toHaveAttribute("data-open");
       expect(p).toHaveAttribute("data-side", "bottom");
       expect(p).toHaveAttribute("data-align", "start");
-      expect(p.style.getPropertyValue("position-area")).toBe("bottom span-self-x-end");
+      expect(p.style.getPropertyValue("position-area")).toBe(
+        serializedStyle("position-area", "bottom span-self-x-end"),
+      );
       // Directly after the Trigger (design 1).
       expect(p.previousElementSibling).toBe(t);
 
