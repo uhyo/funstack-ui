@@ -27,8 +27,9 @@ value is the latest intent).
 
 ## 1. The show order: after the enclosing layer
 
-Every library Popup (Popover, Menu, Combobox, MultiSelect, HoverCard, NavigationMenu, and
-Dialog, AlertDialog, Drawer) gives its content a layer gate (`internal/overlay/layer-gate.ts`).
+Every library Popup in library mode (Popover, Menu, Combobox, MultiSelect, HoverCard,
+NavigationMenu, and Dialog, AlertDialog, Drawer) gives its content a layer gate
+(`internal/overlay/layer-gate.ts`). A Popup in JS-free mode gives none (9.2).
 A Popup inside a library Popup whose popup is not shown yet does not show itself: it queues the
 show on that gate and it runs right after the enclosing Popup's own show, in the same commit's
 layout phase.
@@ -65,8 +66,7 @@ dialog keeping the page inert), or still on top of a container fading out. And t
 popovers that a container's `hidePopover()` does hide would be reported as dismissed.
 
 So every library popup still shown inside a layer that hides is hidden by the library first, the
-deepest first. Which of two things that is follows the one test of conventions 3.9.16 ("Which
-popups come back"):
+deepest first. Which of two things that is follows the one test of conventions 3.9.16.1:
 
 - a popup that stays open until it is dismissed or closed **steps out** (`hidePopover()`, or
   `close()` for a dialog, reported to nobody, its open state unchanged, no `awaitingClose`);
@@ -99,12 +99,14 @@ Nothing is left behind when nobody hears it.
 ### 2.3 Order: before the layer's own hide
 
 Every hide the library makes of a layer steps out what is shown inside it first, for a popover
-container as for a dialog container.
+container as for a dialog container. (Or closes it, for the popups of section 6. The one popup
+the walk leaves to the container's own hide is a submenu with its `toggle` listener attached,
+when its menu is hidden as a close: section 5.)
 
 - **A popover container**: its `hidePopover()` runs "hide all popovers until", which would hide
   the `auto` popovers inside with their own `toggle` (a dismissal when their listeners hear it,
   nothing when the close commit already hid the content); stepped out first, there is nothing
-  for it to hide. The platform still restores focus to the container's opener when focus was in
+  for it to hide but the submenus of section 5, which close with it. The platform still restores focus to the container's opener when focus was in
   a nested popup (the nested element is a descendant of the container).
 - **A dialog container**: a nested modal dialog closed after its container would restore focus
   to an element inside the closed container (focus on `<body>`); closed first, focus goes back
@@ -132,7 +134,8 @@ still shown at its end.
 ### 2.6 Registration on the gate
 
 The container reaches the popups inside it through its gate, where every nested apply effect
-registers its own gate on each run, kept while its element is connected (by the container's hide
+registers its own gate on each run (a Popup in JS-free mode has no gate and registers only its
+hide, 9.1), kept while its element is connected (by the container's hide
 the `<Activity>` of its content has already disconnected their effects). The gate prunes the
 registrations of removed elements on every walk, and in the registration itself whenever their
 number doubles since the last prune, so Popups that mount and unmount inside a layer that stays
@@ -149,7 +152,8 @@ reported once, or is not to be reported at all; the focus move of its container'
 second close.
 
 `isSteppedOut(element)` of `internal/overlay/layer-gate.ts` tells them apart: hidden by the walk
-or the boundary check and not shown since.
+or the boundary check, and since then neither shown nor found committed closed by a run of its
+apply effect (the same end as "returns" has, 4.1).
 
 ### 2.8 Removed with its layer
 
@@ -224,7 +228,7 @@ that finds nothing to focus (focus lands on `<body>`). The panel reads its own b
 ## 5. Closes with its layer
 
 A Popup may declare that it closes when its layer closes rather than step out: Menu sets it on a
-submenu's Popup (conventions 3.9.16, "A submenu needs no rule of its own").
+submenu's Popup (conventions 3.9.16.4).
 
 When the library hides the parent menu as a close (the apply effect's hide, a fact hide, the
 hide half of a move), the submenu is closed as a fact instead: committed `false`,
@@ -241,7 +245,7 @@ hide half of a move), the submenu is closed as a fact instead: committed `false`
 ### 6.1 Which popups
 
 A Popup declares that it never steps out when focus or interest holds it open (conventions
-3.9.16, "Which popups come back", "Closing instead"): every menu Popup, top-level and submenu;
+3.9.16.1, 3.9.16.5): every menu Popup, top-level and submenu;
 the Combobox and MultiSelect listbox; a NavigationMenu panel; a HoverCard; and a Popover for the
 length of an interest open (`popover.md` 2.9: read when the step out is asked, not at render).
 
@@ -335,8 +339,10 @@ left as it is.
 
 ### 8.2 Shown again with no container being shown
 
-Shown again with no container being shown (the apply effect's own show after a boundary step
-out, or a panel's `rejoin`): **no focus moves** (conventions 3.9.16). The show is the refused
+A popup that returns (4.1), shown again with no container being shown (the apply effect's own
+show after a boundary step out, or a panel that opens, from its queue or its `rejoin`): **no
+focus moves** (conventions 3.9.16.3). A popup shown for the first time when a panel opens is
+an open, with its initial focus (section 4). The show is the refused
 re-open's (no initial focus target, the popup `inert` for the call).
 
 A non-modal dialog needs more in Chromium, where `show()` of a dialog with nothing focusable

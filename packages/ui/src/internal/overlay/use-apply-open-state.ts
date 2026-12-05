@@ -200,7 +200,7 @@ export function useApplyOpenState<Popup extends HTMLElement>(
   // them, a dismissal), then whatever nested Popup waited for it, then every nested popup still
   // open comes back, also one that did not re-render in this commit (#258). `quiet`: the popup
   // comes back with no container being shown (after a boundary, or a panel that opens, #259,
-  // conventions 3.9.16 "Coming back"): the refused re-open's show (no initial focus, `inert`
+  // conventions 3.9.16.3): the refused re-open's show (no initial focus, `inert`
   // for the call; a modal dialog still takes focus), and the popups it brings back come back
   // the same way.
   const showNow = (element: Popup, quiet: boolean): void => {

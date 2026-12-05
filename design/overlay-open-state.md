@@ -439,7 +439,7 @@ state outlives the user's focus and pointer leaving it. Such a popup steps out: 
 state, reported to nobody, shown again when what is around it comes back. Any other popup
 closes.**
 
-"Which popups come back" below applies the test to every popup of the library; a new popup is
+3.9.16.1 applies the test to every popup of the library; a new popup is
 classified by the same test and by nothing else.
 
 What can hide a popup:
@@ -463,7 +463,9 @@ closed `<details>` or a hidden `<Activity>`.
 neither a request nor a fact (3.9.2). The mechanism is in
 `design/nested-popups.md` (`nested-popups.md` 2 for the step out).
 
-**Which popups come back.** A hide takes three things from a popup inside it: focus (nothing
+#### 3.9.16.1 Which popups come back
+
+A hide takes three things from a popup inside it: focus (nothing
 hidden can hold it, and the hide of a container moves it out), the pointer, and its place in
 the top layer. So the test is a question each component has already answered in its own
 closing rules: **would this popup still be open if the user had only moved focus and the
@@ -482,17 +484,17 @@ pointer away from it?**
 | **Popover** (library mode), whatever its content, a form of focusable fields included | Nothing but a dismissal or a close: Tab leaves it open (`popover.md` 6.3) | Steps out, comes back | With its container: its initial focus, as at a first open. After a panel or a boundary: none |
 | **Popover** whose current open is an interest open (`interestfor`, `popover.md` 2.9) | Interest: lost interest hides it | Closes | (stays closed) |
 | **Dialog** and **Drawer** with `modal={false}` | Nothing but a dismissal or a close: focus leaves it freely | Steps out, comes back | With its container: its initial focus. After a panel or a boundary: none |
-| **Dialog** and **Drawer**, modal; **AlertDialog** | Nothing but a dismissal or a close: focus cannot leave it | Steps out, comes back | Always: its focusing steps run, with its container or not (below, "Coming back") |
+| **Dialog** and **Drawer**, modal; **AlertDialog** | Nothing but a dismissal or a close: focus cannot leave it | Steps out, comes back | Always: its focusing steps run, with its container or not (3.9.16.3) |
 | **Menu**: a `Menu.Popup` opened by a Trigger, a `Menu.ContextTrigger` or a Menubar, and a submenu | Focus in the menu tree (Tab-out, focus leaving the bar: `menu.md` 2.2, `menubar.md`) | Closes | (stays closed) |
 | **Combobox** listbox | Focus in the input (`combobox.md` 5.4) | Closes | (stays closed) |
 | **MultiSelect** listbox | Focus on the Trigger (`multi-select.md`) | Closes | (stays closed) |
 | **NavigationMenu** panel, library mode | Focus in its Item (`navigation-menu.md` 3.2) | Closes | (stays closed) |
 | **HoverCard**, opened by hover or by focus, `manual` or `hint`, on either interest path | Interest (`hover-card.md` 2) | Closes | (stays closed) |
-| **Tooltip** | Interest; no open state | Hidden by its own interest rules, the same outcome (the library adds nothing; "Not covered" below) | (stays hidden) |
-| **A popup in JS-free mode**: Popover, Dialog, AlertDialog, Drawer, NavigationMenu panel | The DOM | Hidden, which closes it (below) | (stays closed) |
+| **Tooltip** | Interest; no open state | Hidden by its own interest rules, the same outcome (the library adds nothing; 3.9.16.7) | (stays hidden) |
+| **A popup in JS-free mode**: Popover, Dialog, AlertDialog, Drawer, NavigationMenu panel | The DOM | Hidden, which closes it (3.9.16.6) | (stays closed) |
 
 Not popups in this sense: Select (no open state; the picker is the browser's and closes with
-its `<select>`), and `Toast.Viewport` ("Not covered").
+its `<select>`), and `Toast.Viewport` (3.9.16.7).
 
 Two things the test is not:
 
@@ -505,12 +507,14 @@ Two things the test is not:
   focus in it or not, and a Popover comes back although focus was inside.
 
 The columns are independent. Whether a popup comes back is the test above; whether its show
-then moves focus is the rule of "Coming back": only a show that takes focus by its nature does
+then moves focus is the rule of 3.9.16.3: only a show that takes focus by its nature does
 (its container's show, a modal dialog's).
 
-**What the platform does, and what the library reports.** `P` is a popover-part container,
+#### 3.9.16.2 What the platform does, and what the library reports
+
+`P` is a popover-part container,
 `D` a dialog container, `N` the popup open inside. The table is written for an `N` that comes
-back; where it says "steps out", an `N` that closes ("Closing instead" below) is closed there
+back; where it says "steps out", an `N` that closes (3.9.16.5) is closed there
 instead, reported, and is not back afterwards.
 
 | Cause | The platform, left alone | The library | `N` afterwards |
@@ -529,12 +533,23 @@ platform did to each popup and adds nothing of its own.
 
 **No hide the library makes is left to the platform's cascade.** Every `hidePopover()` or
 `close()` the library calls on a layer first walks the popups shown inside it, stepping out or
-closing each by the test above, so "hide all popovers until" finds nothing to hide. This is what makes a popover container and a dialog container the
+closing each by the test of 3.9.16.1, so "hide all popovers until" finds nothing to hide
+(`nested-popups.md` 2.3, 2.4). This is what makes a popover container and a dialog container the
 same: with the platform's order a Popover container would report its nested popovers as
 dismissed (when their listeners hear the `toggle`) or drop them silently (when the close
 commit already hid the content), while a Dialog container keeps them.
 
-**Coming back** (the popups that step out).
+One exception, which changes nothing but `details.event`: a submenu shown with its `toggle` listener attached,
+when the library hides its own menu as a close. It closes with its menu in every case
+(3.9.16.4), so the walk leaves it to the menu's `hidePopover()`: the cascade hides it and its
+own `toggle` reports the close, with that event as `details.event` (`nested-popups.md` 5). The
+popups inside the submenu are walked first all the same, each stepped out or closed by the
+test; a submenu of the submenu is left to the cascade in turn.
+
+#### 3.9.16.3 Coming back
+
+For the popups that step out. Who shows what, and in which order, is `nested-popups.md` 7; how
+focus is kept still is `nested-popups.md` 8.
 
 - With its container (the container's show, at any time later): the nested popup is shown
   right after it, on top, and takes initial focus as at a first open (`nested-popups.md` 8.1):
@@ -554,27 +569,31 @@ commit already hid the content), while a Dialog container keeps them.
   container without `keepMounted` starts from its `defaultOpen` at the next open. What this
   rule changes for it is that no `onOpenChange` is called at the container's close.
 
-**A submenu needs no rule of its own.** Its menu is the layer around it, and it is a menu:
+#### 3.9.16.4 A submenu needs no rule of its own
+
+Its menu is the layer around it, and it is a menu:
 when its menu closes, for any cause, it closes, each open submenu with
 `onOpenChange(false, { reason: "dismiss" })` (`menu.md` 2.4, 7), and always: whether the
-submenu's `toggle` is heard or the close commit already hid the content. A menu opens at its
-first level.
+submenu's `toggle` is heard or the close commit already hid the content (`nested-popups.md` 5
+has the two cases). A menu opens at its first level.
 
-**Closing instead.** For a popup that focus or interest holds open (the table), every cause in
+#### 3.9.16.5 Closing instead
+
+For a popup that focus or interest holds open (the table), every cause in
 the platform table that steps a popup out closes it instead, as a fact,
 `onOpenChange(false, { reason: "dismiss" })` once (a fact, so no `openChangeAction`, 3.9.2),
 committed `false`, a menu's open submenus closed with it: the library hiding a layer around it
 (a Dialog, Drawer, Popover, HoverCard or NavigationMenu panel closing, `keepMounted` or not), a
 panel closing (Accordion, Collapsible, an until-found Tabs panel), a boundary hiding it (an
 `<Activity>`, a `keepMounted` Tabs panel switched away, a Suspense fallback shown again). A
-submenu is a menu: a boundary inside its menu's content that hides it closes it alone. Details:
+submenu is a menu: a boundary inside its menu's content that hides it closes it alone. Who
+hides and reports it is `nested-popups.md` 6. What a consumer can observe:
 
-- **Reported where it hides.** The close is reported by the walk that hides the popup, before
-  the container's own hide, or, for a boundary, by the popup's end-of-commit check (the
-  boundary has already disconnected its effects and listeners). A popup whose content unmounts
-  with the container's close (no `keepMounted`) is reported by its own unmount check
-  (`nested-popups.md` 2.8). The platform's own hides stay facts as in the
-  table (Escape, a press outside); none is reported twice.
+- **Reported where it hides**, before the container's own hide (`nested-popups.md` 6.2); for a
+  boundary, at the end of the commit (`nested-popups.md` 3); for a popup whose content unmounts
+  with the container's close (no `keepMounted`), at that unmount (`nested-popups.md` 2.8). The
+  platform's own hides stay facts as in the table (Escape, a press outside); none is reported
+  twice.
 - **When `onOpenChange` runs.** Synchronously where the popup is hidden, which for a library
   hide of a container is inside React's commit (the container's layout effect), and for a
   boundary a microtask after it. As for every fact, set state directly in the handler; a
@@ -597,16 +616,19 @@ submenu is a menu: a boundary inside its menu's content that hides it closes it 
   as a refused re-open, without moving focus. The component's closes for an open that is not
   shown yet do not act on it meanwhile (`nested-popups.md` 2.7).
 - **Only while shown.** A popup that is hidden already (closed, or a refused re-open still
-  waiting for its container) is not reported again. A popup that becomes open inside content
-  that is already hidden (`defaultOpen` in a closed panel, a request that settles after the
-  container closed) is shown with it at the next show, as any popup is.
+  waiting for its container) is not reported again (`nested-popups.md` 6.3). A popup that
+  becomes open inside content that is already hidden (`defaultOpen` in a closed panel, a
+  request that settles after the container closed) is shown with it at the next show, as any
+  popup is (`nested-popups.md` 1, 4).
 
-**A popup in JS-free mode** has no state but the DOM, so it cannot be hidden and still open.
+#### 3.9.16.6 A popup in JS-free mode
+
+It has no state but the DOM, so it cannot be hidden and still open.
 Inside a layer or a boundary that hides, it is hidden with it (`hidePopover()` / `close()`,
 the Trigger's `data-open` following the DOM), which closes it; it is not shown again. No
-callback: a JS-free Root has none.
+callback: a JS-free Root has none (`nested-popups.md` 9.1).
 
-**Not covered.**
+#### 3.9.16.7 Not covered
 
 - Content hidden by the consumer's own CSS (`display: none` on an ancestor, a consumer's
   `<details>`): the library is not told. Close the popup, or render it outside.

@@ -284,7 +284,7 @@ describe("a fact hide the library performs steps out what is open inside (#259)"
 
       it("lost interest: the card's fact; the Combobox inside closes with it, once (#263)", async () => {
         // A Combobox listbox is held open by focus in its input: it closes rather than step out
-        // (conventions 3.9.16, "Which popups come back"), still through the one helper.
+        // (conventions 3.9.16.1), still through the one helper.
         const onOuter = vi.fn<OnOpenChange>();
         const onInner = vi.fn<OnOpenChange>();
         hoverCard(onOuter, onInner);

@@ -284,7 +284,7 @@ export function MenuPopup({
     closesWithLayer: submenu,
     // Focus in the menu tree holds a menu open (a Trigger's, a ContextTrigger's, a Menubar's, a
     // submenu), and a hide of what is around it takes focus away: it closes rather than step out
-    // (conventions 3.9.16, "Which popups come back", "Closing instead").
+    // (conventions 3.9.16.1, 3.9.16.5).
     closesWhenHidden: true,
     // A point open nests through the region that opened it (context-menu.md 3.1).
     source: () => (point !== null ? point.source : popover.triggerRef.current),

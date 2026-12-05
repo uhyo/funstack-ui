@@ -524,7 +524,7 @@ describe("focus when a container closes with focus in the nested popup (#259)", 
           expect.objectContaining({ reason: "dismiss" }),
         );
         expect(innerTrigger()).not.toHaveAttribute("data-open");
-        // The guarantee (conventions 3.9.16, "Closing instead", Focus): focus does not stay
+        // The guarantee (conventions 3.9.16.5, Focus): focus does not stay
         // inside what hid; a Popover container ends on its Trigger. Where a Dialog container
         // leaves it is the platform's and differs by engine.
         expect(outer().contains(document.activeElement)).toBe(false);

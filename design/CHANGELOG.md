@@ -21801,3 +21801,35 @@ Refactor, no behaviour change (user decision on #270: the A plan, rank 8 of
 - `field-root.tsx`: the validity element (`validityElement?.() ?? validityElementOf(element)`)
   and the value `validate` reads (form owner's data, patched, the entry under `name`) are each
   one module function, used by `writeSlot`, `validateNext` and the outside-`invalid` listener.
+
+## 2026-12-05, #270: 3.9.16 numbered; four disagreements with `nested-popups.md` settled (`docs/270-nested-popups-2`)
+
+Follow-up of the move to `design/nested-popups.md` (`memo/architect/nested-popups-split.md`, "Texts that do not
+agree"). The code was read for each; no behaviour changes, the texts now say what it does.
+
+- **A submenu and the cascade (amendment of 3.9.16 and `nested-popups.md` 2.3).** Both said that
+  every hide the library makes of a layer walks the popups inside first, so "hide all popovers
+  until" finds nothing to hide. `nested-popups.md` 5 and the code (`closeWith` in
+  `internal/overlay/layer-gate.ts`, `closeWithLayer` in `use-apply-open-state.ts`) leave one
+  popup to the cascade: a submenu shown with its `toggle` listener attached, when its own menu
+  is hidden as a close; its `toggle` reports the close and is `details.event`. Both texts now
+  state the exception (3.9.16.2, 2.3). It closes either way; only `details.event` differs.
+  What is inside such a submenu is still walked first (`closeNested` runs before the close:
+  a Popover steps out, a listbox closes directly, a submenu of it is left to the cascade too).
+- **JS-free mode next to the rule.** `nested-popups.md` 1 says "every library Popup in library
+  mode" gives a gate and names 9.2; 2.6 names 9.1 for the Popup that registers without a gate.
+- **When "stepped out" ends.** 2.7 said "not shown since"; 6.3 and 4.1 added "or found committed
+  closed". The code has the second (`gate.shown()` is called by a run of the apply effect that
+  finds the popup committed closed, review of #259 S1): 2.7 now says so.
+- **A panel's `rejoin` and focus.** 8.2 read as if every show from a panel's `rejoin` moved no
+  focus. The code keys on whether the popup returns (`outer.returnsQuietly() &&
+  shared.returning`), as 4.1 says: 8.2 is now about a popup that returns, from the queue or the
+  `rejoin`, and says that a first open in a panel that opens takes its initial focus.
+- **3.9.16 has numbered subsections**: 3.9.16.1 Which popups come back, 3.9.16.2 What the
+  platform does and what the library reports, 3.9.16.3 Coming back, 3.9.16.4 A submenu needs no
+  rule of its own, 3.9.16.5 Closing instead, 3.9.16.6 A popup in JS-free mode, 3.9.16.7 Not
+  covered. The citations by quoted title in the design documents and the source comments are
+  numbers now (`check-design-refs` resolves them through the stub in `conventions.md`).
+- **Less restated in 3.9.16.** 3.9.16.3 to 3.9.16.6 keep what a consumer observes and name the
+  section of `nested-popups.md` that has who calls what (5, 6.2, 6.3, 2.8, 3, 7, 8, 9.1);
+  "Reported where it hides" lost its account of the walk and the checks.

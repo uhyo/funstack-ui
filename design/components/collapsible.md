@@ -344,7 +344,7 @@ content is not in the HTML and not searchable until opened.
 
 A popup open inside the Panel when it closes steps out and comes back when it opens, or
 closes when focus or interest holds it open (a Menu, a listbox, a HoverCard), as in Accordion
-4.4: the Panel is a layer (conventions 3.9.16, "Which popups come back").
+4.4: the Panel is a layer (conventions 3.9.16.1).
 
 ---
 

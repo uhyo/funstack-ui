@@ -159,7 +159,7 @@ export function NavigationMenuPopup({
     transition: isLibrary ? transition : undefined,
     elements: POPUP_ELEMENTS,
     // Focus in the Item holds it open, and a hide of what is around it takes focus away: it closes
-    // rather than step out (conventions 3.9.16, "Which popups come back").
+    // rather than step out (conventions 3.9.16.1).
     closesWhenHidden: true,
     // While shown, a primary press on any `popovertarget` / `commandfor` invoker of the panel
     // moves no focus: a foreign one outside the Item (the focus-leave close would otherwise hide

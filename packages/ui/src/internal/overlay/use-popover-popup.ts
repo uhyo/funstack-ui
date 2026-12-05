@@ -95,7 +95,7 @@ export interface UsePopoverPopupOptions {
   /**
    * The popup closes, rather than step out, whenever what is around it hides: a layer the library
    * hides, a panel that closes, a boundary that hides it, as a fact reported directly
-   * (conventions 3.9.16, "Which popups come back": focus or interest holds it open; #263).
+   * (conventions 3.9.16.1: focus or interest holds it open; #263).
    * `true`: always (Menu, the Combobox and MultiSelect listboxes, a NavigationMenu panel,
    * HoverCard). `"interest"`: while its current open is an interest open (Popover, popover.md
    * 2.9), read when the step out is asked.

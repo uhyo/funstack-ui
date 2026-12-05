@@ -426,8 +426,7 @@ hides. That is the outcome for a popup that stays open until it is dismissed or 
 Popover, a Dialog, an AlertDialog, a Drawer. A popup that focus or interest holds open (a Menu,
 a Combobox or MultiSelect listbox, a NavigationMenu panel, a HoverCard, a Popover opened by
 interest) closes instead, `onOpenChange(false, { reason: "dismiss" })`, and stays closed when
-that comes back: the hide took away what held it open. One test decides (conventions 3.9.16,
-"Which popups come back"): would the popup still be open if the user had only moved focus and
+that comes back: the hide took away what held it open. One test decides (conventions 3.9.16.1): would the popup still be open if the user had only moved focus and
 the pointer away from it?
 
 ```tsx

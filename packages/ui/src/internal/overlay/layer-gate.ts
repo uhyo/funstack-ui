@@ -49,7 +49,7 @@ export interface LayerGate {
   readonly closedOrRemoved: () => boolean;
   /**
    * Whether the layer is bringing back the popups inside it without moving focus (#259,
-   * conventions 3.9.16 "Coming back"): true while its queue and `rejoin`s run after a show that
+   * conventions 3.9.16.3): true while its queue and `rejoin`s run after a show that
    * moved no focus (the return after a boundary that hid it). A popup shown from there is shown
    * the same way: no initial focus, the popup `inert` for the call (a modal dialog still takes
    * focus).
@@ -118,7 +118,7 @@ export interface LayerDriver<Popup extends HTMLElement> {
    */
   readonly partOfLayer?: boolean | undefined;
   /**
-   * Whether the popup never steps out now (conventions 3.9.16, "Which popups come back": focus
+   * Whether the popup never steps out now (conventions 3.9.16.1: focus
    * or interest holds it open; #263): every step out asked of it (a walk of its layer, a panel
    * that closes, a boundary that hid it, its own before its layer's show) is a direct close
    * instead. Read when the step out is asked (a Popover closes only during an interest open).
@@ -436,7 +436,7 @@ export function createPanelGate(isOpen: (element: HTMLElement) => boolean): Pane
         flush();
       } else {
         // The panel opened (or its layer was shown and it did not hear the `rejoin`): what
-        // returns comes back without moving focus (conventions 3.9.16, "Coming back").
+        // returns comes back without moving focus (conventions 3.9.16.3).
         // Chromium keeps the content of a `<details>` or `hidden="until-found"` that just opened
         // locked (`content-visibility`) until its style is updated, and a modal dialog shown
         // inside before that finds nothing to focus: read the panel's box first.

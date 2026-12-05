@@ -153,7 +153,7 @@ export function HoverCardPopup({
     keepMounted,
     transition,
     // Interest holds it open, and nothing hidden has the pointer or focus: it closes rather than
-    // step out when what is around it hides (conventions 3.9.16, "Which popups come back").
+    // step out when what is around it hides (conventions 3.9.16.1).
     closesWhenHidden: true,
     // Opening never moves focus (design 6.2).
     quietShow: true,

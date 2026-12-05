@@ -194,7 +194,7 @@ link.
 | Another Item's panel (or any other `auto` popover) opening | browser | the platform hides this one | `"dismiss"`, fact |
 | **Focus leaving the Item** | library-initiated, browser-shaped | below | `"dismiss"`, fact |
 | Controlled `open={false}` | library | apply effect | none |
-| What is around it hides: the library hides a layer it is in (a Dialog, Drawer or Popover closing), a panel closes (Accordion, Collapsible, until-found Tabs), a boundary hides it (an `<Activity>`, a `keepMounted` Tabs panel switched away, a Suspense fallback shown again) | library | library mode: the panel never steps out, because focus in the Item holds it open (the row above) and the hide takes focus away (conventions 3.9.16, "Which popups come back", "Closing instead"); hidden and reported at once, `details.event` `undefined`, not shown when what is around it comes back. JS-free mode: hidden with it, which closes it | `"dismiss"`, fact |
+| What is around it hides: the library hides a layer it is in (a Dialog, Drawer or Popover closing), a panel closes (Accordion, Collapsible, until-found Tabs), a boundary hides it (an `<Activity>`, a `keepMounted` Tabs panel switched away, a Suspense fallback shown again) | library | library mode: the panel never steps out, because focus in the Item holds it open (the row above) and the hide takes focus away (conventions 3.9.16.1, 3.9.16.5); hidden and reported at once, `details.event` `undefined`, not shown when what is around it comes back. JS-free mode: hidden with it, which closes it | `"dismiss"`, fact |
 
 **Focus leaving the Item.** The `li` listens to `focusout`. When `relatedTarget` is an element
 outside the Item, a shown Popup is hidden at once with `hidePopover()`; in library mode an open

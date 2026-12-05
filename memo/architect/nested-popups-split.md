@@ -88,3 +88,23 @@ citations before; check 3 of the script now does for the names in `numberedParts
   did not edit `CLAUDE.md` (the user's file to change).
 - `use-apply-open-state.ts` line 89 still says "design 2.5" for the apply effect itself (not
   checked in `internal/`; correct as `popover.md` 2.5).
+
+## Follow-up (`docs/270-nested-popups-2`)
+
+All four settled from the code, texts only:
+
+1. Exception stated in 3.9.16.2 and 2.3 (`closeWith`: `self = direct || partOfLayer !== true`;
+   a submenu under its own menu's closing walk is not `self`, and `closeWithLayer` leaves a
+   shown, listening one to the menu's `hidePopover()`).
+2. "in library mode" in 1, with 9.2; 9.1 named in 2.6.
+3. `steppedOut: () => stepped && !isShown()`, `stepped` cleared by `gate.shown()`, which the
+   apply effect calls after a show and when a run finds committed closed. 2.7 follows 6.3.
+4. Quiet show: `outer.showingQuietly() || (outer.returnsQuietly() && shared.returning)`; the
+   direct show is `showNow(element, shared.returning)`. 8.2 follows 4.1.
+
+3.9.16 subsections: .1 Which popups come back, .2 What the platform does, .3 Coming back, .4 A
+submenu needs no rule of its own, .5 Closing instead, .6 A popup in JS-free mode, .7 Not
+covered. Source edits: number for quoted title on the same line, no rewrapping.
+
+Still open: the bold-titled bullets inside 3.9.16.5 ("Focus", "Controlled") are cited as
+"3.9.16.5, Focus" in one test comment; fine as it is.

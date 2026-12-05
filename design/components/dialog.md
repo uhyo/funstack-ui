@@ -429,7 +429,7 @@ the dialog at once):
   Dialog, an AlertDialog, a Drawer). A popup that focus or interest holds open (a Menu, a
   Combobox or MultiSelect listbox, a NavigationMenu panel, a HoverCard) is closed by the
   same walk instead, `onOpenChange(false, { reason: "dismiss" })`, and is not back at the
-  next show (3.9.16, "Which popups come back"). The dialog is
+  next show (3.9.16.1). The dialog is
   itself subject to the rule as a nested popup, and is of the first kind, modal or not: inside a container, a panel (`Accordion.Panel`,
   `Collapsible.Panel`, an `"until-found"` `Tabs.Panel`) or an `<Activity>` / Suspense
   boundary that hides, it steps out (a modal dialog would otherwise keep the page inert

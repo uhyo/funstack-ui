@@ -1,4 +1,4 @@
-// #263 (conventions 3.9.16, "Which popups come back"): a popup that focus or interest holds open
+// #263 (conventions 3.9.16.1): a popup that focus or interest holds open
 // closes, as a fact, when what is around it hides; one that stays open until it is dismissed
 // steps out and comes back. The rows here are the interest cases the container and boundary
 // matrices cannot drive with `defaultOpen`: a Popover whose current open is an interest open
