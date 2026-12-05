@@ -21940,14 +21940,18 @@ No behaviour change. Changed: conventions 3.9.4 (the flag's name), `popover.md` 
 ## 2026-12-05, #270 A6: Dialog.Popup catches up with the popover hook (`refactor/270-a6`)
 
 Rank 6 of `memo/architect/refactor-audit-2.md`, with two items of `memo/reviewer/review-270-a3.md`.
-No rule change. Changed: `internal-hooks.md` (the module map).
+No rule change; one timing difference (below). Changed: `internal-hooks.md` (the module map).
 
 - **Listeners in the callback ref.** Dialog.Popup attached its `command`, `submit`, `close` and
   `beforetoggle` listeners in a passive effect on a `useState` copy of the element, a render
   after the element and again on every change of `modal`, `lightDismiss` or
   `experimental_closedBy`. They are now attached by the callback ref with `useLatest` handlers,
-  as `usePopoverPopup`'s: in place from the commit that mounts the element. The element copy
-  stays for what needs a render or reads props: the modal registration, the name warning, the
+  as `usePopoverPopup`'s: in place from the commit that mounts the element. One observable
+  difference follows: a show in the mounting or revealing commit (`defaultOpen`, a two-step mount
+  open, an `<Activity>` or Suspense reveal) now fires a `beforetoggle` the Dialog hears, which
+  runs `nextOpenGeneration()` and `contentProbe.forget()`, as for its later opens and as Popover
+  always did (before, that first show's event came before the effect attached the listener).
+  The element copy stays for what needs a render or reads props: the modal registration, the name warning, the
   Escape / light-dismiss listeners of `listenDialogDismiss` (re-installed when those props
   change), the component's own dismissal gesture and the JS-free `autofocus` write (an
   `initialFocus` function would re-run the ref every render).
