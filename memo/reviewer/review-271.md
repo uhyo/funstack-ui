@@ -106,3 +106,77 @@ the platform's degraded behaviour.
 - The HoverCard inline-ref row is not gated on `supportsInterestFor`. Elsewhere the JS path
   closes the card anyway, so it passes there without exercising #271. Fine (no skip), but the
   name could say "Chromium" the way the closes-when-hidden row now does.
+
+## Re-review: b22528a2 (rebased; S1 wording, #274 Trigger fix, rows)
+
+Reviewed 2026-12-05. Delta: commit b22528a2 on top of 047c0abb (the rebased #271 commit).
+
+### Verdict
+
+**Merge after a wording fix (docs and comments only).** The #274 code is correct and the rows
+fail without it. The developer's same-value finding is **half right**. A same-value
+`setAttribute` does end the current interest silently: no `loseinterest`, and the card stays
+open after the pointer leaves. So skipping same-value writes is justified. But unlike a removal,
+the link **does gain interest again** when the pointer comes back. "Never gains interest again",
+"for good" and "the same way" overstate it (R1). One low pre-existing item (R2).
+
+### What I ran (scratch worktree, b22528a2)
+
+- format, lint, tsc: clean. jsdom `src/hover-card`: 90 / 90.
+- Browser, Chromium + Firefox, `src/hover-card`, `src/popover`, `src/internal/overlay`: 1369 pass,
+  1 fail. The failure is Firefox `two-step-mount` "40 tries", the same load flake as in
+  review-269, unrelated. It has now shown up in two full runs; worth an issue if it is not
+  tracked.
+- New and changed HoverCard rows (`inline ref|Activity> hides the Trigger|refused close|disabled
+  true then false`), Chromium: 5 / 5, three runs.
+- **Old Trigger** (`hover-card-trigger.tsx` from 047c0abb): the Trigger inline-ref row, the
+  `<Activity>` row and the L2 refused-close row fail (3). The disabled row and the Popup
+  inline-ref row pass, as expected. This matches the CHANGELOG.
+- **Same-value guard removed** (always `setAttribute`): the Trigger inline-ref row fails.
+
+### Same-value write: what Chromium does (plain DOM)
+
+Setup: `<a interestfor=p style="interest-delay:0s">` and `<div id=p popover=manual>`. Hover the
+link, write, hover out, hover in, hover out. Two runs, identical results.
+
+| Write while the link has interest | Right after | Pointer out | Back in, then out |
+|---|---|---|---|
+| none / another attribute | `:interest-source` true | `L`, popover closes | `I` ... `L` |
+| `setAttribute("interestfor", same)` | `:interest-source` **false**, no `L` | **popover stays open** | **`I` ... `L`, works** (also a second round) |
+| `removeAttribute` + `setAttribute` | `:interest-source` false, no `L` | popover stays open | **no events: dead** |
+
+So both kinds of write end the current interest without `loseinterest` (the stuck-open
+symptom). Only a removal leaves the element unable to gain interest again.
+
+### Findings
+
+- **R1 (should-fix wording before merge).** The same-value claim is overstated in four places:
+  - `hover-card.md` 2.3: "any write of `interestfor` (a removal, or a set, even to the same
+    value) while the element has interest ends that interest without a `loseinterest`, and the
+    element never gains interest again".
+  - The code comment in `writeInterestFor`: "ends that interest for good".
+  - The CHANGELOG bullet: "ends the interest the same way".
+  - The developer memo: "kills interest exactly like a removal".
+
+  Suggested: "any write ends that interest without a `loseinterest` (so a card open by interest
+  stays open after the pointer leaves); a removal also leaves the element unable to gain interest
+  again". The CHANGELOG entry is not on master yet, so it can still be edited. #273's upstream
+  draft should state the two behaviours separately.
+- **R2 (low, pre-existing; the new comment is inaccurate).** The ref's new comment says "A
+  consumer's own `interestfor` on a Trigger whose flag was never on is left alone". The ref
+  does leave it alone, but the layout effect's `writeInterestFor` removes it at mount when the
+  flag is off: the `else` branch calls `target.removeAttribute` unconditionally. Probe (jsdom):
+  `<HoverCard.Trigger interestfor="other">` with no flag gives `getAttribute("interestfor") ===
+  null` after render. The old code did the same, so this is not a regression. Fix options:
+  - remove only from the element the library attributed (drop the unconditional `else`
+    removal; the server HTML has no `interestfor`, design 2.3), or
+  - document `interestfor` as owned whether or not the flag is on, and fix the comment.
+- **Nit.** The degraded `disabled` row's comment says "neither the pointer nor focus opens the
+  card", but it only drives the pointer. Add a `focus()` step or trim the comment.
+- **Design thought, not for this branch.** The degraded `disabled` path exists only because
+  `disabled` removes the attribute. Keeping `interestfor` while disabled and refusing interest
+  opens at `beforetoggle` (the routing already intercepts them) would avoid #273 there. The
+  cost: a disabled Trigger keeps the platform's interest relationship (`:interest-source`
+  styling, the accessibility exposure). Worth a line in #273/#274 for when the PO weighs it.
+- The "Away" pointer move before reveals is sound: a link revealed under the pointer may gain
+  interest at once, and the move makes the rows independent of that.
