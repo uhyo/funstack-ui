@@ -50,7 +50,7 @@ function inheritsDisabled(ctx: NumberFieldContextValue, element: HTMLElement): b
  * `preventDefault()`ed so focus stays where it is. A `click` with no pointer gesture before it
  * (assistive technology: `detail === 0`) is a one-step gesture.
  */
-export function useStepButton(
+function useStepButton(
   ctx: NumberFieldContextValue,
   direction: StepDirection,
   /** `availability`'s `unavailable` (conventions 3.6.2 rule 2): the press refuses too. */

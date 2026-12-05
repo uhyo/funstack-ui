@@ -37,7 +37,7 @@ export interface PopoverTitleProps extends Omit<
  */
 export function PopoverTitle({ className, style, children, render, ...rest }: PopoverTitleProps) {
   const ctx = usePopoverContext("Popover.Title");
-  // The Popup's `aria-labelledby` names it only while it is mounted (#218).
+  // The Popup's `aria-labelledby` names it only while it is mounted (conventions 1.1.1).
   const { registerTitle } = ctx.parts;
   useLayoutEffect(registerTitle, [registerTitle]);
   const state = usePopoverPopupState(ctx);

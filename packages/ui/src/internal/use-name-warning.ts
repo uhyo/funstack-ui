@@ -115,7 +115,8 @@ function useShownNameWarningDev(
     let cancelled = false;
     // A microtask later: a Title that mounted in the showing commit registers from a layout
     // effect, and React runs this effect before the re-render that adds its `aria-labelledby`
-    // token (#218). That re-render is synchronous, so it has committed by the microtask.
+    // token (conventions 1.1.1). That re-render is synchronous, so it has committed by the
+    // microtask.
     queueMicrotask(() => {
       if (cancelled || warned.current) return;
       const target = element !== null && "current" in element ? element.current : element;
@@ -161,7 +162,7 @@ function useShownDescriptionWarningDev(
   const done = useRef(false);
   // The element the listeners are on, and their removal. Keyed on the element, not on the ref
   // object: a Popup's element can appear after its mount (the two-step mount of a closed Popup,
-  // conventions 5.1, #257) or be replaced, while the ref object stays the same.
+  // conventions 5.1) or be replaced, while the ref object stays the same.
   const attached = useRef<{ readonly target: HTMLElement; readonly stop: () => void } | null>(null);
   const detach = useCallback(() => {
     attached.current?.stop();

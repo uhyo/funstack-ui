@@ -81,7 +81,8 @@ export interface MenuContextValue {
   readonly triggerId: string;
   /**
    * The Popup's `aria-labelledby`: `triggerId` while a Trigger or SubmenuTrigger is mounted,
-   * else `undefined` (a context-only menu, #218). Assumed mounted until the Root's first commit.
+   * else `undefined` (a context-only menu, conventions 1.1.1). Assumed mounted until the Root's
+   * first commit.
    */
   readonly labelledById: string | undefined;
   /** Stable. A Trigger or SubmenuTrigger calls it from a layout effect; returns the unregistration. */
@@ -220,7 +221,7 @@ export const MenuListContext = createContext<MenuListContextValue | null>(null);
 
 /**
  * `Menu.Group` / `Menu.RadioGroup`: the id their `Menu.GroupLabel` renders, and its
- * registration (the group references it only while it is mounted, #218).
+ * registration (the group references it only while it is mounted, conventions 1.1.1).
  */
 export type MenuGroupContextValue = GroupLabelContextValue;
 

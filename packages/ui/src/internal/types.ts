@@ -44,7 +44,7 @@ export type ChangeAction<T, Details extends ActionDetails = ActionDetails> = Act
 
 /**
  * A change **handler**: the library reports a fact about a state, a change it could not hold
- * (conventions 2.1, the handler rule; #96, #148). Called synchronously in the event that reports
+ * (conventions 2.1, the handler rule). Called synchronously in the event that reports
  * it, outside any Transition, and not awaited: nothing is pending or optimistic for it, so
  * `(next) => setOpen(next)` is an urgent update. Used by Combobox's `onInputValueChange` (the
  * text of a controlled input) and the overlay Roots' `onOpenChange` (a dismissal). Not an action.
@@ -77,7 +77,8 @@ export type UrgentHandler<Details extends ActionDetails = ActionDetails> = (
  *   Android back, an assistive-technology dismiss gesture, or a click outside (light dismiss);
  *   also a close nobody caused through the component (script, another top-layer element, focus
  *   leaving). `details.event` is the platform's `close` or `toggle` event. On an overlay Root most
- *   such closes are facts, reported to `onOpenChange`, not to `openChangeAction` (#148).
+ *   such closes are facts, reported to `onOpenChange`, not to `openChangeAction` (conventions
+ * 3.9.5).
  * - `"platform"`: the browser changed the state itself: find-in-page, a form reset (`event` is
  *   the `reset` event), or interaction before hydration found at mount (`event` is `undefined`).
  * - `"timeout"`: the library's own timer closed the component; no user gesture and no platform

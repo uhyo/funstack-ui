@@ -153,7 +153,7 @@ export function MenuTrigger({
   // Its prop, its `render` element's `disabled` or an outer part (conventions 3.6.2).
   const avail = availability(rest, render, { disabled: disabledProp });
   const { disabled } = avail;
-  // The Popup is labelled by this id only while a Trigger is mounted (#218).
+  // The Popup is labelled by this id only while a Trigger is mounted (conventions 1.1.1).
   const { registerTrigger } = menu;
   useLayoutEffect(registerTrigger, [registerTrigger]);
   useDevWarning(

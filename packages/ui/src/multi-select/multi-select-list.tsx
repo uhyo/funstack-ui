@@ -74,7 +74,7 @@ export function MultiSelectList({
         "Popup, which is the element the library shows and hides.",
   );
   const { listRef, registerList } = ctx;
-  // The owner's `aria-controls` names this element only while it is mounted (#236).
+  // The owner's `aria-controls` names this element only while it is mounted (conventions 1.1.1).
   useLayoutEffect(registerList, [registerList]);
   const checkName = useNameWarning(
     isDev &&

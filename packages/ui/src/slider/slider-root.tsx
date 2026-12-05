@@ -404,7 +404,7 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
   // A controlled array is often a new object each render (`value={[low, high]}`). Kept by
   // content, as `useValueSet` keeps the set-valued owners', so that an urgent re-render of the
   // parent with an equal value is no change: the hook's `deferred` would lag behind a new
-  // identity and flash `data-pending` for one commit (#206 review S1). Slider values are finite
+  // identity and flash `data-pending` for one commit. Slider values are finite
   // numbers, so JSON round-trips them.
   const valueKey = value === undefined ? undefined : JSON.stringify(value);
   const stableValue = useMemo(
@@ -663,7 +663,7 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
       if (off || ro || event.button !== 0 || activeGesture.current !== null) return;
       // Disabled by the platform (an ancestor `<fieldset disabled>`): the range inputs match
       // `:disabled` while the Root's state does not see it, and the Track and Thumb spans still
-      // take the pointer (conventions 3.6, #180). Read at the press, like the direction.
+      // take the pointer (conventions 3.6). Read at the press, like the direction.
       for (const input of registry.values()) {
         if (input.matches(":disabled")) return;
       }

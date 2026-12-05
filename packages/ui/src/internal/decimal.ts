@@ -1,7 +1,10 @@
 // Decimal helpers shared by Slider and NumberField (design/components/number-field.md 5.4). No
 // directive: no React, no client-only API.
 
-/** Number of decimal places of `n` as written (`0.1` → 1, `1e-7` → 7, `5` → 0). */
+/**
+ * Number of decimal places of `n` as written (`0.1` → 1, `1e-7` → 7, `5` → 0).
+ * Exported for tests only.
+ */
 export function decimalsOf(n: number): number {
   if (!Number.isFinite(n)) return 0;
   const text = String(n);

@@ -4,7 +4,7 @@ import { usePartPresence } from "./use-part-presence.js";
 
 /**
  * Which of an owner's Title and Description are mounted (Dialog, AlertDialog, Drawer, Popover,
- * Toast; conventions 1.1.1, #218): the owner's `aria-labelledby` /
+ * Toast; conventions 1.1.1): the owner's `aria-labelledby` /
  * `aria-describedby` name a part only while it is mounted. Until the owner's first commit both
  * count as mounted (`usePartPresence`), so the server HTML references them.
  */

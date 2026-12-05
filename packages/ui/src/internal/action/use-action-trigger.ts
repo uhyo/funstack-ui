@@ -31,7 +31,7 @@ export interface ActionTrigger {
    * through `callAction`, so an action that called `details.reject()` counts as rejected: `then`
    * is skipped and nothing reaches a boundary or `reportError` (conventions 2.4.1). With overlapping runs, `then` runs
    * once, when the last run in flight settles, and only if the latest run resolved: it is the
-   * latest run's `then` (#146 review F1). A rejection skips `then` and reaches
+   * latest run's `then` (conventions 2.5.1). A rejection skips `then` and reaches
    * the nearest Error Boundary above the part; a run that a later run superseded, or any run
    * once the part unmounted or was hidden by `<Activity>`, passes its rejection to `reportError`
    * instead (conventions 2.4). With
@@ -61,8 +61,8 @@ export interface ActionTrigger {
  * thenable per `useTransition`, so the rejection of a run that a later run superseded reaches no
  * boundary. The hook passes it to `reportError` (`reportDropped`); the latest run's rejection
  * is rethrown inside the transition and reaches the boundary. In both modes, a latest rejection
- * that arrives after the part unmounted or was hidden by `<Activity>` is reported too (#152):
- * React would route it only through a render of the part.
+ * that arrives after the part unmounted or was hidden by `<Activity>` is reported too (conventions
+ * 2.4): React would route it only through a render of the part.
  */
 export function useActionTrigger(options: ActionTriggerOptions = {}): ActionTrigger {
   const { openGeneration, ignoreWhilePending = false } = options;
@@ -74,7 +74,7 @@ export function useActionTrigger(options: ActionTriggerOptions = {}): ActionTrig
   const inFlight = useRef(0);
   const connected = useConnected();
   // The latest run's continuation once it resolved, waiting for the other runs in flight to
-  // settle. Cleared by every new run: only the latest run's outcome decides (#146 review F1).
+  // settle. Cleared by every new run: only the latest run's outcome decides (conventions 2.5.1).
   const resolvedThen = useRef<(() => void) | null>(null);
 
   // A run settled. When it was the last in flight, the latest run's continuation runs if that

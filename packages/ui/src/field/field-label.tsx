@@ -32,7 +32,8 @@ export interface FieldLabelProps extends Omit<
  * The field's visible name: `<label for>` pointing at the control. For a group control (a
  * RadioGroup or CheckboxGroup `<fieldset>`) it renders no `for` once the group registered, and
  * the group names itself with `aria-labelledby` → this id (design 4.2). It registers with the
- * Field from a layout effect, so a control references its id only while it is mounted (#217).
+ * Field from a layout effect, so a control references its id only while it is mounted
+ * (field-form.md 4.2).
  *
  * A `<label for>` on a `<button>` forwards a click to it. For a button control (MultiSelect's
  * Trigger, multi-select.md B.10) the click is cancelled and the button is focused instead, as a

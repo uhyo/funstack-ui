@@ -15,11 +15,11 @@ import { trackSwipe } from "../internal/swipe.js";
 export type DrawerSide = "top" | "bottom" | "left" | "right" | "inline-start" | "inline-end";
 
 /** The custom properties the drag writes (design 4.3). */
-export const SWIPE_X = "--drawer-swipe-x";
-export const SWIPE_Y = "--drawer-swipe-y";
-export const SWIPE_PROGRESS = "--drawer-swipe-progress";
+const SWIPE_X = "--drawer-swipe-x";
+const SWIPE_Y = "--drawer-swipe-y";
+const SWIPE_PROGRESS = "--drawer-swipe-progress";
 /** Present on the Popup while a pointer drags it (design 4.3). */
-export const SWIPING = "data-swiping";
+const SWIPING = "data-swiping";
 
 /** Whether the drawer's axis is vertical (`top` / `bottom`). */
 export function isVerticalSide(side: DrawerSide): boolean {
@@ -42,7 +42,7 @@ export function swipeTouchAction(side: DrawerSide): readonly StyleRecipe[] {
  * The direction a swipe dismisses toward: toward the side. An inline side reads the dialog's
  * computed `direction`, at the press (design 2): a gesture-time read, not placement.
  */
-export function swipeDirectionOf(side: DrawerSide, dialog: Element): SwipeDirection {
+function swipeDirectionOf(side: DrawerSide, dialog: Element): SwipeDirection {
   switch (side) {
     case "top":
       return "up";
@@ -64,7 +64,7 @@ export function swipeDirectionOf(side: DrawerSide, dialog: Element): SwipeDirect
  * The distance that takes the dialog fully off its edge (design 4.1), from its box now (the
  * offset is still 0 when the drag starts): for `down`, the viewport's height minus its top.
  */
-export function swipeExtent(dialog: Element, direction: SwipeDirection): number {
+function swipeExtent(dialog: Element, direction: SwipeDirection): number {
   const rect = dialog.getBoundingClientRect();
   const view = dialog.ownerDocument.defaultView;
   const width = view?.innerWidth ?? 0;
@@ -110,7 +110,7 @@ function scrollsOn(element: Element, vertical: boolean): boolean {
  * the target and the dialog (by computed `overflow`, whatever the overflow amount).
  * `onScrollerRefusal` hears the scroll container that refused a press (a development check).
  */
-export function isSwipeCandidate(
+function isSwipeCandidate(
   dialog: HTMLDialogElement,
   event: PointerEvent,
   vertical: boolean,

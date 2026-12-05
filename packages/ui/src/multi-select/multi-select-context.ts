@@ -36,11 +36,11 @@ export interface MultiSelectContextValue {
   readonly hasLabel: boolean;
   /**
    * A `MultiSelect.List` is mounted (`usePartPresence`; `true` until the Root's first commit): the
-   * `aria-controls` that names it is emitted only then (conventions 1.1.1, #236).
+   * `aria-controls` that names it is emitted only then (conventions 1.1.1).
    */
   readonly listPresent: boolean;
   /**
-   * The enclosing `Field.Label`'s id while one is mounted (field-form.md 4.2, #217): names the
+   * The enclosing `Field.Label`'s id while one is mounted (field-form.md 4.2): names the
    * List when no `MultiSelect.Label` is mounted.
    */
   readonly fieldLabelId: string | undefined;
@@ -95,5 +95,5 @@ export const MultiSelectPopupContext = createContext<boolean>(false);
 /** Provided by `MultiSelect.List` (an Option outside a List warns). */
 export const MultiSelectListContext = createContext<boolean>(false);
 
-/** `MultiSelect.Group`: the id its `MultiSelect.GroupLabel` renders and its registration (#218). */
+/** `MultiSelect.Group`: the id its `MultiSelect.GroupLabel` renders and its registration (conventions 1.1.1). */
 export const MultiSelectGroupContext = createContext<GroupLabelContextValue | null>(null);

@@ -185,7 +185,7 @@ export function PopoverPopup({
     transition: isLibrary ? transition : undefined,
     // An interest open (`interestfor`, design 2.9) is held by interest: it closes rather than step
     // out when what is around it hides; any other open steps out (conventions 3.9.16, "Which
-    // popups come back"; #263).
+    // popups come back").
     closesWhenHidden: "interest",
   });
 
@@ -211,7 +211,7 @@ export function PopoverPopup({
     open: undefined,
     // Chromium exposes a <dialog popover> as modal without it (design, Decisions 4).
     "aria-modal": "false",
-    // Only the parts that are mounted (#218); a key without one is omitted.
+    // Only the parts that are mounted (conventions 1.1.1); a key without one is omitted.
     ...titleDescriptionRefs(ctx.parts),
     // Not owned with `side={null}`: the stylesheet (or a render element) may set them.
     ...placement.dataAttributes,
@@ -240,7 +240,7 @@ export function PopoverPopup({
     element,
     ctx.deferred,
   );
-  // Step one of a closed Popup's two-step mount renders nothing (conventions 5.1, #257).
+  // Step one of a closed Popup's two-step mount renders nothing (conventions 5.1).
   return rendered ? boundary : null;
 }
 

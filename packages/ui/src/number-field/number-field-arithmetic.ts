@@ -68,6 +68,7 @@ export function stepValue(current: number | null, n: number, bounds: StepBounds)
  * `current` moved by `delta` (PageUp / PageDown, Shift+Arrow: `± largeStep`). A whole number of
  * steps is `stepValue(current, delta / step)`; otherwise the value moves by `delta` and snaps to
  * the grid toward the start (never past `delta`), at least one step.
+ * Exported for tests only.
  */
 export function stepBy(current: number | null, delta: number, bounds: StepBounds): number {
   const { min, step } = bounds;
@@ -85,7 +86,10 @@ export function stepBy(current: number | null, delta: number, bounds: StepBounds
   return clampAndGuard(base + target * step, current, delta, bounds);
 }
 
-/** The bound a Home / End key moves to: `min`, or the largest grid point `≤ max`. */
+/**
+ * The bound a Home / End key moves to: `min`, or the largest grid point `≤ max`.
+ * Exported for tests only.
+ */
 export function boundValue(which: "min" | "max", bounds: StepBounds): number | undefined {
   const { min, max, step } = bounds;
   if (which === "min") return min;

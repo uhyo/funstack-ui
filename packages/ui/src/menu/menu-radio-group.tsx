@@ -75,8 +75,8 @@ export interface MenuRadioGroupProps<V extends string = string> extends Omit<
 
 /**
  * The state owner of a set of `Menu.RadioItem`s: `<div role="group" aria-labelledby>` (named by
- * a `Menu.GroupLabel` inside it, while one is mounted: #218). Emits `data-pending` while
- * `valueChangeAction` runs.
+ * a `Menu.GroupLabel` inside it, while one is mounted: conventions 1.1.1). Emits `data-pending`
+ * while `valueChangeAction` runs.
  *
  * Owned keys (conventions 1.2): `role`, `aria-labelledby` (token-merged), `data-pending`.
  *

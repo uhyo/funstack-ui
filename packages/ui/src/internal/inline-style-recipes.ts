@@ -158,20 +158,20 @@ export function recipeStyle(recipes: readonly StyleRecipe[]): CSSProperties {
 const UNITLESS = new Set(["opacity", "zIndex", "order", "flexGrow", "flexShrink"]);
 
 /** `WebkitTouchCallout` -> `-webkit-touch-callout`, `positionArea` -> `position-area`. */
-export function cssPropertyName(name: string): string {
+function cssPropertyName(name: string): string {
   if (name.startsWith("--")) return name;
   const hyphenated = name.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`);
   return /^(webkit|moz|ms)-/.test(hyphenated) ? `-${hyphenated}` : hyphenated;
 }
 
 /** A value as react-dom writes it: a number gets `px` unless it is `0` or unitless. */
-export function cssValue(name: string, value: string | number): string {
+function cssValue(name: string, value: string | number): string {
   if (typeof value === "string") return value.trim();
   return value === 0 || name.startsWith("--") || UNITLESS.has(name) ? String(value) : `${value}px`;
 }
 
 /** `prop:value!important;…`, in the object's order; `undefined` / `null` / `""` entries skipped. */
-export function importantDeclarations(style: Readonly<CSSProperties>): string {
+function importantDeclarations(style: Readonly<CSSProperties>): string {
   const declarations: string[] = [];
   for (const [name, value] of Object.entries(style) as [string, unknown][]) {
     if (value === undefined || value === null || value === "" || typeof value === "boolean") {

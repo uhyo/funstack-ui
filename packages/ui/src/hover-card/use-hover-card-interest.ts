@@ -180,7 +180,7 @@ function attachInterest(
     } else if (root.intended() && !root.hiddenBeforeToggle() && !isSteppedOut(popup)) {
       // Nothing shown yet: the open is still pending, and this supersedes it. Not a card that
       // was just hidden and whose `toggle` (the fact) has not arrived, nor one that stepped out
-      // with a container that hid (#259).
+      // with a container that hid (conventions 3.9.16).
       root.requestClose(event, "dismiss");
     }
     timers.cancel();

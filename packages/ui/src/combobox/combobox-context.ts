@@ -54,11 +54,11 @@ export interface ComboboxContextValue {
   readonly hasLabel: boolean;
   /**
    * A `Combobox.List` is mounted (`usePartPresence`; `true` until the Root's first commit): the
-   * `aria-controls` that names it is emitted only then (conventions 1.1.1, #236).
+   * `aria-controls` that names it is emitted only then (conventions 1.1.1).
    */
   readonly listPresent: boolean;
   /**
-   * The enclosing `Field.Label`'s id while one is mounted (field-form.md 4.2, #217): names the
+   * The enclosing `Field.Label`'s id while one is mounted (field-form.md 4.2): names the
    * List when no `Combobox.Label` is mounted.
    */
   readonly fieldLabelId: string | undefined;
@@ -147,7 +147,7 @@ export const ComboboxPopupContext = createContext<boolean>(false);
 /** Provided by `Combobox.List` (an Option outside a List warns). */
 export const ComboboxListContext = createContext<boolean>(false);
 
-/** `Combobox.Group`: the id its `Combobox.GroupLabel` renders and its registration (#218). */
+/** `Combobox.Group`: the id its `Combobox.GroupLabel` renders and its registration (conventions 1.1.1). */
 export const ComboboxGroupContext = createContext<GroupLabelContextValue | null>(null);
 
 /** `Combobox.Chip`: its value, for the `Combobox.ChipRemove` inside it. */

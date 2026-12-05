@@ -51,7 +51,7 @@ function createStore<T>(initial: T): Store<T> {
 
 /**
  * State whose writes render in React's sync lane from any context (design/placement.md 13.2,
- * "Write"; #227). React renders an external store's change in the sync lane
+ * "Write"). React renders an external store's change in the sync lane
  * (`useSyncExternalStore`) and schedules that render in a microtask, so a write in a
  * `ResizeObserver` or `toggle` callback commits before the frame paints, as `flushSync` did. Unlike
  * `flushSync` it never makes React skip a view transition that is preparing: React holds sync

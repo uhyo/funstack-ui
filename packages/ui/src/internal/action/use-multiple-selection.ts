@@ -105,7 +105,8 @@ export function useMultipleSelection<Extra extends object>({
       ...(details.removed.length > 0 ? [`fsui-${component}-deselect`] : []),
     ],
     // A patch, re-based on the committed set; also how the uncontrolled commit is folded over
-    // the resolved dispatches (#150). A form reset is dispatched `whole` and bypasses it.
+    // the resolved dispatches (conventions 3.3). A form reset is dispatched `whole` and bypasses
+    // it.
     reducer: (prev, _next, details) => applyPatch(prev, details),
     warn: { component: part, prop: "value" },
   });
@@ -113,7 +114,7 @@ export function useMultipleSelection<Extra extends object>({
   const key = JSON.stringify([...optimistic]);
   const values = useMemo(() => JSON.parse(key) as string[], [key]);
 
-  /** The latest dispatch was a form reset (CheckboxGroup #151). */
+  /** The latest dispatch was a form reset (checkbox-group.md 5.4). */
   const latestIsReset = useRef(false);
 
   const change: MultipleSelection<Extra>["change"] = (patch, fields, event) => {

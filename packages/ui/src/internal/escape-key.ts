@@ -23,9 +23,9 @@ export function isComposingKey(event: KeyLike): boolean {
  * Whether a `keydown` is an Escape the library may act on (conventions 15): `key === "Escape"`,
  * not part of an IME composition (there Escape cancels the composition), and not consumed
  * already (innermost first: an inner handler prevented it, or a layer took it, `consumeEscape`).
- * An Escape first settles the earlier ones (`settleEarlierEscapes`, #195), so what its record
- * step reads (a layer's open state, the stand-down snapshot) follows their decisions. So call
- * it only while `event` is being dispatched: on an event already decided it would decide the
+ * An Escape first settles the earlier ones (`settleEarlierEscapes`, conventions 15 rule 4), so what
+ * its record step reads (a layer's open state, the stand-down snapshot) follows their decisions. So
+ * call it only while `event` is being dispatched: on an event already decided it would decide the
  * Escapes pending after it, out of turn.
  */
 export function isEscapeRequest(event: KeyLike & Pick<Event, "defaultPrevented">): boolean {
@@ -78,7 +78,7 @@ const pendingEvents = new Set<Event>();
 
 /**
  * Decides now the pending Escapes recorded before `event` whose dispatch is over (conventions 15
- * rule 4, #195): only on the late path, a second key press dispatched before the first one's
+ * rule 4): only on the late path, a second key press dispatched before the first one's
  * task. They run in record order, each in the order of rule 4, as their tasks would have run
  * them, so each Escape still closes one layer and a later one reads the layers the earlier ones
  * closed. An Escape dispatched inside another's dispatch leaves that one pending.
@@ -195,7 +195,7 @@ export interface EscapeRecord {
   /**
    * `decideEscapeLast(event, decide, options)`, keeping its cancel. The same event recorded
    * again is ignored; a new event keeps the pending decision of an earlier one, which decides
-   * first (`settleEarlierEscapes`, #195), and does not cancel it.
+   * first (`settleEarlierEscapes`, conventions 15 rule 4), and does not cancel it.
    */
   readonly record: (
     event: KeyboardEvent,

@@ -122,7 +122,7 @@ export function normaliseErrorValue(value: FieldErrorValue): readonly string[] {
 }
 
 /** Some entry of `errors` is a non-empty error. */
-export function hasAnyError(errors: FormErrors | undefined): boolean {
+function hasAnyError(errors: FormErrors | undefined): boolean {
   if (errors === undefined) return false;
   return Object.values(errors).some((v) => normaliseErrorValue(v).length > 0);
 }

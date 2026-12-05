@@ -11,7 +11,7 @@ function isThenable(value: unknown): value is PromiseLike<unknown> {
 
 /**
  * Calls an `on*` handler under the rule every handler the library defines follows (conventions
- * 2.1, #148): synchronously, in the caller's event, not awaited and with no pending state. A
+ * 2.1): synchronously, in the caller's event, not awaited and with no pending state. A
  * synchronous throw is caught and passed to `reportError`, so the library's own bookkeeping after
  * the call still runs; a returned thenable gets a rejection handler that passes the reason to
  * `reportError`. Nothing reaches an Error Boundary, and a returned promise is never a warning.

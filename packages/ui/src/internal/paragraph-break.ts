@@ -1,5 +1,5 @@
 // Directive-free: a pure DOM read, used by the Popups' development element checks
-// (design/conventions.md 9.5, #221).
+// (design/conventions.md 9.5).
 //
 // A Popup is a `<div>` or a `<dialog>`. Inside a `<p>` the HTML parser closes the paragraph at
 // that start tag (HTML "in body" insertion mode: these start tags close a `p` element in button
@@ -74,6 +74,7 @@ const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
  * closes a paragraph and a `<p>` is an ancestor within button scope. An SVG or MathML ancestor
  * ends the search (its integration points have their own scope), so the check never reports a
  * tree that parses as written.
+ * Exported for tests only.
  */
 export function paragraphBrokenBy(element: Element): Element | null {
   if (element.namespaceURI !== HTML_NAMESPACE || !CLOSES_PARAGRAPH.has(element.tagName)) {

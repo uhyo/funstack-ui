@@ -279,12 +279,12 @@ export function MenuPopup({
     },
     keepMounted,
     transition,
-    // A submenu is a part of its menu (design 7, "A menu closes its submenus"; #259): a library
+    // A submenu is a part of its menu (design 7, "A menu closes its submenus"): a library
     // hide of the parent menu as a close closes it too, as a fact.
     closesWithLayer: submenu,
     // Focus in the menu tree holds a menu open (a Trigger's, a ContextTrigger's, a Menubar's, a
     // submenu), and a hide of what is around it takes focus away: it closes rather than step out
-    // (conventions 3.9.16, "Which popups come back", "Closing instead"; #263).
+    // (conventions 3.9.16, "Which popups come back", "Closing instead").
     closesWhenHidden: true,
     // A point open nests through the region that opened it (context-menu.md 3.1).
     source: () => (point !== null ? point.source : popover.triggerRef.current),
@@ -389,7 +389,7 @@ export function MenuPopup({
     id: popover.ids.popup,
     popover: "auto",
     role: "menu",
-    // Only while a Trigger is mounted (#218); the key is omitted otherwise.
+    // Only while a Trigger is mounted (conventions 1.1.1); the key is omitted otherwise.
     ...(menu.labelledById !== undefined && { "aria-labelledby": menu.labelledById }),
     // The popup itself takes focus as the last resort when a menu has no items.
     tabIndex: -1,
@@ -461,7 +461,7 @@ export function MenuPopup({
     element,
     popover.deferred,
   );
-  // Step one of a closed Popup's two-step mount renders nothing (conventions 5.1, #257).
+  // Step one of a closed Popup's two-step mount renders nothing (conventions 5.1).
   return rendered ? boundary : null;
 }
 

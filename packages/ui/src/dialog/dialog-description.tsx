@@ -48,7 +48,7 @@ export function useDialogDescription(
   namespace: DialogNamespace,
 ): ReactNode {
   const ctx = useDialogContext(`${namespace}.Description`);
-  // The Popup's `aria-describedby` names it only while it is mounted (#218).
+  // The Popup's `aria-describedby` names it only while it is mounted (conventions 1.1.1).
   const { registerDescription } = ctx.parts;
   useLayoutEffect(registerDescription, [registerDescription]);
   const state: DialogDescriptionState = { open: ctx.deferred, modal: ctx.modal };

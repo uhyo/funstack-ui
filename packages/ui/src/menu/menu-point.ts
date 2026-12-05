@@ -4,18 +4,25 @@
 import type { CSSProperties } from "react";
 import type { MenuPlacement } from "./menu-context.js";
 
-/** Custom property carrying the x coordinate of a point-placed popup (viewport px). */
+/**
+ * Custom property carrying the x coordinate of a point-placed popup (viewport px).
+ * Exported for tests only.
+ */
 export const MENU_POINT_X = "--menu-point-x";
-/** Custom property carrying the y coordinate of a point-placed popup (viewport px). */
+/**
+ * Custom property carrying the y coordinate of a point-placed popup (viewport px).
+ * Exported for tests only.
+ */
 export const MENU_POINT_Y = "--menu-point-y";
 /**
  * Custom property carrying the vertical gap between the point and the menu: `0px` for a mouse or
  * keyboard open, `16px` for a touch or pen open, which is placed above the finger
  * (context-menu.md 4.7).
+ * Exported for tests only.
  */
 export const MENU_POINT_GAP = "--menu-point-gap";
 /** The gap of a touch or pen open (context-menu.md 4.7). */
-export const MENU_POINT_TOUCH_GAP = "16px";
+const MENU_POINT_TOUCH_GAP = "16px";
 
 /** The dedupe key of the shipped rules (`<style href precedence>`). */
 export const MENU_POINT_HREF = "@funstack/ui/menu-point";
@@ -56,6 +63,7 @@ export const MENU_POINT_RULES =
  * overflow). A move that changes direction or pointer kind changes the list either way.
  * Mouse and keyboard: below the point, flipping up and across; touch and pen: above it, flipping
  * across and down (4.7).
+ * Exported for tests only.
  */
 export const MENU_POINT_FALLBACKS = {
   ltr: {

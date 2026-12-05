@@ -60,8 +60,8 @@ export interface FieldControlBinding {
   /**
    * Owned attributes: `id` (labelable controls), `aria-invalid`, `data-invalid`,
    * `aria-labelledby` (groups) and `aria-describedby` (both token-merged by the owned layer, the
-   * consumer's tokens first; each present only while it has a mounted part to reference, #217).
-   * Empty outside a Field, so nothing is owned there.
+   * consumer's tokens first; each present only while it has a mounted part to reference,
+   * field-form.md 4.2). Empty outside a Field, so nothing is owned there.
    */
   readonly attributes: FieldControlAttributes;
   /** The Field's state, `undefined` outside a Field. */
@@ -192,7 +192,7 @@ export function useFieldControl(options: UseFieldControlOptions): FieldControlBi
     "aria-invalid": state.invalid ? "true" : "false",
     "data-invalid": dataAttr(state.invalid),
   };
-  // Only the ids of mounted parts (field-form.md 4.2, #217). A key is omitted rather than set to
+  // Only the ids of mounted parts (field-form.md 4.2). A key is omitted rather than set to
   // `undefined`: an owned `undefined` would remove the consumer's own tokens.
   const describedBy = mergeTokenLists(referencedIds.description, referencedIds.error);
   if (describedBy !== "") attributes["aria-describedby"] = describedBy;

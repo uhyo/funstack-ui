@@ -256,7 +256,8 @@ export function FieldRoot({
   }, []);
 
   // The optional parts a control references (design 4.2, "Referenced only while mounted"): each
-  // id is listed only while its part is mounted, assumed mounted until the first commit (#217).
+  // id is listed only while its part is mounted, assumed mounted until the first commit
+  // (field-form.md 4.2).
   const { present: labelPresent, register: registerLabel } = usePartPresence();
   const { present: descriptionPresent, register: registerDescription } = usePartPresence();
   const {
@@ -426,7 +427,7 @@ export function FieldRoot({
         // would give these writes the default lane and a paint could show the old error state.
         // The dispatch is over, so a synchronous commit can no longer clobber the keystroke.
         // Not while a view transition runs (a Combobox's open the same keystroke started, say):
-        // a flushSync then would make React skip it (#227, conventions 5.5).
+        // a flushSync then would make React skip it (conventions 5.5).
         const target = event.target;
         flushSyncOutsideViewTransition(
           () => {

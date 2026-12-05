@@ -7,7 +7,7 @@ import { mergeRefs } from "./merge-props.js";
  * `mergeRefs` with a stable identity while every ref keeps its own. `undefined` entries are
  * dropped; none gives `undefined`. A single remaining **object** ref passes through unwrapped; a
  * single callback ref is still wrapped, because the result may reach a `render` element whose
- * component calls it with `null` (conventions 1.4 "Merged refs", #243), which the library's
+ * component calls it with `null` (conventions 1.4 "Merged refs"), which the library's
  * cleanup-style callbacks do not take. Call it with the same number of arguments on every
  * render.
  */

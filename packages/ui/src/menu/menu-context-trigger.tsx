@@ -197,10 +197,10 @@ export function MenuContextTrigger({
 
   /**
    * The popup element to capture on and open, or `null` (no Popup mounted: nothing opens).
-   * A Popup in step one of its two-step mount (conventions 5.1, #257) has no element yet: right
+   * A Popup in step one of its two-step mount (conventions 5.1) has no element yet: right
    * after a mount commit that ran a view transition of its own (a frame at most), or while the
-   * Popup sits in a hidden `<Activity>` (until the reveal; before #257 the menu opened there,
-   * inside the hidden subtree, invisibly). The browser's menu shows then, without the warning.
+   * Popup sits in a hidden `<Activity>` (until the reveal: a menu opened there would
+   * be inside the hidden subtree, invisible). The browser's menu shows then, without the warning.
    */
   const popupElement = (): HTMLElement | null => {
     const popup = popover.popupRef.current;

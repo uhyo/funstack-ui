@@ -28,7 +28,7 @@ export interface FieldDescriptionProps extends Omit<
 /**
  * Help text for the field: a `<p>` whose id the control lists in `aria-describedby` while it is
  * mounted. It registers with the Field from a layout effect; until the Field's first commit the
- * id counts as mounted, so the server HTML references it (design 4.2, #217).
+ * id counts as mounted, so the server HTML references it (design 4.2).
  *
  * Owned keys (conventions 1.2): `id`, `data-invalid`, `data-disabled`, `data-required`,
  * `data-pending`.

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect } from "react";
 
-// The duplicate-copy check (design/conventions.md 9.5, #219). Two copies of the library on one
+// The duplicate-copy check (design/conventions.md 9.5). Two copies of the library on one
 // page each have their own contexts, so a part from one copy cannot see a Root or a Popup from
 // the other: it renders, but as if it stood alone (a `NavigationMenu.Link` that never closes its
 // Popup). The usual cause is the Vite dev server with React Server Components, where the parts a

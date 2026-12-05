@@ -166,7 +166,7 @@ export function ComboboxTrigger({
     // An invoker `<button>`: the browser exposes the listbox's state on it after hydration.
     // Otherwise: shown (the listbox is in the top layer); `data-open` is the optimistic one.
     "aria-expanded": invoker && rendersButton(render) ? undefined : popover.shown,
-    // Only while the List is mounted (conventions 1.1.1, #236). A `button` has no collapsed-state
+    // Only while the List is mounted (conventions 1.1.1). A `button` has no collapsed-state
     // exemption: a dangling id here is an invalid reference (axe `aria-valid-attr-value`).
     ...(ctx.listPresent && { "aria-controls": ctx.ids.list }),
     // Owned: the ref writes `popovertarget` after hydration; a render element sets none of these.

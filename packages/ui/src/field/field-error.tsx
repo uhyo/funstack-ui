@@ -40,7 +40,7 @@ function defaultChildren(state: FieldState): ReactNode {
  * then lists in `aria-describedby`. No role and no live region: the library focuses the first
  * invalid control after a submission attempt, and focus reads the description (design 4.2).
  * Its presence (registered from a layout effect) lets the Field cancel the platform's validation
- * bubble, and the control lists its id only while one is mounted (#217).
+ * bubble, and the control lists its id only while one is mounted (field-form.md 4.2).
  *
  * Owned keys (conventions 1.2): `id`, `data-invalid`, `data-disabled`, `data-required`,
  * `data-pending`.

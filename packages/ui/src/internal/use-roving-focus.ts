@@ -97,6 +97,7 @@ function representative(unit: readonly HTMLInputElement[]): HTMLInputElement {
  * `tabindex="-1"` was not written by this engine (`managed`). `aria-disabled` elements are items.
  * Native radios that share a `name` form one unit, represented in `items` by its checked radio
  * (else its first), at the position of the unit's first radio.
+ * Exported for tests only.
  */
 export function collectItems(
   root: HTMLElement,
@@ -133,7 +134,7 @@ export function collectItems(
   return { items, units };
 }
 
-/** {@link collectItems}'s `items`: the container's destinations in DOM order. */
+/** Tests only: {@link collectItems}'s `items`: the container's destinations in DOM order. */
 export function itemsOf(root: HTMLElement, managed: { has(el: Element): boolean }): HTMLElement[] {
   return collectItems(root, managed).items;
 }
