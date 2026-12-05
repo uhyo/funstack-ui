@@ -1,0 +1,187 @@
+import { act } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { renderToString } from "react-dom/server";
+import { createRoot, hydrateRoot } from "react-dom/client";
+import { describe, it } from "vitest";
+import { commands, userEvent } from "vitest/browser";
+import { toPagePoint } from "../../__tests__/browser-commands.js";
+import { flushFor } from "../../__tests__/browser-helpers.js";
+import { browserName } from "../../__tests__/engine.js";
+import { Dialog } from "../../dialog/index.js";
+import { Menu } from "../../menu/index.js";
+import { Popover } from "../../popover/index.js";
+
+async function frame(html = "") {
+  const iframe = document.createElement("iframe");
+  iframe.srcdoc = `<!doctype html><div id="root">${html}</div>`;
+  const loaded = new Promise((resolve) => (iframe.onload = resolve));
+  document.body.append(iframe);
+  await loaded;
+  return iframe;
+}
+
+const log: string[] = [];
+const rep = (n: string) => (o: boolean, d: { reason: string }) => log.push(`${n} ${o} ${d.reason}`);
+
+const APPS: Record<string, () => ReactNode> = {
+  PopPop: () => (
+    <Popover.Root defaultOpen onOpenChange={rep("outer")}>
+      <Popover.Trigger>Outer</Popover.Trigger>
+      <Popover.Popup aria-label="outer">
+        <Popover.Root defaultOpen onOpenChange={rep("inner")}>
+          <Popover.Trigger>Inner</Popover.Trigger>
+          <Popover.Popup aria-label="inner">
+            <input aria-label="x" />
+          </Popover.Popup>
+        </Popover.Root>
+      </Popover.Popup>
+    </Popover.Root>
+  ),
+  DialogMenu: () => (
+    <Dialog.Root defaultOpen onOpenChange={rep("outer")}>
+      <Dialog.Trigger>Outer</Dialog.Trigger>
+      <Dialog.Popup aria-label="outer">
+        <Menu.Root defaultOpen onOpenChange={rep("inner")}>
+          <Menu.Trigger>Inner</Menu.Trigger>
+          <Menu.Popup aria-label="inner">
+            <Menu.Item>A</Menu.Item>
+            <Menu.Item>B</Menu.Item>
+          </Menu.Popup>
+        </Menu.Root>
+      </Dialog.Popup>
+    </Dialog.Root>
+  ),
+  DialogPop: () => (
+    <Dialog.Root defaultOpen onOpenChange={rep("outer")}>
+      <Dialog.Trigger>Outer</Dialog.Trigger>
+      <Dialog.Popup aria-label="outer">
+        <Popover.Root defaultOpen onOpenChange={rep("inner")}>
+          <Popover.Trigger>Inner</Popover.Trigger>
+          <Popover.Popup aria-label="inner">
+            <input aria-label="x" />
+          </Popover.Popup>
+        </Popover.Root>
+      </Dialog.Popup>
+    </Dialog.Root>
+  ),
+};
+
+const shown = (e: Element) => e.matches(":popover-open") || (e as HTMLDialogElement).open === true;
+
+describe("repro " + browserName, () => {
+  it("raw keydown preventDefault", async () => {
+    const iframe = await frame(
+      `<div popover id="o"><button>o</button><div popover id="i"><input></div></div>`,
+    );
+    const d = iframe.contentDocument!;
+    const o = d.getElementById("o")!;
+    const i = d.getElementById("i")!;
+    o.showPopover();
+    i.showPopover();
+    d.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") e.preventDefault();
+    });
+    d.querySelector("input")!.focus();
+    await userEvent.keyboard("{Escape}");
+    await flushFor(50);
+    console.log(browserName, "raw pd", shown(o), shown(i));
+    iframe.remove();
+  });
+  it("raw dialog event order", async () => {
+    const iframe = await frame(
+      `<dialog id="o"><button>o</button><div popover id="i"><input></div></dialog>`,
+    );
+    const d = iframe.contentDocument!;
+    const o = d.getElementById("o") as HTMLDialogElement;
+    const i = d.getElementById("i")!;
+    const ev: string[] = [];
+    for (const t of ["toggle", "beforetoggle", "close", "cancel"])
+      d.addEventListener(t, (e) => ev.push(`${t}:${(e.target as Element).id}`), true);
+    o.showModal();
+    i.showPopover();
+    d.querySelector("input")!.focus();
+    ev.length = 0;
+    await userEvent.keyboard("{Escape}");
+    await flushFor(50);
+    console.log(browserName, "raw dialog order", ev.join(","));
+    iframe.remove();
+  });
+  it("raw activation after shows", async () => {
+    const iframe = await frame(
+      `<div popover id="o"><button>o</button><div popover id="i"><button id="b" style="width:100px;height:40px">b</button><input></div></div>`,
+    );
+    const d = iframe.contentDocument!;
+    const o = d.getElementById("o")!;
+    const i = d.getElementById("i")!;
+    o.showPopover();
+    i.showPopover();
+    const b = d.getElementById("b")!;
+    const fr = iframe.getBoundingClientRect();
+    const r = b.getBoundingClientRect();
+    const p = toPagePoint(
+      fr.left + iframe.clientLeft + r.left + 5,
+      fr.top + iframe.clientTop + r.top + 5,
+    );
+    await commands.mouse("click", p.x, p.y);
+    await flushFor(50);
+    console.log(
+      browserName,
+      "act after",
+      iframe.contentWindow!.navigator.userActivation.hasBeenActive,
+      shown(o),
+      shown(i),
+    );
+    await userEvent.keyboard("{Escape}");
+    await flushFor(50);
+    console.log(browserName, "act after esc", shown(o), shown(i));
+    iframe.remove();
+  });
+  it("raw dialog keydown preventDefault", async () => {
+    const iframe = await frame(
+      `<dialog id="o"><button>o</button><div popover id="i"><input></div></dialog>`,
+    );
+    const d = iframe.contentDocument!;
+    const o = d.getElementById("o") as HTMLDialogElement;
+    const i = d.getElementById("i")!;
+    o.showModal();
+    i.showPopover();
+    d.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") e.preventDefault();
+    });
+    d.querySelector("input")!.focus();
+    await userEvent.keyboard("{Escape}");
+    await flushFor(50);
+    console.log(browserName, "raw dialog pd", shown(o), shown(i));
+    iframe.remove();
+  });
+  for (const [name, App] of Object.entries(APPS)) {
+    for (const mode of ["client", "hydrate"]) {
+      it(`${name} ${mode}`, async () => {
+        log.length = 0;
+        const iframe = await frame(mode === "hydrate" ? renderToString(<App />) : "");
+        const d = iframe.contentDocument!;
+        await act(async () => {
+          if (mode === "hydrate") hydrateRoot(d.getElementById("root")!, <App />);
+          else createRoot(d.getElementById("root")!).render(<App />);
+        });
+        await flushFor(50);
+        const o = d.querySelector("[aria-label=outer]")!;
+        const i = d.querySelector("[aria-label=inner]")!;
+        const before = [shown(o), shown(i), d.activeElement?.tagName];
+        await userEvent.keyboard("{Escape}");
+        await flushFor(100);
+        console.log(
+          browserName,
+          name,
+          mode,
+          JSON.stringify(before),
+          "->",
+          shown(o),
+          shown(i),
+          log.join(" | "),
+        );
+        iframe.remove();
+      });
+    }
+  }
+});
