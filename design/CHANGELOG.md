@@ -21290,3 +21290,28 @@ back": a quiet return still runs "hide all popovers until"). Corrects the step-3
   kept focus through its hide, and the menu's first item does not take it back after this
   row's synthetic `contextmenu` move.
 - **N6.** The sentence in 3.9.16 "Coming back".
+
+## 2026-12-05, #260: close-watcher grouping before the first interaction (`dev/260`)
+
+Decided by the user (option 1 of `memo/developer/issue-260.md`): accept the platform rule and
+document it; no code change. Sections changed: overlay-open-state.md 3.9.16 (the Escape row of
+the nested-layer table), conventions 15 ("Against the native close watchers").
+
+- **Cause.** Found in dogfood run 9 (F1) as "nested `defaultOpen` popups at hydration: one Escape
+  closes both". Not hydration: HTML's "establish a close watcher" adds a watcher to the last
+  group once the window has as many groups as it is allowed (1, plus one per user activation),
+  and a close request closes a whole group. Layers shown before the user's first interaction
+  share one group; a click after the shows does not split it. The raw `showPopover()` /
+  `showModal()` do the same in Chromium and Firefox; a client mount in a document without
+  activation does too. The dogfood rows that looked right had a click before the shows.
+- **Reports.** Each popup the platform hid reports its own `"dismiss"`, except one removed
+  before its event arrives (3.9.2): Chromium fires a modal dialog's `close` before the inner
+  popover's `toggle`, the Dialog's close unmounts its content, and only the Dialog reports.
+  Firefox fires the inner `toggle` first and reports both.
+- **Rejected.** Cancelling the Escape `keydown` (which both engines honour) and closing the
+  topmost layer in JS: it defeats the browser's anti-abuse rule, misses Android back and other
+  close requests, and group membership is not observable. Re-showing grouped layers at the first
+  activation: no help for a first Escape, which is no activation.
+- **Tests.** `internal/overlay/close-watcher-group.browser.test.tsx`: the raw platform rows and
+  Popover-in-Popover, Menu-in-modal-Dialog, Popover-in-modal-Dialog hydrated in a fresh iframe,
+  without and with a click before hydration.

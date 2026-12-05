@@ -4196,7 +4196,9 @@ listener except another one on the window.
 
 **Against the native close watchers** (a modal `<dialog>`, `auto` and `hint` popovers,
 `closedby`), which are the engine's and which the library does not second-guess: rules 2 and
-3 are theirs (a canceled `keydown` is no close request). Rule 1 is theirs for the Escape an
+3 are theirs (a canceled `keydown` is no close request). So is their grouping: close watchers
+established before the user's first interaction share one group, and one Escape closes all the
+layers of that group (3.9.16, the Escape row; the library does not cancel Escapes to undo it). Rule 1 is theirs for the Escape an
 IME takes: Chromium, driven through CDP, delivers it as `keyCode` 229 with `isComposing` and
 runs no close request (a modal dialog and an `auto` popover stay open). It is **deliberately
 stricter** in one case: an Escape the IME did not take while a composition is active

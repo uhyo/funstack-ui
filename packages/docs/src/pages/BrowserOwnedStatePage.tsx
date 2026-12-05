@@ -267,6 +267,17 @@ export function BrowserOwnedStatePage() {
         close request only for a cancelled <code>keydown</code>, and the library reads the same
         signal. An Escape pressed during an IME composition only ends the composition.
       </p>
+      <p>
+        This holds for layers shown after a user interaction. Layers the page shows by itself before
+        the user's first interaction (open at page load or hydration, both with{" "}
+        <code>defaultOpen</code>, or opened by a script or a timer) share one close-watcher group,
+        so one Escape or back gesture closes them all, as it does for the raw{" "}
+        <code>showPopover()</code> and <code>showModal()</code>: the browser's guard against pages
+        that trap the user. A later click does not split the group. Each popup the browser hid gets
+        its own <code>onOpenChange(false, {'{ reason: "dismiss" }'})</code>, except one removed with
+        its container before its event arrives (a removal is not reported): Chromium tells a modal
+        Dialog its close before a Popover or Menu inside it, so there only the Dialog reports.
+      </p>
       <ConceptExample component="Tooltip" href="/components/tooltip">
         <p>
           A Tooltip shown inside an open Dialog: the first Escape hides the tooltip and the dialog
