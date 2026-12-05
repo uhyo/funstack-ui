@@ -187,6 +187,20 @@ export function NavigationMenuPage() {
         </li>
       </ul>
 
+      <h4 id="surroundings-hide">When what is around it hides</h4>
+      <p>
+        Focus in the Item holds the panel open, so it does not come back with its surroundings. When
+        the Dialog, Drawer or Popover it is in closes (<code>keepMounted</code> or not), an
+        Accordion or Collapsible panel around it closes, a tab switches away, a{" "}
+        <code>&lt;Suspense&gt;</code> fallback is shown again over it or an{" "}
+        <code>&lt;Activity&gt;</code> hides it, an open panel closes: its Root gets{" "}
+        <code>onOpenChange(false, {'{ reason: "dismiss" }'})</code> once, and the panel is still
+        closed when they come back. A controlled Root whose parent keeps <code>open</code> refuses
+        the close and is shown again with them, without moving focus. In JS-free mode the panel is
+        hidden with them, which closes it. See{" "}
+        <a href="/components/popover#which-come-back">Which popups come back</a>.
+      </p>
+
       <h3 id="props">Props</h3>
       <h4>
         <code>NavigationMenu.Root</code>
@@ -264,7 +278,10 @@ export function NavigationMenuPage() {
                 Trigger or a followed Link: the library performs it at once and calls this with{" "}
                 <code>"activate"</code> (
                 <a href="/concepts/action-props#urgent-open">nothing waits</a>); the Trigger does
-                not open it (a development warning says so).
+                not open it (a development warning says so). Also when what is around it hides (
+                <a href="#surroundings-hide">When what is around it hides</a>): for a container the
+                library closes, that call runs inside React&apos;s commit, where a{" "}
+                <code>flushSync</code> makes React warn.
               </>
             ),
           },

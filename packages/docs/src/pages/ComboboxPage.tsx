@@ -391,6 +391,20 @@ if (shownLocale !== locale) {
         <code>allowCustomValue</code>.
       </p>
 
+      <h4 id="surroundings-hide">When what is around it hides</h4>
+      <p>
+        Focus in the input holds the listbox open, so it does not come back with its surroundings.
+        When the Dialog, Drawer or Popover it is in closes (<code>keepMounted</code> or not), an
+        Accordion or Collapsible panel around it closes, a tab switches away, a{" "}
+        <code>&lt;Suspense&gt;</code> fallback is shown again over it or an{" "}
+        <code>&lt;Activity&gt;</code> hides it, an open listbox closes: its Root gets{" "}
+        <code>onOpenChange(false, {'{ reason: "dismiss" }'})</code> once, and the listbox is still
+        closed when they come back. A controlled Root whose parent keeps <code>open</code> refuses
+        the close and is shown again with them, without moving focus. The typed text is left alone:
+        it reverts or commits only on a real <code>focusout</code>. See{" "}
+        <a href="/components/popover#which-come-back">Which popups come back</a>.
+      </p>
+
       <h3 id="props">Props</h3>
       <h4>
         <code>Combobox.Root</code>
@@ -466,7 +480,7 @@ if (shownLocale !== locale) {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, ComboboxOpenChangeDetails>",
             description:
-              'Facts only: the listbox was closed without the library closing it on request. Always `false`. `details.reason`: `"dismiss"` (Escape, focus leaving the input, a click outside, a Clear click while open, another popover opening, script) or `"activate"` (a [foreign invoker](/concepts/browser-owned-state#foreign-invoker), whose press does not move focus out of the input, so the text is left as typed; a Trigger rendered as another element, pressed while open). Called synchronously in the browser\'s `toggle` event, outside any transition, and not awaited: nothing is pending and no view transition runs. In controlled mode set state directly here (`onOpenChange={setOpen}`), never in `startTransition` or after an `await`; a parent that keeps `open` gets the listbox shown again at once, with focus left where the dismissal put it. May return a promise (a Server Function); a rejection or a throw goes to `reportError`. On a controlled Root with no `openChangeAction`, also a part\'s close (a pick, the Trigger while open): the library performs it at once and calls this with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
+              'Facts only: the listbox was closed without the library closing it on request. Always `false`. `details.reason`: `"dismiss"` (Escape, focus leaving the input, a click outside, a Clear click while open, another popover opening, script) or `"activate"` (a [foreign invoker](/concepts/browser-owned-state#foreign-invoker), whose press does not move focus out of the input, so the text is left as typed; a Trigger rendered as another element, pressed while open). Called synchronously in the browser\'s `toggle` event, outside any transition, and not awaited: nothing is pending and no view transition runs. In controlled mode set state directly here (`onOpenChange={setOpen}`), never in `startTransition` or after an `await`; a parent that keeps `open` gets the listbox shown again at once, with focus left where the dismissal put it. May return a promise (a Server Function); a rejection or a throw goes to `reportError`. On a controlled Root with no `openChangeAction`, also a part\'s close (a pick, the Trigger while open): the library performs it at once and calls this with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)). Also when what is around it hides ([When what is around it hides](#surroundings-hide)): for a container the library closes, that call runs inside React\'s commit, where a `flushSync` makes React warn.',
           },
           {
             name: "allowCustomValue",

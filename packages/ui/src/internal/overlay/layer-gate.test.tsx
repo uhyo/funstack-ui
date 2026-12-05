@@ -334,7 +334,7 @@ describe("closing walks and the fact-hide helper (#259)", () => {
                   shown.delete(id);
                 },
           partOfLayer: kind === "part" || kind === "submenu",
-          closesWhenHidden: kind === "menu" || kind === "submenu",
+          closesWhenHidden: () => kind === "menu" || kind === "submenu",
         },
       },
     );
@@ -387,8 +387,47 @@ describe("closing walks and the fact-hide helper (#259)", () => {
     // A panel that closes, or a boundary that hid it, asks the menu to step out.
     menu.stepOut(false);
     expect(log).toEqual(["close submenu directly", "step out popover", "close menu directly"]);
+    // Hidden with its surroundings while open in state, until shown again or found closed: a
+    // controlled parent may refuse the close, and the pending-open closes must not act on it.
+    expect(menu.steppedOut()).toBe(true);
+    expect(submenu.steppedOut()).toBe(true);
+    menu.shown();
     expect(menu.steppedOut()).toBe(false);
-    expect(submenu.steppedOut()).toBe(false);
+  });
+
+  it("a popup that closes only sometimes (an interest Popover) is asked when the step out comes (#263)", () => {
+    const shown = new Set(["dialog", "popover"]);
+    const log: string[] = [];
+    const node = element("popover");
+    let interest = false;
+    const popover = createLayerGate(
+      { current: node },
+      {
+        current: {
+          isShown: () => shown.has("popover"),
+          stepOut: () => {
+            log.push("step out popover");
+            shown.delete("popover");
+          },
+          hiddenByLayerShow: true,
+          closeWithLayer: (_element, _shown, direct) => {
+            log.push(`close popover${direct ? " directly" : ""}`);
+            shown.delete("popover");
+          },
+          partOfLayer: false,
+          closesWhenHidden: () => interest,
+        },
+      },
+    );
+    popover.see(node);
+    const dialog = layer("dialog", shown, log);
+    dialog.adopt(popover);
+    dialog.closeNested();
+    expect(log).toEqual(["step out popover"]);
+    shown.add("popover");
+    interest = true;
+    dialog.closeNested();
+    expect(log).toEqual(["step out popover", "close popover directly"]);
   });
 
   it("a container's closing walk closes a menu inside it directly, and its submenu (#263)", () => {

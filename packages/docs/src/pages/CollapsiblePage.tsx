@@ -207,7 +207,7 @@ export function CollapsiblePage() {
         }
         owned={"`data-disabled`."}
         note={
-          'No `keepMounted`: closed content is always in the DOM, which keeps it searchable. No `data-open` either: select `details:open > .panel`. A popup open inside the Panel when it closes leaves the screen with it, still open and with no `onOpenChange`, and is shown again without moving focus when it opens (a modal Dialog takes focus; a Menu closes instead, with a `"dismiss"`: [Popups inside a popup](/components/popover#nested-popups)); one open on mount inside a closed Panel is shown when it opens. A popup in JS-free mode inside it is closed with it.'
+          'No `keepMounted`: closed content is always in the DOM, which keeps it searchable. No `data-open` either: select `details:open > .panel`. A popup open inside the Panel when it closes leaves the screen with it, still open and with no `onOpenChange`, and is shown again without moving focus when it opens (a modal Dialog takes focus); a popup held open by focus or the pointer (a Menu, a Combobox or MultiSelect listbox, a NavigationMenu panel, a HoverCard) closes instead, with a `"dismiss"` ([Which popups come back](/components/popover#which-come-back)); one open on mount inside a closed Panel is shown when it opens. A popup in JS-free mode inside it is closed with it.'
         }
       />
 

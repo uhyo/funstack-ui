@@ -118,11 +118,13 @@ export interface LayerDriver<Popup extends HTMLElement> {
    */
   readonly partOfLayer?: boolean | undefined;
   /**
-   * The popup never steps out (a menu, #263): every step out asked of it (a walk of its layer, a
-   * panel that closes, a boundary that hid it, its own before its layer's show) is a direct close
-   * instead. Needs `closeWithLayer`.
+   * Whether the popup never steps out now (conventions 3.9.16, "Which popups come back": focus
+   * or interest holds it open; #263): every step out asked of it (a walk of its layer, a panel
+   * that closes, a boundary that hid it, its own before its layer's show) is a direct close
+   * instead. Read when the step out is asked (a Popover closes only during an interest open).
+   * Needs `closeWithLayer`.
    */
-  readonly closesWhenHidden?: boolean | undefined;
+  readonly closesWhenHidden?: (() => boolean) | undefined;
 }
 
 export interface OwnLayerGate extends LayerGate, NestedLayer {
@@ -242,6 +244,10 @@ export function createLayerGate<Popup extends HTMLElement>(
   // by the close reports from its own cleanup). Closed directly (#263: a step out turned into a
   // close, or a popup that is not a part of its layer), its parts inside close directly too: its
   // close commit may unmount them before the `toggle` of its hide would reach them.
+  // A direct close of a shown popup leaves it "stepped out" for `isSteppedOut` until it is shown
+  // again or found closed: a controlled parent that refuses the close keeps it open and hidden
+  // with its surroundings, and the closes a component has for a pending open must not act on it
+  // (popover.md 2.5).
   const closeWith = (direct: boolean): void => {
     const close = driver.current.closeWithLayer;
     if (close === undefined) return;
@@ -249,11 +255,14 @@ export function createLayerGate<Popup extends HTMLElement>(
     closeNested(self);
     const current = element();
     if (current === null) return;
-    stepped = false;
-    close(current, driver.current.isShown(current), self);
+    const shown = driver.current.isShown(current);
+    stepped = self && shown;
+    close(current, shown, self);
   };
+  const closesWhenHidden = (): boolean =>
+    driver.current.closeWithLayer !== undefined && driver.current.closesWhenHidden?.() === true;
   const stepOut = (popoversOnly: boolean): void => {
-    if (driver.current.closesWhenHidden === true && driver.current.closeWithLayer !== undefined) {
+    if (closesWhenHidden()) {
       closeWith(true);
       return;
     }
@@ -304,8 +313,8 @@ export function createLayerGate<Popup extends HTMLElement>(
     },
     stepOut,
     closeWithLayer: (direct) => {
-      if (driver.current.closeWithLayer === undefined) stepOut(false);
-      else closeWith(direct);
+      if (driver.current.partOfLayer === true || closesWhenHidden()) closeWith(direct);
+      else stepOut(false);
     },
     steppedOut: () => stepped && !isShown(),
     shown: () => {

@@ -522,7 +522,12 @@ nothing is in flight or when the rendered value is the latest intent (Dialog 2.5
       not reported again (closed already, or open because a controlled parent refused the
       close: its next show is then the refused re-open's, no initial focus). Unmounted with its
       layer's content, the unmount check reports it as for a submenu ("Removed with its
-      layer").
+      layer"). An interest open ends with that close: a later open by the Trigger is not an
+      interest open. When its own step out before its layer's show closes it, that run of its
+      apply effect neither shows it nor queues it on the layer: the commit of the report decides
+      (a refused close re-runs it hidden and queues then), so the layer's show cannot bring it
+      back with initial focus first. A direct close leaves the popup "hidden with its
+      surroundings" for `isSteppedOut` until it is shown again or found committed closed.
     - **A Popup in JS-free mode** inside a layer or a boundary that hides is hidden with it
       (`hidePopover()` / `close()`), which closes it: the DOM is its state, the Trigger's
       `data-open` follows it, and it is not shown again. It registers on the enclosing gate

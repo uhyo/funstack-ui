@@ -94,10 +94,13 @@ export interface UsePopoverPopupOptions {
   readonly closesWithLayer?: boolean | undefined;
   /**
    * The popup closes, rather than step out, whenever what is around it hides: a layer the library
-   * hides, a panel that closes, a boundary that hides it (a menu, conventions 3.9.16, "A menu
-   * closes when what is around it hides"; #263). As a fact, reported directly.
+   * hides, a panel that closes, a boundary that hides it, as a fact reported directly
+   * (conventions 3.9.16, "Which popups come back": focus or interest holds it open; #263).
+   * `true`: always (Menu, the Combobox and MultiSelect listboxes, a NavigationMenu panel,
+   * HoverCard). `"interest"`: while its current open is an interest open (Popover, popover.md
+   * 2.9), read when the step out is asked.
    */
-  readonly closesWhenHidden?: boolean | undefined;
+  readonly closesWhenHidden?: boolean | "interest" | undefined;
 }
 
 export interface PopoverPopupHook {
@@ -334,13 +337,20 @@ export function usePopoverPopup(
     show: showPopup,
     // A container's show hides a popover ("hide all popovers until").
     hiddenByLayerShow: true,
-    closesWithLayer:
-      options.closesWithLayer || options.closesWhenHidden
+    closes:
+      options.closesWithLayer === true ||
+      (options.closesWhenHidden !== undefined && options.closesWhenHidden !== false)
         ? {
             partOfLayer: options.closesWithLayer === true,
-            whenHidden: options.closesWhenHidden === true,
-            // As `stepOut`'s hide: the echo marked, no wait, no focus return.
-            hide: (element) => stepOutPopup(element),
+            whenHidden: () =>
+              options.closesWhenHidden === true ||
+              (options.closesWhenHidden === "interest" && interest.isInterestOpen()),
+            // As `stepOut`'s hide: the echo marked, no wait, no focus return. The open it ends is
+            // over, an interest open included (its `toggle` may go unheard under a boundary).
+            hide: (element) => {
+              stepOutPopup(element);
+              interest.noteClosed();
+            },
             // The fact with no event heard (the close commit hid the content first): what the
             // `toggle` listener does for a fact, then the Root.
             report: () => {

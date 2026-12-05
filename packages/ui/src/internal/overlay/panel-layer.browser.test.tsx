@@ -75,6 +75,7 @@ const NESTED: readonly NestedCase[] = [
   POPOVER,
   {
     name: "Combobox",
+    closesWhenHidden: true,
     render: (onOpenChange) => (
       <Combobox.Root defaultOpen onOpenChange={onOpenChange}>
         <Combobox.Label>Command</Combobox.Label>

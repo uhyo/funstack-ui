@@ -21487,3 +21487,57 @@ restates what `dev/263` does.
   Combobox, MultiSelect, NavigationMenu, HoverCard, Accordion, Collapsible, Tabs), the agent
   skill's sentence, and the source comment in `menu-popup.tsx` that cites the old paragraph
   title.
+
+## 2026-12-05, #263: the closing kinds implemented (`dev/263`)
+
+Implements the criterion of the entry "#259 / #263: one test for which popups come back"
+(`design/stepout`), which the user confirmed in full: the Combobox and MultiSelect listboxes, a
+library-mode NavigationMenu panel, HoverCard and a Popover during an interest open close
+(`"dismiss"`) when their surroundings hide; a controlled popup whose parent refuses is shown
+again with its surroundings without moving focus, for every closing kind; submenus close
+(confirmed). Also the fixes of `memo/reviewer/review-263.md`. Sections changed: popover.md 2.5
+("Closes when hidden": the interest open ends with the close, the own step out before the
+layer's show neither shows nor queues, `isSteppedOut` after a direct close).
+
+- **Mechanism.** The `closesWhenHidden` flag of #263, now a function the gate reads when a step
+  out is asked (`LayerDriver.closesWhenHidden?: () => boolean`); `usePopoverPopup` takes
+  `closesWhenHidden: true | "interest"`. `true` on Menu, Combobox, MultiSelect, NavigationMenu
+  and HoverCard Popups; `"interest"` on Popover, true while `useInterestDismiss` says the current
+  open is the interest invoker's (`isInterestOpen()`). A popup without the flag in effect is
+  stepped out by its layer's closing walk as before (the gate checks `partOfLayer` or the flag
+  before closing), and its unmount is never reported.
+- **Interest state under a boundary.** The interest flag was cleared by the element's detach
+  (`reset()`), which a boundary runs before the end-of-commit check reads it: the interest
+  Popover stepped out. `reset()` keeps it; it ends at the popup's hidden `toggle`, at the next
+  routed open, and at a direct close (which may go unheard under a boundary), so a later Trigger
+  open is not taken for an interest open (row).
+- **Refused closes and the pending-open guards.** A direct close of a shown popup now leaves the
+  gate's `stepped` set (cleared when it is shown again or a run finds it committed closed), so
+  `isSteppedOut` covers a refused close waiting for its surroundings: NavigationMenu's
+  focus-leave request does not act on it (row: a controlled Item in a `keepMounted` Drawer whose
+  parent refuses: no `openChangeAction(false)`, shown again at the reopen without focus).
+- **Review N1.** The apply effect's own step out before its layer's show: when it closed the
+  popup, the run neither shows nor queues it (`closedByStepOut`). No row reaches that branch
+  (the reviewer instrumented it; every container close walks first): the guard is by reading.
+- **Review N2.** `ApplyOpenStateOptions.closesWithLayer` is renamed `closes` (`partOfLayer`,
+  `whenHidden()`).
+- **Review N3.** The public `onOpenChange` rows of Menu, Combobox, MultiSelect, HoverCard and
+  NavigationMenu, and the Popover page's "Which popups come back", say the call runs inside
+  React's commit for a container the library closes, where `flushSync` warns.
+- **Review N4.** The focus rows assert the design's guarantee: focus is not inside what hid; a
+  Popover container ends on its Trigger.
+- **To verify, results** (Chromium and Firefox locally, WebKit in CI): (1) a Tooltip inside a
+  `keepMounted` Popover closed by state with the pointer resting on its Trigger is hidden by its
+  own rules (row); (2) a HoverCard hidden by a boundary while its close delay runs reports once,
+  nothing when the delay ends (row); (3) a Combobox under a boundary: the close leaves the typed
+  text alone when no `focusout` comes (row; text typed without focus moving to the input);
+  whether an engine delivers a `focusout` for a focused input under `<Activity>` was not probed;
+  (4) a pending open hidden with its surroundings: out of scope, unchanged.
+- **Rows.** The container, boundary, panel and nested-layer matrices mark Combobox, MultiSelect,
+  HoverCard and NavigationMenu (added to the container and boundary matrices) as closing kinds;
+  `fact-hide-step-out` (a Combobox in a HoverCard that loses interest closes once);
+  `container-step-out` (Combobox with focus inside a `keepMounted` Popover or Dialog; the text
+  row; the NavigationMenu Drawer row, plain and refused); new `closes-when-hidden` (interest
+  Popover, a Trigger open after it, HoverCard close delay, Tooltip); jsdom gate rows (the flag
+  read per step out; `isSteppedOut` after a direct close). With the five new flags off, 97
+  browser rows fail in Chromium.

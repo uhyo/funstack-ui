@@ -192,16 +192,16 @@ export function PopoverPage() {
 
       <h4 id="nested-popups">Popups inside a popup</h4>
       <p>
-        A popup open inside another one (a Popover, Combobox or Dialog in a Popover's content)
-        changes state only through its own request or its own dismissal. When the library closes the
-        outer popup (its Close part or Trigger from the keyboard, a controlled{" "}
-        <code>open={"{false}"}</code>, an item's activation, focus leaving a Menu or Combobox, lost
-        interest), the inner one leaves the screen with it, still open in state:{" "}
-        <code>onOpenChange</code> is not called, its Trigger keeps <code>data-open</code>, and it is
-        shown again, on top, the next time the outer popup opens (if it is still mounted: content
-        without <code>keepMounted</code> remounts from its <code>defaultOpen</code>). Dialogs,
-        AlertDialogs and Drawers do the same for what is open inside them, also when a swipe
-        dismisses a Drawer: the library performs that close, so it is not a press outside.
+        A popup open inside another one (a Popover or Dialog in a Popover's content) changes state
+        only through its own request or its own dismissal. When the library closes the outer popup
+        (its Close part or Trigger from the keyboard, a controlled <code>open={"{false}"}</code>, an
+        item's activation, focus leaving a Menu or Combobox, lost interest), the inner one leaves
+        the screen with it, still open in state: <code>onOpenChange</code> is not called, its
+        Trigger keeps <code>data-open</code>, and it is shown again, on top, the next time the outer
+        popup opens (if it is still mounted: content without <code>keepMounted</code> remounts from
+        its <code>defaultOpen</code>). Dialogs, AlertDialogs and Drawers do the same for what is
+        open inside them, also when a swipe dismisses a Drawer: the library performs that close, so
+        it is not a press outside.
       </p>
       <p>
         What the browser does itself is reported as before, for each popup it hides. Escape closes
@@ -217,26 +217,48 @@ export function PopoverPage() {
         <code>openChangeAction(false)</code>, called in the click, runs first.
       </p>
       <p>
-        <strong>A Menu is the exception.</strong> A menu is useless on screen without focus (its
-        arrow keys and typeahead act on the focused item), so it never waits hidden: when what is
-        around it hides, in any of the ways on this page, an open Menu closes, with{" "}
-        <code>onOpenChange(false, {'{ reason: "dismiss" }'})</code> once and its submenus with it,
-        and it is still closed when that comes back. A controlled Menu whose parent keeps{" "}
-        <code>open</code> is shown again with what is around it, without moving focus. This holds
-        for every menu: a Trigger&apos;s, a ContextTrigger&apos;s, a Menubar&apos;s, and a submenu,
-        which also closes whenever its own menu closes (see <a href="/components/menu">Menu</a>).
-      </p>
-      <p>
         The same holds when what hides is not a popup: a <code>keepMounted</code> Tabs panel
         switched away, an Accordion or Collapsible panel that closes, a{" "}
         <code>&lt;Suspense&gt;</code> fallback shown again over content that was shown, an{" "}
-        <code>&lt;Activity&gt;</code> of your own. A popup open inside (a Menu aside) leaves the
-        screen with it, still open and with no <code>onOpenChange</code>, and comes back with it{" "}
+        <code>&lt;Activity&gt;</code> of your own. A popup open inside leaves the screen with it,
+        still open and with no <code>onOpenChange</code>, and comes back with it{" "}
         <strong>without moving focus</strong> (the commit that brings it back may be an arrow key on
         a tab, or data arriving while the user types elsewhere); a modal Dialog takes focus, as it
         must. A popup in JS-free mode inside any of them, or inside a popup the library closes, is
         closed with it (the DOM is its only state) and is not shown again. Content you hide with
         your own CSS is not covered: close the popup first.
+      </p>
+      <h5 id="which-come-back">Which popups come back</h5>
+      <p>
+        One question decides:{" "}
+        <strong>
+          would the popup still be open if the user had only moved focus and the pointer away from
+          it?
+        </strong>{" "}
+        A hide takes both away. A Popover (opened by its Trigger or by state, whatever its content),
+        a Dialog, an AlertDialog and a Drawer stay open until they are dismissed or closed, so they
+        step out and come back, as above. The popups that focus or the pointer hold open do not: a{" "}
+        <a href="/components/menu">Menu</a> (with a ContextTrigger&apos;s and a Menubar&apos;s
+        menus, and submenus), a <a href="/components/combobox">Combobox</a> or{" "}
+        <a href="/components/multi-select">MultiSelect</a> listbox, a{" "}
+        <a href="/components/navigation-menu">NavigationMenu</a> panel, a{" "}
+        <a href="/components/hover-card">HoverCard</a>, and a Popover opened by interest (
+        <code>interestfor</code>). When what is around one of them hides, in any of the ways above,
+        it <strong>closes</strong>: its Root gets{" "}
+        <code>onOpenChange(false, {'{ reason: "dismiss" }'})</code> once (no{" "}
+        <code>details.event</code>, no <code>openChangeAction</code>), a menu&apos;s open submenus
+        close with it, and it is still closed when its surroundings come back. A Tooltip, which has
+        no open state, is hidden by its own pointer and focus rules.
+      </p>
+      <p>
+        A controlled popup whose parent keeps <code>open</code> refuses that close: it stays hidden
+        while its surroundings are, and is shown again with them, without moving focus. Focus is
+        never left inside what hid (a Popover container hands it to its Trigger; elsewhere the
+        browser decides). For a container the library closes, that <code>onOpenChange</code> runs
+        inside React&apos;s commit (the container&apos;s layout effect): set state directly, as in
+        every <code>onOpenChange</code>; a <code>flushSync</code> there makes React warn. A
+        Combobox&apos;s typed text is left alone by the close: it reverts or commits only on a real{" "}
+        <code>focusout</code>.
       </p>
 
       <h3 id="props">Props</h3>

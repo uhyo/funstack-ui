@@ -282,7 +282,9 @@ describe("a fact hide the library performs steps out what is open inside (#259)"
         );
       }
 
-      it("lost interest: the card's fact, nothing for the popup inside; back with the card", async () => {
+      it("lost interest: the card's fact; the Combobox inside closes with it, once (#263)", async () => {
+        // A Combobox listbox is held open by focus in its input: it closes rather than step out
+        // (conventions 3.9.16, "Which popups come back"), still through the one helper.
         const onOuter = vi.fn<OnOpenChange>();
         const onInner = vi.fn<OnOpenChange>();
         hoverCard(onOuter, onInner);
@@ -291,11 +293,18 @@ describe("a fact hide the library performs steps out what is open inside (#259)"
         await settle(() => expect(shown("inner")).toBe(true));
         const away = centre(byId("outside"));
         await act(async () => mouse.move(away.x, away.y));
-        await expectSteppedOut(onOuter, onInner, "outer");
+        await settle(() => expect(shown("outer")).toBe(false));
+        await flushFor(50);
+        expect(onOuter).toHaveBeenCalledWith(false, expect.objectContaining({ reason: "dismiss" }));
+        expect(shown("inner")).toBe(false);
+        expect(onInner).toHaveBeenCalledTimes(1);
+        expect(onInner).toHaveBeenCalledWith(false, expect.objectContaining({ reason: "dismiss" }));
+        expect(byId("inner-trigger")).not.toHaveAttribute("data-open");
         await act(async () => mouse.move(at.x, at.y));
-        await settle(() => expect(shown("inner")).toBe(true));
-        await flushFor(0);
-        expect(onInner).not.toHaveBeenCalled();
+        await settle(() => expect(shown("outer")).toBe(true));
+        await flushFor(50);
+        expect(shown("inner")).toBe(false);
+        expect(onInner).toHaveBeenCalledTimes(1);
         await act(async () => mouse.move(away.x, away.y));
       });
     });

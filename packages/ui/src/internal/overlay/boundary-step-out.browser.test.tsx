@@ -22,7 +22,10 @@ import {
 } from "../../__tests__/browser-helpers.js";
 import { Combobox } from "../../combobox/index.js";
 import { Dialog } from "../../dialog/index.js";
+import { HoverCard } from "../../hover-card/index.js";
 import { Menu } from "../../menu/index.js";
+import { MultiSelect } from "../../multi-select/index.js";
+import { NavigationMenu } from "../../navigation-menu/index.js";
 import { Popover } from "../../popover/index.js";
 import { Tabs } from "../../tabs/index.js";
 
@@ -106,6 +109,7 @@ const NESTED: readonly NestedCase[] = [
   POPOVER,
   {
     name: "Combobox",
+    closesWhenHidden: true,
     render: (onOpenChange) => (
       <Combobox.Root defaultOpen onOpenChange={onOpenChange}>
         <Combobox.Label>Command</Combobox.Label>
@@ -119,6 +123,55 @@ const NESTED: readonly NestedCase[] = [
     ),
   },
   MENU,
+  {
+    name: "MultiSelect",
+    closesWhenHidden: true,
+    render: (onOpenChange) => (
+      <MultiSelect.Root defaultOpen onOpenChange={onOpenChange}>
+        <MultiSelect.Label>Toppings</MultiSelect.Label>
+        <MultiSelect.Trigger data-testid="inner-trigger">
+          <MultiSelect.Value placeholder="Choose" />
+        </MultiSelect.Trigger>
+        <MultiSelect.Popup data-testid="inner">
+          <MultiSelect.List>
+            <MultiSelect.Option value="olive">Olive</MultiSelect.Option>
+          </MultiSelect.List>
+        </MultiSelect.Popup>
+      </MultiSelect.Root>
+    ),
+  },
+  {
+    name: "HoverCard",
+    closesWhenHidden: true,
+    render: (onOpenChange) => (
+      <HoverCard.Root defaultOpen onOpenChange={onOpenChange}>
+        <HoverCard.Trigger
+          href="#ada"
+          data-testid="inner-trigger"
+          onClick={(event) => event.preventDefault()}
+        >
+          @ada
+        </HoverCard.Trigger>
+        <HoverCard.Popup data-testid="inner">Ada Lovelace</HoverCard.Popup>
+      </HoverCard.Root>
+    ),
+  },
+  {
+    name: "NavigationMenu panel",
+    closesWhenHidden: true,
+    render: (onOpenChange) => (
+      <NavigationMenu.Root aria-label="Site">
+        <NavigationMenu.List>
+          <NavigationMenu.Item defaultOpen onOpenChange={onOpenChange}>
+            <NavigationMenu.Trigger data-testid="inner-trigger">Products</NavigationMenu.Trigger>
+            <NavigationMenu.Popup data-testid="inner">
+              <NavigationMenu.Link href="#analytics">Analytics</NavigationMenu.Link>
+            </NavigationMenu.Popup>
+          </NavigationMenu.Item>
+        </NavigationMenu.List>
+      </NavigationMenu.Root>
+    ),
+  },
   dialogCase(false),
   dialogCase(true),
 ];

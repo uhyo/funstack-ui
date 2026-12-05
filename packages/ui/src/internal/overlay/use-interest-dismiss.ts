@@ -18,6 +18,11 @@ export interface InterestDismiss {
   takeLostInterest(): boolean;
   /** The popup element detached: cancels a pending hide and forgets everything. Stable. */
   reset(): void;
+  /**
+   * Whether the popup's current open is the interest invoker's interest open (until its hide):
+   * such a Popover closes rather than step out when what is around it hides (#263).
+   */
+  isInterestOpen(): boolean;
 }
 
 /**
@@ -106,8 +111,20 @@ export function useInterestDismiss(
     interestHideTask.current = undefined;
     interestHide.current = false;
     interestInvoker.current = null;
-    interestOpen.current = false;
+    // `interestOpen` is kept: it describes the current open until its hide (`noteClosed`, a
+    // replayed lost hide) or the next open (`noteOpen`), and a boundary that hides a shown popup
+    // detaches the element before the step out reads it (`isInterestOpen`, #263).
   }, []);
 
-  return { onInterest, onLoseInterest, noteOpen, noteClosed, takeLostInterest, reset };
+  const isInterestOpen = (): boolean => interestOpen.current;
+
+  return {
+    onInterest,
+    onLoseInterest,
+    noteOpen,
+    noteClosed,
+    takeLostInterest,
+    reset,
+    isInterestOpen,
+  };
 }
