@@ -202,11 +202,14 @@ describe("Escape decided last with a real key (#194)", () => {
       const button = screen.getByTestId("in-inner");
       act(() => button.focus());
       escapeTwice(button);
+      // The `close` events are tasks queued at each close: under load a round of `settle` can
+      // see both dialogs closed before the second event's task ran (#270). Waited for with the
+      // state; the order is still exact (a wrong order never equals).
       await settle(() => {
         expect(inner.open).toBe(false);
         expect(outer.open).toBe(false);
+        expect(closed).toEqual(["inner", "outer"]);
       });
-      expect(closed).toEqual(["inner", "outer"]);
     });
   });
 

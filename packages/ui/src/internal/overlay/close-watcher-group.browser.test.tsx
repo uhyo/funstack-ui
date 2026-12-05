@@ -222,14 +222,13 @@ describe("nested popups open at hydration", () => {
       if (!c.dialog) {
         // A popover container: the inner `toggle` comes first, while the inner is mounted.
         expect(innerCalls).toEqual([[false, "dismiss"]]);
-      } else if (browserName === "chromium") {
-        // Chromium fires the dialog's `close` before the inner `toggle`: the Dialog's close
-        // unmounts its content, and the inner popup is a removal, which is not reported (3.9.2).
-        expect(innerCalls).toEqual([]);
       } else if (browserName === "firefox") {
         expect(innerCalls).toEqual([[false, "dismiss"]]);
       } else {
-        // WebKit: either order is a documented outcome.
+        // Chromium usually fires the dialog's `close` before the inner `toggle`: the Dialog's
+        // close unmounts its content, and the inner popup is a removal, which is not reported
+        // (3.9.2). Under load the `toggle` came first in a full run (#270), and WebKit varies
+        // too: either order is a documented outcome (overlay-open-state.md 3.9.16).
         expect([[], [[false, "dismiss"]]]).toContainEqual(innerCalls);
       }
     });

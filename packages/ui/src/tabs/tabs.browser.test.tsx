@@ -168,7 +168,13 @@ describe("Tabs aria-controls names a mounted Panel only (#241, conventions 1.1.1
 
     d.resolve();
     await expect.poll(() => screen.queryByText("Billing settings")).not.toBeNull();
-    expect(tab("Billing")).toHaveAttribute("aria-controls", panelIdOf(tab("Billing")));
+    // The Panel mounts in the view transition's update callback; the presence it registers
+    // re-renders the Tabs in React's work after `ready` (the next row), so the text can be in the
+    // DOM a frame before the reference (#270): wait for the reference, then for the transition.
+    await expect
+      .poll(() => tab("Billing").getAttribute("aria-controls"))
+      .toBe(panelIdOf(tab("Billing")));
+    await viewTransitionFinished();
     expect(tab("General")).not.toHaveAttribute("aria-controls");
     expect(await axeViolations(box)).toEqual([]);
   });

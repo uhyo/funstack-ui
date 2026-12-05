@@ -2,8 +2,8 @@
 // memo/architect/probes-251): requests the library makes that no consumer action is behind do not
 // wait for a save pending elsewhere, and an urgent controlled value wins over a held request.
 // Next to `not-held.browser.test.tsx` (#206), with real `showModal()` / `showPopover()`, a real
-// pointer for the Combobox picks and a 1.5 s save: an awaited Button action, pending while the
-// row acts.
+// pointer for the Combobox picks and a save: an awaited Button action, pending while the row
+// acts and settled by the row (`settleSave`), so a slow machine cannot end it mid-row (#270).
 //
 // The rows run outside React's act environment: the deferred render, the held transition and the
 // view transition land on their own schedule, which is what is measured. "At once" is asserted as
@@ -20,7 +20,7 @@ import { Dialog } from "../dialog/index.js";
 import { Drawer } from "../drawer/index.js";
 import { Menu } from "../menu/index.js";
 import { Popover } from "../popover/index.js";
-import { leaveActEnvironment, sleep, spyViewTransitions } from "./browser-helpers.js";
+import { leaveActEnvironment, onCleanup, sleep, spyViewTransitions } from "./browser-helpers.js";
 
 const SAVE_MS = 1500;
 /** "At once": far below the save, with room for a slow CI frame. */
@@ -52,15 +52,24 @@ async function holds(check: () => boolean, ms: number): Promise<boolean> {
 
 const savePending = () => $("save")?.hasAttribute("data-pending") ?? false;
 
-/** Starts the unrelated save and waits until it shows pending. */
+/** Settles the running save's action (a no-op when none runs). */
+let releaseSave: () => void = () => {};
+
+/**
+ * Starts the unrelated save and waits until it shows pending. It stays pending until
+ * `settleSave()` (or the test's teardown) settles it: a timed save ran out under load before the
+ * row looked (#270).
+ */
 async function startSave(): Promise<void> {
   $("save")!.click();
+  onCleanup(() => releaseSave());
   expect(await within(savePending, 500)).not.toBeNull();
 }
 
 /** Leaves nothing pending for the next row: React's entangled action lane is module-wide. */
 async function settleSave(): Promise<void> {
-  await within(() => !savePending(), SAVE_MS + 1000);
+  releaseSave();
+  await within(() => !savePending(), 1000);
   await sleep(50);
 }
 
@@ -102,7 +111,14 @@ function Picker({
 
 function SaveButton() {
   return (
-    <Button data-testid="save" action={() => sleep(SAVE_MS)}>
+    <Button
+      data-testid="save"
+      action={() =>
+        new Promise<void>((resolve) => {
+          releaseSave = resolve;
+        })
+      }
+    >
       Save
     </Button>
   );
@@ -243,7 +259,7 @@ describe("#256: a held open, then the parent's urgent open={true} and open={fals
     );
   }
 
-  it("Dialog: shown within 100 ms of the urgent true, closed within 100 ms of the urgent false, while the save is pending", async () => {
+  it("Dialog: shown at once at the urgent true, closed at once at the urgent false, while the save is pending", async () => {
     leaveActEnvironment();
     const view = render(<HeldScene />);
     await sleep(50);
@@ -252,9 +268,9 @@ describe("#256: a held open, then the parent's urgent open={true} and open={fals
     $("trigger")!.click();
     expect(await holds(() => !dialogOpen("popup"), 200)).toBe(true);
     $("app-open")!.click();
-    expect(await within(() => dialogOpen("popup"), 100)).not.toBeNull();
+    expect(await within(() => dialogOpen("popup"), AT_ONCE_MS)).not.toBeNull();
     $("app-close")!.click();
-    expect(await within(() => !dialogOpen("popup"), 100)).not.toBeNull();
+    expect(await within(() => !dialogOpen("popup"), AT_ONCE_MS)).not.toBeNull();
     expect(savePending()).toBe(true);
     await settleSave();
     expect(await holds(() => !dialogOpen("popup"), 300)).toBe(true);

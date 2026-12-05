@@ -1,5 +1,13 @@
 "use client";
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import type {
   ComponentPropsWithRef,
   CSSProperties,
@@ -287,6 +295,8 @@ export function useDialogPopup(
   // also while a part's close is in flight) and `refusedFact` (conventions 3.9.4), as
   // usePopoverPopup's.
   const [flags] = useState(createPopupFlags);
+  // Re-renders the Popup so its apply effect runs again (a re-open the close's wait skipped).
+  const [, decideAgain] = useReducer((n: number) => n + 1, 0);
   const initialFocusTarget = useInitialFocusTarget(part, "dialog");
 
   // `held`: children stay mounted while the close animates (design 4.4).
@@ -485,7 +495,14 @@ export function useDialogPopup(
     // The library's own `close()` is no fact.
     exit.afterClose(element, echo);
 
-    if (echo) return;
+    if (echo) {
+      // A re-open committed while this event was outstanding (`open={false}`, then `true` within
+      // a task): the apply effect skipped its show for the wait and nothing else re-renders the
+      // Popup (no shown mirror, no hold to release with `transition`), so it decides again now
+      // (design/components/dialog.md 2.5, "The re-open race", #270).
+      if (ctx.deferred) decideAgain();
+      return;
+    }
     flags.markFact();
     // Closed by the browser: a returnValue a pending part close recorded will never be used.
     ctx.takeCloseReturnValue();

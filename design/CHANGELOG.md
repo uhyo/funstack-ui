@@ -21656,3 +21656,77 @@ keeps the flagged path's interest open).
 - **Nits.** popover.md 2.5 reflowed and the fact table cited as 2.3; the
   `closes-when-hidden` header comment reflowed; its third row's name says the interest half runs
   in Chromium only.
+
+## 2026-12-05, #270 step 1: the flaky browser rows; a skipped re-open after a library close (`dev/270-flakes`)
+
+From `memo/reviewer/refactor-audit-2.md` 1.1 and issue #275. Changed: `dialog.md` 2.5 ("The
+re-open race": the library's own close sets the wait too, and its echo re-decides).
+
+- **Library bug (Dialog, AlertDialog, Drawer).** The library's own `close()` sets
+  `awaitingClose` like a native close (its `beforetoggle`), and the apply effect skips a show
+  while it is set. A re-open committed before that close's `close` event (a controlled parent's
+  `open={false}` then `open={true}` within one task, or a fast re-open while the event's task is
+  late under load) was skipped, and the echo's `close` listener re-rendered nothing, so the
+  dialog stayed closed with committed `true`. Without `transition` the close hold's release
+  re-rendered the Popup and hid the bug; Popover-based popups re-render through the Root's shown
+  mirror. Fix: the `close` listener that consumes the echo while committed state is `true`
+  re-renders the Popup (a local reducer), and the apply effect decides again. Seen as the
+  AlertDialog "unrelated updates" controlled row failing in full Chromium runs (its third show,
+  after a hide, was never applied; the failure screenshot shows the dialog closed). Probe:
+  Chromium stays closed without the fix, Firefox happened to recover. Row in
+  `overlay-open-state-suite` ("a controlled close, then a re-open before the close's event:
+  shown"), with and without `transition`; the `transition` variant fails for Dialog,
+  AlertDialog and Drawer without the fix.
+- **Tabs axe row (test).** The Panel mounts in the view transition's update callback, and the
+  presence it registers re-renders the Tabs in React's work after `ready`, so a poll could see
+  the Panel's text a frame before the Tab's `aria-controls` (probe: at the text's insertion the
+  attribute is absent and a view transition is running). The row now polls for the reference.
+  The window is the transition's frozen frame; the next row pins the reference at `ready`.
+- **two-step-mount #245 row (test, budget).** React throttles each reveal to about 300 ms after
+  its fallback, so 40 tries need at least 12 s (13.4 s measured alone in Chromium and Firefox)
+  against the default 15 s test timeout. Not a lost click: that fails the `handled` /
+  `delivered` count, not the timeout. The row's timeout is now its own bound (40 tries of at most
+  3 s each, plus 10 s).
+- **escape-last #195 nested Dialog row (test).** Found under a doubled load: a `settle` round
+  saw both dialogs closed before the second `close` event's task ran. The order assertion moved
+  into the `settle` check (still exact).
+
+## 2026-12-05, #270 step 1 (continued): two more rows found under load (`dev/270-flakes`)
+
+Found by full Chromium runs with the jsdom suite looping beside them. Changed:
+`overlay-open-state.md` 3.9.16 (the Escape row: the event order of a grouped dialog container
+and its inner popup is the engine's).
+
+- **close-watcher-group, nested popups open at hydration, Menu / Popover in a modal Dialog
+  (Chromium).** The rows asserted that only the Dialog reports, because Chromium fires the
+  dialog's `close` before the inner `toggle`. In one loaded run the inner `toggle` came first and
+  the inner popup reported its `"dismiss"` too. The order is engine scheduling, not a rule:
+  Chromium now accepts either outcome, as WebKit did; Firefox (always `toggle` first so far)
+  keeps its exact row. No library change: each outcome is what 3.9.2 says for that order.
+- **latest-intent #251 (test).** The unrelated save was a 1.5 s `sleep`; under load the clicks
+  took over a second each and the save settled before the row looked ("the save is still
+  pending" failed). The save is now settled by the row (`settleSave`) or the test's teardown,
+  so the row observes inside it by construction; the `savePending()` checks stay and would still
+  catch a Button that drops its pending state.
+
+## 2026-12-05, #270 step 1 (continued): Firefox's shared pointer between files (`dev/270-flakes`)
+
+Found in a full Firefox run. Test infrastructure only; no design rule changed.
+
+- **not-held, HoverCard.Popup "one view transition ..." (Firefox).** The card was shown with no
+  `startViewTransition` call recorded. Firefox runs the files one after another in one page with
+  one mouse (#62), the pointer stays where the previous file left it, and Firefox hovers an
+  element that mounts under it without any movement: the Trigger rendered there opened its card
+  at mount, before the row installed its spy. Probe: two files, the first leaving the pointer
+  over the Trigger's spot; the second's card is open at mount in Firefox, not in Chromium. Fix:
+  `vitest.browser.setup.ts` parks the pointer in the bottom-right corner of the empty frame
+  before each file (`beforeAll`). Rows that need the pointer somewhere still move it there.
+
+## 2026-12-05, #270 step 1 (continued): the #256 Dialog row's budget (`dev/270-flakes`)
+
+- **latest-intent #256 Dialog row (test, load).** "Shown / closed within 100 ms" failed once in a
+  full Chromium run with a Firefox run and another checkout's runs beside it: the dialog closed,
+  later than 100 ms. The row's discriminator is "while the save is pending", and the save is now
+  settled by the row, so the urgent value cannot be confused with the held request whatever the
+  budget. The budget is now the file's `AT_ONCE_MS` (300 ms) like the other "at once" rows, and
+  the row is named "at once". Purely machine load.
