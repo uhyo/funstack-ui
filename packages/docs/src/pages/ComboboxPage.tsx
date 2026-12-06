@@ -8,7 +8,14 @@ import { ComboboxCountry } from "../examples/ComboboxCountry.js";
 import { ComboboxDrink } from "../examples/ComboboxDrink.js";
 import { ComboboxSlowOpen } from "../examples/ComboboxSlowOpen.js";
 import { ComboboxTags } from "../examples/ComboboxTags.js";
-import { ACTION_WAITS, functionProps, renderProp, stylingProps } from "./shared-props.js";
+import {
+  ACTION_WAITS,
+  OPEN_ACTION_WAITS,
+  functionProps,
+  renderProp,
+  stylingProps,
+  openChangeRequestProp,
+} from "./shared-props.js";
 
 export function ComboboxPage() {
   return (
@@ -474,8 +481,12 @@ if (shownLocale !== locale) {
             type: "ChangeAction<boolean, ComboboxOpenChangeDetails>",
             description:
               'Requests only: awaited for opens and for the closes a part asks for (an accepted option, the Trigger, Alt+ArrowUp; with `multiple`, a chip taking focus while an open is still on its way cancels it). Never called for a dismissal (`onOpenChange`). Runs in the Root\'s transition; may be a Server Function. `details.reason`: `"activate"` (typing, ArrowDown / ArrowUp / Alt+ArrowDown, the Trigger, a click on the input with `openOnClick`, an accepted option, Alt+ArrowUp, the cancel by a focused chip, a foreign `showPopover()`) or `"platform"` (found open on mount, which only script can cause; `event` is `undefined`). ' +
-              ACTION_WAITS,
+              OPEN_ACTION_WAITS,
           },
+          openChangeRequestProp(
+            "ComboboxOpenChangeDetails",
+            "typing, an arrow key, the Trigger, a pick",
+          ),
           {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, ComboboxOpenChangeDetails>",

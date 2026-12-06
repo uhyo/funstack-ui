@@ -6,7 +6,12 @@ import { DocPage } from "../components/DocPage.js";
 import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { DrawerFilters } from "../examples/DrawerFilters.js";
 import { DrawerNavigation } from "../examples/DrawerNavigation.js";
-import { ACTION_WAITS, functionProps, renderProp } from "./shared-props.js";
+import {
+  OPEN_ACTION_WAITS,
+  functionProps,
+  renderProp,
+  openChangeRequestProp,
+} from "./shared-props.js";
 
 export function DrawerPage() {
   return (
@@ -101,7 +106,7 @@ export function DrawerPage() {
           ["Escape, Close, Form", "Dialog's"],
           [
             "Modes",
-            "Dialog's: JS-free without open-state props on the Root, library mode with any. The swipe works in both after hydration",
+            "Dialog's: JS-free without open-state props on the Root (`open`, `defaultOpen`, `openChangeAction`, `onOpenChange`, `onOpenChangeRequest`), library mode with any. The swipe works in both after hydration",
           ],
         ]}
       />
@@ -215,8 +220,9 @@ export function DrawerPage() {
             type: "ChangeAction<boolean, DrawerOpenChangeDetails>",
             description:
               "Requests only: the Trigger (`true`), a Close, a Form submit or settle, a foreign close command (`false`, with `details.returnValue` the part's `value`). Awaited; the drawer opens or closes when it resolves; a controlled parent that keeps `open` vetoes a close. Never called for a swipe, Escape or a backdrop press. Runs in the Root's transition; may be a Server Function; rejections reach the nearest Error Boundary above the Root. Selects library mode. " +
-              ACTION_WAITS,
+              OPEN_ACTION_WAITS,
           },
+          openChangeRequestProp("DrawerOpenChangeDetails", "the Trigger, a Close part, a Form"),
           {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, DrawerOpenChangeDetails>",

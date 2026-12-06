@@ -174,7 +174,10 @@ export function BrowserOwnedStatePage() {
         event. Nothing is pending, no view transition runs (a CSS exit animates it), and the
         committed state is <code>false</code> in the same event. A close the library performs itself
         but cannot hold, because the user has already moved on (focus leaving the popup), is a fact
-        too.
+        too. To observe the requests without an action (an action makes each of them wait for every
+        pending action in the app), pass <code>onOpenChangeRequest</code>: it is called where a
+        request is made, before the action, and never waits (
+        <a href="/concepts/action-props#request-handlers">Request handlers</a>).
       </p>
       <p>
         The line sits where the platform lets the library cancel a step freely: a part's click
