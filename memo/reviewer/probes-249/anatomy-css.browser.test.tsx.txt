@@ -1,0 +1,42 @@
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { expect, test } from "vitest";
+import { Slider } from "../slider/index.js";
+import { Progress } from "../progress/index.js";
+import { Tabs } from "../tabs/index.js";
+
+test("anatomy css", async () => {
+  const css = document.createElement("style");
+  css.textContent = `
+.s-track { position: relative; block-size: 6px; background: #ddd; }
+.s-fill  { position: absolute; inset-block: 0; background: royalblue;
+         inset-inline-start: var(--slider-start); inset-inline-end: calc(100% - var(--slider-end)); }
+.s-thumb { position: absolute; inset-block-start: 50%; inset-inline-start: var(--slider-value);
+         translate: -50% -50%; inline-size: 16px; block-size: 16px; border-radius: 50%; background: royalblue; }
+.p-track { block-size: 8px; background: #ddd; }
+.p-fill  { display: block; block-size: 100%; inline-size: var(--progress-value, 0%); background: royalblue; }
+.list { position: relative; display: flex; }
+.indicator { position: absolute; bottom: 0; left: anchor(left); width: anchor-size(width);
+             height: 3px; background: royalblue; }`;
+  document.head.append(css);
+  const el = document.createElement("div");
+  el.style.width = "400px";
+  document.body.append(el);
+  const root = createRoot(el);
+  await act(async () => root.render(<>
+    <Slider.Root defaultValue={40} aria-label="v"><Slider.Track className="s-track"><Slider.Indicator className="s-fill" /><Slider.Thumb className="s-thumb" aria-label="v" /></Slider.Track></Slider.Root>
+    <div dir="rtl"><Slider.Root defaultValue={40}><Slider.Track className="s-track"><Slider.Indicator className="s-fill" /><Slider.Thumb className="s-thumb rtl" aria-label="w" /></Slider.Track></Slider.Root></div>
+    <Progress.Root value={30} aria-label="p"><Progress.Track className="p-track"><Progress.Indicator className="p-fill" /></Progress.Track></Progress.Root>
+    <Tabs.Root defaultValue="b"><Tabs.List className="list" aria-label="t"><Tabs.Tab value="a">Alpha</Tabs.Tab><Tabs.Tab value="b">Beta long</Tabs.Tab><Tabs.Indicator className="indicator" /></Tabs.List><Tabs.Panel value="a">A</Tabs.Panel><Tabs.Panel value="b">B</Tabs.Panel></Tabs.Root>
+  </>));
+  await new Promise((r) => setTimeout(r, 100));
+  const r = (sel: string, i = 0) => { const b = el.querySelectorAll(sel)[i]!.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)].join(","); };
+  const out = [
+    "track " + r(".s-track"), "fill " + r(".s-fill"), "thumb " + r(".s-thumb"),
+    "rtl-track " + r(".s-track", 1), "rtl-fill " + r(".s-fill", 1), "rtl-thumb " + r(".s-thumb", 1),
+    "ptrack " + r(".p-track"), "pfill " + r(".p-fill"),
+    "tabB " + r('[role="tab"]', 1), "ind " + r(".indicator"), "list " + r(".list"),
+  ];
+  root.unmount();
+  expect(out.join("\n")).toBe("");
+});
