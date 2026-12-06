@@ -1,10 +1,11 @@
 "use client";
-import { useEffectEvent, useLayoutEffect } from "react";
+import { useCallback, useEffectEvent, useLayoutEffect } from "react";
 import type { RefObject } from "react";
 import type { ChangeReason } from "./types.js";
 import type { PendingEdge } from "./use-active-option.js";
 import { useDeferredLeave } from "./use-deferred-leave.js";
 import type { DeferredLeave } from "./use-deferred-leave.js";
+import { useLatest } from "./use-latest.js";
 
 // The listbox popup's own glue, shared by Combobox and MultiSelect: the hide when focus leaves
 // (design/components/combobox.md 5.4, multi-select.md B.4) and the close when `readOnly` turns on
@@ -74,4 +75,29 @@ export function useListboxPopup({
     leave: (event) => leave(event, hide),
   });
   return { hide, focusIn, focusOut };
+}
+
+/**
+ * The Popup's half of the focus-leave rule (combobox.md 5.4, multi-select.md B.4; #296): native
+ * `focusin` / `focusout` on the popup element call the Root's `focusIn` / `focusOut`, so focus
+ * that reached something inside the popup (a consumer's focusable content, a scroller of the
+ * consumer's that the engine made a Tab stop, a script's `focus()`) closes the listbox when it
+ * leaves the input (or the Trigger), the popup and the chips, as from the input. Native, so a
+ * consumer's `onFocus` / `onBlur` on the Popup stay theirs. Returns the ref callback.
+ */
+export function usePopupFocusLeave(handlers: DeferredLeave): (element: HTMLElement) => () => void {
+  const latest = useLatest(handlers);
+  return useCallback(
+    (element: HTMLElement) => {
+      const onFocusIn = (event: FocusEvent) => latest.current.focusIn(event);
+      const onFocusOut = (event: FocusEvent) => latest.current.focusOut(event);
+      element.addEventListener("focusin", onFocusIn);
+      element.addEventListener("focusout", onFocusOut);
+      return () => {
+        element.removeEventListener("focusin", onFocusIn);
+        element.removeEventListener("focusout", onFocusOut);
+      };
+    },
+    [latest],
+  );
 }

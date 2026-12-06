@@ -720,7 +720,7 @@ if (shownLocale !== locale) {
       <PartFacts
         state={"`ComboboxPopupState` is `{ open, stale, query }`; `open` is committed."}
         owned={
-          '`id`, `popover` (`"auto"`), `onPointerDown` and `onMouseDown` (a press anywhere in it keeps focus in the input), `data-stale`; no role.'
+          '`id`, `popover` (`"auto"`), `tabIndex` (`-1`: never a Tab stop, even when it scrolls), `onPointerDown` and `onMouseDown` (a press anywhere in it keeps focus in the input), `data-stale`; no role.'
         }
         note={
           "Inline style `position-area: self-block-end span-self-inline-end; position-try-fallbacks: flip-block; min-width: anchor-size(width)` places it below the input (above when it does not fit), at least as wide; your `style` wins per property. A `render` element must stay a `<div>`."
@@ -742,7 +742,7 @@ if (shownLocale !== locale) {
       <PartFacts
         state={"`ComboboxListState` is `{ query, stale, empty }`."}
         owned={
-          '`id`, `role` (`"listbox"`), `aria-labelledby` (token-merged with yours; only while a `Combobox.Label` is rendered, else the enclosing `Field.Label` while one is mounted), `aria-busy`, `data-stale`, `data-empty`; with `multiple`, `aria-multiselectable` (`"true"`).'
+          '`id`, `role` (`"listbox"`), `tabIndex` (`-1`: never a Tab stop, even when it scrolls), `aria-labelledby` (token-merged with yours; only while a `Combobox.Label` is rendered, else the enclosing `Field.Label` while one is mounted), `aria-busy`, `data-stale`, `data-empty`; with `multiple`, `aria-multiselectable` (`"true"`).'
         }
         note={
           'Without a Label give the List an `aria-label` (development warns otherwise). `aria-busy="true"` is set while the results are stale or loading (a `Status` fallback inside it); `data-empty` when settled with no options.'
@@ -1201,11 +1201,13 @@ if (shownLocale !== locale) {
 .listbox:popover-open { opacity: 1; }
 @starting-style { .listbox:popover-open { opacity: 0; } }`}</CodeBlock>
       <p>
-        Put the scroll on the List (<code>[role="listbox"]</code>), not on the Popup. Nothing in a
-        scrolling Popup takes focus (the options are <code>aria-activedescendant</code> targets), so
-        axe reports the Popup as <code>scrollable-region-focusable</code>; with the scroll on the
-        List it reports nothing (checked in Chromium and Firefox). The active option is scrolled
-        into view either way.
+        Put the scroll on the List (<code>[role="listbox"]</code>) or on the Popup. Both are{" "}
+        <code>tabindex="-1"</code>: Tab from the input goes on to the next field and closes the
+        listbox, though Chromium and Firefox make a scrolling element with no focusable content a
+        Tab stop, and axe reports no <code>scrollable-region-focusable</code> for either. A
+        scrolling element of your own inside the Popup (a wrapper around the List) is yours: give it{" "}
+        <code>tabIndex={"{-1}"}</code> too, or Tab stops on it first (the listbox closes when focus
+        then leaves it). The active option is scrolled into view either way.
       </p>
       <p>
         <code>transition</code> on the Popup animates the library's own opens and closes with a view

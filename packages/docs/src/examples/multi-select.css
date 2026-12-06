@@ -70,8 +70,8 @@
     opacity: 0;
   }
 }
-/* The List scrolls, not the Popup: a scrolling Popup is a scrollable region with no focusable
-   content (axe `scrollable-region-focusable`). */
+/* The List scrolls. The library keeps it (and the Popup, which may scroll instead) out of the Tab
+   order with tabindex="-1". */
 .demo-multi-select-popup [role="listbox"] {
   max-block-size: 16rem;
   overflow: auto;

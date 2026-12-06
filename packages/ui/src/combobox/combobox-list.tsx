@@ -35,7 +35,7 @@ export interface ComboboxListState {
  */
 export interface ComboboxListProps extends Omit<
   ComponentPropsWithRef<"div">,
-  "id" | "role" | "aria-busy" | "className" | "style" | "children"
+  "id" | "role" | "tabIndex" | "aria-busy" | "className" | "style" | "children"
 > {
   /** Class name, or a function of the part's state that returns one. */
   className?: StateValue<string | undefined, ComboboxListState>;
@@ -57,7 +57,7 @@ export interface ComboboxListProps extends Omit<
  * carries `aria-busy="true"` and `data-stale`. Contains only Options and Groups; a `Status`
  * rendered as a Suspense fallback inside it marks the results as loading (`aria-busy="true"`).
  *
- * Owned keys (conventions 1.2): `id`, `role`, `aria-labelledby` (token-merged), `aria-busy`,
+ * Owned keys (conventions 1.2): `id`, `role`, `tabIndex` (`-1`), `aria-labelledby` (token-merged), `aria-busy`,
  * `aria-multiselectable` (with `multiple` only: `"true"`), `data-stale`, `data-empty`.
  *
  * @see https://ui.funstack.work/components/combobox
@@ -102,6 +102,10 @@ export function ComboboxList({ className, style, children, render, ...rest }: Co
   const libraryProps: ComponentPropsWithRef<"div"> & DataAttributes = {
     id: ctx.ids.list,
     role: "listbox",
+    // Never a Tab stop (#296): a scrolling listbox has no focusable content (the options are
+    // `aria-activedescendant` targets), so Chromium and Firefox would make it one, and Tab from
+    // the focus surface would land on it. Focusable by script only.
+    tabIndex: -1,
     ...(ctx.hasLabel
       ? { "aria-labelledby": ctx.ids.label }
       : ctx.fieldLabelId !== undefined && { "aria-labelledby": ctx.fieldLabelId }),

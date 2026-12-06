@@ -1511,3 +1511,69 @@ describe("MultiSelect: a controlled Root without openChangeAction holds no close
     expect(fact).toHaveBeenCalledTimes(1);
   });
 });
+
+// #296: the List and the Popup are never Tab stops, and focus that reached something inside the
+// Popup closes the listbox once it leaves every part (multi-select.md B.4).
+describe("Tab stops and focus leaving the Popup (#296)", () => {
+  it("the List and the Popup are tabindex=-1", async () => {
+    const user = setupUser();
+    render(
+      <OpenStateHarness
+        mode="uncontrolled"
+        content={
+          <MultiSelect.List data-testid="list">
+            <MultiSelect.Option value="ham">Ham</MultiSelect.Option>
+          </MultiSelect.List>
+        }
+      />,
+    );
+    await user.click(screen.getByTestId("trigger"));
+    await flushTasks(2);
+    expect(screen.getByTestId("popup")).toHaveAttribute("tabindex", "-1");
+    expect(screen.getByTestId("list")).toHaveAttribute("tabindex", "-1");
+  });
+
+  it("focus leaving the Popup's content to outside closes: a 'dismiss' fact with that focusout", async () => {
+    const user = setupUser();
+    const fact = vi.fn<(next: boolean, details: MultiSelectOpenChangeDetails) => void>();
+    render(
+      <>
+        <OpenStateHarness
+          mode="uncontrolled"
+          fact={fact}
+          content={
+            <>
+              <MultiSelect.List>
+                <MultiSelect.Option value="ham">Ham</MultiSelect.Option>
+              </MultiSelect.List>
+              <button type="button" data-testid="inside">
+                Add a topping
+              </button>
+            </>
+          }
+        />
+        <button type="button" data-testid="outside">
+          Outside
+        </button>
+      </>,
+    );
+    await user.click(screen.getByTestId("trigger"));
+    await flushTasks(2);
+    const popup = screen.getByTestId("popup");
+    expect(popup.matches(":popover-open")).toBe(true);
+    act(() => screen.getByTestId("inside").focus());
+    act(() => screen.getByTestId("trigger").focus());
+    act(() => screen.getByTestId("inside").focus());
+    await flushTasks(2);
+    expect(popup.matches(":popover-open")).toBe(true);
+    expect(fact).not.toHaveBeenCalled();
+    const seen: Event[] = [];
+    screen.getByTestId("inside").addEventListener("focusout", (event) => seen.push(event));
+    act(() => screen.getByTestId("outside").focus());
+    await flushTasks(2);
+    expect(popup.matches(":popover-open")).toBe(false);
+    expect(fact).toHaveBeenCalledTimes(1);
+    expect(fact.mock.calls[0]![1].reason).toBe("dismiss");
+    expect(fact.mock.calls[0]![1].event).toBe(seen[0]);
+  });
+});
