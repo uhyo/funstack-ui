@@ -34,7 +34,7 @@ function scrollsWithin(popup: HTMLElement, target: EventTarget | null, event: Wh
 
 /**
  * The outside right- and middle-click close of a top-level menu (context-menu.md 5; the shared
- * `listenOutsidePress`, conventions 3.9.18): a `contextmenu` outside the menu tree that this
+ * `listenOutsidePress`, conventions 3.9.17): a `contextmenu` outside the menu tree that this
  * menu's ContextTrigger did not handle, or a middle-button `pointerdown` outside it, hides the
  * root popup at once (a fact: `"dismiss"` to `onOpenChange` from the `toggle`, with that event).
  * Chromium's click-based light dismiss ignores those buttons.
@@ -60,7 +60,7 @@ export function listenOutside(
   const close = (event: Event) => {
     dismissShown(popup, menu.popover, event);
   };
-  // The right- and middle-click close every `auto` popup shares (conventions 3.9.18). Not
+  // The right- and middle-click close every `auto` popup shares (conventions 3.9.17). Not
   // sparing the menu's own Trigger: a native menu closes on any press outside it. A `contextmenu`
   // this menu's region handled is a move.
   const stopOutsidePress = listenOutsidePress(popup, {

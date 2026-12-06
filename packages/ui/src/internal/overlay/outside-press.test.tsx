@@ -1,4 +1,4 @@
-// The shared outside right- and middle-click close (conventions 3.9.18, #281) through the
+// The shared outside right- and middle-click close (conventions 3.9.17, #281) through the
 // components that use it: Popover and NavigationMenu (and Menu, whose own rows are in
 // menu.test.tsx), nesting, invokers and JS-free mode. jsdom has no light dismiss, so every close
 // seen here is the library's. Real presses in three engines: outside-press.browser.test.tsx.

@@ -44,7 +44,7 @@ Ark UI, Headless UI), and a handful of React 19.3.1 behaviour probes recorded in
 | 8 | Experimental | `experimental_<feature>` props on the part that uses the feature (first customers: `popover="hint"`, `interestfor`, `focusgroup`, `interpolate-size`, `closedby`), spelled camelCase after the prefix (`experimental_focusGroup`); whole components that cannot exist without a flagged feature ship from `@funstack/ui/experimental`. No provider. |
 | 9 | Layout | `src/<component>/` folders, kebab-case files, `index.ts` per component without a directive. Root entry plus per-component subpaths (`@funstack/ui/tabs`). Flat public type names (`TabsTabProps`, `TabsTabState`). |
 | 10 | Tests | Every component test file covers: ARIA/roles, keyboard, sync action, async action with `data-pending`, optimistic + rollback, overlapping actions, suspending content, controlled/uncontrolled parity, `render`/function props. Shared helpers in `src/__tests__/helpers.tsx`. |
-| 11 | Handlers (facts) and strings | A change the library cannot hold (the browser performed it before the library heard: a keystroke in a controlled text input, a dismissed popup, a toast that left) is reported to a **handler**, `on<State>Change: UrgentChangeHandler` or `on<Event>: UrgentHandler`, named as a handler precisely because it is not an action. **One rule for every `on*` handler the library defines**: called synchronously, outside any transition, not awaited, no pending state; it may return a promise; a returned promise's rejection and a synchronous throw go to `reportError`; no dev warning for a returned promise. The handlers: `onInputValueChange` (Combobox), `onValueChange` (OTPField), `onOpenChange` (the owners of an overlay's `open`, listed in 2.1), `onClose` (a toast). A **request handler**, `on<State>ChangeRequest` / `on<State>CommitRequest`, follows the same rule and observes a request without deciding it: it is called where the request is made, before the action, with the action's details without `reject`, and it never selects the awaited path (2.1; `onOpenChangeRequest` on the same owners, 3.9.17). A state that is urgent **by design** (the Toast queue) is written through an imperative command dispatched from a microtask (section 2.6); a **mirror of a browser-owned validity fact** (`:user-invalid`, `validity`, Field) is urgent as well, with no consumer-facing action. Built-in UI strings are English defaults, always overridable through a function prop (section 11). |
+| 11 | Handlers (facts) and strings | A change the library cannot hold (the browser performed it before the library heard: a keystroke in a controlled text input, a dismissed popup, a toast that left) is reported to a **handler**, `on<State>Change: UrgentChangeHandler` or `on<Event>: UrgentHandler`, named as a handler precisely because it is not an action. **One rule for every `on*` handler the library defines**: called synchronously, outside any transition, not awaited, no pending state; it may return a promise; a returned promise's rejection and a synchronous throw go to `reportError`; no dev warning for a returned promise. The handlers: `onInputValueChange` (Combobox), `onValueChange` (OTPField), `onOpenChange` (the owners of an overlay's `open`, listed in 2.1), `onClose` (a toast). A state that is urgent **by design** (the Toast queue) is written through an imperative command dispatched from a microtask (section 2.6); a **mirror of a browser-owned validity fact** (`:user-invalid`, `validity`, Field) is urgent as well, with no consumer-facing action. Built-in UI strings are English defaults, always overridable through a function prop (section 11). |
 | 12 | Anchored placement | Top-layer popups are placed by CSS Anchor Positioning through one shared helper (`internal/overlay/anchor-position.ts`): `side` is physical (`top` / `bottom` / `left` / `right`) or inline-logical (`inline-start` / `inline-end`, through `self-x-*`), `align` `start` / `end` is **inline-relative** on a horizontal side (`span-self-x-*`) and physical on a vertical one; **never a plain logical keyword** (it resolves against the root, not the popup's container) and **never a JS direction read to pick keywords**. `data-side` / `data-align` / `state.side` / `state.align` are the **resolved** placement while the popup is shown, read from `getComputedStyle(popup).positionArea` by a shared observer (`internal/overlay/use-resolved-placement.ts`), and the requested values otherwise. A point-placed popup (no anchor) reads the popup's computed `direction` once per open to mirror its insets (section 13). |
 | 13 | Shipped CSS and CSP | Shipped functional CSS (section 12) may, besides selector-less at-rules, carry a rule whose selector matches only elements the library marks (`[data-fsui-…]`) and that either sets only a `--fsui-` custom property (Tooltip's skip-delay) or stands in for the part's own withheld inline style (12.1): shipped CSS covers placement and interaction timing, never visuals. A client-inserted `<style>` is **not** covered by the directive that allows inline `style` attributes: the library exports the SHA-256 of every shipped stylesheet (`@funstack/ui/csp`, `STYLE_SHA256`) for hash-based policies and one provider, `<CSPProvider nonce>`, for nonce-based ones, read by every part that renders a hoisted `<style>`. **A policy without `style-src-attr 'unsafe-inline'` has one switch, `<CSPProvider inlineStyles="after-hydration">`**: no library part renders a `style` attribute into server HTML, every part applies its style through the CSSOM after its own hydration, and until then a stylesheet the provider renders stands in for the constant styles and, under a nonce, a rule per instance for the values (a slider's percentage). No per-part opt-out. |
 | 14 | Direction and locale | **Direction is the computed CSS `direction` of an element, read at the event**: no direction provider, no library `dir` prop (the native `dir` attribute passes through), no default. Only ArrowLeft / ArrowRight of a horizontal orientation mirror. Keys the browser handles on a native control stay native, engine differences included (RadioGroup in WebKit); Slider is the recorded exception. **Locale is a `locale` prop on the Root** of a component that formats or parses, `string \| readonly string[]`, default the runtime's locale: no locale provider, no `lang` or `navigator.language` detection. Locale never sets direction. The first date or time component reopens the locale rule (section 14). |
@@ -556,7 +556,6 @@ section 2.6 for what this means for the "no handlers" rule.
 | Commit of a continuous state | `<state>CommitAction` | `(next, details)` | `valueCommitAction` (Slider): once per gesture (pointer release, key press, platform change), awaited in the owner's transition like a change action; the step action `<state>ChangeAction` runs per step. For a continuous control the commit action is the state owner's dispatch (section 3.3). **A text control has the commit alone** (`TextField`): one edit, from the first keystroke to the blur or the commit key (Enter in an `<input>`, Ctrl+Enter or Cmd+Enter in a `<textarea>`), is the gesture; its steps are keystrokes, which are facts and have no action, so there is no `valueChangeAction` there. |
 | Fact about a state (the library cannot hold the change) | `on<State>Change` | `(next, details) => void` | `onInputValueChange` (Combobox), `onValueChange` (OTPField): a controlled text input's text, which React requires to be urgent. `onOpenChange` (the owners of an overlay's `open`, listed below): the popup was closed without the library performing the close. **Not an action** (the handler rule below). Type `UrgentChangeHandler`. |
 | Fact with no state | `on<Event>` | `(details) => void` | `onClose` (a toast, `toast({ onClose })`): the toast left. Same rule. Type `UrgentHandler`. A callback for something that already happened is never an action. |
-| A request was made (observed, not decided) | `on<State>ChangeRequest`, `on<State>CommitRequest` | `(next, details) => void` | `onOpenChangeRequest` (the owners of an overlay's `open`): a part asked for an open or a close. The name is the action's with `on` in front and `Request` in place of `Action`; the details type is the action's, without `reject`. Same rule. Type `UrgentChangeHandler`. **Not an action**, and it does not make the owner take the awaited path (request handlers, below). |
 
 The state name in `<state>ChangeAction` is exactly the controlled prop's name, so the three props
 of a controllable state always read as a set: `pressed` / `defaultPressed` /
@@ -578,42 +577,6 @@ stay actions with `reason: "platform"` (the DOM is the optimistic state there, a
 is cheap and invisible; this includes a popup found open at hydration, which the library can
 still hide). A popup the user dismissed, a keystroke and a toast that left fail the test.
 
-**Request handlers.** A request is heard by the action, and an action prop is never free: with
-one, even a synchronous one, the change takes the awaited path and waits for every pending
-action in the app (2.3 item 5). So that a request can be logged without that wait, a state
-change action has a handler next to it that **observes** the request:
-
-```tsx
-<Menu.Root
-  onOpenChangeRequest={(open, { reason }) => track(open ? "menu open" : "menu close", reason)}
-  onOpenChange={(open, { reason }) => track("menu dismissed", reason)}
->
-```
-
-1. **Name**: `on<State>ChangeRequest` for `<state>ChangeAction`, `on<State>CommitRequest` for
-   `<state>CommitAction`. A pure trigger (`action`, `<event>Action`) has none: there is no state
-   change to observe, and it exists to run its action.
-2. **What it reports** is a fact in the sense above: the request had been made when the handler
-   hears of it, and the library cannot take a click back. The fact is "a part asked", not "the
-   state changed".
-3. **Signature**: `UrgentChangeHandler<T, Details>` with the action's own details type, so the
-   same `next`, `reason`, `event` and component fields as the action receives, **without
-   `reject`** (2.2: a handler's details are not `Rejectable`).
-4. **When**: once for each request the owner takes up, synchronously where the request is made,
-   before anything else the library does with it (before the transition is started and the
-   action called, or before the urgent write). With or without an action prop. Not for a
-   request the owner drops: one that changes nothing, one from a disabled or read-only part.
-5. **It is not told the outcome and cannot change it.** A request that the action rejects, that
-   `details.reject()` refuses, that a controlled parent does not adopt or that a later dispatch
-   supersedes was still observed. Nothing the handler returns is read.
-6. **It does not select a path.** "Action prop" in 2.3 never means this handler: an
-   uncontrolled owner with a request handler and no action writes urgently.
-7. The handler rule below, unchanged.
-
-An owner has a request handler when it is in the list below. Today that is `onOpenChangeRequest`
-on the owners of an overlay's `open` (3.9.17); the other owners of a change or commit action get
-theirs under this rule, with no decision per component.
-
 **The handler rule** (one rule, for consistency and simplicity). Every `on*` handler the library defines:
 
 1. is called **synchronously**, in the event that reports the fact, outside any transition (a
@@ -632,18 +595,16 @@ prop, section 1.5):
 | `onInputValueChange` | `Combobox.Root` | the text of the input changed (2.6) |
 | `onValueChange` | `OTPField.Root` | the text of its input changed (2.6): an edit, a reset, text adopted at hydration, a WebOTP fill. The state is called `value` because it is the field's only state and its form value |
 | `onOpenChange` | the nine owners of an overlay's `open`: `Popover.Root`, `Menu.Root`, `Combobox.Root`, `MultiSelect.Root`, `Dialog.Root`, `AlertDialog.Root`, `Drawer.Root`, `HoverCard.Root`, `NavigationMenu.Item` | the popup was closed by something other than a request: Escape, light dismiss, focus leaving, script, …, and a part's close on a controlled owner that has no `openChangeAction` to ask (3.9.14) (always `false`; 3.9) |
-| `onOpenChangeRequest` | the same nine owners as `onOpenChange` | a part asked for an open or a close (a request, either value; 3.9.17) |
 | `onClose` | a toast (`ToastOptions`) | the toast left, with `details.reason` |
 
 For a state with a handler the triple reads `inputValue` / `defaultInputValue` /
 `onInputValueChange`; a state that has both requests and facts (an overlay's `open`) has four
-props: `open` / `defaultOpen` / `openChangeAction` / `onOpenChange`, and the request handler
-`onOpenChangeRequest` as a fifth. The action and fact handler pair exists **only on
+props: `open` / `defaultOpen` / `openChangeAction` / `onOpenChange`. The pair exists **only on
 the owner of an overlay's `open`**: a Root, or `NavigationMenu.Item`, which owns one flyout. No
 form control gets a fact handler next to its value action (OTPField's `onValueChange` is its
 value's only callback: the field has no `valueChangeAction`).
 
-**This table is the one list of `onOpenChange` owners, and of `onOpenChangeRequest` owners.** It equals the allow-list of the type
+**This table is the one list of `onOpenChange` owners.** It equals the allow-list of the type
 guard (10.1, "Action naming": the nine props types `PopoverRootProps`, `MenuRootProps`,
 `ComboboxRootProps`, `MultiSelectRootProps`, `DialogRootProps`, `AlertDialogRootProps`,
 `DrawerRootProps`, `HoverCardRootProps`, `NavigationMenuItemProps`). Every other document, the
@@ -652,10 +613,9 @@ this row whole; none keeps a shorter list of its own. Tooltip has no `open` prop
 handler; a toast's fact is `onClose`; Collapsible and Accordion have no `onOpenChange`, because
 a `<details>` toggle is a request the library can still roll back (`reason: "platform"`).
 
-A new fact handler needs the component's design doc to show who performs the change and why the
-library cannot hold it, and a conventions amendment adding it to the list above. A new request
-handler needs only its row in the list: its name, type and call point are the rule above. The
-type guard (10.1, "Action naming") holds the allow-list.
+A new `on*` prop needs the component's design doc to show who performs the change and why the
+library cannot hold it, and a conventions amendment adding it to the list above. The type guard
+(10.1, "Action naming") holds the allow-list.
 
 ### 2.2 Signature and shared types
 
@@ -691,7 +651,7 @@ typed per component with a **named, exported type** (9.4 has the naming): no pub
 is typed with the bare `ActionDetails`.
 
 **Every change details type carries `reason`.** The details of a `<state>ChangeAction`, of a
-`<state>CommitAction`, of an `on<State>Change` handler and of a request handler all have `reason`, including where
+`<state>CommitAction` and of an `on<State>Change` handler all have `reason`, including where
 only one value can occur: Toggle, ToggleGroup, `Menu.CheckboxItem` and `Menu.RadioGroup` have no
 platform path and always report `"activate"`. One consumer function
 (`(next, { reason }) => …`) therefore types against every change action in the library. A pure
@@ -705,7 +665,7 @@ exposes `reason` uses exactly these values and no synonyms:
 | --- | --- | --- |
 | `"activate"` | The user acted on a trigger part: click, Enter/Space, or focus in an automatic-activation mode; or showed interest in it (hover or keyboard focus held for a delay: an interest-opened popover, a HoverCard). | The native `MouseEvent`, `KeyboardEvent` or `FocusEvent` (`type` is `"focusin"` for React's `onFocus`); for interest, the `pointerenter` / `focus` event or the `beforetoggle` of the platform's interest show. For native checkbox and radio inputs it is always the `click` `PointerEvent`, including Space and radio arrow keys, because React's `onChange` for them is click-driven. |
 | `"platform"` | The browser changed the state: find-in-page or a text fragment (`beforematch`, `<details>` `toggle`), form reset, or interaction before hydration reconciled at mount. Never a user gesture. | The platform event, or `undefined` for mount reconciliation. |
-| `"dismiss"` | The user closed the component **without acting on one of its parts**: Escape, Android back, an assistive-technology dismiss gesture, light dismiss (outside click); also a close no user caused through this component: script calling `hidePopover()`, another top-layer element (an unrelated `auto` popover, a modal dialog) hiding the popover, focus leaving the component (Tab out of a menu), a right- or middle-click outside a menu, a popover or a navigation panel (the library's own immediate close, since click-based light dismiss ignores those buttons; 3.9.18), the pointer leaving a hover-opened submenu, lost interest (the pointer or focus leaving a HoverCard or an interest-opened popover), or a parent overlay closing (a submenu when its menu closes). A close through a part **that carries a decision** (`Dialog.Close`, a Form submit) is `"activate"`; `Toast.Close`, which only ever means "go away" (the same as Escape), is `"dismiss"`, so a toast's `onClose` can tell "acted on the content" (its Action part, `"activate"`) from everything else. | The platform's `close` or `toggle` event; the click or keydown for Toast. |
+| `"dismiss"` | The user closed the component **without acting on one of its parts**: Escape, Android back, an assistive-technology dismiss gesture, light dismiss (outside click); also a close no user caused through this component: script calling `hidePopover()`, another top-layer element (an unrelated `auto` popover, a modal dialog) hiding the popover, focus leaving the component (Tab out of a menu), a right- or middle-click outside a menu, a popover or a navigation panel (the library's own immediate close, since click-based light dismiss ignores those buttons; 3.9.17), the pointer leaving a hover-opened submenu, lost interest (the pointer or focus leaving a HoverCard or an interest-opened popover), or a parent overlay closing (a submenu when its menu closes). A close through a part **that carries a decision** (`Dialog.Close`, a Form submit) is `"activate"`; `Toast.Close`, which only ever means "go away" (the same as Escape), is `"dismiss"`, so a toast's `onClose` can tell "acted on the content" (its Action part, `"activate"`) from everything else. | The platform's `close` or `toggle` event; the click or keydown for Toast. |
 | `"timeout"` | The library's own timer closed the component: no user gesture and no platform event. Toast's auto-dismiss is the only user; the Undo-window pattern (`design/components/toast.md` 9.3) relies on it being distinct from `"dismiss"`. | `undefined` |
 
 **Channel and `reason` are independent** (3.9.2).
@@ -764,7 +724,7 @@ readonly valid: boolean;
 - **Every reason**: `"activate"`, `"platform"` (a form reset, a value adopted at mount) and
   NumberField's `"dismiss"` notice all carry it, computed the same way.
 - **Serialisable** (a boolean own property), so a Server Function passed directly receives it.
-- **Not on fact handlers and not on other actions**: `onValueChange` (OTPField),
+- **Not on handlers and not on other actions**: `onValueChange` (OTPField),
   `onInputValueChange` (Combobox), `onOpenChange` / `openChangeAction`, and the actions of
   components that are not form controls (Toggle, ToggleGroup, Tabs, Menu's checkable items)
   have no `valid`.
@@ -1383,8 +1343,7 @@ item 5); it is not needed to make every click count.
 The library offers **action props**, which always run in a transition (an uncontrolled owner
 with no action prop writes its value urgently, 2.3). There is no `onClick`, no
 `onPress`, no `onChange`; the only handler-shaped props are the fact handlers of 2.1
-(`on<State>Change`, `on<Event>`) and its request handlers (`on<State>ChangeRequest`), and they
-are handlers *because* they are not transitions.
+(`on<State>Change`, `on<Event>`), and they are handlers *because* they are not transitions.
 
 What is still reachable, and why it is not a contradiction:
 
@@ -1408,9 +1367,9 @@ export type UrgentChangeHandler<T, Details extends ActionDetails = ActionDetails
 export type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: Details) => void;
 ```
 
-(`void` as the return type accepts a function that returns a promise.) The form has five
+(`void` as the return type accepts a function that returns a promise.) The form has four
 users (2.1): the text of a Combobox, the text of an OTPField, the dismissal of an overlay, a
-toast that left, and a request that was made (an overlay's `onOpenChangeRequest`). A new one
+toast that left. A new one
 passes the gate of 2.1 and the type guard (10.1, "Action naming").
 
 Rules for an urgent state:
@@ -2363,9 +2322,9 @@ control joins a Field through `useFieldControl`.
 
 ### 3.9 Overlay open state: requests and facts
 
-Moved to `design/overlay-open-state.md`, same numbers (3.9.1 to 3.9.18). In one line: an
+Moved to `design/overlay-open-state.md`, same numbers (3.9.1 to 3.9.17). In one line: an
 overlay Root's `open` has two channels, requests through `openChangeAction` (a transition,
-awaited, can be refused; observed without an action through `onOpenChangeRequest`, 3.9.17) and facts through `onOpenChange` (a dismissal the browser performed:
+awaited, can be refused) and facts through `onOpenChange` (a dismissal the browser performed:
 adopted urgently, never pending, superseding every request in flight).
 
 ### 3.10 Arrow keys between items

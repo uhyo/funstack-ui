@@ -167,7 +167,7 @@ export function NavigationMenuPopup({
     // the panel before the invoker's own toggle), and the panel's own Trigger as well. The latter
     // is harmless and intended: focus is already inside the Item, and the hide returns it.
     // And a right- or middle-click outside closes it in every engine (design 3.2, conventions
-    // 3.9.18): a fact with that event in library mode, a plain hide in JS-free mode.
+    // 3.9.17): a fact with that event in library mode, a plain hide in JS-free mode.
     whileShown: (element, shown) => {
       const stopPresses = listenInvokerPresses(element);
       const stopOutsidePress = listenOutsidePress(element, {

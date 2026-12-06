@@ -150,9 +150,8 @@ import { Menubar } from "@funstack/ui/menubar";
         </li>
         <li>
           <code>Menu.Root</code> keeps <code>open</code>, <code>defaultOpen</code>,{" "}
-          <code>openChangeAction</code>, <code>onOpenChange</code> and{" "}
-          <code>onOpenChangeRequest</code>. <code>delay</code> / <code>closeDelay</code> stay
-          submenu-only: switching menus by hover has no delay.
+          <code>openChangeAction</code> and <code>onOpenChange</code>. <code>delay</code> /{" "}
+          <code>closeDelay</code> stay submenu-only: switching menus by hover has no delay.
         </li>
         <li>
           <code>Menu.Popup</code> keeps its defaults (<code>side="bottom"</code>,{" "}

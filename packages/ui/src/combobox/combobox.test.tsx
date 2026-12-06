@@ -577,22 +577,6 @@ describe("Combobox", () => {
       expect(input()).toHaveAttribute("aria-activedescendant", option("jp").id);
     });
 
-    // #282 (design/overlay-open-state.md 3.9.17): a key that opens is a request.
-    it("ArrowDown's open is observed by onOpenChangeRequest, with the keydown", async () => {
-      const user = setupUser();
-      const request = vi.fn<OpenAction>();
-      render(<Harness root={{ onOpenChangeRequest: request }} />);
-      await user.click(input());
-      expect(request).not.toHaveBeenCalled();
-      await user.keyboard("{ArrowDown}");
-      await flushTasks(2);
-      expect(isOpen()).toBe(true);
-      expect(request).toHaveBeenCalledTimes(1);
-      expect(request.mock.calls[0]![0]).toBe(true);
-      expect(request.mock.calls[0]![1].reason).toBe("activate");
-      expect(request.mock.calls[0]![1].event?.type).toBe("keydown");
-    });
-
     it("ArrowUp opens with the last enabled option active", async () => {
       const user = setupUser();
       render(<Harness />);

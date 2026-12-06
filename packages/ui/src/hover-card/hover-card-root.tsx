@@ -69,15 +69,6 @@ export interface HoverCardRootProps {
    */
   onOpenChange?: UrgentChangeHandler<boolean, HoverCardOpenChangeDetails>;
   /**
-   * Requests, observed (conventions 3.9.17): called once for each open or close a part asks for,
-   * synchronously where it is asked and before `openChangeAction`, with or without one. It is
-   * not awaited and puts nothing in a Transition, so without an action nothing waits; it cannot
-   * refuse the request and is not told the outcome. The place to log requests: dismissals go to
-   * `onOpenChange`. `details` is the action's, without `reject`. A throw or a rejected promise
-   * goes to `reportError`.
-   */
-  onOpenChangeRequest?: UrgentChangeHandler<boolean, HoverCardOpenChangeDetails>;
-  /**
    * Milliseconds of interest (hover or keyboard focus) before the open is requested.
    *
    * @defaultValue `600`
@@ -116,7 +107,6 @@ export function HoverCardRoot({
   defaultOpen,
   openChangeAction,
   onOpenChange,
-  onOpenChangeRequest,
   delay = 600,
   closeDelay = 300,
   disabled = false,
@@ -131,7 +121,6 @@ export function HoverCardRoot({
     defaultOpen,
     openChangeAction,
     onOpenChange,
-    onOpenChangeRequest,
     details: popoverDetails,
   });
 

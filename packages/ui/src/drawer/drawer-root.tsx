@@ -17,7 +17,8 @@ export type DrawerOpenChangeDetails = DialogOpenChangeDetails;
 export type DrawerRootState = DialogRootState;
 
 /**
- * Props of `Drawer.Root`: `Dialog.Root`'s. Without `open`, `defaultOpen`, `openChangeAction`, `onOpenChange` and `onOpenChangeRequest` it is JS-free.
+ * Props of `Drawer.Root`: `Dialog.Root`'s. Without `open`, `defaultOpen`, `openChangeAction` and
+ * `onOpenChange` it is JS-free.
  *
  * @see https://ui.funstack.work/components/drawer
  */

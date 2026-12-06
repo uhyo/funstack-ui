@@ -111,7 +111,7 @@ describe("a fact hide the library performs steps out what is open inside (#259)"
   });
 
   // Not a step out since #281: the nested Popover closes on the right-click outside it too
-  // (conventions 3.9.18), innermost first, each Root naming the `contextmenu`, as for a press
+  // (conventions 3.9.17), innermost first, each Root naming the `contextmenu`, as for a press
   // outside the whole stack (3.9.16.2).
   it("Menu: a right-click outside closes the nested Popover first, each its own fact", async () => {
     const onOuter = vi.fn<OnOpenChange>();

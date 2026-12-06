@@ -7,12 +7,7 @@ import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
 import { DialogConfirm } from "../examples/DialogConfirm.js";
 import { DialogOrders } from "../examples/DialogOrders.js";
 import { DialogProfile } from "../examples/DialogProfile.js";
-import {
-  OPEN_ACTION_WAITS,
-  functionProps,
-  renderProp,
-  openChangeRequestProp,
-} from "./shared-props.js";
+import { ACTION_WAITS, functionProps, renderProp } from "./shared-props.js";
 
 export function DialogPage() {
   return (
@@ -91,7 +86,7 @@ export function DialogPage() {
         rows={[
           [
             "Selected when",
-            "Root has none of `open`, `defaultOpen`, `openChangeAction`, `onOpenChange`, `onOpenChangeRequest`",
+            "Root has none of `open`, `defaultOpen`, `openChangeAction`, `onOpenChange`",
             "Root has any of them",
           ],
           [
@@ -174,11 +169,10 @@ export function DialogPage() {
                 <code>details</code>: <code>reason</code> (<code>"activate"</code> or{" "}
                 <code>"platform"</code>) and <code>returnValue</code> (the closing button's or
                 submitter's <code>value</code>, <code>undefined</code> on open). Selects library
-                mode. {inline(OPEN_ACTION_WAITS)}
+                mode. {inline(ACTION_WAITS)}
               </>
             ),
           },
-          openChangeRequestProp("DialogOpenChangeDetails", "the Trigger, a Close part, a Form"),
           {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, DialogOpenChangeDetails>",

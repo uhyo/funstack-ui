@@ -1,4 +1,4 @@
-// The outside right- and middle-click close (conventions 3.9.18, #281) with real presses in
+// The outside right- and middle-click close (conventions 3.9.17, #281) with real presses in
 // Chromium, Firefox and WebKit (Playwright's `page.mouse`, `mouse` in
 // src/__tests__/browser-commands.ts): Chromium's click-based light dismiss ignores those buttons,
 // Firefox's and WebKit's do not. Every engine must end the same way: the popup hidden, its Root told once,

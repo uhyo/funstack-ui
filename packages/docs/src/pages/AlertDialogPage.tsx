@@ -6,12 +6,7 @@ import { DocPage } from "../components/DocPage.js";
 import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { AlertDialogDeleteProject } from "../examples/AlertDialogDeleteProject.js";
 import { AlertDialogServerConfirm } from "../examples/AlertDialogServerConfirm.js";
-import {
-  OPEN_ACTION_WAITS,
-  functionProps,
-  renderProp,
-  openChangeRequestProp,
-} from "./shared-props.js";
+import { ACTION_WAITS, functionProps, renderProp } from "./shared-props.js";
 
 export function AlertDialogPage() {
   return (
@@ -98,7 +93,7 @@ export function AlertDialogPage() {
           ],
           [
             "Modes",
-            "Dialog's: JS-free without open-state props on the Root (`open`, `defaultOpen`, `openChangeAction`, `onOpenChange`, `onOpenChangeRequest`), library mode with any",
+            "Dialog's: JS-free without open-state props on the Root, library mode with any",
           ],
         ]}
       />
@@ -220,12 +215,8 @@ export function AlertDialogPage() {
             type: "ChangeAction<boolean, AlertDialogOpenChangeDetails>",
             description:
               "Requests only: the Trigger (`true`), a Cancel, an Action, a Form submit or settle, a foreign close command (`false`, with `details.returnValue` the part's `value`). Awaited; the dialog opens or closes when it resolves; a controlled parent that keeps `open` vetoes a close. Never called for Escape. Runs in the Root's transition; may be a Server Function; rejections reach the nearest Error Boundary above the Root. Selects library mode. " +
-              OPEN_ACTION_WAITS,
+              ACTION_WAITS,
           },
-          openChangeRequestProp(
-            "AlertDialogOpenChangeDetails",
-            "the Trigger, Cancel, the Action, a Form",
-          ),
           {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, AlertDialogOpenChangeDetails>",
