@@ -360,6 +360,7 @@ describe("Tooltip (browser)", () => {
         rerender(<Harness delay={50} closeDelay={50} {...flags} />);
         expect(trigger()).toHaveAttribute("interestfor", popup().id);
         await userEvent.hover(screen.getByRole("button", { name: "Elsewhere" }));
+        await expect.poll(isOpen).toBe(false);
         await userEvent.hover(trigger());
         await expect.poll(isOpen).toBe(true);
       });
@@ -406,11 +407,12 @@ describe("Tooltip (browser)", () => {
         await expect.poll(isOpen).toBe(false);
       });
 
-      // Degraded, by a Chromium bug (#273, #289): `disabled` must remove `interestfor` (design 2.1),
+      // Degraded, by a Chromium bug (#273, #289): `disabled` removes `interestfor` (design 2.1),
       // and removing it while the trigger has interest leaves the trigger unable to gain interest
       // again. So after `disabled` goes back to false the attribute is back but the pointer (the
       // only input driven here) opens nothing, and the JS path stays off (`interestForElement`
-      // exists). When this row fails, Chromium fixed it: drop the row and #273's notes.
+      // exists). The library does not work around it yet (#294). When this row fails, Chromium
+      // fixed it or #294 landed: drop or rewrite the row and #273's notes.
       it("disabled true then false while the trigger has interest: it gains no interest again (Chromium bug #273)", async () => {
         const flags = {
           trigger: { experimental_interestFor: true },

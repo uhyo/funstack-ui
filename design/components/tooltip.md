@@ -153,14 +153,17 @@ Chromium 153 by the reviewer:
   so the tooltip stays over the button the user just activated until interest is lost.
 - **`disabled` flipped to true while open removes `interestfor` but does not hide the popup**;
   the library hides it itself.
-- **`disabled` flipped to true and back to false while the trigger has interest leaves the
-  trigger dead**: a Chromium bug (#273) makes an element whose `interestfor` was removed while it
-  had interest unable to gain interest again, and the JS path stays off because
-  `interestForElement` exists. `disabled` must remove the attribute (otherwise the browser
-  could open a disabled tooltip), so this has no workaround; a row pins the degraded behaviour
-  (#289). HoverCard has the same case (hover-card.md 2.3). The other writes #273 punishes do not
-  happen here: `interestfor` is a rendered prop, so React writes it only when its value changes,
-  never on a re-attach of the same element (an inline consumer `ref`) or an `<Activity>` hide.
+
+A Chromium bug, not a platform behaviour: **`disabled` flipped to true and back to false while
+the trigger has interest leaves the trigger dead.** `disabled` removes `interestfor` (above), and
+Chromium (#273) leaves an element whose `interestfor` was removed while it had interest unable
+to gain interest again; the JS path stays off because `interestForElement` exists. The library
+does not work around it yet: keeping the attribute while disabled and cancelling the open in the
+popup's `beforetoggle` is a possible fix, tracked in #294 for Tooltip and HoverCard together
+(hover-card.md 2.3 has the same case). A row pins the degraded behaviour (#289). The other
+writes #273 punishes do not happen here: `interestfor` is a rendered prop, so React writes it
+only when its value changes, never on a re-attach of the same element (an inline consumer
+`ref`) or an `<Activity>` hide.
 
 The library's interaction effect checks whether the trigger element has the
 `interestfor` attribute **and** `"interestForElement" in triggerElement`. If both hold it attaches

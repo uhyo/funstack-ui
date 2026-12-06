@@ -8,7 +8,11 @@
   ref (removed on detach). Tooltip renders `interestfor` as a prop, React writes only on value
   change, so an inline ref / Activity hide does not touch it. A Chromium row pins "inline ref
   re-render while shown writes nothing" as a guard.
-- `disabled` has to remove the attribute, so no workaround: degraded row + docs (Tooltip Browser
+- Review F1 (review-289.md): "no workaround" was wrong. Keeping `interestfor` while disabled and
+  preventDefault on the opening `beforetoggle` works in Chromium (rev-289's probe). Not done here
+  (design decision for Tooltip and HoverCard): follow-up #294. Docs say "does not work around it
+  yet". F2: the design text moved out of the "verified platform behaviours" list.
+- Degraded row + docs (Tooltip Browser
   notes, Known engine bugs table), tooltip.md 2.1 bullet, CHANGELOG entry.
 - Firefox/WebKit row: same round trip, JS path re-opens. WebKit not launchable locally (host
   deps); ran Chromium + Firefox. jsdom suite failed under load avg ~79 with a different set of

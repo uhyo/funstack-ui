@@ -659,9 +659,9 @@ export function TooltipPage() {
         <li>
           Tracked in <a href="https://github.com/uhyo/funstack-ui/issues/273">#273</a>. Re-renders,
           a new <code>ref</code> and an <code>&lt;Activity&gt;</code> hiding the trigger leave the
-          attribute alone, but <code>disabled</code> has to remove it, so this case has no
-          workaround. <a href="/components/hover-card#browser-notes">HoverCard</a> has the same
-          case.
+          attribute alone, but <code>disabled</code> removes it, and the library does not work
+          around this case yet (<a href="https://github.com/uhyo/funstack-ui/issues/294">#294</a>).{" "}
+          <a href="/components/hover-card#browser-notes">HoverCard</a> has the same case.
         </li>
       </ul>
     </DocPage>

@@ -22566,10 +22566,13 @@ Checked whether #273 (removing `interestfor` while the element has interest leav
 gain interest again) reaches `Tooltip.Trigger experimental_interestFor`. It does: in Chromium,
 `disabled` true and back to false while the trigger is hovered leaves a trigger that opens
 nothing on a fresh hover, while the same leave and re-hover without the round trip opens it.
-Rule added to tooltip.md 2.1 (a new bullet in the documented platform behaviours). HoverCard's
-#274 handling does not apply: HoverCard writes the attribute through its Trigger's ref, Tooltip
-renders it as a prop, which React writes only when its value changes, so no code changed and
-nothing is shared.
+Rule added to tooltip.md 2.1, as a paragraph after the list of documented platform
+behaviours (it is an engine bug, not one of them). HoverCard's #274 handling does not apply:
+HoverCard writes the attribute through its Trigger's ref, Tooltip renders it as a prop, which
+React writes only when its value changes, so no code changed and nothing is shared. The library
+does not work around the `disabled` case yet: the review (`memo/reviewer/review-289.md`, F1)
+showed that keeping `interestfor` while disabled and cancelling the open in `beforetoggle`
+works in Chromium; that is a design decision for both components, tracked in #294.
 
 **Tests** (`tooltip/tooltip.browser.test.tsx`). Chromium: the degraded row (fails when Chromium
 fixes #273), its contrast row (leave and re-hover opens again), and an inline-ref re-render
