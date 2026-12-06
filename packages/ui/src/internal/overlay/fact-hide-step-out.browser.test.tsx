@@ -110,19 +110,26 @@ describe("a fact hide the library performs steps out what is open inside (#259)"
     expect(onInner).not.toHaveBeenCalled();
   });
 
-  it("Menu: a right-click outside", async () => {
+  // Not a step out since #281: the nested Popover closes on the right-click outside it too
+  // (conventions 3.9.18), innermost first, each Root naming the `contextmenu`, as for a press
+  // outside the whole stack (3.9.16.2).
+  it("Menu: a right-click outside closes the nested Popover first, each its own fact", async () => {
     const onOuter = vi.fn<OnOpenChange>();
     const onInner = vi.fn<OnOpenChange>();
     menu(onOuter, onInner);
     await settle(() => expect(shown("inner")).toBe(true));
-    // The `contextmenu` alone: a real right-button press may light-dismiss the nested popover
-    // first in Firefox and WebKit (a press outside it, the platform's fact).
+    const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 });
     await act(async () => {
-      byId("outside").dispatchEvent(
-        new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }),
-      );
+      byId("outside").dispatchEvent(event);
     });
-    await expectSteppedOut(onOuter, onInner, "outer");
+    await settle(() => expect(shown("outer")).toBe(false));
+    await flushFor(50);
+    expect(shown("inner")).toBe(false);
+    expect(onOuter.mock.calls).toEqual([[false, expect.objectContaining({ reason: "dismiss" })]]);
+    expect(onOuter.mock.calls[0]![1].event).toBe(event);
+    expect(onInner.mock.calls).toEqual([[false, expect.objectContaining({ reason: "dismiss" })]]);
+    expect(onInner.mock.calls[0]![1].event).toBe(event);
+    expect(byId("inner-trigger")).not.toHaveAttribute("data-open");
   });
 
   describe("context menu", () => {

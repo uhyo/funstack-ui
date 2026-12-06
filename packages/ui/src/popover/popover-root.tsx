@@ -20,7 +20,8 @@ export interface PopoverOpenChangeDetails extends ActionDetails {
    * `"activate"`: the user acted on a part: Trigger (open or close), Close, or a foreign invoker
    * (`details.event` is a `CommandEvent` / `ToggleEvent` then).
    * `"dismiss"`: the user closed the popover without a part: Escape, Android back, an assistive-
-   * technology dismiss gesture, a click outside; or script / another top-layer element hid it.
+   * technology dismiss gesture, a click outside, a right- or middle-click outside (`event` is its
+   * `contextmenu` or `pointerdown`); or script / another top-layer element hid it.
    * `"platform"`: the popover was found open on mount (opened before hydration); `event` is
    * `undefined`.
    */
@@ -65,7 +66,7 @@ export interface PopoverRootProps {
   openChangeAction?: ChangeAction<boolean, PopoverOpenChangeDetails>;
   /**
    * Facts only: the popover was closed without the library closing it (Escape, a click outside,
-   * Android back, another top-layer element, script `hidePopover()`, a foreign invoker button,
+   * a right- or middle-click outside, Android back, another top-layer element, script `hidePopover()`, a foreign invoker button,
    * lost interest). Always `false`. Called synchronously in the platform's `toggle` event,
    * outside any Transition, and not awaited: nothing is pending and no view transition runs; the
    * popover is already hidden and its committed state is already `false` (uncontrolled).

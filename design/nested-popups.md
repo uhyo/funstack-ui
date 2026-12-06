@@ -115,8 +115,10 @@ when its menu is hidden as a close: section 5.)
 ### 2.4 Every hide, not only the apply effect's
 
 The rule of 2.3 holds for the apply effect's hide, and for each `hidePopover()` the library
-calls on a shown layer as a fact (conventions 3.9.2): Menu's Tab-out, right-click, scroll and
-drag closes, Combobox's and MultiSelect's focus-leaving close, the lost-interest hide,
+calls on a shown layer as a fact (conventions 3.9.2): Menu's Tab-out, scroll and drag closes,
+the right- and middle-click outside close of Menu, Popover and a NavigationMenu panel
+(conventions 3.9.18, innermost first, so a popup nested in another records its own cause
+before the outer hide would step it out), Combobox's and MultiSelect's focus-leaving close, the lost-interest hide,
 HoverCard's Escape and press outside, NavigationMenu's focus-leaving close, a Menubar closing
 one of its menus, the fact hide of 3.9.14, and the hide half of Menu's move, whose show half
 then re-joins what stepped out quietly: the move focuses the menu's first item.

@@ -38,7 +38,7 @@ included. A dismissal (Escape, a click outside) is the browser's: a fact, report
 | 2 | Two modes, one anatomy | **JS-free mode** (Root has none of `open` / `defaultOpen` / `openChangeAction` / `onOpenChange` / `onOpenChangeRequest`): the browser owns everything; content always mounted; works from a Server Component and before hydration. **Library mode**: open is library-owned (Trigger click intercepted, `openChangeAction(true)` awaited, content from committed state, `showPopover({ source })` in a layout effect). |
 | 3 | Who closes | In library mode the line is **parts versus dismissals**, not open versus close as in Dialog: a close the user asks a part for (Trigger toggle, `Popover.Close`, a controlled `open={false}`) is **library-owned**: `openChangeAction(false)` is awaited, committed `false` lands, `hidePopover()` runs in the apply effect of that commit. Escape, light dismiss, a foreign invoker and script are **browser-owned facts**: reported to `onOpenChange` from `toggle` with `reason: "dismiss"` (`"activate"` for a foreign invoker), synchronously, committed `false` urgently, never through `openChangeAction` (2.8, conventions 3.9). The popover's close is freely cancelable (no anti-abuse rule, no `close()` from a form), which Dialog's is not. |
 | 4 | Element | `<dialog popover="auto">` with an explicit `aria-modal="false"` (Chromium exposes it as modal otherwise) and `role="dialog"` as an overridable default. The popover focusing steps run the dialog focusing steps (verified in Chromium, Firefox and WebKit; no library fallback), so focus moves into the popup on open as the APG asks for a non-modal dialog, with the same `initialFocus` / `autofocus` story as Dialog. `render={<div />}` keeps focus on the trigger (disclosure-style). |
-| 5 | Dismissal | `auto` only: light dismiss, Escape, Android back, one-at-a-time stacking are the platform's in every engine. No `lightDismiss` prop, no `manual` variant in v0. |
+| 5 | Dismissal | `auto` only: light dismiss, Escape, Android back, one-at-a-time stacking are the platform's in every engine. A right- or middle-click outside closes it in every engine too: the library's own close where Chromium's click-based light dismiss would leave it open (section 7, conventions 3.9.18). No `lightDismiss` prop, no `manual` variant in v0. |
 | 6 | Nesting | A Popover inside a Popup is a nested auto popover: opened with `commandfor` or `showPopover({ source })` so the outer stays open; Escape closes the innermost; an outside click closes the stack. The platform restores focus only for the first popover in a stack, so the library restores focus to the Trigger when focus was inside the closed popup (or inside the content the close commit unmounted) and the platform left it on `<body>` (section 6.2). Never portals (inside a modal Dialog a portalled popover would be inert). |
 | 7 | Pending UI | Trigger: `data-open` (optimistic), `data-pending` (library mode). **No `aria-expanded` on a `<button>` Trigger**: it is a `popovertarget` invoker and every engine exposes its popover's own shown state; a non-button `render` (no invoker) renders `aria-expanded` from the Root's urgent `shown` mirror of the popup's `toggle`. The Popup emits no `data-open` (`:popover-open` is exact). Root has no DOM, so `pending` lives on the Trigger and in Root's `children(state)`. JS-free mode: `data-open` is written on the Trigger from the popup's `toggle` listener (no React state). |
 | 8 | Reasons | `details.reason`: `"activate"` (Trigger, Close, a foreign invoker), `"dismiss"` (Escape, light dismiss, script `hidePopover()`, lost interest on an `interestfor` button), `"platform"` (found open on mount after a pre-hydration click). No `returnValue`: popovers have none. |
@@ -510,6 +510,7 @@ For `Popover.Root`:
 | Found open at hydration (2.4) | `openChangeAction` | `true` | `"platform"` | `undefined` |
 | Escape, Android back, an assistive-technology dismiss | **`onOpenChange`** | `false` | `"dismiss"` | `toggle` `ToggleEvent` |
 | Light dismiss (click outside) | **`onOpenChange`** | `false` | `"dismiss"` | `toggle` |
+| A right-click (`contextmenu`) or middle-button `pointerdown` outside (the library's hide, conventions 3.9.18) | **`onOpenChange`** | `false` | `"dismiss"` | the `contextmenu` / `pointerdown` |
 | Another `auto` popover or a modal dialog opening outside the stack; a parent popover closing | **`onOpenChange`** | `false` | `"dismiss"` | `toggle` |
 | Script `hidePopover()` | **`onOpenChange`** | `false` | `"dismiss"` | `toggle` |
 | A foreign `hide-popover` / `toggle-popover` `commandfor` button | **`onOpenChange`** | `false` | `"activate"` | `CommandEvent` |
@@ -1210,13 +1211,14 @@ only when DOM-adjacent, section 1).
 | --- | --- |
 | Escape, Android back, AT dismiss | platform (the `auto` popover's close watcher); innermost popover first; inside a modal `<dialog>` the popover closes first and the dialog stays |
 | Click outside | platform light dismiss (`pointerdown` + `pointerup` outside the popover, its invoker and its nested popovers); closes the whole stack |
+| Right- or middle-click outside (the same "outside") | the library, in both modes once hydrated: a document `contextmenu` / middle-button `pointerdown` listener while shown hides it at once, innermost popup first (conventions 3.9.18); Chromium's light dismiss ignores those buttons, Firefox's would close it at `pointerup`, after the library |
 | Click on the Trigger | not a light dismiss (the invoker is part of the popover's ancestry); JS-free: `toggle-popover` hides; library: intercepted, library-owned close |
 | Another `auto` popover or a modal dialog opens outside the stack | platform: the stack closes ("hide all popovers until") |
 | `hint` popover (a Tooltip) opens inside or beside | nothing: hints never close `auto` popovers (and the Tooltip baseline is `manual`) |
 | Close part | JS-free: `hide-popover`; library: intercepted |
 | Lost interest (`interestfor` button naming the Popup; Chromium) | JS-free: platform; library: the Popup hides on `loseinterest` when the open was an interest open, or cancels the pending open (amendment) |
 
-Nothing in the library handles Escape or outside clicks; the Tooltip's JS Escape
+Nothing in the library handles Escape or outside primary-button clicks; the Tooltip's JS Escape
 (`preventDefault()` while a tooltip is open) and Dialog's non-modal Escape listener (which yields
 to an open `auto` popover inside the dialog) already cooperate with this. `closedby` does not
 apply to popovers. Escape cannot be disabled in v0 (as Dialog).

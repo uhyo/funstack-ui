@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode, ViewTransitionClass } from "react";
 import type { AnchorAlign, AnchorSide } from "../internal/overlay/anchor-position.js";
 import { listenInvokerPresses } from "../internal/overlay/invokers.js";
+import { listenOutsidePress } from "../internal/overlay/outside-press.js";
 import { useJsFreePropWarnings } from "../internal/overlay/overlay-popup.js";
 import { usePopoverPopup } from "../internal/overlay/use-popover-popup.js";
 import { useAnchoredPlacement } from "../internal/overlay/use-resolved-placement.js";
@@ -165,7 +166,20 @@ export function NavigationMenuPopup({
     // moves no focus: a foreign one outside the Item (the focus-leave close would otherwise hide
     // the panel before the invoker's own toggle), and the panel's own Trigger as well. The latter
     // is harmless and intended: focus is already inside the Item, and the hide returns it.
-    whileShown: listenInvokerPresses,
+    // And a right- or middle-click outside closes it in every engine (design 3.2, conventions
+    // 3.9.18): a fact with that event in library mode, a plain hide in JS-free mode.
+    whileShown: (element) => {
+      const stopPresses = listenInvokerPresses(element);
+      const stopOutsidePress = listenOutsidePress(element, {
+        root: isLibrary ? ctx : undefined,
+        source: () => triggerRef.current,
+        sparesInvokers: true,
+      });
+      return () => {
+        stopPresses();
+        stopOutsidePress();
+      };
+    },
   });
 
   // Development checks (design 7): one Popup per Item, directly after its Trigger. Runs before

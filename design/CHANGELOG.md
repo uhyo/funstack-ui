@@ -22170,3 +22170,54 @@ table; conventions 8 (rule 2 and the `interestfor` row); `internal-hooks.md`.
   open of a default `<dialog>` Popup moves focus into it (out of a field being typed in) and the
   docs recommend `render={<div />}`; sections 1, 6.3 and 9 name the element with interest in the
   Tab-order rules; the scope of the `source` rule is spelled out in 2.9.
+
+## 2026-12-06, #281: a right- or middle-click outside closes Popover and NavigationMenu too
+
+Dogfood run 10, F7 (`memo/product-owner/dogfood-10-friction.md`). User decision on the issue:
+close everywhere, not document the divergence. Chromium's click-based light dismiss left a
+Popover or a NavigationMenu panel open on a right-click outside (no callback), Firefox closed
+both (reporting a `ToggleEvent`), while Menu already closed in every engine through its own
+listener. Changed: `overlay-open-state.md` 3.9.2 (the list of library-triggered facts) and new
+3.9.18; `conventions.md` 3.9 stub (3.9.18) and the `"dismiss"` row of 2.2; `popover.md`
+Decisions 5, 2.8, 7; `navigation-menu.md` Decisions 6, 3.2, 3.3; `menu.md` 2.2 and
+`context-menu.md` 5 (the shared listener); `nested-popups.md` 2.4 (the list of fact hides).
+Numbered 3.9.18: #282 took 3.9.17 (`onOpenChangeRequest`) first.
+
+- **One mechanism.** Menu's `contextmenu` / middle `pointerdown` close moved from
+  `menu-outside.ts` to `internal/overlay/outside-press.ts` (`listenOutsidePress`), which Menu,
+  Popover and NavigationMenu install through `whileShown`. Menu's scroll and wheel rules stay
+  in `menu-outside.ts`.
+- **Outside, as light dismiss reads it.** Popover and NavigationMenu spare the buttons that
+  invoke them (their Trigger), as light dismiss does, so a right-click on the Trigger leaves
+  them open in every engine (Firefox's light dismiss spares the invoker too). Menu keeps closing
+  on a right-click on its Trigger (unchanged). A popup nested through its `source` rather than
+  as a DOM descendant counts as inside (new for Menu too, which only checked DOM containment;
+  and the `composedPath()` target is read, so a press inside a shadow tree is not taken for
+  its host).
+- **Innermost first.** One pair of document listeners for all shown popups, closing from the
+  innermost out. With one listener per popup in show order, a Popover would hide first and step
+  its nested Menu out with nothing recorded, so the Menu would lose the `contextmenu` that B1
+  (#270) gave it.
+- **A move keeps what is nested.** A `contextmenu` a menu's ContextTrigger handled (a move)
+  spares that menu and every popup nested in it: the move's re-show steps them out and brings
+  them back (#259), as before.
+- **One #259 row changed.** `fact-hide-step-out.browser.test.tsx` "Menu: a right-click outside"
+  expected the Popover nested in the menu to step out unreported and come back. It now closes
+  first as its own fact with the `contextmenu` (a right-click outside it), the "press outside the
+  whole stack" row of 3.9.16.2, which is also what Firefox's light dismiss does for a real
+  right-click there.
+- **Firefox.** Its light dismiss runs at `pointerup`, after the `contextmenu` on Linux and
+  macOS, so one report with the `contextmenu`. On Windows the `contextmenu` follows the release:
+  Firefox hides first and its `ToggleEvent` is the report (as for Menu before this change).
+- **Not extended** to Combobox and MultiSelect (they close in every engine already, on
+  `focusout` in Chromium and by light dismiss in Firefox), HoverCard (closes on any
+  `pointerdown` outside), Dialog's `lightDismiss` (follows `closedby="any"`, click-based) or
+  Tooltip.
+- Behaviour change: in Chromium (and wherever light dismiss ignores those buttons) a right- or
+  middle-click outside now closes a Popover or a NavigationMenu panel, `onOpenChange(false,
+  { reason: "dismiss", event })` with the `contextmenu` / `pointerdown`; in Firefox the same
+  report, with that event instead of the `ToggleEvent`.
+- Tests: `internal/overlay/outside-press.test.tsx` (jsdom: Popover, NavigationMenu, JS-free,
+  invokers, nesting order, a nested Popover rendered elsewhere) and
+  `outside-press.browser.test.tsx` (three engines: real right- and middle-clicks, one report,
+  the event type, Trigger and inside presses, a Menu in a Popover).

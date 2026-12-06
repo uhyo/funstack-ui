@@ -11,6 +11,7 @@ import { useTransitionBoundary } from "../internal/transition-boundary.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useJsFreePropWarnings, useTwoStepMount } from "../internal/overlay/overlay-popup.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
+import { listenOutsidePress } from "../internal/overlay/outside-press.js";
 import { usePopoverPopup } from "../internal/overlay/use-popover-popup.js";
 import { useAnchoredPlacement } from "../internal/overlay/use-resolved-placement.js";
 import { resolveStateValue, useRender } from "../internal/use-render.js";
@@ -186,6 +187,14 @@ export function PopoverPopup({
     // An interest open (`interestfor`, design 2.9) is held by interest: it closes rather than step
     // out when what is around it hides; any other open returns (conventions 3.9.16.1).
     whenHidden: ({ interestOpen }) => (interestOpen ? "closes" : "returns"),
+    // A right- or middle-click outside closes it in every engine (design 7, conventions 3.9.18):
+    // a fact with that event in library mode, a plain hide in JS-free mode.
+    whileShown: (element) =>
+      listenOutsidePress(element, {
+        root: isLibrary ? ctx : undefined,
+        source: () => ctx.triggerRef.current,
+        sparesInvokers: true,
+      }),
   });
 
   // Resolved while shown, in library and JS-free mode alike (it hangs off the element's ref and

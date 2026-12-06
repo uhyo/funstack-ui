@@ -121,6 +121,12 @@ export function NavigationMenuPage() {
           ],
           ["A press outside", "the browser", "`onOpenChange(false)`", '`"dismiss"`'],
           [
+            "A right- or middle-click outside the panel and its Trigger, in every engine (Chromium's light dismiss alone would leave the panel open)",
+            "the library, after hydration",
+            "`onOpenChange(false)`, `details.event` the `contextmenu` or `pointerdown`",
+            '`"dismiss"`',
+          ],
+          [
             "Another panel (or any other `auto` popover) opening",
             "the browser",
             "`onOpenChange(false)`",
@@ -284,10 +290,10 @@ export function NavigationMenuPage() {
             type: "UrgentChangeHandler<boolean, NavigationMenuOpenChangeDetails>",
             description: (
               <>
-                Facts only: the panel was dismissed (Escape, a click outside, another panel opening,
-                focus leaving the Item). Always <code>false</code>, with{" "}
-                <code>reason: "dismiss"</code>. Called synchronously, outside any transition, not
-                awaited. Controlled: set state directly here (
+                Facts only: the panel was dismissed (Escape, a click outside, a right- or
+                middle-click outside, another panel opening, focus leaving the Item). Always{" "}
+                <code>false</code>, with <code>reason: "dismiss"</code>. Called synchronously,
+                outside any transition, not awaited. Controlled: set state directly here (
                 <code>onOpenChange={"{setOpen}"}</code>
                 ). On a controlled Item with no <code>openChangeAction</code>, also a close by the
                 Trigger or a followed Link: the library performs it at once and calls this with{" "}
