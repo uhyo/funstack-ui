@@ -638,9 +638,10 @@ describe("Menu (browser)", () => {
       // this row runs outside React's act environment and drives the raw `userEvent` (review L4).
       leaveActEnvironment();
       const times: Record<string, number> = {};
+      const subAction = vi.fn<OpenAction>();
       render(
         <Basic>
-          <Submenu />
+          <Submenu sub={{ openChangeAction: subAction }} />
         </Basic>,
       );
       await userEvent.click(trigger());
@@ -653,6 +654,12 @@ describe("Menu (browser)", () => {
       await expect.poll(() => isOpen(sub()), { timeout: 2000 }).toBe(true);
       expect(times.open! - times.enter!).toBeGreaterThanOrEqual(95);
       expect(item("move")).toHaveFocus();
+      // `details.event` is the native `pointerenter` (#286): React's `onPointerEnter` is built from
+      // `pointerover` (or `pointerout` of the element left), which the design does not name.
+      expect(subAction).toHaveBeenCalledTimes(1);
+      expect(subAction.mock.calls[0]![1].reason).toBe("activate");
+      expect(subAction.mock.calls[0]![1].event?.type).toBe("pointerenter");
+      expect(subAction.mock.calls[0]![1].event?.target).toBe(item("move"));
       // Into the submenu: entering it cancels the close.
       await userEvent.hover(item("later"));
       await quietPeriod(
@@ -669,6 +676,10 @@ describe("Menu (browser)", () => {
       await expect.poll(() => isOpen(sub()), { timeout: 2000 }).toBe(false);
       expect(times.closed! - times.leave!).toBeGreaterThanOrEqual(140);
       expect(isOpen()).toBe(true);
+      const [open, details] = subAction.mock.calls.at(-1)!;
+      expect(open).toBe(false);
+      expect(details.reason).toBe("dismiss");
+      expect(details.event?.type).toBe("pointerleave");
     });
 
     it("near the right edge the submenu flips to the inline start", async () => {

@@ -6,7 +6,6 @@ import type {
   FocusEvent,
   KeyboardEvent,
   MouseEvent,
-  PointerEvent,
   ReactNode,
   ViewTransitionClass,
 } from "react";
@@ -34,7 +33,7 @@ import type { DataAttributes } from "../internal/use-render.js";
 import { claimPress, MenuListContext, useMenuContext } from "./menu-context.js";
 import type { MenuListContextValue } from "./menu-context.js";
 import { edgeItem, hasModifier, ITEM_SELECTOR } from "./menu-dom.js";
-import { scheduleHoverClose } from "./menu-hover.js";
+import { listenHover, scheduleHoverClose } from "./menu-hover.js";
 import { listenOutside } from "./menu-outside.js";
 import { MENU_POINT_HREF, MENU_POINT_RULES, pointStyle } from "./menu-point.js";
 import { useMenuKeyboard } from "./use-menu-keyboard.js";
@@ -90,8 +89,6 @@ export interface MenuPopupProps extends Omit<
   | "onBlur"
   | "onMouseDown"
   | "onContextMenu"
-  | "onPointerEnter"
-  | "onPointerLeave"
   | "onToggle"
   | "onBeforeToggle"
   | "className"
@@ -193,10 +190,11 @@ const FOCUSABLE_SELECTOR =
  * Owned keys (conventions 1.5): `id`, `popover`, `role`, `tabIndex`, `focusgroup` (the token
  * list with the flag, removed otherwise), `onKeyDown`, `onBlur`, `onMouseDown` (a press on
  * non-item space keeps focus on the current item), `onContextMenu` (no native menu over this
- * one), `onPointerEnter` / `onPointerLeave`, `data-side` / `data-align` unless `side` is `null`
+ * one), `data-side` / `data-align` unless `side` is `null`
  * or the menu is placed at a point, `data-context` for an open from a `Menu.ContextTrigger`,
  * and `data-submenu` on a submenu's popup. `aria-labelledby` (the Trigger's id) is token-merged
- * with yours, so it stays in the props type.
+ * with yours, so it stays in the props type. A submenu's hover intent listens with
+ * `addEventListener`, so your `onPointerEnter` / `onPointerLeave` pass through and run.
  * Such an open is placed at the pointer: `--menu-point-x` / `--menu-point-y` inline and, unless
  * `side` is `null`, `top` and `left` (`right` for an RTL popup) at the point with the library's
  * `@position-try` fallbacks, whose rules it renders as a hoisted `<style>`. A top-level menu
@@ -335,6 +333,10 @@ export function MenuPopup({
             "focusing steps, which fight the menu's item focus."
           : null),
   );
+  // The submenu's hover intent (design/components/menu.md 7): entering the Popup cancels the
+  // close delay, leaving it starts it again. Native listeners, so `details.event` is the
+  // `pointerleave` itself (`listenHover`).
+  const latestMenu = useLatest(menu);
   const pressRef = useCallback(
     (element: HTMLElement) => {
       checkElement?.(element);
@@ -342,9 +344,19 @@ export function MenuPopup({
       // Native, so it runs before React's root listener dispatches to the region.
       const onPointerDown = (event: Event) => claimPress(event);
       element.addEventListener("pointerdown", onPointerDown);
-      return () => element.removeEventListener("pointerdown", onPointerDown);
+      const unlistenHover = submenu
+        ? listenHover(
+            element,
+            () => latestMenu.current.timers.cancelClose(),
+            (event) => scheduleHoverClose(latestMenu.current, event),
+          )
+        : undefined;
+      return () => {
+        element.removeEventListener("pointerdown", onPointerDown);
+        unlistenHover?.();
+      };
     },
-    [checkElement],
+    [checkElement, submenu, latestMenu],
   );
   const ref = useMergedRefs(setElement, pressRef, placementRef);
 
@@ -403,14 +415,6 @@ export function MenuPopup({
     onContextMenu: (event: MouseEvent<HTMLElement>) => {
       event.preventDefault();
     },
-    ...(submenu && {
-      onPointerEnter: (event: PointerEvent<HTMLElement>) => {
-        if (event.pointerType !== "touch") menu.timers.cancelClose();
-      },
-      onPointerLeave: (event: PointerEvent<HTMLElement>) => {
-        if (event.pointerType !== "touch") scheduleHoverClose(menu, event.nativeEvent);
-      },
-    }),
     ...placement.dataAttributes,
     "data-context": point !== null ? "" : undefined,
     "data-submenu": dataAttr(submenu),

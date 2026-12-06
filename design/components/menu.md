@@ -497,7 +497,7 @@ export interface MenuPopupState {
 }
 
 export interface MenuPopupProps
-  extends Omit<ComponentPropsWithRef<"div">, "id" | "popover" | "role" | "tabIndex" | "focusgroup" | "onKeyDown" | "onFocus" | "onBlur" | "onMouseDown" | "onContextMenu" | "onPointerEnter" | "onPointerLeave" | "onToggle" | "onBeforeToggle" | "className" | "style" | "children"> {
+  extends Omit<ComponentPropsWithRef<"div">, "id" | "popover" | "role" | "tabIndex" | "focusgroup" | "onKeyDown" | "onFocus" | "onBlur" | "onMouseDown" | "onContextMenu" | "onToggle" | "onBeforeToggle" | "className" | "style" | "children"> {
   /**
    * Default `"bottom"` for a top-level menu, `"inline-end"` for a submenu (the right of the item
    * in LTR, its left in RTL). `"left"` / `"right"` stay physical. `null`: stylesheet-owned placement.
@@ -536,9 +536,10 @@ auto`, `left` / `top`, `position-area: none` and the library's `@position-try` f
 two custom properties), `onContextMenu` (`preventDefault()`: no native menu over the custom
 one), and the handlers: `onKeyDown` (section 5), `onBlur`
 (React's `focusout`, 2.2), `onMouseDown` (keeps focus on the current item when non-item space
-is pressed, 6.2) and, on a submenu Popup, `onPointerEnter` / `onPointerLeave` (hover intent,
-section 7). `usePopoverPopup` has no handler or `role` options; Menu attaches these as owned
-props on its own element (deviation 1). No `aria-orientation` (vertical is the default for
+is pressed, 6.2). `usePopoverPopup` has no handler or `role` options; Menu attaches these as owned
+props on its own element (deviation 1). A submenu Popup's hover intent (section 7) is native
+`pointerenter` / `pointerleave` listeners attached by its ref, not props, so `onPointerEnter` /
+`onPointerLeave` are not owned and a consumer's pass through (conventions 7.4). No `aria-orientation` (vertical is the default for
 `menu`; horizontal menus are not designed).
 `initialFocus` is **not** a prop: the menu decides (section 6). The submenu's default
 `position-try-fallbacks` is `flip-inline` only (research), the top level keeps Popover's three.
@@ -692,8 +693,10 @@ All three take `render`, `className`, `style`, `children` (not `Separator`'s `ch
 `disabled`). Owned keys: the Trigger's (`id`, `popoverTarget` (on a `<button>` or a
 component render only, #115 / #121), `aria-haspopup`,
 `data-open`, `data-pending`; `aria-expanded` only on a non-button render) and the item's (`role="menuitem"`, `tabIndex`,
-`aria-disabled`, `data-disabled`, `onClick`, `onKeyDown`, `onPointerMove`, `onPointerEnter`,
-`onPointerLeave`). Only valid in a submenu Root (dev warning otherwise).
+`aria-disabled`, `data-disabled`, `onClick`, `onKeyDown`, `onPointerMove`). The hover intent
+(section 7) is native `pointerenter` / `pointerleave` listeners attached by its ref, so
+`onPointerEnter` / `onPointerLeave` are not owned and a consumer's pass through (conventions 7.4).
+Only valid in a submenu Root (dev warning otherwise).
 
 ### 3.9 Namespace
 
@@ -952,7 +955,9 @@ No `returnFocus` prop.
   `pointerenter` on the submenu Popup cancels it; `pointerleave` from the Popup starts it again;
   on expiry, if the pointer is over neither (and focus is not inside the submenu: a user who
   arrowed in and then nudged the mouse out keeps the submenu), `requestClose(event,
-  "dismiss")`. Hovering a **sibling item** of the parent menu is the usual way this fires. No
+  "dismiss")`. `details.event` is that `pointerenter` (open) or the `pointerleave` that started
+  the close delay (close): native listeners (conventions 7.4), not React's `onPointerEnter` /
+  `onPointerLeave`. Hovering a **sibling item** of the parent menu is the usual way this fires. No
   "safe triangle" / polygon in v0: a diagonal move from the SubmenuTrigger into a submenu that is
   offset by a fallback flip may cross a sibling and start the close timer, and 150 ms is the
   budget to arrive. Deferred until the example app shows it is needed.

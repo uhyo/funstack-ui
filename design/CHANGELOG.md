@@ -22086,3 +22086,24 @@ fires, lost interest not called, the pending open's `"dismiss"` cancel called) a
 with its `returnValue` (`dialog-form.test.tsx`). Browser: the two "activate" facts in
 `popover.browser.test.tsx` (a foreign `commandfor` close, a link Trigger pressed while open) assert
 the handler heard only the open.
+
+## 2026-12-06, #286: native hover events for Menu submenus; `onPointerEnter` / `onPointerLeave` un-owned (`dev/286`)
+
+Found in dogfood run 10 (#285 F8). Changed: `menu.md` 3.3, 3.8 and 7; `conventions.md` 7.4 (a
+new row).
+
+- **Bug.** The SubmenuTrigger and the submenu Popup used React's `onPointerEnter` /
+  `onPointerLeave` and passed `event.nativeEvent` on, so `details.event` of a hover open or
+  close was the `pointerover` / `pointerout` React builds those from, not the `pointerenter` /
+  `pointerleave` section 7 and the conventions 2.2 reason table name. Both now attach native
+  listeners from their ref (`listenHover` in `menu-hover.ts`, touch filtered there); the timers
+  and the requests are unchanged.
+- **Amendment: not owned.** With no prop-form handler installed, `onPointerEnter` /
+  `onPointerLeave` leave the owned keys of `Menu.SubmenuTrigger` (3.8) and `Menu.Popup` (3.3)
+  and are back in their props types; a consumer's handler runs beside the hover intent, as on
+  HoverCard and Tooltip Triggers. Widening only: no consumer code breaks.
+- **Conventions 7.4, new row**: an event React synthesizes from a different native event, where
+  the event reaches an action as `details.event`, is listened to natively, and its key is not
+  owned. `onFocus` / `onBlur` (`focusin` / `focusout`) stay, because the reason table names those.
+- Menubar's hover switch is `pointermove` by rule (menubar.md 2.3) and NavigationMenu has no JS
+  hover listeners; neither changes.

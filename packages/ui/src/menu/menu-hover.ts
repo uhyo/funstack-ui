@@ -25,3 +25,29 @@ export function scheduleHoverClose(menu: MenuContextValue, event: Event): void {
     popover.requestClose(event, "dismiss");
   });
 }
+
+/**
+ * Native `pointerenter` / `pointerleave` listeners on `element` for the submenu hover intent
+ * (design/components/menu.md 7), touch excluded. Native, not React's `onPointerEnter` /
+ * `onPointerLeave`: React builds those from `pointerover` / `pointerout`, so the event an action
+ * received as `details.event` would not be the `pointerenter` / `pointerleave` the design names
+ * (#286). Returns the cleanup.
+ */
+export function listenHover(
+  element: HTMLElement,
+  enter: (event: PointerEvent) => void,
+  leave: (event: PointerEvent) => void,
+): () => void {
+  const onEnter = (event: PointerEvent) => {
+    if (event.pointerType !== "touch") enter(event);
+  };
+  const onLeave = (event: PointerEvent) => {
+    if (event.pointerType !== "touch") leave(event);
+  };
+  element.addEventListener("pointerenter", onEnter);
+  element.addEventListener("pointerleave", onLeave);
+  return () => {
+    element.removeEventListener("pointerenter", onEnter);
+    element.removeEventListener("pointerleave", onLeave);
+  };
+}
