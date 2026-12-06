@@ -118,3 +118,28 @@ rewrapped).
 To fix: rows for refusal from `null` (text `""`, one `dismiss`), the urgent create with no Option
 for the new id (blur after an edit reverts to "Zed"), a no-extra-write assertion for the
 equal-text skip; the 2.2 wording; R1 documented and pinned if the lead accepts it.
+
+## Re-review 2: c9d7070b (R1 decided: empty field)
+
+Verdict: **MERGE.**
+
+- **Code matches the rule.** The settle rollback writes `labelFor(committed)` (`""` when unknown)
+  unless the input already shows it; the first fix (value + changed text in one commit drops
+  the pick's record) stays. Probe: after the `""` rollback (value alone, `label={query}` in a
+  transition and urgent, redirect to an uncached `a9`), an edit + blur reverts to `""`. The later
+  value-changed learn sees the written `""`, not the picked text, so the picked text never
+  becomes a label.
+- **Mutations (jsdom combobox, 509 rows):** M1 killed (2 rows), M2 killed (3: urgent shapes; the
+  transition shape is also covered by the equal-text skip, so M2 is redundant there, harmless),
+  N4 "always write" killed by its row, "keep the picked text for an uncached value" killed (4),
+  "no rollback" killed (8). M4 (`committed !== null` guard of the first fix) and M5 (`shownText`
+  reset) still survive: defensive, accepted as nits in the first review.
+- **The equal-text skip is justified** by "a refusal whose pick showed the kept value's own
+  text": without it a spurious `("Mango","dismiss")` reaches `onInputValueChange` (the same
+  kind of spurious write #280 reported); the row also pins that the text is a label again (6.2).
+- **Earlier findings:** 2 (urgent no-Option row), 3 (assert the text), 4 (2.2 wording, now its
+  own paragraph after the `itemToString` example) all addressed; the null-refusal gap (N6) has
+  its row.
+- **Consistency:** 2.2 row 3 and paragraph, 5.5, the docs recipe ("the option's text must differ
+  from the name"), the "update on success" paragraph, SKILL.md and the R1 CHANGELOG entry (which
+  says it replaces the follow-up entry) agree. No contradictions found.
