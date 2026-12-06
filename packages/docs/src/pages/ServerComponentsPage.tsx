@@ -95,6 +95,26 @@ export default defineConfig({
         Static pre-bundles the root entry <code>@funstack/ui</code> even when it is excluded, so a
         client component that imports from the root entry still gets a second copy.
       </p>
+      <p>
+        Under FUNSTACK Static the dev server still prints a warning from{" "}
+        <code>@vitejs/plugin-rsc</code> with the config above, once for each library file a Server
+        Component renders:{" "}
+        <code>
+          (rsc) warning: client component dependency is inconsistently optimized. It&apos;s
+          recommended to add the dependency to &apos;optimizeDeps.exclude&apos;.
+        </code>
+      </p>
+      <p>
+        It is harmless while the page loads one copy. FUNSTACK Static adds every direct dependency
+        of your app that has a <code>react</code> peer dependency to the browser&apos;s{" "}
+        <code>optimizeDeps.include</code>, so Vite pre-bundles the root entry, and the plugin warns
+        because the files a Server Component renders are also inside that bundle. The browser loads
+        the bundle only when a client component imports from the root entry, and then the library
+        logs its &quot;parts from two copies&quot; error. Without that error, ignore the warning.
+        Adding <code>@funstack/ui</code> to <code>environments.client.optimizeDeps.exclude</code> as
+        well does not silence it. Checked with FUNSTACK Static 1.3.5 and{" "}
+        <code>@vitejs/plugin-rsc</code> 0.5.41.
+      </p>
 
       <h3 id="js-free">What "JS-free" means</h3>
       <p>

@@ -247,6 +247,13 @@ toast({ title: "Link copied" });`}</CodeBlock>
   },
 });`}</CodeBlock>
       <p>
+        <code>onClose</code> is also where to log a toast. The{" "}
+        <a href="/concepts/event-log">event log</a> does not cover Toast: an{" "}
+        <code>EventLogProvider</code> gets no entry when a toast shows or closes. Log a new toast
+        where you call <code>toast()</code>, and the close with its <code>reason</code> in{" "}
+        <code>onClose</code>.
+      </p>
+      <p>
         An Undo toast waits in the queue like any other. When <code>limit</code> toasts are already
         visible (three "Card moved" toasts, say), it is not rendered until one of them leaves, and
         the user cannot reach its Undo in the meantime. Its timer has not started, so the Undo
