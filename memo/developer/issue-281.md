@@ -51,3 +51,13 @@ lightDismiss (closedby=any, click-based), Tooltip.
   overlay-browser-suite Escape row timed out once under load (other agents running browser
   suites), passed on rerun.
 - Branch CI run 47625748214 on 9abb0421: ci, chromium, firefox, webkit all green.
+
+## Review round (review-281.md, MERGE with fixes)
+
+- Rebased on master after #282: renumbered to 3.9.18 (section moved after #282's 3.9.17),
+  conventions stub 3.9.1 to 3.9.18, source comments, CHANGELOG entry.
+- nested-popups.md 2.4 names the shared right-/middle-click close.
+- Shadow-DOM jsdom row (Popover rendered in an open shadow root): `event.target` mutation fails it.
+- Dropped the redundant `isPopoverOpen` in `isWithin` (snapshot is shown-only).
+- Pending: after dev/283 (InterestTrigger) lands, read the source `show` used, and spare
+  `interestfor` invokers.
