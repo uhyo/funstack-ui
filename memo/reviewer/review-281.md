@@ -1,7 +1,31 @@
 # Review: dev/281 (head ac54d222), #281 right- or middle-click outside closes Popover / NavigationMenu
 
-Verdict: **MERGE** (minor follow-ups below, none blocking). Renumber clash with dev/282 to resolve
-at the second merge.
+Verdict: **FIX FIRST** (revised). On its own the branch was MERGE-ready (minor follow-ups below),
+but dev/283 merges first and creates two semantic conflicts (R1, R2) that dev/281 must fix after
+rebasing. Renumber clash with dev/282 to resolve at the second merge.
+
+## Required fixes (interaction with dev/283, raised by the dev/283 reviewer, verified against
+origin/dev/283 e4f3244f)
+
+- **R1. Wrong `source` for an interest open.** `popover-popup.tsx` passes
+  `source: () => ctx.triggerRef.current` to `listenOutsidePress`. After dev/283,
+  `use-popover-popup.ts` shows an interest open with `interest.interestSource() ?? triggerRef`,
+  so for nesting the platform uses the InterestTrigger while `isWithin` uses the Trigger (or null
+  when there is none). A Popover opened by interest from an InterestTrigger inside another popup,
+  rendered elsewhere, is then not nested for the right-click close: a right-click in it closes
+  the outer popup. Fix: read the source the last show actually used (record it in
+  `usePopoverPopup` and expose it, or resolve with the same `interestSource() ?? triggerRef`
+  expression); this also narrows finding 3 below.
+- **R2. A right-click on the InterestTrigger closes what interest just opened.**
+  `isPopoverInvoker` (`invokers.ts`) only knows `popovertarget` / `commandfor` on
+  `button, input`; the InterestTrigger is `<button interestfor>` or `<a href interestfor>`, so it
+  is not spared: a right-click on it (the pointer is on it, interest holds) hides the Popover as a
+  `contextmenu` dismissal. Light dismiss counts an interest invoker in the popover's ancestry.
+  Fix: in the Popover/NavigationMenu sparing, also treat an element whose `interestfor` names
+  the popup (`interestForElement === popup`, or the attribute matching its id where the property
+  is missing) as inside, including `<a href>` / `<area href>` (not only `button, input`). Add a
+  jsdom row (right-click on the InterestTrigger keeps an interest-opened Popover open) and a
+  Chromium browser row for R1/R2.
 
 ## Runs (detached worktree, after `pnpm build`)
 
