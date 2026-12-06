@@ -109,3 +109,34 @@ origin/dev/283 e4f3244f)
 5. (Process) dev/282 also adds `overlay-open-state.md` 3.9.17 (`onOpenChangeRequest`); whichever
    merges second must renumber (and the conventions 3.9 stub range, CHANGELOG references, source
    comments citing 3.9.17).
+
+## Re-check at 90c08614 (rebased on dev/283; CI 47632851666 green)
+
+Verdict: **MERGE**. R1 and R2 are fixed correctly; the lows are addressed.
+
+- **R1.** `use-popover-popup.ts` records `shownSource` at the library show (the same `used`
+  element passed to `showPopover`, so the interest source after dev/283 included), at the
+  `beforetoggle` of a browser-run show (`eventSource(toggle)`, JS-free; not overwritten during the
+  library's own show, `opening`), and at attach for a popup found shown with none recorded (the
+  Trigger: interestfor is client-written, so a pre-hydration open cannot be an interest one; a
+  foreign pre-hydration invoker is approximated by the Trigger, documented). Menu, Popover and
+  NavigationMenu all read `shown.source`. Correct.
+- **R2.** `isInterestInvoker`: `<button>`, `<a href>`, `<area href>`; `interestForElement` where
+  present, else the attribute against the id. Correct; Firefox/WebKit then light-dismiss on their
+  own (a `ToggleEvent` fact) for an element that does nothing there, documented and asserted.
+- **Design text** (3.9.18, nested-popups 2.4, internal-hooks, CHANGELOG) matches the code;
+  renumbered to 3.9.18 with conventions stub "3.9.1 to 3.9.18".
+- **Runs:** jsdom subset passing; browser `outside-press`, `fact-hide-step-out`, popover in
+  Chromium + Firefox: 205 passed, 17 skipped (WebKit not installed locally; CI green).
+- **Mutations (jsdom):** show records null: 3 fail; show records the Trigger: 1 fail; no JS-free
+  `ToggleEvent.source`: 1 fail; no interest sparing: 4 fail; no `<a>`/`<area>`: 2 fail; `<a>`
+  without href: 2 fail; `event.target` for `composedPath()[0]`: 1 fail (shadow row works).
+  Survivors (low, not blocking):
+  1. Removing the hydration fallback (`shownSource.current = triggerRef.current` at attach)
+     survives: no row has a popup found shown at hydration nested elsewhere. Also relies on the
+     Trigger's ref being attached before the Popup's (true when the Trigger comes first).
+  2. `isInterestInvoker` attribute path accepting any `interestfor` (not only the popup's id)
+     survives: the rows only remove the attribute, never point it at another id.
+- Nits: the first browser row's title says "keeps it open" while in Firefox/WebKit it asserts the
+  close; 3.9.18 says WebKit light-dismisses on the middle button too, which I did not verify (the
+  every-engine middle row passes either way).
