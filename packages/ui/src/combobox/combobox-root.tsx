@@ -519,8 +519,19 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
       selection.latestInFlight() === null
     ) {
       textRecord.current = null;
-      if (selection.committed !== record.value && textRef.current === record.text) {
-        writeText(labelFor(selection.committed), "dismiss", undefined, true);
+      const committed = selection.committed;
+      if (committed !== record.value && textRef.current === record.text) {
+        if (committed !== null && !labels.has(committed)) {
+          // Another value with no text known for it (a created record, #280): a value changed
+          // alone takes the text in the input as its entry (design 2.3), so there is nothing
+          // to roll back to. The parent may well have set this very text with it.
+          labels.set(committed, textRef.current);
+          markLabel(textRef.current);
+        } else if (labelFor(committed) !== textRef.current) {
+          writeText(labelFor(committed), "dismiss", undefined, true);
+        } else {
+          markLabel(textRef.current);
+        }
       }
     }
     if (valueChanged) {

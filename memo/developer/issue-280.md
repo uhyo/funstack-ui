@@ -31,3 +31,12 @@ Multiple / MultiSelect: no text rollback exists there; regression row only.
 
 - combobox-label.test.tsx "#280" (3 rows), combobox-multiple.test.tsx "#280" (1 row). Both
   single rows fail without the fix (urgent: ""; transition: extra dismiss write).
+
+## Follow-up (dogfood CreateRepro)
+
+The real repro has `label={query}` on the create option: pick writes "Zed", parent's
+`setText("Zed")` is invisible (inputValue unchanged), so the first fix did not trigger and the
+rollback wrote `labelFor(newId) === ""`. Second part of the fix: the settle rollback writes only a
+*known* label for the committed value, and skips a write equal to the current text; a non-null
+committed value with no entry learns the input's text (2.3 "value changed alone"). Both parts
+needed (verified by reverting each: master 7/8 rows fail, first fix alone 3 fail).

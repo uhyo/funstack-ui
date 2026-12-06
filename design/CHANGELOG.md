@@ -22009,3 +22009,25 @@ table), 2.3 (the "together" bullet), 5.5.
 - Rows: `combobox-label.test.tsx` "a parent that adopts another value with its text (#280)"
   (transition and urgent, then the 6.2 label rule and a blur; the value-alone rollback);
   `combobox-multiple.test.tsx` "a create-new option answered with another value (#280)".
+
+## 2026-12-06, #280 follow-up: no rollback to a value with no known text (`dev/280`)
+
+Adds to the #280 entry above, after the dogfood app's own repro (`CreateRepro`) was read: its
+create option has `label={query}`, so the pick writes "Zed" and the parent's `setText("Zed")`
+changes nothing the Root can see. The first fix (keyed on a changed `inputValue`) missed it; the
+rollback still wrote the new id's cached text, `""`. Changed: `combobox.md` 2.2 (third row, and
+the paragraph after the table).
+
+- **The rule.** The "not adopted" rollback writes the cache's text for the value the parent
+  committed only when the cache has one, and only when the input does not already show it. With
+  no text known for a non-null value, the text in the input stays and becomes its entry (and
+  the selection's label for 6.2): 2.3's rule for a value changed alone, which the rollback had
+  overridden. A refusal (the old value kept) always has an entry, so it rolls back as before; a
+  committed `null` still rolls back to `""`.
+- **Consequence.** A parent that answers with a new value alone, without setting any text, now
+  keeps the pick's text ("Create “Zed”") as that value's label rather than getting an empty
+  field. The docs say to set the text with the value.
+- Rows added to `combobox-label.test.tsx` (#280 block): the dogfood shape in a transition and
+  urgent; a value alone with no known text (stays) and with a known text (rolls back to it); a
+  known value answered with the parent's own text, in a transition and urgent (pins the first
+  fix: without it the urgent row rolls back to "Mango").

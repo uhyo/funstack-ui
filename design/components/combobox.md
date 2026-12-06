@@ -208,7 +208,7 @@ reason given) in exactly these cases, and nowhere else:
 | --- | --- | --- | --- |
 | Typing, cut, paste, IME composition, browser autofill | the input's DOM value | `"activate"` | the `input` event |
 | An option is accepted (Enter, click) | the option's `label` prop, else its `textContent` trimmed, read **at that moment** from the DOM | `"activate"` | the `keydown` / `click` |
-| The accepted option's action rejects, or a controlled parent does not adopt the value, unless the parent set `inputValue` together with the value it committed instead (below) | the text of the previous committed value (the label cache, 2.3) | `"dismiss"` | `undefined` |
+| The accepted option's action rejects, or a controlled parent does not adopt the value, unless the parent set `inputValue` together with the value it committed instead (below) | the text of the committed value (the label cache, 2.3); nothing when the cache has no text for it or the input already shows that text | `"dismiss"` | `undefined` |
 | Focus leaves with text that is not the selection's label: unmatched text with `allowCustomValue` off, or, in either mode, the unedited text of a label an Option refreshed since (2.3) | the committed value's label (cache), or `""` when `value` is `null` | `"dismiss"` | the `focusout` |
 | Escape while the listbox is closed (no open on its way) and the text differs from the committed value's text (section 8) | single: the optimistic selection's label (cache), the committed custom value with `allowCustomValue`, or `""` when `value` is `null`; `multiple`: `""` | `"dismiss"` | the `keydown` |
 | `Clear` | `""` | `"activate"` | the `click` |
@@ -228,7 +228,11 @@ that answers the pick with **another value and a text for it in the same update*
 option, `new:Zed`, answered with the created record's id and `"Zed"`, urgently or in one
 transition) has chosen the text, and the rollback of the third row does not run over it; the
 text becomes the label of the value committed (2.3). A parent that commits another value
-**alone** gets the rollback, to the label cache's text for the value it committed. Then the text is what the consumer passes as
+**alone** gets the rollback to the label cache's text for the value it committed. When the cache
+has no text for that value (a record just created), there is nothing to roll back to: the text
+in the input stays and becomes its entry, as for any value changed alone (2.3). The Root cannot
+see a `setText` that repeats the text already shown (the create option's `label` is the typed
+name), so that parent is served by this case. Then the text is what the consumer passes as
 `defaultInputValue` / `inputValue`; development warns once when `value` / `defaultValue` is
 non-null at mount and neither text prop is given, because the input would show nothing for a
 selection. This keeps the Root free of an `itemToString` function (which a Server Component

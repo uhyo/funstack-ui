@@ -218,7 +218,8 @@ export function ComboboxPage() {
         the listbox closed, as after a rejection. A parent that answers with a different value and
         sets <code>inputValue</code> in the same update keeps its text: that is how a{" "}
         <a href="#create-option">"create new" option</a> works. A different value set alone gets the
-        text of that value back (the last text shown for it, or <code>""</code>).
+        last text shown for that value; when none was shown yet, the text in the input stays and
+        becomes its label.
       </p>
 
       <h4 id="query">The selection's label is not a search</h4>
@@ -1412,14 +1413,16 @@ const [text, setText] = useState("");
 </Combobox.Root>`}</CodeBlock>
       <p>
         While the create runs, the input shows the option&apos;s text (&quot;Create “Zed”&quot;)
-        with <code>data-pending</code>. Set the text only with the value: a text set before the
-        value commits (the value in a transition, the text urgently) names the old selection, and a
-        new value set alone gets its last known text, <code>""</code> for a record no Option has
-        shown yet. Make sure the new record is in the results your List renders (<code>agents</code>{" "}
-        above), so its Option carries the same name. With <code>multiple</code>, replace the picked{" "}
-        <code>new:</code> value with the id in the array you set; the text is the search and was
-        already cleared by the pick, and the chip takes the new Option&apos;s label once it renders
-        (give <code>Combobox.Chip</code> a name from your data for a record no Option shows).
+        with <code>data-pending</code>. Set the text with the value: a text set before the value
+        commits (the value in a transition, the text urgently) names the old selection, and a new
+        value set alone keeps whatever the input shows (&quot;Create “Zed”&quot;) as its label. If
+        the create option has <code>label={"{query}"}</code>, the pick already writes the name, and
+        the same code works. Make sure the new record is in the results your List renders (
+        <code>agents</code> above), so its Option carries the same name. With <code>multiple</code>,
+        replace the picked <code>new:</code> value with the id in the array you set; the text is the
+        search and was already cleared by the pick, and the chip takes the new Option&apos;s label
+        once it renders (give <code>Combobox.Chip</code> a name from your data for a record no
+        Option shows).
       </p>
 
       <h3 id="browser-notes">Browser notes</h3>
