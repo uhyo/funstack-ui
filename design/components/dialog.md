@@ -1360,7 +1360,8 @@ Menu opened from inside the dialog renders inside its subtree and the top layer 
 - **A right- or middle-click outside** closes a `lightDismiss` dialog in every engine, with or
   without the flag (#292, conventions 3.9.17). Natively the engines disagree, as for popovers:
   Chromium's `closedby="any"` is click-based and ignores those buttons, Firefox's closes on them
-  at `pointerup`, WebKit has no `closedby`; the JS baseline's `click` is primary-button only. So
+  at `pointerup`, and so does WebKit's where it has `closedby` (Playwright's build; Safari 27.0
+  has none); the JS baseline's `click` is primary-button only. So
   while the dialog is open, `listenDialogOutsidePress` (`dialog/dialog-dismiss.ts`) closes it on
   a `contextmenu` (a right-click, Ctrl+click on macOS, the context-menu key) or a middle-button
   `pointerdown` outside it, the same outside as the `click` (the `::backdrop` of a modal dialog;

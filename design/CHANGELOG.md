@@ -22671,3 +22671,14 @@ its ref attaches (the Trigger fallback of `ShownPopup.source`, review-281 surviv
 the client by a sibling ref that shows the popup before the Popup's own ref) and an
 `interestfor` naming a different id (survivor 2); the browser row title on the InterestTrigger
 says what it asserts per engine.
+
+## 2026-12-07, #292: WebKit measured (`dev/291`)
+
+CI on `dev/291` (run 47669597223, all three engines green) ran the "platform" rows in WebKit.
+**3.9.17's claim holds**: WebKit's popover light dismiss closes an `auto` popover on a right- and
+on a middle-click outside (review-281 asked to verify the middle button). And Playwright's WebKit
+build has `closedBy` (the rows gated on it ran), closing a modal and a non-modal
+`closedby="any"` dialog on both buttons, like Firefox; Safari 27.0 still has none. **Amended**
+(wording only): `dialog.md` 7's new bullet and 3.9.17's Dialog bullet said WebKit has no
+`closedby`; they now say Safari 27.0 has none and WebKit closes where it has it. 3.9.17 cites
+the rows for the per-engine claim.

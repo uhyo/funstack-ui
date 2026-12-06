@@ -1,8 +1,8 @@
 // The outside right- and middle-click close (conventions 3.9.17, #281; Dialog and Drawer
 // `lightDismiss`, dialog.md 7, #292) with real presses in Chromium, Firefox and WebKit
 // (Playwright's `page.mouse`, `mouse` in src/__tests__/browser-commands.ts): Chromium's
-// click-based light dismiss ignores those buttons, Firefox's and WebKit's popover light dismiss
-// and Firefox's `closedby="any"` do not (the "platform" rows pin what each engine does on its
+// click-based light dismiss ignores those buttons, Firefox's and WebKit's (popover and
+// `closedby="any"`) do not (the "platform" rows pin what each engine does on its
 // own). Every engine must end the same way: the popup hidden, its Root told once, `"dismiss"`,
 // with the `contextmenu` (or the middle button's `pointerdown`) as `details.event`, and a press
 // on the popup or its Trigger leaving it open. Menu's own rows are in
@@ -366,8 +366,9 @@ describe("interest invokers and the source the show used (#281, review R1 / R2)"
 
 // What each engine does on its own (no library): the reason for 3.9.17 and for Dialog's rows
 // below (#292). Chromium's light dismiss is click-based for popovers and `closedby="any"`
-// dialogs alike; Firefox's takes the right and middle buttons for both; WebKit's popover light
-// dismiss does too, and WebKit has no `closedby` (Safari 27.0).
+// dialogs alike; Firefox's and WebKit's take the right and middle buttons for both. Safari 27.0
+// has no `closedby` (the dialog rows skip where `closedBy` is missing); Playwright's WebKit
+// build has it (CI, 2026-12-07: the rows run there and it closes).
 describe("the platform: a right- or middle-click outside, no library (#292)", () => {
   const closesNatively = browserName !== "chromium";
 

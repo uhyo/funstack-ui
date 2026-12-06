@@ -38,14 +38,18 @@ not close the menu). In real use the mutation would only bite with focus outside
 
 | | Chromium | Firefox | WebKit |
 | --- | --- | --- | --- |
-| auto popover, right-click outside | open | closed | (CI) |
-| auto popover, middle-click outside | open | closed | (CI) |
-| modal `closedby="any"`, right / middle | open / open | closed / closed | no `closedby` |
-| non-modal `closedby="any"`, right / middle | open / open | closed / closed | no `closedby` |
+| auto popover, right-click outside | open | closed | closed |
+| auto popover, middle-click outside | open | closed | closed |
+| modal `closedby="any"`, right / middle | open / open | closed / closed | closed / closed |
+| non-modal `closedby="any"`, right / middle | open / open | closed / closed | closed / closed |
 
 Preventing `contextmenu` / middle `mousedown` / `auxclick` changes nothing in either engine.
 WebKit cannot launch locally (missing GTK4/GStreamer libs, no sudo): measured on CI via
-`gh workflow run ci.yml --ref dev/291`.
+`gh workflow run ci.yml --ref dev/291` (run 47669597223, all green). The WebKit column is
+inferred from the rows passing with `closesNatively = browserName !== "chromium"` and from the
+skip count (32 tests, 2 skipped = the two `supportsInterestFor` rows, so the four
+`supportsDialogClosedBy` rows ran): Playwright's WebKit has `closedBy`, Safari 27.0 does not.
+3.9.17's WebKit middle-click claim is right; no fix needed beyond citing the rows.
 
 ### Dialog decision (PO: consistency first)
 

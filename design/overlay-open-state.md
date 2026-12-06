@@ -714,7 +714,8 @@ click's pending window is required.
 ### 3.9.17 A right- or middle-click outside
 
 Light dismiss is click-based in Chromium: a right- or middle-button press outside an `auto`
-popover leaves it open. Firefox and WebKit light-dismiss on the right and middle buttons too. So the same gesture
+popover leaves it open. Firefox and WebKit light-dismiss on the right and middle buttons too (measured
+by the "platform" rows of `outside-press.browser.test.tsx`). So the same gesture
 would close a popup in one engine and not in another. The library makes it close everywhere,
 as native menus do: **while Menu (a top-level menu), Popover or a NavigationMenu panel is
 shown, a `contextmenu` (a right-click, Ctrl+click on macOS, the keyboard's context-menu key)
@@ -762,7 +763,8 @@ implementation; each Popup installs it while shown (its `whileShown`).
   (`hover-card.md` 2.5). Tooltip is a `hint` or `manual` popover with its own rules
   (`tooltip.md` 2).
 - **Dialog and Drawer with `lightDismiss`** close the same way (#292): Chromium's
-  `closedby="any"` is click-based too, Firefox's takes the right and middle buttons, the JS
+  `closedby="any"` is click-based too, Firefox's (and WebKit's, where it has `closedby`) takes
+  the right and middle buttons, the JS
   baseline's `click` is primary-only. A `<dialog>` is not a popover, so it has its own listener
   (`dialog/dialog-dismiss.ts`, `listenDialogOutsidePress`) with the `click`'s notion of outside
   (a modal dialog's `::backdrop`; anything not in a non-modal one, the Trigger included), a
