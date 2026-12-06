@@ -34,7 +34,7 @@ included. A dismissal (Escape, a click outside) is the browser's: a fact, report
 
 | # | Topic | Decision |
 | --- | --- | --- |
-| 1 | Anatomy | `Popover.Root` (no DOM), `Popover.Trigger` (`button[popovertarget]`), `Popover.Popup` (`dialog[popover="auto"][aria-modal="false"]`), `Popover.Close` (`button[commandfor][command="hide-popover"]`), `Popover.Title` (`h2`), `Popover.Description` (`p`). No Portal, no Positioner, no Arrow, no Backdrop, no Form (section 1). |
+| 1 | Anatomy | `Popover.Root` (no DOM), `Popover.Trigger` (`button[popovertarget]`), `Popover.Popup` (`dialog[popover="auto"][aria-modal="false"]`), `Popover.Close` (`button[commandfor][command="hide-popover"]`), `Popover.Title` (`h2`), `Popover.Description` (`p`); experimental `Popover.experimental_InterestTrigger` (`button[interestfor]`, opens by interest only, Chromium; 2.9). No Portal, no Positioner, no Arrow, no Backdrop, no Form (section 1). |
 | 2 | Two modes, one anatomy | **JS-free mode** (Root has none of `open` / `defaultOpen` / `openChangeAction` / `onOpenChange` / `onOpenChangeRequest`): the browser owns everything; content always mounted; works from a Server Component and before hydration. **Library mode**: open is library-owned (Trigger click intercepted, `openChangeAction(true)` awaited, content from committed state, `showPopover({ source })` in a layout effect). |
 | 3 | Who closes | In library mode the line is **parts versus dismissals**, not open versus close as in Dialog: a close the user asks a part for (Trigger toggle, `Popover.Close`, a controlled `open={false}`) is **library-owned**: `openChangeAction(false)` is awaited, committed `false` lands, `hidePopover()` runs in the apply effect of that commit. Escape, light dismiss, a foreign invoker and script are **browser-owned facts**: reported to `onOpenChange` from `toggle` with `reason: "dismiss"` (`"activate"` for a foreign invoker), synchronously, committed `false` urgently, never through `openChangeAction` (2.8, conventions 3.9). The popover's close is freely cancelable (no anti-abuse rule, no `close()` from a form), which Dialog's is not. |
 | 4 | Element | `<dialog popover="auto">` with an explicit `aria-modal="false"` (Chromium exposes it as modal otherwise) and `role="dialog"` as an overridable default. The popover focusing steps run the dialog focusing steps (verified in Chromium, Firefox and WebKit; no library fallback), so focus moves into the popup on open as the APG asks for a non-modal dialog, with the same `initialFocus` / `autofocus` story as Dialog. `render={<div />}` keeps focus on the trigger (disclosure-style). |
@@ -43,7 +43,7 @@ included. A dismissal (Escape, a click outside) is the browser's: a fact, report
 | 7 | Pending UI | Trigger: `data-open` (optimistic), `data-pending` (library mode). **No `aria-expanded` on a `<button>` Trigger**: it is a `popovertarget` invoker and every engine exposes its popover's own shown state; a non-button `render` (no invoker) renders `aria-expanded` from the Root's urgent `shown` mirror of the popup's `toggle`. The Popup emits no `data-open` (`:popover-open` is exact). Root has no DOM, so `pending` lives on the Trigger and in Root's `children(state)`. JS-free mode: `data-open` is written on the Trigger from the popup's `toggle` listener (no React state). |
 | 8 | Reasons | `details.reason`: `"activate"` (Trigger, Close, a foreign invoker), `"dismiss"` (Escape, light dismiss, script `hidePopover()`, lost interest on an `interestfor` button), `"platform"` (found open on mount after a pre-hydration click). No `returnValue`: popovers have none. |
 | 9 | Content mounting | Library mode: children unmount when closed by default; `keepMounted` keeps them in `<Activity mode="hidden">` (boolean only). Unmount waits for the popover's CSS exit animation **unless `transition` is set**, in which case a library-driven close unmounts in the close commit and the view transition carries the content out (section 4.4). JS-free mode: always mounted. |
-| 10 | Positioning | `side` (`"bottom"`) and `align` (`"center"`) on Popup set inline `position-area` and `position-try-fallbacks`, the shared matrix of conventions 13.1 (physical sides plus `inline-start` / `inline-end`; inline-relative `align` on a horizontal side); `side={null}` emits nothing. `data-side` / `data-align` and `state.side` / `state.align` are the **resolved** placement while shown (conventions 13.2). Anchor: the implicit anchor from `popovertarget` (JS-free) or `showPopover({ source: trigger })` (library). |
+| 10 | Positioning | `side` (`"bottom"`) and `align` (`"center"`) on Popup set inline `position-area` and `position-try-fallbacks`, the shared matrix of conventions 13.1 (physical sides plus `inline-start` / `inline-end`; inline-relative `align` on a horizontal side); `side={null}` emits nothing. `data-side` / `data-align` and `state.side` / `state.align` are the **resolved** placement while shown (conventions 13.2). Anchor: the implicit anchor from `popovertarget` (JS-free) or `showPopover({ source: trigger })` (library); an interest open is anchored to the element that has interest (2.9). |
 | 11 | Animation | CSS (`@starting-style`, `allow-discrete`, `overlay`) for every open and for dismissals; exit is progressive enhancement (none in Firefox). With `transition`, `<ViewTransition>` wraps **the `<dialog popover>` element itself** and animates library-driven opens and closes in all three engines, Firefox's exit included; a dismissal never starts a view transition; where a popup has both, the library cuts its CSS transition around its own show and hide (10.2). |
 | 12 | Directives | Every part file is `"use client"` (context for ids and mode). "JS-free" means no behaviour JS runs for the interaction and the markup works before hydration, as in Dialog. A directive-free Popover is not scheduled: it is viable in principle (a static `popoverTarget` Trigger needs no ARIA kept current, and all three engines map `popovertarget`) and stays unscheduled for the reasons Accordion's option B is (conventions 7.3). |
 | 13 | For Menu | The Root state, the Popup machinery (apply effect, listeners, close intents, focus-return fallback, deferred unmount, `aria-expanded` sync), the Trigger interception and the positioning helper are internal hooks that `Menu` (#39) composes with `role="menu"`, `aria-haspopup`, item parts and keyboard handling of its own (section 15). |
@@ -94,6 +94,7 @@ Rendered HTML (JS-free mode; ids come from one `useId` in Root):
 | `Trigger` | `button` | button | `data-open` (optimistic in library mode; DOM-synced from `toggle` in JS-free mode), `data-pending` (library mode), `data-disabled` whenever disabled, in every mode; `aria-expanded` only on a non-button `render` (the shown popup, from the Root's `shown` mirror) | `popoverTarget` (the Popup's id; default action `toggle`). No `aria-expanded` on the invoker (ARIA in HTML #514; the engines expose the popover's state). No `aria-haspopup` (APG disclosure has none; Menu adds `"menu"`). |
 | `Popup` | `dialog` | `dialog` (explicit) | `data-side`, `data-align`; no `data-open` (`:popover-open`) | Carries `id`, `popover="auto"`, `aria-modal="false"`, `aria-labelledby`, `aria-describedby`, inline placement. The content region: children render from committed state in library mode. |
 | `Close` | `button` | button | `data-pending` (when `action` runs), `data-disabled` | `command="hide-popover"`. |
+| `experimental_InterestTrigger` | `button` | button | `data-open` (optimistic, library mode), `data-pending` (library mode) | `interestfor` (the Popup's id), written through the ref after hydration; no `popovertarget`, no click behaviour (2.9, 3.7). |
 | `Title` | `h2` | heading | none | `id` wiring. `render={<h3 />}` changes the level. |
 | `Description` | `p` | | none | `id` wiring. |
 
@@ -525,28 +526,47 @@ Nesting: an outside click closes the whole stack and each Root gets its own
 
 ### 2.9 Interest invokers (`interestfor`)
 
-A `<button interestfor={popupId}>` naming a library-mode Popup (a consumer's own button, or the
-Trigger with `interestfor` added through props) opens it on interest, through the foreign-open
-route of 2.2, and **loses it on lost interest**: the library hides the popup itself, as a
+A `<button interestfor={popupId}>` naming a library-mode Popup (`Popover.experimental_InterestTrigger`,
+a consumer's own button, or the Trigger with `interestfor` added through props) opens it on
+interest, through the foreign-open route of 2.2, and **loses it on lost interest**: the library hides the popup itself, as a
 dismissal (`reason: "dismiss"`, `details.event` the `loseinterest` `InterestEvent`, whose
 `source` is the button). The library has to: its interception of the open at `beforetoggle`
 and its own re-show lose the platform's interest relationship, so the platform fires
 `loseinterest` on the popup but does not hide it. Lost interest **during a pending interest
 open** cancels the open (a request: dispatch `false`, same reason and event), so a hover card
 whose content is still loading does not appear under a pointer that has left. Nothing changes
-in JS-free mode, where the platform's own interest relationship is intact. No prop is added.
+in JS-free mode, where the platform's own interest relationship is intact. An interest open is
+shown with the element that has interest as `source` (its `beforetoggle` `source`, while that
+open lasts; the Trigger again for any other open), as the platform's own interest show is: the
+popup is anchored to that element and follows it in the Tab order, in both modes.
 The rows below are for a button that does nothing else to the popup. **A button that opens the
 popup on activation should not also carry `interestfor` for it**, the Trigger included: the
 Popup is rich content, and HTML's author guidance for interest invokers (whatwg/html PR #11006;
 `docs/research/wave23-hovercard-select-multiple.md` 1.1) rules out one element that shows the
 same rich target on interest and on activation, because the interest relation then replaces
 the `popovertarget` one in the accessibility mapping. "Hover to preview, click to pin" is
-therefore not a pattern the library recommends. The component for a hover preview is HoverCard
-(`hover-card.md`), in every engine; Tooltip remains the component for `role="tooltip"` content.
+therefore not a pattern the library recommends, and `Popover.Trigger` has no interest option.
+The component for a hover preview is HoverCard (`hover-card.md`), in every engine; Tooltip
+remains the component for `role="tooltip"` content.
+
+**`Popover.experimental_InterestTrigger`** (3.7) is the supported way to name the Popup from an
+element of the app's own: the Popup owns its `id` (from the Root's `useId`), so a consumer
+button could only reach it by reading the id from a ref after mount. The part renders a
+`<button type="button">` (or an `<a href>` through `render`) whose `interestfor` the library
+writes through the ref after hydration, with HoverCard's attribute rules (`hover-card.md`,
+`use-interest-for-attribute.ts`: written only when the value differs, kept through a detach of
+the same element, removed only from an element the library wrote it on). It is interest-only:
+no `popovertarget`, no `commandfor`, no click handler, so it never shows the same rich target
+on activation and the author guidance above holds. A part, not an `id` prop on the Root or
+the Popup: the id stays owned (one source of truth for every `aria-*` wiring), the element
+composes with `render` like every other part, and any number of InterestTriggers may name one
+Popup. It is flagged (conventions 8) because `interestfor` is Chromium-only: in Firefox and
+WebKit the part does nothing at all (no JS path, unlike HoverCard's flag), and the docs say so.
+A popup that must be reachable in every engine has a `Popover.Trigger` too, or is a HoverCard.
 
 | Situation (library mode, Chromium) | What happens | `reason` | `details.event` |
 | --- | --- | --- | --- |
-| Interest on a button naming the popup (hover or keyboard focus, after `interest-delay-start`) | `interest` fires on the popup, then the platform's show is cancelled at `beforetoggle` and routed as in 2.2; the Popup remembers that this open was an interest open; the popup shows when the action settles, anchored to the Trigger (`source`), or centred without one (2.7) | `"activate"` | the `beforetoggle` `ToggleEvent` (unchanged) |
+| Interest on a button naming the popup (hover or keyboard focus, after `interest-delay-start`) | `interest` fires on the popup, then the platform's show is cancelled at `beforetoggle` and routed as in 2.2; the Popup remembers that this open was an interest open; the popup shows when the action settles, with the button as `source` (anchored to it, next after it in the Tab order) | `"activate"` | the `beforetoggle` `ToggleEvent` (unchanged) |
 | Lost interest (pointer left button and popup, or blur, after `interest-delay-end`) while the popup is shown and the current open was an interest open | the Popup records a `"dismiss"` intent and calls `hidePopover()` **in a task** (`setTimeout(0)`), only if the popup is still shown then; the `toggle` consumes the intent and notifies | `"dismiss"` | the `loseinterest` `InterestEvent` |
 | Lost interest while the interest open is still pending (popup hidden, `intended()` true) | dispatch `false`: latest intent wins, the open never shows (walkthrough 11.7 shape); `openChangeAction` sees `true` then `false` | `"dismiss"` | the `loseinterest` `InterestEvent` |
 | Lost interest while shown, but the current open was **not** an interest open (Trigger click, foreign `commandfor`, pre-hydration) | nothing: the platform rule (`invokedVia`) says a click-opened popover does not hide on lost interest | | |
@@ -580,7 +600,8 @@ render) detaches and re-attaches the same element in one commit, and keeps all o
 an `<Activity>` that hides and reveals it (the button's interest itself ends inside the hide in
 Chromium; every reader checks again against the next platform event). Only a different element (a remount) starts without
 it; a pending hide captured the old element and does nothing once that element is hidden.
-Other engines: `interestfor` is inert in Firefox and WebKit, so the button does nothing there;
+Other engines: `interestfor` is inert in Firefox and WebKit, so the button (and
+`Popover.experimental_InterestTrigger`) does nothing there;
 a hover preview that works in every engine is a HoverCard (`hover-card.md`), whose JS path
 supplies the interest signal. Menu and Combobox inherit the rows (shared hook); HoverCard's
 flagged path is built on them.
@@ -899,12 +920,51 @@ Identical in shape to `Dialog.Title` / `Dialog.Description` (`h2` / `p`, owned `
 export const Popover = {
   Root: PopoverRoot,
   Trigger: PopoverTrigger,
+  experimental_InterestTrigger: PopoverInterestTrigger,
   Popup: PopoverPopup,
   Close: PopoverClose,
   Title: PopoverTitle,
   Description: PopoverDescription,
 } as const;
 ```
+
+### 3.7 `Popover.experimental_InterestTrigger`
+
+```ts
+export interface PopoverInterestTriggerState {
+  /** Optimistic open state (library mode); `false` in JS-free mode. */
+  readonly open: boolean;
+  /** The Root's transition is pending. */
+  readonly pending: boolean;
+}
+
+export interface PopoverInterestTriggerProps
+  extends Omit<
+    ComponentPropsWithRef<"button">,
+    "type" | "disabled" | "interestfor" | "popoverTarget" | "popoverTargetAction" | "commandfor" | "command" | "className" | "style" | "children"
+  > {
+  className?: StateValue<string | undefined, PopoverInterestTriggerState>;
+  style?: StateValue<CSSProperties | undefined, PopoverInterestTriggerState>;
+  /** Rendered from optimistic state; must not suspend. */
+  children?: StateValue<ReactNode, PopoverInterestTriggerState>;
+  /** A `<button>` (default) or an `<a href>`: the elements `interestfor` applies to. */
+  render?: RenderProp<ComponentPropsWithRef<"button">, PopoverInterestTriggerState>;
+}
+```
+
+Semantics in 2.9. Owned keys: `type` (`"button"`, on a `<button>` only), `interestfor` (written
+through the ref after hydration, never in the server HTML, so a hover before hydration opens
+nothing; a `render` element's own value is not rendered), `popoverTarget`,
+`popoverTargetAction`, `commandfor` and `command` (never written: an activation behaviour on
+this element is what 2.9 rules out), `data-open`, `data-pending`. Its `onClick` and every other
+prop pass through; the click opens nothing. No `disabled`: the part has no activation to
+disable, and in Chromium removing `interestfor` leaves the element unable to gain interest
+again (#273), so an app that wants no interest stops rendering the part. No `aria-expanded`:
+the platform maps the interest relation (HTML-AAM, w3c/aria#2617). The part is not the Root's
+Trigger: it does not register in `triggerRef`, the focus-return fallback (6.2) and the default
+anchor stay `Popover.Trigger`'s, and any number may name one Popup. No library style: the
+consumer sets `interest-delay` in CSS. Development warning: an element other than a `<button>`,
+an `<a href>` or an `<area href>` (no interest invoker).
 
 ---
 
@@ -1200,6 +1260,7 @@ and every prior-art library opens it below the trigger.
 | Key | Behaviour | Who |
 | --- | --- | --- |
 | Enter / Space on Trigger | toggles (JS-free: the command; library: the intercepted click) | browser / Trigger |
+| Tab to an `experimental_InterestTrigger` (Chromium) | interest after `interest-delay-start` opens the popup (2.9); focus leaving the part and the popup loses interest and hides it | browser / Popup listener |
 | Tab / Shift+Tab | moves through the popup's content; the popup follows the Trigger in focus order; Tab past the end leaves, the popup stays open | browser |
 | Escape | closes the innermost open popover (or an open Tooltip first); focus returns to the Trigger (first in stack: platform; nested: library, 6.2); `onOpenChange(false, { reason: "dismiss" })` in library mode | browser / Popup listener |
 | Escape inside a modal Dialog opened from the popup | closes the Dialog only (its close watcher is on top); a second Escape closes the popover | browser |

@@ -420,6 +420,7 @@ packages/ui/src/internal/
     use-resolved-placement.ts # useResolvedPlacement, useAnchoredPlacement (13.2)
     css-transition-cut.ts # withCssTransitionCut (5.1); directive-free
     trigger-ref.ts        # the Root's triggerRef, with the second-Trigger dev warning
-    use-interest-dismiss.ts # the lost-interest hide of an interest-opened popup (popover.md 2.9); `beforeHide` runs right before it
+    use-interest-dismiss.ts # the lost-interest hide of an interest-opened popup (popover.md 2.9); `beforeHide` runs right before it; `interestSource()`, the `source` of an interest open's show
+    use-interest-for-attribute.ts # useInterestForAttribute: the library's `interestfor` written through a part's ref after hydration, with #274's rules (HoverCard.Trigger's flag, Popover.experimental_InterestTrigger)
     modal-registry.ts, use-modal-registration.ts # the stack of open modal dialogs (section 3.5); the registry is directive-free
 ```

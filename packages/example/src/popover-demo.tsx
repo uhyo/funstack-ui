@@ -204,6 +204,38 @@ function Disclosure() {
   );
 }
 
+/** #283: opened by interest (Chromium) from the part, by click from the Trigger everywhere. */
+function Interest() {
+  return (
+    <section>
+      <h3>Opened by interest (experimental, Chromium)</h3>
+      <p>
+        Hover or focus "@ada" (<code>Popover.experimental_InterestTrigger</code>): the popover opens
+        through <code>openChangeAction</code> and hides on lost interest (<code>onOpenChange</code>,{" "}
+        <code>"dismiss"</code>). It does nothing in Firefox and Safari; "Profile" is the Trigger,
+        for every engine.
+      </p>
+      <Popover.Root
+        defaultOpen={false}
+        openChangeAction={logChange("interest")}
+        onOpenChange={logFact("interest")}
+      >
+        <Popover.experimental_InterestTrigger
+          className="pop-link"
+          style={{ interestDelay: "300ms 200ms" }}
+        >
+          @ada
+        </Popover.experimental_InterestTrigger>{" "}
+        <Popover.Trigger className="pop-btn">Profile</Popover.Trigger>
+        <Popover.Popup render={<div />} role="region" className="pop" align="start">
+          <Popover.Title>Ada Lovelace</Popover.Title>
+          <p>Notes on the Analytical Engine.</p>
+        </Popover.Popup>
+      </Popover.Root>
+    </section>
+  );
+}
+
 function Nested() {
   return (
     <section>
@@ -257,6 +289,7 @@ export function PopoverDemo() {
       <LoadOnOpen />
       <Rename />
       <Disclosure />
+      <Interest />
       <Nested />
     </Demo>
   );

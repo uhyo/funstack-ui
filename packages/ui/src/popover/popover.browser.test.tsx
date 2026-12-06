@@ -1611,7 +1611,7 @@ describe("Popover (browser)", () => {
     }
 
     it.runIf(supportsInterestFor)(
-      "hover opens through the library, anchored to the Trigger; hover-out hides it (a 'dismiss' fact, the loseinterest event)",
+      "hover opens through the library, anchored to the button; hover-out hides it (a 'dismiss' fact, the loseinterest event)",
       async () => {
         const action = vi.fn<ActionFn>();
         const fact = vi.fn<ActionFn>();
@@ -1620,10 +1620,13 @@ describe("Popover (browser)", () => {
         await settle(() => expect(isOpen()).toBe(true));
         expect(action).toHaveBeenCalledTimes(1);
         expect(action.mock.calls[0]![1].reason).toBe("activate");
-        // Shown with the Trigger as `source`: placed below it, not below the foreign button.
+        // Shown with the button that has interest as `source` (2.9): placed below it, not below
+        // the Trigger, which comes after it.
+        const f = foreign.getBoundingClientRect();
         const t = trigger().getBoundingClientRect();
         const p = popup().getBoundingClientRect();
-        expect(p.top).toBeGreaterThanOrEqual(t.bottom - 1);
+        expect(p.top).toBeGreaterThanOrEqual(f.bottom - 1);
+        expect(p.top).toBeLessThan(t.bottom - 1);
         // The dialog focusing steps focused the input (nothing was focused before the hover).
         expect(screen.getByRole("textbox")).toHaveFocus();
         await user.hover(screen.getByTestId("outside"));
@@ -1645,7 +1648,7 @@ describe("Popover (browser)", () => {
     );
 
     it.runIf(supportsInterestFor)(
-      "Tab to the button opens; Tab away hides, focus on the next element",
+      "Tab to the button opens; Tab away hides, focus on the element after the button",
       async () => {
         const action = vi.fn<ActionFn>();
         const fact = vi.fn<ActionFn>();
@@ -1676,10 +1679,12 @@ describe("Popover (browser)", () => {
         await settle(() => expect(isOpen()).toBe(true));
         // The dialog focusing steps moved focus into the popup (6.1); interest stays.
         expect(popup()).toHaveFocus();
-        // Tab leaves the popup for the element after it.
+        // Tab leaves the popup for the element after the button: the popup was shown with the
+        // button as `source` (2.9), which puts it right after the button in the Tab order, as the
+        // platform's own interest show does. Here that is the Trigger.
         await user.tab();
         await settle(() => expect(isOpen()).toBe(false), 500);
-        expect(screen.getByTestId("next")).toHaveFocus();
+        expect(trigger()).toHaveFocus();
         await settle(() => expect(fact).toHaveBeenCalledTimes(1));
         expect(action).toHaveBeenCalledTimes(1);
         expect(fact.mock.calls[0]![1].reason).toBe("dismiss");
@@ -1891,6 +1896,127 @@ describe("Popover (browser)", () => {
       },
     );
   });
+});
+
+// #283: the part that opens the Popover by interest only (design/components/popover.md 2.9).
+describe("Popover.experimental_InterestTrigger", () => {
+  /** A link-like InterestTrigger above the Popover; the Trigger far to the right of it. */
+  function InterestUi({
+    action,
+    fact,
+    library = true,
+    delay = "0s",
+  }: {
+    action?: ActionFn;
+    fact?: ActionFn;
+    library?: boolean;
+    delay?: string;
+  }) {
+    const rootProps = library ? { openChangeAction: action ?? (() => {}), onOpenChange: fact } : {};
+    return (
+      <div style={{ padding: "40px 160px" }}>
+        <button type="button" data-testid="outside" style={{ display: "block" }}>
+          Outside
+        </button>
+        <Popover.Root {...rootProps}>
+          <Popover.experimental_InterestTrigger
+            data-testid="interest"
+            style={{ display: "block", width: 100, height: 30, interestDelay: delay }}
+          >
+            @ada
+          </Popover.experimental_InterestTrigger>
+          <Popover.Trigger data-testid="trigger" style={{ marginLeft: 400 }}>
+            Profile
+          </Popover.Trigger>
+          <Popover.Popup data-testid="popup" aria-label="Ada" style={box(200, 120)}>
+            <p>Ada Lovelace</p>
+          </Popover.Popup>
+        </Popover.Root>
+      </div>
+    );
+  }
+  const interest = () => screen.getByTestId("interest");
+
+  it("writes interestfor in every engine", () => {
+    render(<InterestUi />);
+    expect(interest()).toHaveAttribute("interestfor", popup().id);
+    expect(interest()).not.toHaveAttribute("popovertarget");
+  });
+
+  it.runIf(supportsInterestFor)(
+    "hover opens through the library, anchored to the part; hover-out hides it (a 'dismiss' fact)",
+    async () => {
+      const action = vi.fn<ActionFn>();
+      const fact = vi.fn<ActionFn>();
+      render(<InterestUi action={action} fact={fact} />);
+      await user.hover(interest());
+      await settle(() => expect(isOpen()).toBe(true));
+      expect(action).toHaveBeenCalledTimes(1);
+      expect(action.mock.calls[0]![0]).toBe(true);
+      expect(action.mock.calls[0]![1].reason).toBe("activate");
+      // Below the part, horizontally centred on it, not on the Trigger far to the right.
+      const i = interest().getBoundingClientRect();
+      const p = popup().getBoundingClientRect();
+      expect(p.top).toBeGreaterThanOrEqual(i.bottom - 1);
+      expect(Math.abs(p.left + p.width / 2 - (i.left + i.width / 2))).toBeLessThanOrEqual(2);
+      await user.hover(screen.getByTestId("outside"));
+      await settle(() => expect(isOpen()).toBe(false), 500);
+      await settle(() => expect(fact).toHaveBeenCalledTimes(1));
+      expect(fact.mock.calls[0]![0]).toBe(false);
+      expect(fact.mock.calls[0]![1].reason).toBe("dismiss");
+      expect(fact.mock.calls[0]![1].event!.type).toBe("loseinterest");
+      await quietPeriod(100, "no re-open and no second dispatch");
+      expect(isOpen()).toBe(false);
+      expect(action).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.runIf(supportsInterestFor)(
+    "a pending open shows data-pending on the part; the popup shows when the action settles",
+    async () => {
+      const opening = deferred();
+      render(<InterestUi action={() => opening.promise} />);
+      await user.hover(interest());
+      await settle(() => expect(interest()).toHaveAttribute("data-pending", ""));
+      expect(interest()).toHaveAttribute("data-open", "");
+      expect(isOpen()).toBe(false);
+      await act(async () => opening.resolve());
+      await settle(() => expect(isOpen()).toBe(true));
+      expect(interest()).not.toHaveAttribute("data-pending");
+    },
+  );
+
+  it.runIf(supportsInterestFor)("JS-free mode: the platform opens and hides it", async () => {
+    render(<InterestUi library={false} />);
+    await user.hover(interest());
+    await settle(() => expect(isOpen()).toBe(true));
+    await user.hover(screen.getByTestId("outside"));
+    await settle(() => expect(isOpen()).toBe(false), 500);
+  });
+
+  it.runIf(supportsInterestFor)("a click opens nothing (before interest starts)", async () => {
+    const action = vi.fn<ActionFn>();
+    render(<InterestUi action={action} delay="10s" />);
+    await user.click(interest());
+    await quietPeriod(200, "a click must not open the popup");
+    expect(isOpen()).toBe(false);
+    expect(action).not.toHaveBeenCalled();
+  });
+
+  it.runIf(!supportsInterestFor)(
+    "without Interest Invokers (Firefox, WebKit) the part does nothing: hover, Tab and click open nothing",
+    async () => {
+      const action = vi.fn<ActionFn>();
+      render(<InterestUi action={action} />);
+      await user.hover(interest());
+      screen.getByTestId("outside").focus();
+      await user.tab();
+      await user.click(interest());
+      await quietPeriod(200, "nothing may open the popup");
+      expect(isOpen()).toBe(false);
+      expect(action).not.toHaveBeenCalled();
+    },
+  );
 });
 
 /** The unrelated-update rows' harness (testing.md 10.1, #242). */

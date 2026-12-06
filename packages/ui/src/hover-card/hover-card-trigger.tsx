@@ -1,11 +1,11 @@
 "use client";
-import { useCallback, useLayoutEffect, useRef } from "react";
+import { useCallback, useLayoutEffect } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
 import { dataAttr } from "../internal/data-attr.js";
 import { registerTrigger } from "../internal/overlay/trigger-ref.js";
+import { useInterestForAttribute } from "../internal/overlay/use-interest-for-attribute.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useElementCheck } from "../internal/use-element-check.js";
-import { useLatest } from "../internal/use-latest.js";
 import { useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import { useHoverCardContext } from "./hover-card-context.js";
@@ -98,41 +98,11 @@ export function HoverCardTrigger({
   const { disabled, ids, triggerRef, setTriggerElement, setInterestForRequested } = ctx;
   const native = experimental_interestFor && !disabled;
 
-  // The attribute is written after hydration (design 2.3): a hover before hydration would
-  // otherwise open an empty card.
-  const element = useRef<HTMLElement | null>(null);
-  // The element that carries the library's `interestfor`. The attribute stays through a detach of
-  // that element (#274): an inline consumer `ref` detaches and re-attaches it at every render, an
-  // `<Activity>` hides it, and in Chromium any write of `interestfor` while the element has
-  // interest ends that interest without `loseinterest` (a card open by interest stays open after
-  // the pointer leaves), and a removal also leaves the element unable to gain interest again
-  // (#273). It goes only when the flag turns off (`disabled`, or `experimental_interestFor`
-  // false) or when a different element attaches; an element that unmounts leaves the document
-  // with it. Only the library's own attribute is ever removed: a consumer's `interestfor` on a
-  // Trigger whose flag is off is left alone.
-  const attributed = useRef<HTMLElement | null>(null);
-  const writes = useLatest({ native, popupId: ids.popup });
-  const writeInterestFor = (target: HTMLElement): void => {
-    const { native: on, popupId } = writes.current;
-    const previous = attributed.current;
-    if (previous !== null && (!on || previous !== target)) {
-      previous.removeAttribute("interestfor");
-      attributed.current = null;
-    }
-    if (on) {
-      // Not re-set to the same value: in Chromium a write, even of the same value, while the
-      // element has interest ends that interest without `loseinterest` (#273).
-      if (target.getAttribute("interestfor") !== popupId) {
-        target.setAttribute("interestfor", popupId);
-      }
-      attributed.current = target;
-    }
-  };
+  // `interestfor` through the ref after hydration (design 2.3), kept through a detach (#274).
+  const attachInterestFor = useInterestForAttribute(native, ids.popup);
   useLayoutEffect(() => {
-    if (element.current !== null) writeInterestFor(element.current);
     setInterestForRequested(native);
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `writeInterestFor` reads the ref
-  }, [native, ids.popup, setInterestForRequested]);
+  }, [native, setInterestForRequested]);
 
   const checkElement = useElementCheck(
     isDev &&
@@ -146,20 +116,16 @@ export function HoverCardTrigger({
   const ref = useCallback(
     (target: HTMLElement) => {
       checkElement?.(target);
-      element.current = target;
       const unregister = registerTrigger(triggerRef, target, "HoverCard.Trigger");
       setTriggerElement(target);
-      // Writes the attribute; or removes it from an element that still carries the library's
-      // although the flag turned off while it was detached.
-      writeInterestFor(target);
+      const detachInterestFor = attachInterestFor(target);
       return () => {
         unregister();
-        if (element.current === target) element.current = null;
+        detachInterestFor();
         setTriggerElement(null);
       };
     },
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `writeInterestFor` reads the ref
-    [checkElement, triggerRef, setTriggerElement, writes],
+    [checkElement, triggerRef, setTriggerElement, attachInterestFor],
   );
 
   const state: HoverCardTriggerState = {

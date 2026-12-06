@@ -55,7 +55,8 @@ export interface UsePopoverPopupOptions {
   readonly whileShown?: ((popup: HTMLElement) => () => void) | undefined;
   /**
    * The `source` of each library `showPopover({ source })`, read right before the call. Default:
-   * the registered Trigger. Menu passes the ContextTrigger region for a point open
+   * the element with interest for an interest open (popover.md 2.9), else the registered
+   * Trigger. Menu passes the ContextTrigger region for a point open
    * (design/components/context-menu.md 14).
    */
   readonly source?: () => HTMLElement | null;
@@ -250,7 +251,11 @@ export function usePopoverPopup(
       show: () => {
         opening.current = true;
         try {
-          const source = options.source !== undefined ? options.source() : triggerRef.current;
+          // An interest open is anchored to the element with interest (popover.md 2.9).
+          const source =
+            options.source !== undefined
+              ? options.source()
+              : (interest.interestSource() ?? triggerRef.current);
           withCssTransitionCut(element, hasTransition, () =>
             element.showPopover(source != null && source.isConnected ? { source } : undefined),
           );

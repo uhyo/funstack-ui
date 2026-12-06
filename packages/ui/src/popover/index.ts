@@ -3,6 +3,7 @@
 import "../internal/platform-attributes.js";
 import { PopoverClose } from "./popover-close.js";
 import { PopoverDescription } from "./popover-description.js";
+import { PopoverInterestTrigger } from "./popover-interest-trigger.js";
 import { PopoverPopup } from "./popover-popup.js";
 import { PopoverRoot } from "./popover-root.js";
 import { PopoverTitle } from "./popover-title.js";
@@ -15,13 +16,15 @@ import { PopoverTrigger } from "./popover-trigger.js";
  * nesting, the implicit anchor and focus return. JS-free when the Root has none of `open` /
  * `defaultOpen` / `openChangeAction` / `onOpenChange`; otherwise opening and the closes a part
  * asks for are requests, transitions (pending Trigger, content from committed state), and
- * dismissals are facts, reported to `onOpenChange(false)`.
+ * dismissals are facts, reported to `onOpenChange(false)`. `experimental_InterestTrigger`
+ * (Chromium) opens it by interest only (`interestfor`).
  *
  * @see https://ui.funstack.work/components/popover
  */
 export const Popover = {
   Root: PopoverRoot,
   Trigger: PopoverTrigger,
+  experimental_InterestTrigger: PopoverInterestTrigger,
   Popup: PopoverPopup,
   Close: PopoverClose,
   Title: PopoverTitle,
@@ -34,6 +37,10 @@ export type {
   PopoverOpenChangeDetails,
 } from "./popover-root.js";
 export type { PopoverTriggerProps, PopoverTriggerState } from "./popover-trigger.js";
+export type {
+  PopoverInterestTriggerProps,
+  PopoverInterestTriggerState,
+} from "./popover-interest-trigger.js";
 export type {
   PopoverPopupProps,
   PopoverPopupState,

@@ -211,6 +211,8 @@ export type {
   PopoverOpenChangeDetails,
   PopoverTriggerProps,
   PopoverTriggerState,
+  PopoverInterestTriggerProps,
+  PopoverInterestTriggerState,
   PopoverPopupProps,
   PopoverPopupState,
   PopoverSide,

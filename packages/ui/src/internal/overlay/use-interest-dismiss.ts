@@ -28,6 +28,12 @@ export interface InterestDismiss {
    * such a Popover closes rather than step out when what is around it hides (#263).
    */
   isInterestOpen(): boolean;
+  /**
+   * The element with interest whose interest open is the popup's current open, or `null`: the
+   * `source` the library shows the popup with, so it is anchored to that element as the
+   * platform's own interest show would anchor it (popover.md 2.9).
+   */
+  interestSource(): HTMLElement | null;
 }
 
 /**
@@ -58,6 +64,8 @@ export function useInterestDismiss(
   // whether the hide in flight is that one.
   const interestInvoker = useRef<Element | null>(null);
   const interestOpen = useRef(false);
+  // The element of the current interest open (its `beforetoggle` `source`), while it lasts.
+  const openSource = useRef<HTMLElement | null>(null);
   const interestHideTask = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const interestHide = useRef(false);
 
@@ -88,6 +96,7 @@ export function useInterestDismiss(
     } else if (isOpenStillPending(element, ctx, { hiddenBeforeToggle: false })) {
       // An open still pending (not one that stepped out with a container that hid, #259).
       interestOpen.current = false;
+      openSource.current = null;
       ctx.requestClose(event, "dismiss");
     }
   };
@@ -97,10 +106,12 @@ export function useInterestDismiss(
     // `source` is the remembered interest invoker is that button's interest open.
     const source = eventSource(event);
     interestOpen.current = source !== null && source === interestInvoker.current;
+    openSource.current = interestOpen.current && source instanceof HTMLElement ? source : null;
   };
 
   const noteClosed = (): void => {
     interestOpen.current = false;
+    openSource.current = null;
   };
 
   const takeLostInterest = (): boolean => {
@@ -126,6 +137,8 @@ export function useInterestDismiss(
   }, []);
 
   const isInterestOpen = (): boolean => interestOpen.current;
+  const interestSource = (): HTMLElement | null =>
+    interestOpen.current ? openSource.current : null;
 
   return {
     onInterest,
@@ -135,5 +148,6 @@ export function useInterestDismiss(
     takeLostInterest,
     attach,
     isInterestOpen,
+    interestSource,
   };
 }

@@ -156,6 +156,7 @@ const RENDER_PARTS: Record<RenderPart, true> = {
   "OTPField.Input": true,
   "OTPField.Slot": true,
   "Popover.Trigger": true,
+  "Popover.experimental_InterestTrigger": true,
   "Popover.Popup": true,
   "Popover.Close": true,
   "Popover.Title": true,
@@ -379,6 +380,11 @@ const TREES: readonly SweepTree[] = [
       <>
         <Popover.Root defaultOpen>
           <Popover.Trigger render={r("Popover.Trigger", "button")}>Open</Popover.Trigger>
+          <Popover.experimental_InterestTrigger
+            render={r("Popover.experimental_InterestTrigger", "button")}
+          >
+            Preview
+          </Popover.experimental_InterestTrigger>
           <Popover.Popup render={r("Popover.Popup", "dialog")}>
             <Popover.Title render={r("Popover.Title", "h2")}>Share</Popover.Title>
             <Popover.Description render={r("Popover.Description", "p")}>Link</Popover.Description>
