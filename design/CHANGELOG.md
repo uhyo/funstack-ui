@@ -22559,3 +22559,22 @@ listener), and a new row pins "outside any transition" (16.1): a `setState` in `
 while an unrelated action is pending. Docs: the event log page says "one entry per call", as
 16.2 item 2 does, with the overtaken close as the one two-entry case. Code: the component name
 is `part.split(".")[0]`. The live example keys its entries by a counter. No rule changed.
+
+## 2026-12-07, #289: Tooltip and Chromium's `interestfor` removal bug (`dev/289`)
+
+Checked whether #273 (removing `interestfor` while the element has interest leaves it unable to
+gain interest again) reaches `Tooltip.Trigger experimental_interestFor`. It does: in Chromium,
+`disabled` true and back to false while the trigger is hovered leaves a trigger that opens
+nothing on a fresh hover, while the same leave and re-hover without the round trip opens it.
+Rule added to tooltip.md 2.1 (a new bullet in the documented platform behaviours). HoverCard's
+#274 handling does not apply: HoverCard writes the attribute through its Trigger's ref, Tooltip
+renders it as a prop, which React writes only when its value changes, so no code changed and
+nothing is shared.
+
+**Tests** (`tooltip/tooltip.browser.test.tsx`). Chromium: the degraded row (fails when Chromium
+fixes #273), its contrast row (leave and re-hover opens again), and an inline-ref re-render
+while shown (no write of `interestfor`, lost interest closes, re-hover opens). Firefox and
+WebKit: the `disabled` round trip while hovered, then a fresh hover opens it (JS path).
+
+**Docs.** Tooltip Browser notes get a "`disabled` and `experimental_interestFor` in Chromium"
+section; the Known engine bugs table on the experimental page gets a Tooltip row.

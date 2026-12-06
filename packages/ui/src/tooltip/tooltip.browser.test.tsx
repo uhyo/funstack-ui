@@ -344,6 +344,25 @@ describe("Tooltip (browser)", () => {
         await userEvent.hover(screen.getByRole("button", { name: "Elsewhere" }));
         await expect.poll(isOpen).toBe(false);
       });
+
+      // The engines without Interest Invokers do not have Chromium's #273: the JS path runs, so
+      // `disabled` turning on and off while the trigger is hovered leaves it working (#289).
+      it("disabled true then false while hovered: a fresh hover opens it again", async () => {
+        const flags = {
+          trigger: { experimental_interestFor: true },
+          popup: { experimental_hint: true },
+        };
+        const { rerender } = render(<Harness delay={50} closeDelay={50} {...flags} />);
+        await userEvent.hover(trigger());
+        await expect.poll(isOpen).toBe(true);
+        rerender(<Harness delay={50} closeDelay={50} disabled {...flags} />);
+        await expect.poll(isOpen).toBe(false);
+        rerender(<Harness delay={50} closeDelay={50} {...flags} />);
+        expect(trigger()).toHaveAttribute("interestfor", popup().id);
+        await userEvent.hover(screen.getByRole("button", { name: "Elsewhere" }));
+        await userEvent.hover(trigger());
+        await expect.poll(isOpen).toBe(true);
+      });
     },
   );
 
@@ -385,6 +404,73 @@ describe("Tooltip (browser)", () => {
         expect(trigger()).not.toHaveAttribute("interestfor");
         // Still hovered, and `interestfor` is gone: only the library's hide closes it.
         await expect.poll(isOpen).toBe(false);
+      });
+
+      // Degraded, by a Chromium bug (#273, #289): `disabled` must remove `interestfor` (design 2.1),
+      // and removing it while the trigger has interest leaves the trigger unable to gain interest
+      // again. So after `disabled` goes back to false the attribute is back but the pointer (the
+      // only input driven here) opens nothing, and the JS path stays off (`interestForElement`
+      // exists). When this row fails, Chromium fixed it: drop the row and #273's notes.
+      it("disabled true then false while the trigger has interest: it gains no interest again (Chromium bug #273)", async () => {
+        const flags = {
+          trigger: { experimental_interestFor: true },
+          popup: { experimental_hint: true },
+        };
+        const { rerender } = render(<Harness delay={50} closeDelay={50} {...flags} />);
+        await userEvent.hover(trigger());
+        await expect.poll(isOpen, { timeout: 3000 }).toBe(true);
+        rerender(<Harness delay={50} closeDelay={50} disabled {...flags} />);
+        await expect.poll(isOpen).toBe(false);
+        rerender(<Harness delay={50} closeDelay={50} {...flags} />);
+        expect(trigger()).toHaveAttribute("interestfor", popup().id);
+        await userEvent.hover(screen.getByRole("button", { name: "Elsewhere" }));
+        await userEvent.hover(trigger());
+        await quietPeriod(600, "a working trigger would open the tooltip");
+        expect(isOpen()).toBe(false);
+      });
+
+      // The contrast for the row above: without the `disabled` round trip, leaving and coming
+      // back opens it again.
+      it("leaving and hovering again opens it again", async () => {
+        const flags = {
+          trigger: { experimental_interestFor: true },
+          popup: { experimental_hint: true },
+        };
+        render(<Harness delay={50} closeDelay={50} {...flags} />);
+        await userEvent.hover(trigger());
+        await expect.poll(isOpen, { timeout: 3000 }).toBe(true);
+        await userEvent.hover(screen.getByRole("button", { name: "Elsewhere" }));
+        await expect.poll(isOpen, { timeout: 3000 }).toBe(false);
+        await userEvent.hover(trigger());
+        await expect.poll(isOpen, { timeout: 3000 }).toBe(true);
+      });
+
+      // #274's other cases, for Tooltip (#289): `interestfor` is a rendered prop, so a re-render
+      // with an inline consumer `ref` (a new merged ref each render) writes nothing; any write
+      // while the trigger has interest would end that interest in Chromium (#273).
+      it("an inline ref on the Trigger and a re-render while shown: no write of interestfor, and lost interest closes it", async () => {
+        const props = (label: string) => ({
+          trigger: {
+            experimental_interestFor: true,
+            ref: (_element: HTMLButtonElement | null) => {},
+            "aria-description": label,
+          },
+          popup: { experimental_hint: true },
+        });
+        const { rerender } = render(<Harness delay={50} closeDelay={50} {...props("first")} />);
+        await userEvent.hover(trigger());
+        await expect.poll(isOpen, { timeout: 3000 }).toBe(true);
+        const observer = new MutationObserver(() => {});
+        observer.observe(trigger(), { attributeFilter: ["interestfor"] });
+        rerender(<Harness delay={50} closeDelay={50} {...props("second")} />);
+        expect(observer.takeRecords()).toEqual([]);
+        observer.disconnect();
+        expect(trigger()).toHaveAttribute("aria-description", "second");
+        expect(trigger().matches(":interest-source")).toBe(true);
+        await userEvent.hover(screen.getByRole("button", { name: "Elsewhere" }));
+        await expect.poll(isOpen, { timeout: 3000 }).toBe(false);
+        await userEvent.hover(trigger());
+        await expect.poll(isOpen, { timeout: 3000 }).toBe(true);
       });
     },
   );

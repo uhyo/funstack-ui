@@ -635,6 +635,35 @@ export function TooltipPage() {
           The library ships no workaround.
         </p>
       </Callout>
+      <h4>
+        <code>disabled</code> and <code>experimental_interestFor</code> in Chromium
+      </h4>
+      <p>
+        With the flag on, the Trigger carries the <code>interestfor</code> attribute, and{" "}
+        <code>disabled</code> removes it so that the browser cannot open the tooltip. Chromium has a
+        bug here: removing <code>interestfor</code> while the trigger has interest (the pointer is
+        on it, or it has keyboard focus) leaves that element unable to gain interest again. So if{" "}
+        <code>disabled</code> turns on and then off again while the user is on the trigger, the
+        attribute comes back but hovering or focusing the trigger shows nothing afterwards.
+      </p>
+      <ul>
+        <li>
+          The JS path is not affected: without the flag, and in Firefox and Safari, a fresh hover
+          opens the tooltip again.
+        </li>
+        <li>
+          If <code>disabled</code> can change while the user is on the trigger (a button that locks
+          while it saves, for example), leave <code>experimental_interestFor</code> off on that
+          Trigger.
+        </li>
+        <li>
+          Tracked in <a href="https://github.com/uhyo/funstack-ui/issues/273">#273</a>. Re-renders,
+          a new <code>ref</code> and an <code>&lt;Activity&gt;</code> hiding the trigger leave the
+          attribute alone, but <code>disabled</code> has to remove it, so this case has no
+          workaround. <a href="/components/hover-card#browser-notes">HoverCard</a> has the same
+          case.
+        </li>
+      </ul>
     </DocPage>
   );
 }

@@ -137,6 +137,12 @@ export function ExperimentalPage() {
             "If the Root's `disabled` turns on and then off again while the link has interest, the link never opens the card again ([#273](https://github.com/uhyo/funstack-ui/issues/273)).",
             "[HoverCard Browser notes](/components/hover-card#browser-notes)",
           ],
+          [
+            "`experimental_interestFor`",
+            "Chromium",
+            "If the Root's `disabled` turns on and then off again while the trigger has interest, the trigger never shows the tooltip again ([#273](https://github.com/uhyo/funstack-ui/issues/273)).",
+            "[Tooltip Browser notes](/components/tooltip#browser-notes)",
+          ],
         ]}
       />
 
