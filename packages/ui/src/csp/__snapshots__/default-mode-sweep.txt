@@ -33,7 +33,7 @@
 </nav>
 <label id="_R_7_-label" for="_R_7_-input">Country</label>
 <input id="_R_7_-input" type="text" role="combobox" autoComplete="off" aria-autocomplete="list" aria-expanded="false" data-empty="" value=""/>
-<div data-sweep="combobox-popup" style="position-area:self-block-end span-self-inline-end;position-try-fallbacks:flip-block;min-width:anchor-size(width)" id="_R_7H1_" popover="auto">
+<div data-sweep="combobox-popup" style="position-area:self-block-end span-self-inline-end;position-try-fallbacks:flip-block;min-width:anchor-size(width)" id="_R_7H1_" popover="auto" tabindex="-1">
 </div>
 <input type="hidden" value=""/>
 <label id="_R_8_-label" for="_R_8_-trigger">Tags</label>
@@ -46,7 +46,7 @@
 </option>
 </select>
 </span>
-<div data-sweep="multi-select-popup" style="position-area:self-block-end span-self-inline-end;position-try-fallbacks:flip-block;min-width:anchor-size(width)" id="_R_8H1_" popover="auto">
+<div data-sweep="multi-select-popup" style="position-area:self-block-end span-self-inline-end;position-try-fallbacks:flip-block;min-width:anchor-size(width)" id="_R_8H1_" popover="auto" tabindex="-1">
 </div>
 <button type="button" commandfor="_R_9_" command="show-modal">Open drawer</button>
 <dialog data-sweep="drawer-popup" style="touch-action:pan-x pinch-zoom" id="_R_9_" aria-labelledby="_R_9_-title" aria-describedby="_R_9_-description" data-modal="" data-side="bottom">

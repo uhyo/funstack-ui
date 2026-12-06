@@ -31,7 +31,14 @@ export interface MultiSelectListState {
  */
 export interface MultiSelectListProps extends Omit<
   ComponentPropsWithRef<"div">,
-  "id" | "role" | "aria-busy" | "aria-multiselectable" | "className" | "style" | "children"
+  | "id"
+  | "role"
+  | "tabIndex"
+  | "aria-busy"
+  | "aria-multiselectable"
+  | "className"
+  | "style"
+  | "children"
 > {
   /** Class name, or a function of the part's state that returns one. */
   className?: StateValue<string | undefined, MultiSelectListState>;
@@ -53,7 +60,7 @@ export interface MultiSelectListProps extends Omit<
  * only Options and Groups; a `Status` rendered as a Suspense fallback inside it marks the List as
  * loading (`aria-busy="true"`).
  *
- * Owned keys (conventions 1.2): `id`, `role`, `aria-multiselectable`, `aria-labelledby`
+ * Owned keys (conventions 1.2): `id`, `role`, `tabIndex` (`-1`), `aria-multiselectable`, `aria-labelledby`
  * (token-merged), `aria-busy`, `data-empty`.
  *
  * @see https://ui.funstack.work/components/multi-select
@@ -98,6 +105,10 @@ export function MultiSelectList({
   const libraryProps: ComponentPropsWithRef<"div"> & DataAttributes = {
     id: ctx.ids.list,
     role: "listbox",
+    // Never a Tab stop (#296): a scrolling listbox has no focusable content (the options are
+    // `aria-activedescendant` targets), so Chromium and Firefox would make it one, and Tab from
+    // the focus surface would land on it. Focusable by script only.
+    tabIndex: -1,
     "aria-multiselectable": true,
     ...(ctx.hasLabel
       ? { "aria-labelledby": ctx.ids.label }

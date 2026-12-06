@@ -22695,3 +22695,37 @@ it):** `dialog.md` 7's bullet says that on Windows, where `contextmenu` fires at
 right-button drag that starts inside a non-modal dialog and is released outside closes it,
 unlike the `click` path; it also says that inside means on the composed path. The Dialog docs
 page says the same about Windows.
+
+## 2026-12-07, #296: Tab out of a scrolling Combobox / MultiSelect listbox (`dev/296`)
+
+Dogfood run 11, F4 / F5 (`memo/product-owner/dogfood-11-friction.md`). In Chromium and Firefox,
+which make a scrolling element with no focusable content a Tab stop, Tab from `Combobox.Input`
+landed on the scrolling List (the docs' CSS) or Popup. That is inside the popup, so the listbox
+stayed open. The next Tab left from an element whose `focusout` nothing heard, so the listbox
+stayed open over the page with no fact. This contradicted the Keyboard table ("Tab: focus moves
+on and the listbox closes"). MultiSelect had the same bug from its Trigger.
+
+**Amended: `combobox.md` 1 (the Popup and List rows), 5.4 (the focus-leaving row), 7.1 (a new
+paragraph); `multi-select.md` B.1 (the Popup and List rows), B.4 (the focus-leaving row).**
+- `Combobox.List`, `Combobox.Popup`, `MultiSelect.List` and `MultiSelect.Popup` render
+  `tabindex="-1"`: owned keys, omitted from the props types (conventions 1.5). Passing
+  `tabIndex` there, which was the dogfood workaround, is now a type error. Script can still focus
+  them, which is what axe's `scrollable-region-focusable` asks for, so the scroll may be on either
+  element and the docs no longer steer it away from the Popup.
+- Focus leaving something inside the Popup (focusable content of the consumer's, or a scroller of
+  theirs that the engine made a Tab stop) for anything outside the parts is focus leaving, as
+  from the input or the Trigger. `usePopupFocusLeave` (`internal/use-listbox-popup.ts`) adds
+  native `focusin` / `focusout` listeners on the popup element that run the Root's
+  `useDeferredLeave` handlers. The close is `"dismiss"` with that `focusout` as `details.event`.
+  The listeners are native, so a consumer's `onFocus` / `onBlur` on the Popup is still passed
+  through and is not owned.
+
+**Tests.** Browser `internal/listbox-tab-stop.browser.test.tsx` for Combobox and MultiSelect in
+every engine: the scroll on the List (the docs' CSS) and on the Popup, Tab and Shift+Tab, a
+consumer scrolling wrapper (Tab may stop on it in Chromium and Firefox, and the next Tab closes),
+and axe reporting no `scrollable-region-focusable`. Removing the `tabIndex` fails 8 rows in
+Chromium and Firefox, and removing the Popup's listeners fails the 4 wrapper rows. jsdom: in
+`combobox-focus-loss.test.tsx`, focus leaving the Popup's content closes with that `focusout`,
+and focus going back to the input keeps the listbox open; `multi-select.test.tsx` has the same
+rows plus the `tabindex` attributes; `__tests__/overlay-types.test.ts` has the type rows.
+Docs: the Combobox and MultiSelect pages (owned keys, Styling) and the example CSS comments.

@@ -262,10 +262,15 @@ describe("Combobox", () => {
       async function setup() {
         const openAction = vi.fn<OpenAction>();
         const valueAction = vi.fn<ValueAction>();
+        const fact = vi.fn<OpenAction>();
         const user = setupUser();
         render(
           <Harness
-            root={{ openChangeAction: openAction, valueChangeAction: valueAction }}
+            root={{
+              openChangeAction: openAction,
+              valueChangeAction: valueAction,
+              onOpenChange: fact,
+            }}
             afterList={
               <button type="button" data-testid="inside">
                 Add a country
@@ -277,7 +282,7 @@ describe("Combobox", () => {
         await typeText(user, "Jamaicax");
         expect(isOpen()).toBe(true);
         openAction.mockClear();
-        return { openAction, valueAction, inside: screen.getByTestId("inside") };
+        return { openAction, valueAction, fact, inside: screen.getByTestId("inside") };
       }
 
       async function expectStayed({
@@ -318,6 +323,35 @@ describe("Combobox", () => {
         }
         fireEvent.focusOut(input(), { relatedTarget: null });
         await expectStayed(rows);
+      });
+
+      // #296: focus that reached the Popup and then leaves every part closes the listbox, as
+      // from the input (the Popup's own `focusout`).
+      it("focus leaving the Popup's content to outside: closes, a 'dismiss' fact with that focusout, text reverts", async () => {
+        const rows = await setup();
+        act(() => rows.inside.focus());
+        await expectStayed(rows);
+        const seen: Event[] = [];
+        rows.inside.addEventListener("focusout", (event) => seen.push(event));
+        act(() => screen.getByTestId("next").focus());
+        await flushTasks(2);
+        expect(isOpen()).toBe(false);
+        expect(input().value).not.toBe("Jamaicax");
+        expect(seen).toHaveLength(1);
+        expect(rows.openAction).not.toHaveBeenCalled();
+        expect(rows.fact).toHaveBeenCalledTimes(1);
+        expect(rows.fact.mock.calls[0]![1].reason).toBe("dismiss");
+        expect(rows.fact.mock.calls[0]![1].event).toBe(seen[0]);
+      });
+
+      it("focus going back from the Popup's content to the input: still open", async () => {
+        const rows = await setup();
+        act(() => rows.inside.focus());
+        act(() => input().focus());
+        await flushTasks(3);
+        expect(isOpen()).toBe(true);
+        expect(input().value).toBe("Jamaicax");
+        expect(rows.openAction).not.toHaveBeenCalled();
       });
     });
 

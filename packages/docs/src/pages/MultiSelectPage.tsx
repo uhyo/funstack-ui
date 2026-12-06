@@ -387,7 +387,7 @@ export function MultiSelectPage() {
       <PartFacts
         state={"`MultiSelectPopupState` is `{ open }` (committed)."}
         owned={
-          '`id`, `popover` (`"auto"`), `onPointerDown` and `onMouseDown` (a press anywhere in it keeps focus on the Trigger); no role.'
+          '`id`, `popover` (`"auto"`), `tabIndex` (`-1`: never a Tab stop, even when it scrolls), `onPointerDown` and `onMouseDown` (a press anywhere in it keeps focus on the Trigger); no role.'
         }
         note={
           "Inline style `position-area: self-block-end span-self-inline-end; position-try-fallbacks: flip-block; min-width: anchor-size(width)` places it below the Trigger (above when it does not fit), at least as wide; your `style` wins per property. A `render` element must stay a `<div>`."
@@ -409,7 +409,7 @@ export function MultiSelectPage() {
       <PartFacts
         state={"`MultiSelectListState` is `{ empty }`."}
         owned={
-          '`id`, `role` (`"listbox"`), `aria-multiselectable` (`"true"`), `aria-labelledby` (token-merged; the Label, else the enclosing `Field.Label` while one is mounted; absent with neither), `aria-busy` (while a `Status` is mounted inside it), `data-empty`.'
+          '`id`, `role` (`"listbox"`), `tabIndex` (`-1`: never a Tab stop, even when it scrolls), `aria-multiselectable` (`"true"`), `aria-labelledby` (token-merged; the Label, else the enclosing `Field.Label` while one is mounted; absent with neither), `aria-busy` (while a `Status` is mounted inside it), `data-empty`.'
         }
         note={"Without a Label give the List an `aria-label` (development warns otherwise)."}
       />
@@ -682,11 +682,13 @@ export function MultiSelectPage() {
 .listbox:popover-open { opacity: 1; }
 @starting-style { .listbox:popover-open { opacity: 0; } }`}</CodeBlock>
       <p>
-        Put the scroll on the List (<code>[role="listbox"]</code>), not on the Popup. Nothing in a
-        scrolling Popup takes focus (the options are <code>aria-activedescendant</code> targets), so
-        axe reports the Popup as <code>scrollable-region-focusable</code>; with the scroll on the
-        List it reports nothing (checked in Chromium and Firefox). The active option is scrolled
-        into view either way.
+        Put the scroll on the List (<code>[role="listbox"]</code>) or on the Popup. Both are{" "}
+        <code>tabindex="-1"</code>: Tab from the Trigger goes on to the next field and closes the
+        listbox, though Chromium and Firefox make a scrolling element with no focusable content a
+        Tab stop, and axe reports no <code>scrollable-region-focusable</code> for either. A
+        scrolling element of your own inside the Popup (a wrapper around the List) is yours: give it{" "}
+        <code>tabIndex={"{-1}"}</code> too, or Tab stops on it first (the listbox closes when focus
+        then leaves it). The active option is scrolled into view either way.
       </p>
       <p>
         <code>transition</code> on the Popup animates the library's own opens and closes with a view

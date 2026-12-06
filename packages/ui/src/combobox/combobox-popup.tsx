@@ -13,6 +13,7 @@ import { useTwoStepMount } from "../internal/overlay/overlay-popup.js";
 import { useTransitionBoundary } from "../internal/transition-boundary.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useElementCheck } from "../internal/use-element-check.js";
+import { usePopupFocusLeave } from "../internal/use-listbox-popup.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
 import { usePopoverPopup } from "../internal/overlay/use-popover-popup.js";
 import { LISTBOX } from "../internal/inline-style-recipes.js";
@@ -48,6 +49,7 @@ export interface ComboboxPopupProps extends Omit<
   ComponentPropsWithRef<"div">,
   | "id"
   | "popover"
+  | "tabIndex"
   | "onToggle"
   | "onBeforeToggle"
   | "onPointerDown"
@@ -112,7 +114,7 @@ const preventDefault = (event: { preventDefault(): void }) => event.preventDefau
  * outside it, `Empty` and `Status`. Style it with `:popover-open`; it emits `data-stale` but no
  * `data-open`.
  *
- * Owned keys (conventions 1.2): `id`, `popover`, `onPointerDown`, `onMouseDown`, `data-stale`.
+ * Owned keys (conventions 1.2): `id`, `popover`, `tabIndex` (`-1`), `onPointerDown`, `onMouseDown`, `data-stale`.
  * Inline `position-area`, `position-try-fallbacks` and `min-width` sit under the consumer's
  * `style` (`style={{ positionTryFallbacks: "none" }}` removes the flip).
  *
@@ -153,7 +155,10 @@ export function ComboboxPopup({
             "<dialog popover> runs the dialog focusing steps and takes focus out of the input."
           : null),
   );
-  const ref = useMergedRefs(setElement, devRef);
+  // Focus that reached something inside the popup and leaves every part closes the listbox, as
+  // from the focus surface (#296).
+  const focusRef = usePopupFocusLeave(ctx);
+  const ref = useMergedRefs(setElement, devRef, focusRef);
 
   const state: ComboboxPopupState = {
     open: popover.deferred,
@@ -164,6 +169,10 @@ export function ComboboxPopup({
   const libraryProps: ComponentPropsWithRef<"div"> & DataAttributes = {
     id: popover.ids.popup,
     popover: "auto",
+    // Never a Tab stop: an engine makes a scrolling element with no focusable content one
+    // (Chromium, Firefox), and Tab from the focus surface would land on it (#296). Focusable by
+    // script only, which also satisfies axe's \`scrollable-region-focusable\`.
+    tabIndex: -1,
     onPointerDown: (event: PointerEvent<HTMLDivElement>) => preventDefault(event),
     onMouseDown: (event: MouseEvent<HTMLDivElement>) => preventDefault(event),
     "data-stale": dataAttr(ctx.shownStale),

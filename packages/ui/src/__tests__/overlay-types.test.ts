@@ -92,6 +92,20 @@ describe("overlay owned keys are not in the props types (conventions 1.5)", () =
     expectTypeOf<UI.MenuPopupProps>().toHaveProperty("aria-labelledby");
   });
 
+  it("the listbox parts of Combobox and MultiSelect: tabIndex (#296)", () => {
+    const rows = [
+      // @ts-expect-error -- owned: `tabIndex={-1}`, never a Tab stop
+      { tabIndex: -1 } satisfies UI.ComboboxListProps,
+      // @ts-expect-error -- owned: `tabIndex={-1}`, never a Tab stop
+      { tabIndex: -1 } satisfies UI.ComboboxPopupProps,
+      // @ts-expect-error -- owned: `tabIndex={-1}`, never a Tab stop
+      { tabIndex: -1 } satisfies UI.MultiSelectListProps,
+      // @ts-expect-error -- owned: `tabIndex={-1}`, never a Tab stop
+      { tabIndex: -1 } satisfies UI.MultiSelectPopupProps,
+    ];
+    void rows;
+  });
+
   it("a dialog Popup: popover", () => {
     expectTypeOf<UI.DialogPopupProps>().not.toHaveProperty("popover");
     expectTypeOf<UI.AlertDialogPopupProps>().not.toHaveProperty("popover");
