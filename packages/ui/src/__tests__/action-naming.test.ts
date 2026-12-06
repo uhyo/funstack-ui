@@ -202,6 +202,7 @@ type PublicProps = {
   OTPFieldSlotProps: UI.OTPFieldSlotProps;
   PopoverCloseProps: UI.PopoverCloseProps;
   PopoverDescriptionProps: UI.PopoverDescriptionProps;
+  PopoverInterestTriggerProps: UI.PopoverInterestTriggerProps;
   PopoverPopupProps: UI.PopoverPopupProps;
   PopoverRootProps: UI.PopoverRootProps;
   PopoverTitleProps: UI.PopoverTitleProps;
@@ -372,6 +373,7 @@ const listedKeys = {
   OTPFieldSlotProps: true,
   PopoverCloseProps: true,
   PopoverDescriptionProps: true,
+  PopoverInterestTriggerProps: true,
   PopoverPopupProps: true,
   PopoverRootProps: true,
   PopoverTitleProps: true,

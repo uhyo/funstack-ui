@@ -3553,7 +3553,7 @@ a flag (`docs/vision.md`). Mechanism:
    | Feature | Missing in | Likely prop | Effect when on |
    | --- | --- | --- | --- |
    | `popover="hint"` | Safari 27.0 (TP only) | `Tooltip.Popup experimental_hint`, `HoverCard.Popup experimental_hint` | Popup renders `popover="hint"` instead of the baseline type plus JS Escape/outside-click handling (HoverCard keeps its own Escape and outside-press listeners next to the native ones). |
-   | `interestfor` | Gecko, WebKit | `Tooltip.Trigger experimental_interestFor`, `HoverCard.Trigger experimental_interestFor` (written through the ref after hydration; the browser supplies the interest signal, the library still owns the open, Escape and a press outside) | Trigger renders `interestfor`; JS hover/focus handlers are skipped where the browser supports it. |
+   | `interestfor` | Gecko, WebKit | `Tooltip.Trigger experimental_interestFor`, `HoverCard.Trigger experimental_interestFor` (written through the ref after hydration; the browser supplies the interest signal, the library still owns the open, Escape and a press outside); the part `Popover.experimental_InterestTrigger` (rule 2 below; interest only, no JS path) | Trigger renders `interestfor`; JS hover/focus handlers are skipped where the browser supports it. The Popover part does nothing where `interestfor` is missing. |
    | `focusgroup` | Gecko, WebKit | `Tabs.List experimental_focusGroup`, `Menu.Popup experimental_focusGroup` (renders `focusgroup="menu wrap\|nowrap"`; items render no `tabindex` on the native path; typeahead, activation, submenu keys and Tab stay JS), `Toolbar.Root experimental_focusGroup` (`focusgroup="toolbar inline\|block wrap\|nowrap"`; the engine writes no `tabindex` and handles no navigation key where native), standalone `ToggleGroup.Root experimental_focusGroup` (the `toolbar` token under an explicit `role="group"`, plus `nomemory` and `focusgroupstart` on the first pressed Item; a ToggleGroup **inside** a Toolbar renders no `focusgroup` whatever its prop says, with a dev warning, because a nested focusgroup splits the Toolbar's single Tab stop) | The List renders `focusgroup="tablist inline\|block wrap\|nowrap nomemory"` and the selected Tab `focusgroupstart`; where `focusGroup` is implemented the JS arrow-key handling steps aside and unselected Tabs render no `tabindex`. |
    | `interpolate-size` / `calc-size()` | Gecko, WebKit (TP) | `Accordion.Root experimental_interpolateSize`, `Collapsible.Root experimental_interpolateSize` (the `<details>` itself) | Inherited property set on the root; `::details-content` height animates to `auto` natively. |
    | `<dialog closedby>` | WebKit (TP) | `Dialog.Popup experimental_closedBy` (the part that renders the attribute) | Native light dismiss instead of JS. |
@@ -3574,7 +3574,12 @@ a flag (`docs/vision.md`). Mechanism:
 
 2. **Whole component that cannot exist without a flagged feature: the `@funstack/ui/experimental`
    subpath**, same namespace shape, documented as unstable. Nothing in the initial four needs this
-   (each has a non-flagged baseline per the research docs).
+   (each has a non-flagged baseline per the research docs). **A part that is nothing but the
+   flagged feature, in a component that is not: the same prefix on its namespace key**,
+   `Popover.experimental_InterestTrigger` (component `PopoverInterestTrigger`, types
+   `PopoverInterestTriggerProps` / `State` without the prefix, as a flag prop's types have
+   none). It ships with its component, the call site shows the browser-support decision as a
+   flag prop does, and graduation renames the key, a type error at every use.
 
 3. **No provider / global config in v0.** A global switch hides a per-site browser decision in a
    place far from the markup, and Server Components cannot create context anyway.

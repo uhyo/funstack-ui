@@ -5,6 +5,7 @@ import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
 import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
 import { PopoverActions } from "../examples/PopoverActions.js";
+import { PopoverInterest } from "../examples/PopoverInterest.js";
 import { PopoverShare } from "../examples/PopoverShare.js";
 import { PopoverSlowOpen } from "../examples/PopoverSlowOpen.js";
 import {
@@ -178,22 +179,39 @@ export function PopoverPage() {
           <code>"dismiss"</code> facts.
         </li>
         <li>
-          <strong>Interest invokers (Chromium):</strong> a <code>&lt;button interestfor&gt;</code>{" "}
-          of your own naming the Popup, one that does nothing else to it, opens it on interest
-          (hover or keyboard focus) through the library, and in library mode the Popup hides again
-          on lost interest: a <code>"dismiss"</code> fact, <code>onOpenChange(false)</code>, whose{" "}
-          <code>details.event</code> is the <code>loseinterest</code> event (its <code>source</code>{" "}
-          is the button). Lost interest while the open is still pending cancels it (a request,{" "}
-          <code>openChangeAction(false, {'{ reason: "dismiss" }'})</code>, superseding the open). A
-          Trigger-click open stays open on lost interest, as in the platform, and focus is not
-          returned to the Trigger after a lost-interest hide. Do not add <code>interestfor</code> to
-          the Trigger itself: HTML's author guidance rules out one element that shows the same rich
-          content on interest and on activation, so "hover to preview, click to pin" is not a
-          pattern the library recommends. For a hover preview in every engine, use{" "}
-          <a href="/components/hover-card">HoverCard</a>; for a name or description (
+          <strong>
+            Interest (Chromium, experimental, <code>Popover.experimental_InterestTrigger</code>):
+          </strong>{" "}
+          an element that opens the Popover by interest only: hover, keyboard focus or a long-press,
+          after the browser&apos;s <code>interest-delay</code>. It renders a{" "}
+          <code>&lt;button&gt;</code> whose <code>interestfor</code> names the Popup (written after
+          hydration), so you never need the Popup&apos;s id. Interest opens the popup through the
+          library (<code>openChangeAction(true)</code>, the Root&apos;s transition, Suspense),
+          anchored to the element; lost interest hides it: a <code>"dismiss"</code> fact,{" "}
+          <code>onOpenChange(false)</code>, whose <code>details.event</code> is the{" "}
+          <code>loseinterest</code> event. Lost interest while the open is still pending cancels it
+          (a request, <code>openChangeAction(false, {'{ reason: "dismiss" }'})</code>, superseding
+          the open). A Trigger-click open stays open on lost interest, as in the platform, and focus
+          is not returned to the Trigger after a lost-interest hide. A{" "}
+          <code>&lt;button interestfor&gt;</code> of your own behaves the same way.{" "}
+          <strong>In Firefox and Safari it does nothing</strong> (no <code>interestfor</code>, and
+          no JavaScript fallback): render a <code>Popover.Trigger</code> as well, as below, or use a{" "}
+          <a href="/components/hover-card">HoverCard</a> for a hover preview in every engine. The
+          Trigger itself has no interest option: HTML&apos;s author guidance rules out one element
+          that shows the same rich content on interest and on activation, so "hover to preview,
+          click to pin" is not a pattern the library recommends. For a name or description (
           <code>role="tooltip"</code> content), use <a href="/components/tooltip">Tooltip</a>.
         </li>
       </ul>
+      <Example file="PopoverInterest.tsx" css="popover.css">
+        <PopoverInterest />
+      </Example>
+      <p>
+        In Chromium, hover or focus "Build #482": the button shows <code>data-pending</code> while
+        the summary loads, the popup appears complete and hides when you move away. "Details" opens
+        the same popup by click in every engine. The Popup is a <code>&lt;div&gt;</code>, so a hover
+        open does not take focus from the page.
+      </p>
 
       <h4 id="nested-popups">Popups inside a popup</h4>
       <p>
@@ -384,6 +402,43 @@ export function PopoverPage() {
       />
 
       <h4>
+        <code>Popover.experimental_InterestTrigger</code>
+      </h4>
+      <p>
+        Experimental (Chromium 142+; see <a href="/concepts/experimental">Experimental</a>). A{" "}
+        <code>&lt;button type="button" interestfor&gt;</code> naming the Popup that opens it by
+        interest only (<a href="#other-openers">Other ways to open and close</a>). Its click is
+        yours and opens nothing. Does nothing in Firefox and Safari. Any number may name one Popup;
+        it is not the Root&apos;s Trigger (the anchor of other opens and the focus-return target
+        stay <code>Popover.Trigger</code>&apos;s). No <code>disabled</code>: stop rendering it
+        instead.
+      </p>
+      <PropsTable
+        rows={[
+          ...functionProps(
+            "PopoverInterestTriggerState",
+            "Rendered from optimistic state; must not suspend.",
+          ),
+          renderProp(
+            "button",
+            "PopoverInterestTriggerState",
+            "A `<button>` or an `<a href>`: the elements `interestfor` applies to (another element is a development warning).",
+          ),
+        ]}
+      />
+      <PartFacts
+        state={
+          "`PopoverInterestTriggerState` is `{ open, pending }`: the Root's optimistic open state and pending flag (library mode); `open` is `false` in JS-free mode."
+        }
+        owned={
+          "`type` (only on a `<button>`), `interestfor` (written after hydration, not in the server HTML), `data-open`, `data-pending`. Owned and never written: `popoverTarget`, `popoverTargetAction`, `commandfor`, `command`."
+        }
+        note={
+          "**Render the Popup as a `<div>`** (`render={<div />}`): a default `<dialog>` Popup takes focus on every open, an open by interest included, so a pointer passing over this element would pull focus out of a field the user is typing in. Set the delays in CSS with `interest-delay` (or `interest-delay-start` / `-end`). An open by interest is anchored to this element and follows it in the Tab order."
+        }
+      />
+
+      <h4>
         <code>Popover.Popup</code>
       </h4>
       <PropsTable
@@ -570,6 +625,11 @@ export function PopoverPage() {
             "`aria-disabled`",
             "Close",
             '`"true"` with `action`, while `data-pending` with `whilePending="ignore"` (the default): a second click is ignored meanwhile.',
+          ],
+          [
+            "`data-open`, `data-pending`",
+            "experimental_InterestTrigger",
+            "Library mode: the Root's optimistic open state, and an open or a part's close in flight.",
           ],
           ["`data-disabled`", "Trigger, Close", "The `disabled` prop (both modes)."],
         ]}

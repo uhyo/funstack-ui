@@ -249,7 +249,8 @@ describe("Popover", () => {
       expect(screen.getByTestId("close")).toHaveFocus();
       expect(action).toHaveBeenCalledTimes(1);
       expect(action.mock.calls[0]![1].reason).toBe("activate");
-      expect(popoverSource(popup())).toBe(trigger());
+      // Anchored to the element with interest, as the platform's interest show is (2.9).
+      expect(popoverSource(popup())).toBe(foreign);
       act(() => {
         dispatchLoseInterest(popup(), foreign);
       });
@@ -518,7 +519,8 @@ describe("Popover", () => {
       await act(async () => gainInterest(popup(), foreign));
       await flushTasks(2);
       expect(isOpen()).toBe(true);
-      expect(popoverSource(popup())).toBe(null);
+      // Anchored to the element with interest, not centred (2.9).
+      expect(popoverSource(popup())).toBe(foreign);
       act(() => {
         dispatchLoseInterest(popup(), foreign);
       });

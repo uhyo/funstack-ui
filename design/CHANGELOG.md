@@ -22132,3 +22132,41 @@ fixes. Changed: `conventions.md` 2.1 (owners paragraph), `overlay-open-state.md`
   library-mode click is awaited, and the JS-free development advice of `overlay-popup.tsx` names
   `onOpenChangeRequest` among the props that select library mode and no longer implies that
   library mode means a React transition.
+
+## 2026-12-06, #283: `Popover.experimental_InterestTrigger` (`dev/283`)
+
+Dogfood run 10, F12 (`memo/product-owner/dogfood-10-friction.md`): a Popover opened by interest
+needed the Popup's id, which the Popup owns. User decision (2026-12-06), after an `interestfor`
+option on `Popover.Trigger` was weighed against `popover.md` 2.9: keep 2.9's rule (no
+`interestfor` on an element that opens the popup on activation, the Trigger included; WHATWG
+author guidance in whatwg/html #11006) and add a supported way to open a Popover by interest
+from the app's own element. The developer chose a part over an `id` passthrough. Changed:
+`popover.md` decisions 1 and 10, the anatomy table, 2.9, 3.6, the new 3.7, the section 9 key
+table; conventions 8 (rule 2 and the `interestfor` row); `internal-hooks.md`.
+
+- **A part, not an id.** The Popup's id stays owned, so every `aria-*` wiring keeps one source
+  of truth; the element composes with `render` like the other parts; several may name one Popup.
+- **Interest only.** No `popovertarget`, `commandfor`, `command` or click handler, so 2.9's author
+  guidance holds; the docs point to `Popover.Trigger` or HoverCard for a popup that must be
+  reachable in every engine.
+- **Name.** Conventions 8 had flag props and the experimental subpath; a part that is nothing
+  but the flagged feature now carries the prefix on its namespace key. Its types do not.
+- **No `disabled`.** Removing `interestfor` breaks interest in Chromium (#273), and the part has
+  no activation to disable.
+- **Attribute handling shared with HoverCard.** HoverCard.Trigger's write (#274: only when the
+  value differs, kept through a detach of the same element, removed only where the library
+  wrote it) moved to `internal/overlay/use-interest-for-attribute.ts`; HoverCard's behaviour is
+  unchanged.
+- **Behaviour change: an interest open is shown with the element that has interest as
+  `source`** (any `interestfor` button, not only the new part, in every popup on the shared
+  Popup hook without a `source` of its own: Popover, HoverCard, Combobox, MultiSelect,
+  NavigationMenu; Menu passes its own `source` and is unchanged), where it used the Trigger (or
+  no source, centred). It matches the platform's own interest show and JS-free mode: the popup is
+  anchored to the element the user hovered or focused, and follows it in the Tab order (a Tab
+  out of the popup lands after that element, not after the Trigger). Without it, a Trigger-less
+  Popover opened by an InterestTrigger would show centred on the screen. Two tests changed
+  their expectation accordingly (`popover-invokers.test.tsx`, `popover.browser.test.tsx`).
+- Review follow-ups (`memo/reviewer/review-283.md`), same branch: 3.7 states that an interest
+  open of a default `<dialog>` Popup moves focus into it (out of a field being typed in) and the
+  docs recommend `render={<div />}`; sections 1, 6.3 and 9 name the element with interest in the
+  Tab-order rules; the scope of the `source` rule is spelled out in 2.9.

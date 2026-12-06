@@ -72,6 +72,31 @@ export function ExperimentalPage() {
 <Tooltip.Popup experimental_hint>Saves the document</Tooltip.Popup>
 <Dialog.Popup lightDismiss experimental_closedBy>...</Dialog.Popup>`}</CodeBlock>
 
+      <h3>
+        <code>experimental_*</code> parts
+      </h3>
+      <p>
+        A part that is nothing but a flagged feature, in a component that works without it, carries
+        the same prefix on its key in the component&apos;s namespace. When the feature reaches every
+        engine the key loses the prefix, again a type error at every use.
+      </p>
+      <Table
+        head={["Part", "Platform feature", "Native path today", "Documented on"]}
+        rows={[
+          [
+            "`Popover.experimental_InterestTrigger`",
+            "`interestfor`",
+            "Chromium (does nothing elsewhere: no JavaScript fallback)",
+            "[Popover](/components/popover#other-openers)",
+          ],
+        ]}
+      />
+      <CodeBlock>{`<Popover.Root defaultOpen={false}>
+  <Popover.experimental_InterestTrigger>Build #482</Popover.experimental_InterestTrigger>
+  <Popover.Trigger>Details</Popover.Trigger> {/* every engine */}
+  <Popover.Popup>...</Popover.Popup>
+</Popover.Root>`}</CodeBlock>
+
       <h3>Rules</h3>
       <ul>
         <li>
@@ -82,7 +107,10 @@ export function ExperimentalPage() {
         </li>
         <li>
           <strong>The baseline keeps working underneath.</strong> A flag for a feature that would
-          silently do nothing elsewhere keeps the JavaScript path active in engines without it.
+          silently do nothing elsewhere keeps the JavaScript path active in engines without it. The
+          one exception is a part that is the feature itself (
+          <code>Popover.experimental_InterestTrigger</code>): it has no baseline, so its page says
+          what to render next to it.
         </li>
         <li>
           <strong>No provider, no global switch.</strong> The browser-support decision belongs next
