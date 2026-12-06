@@ -96,7 +96,7 @@ export function DrawerPage() {
           ],
           [
             "Backdrop press",
-            "Closes a modal drawer (`lightDismiss` defaults to the Root's `modal`), a dismissal; a non-modal drawer stays open",
+            "Closes a modal drawer (`lightDismiss` defaults to the Root's `modal`), a dismissal; so does a right- or middle-click there, in every engine. A non-modal drawer stays open",
           ],
           ["Escape, Close, Form", "Dialog's"],
           [
@@ -281,7 +281,7 @@ export function DrawerPage() {
             type: "boolean",
             default: "the Root's `modal`",
             description:
-              'Close on a press outside the drawer (the `::backdrop` of a modal one): Dialog\'s JS `pointerdown` and `click` baseline, or native `closedby="any"` with `experimental_closedBy`. On for a modal drawer, off for a non-modal one (a side panel must survive clicks on the page). Before hydration, without the flag, a backdrop press does nothing.',
+              'Close on a press outside the drawer (the `::backdrop` of a modal one): Dialog\'s JS `pointerdown` and `click` baseline, or native `closedby="any"` with `experimental_closedBy`. On for a modal drawer, off for a non-modal one (a side panel must survive clicks on the page). A right- or middle-click outside closes it too, in every engine (`details.event` is that press). Before hydration, without the flag, a backdrop press does nothing.',
           },
           {
             name: "experimental_closedBy",

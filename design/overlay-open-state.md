@@ -759,5 +759,13 @@ implementation; each Popup installs it while shown (its `whileShown`).
 - **Not covered.** Combobox and MultiSelect close on focus leaving, which a press outside
   causes in Chromium (`focusout`), while Firefox's light dismiss reports its `ToggleEvent`; the
   reason is `"dismiss"` in both. HoverCard closes on any `pointerdown` outside
-  (`hover-card.md` 2.5). A `lightDismiss` Dialog follows `closedby="any"`, which is
-  click-based. Tooltip is a `hint` or `manual` popover with its own rules (`tooltip.md` 2).
+  (`hover-card.md` 2.5). Tooltip is a `hint` or `manual` popover with its own rules
+  (`tooltip.md` 2).
+- **Dialog and Drawer with `lightDismiss`** close the same way (#292): Chromium's
+  `closedby="any"` is click-based too, Firefox's takes the right and middle buttons, the JS
+  baseline's `click` is primary-only. A `<dialog>` is not a popover, so it has its own listener
+  (`dialog/dialog-dismiss.ts`, `listenDialogOutsidePress`) with the `click`'s notion of outside
+  (a modal dialog's `::backdrop`; anything not in a non-modal one, the Trigger included), a
+  `requestClose()` with the press recorded as the cause, and window listeners in the bubble
+  phase, so the popups inside the dialog close first (`dialog.md` 7). AlertDialog has no light
+  dismiss.

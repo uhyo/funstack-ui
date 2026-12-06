@@ -22626,3 +22626,48 @@ author `display` shows warns"; index line in internal-hooks.md (`overlay/closed-
   on its region.
 - Two jsdom rows that keep a closed popup displayed on purpose (a focus case in
   `dialog.test.tsx` and `popover-focus.test.tsx`) silence the expected error.
+
+## 2026-12-07, #292: a right- or middle-click outside a `lightDismiss` Dialog (`dev/291`)
+
+**Amended: `dialog.md` 7 (dismissal table, a new bullet), the cause tables of 2.3 (a row; the
+intent table also names Drawer's swipe, which already recorded its event this way) and 2.7,
+decision 8, the `lightDismiss` prop doc; `overlay-open-state.md` 3.9.17 ("Not covered" no longer lists
+Dialog; a new bullet for Dialog and Drawer).** PO decision on the last item of #292:
+consistency first. Measured natively (no library; real presses, `outside-press.browser.test.tsx`
+"the platform" rows): Chromium keeps an `auto` popover and a modal or non-modal
+`closedby="any"` dialog open on a right- or middle-click outside; Firefox closes all of them, at
+`pointerup`. The JS baseline's `click` is primary-only, so every engine kept the dialog open
+unless Firefox's native `closedby` was in use. Now a `lightDismiss` Dialog (and Drawer, modal by
+default `lightDismiss`) closes on a `contextmenu` or a middle-button `pointerdown` outside it, in
+every engine, with or without `experimental_closedBy`: `{ reason: "dismiss", event }` recorded,
+then `requestClose()`, so `details.event` is that press (as Popover's 3.9.17 close; a left
+click's light dismiss still reports the `close` `Event`). Outside is the `click`'s notion (a
+modal dialog's `::backdrop`; anything not in a non-modal one, the Trigger included, #116).
+AlertDialog has no light dismiss: unchanged.
+
+**Implementation.** `dialog/dialog-dismiss.ts` `listenDialogOutsidePress`, installed by
+`DialogPopup` in its own effect whenever `lightDismiss` (not skipped for native `closedBy`).
+Window listeners, bubble phase, while the dialog is open (its `toggle`): after the document
+listeners of popups inside the dialog (`outside-press.ts`), so a Popover in a non-modal dialog
+records the press before the dialog closes (innermost first). A first version listened on the
+dialog element (modal) and the document: the dialog closed first and the Popover's close went
+unrecorded.
+
+**Found, not changed (pre-existing).** In Chromium a Popover inside a `lightDismiss` Dialog
+that closes together with it never reports its fact, for a left click outside as well: Chromium
+dispatches the Popover's `toggle` after the dialog's `close` event, and the Dialog's fact
+unmounts the content (and the Popover's Root) first. Firefox reports both. The browser row
+asserts the current behaviour per engine (memo/developer/issue-291.md).
+
+**Tests.** jsdom `internal/overlay/outside-press.test.tsx` "Dialog lightDismiss" (modal and
+non-modal: right and middle close with the press as `details.event`, not prevented; inside and
+primary presses keep it; nothing without `lightDismiss`; the non-modal Trigger; listeners gone
+after the close; the Popover-in-Dialog order; Drawer; AlertDialog), browser
+`outside-press.browser.test.tsx` (the platform rows, Dialog modal / non-modal with and without
+`experimental_closedBy`, Popover in Dialog, Drawer). Docs: Dialog and Drawer pages.
+
+**Also #292 (tests only, no rule changed).** jsdom rows for a nested Popover found shown when
+its ref attaches (the Trigger fallback of `ShownPopup.source`, review-281 survivor 1, reached on
+the client by a sibling ref that shows the popup before the Popup's own ref) and an
+`interestfor` naming a different id (survivor 2); the browser row title on the InterestTrigger
+says what it asserts per engine.

@@ -52,7 +52,8 @@ export interface DrawerPopupProps extends Omit<
    */
   swipeDismiss?: boolean;
   /**
-   * As `Dialog.Popup`'s: close on a press outside the drawer (on the backdrop of a modal one).
+   * As `Dialog.Popup`'s: close on a press outside the drawer (on the backdrop of a modal one),
+   * a right- or middle-click included.
    *
    * @defaultValue the Root's `modal`
    */

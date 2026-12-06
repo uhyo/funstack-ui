@@ -46,7 +46,7 @@ import { titleDescriptionRefs } from "../internal/use-title-description.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import { useDialogContext } from "./dialog-context.js";
 import type { DialogNamespace } from "./dialog-context.js";
-import { listenDialogDismiss } from "./dialog-dismiss.js";
+import { listenDialogDismiss, listenDialogOutsidePress } from "./dialog-dismiss.js";
 
 /**
  * State of `Dialog.Popup`, passed to the function forms of `className`, `style`, `children` and
@@ -105,7 +105,8 @@ export interface DialogPopupProps extends Omit<
    * Baseline: JS `pointerdown` + `click` listeners, which close only when both the press and the
    * click land outside (a drag that starts inside, such as selecting text, never closes); with
    * `experimental_closedBy`, native `closedby="any"`, which behaves the same. A click on the
-   * Trigger of an open non-modal dialog counts as outside, as it does natively.
+   * Trigger of an open non-modal dialog counts as outside, as it does natively. A right- or
+   * middle-click outside closes it too, in every engine (`details.event` is that press).
    *
    * @defaultValue `false`
    */
@@ -608,7 +609,8 @@ export function useDialogPopup(
     return listenDialogDismiss(dialog, { modal, lightDismiss });
   }, [dialog, modal, lightDismiss, experimental_closedBy]);
 
-  // A component's own dismissal gesture (Drawer's swipe): a fact, through `requestClose()`.
+  // A dismissal the library starts with an event of its own (Drawer's swipe, a right- or
+  // middle-click outside): a fact, through `requestClose()`, named by that event.
   const { recordCloseIntent } = ctx;
   useEffect(() => {
     if (dialog === null || attachDismiss === undefined) return;
@@ -618,6 +620,16 @@ export function useDialogPopup(
       dialog.requestClose();
     });
   }, [dialog, attachDismiss, recordCloseIntent]);
+
+  // `lightDismiss` on a right- or middle-click outside, in every engine and with native
+  // `closedby="any"` too (design 7; conventions 3.9.17).
+  useEffect(() => {
+    if (dialog === null || !lightDismiss) return;
+    return listenDialogOutsidePress(dialog, { modal }, (event) => {
+      recordCloseIntent({ reason: "dismiss", event });
+      dialog.requestClose();
+    });
+  }, [dialog, modal, lightDismiss, recordCloseIntent]);
 
   // Development check (design 9): the dialog has an accessible name when it is (or can be)
   // shown.

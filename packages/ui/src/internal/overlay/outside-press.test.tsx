@@ -1,10 +1,17 @@
 // The shared outside right- and middle-click close (conventions 3.9.17, #281) through the
 // components that use it: Popover and NavigationMenu (and Menu, whose own rows are in
-// menu.test.tsx), nesting, invokers and JS-free mode. jsdom has no light dismiss, so every close
-// seen here is the library's. Real presses in three engines: outside-press.browser.test.tsx.
+// menu.test.tsx), nesting, invokers and JS-free mode; and the same close of a `lightDismiss`
+// Dialog or Drawer (dialog.md 7, #292). jsdom has no light dismiss, so every close seen here is
+// the library's. Real presses in three engines: outside-press.browser.test.tsx.
 import { act, render, screen } from "@testing-library/react";
 import { createPortal } from "react-dom";
 import { describe, expect, it, vi } from "vitest";
+import { AlertHarness } from "../../__tests__/alert-dialog-harness.js";
+import type { AlertActionFn } from "../../__tests__/alert-dialog-harness.js";
+import { Harness as DialogHarness } from "../../__tests__/dialog-harness.js";
+import type { ActionFn as DialogFact } from "../../__tests__/dialog-harness.js";
+import { DrawerHarness } from "../../__tests__/drawer-harness.js";
+import type { DrawerActionFn } from "../../__tests__/drawer-harness.js";
 import { flushTasks, setupUser } from "../../__tests__/helpers.js";
 import { gainInterest } from "../../__tests__/interest-shim.js";
 import { Menu } from "../../menu/index.js";
@@ -450,6 +457,32 @@ describe("interest invokers and the source the show used (#281, review R1 / R2)"
     expect(isOpen("popup")).toBe(false);
   });
 
+  // Review 281 survivor 2 (#292): only an `interestfor` naming this popup spares the element.
+  it.each(["Popover", "NavigationMenu"] as const)(
+    "%s: an interestfor button naming a different id is not spared",
+    async (component) => {
+      const user = setupUser();
+      const fact = vi.fn<PopoverFact & NavFact>();
+      render(
+        <>
+          <span id="elsewhere">elsewhere</span>
+          {component === "Popover" ? (
+            <PopoverTree onOpenChange={fact} />
+          ) : (
+            <NavTree onOpenChange={fact} />
+          )}
+        </>,
+      );
+      await open(user, "trigger", "popup");
+      byId("outside").setAttribute("interestfor", "elsewhere");
+      const event = press("outside", contextMenu());
+      expect(isOpen("popup")).toBe(false);
+      await flushTasks(2);
+      expect(fact).toHaveBeenCalledTimes(1);
+      expect(fact.mock.calls[0]![1].event).toBe(event);
+    },
+  );
+
   it("a Popover opened by interest from inside an outer one, rendered elsewhere: nested through that element", async () => {
     const user = setupUser();
     const outer = vi.fn<PopoverFact>();
@@ -494,6 +527,67 @@ describe("interest invokers and the source the show used (#281, review R1 / R2)"
     expect(outer.mock.calls[0]![1].event).toBe(event);
   });
 
+  // Review 281 survivor 1 (#292): a popup found shown when its ref attaches (opened before
+  // hydration) had no show of the library's, so the Trigger stands in for its source. jsdom
+  // cannot hydrate a portal, so the row reaches the same attach path on the client: a sibling's
+  // ref, which runs before the Popup's, shows it (with the Trigger as the browser's source) before
+  // the library listens to it.
+  it("a nested Popover found shown at attach, rendered elsewhere: nested through its Trigger", async () => {
+    const user = setupUser();
+    const outer = vi.fn<PopoverFact>();
+    const inner = vi.fn<PopoverFact>();
+    const showEarly = (element: HTMLElement | null) => {
+      const popup = document.querySelector<HTMLElement>('[data-testid="inner"]');
+      if (element !== null && popup !== null && !popup.matches(":popover-open")) {
+        popup.showPopover({ source: byId("inner-trigger") } as ShowPopoverOptions);
+      }
+    };
+    function Tree({ mounted }: { mounted: boolean }) {
+      return (
+        <>
+          <button type="button" data-testid="outside">
+            Outside
+          </button>
+          <Popover.Root onOpenChange={outer}>
+            <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
+            <Popover.Popup data-testid="popup" aria-label="Filters">
+              <Popover.Root onOpenChange={inner}>
+                <Popover.Trigger data-testid="inner-trigger">Dates</Popover.Trigger>
+                {mounted &&
+                  createPortal(
+                    <>
+                      <span ref={showEarly} />
+                      <Popover.Popup data-testid="inner" aria-label="Dates">
+                        <span data-testid="inner-content">dates</span>
+                      </Popover.Popup>
+                    </>,
+                    document.body,
+                  )}
+              </Popover.Root>
+            </Popover.Popup>
+          </Popover.Root>
+        </>
+      );
+    }
+    const { rerender } = render(<Tree mounted={false} />);
+    await open(user, "trigger", "popup");
+    rerender(<Tree mounted />);
+    await flushTasks(2);
+    expect(isOpen("inner")).toBe(true);
+    expect(isOpen("popup")).toBe(true);
+    expect(byId("popup").contains(byId("inner"))).toBe(false);
+    // The library saw no show: only the Trigger fallback nests it in the outer popup.
+    press("inner-content", contextMenu());
+    expect(isOpen("inner")).toBe(true);
+    expect(isOpen("popup")).toBe(true);
+    const event = press("outside", contextMenu());
+    expect(isOpen("inner")).toBe(false);
+    expect(isOpen("popup")).toBe(false);
+    await flushTasks(2);
+    expect(outer).toHaveBeenCalledTimes(1);
+    expect(outer.mock.calls[0]![1].event).toBe(event);
+  });
+
   it("JS-free mode: a nested Popover shown by a foreign invoker inside the outer one is nested through it", async () => {
     const user = setupUser();
     render(
@@ -529,5 +623,224 @@ describe("interest invokers and the source the show used (#281, review R1 / R2)"
     press("inner-content", contextMenu());
     expect(isOpen("inner")).toBe(true);
     expect(isOpen("popup")).toBe(true);
+  });
+});
+
+describe("Dialog lightDismiss: a right- or middle-click outside closes it (#292)", () => {
+  /** A press on the ::backdrop: on the dialog itself, outside its border box. */
+  const onBackdrop = <T extends MouseEventInit>(init: T): T => ({
+    ...init,
+    clientX: -20,
+    clientY: -20,
+  });
+  const backdropContextMenu = () =>
+    new PointerEvent("contextmenu", onBackdrop({ bubbles: true, cancelable: true, button: 2 }));
+  const backdropMiddleDown = () =>
+    new PointerEvent(
+      "pointerdown",
+      onBackdrop({ bubbles: true, cancelable: true, button: 1, buttons: 4 }),
+    );
+
+  function dispatch(target: Element, event: Event): Event {
+    act(() => {
+      target.dispatchEvent(event);
+    });
+    return event;
+  }
+
+  async function openDialog(user: ReturnType<typeof setupUser>) {
+    await user.click(byId("trigger"));
+    // The `toggle` task attaches a non-modal dialog's document listeners.
+    await flushTasks(2);
+    expect((byId("popup") as HTMLDialogElement).open).toBe(true);
+  }
+
+  // jsdom has no `closedBy`: the flag keeps the JS baseline, and the listener is the same with
+  // native `closedby="any"` (the browser rows cover that path).
+  describe.each([
+    ["modal", true],
+    ["non-modal", false],
+  ] as const)("%s", (_label, modal) => {
+    const outside = (make: "right" | "middle"): [Element, Event] =>
+      modal
+        ? [byId("popup"), make === "right" ? backdropContextMenu() : backdropMiddleDown()]
+        : [byId("outside"), make === "right" ? contextMenu() : middleDown()];
+
+    function Tree({ fact, lightDismiss = true }: { fact: DialogFact; lightDismiss?: boolean }) {
+      return (
+        <>
+          <button type="button" data-testid="outside">
+            Outside
+          </button>
+          <DialogHarness
+            mode="uncontrolled"
+            fact={fact}
+            modal={modal}
+            popup={{ lightDismiss, experimental_closedBy: true }}
+          />
+        </>
+      );
+    }
+
+    it.each(["right", "middle"] as const)(
+      "a %s-click outside: a 'dismiss' fact named by the press, not prevented",
+      async (button) => {
+        const user = setupUser();
+        const fact = vi.fn<DialogFact>();
+        render(<Tree fact={fact} />);
+        await openDialog(user);
+        const [target, event] = outside(button);
+        dispatch(target, event);
+        expect((byId("popup") as HTMLDialogElement).open).toBe(false);
+        expect(event.defaultPrevented).toBe(false);
+        await flushTasks(2);
+        expect(fact).toHaveBeenCalledTimes(1);
+        expect(fact.mock.calls[0]![0]).toBe(false);
+        expect(fact.mock.calls[0]![1].reason).toBe("dismiss");
+        expect(fact.mock.calls[0]![1].event).toBe(event);
+      },
+    );
+
+    it("a right- or middle-click inside, or a primary press outside: still open", async () => {
+      const user = setupUser();
+      const fact = vi.fn<DialogFact>();
+      render(<Tree fact={fact} />);
+      await openDialog(user);
+      press("content", contextMenu());
+      press("content", middleDown());
+      press("outside", primaryDown());
+      if (modal) dispatch(byId("popup"), new PointerEvent("contextmenu", { bubbles: true }));
+      await flushTasks(2);
+      expect((byId("popup") as HTMLDialogElement).open).toBe(true);
+      expect(fact).not.toHaveBeenCalled();
+    });
+
+    it("without lightDismiss: nothing closes", async () => {
+      const user = setupUser();
+      const fact = vi.fn<DialogFact>();
+      render(<Tree fact={fact} lightDismiss={false} />);
+      await openDialog(user);
+      for (const button of ["right", "middle"] as const) dispatch(...outside(button));
+      await flushTasks(2);
+      expect((byId("popup") as HTMLDialogElement).open).toBe(true);
+      expect(fact).not.toHaveBeenCalled();
+    });
+  });
+
+  // As the `click` light dismiss (#116): the Trigger of a non-modal dialog is outside it.
+  it("non-modal: a right-click on the Trigger closes it", async () => {
+    const user = setupUser();
+    const fact = vi.fn<DialogFact>();
+    render(
+      <DialogHarness
+        mode="uncontrolled"
+        fact={fact}
+        modal={false}
+        popup={{ lightDismiss: true }}
+      />,
+    );
+    await openDialog(user);
+    const event = press("trigger", contextMenu());
+    expect((byId("popup") as HTMLDialogElement).open).toBe(false);
+    await flushTasks(2);
+    expect(fact).toHaveBeenCalledTimes(1);
+    expect(fact.mock.calls[0]![1].event).toBe(event);
+  });
+
+  it("a right-click after the close does nothing (the document listeners left with it)", async () => {
+    const user = setupUser();
+    const fact = vi.fn<DialogFact>();
+    render(
+      <DialogHarness
+        mode="uncontrolled"
+        fact={fact}
+        modal={false}
+        popup={{ lightDismiss: true }}
+      />,
+    );
+    await openDialog(user);
+    await user.click(byId("close"));
+    await flushTasks(2);
+    expect((byId("popup") as HTMLDialogElement).open).toBe(false);
+    const requestClose = vi.spyOn(byId("popup") as HTMLDialogElement, "requestClose");
+    document.body.dispatchEvent(contextMenu());
+    expect(requestClose).not.toHaveBeenCalled();
+    expect(fact).not.toHaveBeenCalled();
+  });
+
+  // Innermost first: the Dialog listens on the window (bubble), after the document listener of
+  // the popups inside it, so the Popover records the press before the dialog's close.
+  it("a Popover inside a non-modal Dialog: a right-click outside closes the Popover first, each named by it", async () => {
+    const user = setupUser();
+    const outer = vi.fn<DialogFact>();
+    const inner = vi.fn<PopoverFact>();
+    render(
+      <>
+        <button type="button" data-testid="outside">
+          Outside
+        </button>
+        <DialogHarness
+          mode="uncontrolled"
+          fact={outer}
+          modal={false}
+          popup={{ lightDismiss: true }}
+          content={
+            <Popover.Root onOpenChange={inner}>
+              <Popover.Trigger data-testid="inner-trigger">Filters</Popover.Trigger>
+              <Popover.Popup data-testid="inner" aria-label="Filters">
+                filters
+              </Popover.Popup>
+            </Popover.Root>
+          }
+        />
+      </>,
+    );
+    await openDialog(user);
+    await open(user, "inner-trigger", "inner");
+    const order: string[] = [];
+    const popover = byId("inner");
+    const hide = popover.hidePopover.bind(popover);
+    vi.spyOn(popover, "hidePopover").mockImplementation(() => {
+      order.push("popover");
+      hide();
+    });
+    const dialog = byId("popup") as HTMLDialogElement;
+    const requestClose = dialog.requestClose.bind(dialog);
+    vi.spyOn(dialog, "requestClose").mockImplementation((value?: string) => {
+      order.push("dialog");
+      requestClose(value);
+    });
+    const event = press("outside", contextMenu());
+    expect(order).toEqual(["popover", "dialog"]);
+    await flushTasks(2);
+    expect(inner.mock.calls).toEqual([[false, expect.objectContaining({ reason: "dismiss" })]]);
+    expect(inner.mock.calls[0]![1].event).toBe(event);
+    expect(outer.mock.calls).toEqual([[false, expect.objectContaining({ reason: "dismiss" })]]);
+    expect(outer.mock.calls[0]![1].event).toBe(event);
+  });
+
+  it("Drawer (lightDismiss by default when modal): a right-click on the backdrop closes it", async () => {
+    const user = setupUser();
+    const fact = vi.fn<DrawerActionFn>();
+    render(<DrawerHarness mode="uncontrolled" fact={fact} />);
+    await openDialog(user);
+    const event = dispatch(byId("popup"), backdropContextMenu());
+    expect((byId("popup") as HTMLDialogElement).open).toBe(false);
+    await flushTasks(2);
+    expect(fact).toHaveBeenCalledTimes(1);
+    expect(fact.mock.calls[0]![1].reason).toBe("dismiss");
+    expect(fact.mock.calls[0]![1].event).toBe(event);
+  });
+
+  it("AlertDialog (no light dismiss): a right- or middle-click on the backdrop does nothing", async () => {
+    const user = setupUser();
+    const fact = vi.fn<AlertActionFn>();
+    render(<AlertHarness mode="uncontrolled" fact={fact} />);
+    await openDialog(user);
+    dispatch(byId("popup"), backdropContextMenu());
+    dispatch(byId("popup"), backdropMiddleDown());
+    await flushTasks(2);
+    expect((byId("popup") as HTMLDialogElement).open).toBe(true);
+    expect(fact).not.toHaveBeenCalled();
   });
 });

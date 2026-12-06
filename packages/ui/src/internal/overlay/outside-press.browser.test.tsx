@@ -1,21 +1,31 @@
-// The outside right- and middle-click close (conventions 3.9.17, #281) with real presses in
-// Chromium, Firefox and WebKit (Playwright's `page.mouse`, `mouse` in
-// src/__tests__/browser-commands.ts): Chromium's click-based light dismiss ignores those buttons,
-// Firefox's and WebKit's do not. Every engine must end the same way: the popup hidden, its Root told once,
-// `"dismiss"`, with the `contextmenu` (or the middle button's `pointerdown`) as `details.event`,
-// and a press on the popup or its Trigger leaving it open. Menu's own rows are in
+// The outside right- and middle-click close (conventions 3.9.17, #281; Dialog and Drawer
+// `lightDismiss`, dialog.md 7, #292) with real presses in Chromium, Firefox and WebKit
+// (Playwright's `page.mouse`, `mouse` in src/__tests__/browser-commands.ts): Chromium's
+// click-based light dismiss ignores those buttons, Firefox's and WebKit's popover light dismiss
+// and Firefox's `closedby="any"` do not (the "platform" rows pin what each engine does on its
+// own). Every engine must end the same way: the popup hidden, its Root told once, `"dismiss"`,
+// with the `contextmenu` (or the middle button's `pointerdown`) as `details.event`, and a press
+// on the popup or its Trigger leaving it open. Menu's own rows are in
 // menu-context-trigger.browser.test.tsx.
 //
 // Every native context menu is suppressed by a window listener (bubble, after the library's
 // document listener has seen the event), so a headless engine never opens its own menu over the
 // page.
 import { act, render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { centre, mouse } from "../../__tests__/browser-commands.js";
 import { addStyle, onCleanup, quietPeriod, settle } from "../../__tests__/browser-helpers.js";
 import { user } from "../../__tests__/browser-user.js";
-import { supportsInterestFor } from "../../__tests__/engine.js";
+import {
+  browserName,
+  supportsDialogClosedBy,
+  supportsInterestFor,
+} from "../../__tests__/engine.js";
+import { Dialog } from "../../dialog/index.js";
+import type { DialogOpenChangeDetails } from "../../dialog/index.js";
+import { Drawer } from "../../drawer/index.js";
 import { Menu } from "../../menu/index.js";
 import type { MenuOpenChangeDetails } from "../../menu/index.js";
 import { NavigationMenu } from "../../navigation-menu/index.js";
@@ -25,13 +35,22 @@ import type { PopoverOpenChangeDetails } from "../../popover/index.js";
 
 type Fact = (
   next: boolean,
-  details: PopoverOpenChangeDetails | NavigationMenuOpenChangeDetails | MenuOpenChangeDetails,
+  details:
+    | PopoverOpenChangeDetails
+    | NavigationMenuOpenChangeDetails
+    | MenuOpenChangeDetails
+    | DialogOpenChangeDetails,
 ) => void;
 type Button = "right" | "middle";
 
 const byId = (id: string) => screen.getByTestId(id);
-const isOpen = (id: string | Element) =>
-  (typeof id === "string" ? byId(id) : id).matches(":popover-open");
+const isOpen = (id: string | Element) => {
+  const element = typeof id === "string" ? byId(id) : id;
+  // Popover's Popup is a `<dialog popover>`: the popover state, not `open`, for those.
+  return element.hasAttribute("popover")
+    ? element.matches(":popover-open")
+    : (element as HTMLDialogElement).open;
+};
 
 beforeEach(() => {
   const suppress = (event: MouseEvent) => event.preventDefault();
@@ -265,7 +284,7 @@ describe("interest invokers and the source the show used (#281, review R1 / R2)"
   // wherever the part renders). Firefox and WebKit have no `interestfor`, so for their own light
   // dismiss, which takes the right button, the element is outside: it hides the popup at
   // `pointerup` and its `toggle` reports it (the part does nothing there anyway; popover.md 2.9).
-  it("a right-click on the InterestTrigger of a Trigger-opened Popover keeps it open (no interestfor: the engine's light dismiss)", async () => {
+  it("a right-click on the InterestTrigger of a Trigger-opened Popover: open where interestfor exists, else the engine's light dismiss closes it", async () => {
     const fact = vi.fn<Fact>();
     render(<InterestTree onOpenChange={fact} />);
     byId("interest").style.setProperty("interest-delay", "0s");
@@ -343,4 +362,169 @@ describe("interest invokers and the source the show used (#281, review R1 / R2)"
       expect(inner).not.toHaveBeenCalled();
     },
   );
+});
+
+// What each engine does on its own (no library): the reason for 3.9.17 and for Dialog's rows
+// below (#292). Chromium's light dismiss is click-based for popovers and `closedby="any"`
+// dialogs alike; Firefox's takes the right and middle buttons for both; WebKit's popover light
+// dismiss does too, and WebKit has no `closedby` (Safari 27.0).
+describe("the platform: a right- or middle-click outside, no library (#292)", () => {
+  const closesNatively = browserName !== "chromium";
+
+  for (const button of ["right", "middle"] as const) {
+    it(`an auto popover: ${button}-click outside ${closesNatively ? "closes" : "keeps"} it`, async () => {
+      render(
+        <>
+          <div data-testid="outside" />
+          <div data-testid="native" popover="auto">
+            native
+          </div>
+        </>,
+      );
+      byId("native").showPopover();
+      await pressAt("outside", button);
+      await quietPeriod(100, "the engine's light dismiss");
+      expect(isOpen("native")).toBe(!closesNatively);
+    });
+
+    for (const modal of [true, false]) {
+      it.runIf(supportsDialogClosedBy)(
+        `a ${modal ? "modal" : "non-modal"} closedby="any" dialog: ${button}-click outside ${closesNatively ? "closes" : "keeps"} it`,
+        async () => {
+          render(
+            <>
+              <div data-testid="outside" />
+              <dialog data-testid="native" closedby="any">
+                native
+              </dialog>
+            </>,
+          );
+          const dialog = byId("native") as HTMLDialogElement;
+          if (modal) dialog.showModal();
+          else dialog.show();
+          await pressAt("outside", button);
+          await quietPeriod(100, "the engine's light dismiss");
+          expect(dialog.open).toBe(!closesNatively);
+        },
+      );
+    }
+  }
+});
+
+describe("Dialog and Drawer lightDismiss (#292)", () => {
+  function DialogTree({
+    onOpenChange,
+    modal,
+    closedBy,
+    inside,
+  }: {
+    onOpenChange: Fact;
+    modal: boolean;
+    closedBy: boolean;
+    inside?: ReactNode;
+  }) {
+    return (
+      <>
+        <div data-testid="outside" />
+        <Dialog.Root onOpenChange={onOpenChange} modal={modal}>
+          <Dialog.Trigger data-testid="trigger">Help</Dialog.Trigger>
+          <Dialog.Popup
+            data-testid="popup"
+            aria-label="Help"
+            lightDismiss
+            experimental_closedBy={closedBy}
+            style={{ margin: 0, insetInlineStart: 200, insetBlockStart: 40 }}
+          >
+            <p data-testid="inside">Help text</p>
+            {inside}
+          </Dialog.Popup>
+        </Dialog.Root>
+      </>
+    );
+  }
+
+  async function openDialog() {
+    await user.click(byId("trigger"));
+    await expect.poll(() => isOpen("popup")).toBe(true);
+  }
+
+  for (const modal of [true, false]) {
+    for (const closedBy of [false, true]) {
+      const variant = `${modal ? "modal" : "non-modal"}${closedBy ? ", experimental_closedBy" : ""}`;
+      for (const button of ["right", "middle"] as const) {
+        // Outside a modal dialog the press lands on its ::backdrop.
+        it(`${variant}: a ${button}-click outside closes it: one 'dismiss' fact named by the press`, async () => {
+          const fact = vi.fn<Fact>();
+          render(<DialogTree onOpenChange={fact} modal={modal} closedBy={closedBy} />);
+          await openDialog();
+          await pressAt("outside", button);
+          await expectClosedBy(fact, "popup", button);
+        });
+      }
+
+      it(`${variant}: a right- or middle-click inside keeps it open`, async () => {
+        const fact = vi.fn<Fact>();
+        render(<DialogTree onOpenChange={fact} modal={modal} closedBy={closedBy} />);
+        await openDialog();
+        await pressAt("inside", "right");
+        await pressAt("inside", "middle");
+        await quietPeriod(100, "a close of the dialog");
+        expect(isOpen("popup")).toBe(true);
+        expect(fact).not.toHaveBeenCalled();
+      });
+    }
+  }
+
+  // The Popover closes first (its document listener runs before the Dialog's window one) and
+  // records the press. Chromium dispatches the Popover's `toggle` after the dialog's `close`, whose
+  // fact unmounts the content first, so there the Popover's Root never reports: the same as for a
+  // left click outside both (light dismiss), not something this close adds (#292, issue-291 memo).
+  it("a Popover inside a non-modal Dialog: a right-click outside both closes both; the Dialog is named by the contextmenu", async () => {
+    const outer = vi.fn<Fact>();
+    const inner = vi.fn<Fact>();
+    render(
+      <DialogTree
+        onOpenChange={outer}
+        modal={false}
+        closedBy={false}
+        inside={
+          <Popover.Root onOpenChange={inner}>
+            <Popover.Trigger data-testid="inner-trigger">Filters</Popover.Trigger>
+            <Popover.Popup data-testid="inner" aria-label="Filters">
+              filters
+            </Popover.Popup>
+          </Popover.Root>
+        }
+      />,
+    );
+    await openDialog();
+    await openWith("inner-trigger", "inner");
+    const popover = byId("inner");
+    await pressAt("outside", "right");
+    await expect.poll(() => isOpen(popover)).toBe(false);
+    await expectClosedBy(outer, "popup", "right");
+    if (browserName === "chromium") {
+      expect(inner).not.toHaveBeenCalled();
+    } else {
+      await expectClosedBy(inner, popover, "right");
+    }
+  });
+
+  it("Drawer (modal: lightDismiss by default): a right-click on the backdrop closes it", async () => {
+    const fact = vi.fn<Fact>();
+    render(
+      <>
+        <div data-testid="outside" />
+        <Drawer.Root onOpenChange={fact}>
+          <Drawer.Trigger data-testid="trigger">Cart</Drawer.Trigger>
+          <Drawer.Popup data-testid="popup" aria-label="Cart" side="right">
+            cart
+          </Drawer.Popup>
+        </Drawer.Root>
+      </>,
+    );
+    await openDialog();
+    await pressAt("outside", "right");
+    await expectClosedBy(fact, "popup", "right");
+  });
 });

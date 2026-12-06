@@ -179,9 +179,10 @@ export function DialogPage() {
             description: (
               <>
                 Facts only: the dialog was closed without the library closing it (Escape, Android
-                back, an assistive-technology dismiss, a click outside with{" "}
-                <code>lightDismiss</code>, a script <code>close()</code> /{" "}
-                <code>requestClose()</code>). Always <code>false</code>, with{" "}
+                back, an assistive-technology dismiss, a click, right- or middle-click outside with{" "}
+                <code>lightDismiss</code> (<code>details.event</code> is the{" "}
+                <code>contextmenu</code> or <code>pointerdown</code> for the last two), a script{" "}
+                <code>close()</code> / <code>requestClose()</code>). Always <code>false</code>, with{" "}
                 <code>reason: "dismiss"</code> and <code>returnValue</code> as the browser left it (
                 <code>""</code> for Escape). Called synchronously in the browser's{" "}
                 <code>close</code> event, outside any transition, and not awaited: nothing is
@@ -296,7 +297,7 @@ export function DialogPage() {
             type: "boolean",
             default: "false",
             description:
-              'Close on a click outside the dialog (the `::backdrop` for a modal). JS `pointerdown` and `click` listeners: both the press and the click must land outside, so a drag that starts inside (selecting text) never closes. With `experimental_closedBy`, native `closedby="any"`, which behaves the same. A click on the Trigger of an open non-modal dialog counts as outside, as native `closedby="any"` treats it: the dialog ends closed and the click does not re-open it, in JS-free and library mode.',
+              'Close on a click outside the dialog (the `::backdrop` for a modal). JS `pointerdown` and `click` listeners: both the press and the click must land outside, so a drag that starts inside (selecting text) never closes. With `experimental_closedBy`, native `closedby="any"`, which behaves the same. A click on the Trigger of an open non-modal dialog counts as outside, as native `closedby="any"` treats it: the dialog ends closed and the click does not re-open it, in JS-free and library mode. A right- or middle-click outside closes it too, in every engine and with `experimental_closedBy` (Chromium\'s native light dismiss alone would leave it open): a dismissal whose `details.event` is the `contextmenu` or the middle button\'s `pointerdown`; the browser\'s own context menu still opens.',
           },
           {
             name: "experimental_closedBy",

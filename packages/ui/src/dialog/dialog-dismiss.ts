@@ -42,7 +42,11 @@ function escapeBelongsToInnerLayer(dialog: HTMLDialogElement, event: Event): boo
 
 /** Whether a pointer event on the dialog itself lies outside its border box (the `::backdrop`). */
 function onBackdrop(dialog: HTMLDialogElement, event: Event): boolean {
-  if (event.target !== dialog) return false;
+  return event.target === dialog && outsideBox(dialog, event);
+}
+
+/** Whether a pointer event's point lies outside the dialog's border box. */
+function outsideBox(dialog: HTMLDialogElement, event: Event): boolean {
   const { clientX, clientY } = event as MouseEvent;
   const rect = dialog.getBoundingClientRect();
   return !(
@@ -165,5 +169,65 @@ export function listenDialogDismiss(
       doc.removeEventListener("pointerdown", onOutsidePointerDown, true);
       doc.removeEventListener("click", onOutsideClick, true);
     }
+  };
+}
+
+/**
+ * With `lightDismiss`, while `dialog` is open: a `contextmenu` (a right-click, Ctrl+click on
+ * macOS, the keyboard's context-menu key) or a middle-button `pointerdown` outside it calls
+ * `dismiss` with that event (design/components/dialog.md 7; conventions 3.9.17). Outside is the
+ * `click` light dismiss's notion: the `::backdrop` of a modal dialog (the dialog itself, outside
+ * its border box), anywhere not in a non-modal one, its Trigger included. Installed with native
+ * `closedby="any"` as well: Chromium's dialog light dismiss is click-based and ignores those
+ * buttons; Firefox's takes them at `pointerup`, after the press this closes at (where the
+ * `contextmenu` follows the release, Windows, Firefox closes first and this finds it closed).
+ *
+ * Window listeners in the bubble phase, only while open (following the native `toggle`): after
+ * the document listeners of the popups inside the dialog (`outside-press.ts`), so a popup the
+ * same press is outside of records the press as its own cause before the dialog's close takes
+ * it away (innermost first, conventions 3.9.17). The event is not prevented. Returns the cleanup.
+ */
+export function listenDialogOutsidePress(
+  dialog: HTMLDialogElement,
+  { modal }: { readonly modal: boolean },
+  dismiss: (event: Event) => void,
+): () => void {
+  const win = dialog.ownerDocument.defaultView;
+  if (win === null) return () => {};
+  const onPress = (event: Event) => {
+    if (!dialog.open) return;
+    // The real target: at the window an event from a shadow tree is retargeted to its host.
+    const target = event.composedPath()[0] ?? event.target;
+    if (modal) {
+      // Nothing outside a modal dialog is hit (inert): a press on its ::backdrop targets it.
+      if (target !== dialog || !outsideBox(dialog, event)) return;
+    } else if (target instanceof Node && dialog.contains(target)) {
+      return;
+    }
+    dismiss(event);
+  };
+  const onPointerDown = (event: Event) => {
+    // The middle button; the right button closes at its `contextmenu`.
+    if ((event as PointerEvent).button === 1) onPress(event);
+  };
+
+  let attached = false;
+  const listen = (want: boolean) => {
+    if (want === attached) return;
+    attached = want;
+    if (want) {
+      win.addEventListener("contextmenu", onPress);
+      win.addEventListener("pointerdown", onPointerDown);
+    } else {
+      win.removeEventListener("contextmenu", onPress);
+      win.removeEventListener("pointerdown", onPointerDown);
+    }
+  };
+  const sync = () => listen(dialog.open);
+  dialog.addEventListener("toggle", sync);
+  sync();
+  return () => {
+    dialog.removeEventListener("toggle", sync);
+    listen(false);
   };
 }

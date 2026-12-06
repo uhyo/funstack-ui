@@ -32,7 +32,7 @@ when the content is ready.
 | 5 | Pending UI | Trigger: `data-open` (optimistic) and `data-pending` in library mode. The `<dialog>` emits no `data-open`: `:open` and `:modal` are exact. Root has no DOM, so `pending` lives on the Trigger and in Root's `children(state)`. |
 | 6 | Content mounting | Library mode: Popup children unmount when closed by default; `keepMounted` keeps them in `<Activity mode="hidden">` (conventions 3.7, boolean only). Unmount is deferred until the dialog's exit animations finish so a fading dialog is never empty. JS-free mode: always mounted (the markup must be complete before hydration). |
 | 7 | Initial focus | `initialFocus` on Popup (a ref or a selector). The library writes `autofocus` on the resolved element through the DOM right before `showModal()` and lets the platform's dialog focusing steps run; it never calls `.focus()` on open. Return focus is the platform's; the library only handles "the opener is gone". |
-| 8 | Dismissal | Escape and Android back are the platform's and cannot be disabled in v0 (the anti-abuse rule allows one veto per activation, which is not an API). `lightDismiss` on Popup (default `false`) closes on a backdrop click through JS `pointerdown` + `click` listeners: both the press and the click must land outside, as native `closedby="any"` requires. `experimental_closedBy` on Popup renders `closedby="any" \| "closerequest"` and skips the JS where `closedBy` is implemented. |
+| 8 | Dismissal | Escape and Android back are the platform's and cannot be disabled in v0 (the anti-abuse rule allows one veto per activation, which is not an API). `lightDismiss` on Popup (default `false`) closes on a backdrop click through JS `pointerdown` + `click` listeners: both the press and the click must land outside, as native `closedby="any"` requires. `experimental_closedBy` on Popup renders `closedby="any" \| "closerequest"` and skips the JS where `closedBy` is implemented. A right- or middle-click outside also closes a `lightDismiss` dialog, in every engine and on both paths (7, #292). |
 | 9 | Forms | `Dialog.Form` renders `<form method="dialog">` (JS-free: submit closes with the submitter's `value` as `returnValue`; library mode: the submit is intercepted and closes through the Root) or, with `action`, `<form action={action}>` plus a status watcher that closes the dialog (through the Root in library mode) when the action's transition settles. The action is passed through unwrapped, so a Server Function keeps React's progressive enhancement. Field errors are not a Form prop: render the form as a `Form.Root` (`render={<Form.Root errors={state.errors} />}`), and the settle close then waits for a result with no field error (#59). `Dialog.Close action` is the single-button form of the same thing. |
 | 10 | Animation | Enter and exit with CSS (`@starting-style`, `transition-behavior: allow-discrete`, `overlay`); the CSS exit is a progressive enhancement (instant in Firefox). Popup renders `<ViewTransition>` and takes `transition`: it animates the opening commit (content mount plus `showModal()`), content changes while open, and **every library-driven close** (Close, Form, foreign close command, controlled close) in all three engines; dismissals animate with CSS only. |
 | 11 | Scroll lock | CSS only, documented: `html:has(dialog:modal) { overflow: hidden }` with `scrollbar-gutter: stable`. No attribute on `<html>`, no JS. |
@@ -280,6 +280,7 @@ nothing there (development warning). This is the shape for a dialog the app open
 | A foreign invoker with `command="request-close"` / `"close"` | library | the Popup's `command` listener cancels it (as it cancels a foreign `show-modal`, 2.2); same dispatch | `"activate"` | the `CommandEvent` | the invoker's `value`, `""` without |
 | Controlled parent sets `open={false}` | library | apply effect `close("")`; the resulting `close` event is an echo, no dispatch and no callback | (none) | | |
 | Escape, Android back, AT dismiss; light dismiss (`lightDismiss`'s `requestClose()`, or native `closedby="any"`) | browser | closed at once; `close` event → a **fact**: requests in flight superseded, committed `false` written urgently (uncontrolled), `onOpenChange(false)` called synchronously (conventions 3.9.3) | `"dismiss"` | the `close` `Event` | `dialog.returnValue` (`""`) |
+| `lightDismiss`: a right- or middle-click outside (7) | browser (the library's `requestClose()`, its event recorded first) | as light dismiss | `"dismiss"` | the `contextmenu` or the middle button's `pointerdown` | `dialog.returnValue` (`""`) |
 | Script `dialog.close()` / `requestClose()`, `form.submit()` on a `method="dialog"` form (no `submit` event), removal from the document | browser | as a dismissal (removal fires no `close`; nothing is reported) | `"dismiss"` | the `close` `Event` | `dialog.returnValue` |
 
 Why the line is here. The research's objection to a library-owned close was the platform's
@@ -337,6 +338,7 @@ source, so the Popup records what caused a browser-owned close just before it ha
 | JS-free mode: `Dialog.Close` (or any `request-close` / `close` invoker), a `method="dialog"` submit, `Dialog.Close action` / `Dialog.Form action` after the action settled | the Popup's `command` / `submit` listeners; the Close part and the Form's watcher before `close()` | n/a (no Root state; the intent only keeps the listeners' logic identical across modes) | |
 | Library mode: a close performed by the apply effect (a settled part-initiated close, a controlled close, a refused pre-hydration open) | the apply effect records `undefined` and sets the `libraryClose` marker before `close()` | no dispatch (an echo, recognised by the marker) | |
 | Library mode: Escape, back, AT dismiss, backdrop click (`lightDismiss` or `closedby="any"`), the JS fallbacks, script | nothing | `"dismiss"` | the `close` `Event` |
+| Any mode: a component's own dismissal (Drawer's swipe), a right- or middle-click outside a `lightDismiss` dialog (7) | `{ reason: "dismiss", event }` right before `requestClose()` | `"dismiss"` | that event |
 
 An intent that does not result in a close is cleared by a single `setTimeout(0)` scheduled when
 the intent is recorded, which clears it **only if the dialog is still open** at that point (it
@@ -576,7 +578,7 @@ a fact, `returnValue` is `dialog.returnValue` as the browser left it (`""` for E
 | `Dialog.Form` with a function `action`, when it settled (`closeOnSettle`) | `openChangeAction` | `false` | `"activate"` | the submitter's `value` |
 | A foreign `request-close` / `close` command (cancelled, routed) | `openChangeAction` | `false` | `"activate"` | the invoker's `value` |
 | Escape, Android back, an assistive-technology dismiss (the platform's close request; the JS `keydown` baseline of a non-modal dialog) | **`onOpenChange`** | `false` | `"dismiss"` | `""` |
-| Light dismiss: `lightDismiss` (JS baseline or native `closedby="any"`), including a Trigger click on an open non-modal `lightDismiss` dialog | **`onOpenChange`** | `false` | `"dismiss"` | `""` |
+| Light dismiss: `lightDismiss` (JS baseline or native `closedby="any"`), including a Trigger click on an open non-modal `lightDismiss` dialog, and a right- or middle-click outside (7) | **`onOpenChange`** | `false` | `"dismiss"` | `""` |
 | Script `dialog.close(v)` / `requestClose(v)`; `form.submit()` on a `method="dialog"` form; a `submit` whose propagation the consumer stopped | **`onOpenChange`** | `false` | `"dismiss"` | `dialog.returnValue` |
 | Controlled prop change; re-open of a refused fact; removal from the document (no `close` event) | none | | | |
 
@@ -771,7 +773,8 @@ export interface DialogPopupProps
    * Close on a click outside the dialog (on the backdrop for modal dialogs). Default `false`.
    * Baseline: JS `pointerdown` + `click` listeners, which close only when both the press and the
    * click land outside (a drag that starts inside, such as selecting text, never closes); with
-   * `experimental_closedBy`, native `closedby="any"`, which behaves the same.
+   * `experimental_closedBy`, native `closedby="any"`, which behaves the same. A right- or
+   * middle-click outside closes it too, in every engine (`details.event` is that press).
    */
   lightDismiss?: boolean;
   /**
@@ -1316,6 +1319,7 @@ Menu opened from inside the dialog renders inside its subtree and the top layer 
 | --- | --- | --- | --- | --- |
 | Escape, Android back, AT dismiss | platform | platform (`closedby="closerequest"`) | JS `keydown` baseline (2.6) → `requestClose()` | platform where `closedBy` exists, else JS |
 | Backdrop / outside click | nothing; with `lightDismiss`: JS `pointerdown` + `click` on the dialog, target is the dialog and both points are outside its border box → `requestClose()` | with `lightDismiss`: platform (`closedby="any"`) | nothing; with `lightDismiss`: document `pointerdown` + `click` (capture), both outside the dialog → `requestClose()`; **the Trigger counts as outside** (#116: native `closedby="any"` has no invoker exemption, so a Trigger click on an open non-modal dialog is a dismissal on every path and engine; it does not re-open: in library mode the click arrives while the dialog is still optimistically open, in JS-free mode the Trigger saw it open at `pointerdown` and skips `show()`) | with `lightDismiss`: platform where `closedBy` exists, else JS |
+| Right- or middle-click outside | nothing; with `lightDismiss`: a `contextmenu` or middle-button `pointerdown` on the dialog outside its border box → `requestClose()` | same (the platform's click-based `closedby="any"` ignores them in Chromium) | nothing; with `lightDismiss`: the same events anywhere outside the dialog, **the Trigger included** → `requestClose()` | same |
 | Close part, Form submit | platform (`request-close` / `method="dialog"`) | same | same | same |
 
 - **Escape cannot be turned off** in v0. `cancel.preventDefault()` holds once per user
@@ -1353,6 +1357,25 @@ Menu opened from inside the dialog renders inside its subtree and the top layer 
   the `::backdrop`). This is not a 3.5 "single source of the close" case: the Dialog Trigger
   has no library-owned close to protect (it only opens), and dismissals are browser-owned by
   design (decision 2).
+- **A right- or middle-click outside** closes a `lightDismiss` dialog in every engine, with or
+  without the flag (#292, conventions 3.9.17). Natively the engines disagree, as for popovers:
+  Chromium's `closedby="any"` is click-based and ignores those buttons, Firefox's closes on them
+  at `pointerup`, WebKit has no `closedby`; the JS baseline's `click` is primary-button only. So
+  while the dialog is open, `listenDialogOutsidePress` (`dialog/dialog-dismiss.ts`) closes it on
+  a `contextmenu` (a right-click, Ctrl+click on macOS, the context-menu key) or a middle-button
+  `pointerdown` outside it, the same outside as the `click` (the `::backdrop` of a modal dialog;
+  anywhere not in a non-modal one, its Trigger included). Press only: the `contextmenu` fires at
+  the press (Linux, macOS), so a drag has nothing to protect. The close records
+  `{ reason: "dismiss", event }` and calls `requestClose()` (as Drawer's swipe), so
+  `details.event` is that `contextmenu` or `pointerdown`, as for Popover (a left click's light
+  dismiss still reports the `close` `Event`). The event is not prevented: the browser's own
+  context menu opens. Where Firefox's native dismissal also takes the press, the library's close
+  comes first (at the press) and Firefox's finds the dialog closed; where its `contextmenu`
+  follows the release (Windows), Firefox closes first and the listener finds it closed: one
+  report either way. The listeners are on the window, bubble phase, only while the dialog is
+  open, so the document listeners of popups inside the dialog (`outside-press.ts`) run first and
+  each records the press as its own cause before the dialog closes (innermost first). AlertDialog
+  has no light dismiss, so none of this.
 - With the flag on, feature detection is `"closedBy" in HTMLDialogElement.prototype` inside the
   effect that would attach the listeners (never during render; conventions 8). Safari 27.0 fails
   the check and keeps the JS. Graduation: when WebKit ships `closedby`, the flag is removed and
