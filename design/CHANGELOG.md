@@ -22045,3 +22045,21 @@ a pick answered with another value is its own paragraph, after the `itemToString
 - Finding 3: the value-alone rows assert the text (it stays with no known text; it rolls back
   to the known one).
 - Finding 4: the wording above. SKILL.md's create-option line corrected to the follow-up rule.
+
+## 2026-12-06, #280 re-review follow-up and a flaky row (`dev/280`)
+
+From the re-review of 347a86c8 in `memo/reviewer/review-280.md`. No rule change.
+
+- **CI flake (00759cdf, jsdom):** "another value set alone, with a text known for it" got "Zed"
+  for "Mango". The test's parent appended `{ id, name }` even for an existing id, so a duplicate
+  `a1` Option labelled "Zed" taught the cache when it rendered before the create settled (the
+  List held through the close). A harness bug: the parent now keeps an existing record.
+- **Simplified:** the two `markLabel` calls of the follow-up (the unknown-value case and the
+  equal-text case) are gone. The pick writes its text as a label (6.2), and it is one at settle
+  unless the user edited it, in which case it should stay a search (mutations N2, N5 were
+  equivalent).
+- **Rows:** refusal from a `null` value (`""`, one `dismiss`; kills N6), the urgent create with
+  no Option for the new id in both label shapes (kills M1 and N3), a refusal whose pick showed
+  the kept value's own text (no write, the text a label again; kills N4).
+- **Open (R1, for the lead):** answering a pick with an *existing* record whose text is not
+  cached keeps the picked text as that record's label. Not decided here.

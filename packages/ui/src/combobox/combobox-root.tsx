@@ -524,13 +524,11 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
         if (committed !== null && !labels.has(committed)) {
           // Another value with no text known for it (a created record, #280): a value changed
           // alone takes the text in the input as its entry (design 2.3), so there is nothing
-          // to roll back to. The parent may well have set this very text with it.
+          // to roll back to. The parent may well have set this very text with it. The pick
+          // wrote the text as a label (6.2), and it still is one unless the user edited it.
           labels.set(committed, textRef.current);
-          markLabel(textRef.current);
         } else if (labelFor(committed) !== textRef.current) {
           writeText(labelFor(committed), "dismiss", undefined, true);
-        } else {
-          markLabel(textRef.current);
         }
       }
     }

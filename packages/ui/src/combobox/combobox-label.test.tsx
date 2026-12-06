@@ -942,6 +942,10 @@ describe("Combobox: a parent that adopts another value with its text (#280)", ()
     urgent = false,
     withText = true,
     nameLabel = false,
+    listCreated = true,
+    refuse = false,
+    alwaysCreate = false,
+    initial = { value: null, text: "" },
   }: {
     texts?: TextAction;
     create: () => Promise<string>;
@@ -954,9 +958,16 @@ describe("Combobox: a parent that adopts another value with its text (#280)", ()
      * and the parent's `setText("Zed")` changes nothing the Root can see.
      */
     nameLabel?: boolean;
+    /** The created record joins the results (else no Option ever shows it). */
+    listCreated?: boolean;
+    /** The parent ignores a `new:` pick (a refusal: the value stays). */
+    refuse?: boolean;
+    /** The create option is offered also for a name that exists. */
+    alwaysCreate?: boolean;
+    initial?: { value: string | null; text: string };
   }) {
-    const [value, setValue] = useState<string | null>(null);
-    const [text, setText] = useState("");
+    const [value, setValue] = useState<string | null>(initial.value);
+    const [text, setText] = useState(initial.text);
     const [agents, setAgents] = useState(AGENTS);
     return (
       <>
@@ -972,8 +983,14 @@ describe("Combobox: a parent that adopts another value with its text (#280)", ()
             if (next?.startsWith("new:")) {
               const name = next.slice(4);
               const id = await create();
+              if (refuse) return;
               const apply = () => {
-                setAgents((list) => [...list, { id, name }]);
+                // An id that exists already (a merge) keeps its record.
+                if (listCreated) {
+                  setAgents((list) =>
+                    list.some((a) => a.id === id) ? list : [...list, { id, name }],
+                  );
+                }
                 setValue(id);
                 if (withText) setText(name);
               };
@@ -999,7 +1016,7 @@ describe("Combobox: a parent that adopts another value with its text (#280)", ()
                         {a.name}
                       </Combobox.Option>
                     ))}
-                    {query !== "" && !found.some((a) => a.name === query) ? (
+                    {query !== "" && (alwaysCreate || !found.some((a) => a.name === query)) ? (
                       <Combobox.Option
                         value={`new:${query}`}
                         label={nameLabel ? query : undefined}
@@ -1142,4 +1159,82 @@ describe("Combobox: a parent that adopts another value with its text (#280)", ()
       expect(input().value).toBe("Zed");
     },
   );
+
+  it.each([
+    ["the option labelled Create", false],
+    ["the option labelled with the name", true],
+  ] as const)(
+    "the urgent create with no Option for the new id (%s): the parent's text is its label (review-280)",
+    async (_label, nameLabel) => {
+      const texts = vi.fn<TextAction>();
+      const created = deferred<string>();
+      const user = setupUser();
+      render(
+        <CreateBox
+          texts={texts}
+          create={() => created.promise}
+          urgent
+          listCreated={false}
+          nameLabel={nameLabel}
+        />,
+      );
+      await typeText(user, "Zed");
+      await user.click(screen.getByTestId("opt-new"));
+      await act(async () => created.resolve("a3"));
+      await flushTasks(3);
+      expect(input().value).toBe("Zed");
+      await typeText(user, "x");
+      await user.click(screen.getByTestId("elsewhere"));
+      await flushTasks(2);
+      expect(input().value).toBe("Zed");
+    },
+  );
+
+  it('a refusal from a null value: the text rolls back to "" with one dismiss write (review-280)', async () => {
+    const texts = vi.fn<TextAction>();
+    const created = deferred<string>();
+    const user = setupUser();
+    render(<CreateBox texts={texts} create={() => created.promise} refuse />);
+    await typeText(user, "Zed");
+    await user.click(screen.getByTestId("opt-new"));
+    await act(async () => created.resolve("a3"));
+    await flushTasks(3);
+    expect(screen.getByTestId("parent-value")).toHaveTextContent("null");
+    expect(input().value).toBe("");
+    expect(texts.mock.calls.filter(([, d]) => d.reason === "dismiss")).toEqual([
+      ["", expect.anything()],
+    ]);
+  });
+
+  it("a refusal whose pick showed the kept value's own text: no write, and the text is a label again (review-280)", async () => {
+    const texts = vi.fn<TextAction>();
+    const created = deferred<string>();
+    const user = setupUser();
+    render(
+      <CreateBox
+        texts={texts}
+        create={() => created.promise}
+        refuse
+        nameLabel
+        alwaysCreate
+        initial={{ value: "a1", text: "Mango" }}
+      />,
+    );
+    // Retype the selection's name (an edit: the search is "Mango"), pick "create Mango".
+    await user.click(input());
+    await user.keyboard("{Backspace}o");
+    await flushTasks(2);
+    expect(input().value).toBe("Mango");
+    await user.click(screen.getByTestId("opt-new"));
+    await act(async () => created.resolve("a3"));
+    await flushTasks(3);
+    expect(screen.getByTestId("parent-value")).toHaveTextContent("a1");
+    expect(input().value).toBe("Mango");
+    // The text already is a1's: nothing is written back.
+    expect(texts.mock.calls.some(([, d]) => d.reason === "dismiss")).toBe(false);
+    // ...and it is the selection's label again: the search is "" (design 6.2).
+    await user.keyboard("{ArrowDown}");
+    await flushTasks(2);
+    expect(optionTexts()).toEqual(["Mango", "Priya"]);
+  });
 });
