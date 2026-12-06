@@ -96,3 +96,66 @@ in the hundreds through timeouts. The counts above come from clean reruns.
      transition".
    - The dev advice in `internal/overlay/overlay-popup.tsx`, which also leaves out
      `onOpenChangeRequest` from its list of ways to select library mode. Harmless.
+
+# Review: dev/282-revert (withdraw `onOpenChangeRequest`), head 7a2ccdab
+
+Verdict: **MERGE**. One minor docs inaccuracy, in the kept #282b NavigationMenu wording. It can
+be fixed on master.
+
+## Method
+
+I rebuilt a reference tree in a scratch worktree: pre-#282 master (392e0506) plus every
+first-parent commit up to 568de952 except the dev/282 and dev/282b merges.
+
+- The merges were cherry-picked with `-m 1`. CHANGELOG and memo conflicts kept the reference
+  side.
+- Two conflicts needed a hand resolution:
+  - `popover.md` row 2: #283's row, without the prop.
+  - `overlay-open-state.md`: #281's section without #282's 3.9.17.
+- Then I applied the 3.9.18 -> 3.9.17 rename.
+
+I then diffed that reference against 7a2ccdab, leaving out `memo/` and `design/CHANGELOG.md`.
+Every remaining difference is one of these:
+
+- the renumbering, in every citation;
+- the three kept #282b wordings: the conventions 2.1 owners sentence, NavigationMenu "How it
+  works" and the `overlay-popup.tsx` JS-free advice.
+
+Nothing from #283 (`experimental_InterestTrigger`, the source change, popover.md decision 1) or
+#281 (`outside-press`, the shown source, the section text) was dropped or altered.
+
+## Checks
+
+- **No trace:** `git grep` finds nothing outside `memo/` and the CHANGELOG history. The search
+  covered `onOpenChangeRequest`, `ChangeRequest`, `CommitRequest`, "request handler",
+  `handlerDetails`, `openChangeRequestProp`, `OPEN_ACTION_WAITS`, `request-only`,
+  `overlay-open-change-request` and `3.9.18`. That includes the code, the tests, the docs, the
+  skill, vision, conventions and testing.md.
+- **Renumbering complete:**
+  - The heading is now `### 3.9.17 A right- or middle-click outside`.
+  - The conventions stub says "3.9.1 to 3.9.17".
+  - All citations were renamed: context-menu.md, menu.md, navigation-menu.md, popover.md,
+    nested-popups.md, internal-hooks.md and the source comments.
+  - The design-refs lint resolves every citation.
+- **Runs:**
+  - typecheck, lint and format:check: clean.
+  - jsdom: 176 files, 7707 passed, 1 skipped.
+  - Browser, Chromium + Firefox, `popover.browser` + `outside-press.browser`: 4 files, 183
+    passed, 17 skipped.
+
+## Kept #282b wording
+
+- Conventions 2.1: "no form control gets a fact handler next to its value action (OTPField's
+  `onValueChange` is its value's only callback)". True.
+- `overlay-popup.tsx` advice: "the browser opens and closes the X itself, with no view
+  transition". True.
+- **Minor:** `packages/docs/src/pages/NavigationMenuPage.tsx` "How it works" says "With
+  `openChangeAction` or `open` the request is awaited in the Item's transition; without either
+  it is written at once".
+  - With `open` and no `openChangeAction` nothing is awaited (3.9.14). An open is dropped, with
+    a development warning. A part's close is performed at once and reported to `onOpenChange`.
+  - Suggested: "With `openChangeAction` the request is awaited in the Item's transition; with
+    neither it and `open`, it is written at once; a controlled Item without `openChangeAction`
+    drops an open and closes as a fact (see `onOpenChange`)". Or shorten it to "With
+    `openChangeAction` the request is awaited …".
+  - This was not caused by the revert. It is the follow-up wording to my nit 6 above.
