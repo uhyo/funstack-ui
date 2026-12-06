@@ -731,7 +731,7 @@ Tab, left-click light dismiss, another auto popover, controlled `open={false}`).
 
 | Close | Owner | What happens | `reason` |
 | --- | --- | --- | --- |
-| `contextmenu` outside the menu tree, not handled by this Root's ContextTrigger | library-initiated, browser-shaped | a document `contextmenu` listener (bubble phase, so the region's handler ran first and could mark the event as a move) calls `rootPopup.hidePopover()` at once; a fact: every Root's `onOpenChange` is called from its `toggle`, the root Root's with the `contextmenu` as `details.event` (the recorded cause, conventions 3.9.6) | `"dismiss"` |
+| `contextmenu` outside the menu tree, not handled by this Root's ContextTrigger | library-initiated, browser-shaped | the shared document `contextmenu` listener of conventions 3.9.18, which Popover and NavigationMenu use too (bubble phase, so the region's handler ran first and could mark the event as a move) calls `rootPopup.hidePopover()` at once; a fact: every Root's `onOpenChange` is called from its `toggle`, the root Root's with the `contextmenu` as `details.event` (the recorded cause, conventions 3.9.6) | `"dismiss"` |
 | middle-button `pointerdown` outside the menu tree | same | same listener family (`pointerdown`, `button === 1`); `details.event` the `pointerdown` | `"dismiss"` |
 | `contextmenu` inside the popup tree | nothing | the Popup's owned `onContextMenu` calls `preventDefault()`; it never reaches a region as a move (the Popup is a sibling of the region) | |
 | `contextmenu` inside this Root's ContextTrigger | nothing | a move (4.3) | |

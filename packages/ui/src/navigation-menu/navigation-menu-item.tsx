@@ -19,7 +19,8 @@ import { NavigationMenuItemContext } from "./navigation-menu-context.js";
 export interface NavigationMenuOpenChangeDetails extends ActionDetails {
   /**
    * `"activate"`: the Trigger, a followed `NavigationMenu.Link`, a foreign invoker.
-   * `"dismiss"`: Escape, a press outside, another panel opening, focus leaving the Item, script.
+   * `"dismiss"`: Escape, a press outside (a right- or middle-click too: `event` is its
+   * `contextmenu` or `pointerdown`), another panel opening, focus leaving the Item, script.
    * `"platform"`: the panel was found open on mount (opened before hydration); `event` is
    * `undefined`.
    */

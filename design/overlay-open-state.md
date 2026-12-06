@@ -86,7 +86,8 @@ dialog) of a hide that the library did not perform in its apply effect.** The li
 hide is recognised by a marker set in the apply effect, not by "`false` is already intended",
 so a dismissal during a pending part close is a fact and not mistaken for the echo. The set
 includes hides the library _triggers_ but cannot hold, because holding them would leave a popup
-on screen that the user has already left: Menu's Tab-out, right-click outside and scroll close,
+on screen that the user has already left: Menu's Tab-out and scroll close, the right- or
+middle-click outside close of Menu, Popover and a NavigationMenu panel (3.9.18),
 Combobox's focus-leaving close, the lost-interest hide (HoverCard's on both of its paths),
 HoverCard's Escape and press outside, NavigationMenu's focus-leaving close of a shown panel,
 Dialog's JS Escape and light dismiss, a Drawer's swipe
@@ -768,3 +769,54 @@ call is in the Root's dispatch (`internal/overlay/use-overlay-root.ts`), through
   dismissal overtakes (3.9.5).
 - **It is for observing.** The docs do not present it as a way to drive `open`; a `setState`
   in it is the consumer's own urgent update, as in any handler.
+
+### 3.9.18 A right- or middle-click outside
+
+Light dismiss is click-based in Chromium: a right- or middle-button press outside an `auto`
+popover leaves it open. Firefox and WebKit light-dismiss on the right and middle buttons too. So the same gesture
+would close a popup in one engine and not in another. The library makes it close everywhere,
+as native menus do: **while Menu (a top-level menu), Popover or a NavigationMenu panel is
+shown, a `contextmenu` (a right-click, Ctrl+click on macOS, the keyboard's context-menu key)
+or a middle-button `pointerdown` outside it hides it at once**: a fact (3.9.2), `"dismiss"`,
+with that event as `details.event` (3.9.6). The event is not prevented: the browser's own
+context menu still opens. `internal/overlay/outside-press.ts` (`listenOutsidePress`) is the one
+implementation; each Popup installs it while shown (its `whileShown`).
+
+- **Outside** is light dismiss's notion of it: not in the popup, and not in a popup nested in
+  it, whether nested as a DOM descendant or through the element it was shown with (a nested
+  Popover rendered elsewhere). That element is the one the show actually used
+  (`use-popover-popup.ts` records it, `ShownPopup`): the `source` of the library's
+  `showPopover({ source })` (the Trigger; the element with interest for an interest open,
+  `popover.md` 2.9; a context menu's region), the `ToggleEvent.source` of a show the browser ran
+  (JS-free mode: a consumer's invoker inside another popup nests it there), or the Trigger for
+  a popup found shown at hydration. Popover and NavigationMenu also spare the elements that
+  invoke them, as light dismiss does: a `<button>` naming them through `popovertarget` or
+  `commandfor` (their Trigger, a consumer's button), and a `<button>`, `<a href>` or
+  `<area href>` whose `interestfor` names them (`Popover.experimental_InterestTrigger`, a
+  consumer's interest invoker; read through `interestForElement`, else the attribute against
+  the popup's `id`). In Firefox and WebKit, which have no `interestfor`, their own light dismiss
+  still hides the popup on a right-click on such an element (the browser's fact, a
+  `ToggleEvent`); the element does nothing there anyway. **Menu does not** spare its invokers: a right-click on its Trigger closes it, as
+  a native menu closes on any press outside the menu; a `contextmenu` its own `ContextTrigger`
+  handled is a move, not a close (`context-menu.md` 4.3), for the menu and for every popup
+  nested in it (the move's re-show steps them out and brings them back, `nested-popups.md` 2.4).
+- **Innermost first.** One pair of document listeners serves every shown popup (`contextmenu`
+  in the bubble phase, after a region's own handler; `pointerdown` in the capture phase) and
+  closes the popups the press was outside of from the innermost out, so each Root records the
+  press as its own cause before the hide of what is around it would close it with nothing
+  recorded (3.9.16.5). A Menu in a Popover, both closed by one right-click: each Root reports
+  the `contextmenu`. Where the press moved focus first (Chromium and Firefox focus on
+  `mousedown`), a popup that closes on focus leaving has already closed with the `focusout`.
+- **Firefox and WebKit report once.** Their light dismiss runs at `pointerup`; the middle
+  `pointerdown`, and the `contextmenu` where it fires at the press (Linux, macOS), come first,
+  so the library's close is the one that is reported. Where the `contextmenu` follows the release (Windows),
+  Firefox's light dismiss hides the popup first and reports its `ToggleEvent`; the
+  `contextmenu` then finds nothing shown. Either way one report, `"dismiss"`.
+- **JS-free mode**: the same hide, a DOM-level `hidePopover()` that no React state hears (as
+  NavigationMenu's focus-leaving close), once the Popup has hydrated. Before hydration the
+  engine's own light dismiss decides.
+- **Not covered.** Combobox and MultiSelect close on focus leaving, which a press outside
+  causes in Chromium (`focusout`), while Firefox's light dismiss reports its `ToggleEvent`; the
+  reason is `"dismiss"` in both. HoverCard closes on any `pointerdown` outside
+  (`hover-card.md` 2.5). A `lightDismiss` Dialog follows `closedby="any"`, which is
+  click-based. Tooltip is a `hint` or `manual` popover with its own rules (`tooltip.md` 2).

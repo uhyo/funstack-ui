@@ -55,6 +55,27 @@ export function isPopoverInvoker(target: EventTarget | null, popup: Element): bo
 }
 
 /**
+ * Whether `element` is an interest invoker of `popup`: a `<button>`, an `<a href>` or an
+ * `<area href>` (the elements HTML gives `interestfor`) whose `interestfor` names it. Read through
+ * `interestForElement` where the engine has it (Chromium), else the attribute against the popup's
+ * `id`, so a library rule that spares interest invokers holds in every engine. Light dismiss
+ * counts such an element in the popover's ancestry, as a `popovertarget` button.
+ */
+export function isInterestInvoker(element: Element, popup: Element): boolean {
+  const tag = element.tagName;
+  if (tag !== "BUTTON" && !((tag === "A" || tag === "AREA") && element.hasAttribute("href"))) {
+    return false;
+  }
+  if ("interestForElement" in element) {
+    return (
+      (element as { readonly interestForElement: Element | null }).interestForElement === popup
+    );
+  }
+  const id = element.getAttribute("interestfor");
+  return id !== null && id !== "" && id === popup.id;
+}
+
+/**
  * While a popup that closes on focus leaving is shown: a primary-button `mousedown` on a foreign
  * invoker of it moves no focus (conventions 3.5). Chromium and Firefox focus a button on
  * press, which would close the popup at the `focusout` before the click's own toggle (as

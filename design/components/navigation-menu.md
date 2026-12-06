@@ -37,7 +37,7 @@ asked, the Async React half: a panel whose content loads on open.
 | 3 | Open state | Per `Item`, Popover's model unchanged. **JS-free mode** (an Item with none of `open` / `defaultOpen` / `openChangeAction` / `onOpenChange` / `onOpenChangeRequest`): the browser owns everything, content always mounted. **Library mode**: opening and part-initiated closes are requests through `openChangeAction`; dismissals are facts through `onOpenChange`. No state on the Root. |
 | 4 | One at a time | The platform: sibling `popover="auto"` elements close each other. Opening another Item's panel is a dismissal of the open one. |
 | 5 | Opens on | A click on the Trigger (Enter, Space). Not on hover in v1. |
-| 6 | Closes on | Trigger toggle, Escape, a press outside, another panel opening (all Popover's), plus two of this component's: **focus leaving the Item**, and **a followed `Link` inside the Popup**. |
+| 6 | Closes on | Trigger toggle, Escape, a press outside (a right- or middle-click too, in every engine), another panel opening (all Popover's), plus two of this component's: **focus leaving the Item**, and **a followed `Link` inside the Popup**. |
 | 7 | Keyboard | Native only: Tab / Shift+Tab through Triggers, links and open panels in DOM order; Enter / Space on a Trigger; Escape. No arrow keys in v1. |
 | 8 | Focus | Opening moves no focus (a `<div popover>` has no focusing steps to run). Tab from the Trigger enters the open panel because the Popup follows it in the DOM. Escape returns focus to the Trigger. |
 | 9 | ARIA | `nav` named by the consumer; `ul` with an explicit `role="list"`; Trigger with no `aria-expanded` (the browser exposes the popover's state on its invoker); Popup with no role; the current page marked with the consumer's `aria-current="page"` on a link. |
@@ -191,6 +191,7 @@ link.
 | A followed `Link` inside the Popup | library | section 4 | `"activate"`, request |
 | Escape | browser | focus returns to the Trigger | `"dismiss"`, fact |
 | A press outside | browser | light dismiss | `"dismiss"`, fact |
+| A right- or middle-click outside the panel and its Trigger | library-initiated, browser-shaped | Popover's (popover.md 7, conventions 3.9.18): hidden at once in every engine; `details.event` the `contextmenu` / `pointerdown`. JS-free mode: a DOM-level hide | `"dismiss"`, fact |
 | Another Item's panel (or any other `auto` popover) opening | browser | the platform hides this one | `"dismiss"`, fact |
 | **Focus leaving the Item** | library-initiated, browser-shaped | below | `"dismiss"`, fact |
 | Controlled `open={false}` | library | apply effect | none |
@@ -233,7 +234,7 @@ Popover's table (popover.md 2.8) applies to each Item. This component's rows:
 | A followed Link inside the Popup | `openChangeAction` | `false` | `"activate"` |
 | Focus leaving the Item while the open is pending | `openChangeAction` | `false` | `"dismiss"` |
 | Focus leaving the Item while shown | **`onOpenChange`** | `false` | `"dismiss"` |
-| Escape, a press outside, another panel opening | **`onOpenChange`** | `false` | `"dismiss"` |
+| Escape, a press outside (a right- or middle-click: its event), another panel opening | **`onOpenChange`** | `false` | `"dismiss"` |
 | Found open at hydration | `openChangeAction` | `true` | `"platform"` |
 
 A controlled Item needs `onOpenChange`, as every controlled overlay (conventions 3.9.13).

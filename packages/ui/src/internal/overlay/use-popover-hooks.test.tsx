@@ -196,12 +196,15 @@ describe("shared popover hooks: Menu's extension points", () => {
   it("whileShown installs at the open's toggle and cleans up at the close's toggle", async () => {
     const user = setupUser();
     const stop = vi.fn();
-    const whileShown = vi.fn((_popup: HTMLElement) => stop);
+    const whileShown = vi.fn((_popup: HTMLElement, _shown?: unknown) => stop);
     render(<Mini whileShown={whileShown} />);
     await user.click(screen.getByTestId("trigger"));
     await flushTasks();
     expect(whileShown).toHaveBeenCalledTimes(1);
-    expect(whileShown).toHaveBeenCalledWith(screen.getByTestId("popup"));
+    expect(whileShown).toHaveBeenCalledWith(screen.getByTestId("popup"), expect.anything());
+    // `ShownPopup.source()`: the element the show used, the Trigger here.
+    const shown = whileShown.mock.calls[0]![1] as { source: () => Element | null } | undefined;
+    expect(shown?.source()).toBe(screen.getByTestId("trigger"));
     expect(stop).not.toHaveBeenCalled();
     await user.click(screen.getByTestId("trigger"));
     await flushTasks();

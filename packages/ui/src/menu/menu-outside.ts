@@ -2,6 +2,7 @@
 // (design/components/context-menu.md 5). No "use client" directive: DOM listeners only
 // (conventions 7.1).
 import { dismissShown } from "../internal/overlay/fact-hide.js";
+import { listenOutsidePress } from "../internal/overlay/outside-press.js";
 import { isHandledBy } from "./menu-context.js";
 import type { MenuContextValue, MenuPlacement } from "./menu-context.js";
 
@@ -32,10 +33,11 @@ function scrollsWithin(popup: HTMLElement, target: EventTarget | null, event: Wh
 }
 
 /**
- * The outside right- and middle-click close of a top-level menu (context-menu.md 5): a
- * `contextmenu` outside the menu tree that this menu's ContextTrigger did not handle, or a
- * middle-button `pointerdown` outside it, hides the root popup at once (a fact: `"dismiss"` to
- * `onOpenChange` from the `toggle`). Chromium's click-based light dismiss ignores those buttons.
+ * The outside right- and middle-click close of a top-level menu (context-menu.md 5; the shared
+ * `listenOutsidePress`, conventions 3.9.18): a `contextmenu` outside the menu tree that this
+ * menu's ContextTrigger did not handle, or a middle-button `pointerdown` outside it, hides the
+ * root popup at once (a fact: `"dismiss"` to `onOpenChange` from the `toggle`, with that event).
+ * Chromium's click-based light dismiss ignores those buttons.
  *
  * While the menu is placed at a point (4.8; read at each event: a right-click may
  * re-place a Trigger-opened menu), a `scroll` of the document or of an element that contains the
@@ -50,6 +52,7 @@ export function listenOutside(
   popup: HTMLElement,
   menu: MenuContextValue,
   placement: () => MenuPlacement,
+  source: () => Element | null,
 ): () => void {
   const doc = popup.ownerDocument;
   const inside = (target: EventTarget | null) => target instanceof Node && popup.contains(target);
@@ -57,15 +60,16 @@ export function listenOutside(
   const close = (event: Event) => {
     dismissShown(popup, menu.popover, event);
   };
-  // Bubble phase: the region's handler ran first and marked a move.
-  const onContextMenu = (event: Event) => {
-    if (inside(event.target) || isHandledBy(event, menu)) return;
-    close(event);
-  };
-  const onPointerDown = (event: Event) => {
-    if ((event as globalThis.PointerEvent).button !== 1 || inside(event.target)) return;
-    close(event);
-  };
+  // The right- and middle-click close every `auto` popup shares (conventions 3.9.18). Not
+  // sparing the menu's own Trigger: a native menu closes on any press outside it. A `contextmenu`
+  // this menu's region handled is a move.
+  const stopOutsidePress = listenOutsidePress(popup, {
+    root: menu.popover,
+    // What the show used: the region of a point open, else the Trigger.
+    source,
+    sparesInvokers: false,
+    handled: (event) => isHandledBy(event, menu),
+  });
   // Scroll events run in a frame's rendering steps, before its animation frame callbacks: the
   // first callback that saw none since the last one ends the in-flight scroll window.
   const view = doc.defaultView;
@@ -102,14 +106,11 @@ export function listenOutside(
     if (event.ctrlKey) return;
     if (!scrollsWithin(popup, event.target, event)) event.preventDefault();
   };
-  doc.addEventListener("contextmenu", onContextMenu);
-  doc.addEventListener("pointerdown", onPointerDown, true);
   doc.addEventListener("scroll", onScroll, { capture: true, passive: true });
   popup.addEventListener("wheel", onWheel, { passive: false });
   return () => {
     if (settling) view!.cancelAnimationFrame(frame);
-    doc.removeEventListener("contextmenu", onContextMenu);
-    doc.removeEventListener("pointerdown", onPointerDown, true);
+    stopOutsidePress();
     doc.removeEventListener("scroll", onScroll, { capture: true });
     popup.removeEventListener("wheel", onWheel);
   };

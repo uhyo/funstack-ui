@@ -179,6 +179,15 @@ export function PopoverPage() {
           <code>"dismiss"</code> facts.
         </li>
         <li>
+          <strong>A right- or middle-click outside</strong> closes it in every engine, as a click
+          outside does: Chromium&apos;s light dismiss alone would leave it open, Firefox&apos;s
+          closes it. It is a <code>"dismiss"</code> fact whose <code>details.event</code> is the{" "}
+          <code>contextmenu</code> (or the middle button&apos;s <code>pointerdown</code>); the
+          browser&apos;s own context menu still opens. A right-click on the popup, on a popup nested
+          in it, on its Trigger or on an InterestTrigger naming it leaves it open. In JS-free mode
+          the same close runs once the page has hydrated.
+        </li>
+        <li>
           <strong>
             Interest (Chromium, experimental, <code>Popover.experimental_InterestTrigger</code>):
           </strong>{" "}
@@ -330,18 +339,20 @@ export function PopoverPage() {
               <>
                 Facts only: the popover was closed without the library closing it. Always{" "}
                 <code>false</code>. <code>details.reason</code>: <code>"dismiss"</code> (Escape, a
-                click outside, another popover or modal dialog, a parent popover closing, script{" "}
-                <code>hidePopover()</code>, lost interest on an <code>interestfor</code> button) or{" "}
-                <code>"activate"</code> (a foreign invoker; a non-button Trigger pressed while
-                open). Called synchronously in the browser's <code>toggle</code> event, outside any
-                transition, and not awaited: nothing is pending and no view transition runs. In
-                controlled mode set state directly here (<code>onOpenChange={"{setOpen}"}</code>),
-                never in <code>startTransition</code> or after an <code>await</code>; a parent that
-                keeps <code>open</code> gets the popover shown again at once. May return a promise
-                (a Server Function); a rejection or a throw goes to <code>reportError</code>.
-                Selects library mode. On a controlled Root with no <code>openChangeAction</code>,
-                also a part&apos;s close (a Close part, the Trigger while open): the library
-                performs it at once and calls this with <code>"activate"</code> (
+                click outside, a right- or middle-click outside (<code>details.event</code> is its{" "}
+                <code>contextmenu</code> or <code>pointerdown</code>), another popover or modal
+                dialog, a parent popover closing, script <code>hidePopover()</code>, lost interest
+                on an <code>interestfor</code> button) or <code>"activate"</code> (a foreign
+                invoker; a non-button Trigger pressed while open). Called synchronously in the
+                browser's <code>toggle</code> event, outside any transition, and not awaited:
+                nothing is pending and no view transition runs. In controlled mode set state
+                directly here (<code>onOpenChange={"{setOpen}"}</code>), never in{" "}
+                <code>startTransition</code> or after an <code>await</code>; a parent that keeps{" "}
+                <code>open</code> gets the popover shown again at once. May return a promise (a
+                Server Function); a rejection or a throw goes to <code>reportError</code>. Selects
+                library mode. On a controlled Root with no <code>openChangeAction</code>, also a
+                part&apos;s close (a Close part, the Trigger while open): the library performs it at
+                once and calls this with <code>"activate"</code> (
                 <a href="/concepts/action-props#urgent-open">nothing waits</a>).
               </>
             ),
