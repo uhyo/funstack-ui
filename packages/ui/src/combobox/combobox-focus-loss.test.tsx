@@ -344,6 +344,71 @@ describe("Combobox", () => {
         expect(rows.fact.mock.calls[0]![1].event).toBe(seen[0]);
       });
 
+      // #296: the Popup's focusout with no related target (a press moved focus to <body>) is the
+      // deferred decision of #111, as from the input.
+      it("focus in the Popup's content, then a released press on nothing focusable: closes, text reverts", async () => {
+        const rows = await setup();
+        act(() => rows.inside.focus());
+        await expectStayed(rows);
+        fireEvent.pointerDown(document.body);
+        act(() => rows.inside.blur());
+        await flushTasks(3);
+        // Undecided while the press is held.
+        expect(isOpen()).toBe(true);
+        expect(input().value).toBe("Jamaicax");
+        fireEvent.pointerUp(document.body);
+        await flushTasks(3);
+        expect(isOpen()).toBe(false);
+        expect(input().value).not.toBe("Jamaicax");
+        expect(rows.valueAction).not.toHaveBeenCalled();
+        expect(rows.fact).toHaveBeenCalledTimes(1);
+        expect(rows.fact.mock.calls[0]![1].reason).toBe("dismiss");
+        expect(rows.fact.mock.calls[0]![1].event?.type).toBe("focusout");
+      });
+
+      it("focus in the Popup's content, then a press on the label (which focuses the input): text kept", async () => {
+        const rows = await setup();
+        act(() => rows.inside.focus());
+        await expectStayed(rows);
+        fireEvent.pointerDown(screen.getByTestId("label"));
+        act(() => rows.inside.blur());
+        await flushTasks(3);
+        expect(isOpen()).toBe(true);
+        // The release, then in the same task its click: the label's activation focuses the input.
+        fireEvent.pointerUp(screen.getByTestId("label"));
+        act(() => input().focus());
+        await flushTasks(3);
+        expect(input()).toHaveFocus();
+        expect(isOpen()).toBe(true);
+        expect(input().value).toBe("Jamaicax");
+        expect(rows.openAction).not.toHaveBeenCalled();
+        expect(rows.valueAction).not.toHaveBeenCalled();
+        expect(rows.fact).not.toHaveBeenCalled();
+      });
+
+      // The Popup's `focusin` starts the press tracking too: here the input's own tracking has
+      // ended (focus went to nowhere with no press held), so only the Popup's can make the label
+      // press wait for its click.
+      it("focus reaching the Popup's content from nowhere, then a press on the label: text kept", async () => {
+        const rows = await setup();
+        act(() => {
+          input().blur();
+          rows.inside.focus();
+        });
+        await expectStayed(rows);
+        fireEvent.pointerDown(screen.getByTestId("label"));
+        act(() => rows.inside.blur());
+        await flushTasks(3);
+        expect(isOpen()).toBe(true);
+        expect(input().value).toBe("Jamaicax");
+        fireEvent.pointerUp(screen.getByTestId("label"));
+        act(() => input().focus());
+        await flushTasks(3);
+        expect(isOpen()).toBe(true);
+        expect(input().value).toBe("Jamaicax");
+        expect(rows.fact).not.toHaveBeenCalled();
+      });
+
       it("focus going back from the Popup's content to the input: still open", async () => {
         const rows = await setup();
         act(() => rows.inside.focus());

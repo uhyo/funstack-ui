@@ -105,8 +105,10 @@ const preventDefault = (event: { preventDefault(): void }) => event.preventDefau
  * focus (B.4). Holds the `List` and, outside it, `Empty` and `Status`. Style it with
  * `:popover-open`; it emits no `data-open`.
  *
- * Owned keys (conventions 1.2): `id`, `popover`, `tabIndex` (`-1`), `onPointerDown`, `onMouseDown`. Inline
- * `position-area`, `position-try-fallbacks` and `min-width` sit under the consumer's `style`.
+ * Owned keys (conventions 1.2): `id`, `popover`, `tabIndex` (`-1`), `onPointerDown`,
+ * `onMouseDown`. `onFocus` / `onBlur` stay yours: the focus-leave listeners are native
+ * (conventions 1.5). Inline `position-area`, `position-try-fallbacks` and `min-width` sit under
+ * the consumer's `style`.
  *
  * @see https://ui.funstack.work/components/multi-select
  */
@@ -156,7 +158,7 @@ export function MultiSelectPopup({
     popover: "auto",
     // Never a Tab stop: an engine makes a scrolling element with no focusable content one
     // (Chromium, Firefox), and Tab from the focus surface would land on it (#296). Focusable by
-    // script only, which also satisfies axe's \`scrollable-region-focusable\`.
+    // script only, which also satisfies axe's `scrollable-region-focusable`.
     tabIndex: -1,
     onPointerDown: (event: PointerEvent<HTMLDivElement>) => preventDefault(event),
     onMouseDown: (event: MouseEvent<HTMLDivElement>) => preventDefault(event),

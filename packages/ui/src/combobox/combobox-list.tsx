@@ -57,8 +57,9 @@ export interface ComboboxListProps extends Omit<
  * carries `aria-busy="true"` and `data-stale`. Contains only Options and Groups; a `Status`
  * rendered as a Suspense fallback inside it marks the results as loading (`aria-busy="true"`).
  *
- * Owned keys (conventions 1.2): `id`, `role`, `tabIndex` (`-1`), `aria-labelledby` (token-merged), `aria-busy`,
- * `aria-multiselectable` (with `multiple` only: `"true"`), `data-stale`, `data-empty`.
+ * Owned keys (conventions 1.2): `id`, `role`, `tabIndex` (`-1`), `aria-labelledby`
+ * (token-merged), `aria-busy`, `aria-multiselectable` (with `multiple` only: `"true"`),
+ * `data-stale`, `data-empty`.
  *
  * @see https://ui.funstack.work/components/combobox
  */

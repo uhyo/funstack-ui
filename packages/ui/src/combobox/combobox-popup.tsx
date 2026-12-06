@@ -114,7 +114,9 @@ const preventDefault = (event: { preventDefault(): void }) => event.preventDefau
  * outside it, `Empty` and `Status`. Style it with `:popover-open`; it emits `data-stale` but no
  * `data-open`.
  *
- * Owned keys (conventions 1.2): `id`, `popover`, `tabIndex` (`-1`), `onPointerDown`, `onMouseDown`, `data-stale`.
+ * Owned keys (conventions 1.2): `id`, `popover`, `tabIndex` (`-1`), `onPointerDown`,
+ * `onMouseDown`, `data-stale`. `onFocus` / `onBlur` stay yours: the focus-leave listeners are
+ * native (conventions 1.5).
  * Inline `position-area`, `position-try-fallbacks` and `min-width` sit under the consumer's
  * `style` (`style={{ positionTryFallbacks: "none" }}` removes the flip).
  *
@@ -171,7 +173,7 @@ export function ComboboxPopup({
     popover: "auto",
     // Never a Tab stop: an engine makes a scrolling element with no focusable content one
     // (Chromium, Firefox), and Tab from the focus surface would land on it (#296). Focusable by
-    // script only, which also satisfies axe's \`scrollable-region-focusable\`.
+    // script only, which also satisfies axe's `scrollable-region-focusable`.
     tabIndex: -1,
     onPointerDown: (event: PointerEvent<HTMLDivElement>) => preventDefault(event),
     onMouseDown: (event: MouseEvent<HTMLDivElement>) => preventDefault(event),

@@ -477,7 +477,15 @@ A part that attaches its listeners through `addEventListener` on its ref instead
 Tooltip does this because its hover/focus handlers are feature-detected away when
 `interestfor` is native) omits nothing, and the consumer's `on*` props for those events pass
 through and run independently. That route is for the cases of 7.4, not a way to keep a key in
-the type.
+the type, with one exception: **a focus-leave listener on a container.** A part that only
+contains the focusable elements (it is not one itself) and must see focus leaving them listens
+to native `focusin` / `focusout` on its ref, so the consumer's `onFocus` / `onBlur` on that
+container stay theirs and are not owned. The container has no focus behaviour of its own for a
+consumer handler to cancel or rely on (the 2.6 concern above), and owning the keys would take
+away the consumer's only prop-form way to watch focus within their own content. Parts that do
+this: `NavigationMenu.Item` (navigation-menu.md 6) and the Popup of Combobox and MultiSelect
+(`usePopupFocusLeave`, combobox.md 5.4 and 7.1). A part whose own element takes focus (an Input,
+a Trigger, `Combobox.Chips`) installs prop-form handlers and owns the keys as usual.
 
 ```ts
 // `onClick`, `onKeyDown` and `onFocus` are the Tab's: it passes them to its element.

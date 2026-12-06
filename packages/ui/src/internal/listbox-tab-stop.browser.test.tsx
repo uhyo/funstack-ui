@@ -192,17 +192,19 @@ describe.each(components)(
       await expectClosedByFocusLeaving(fact);
     });
 
-    // A scroller of the consumer's own is not the library's to change: where the engine makes it a
-    // Tab stop (Chromium, Firefox), the first Tab lands on it, inside the popup, and the listbox
-    // stays open; the next Tab leaves every part and closes it.
+    // A scroller of the consumer's own is not the library's to change. Chromium and Firefox make
+    // it a Tab stop: the first Tab lands on it, inside the popup, and the listbox stays open; the
+    // next Tab leaves every part and closes it (the Popup's own `focusout`). WebKit makes none:
+    // the first Tab leaves.
     it("a scrolling wrapper of the consumer's around the List: focus leaving it closes the listbox", async () => {
       const fact = vi.fn<Fact>();
       render(<Tree scroll="wrapper" onOpenChange={fact} />);
       await open();
       await settle(() => expect(isOpen()).toBe(true));
       await user.tab();
-      if (document.activeElement === screen.queryByTestId("wrapper")) {
-        expect(browserName).not.toBe("webkit");
+      if (browserName !== "webkit") {
+        // Asserted, not assumed: this branch is the one that tests the Popup's listeners.
+        expect(document.activeElement).toBe(byId("wrapper"));
         expect(isOpen()).toBe(true);
         expect(fact).not.toHaveBeenCalled();
         await user.tab();

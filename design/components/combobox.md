@@ -1198,8 +1198,10 @@ still be a Tab stop; focus that reaches it, or any focusable content of the cons
 Popup, is inside the combobox, and leaving it is focus leaving (5.4, the Popup's `focusout`).
 
 Nested popover focus return (Popover 6.2) does not apply: focus is in the input before, during
-and after. The Popup hook's `renderContent` is still used (the hook requires it), and its probe
-never fires because nothing inside the popup ever holds focus.
+and after. The Popup hook's `renderContent` is still used (the hook requires it). Its probe
+does nothing for the library's own parts, which never hold focus inside the popup; it fires only
+when focus is on content of the consumer's inside the Popup (the paragraph above) as a close
+commit unmounts it, and focus then goes to the Input, as Popover 6.2 describes.
 
 ### 7.2 Positioning
 

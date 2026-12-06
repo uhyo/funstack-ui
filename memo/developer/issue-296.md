@@ -43,3 +43,11 @@ The first CI run failed in WebKit only:
 
 Also, in Chromium and Firefox, a scrolling listbox with no tabindex is a forward Tab stop, even
 directly after its invoker (probe: tab->ll). WebKit never makes one.
+
+## Review follow-ups (dev/296b, review-296 L1–L5)
+
+- L1: the exception is recorded in conventions 1.5 (a focus-leave listener on a container; NavigationMenu.Item is the precedent).
+- L2: the reviewer's mutation (null relatedTarget ignored + focusin dropped) had survived. Now:
+  - ignoring the null relatedTarget fails the "press on nothing" row;
+  - dropping focusin alone fails the new "from nowhere" row. focusIn only restarts the press tracking, and that tracking is already on when focus came from the input. So the row first blurs the input (no press held, so the tracking ends) and focuses the content in the same act.
+- L4: the wrapper row asserts the first-Tab branch whenever the engine is not WebKit.

@@ -60,8 +60,8 @@ export interface MultiSelectListProps extends Omit<
  * only Options and Groups; a `Status` rendered as a Suspense fallback inside it marks the List as
  * loading (`aria-busy="true"`).
  *
- * Owned keys (conventions 1.2): `id`, `role`, `tabIndex` (`-1`), `aria-multiselectable`, `aria-labelledby`
- * (token-merged), `aria-busy`, `data-empty`.
+ * Owned keys (conventions 1.2): `id`, `role`, `tabIndex` (`-1`), `aria-multiselectable`,
+ * `aria-labelledby` (token-merged), `aria-busy`, `data-empty`.
  *
  * @see https://ui.funstack.work/components/multi-select
  */

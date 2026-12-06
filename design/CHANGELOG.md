@@ -22796,3 +22796,30 @@ in WebKit only (`listbox-tab-stop.browser.test.tsx`): Shift+Tab from an open Mul
 Trigger leaves focus on the Trigger, so the listbox stays open with no fact. The same happens
 with the attributes stripped. A plain popover invoker in WebKit does move back. No rule changed;
 the probes are in `memo/developer/issue-296.md`.
+
+## 2026-12-07, #296 review follow-ups (`dev/296b`, `memo/reviewer/review-296.md` L1–L5)
+
+**Amended: conventions 1.5 (a new exception), `combobox.md` 7.1 (the last paragraph).**
+- PO decision (L1): the Popup of Combobox and MultiSelect keeps `onFocus` / `onBlur` un-owned.
+  Conventions 1.5 now records the exception to "the `addEventListener` route is for the cases of
+  7.4": a part that only contains focusable elements and must see focus leaving them (a
+  focus-leave listener on a container) listens to native `focusin` / `focusout` on its ref, and
+  the consumer's `onFocus` / `onBlur` on it stay theirs. `NavigationMenu.Item`
+  (navigation-menu.md 6) did this first; `usePopupFocusLeave` (#296) is the second. A part whose
+  own element takes focus still owns its prop-form handlers. The Popups' JSDoc says so.
+- L3: `combobox.md` 7.1 said the Popup hook's focus probe "never fires because nothing inside the
+  popup ever holds focus", which the #296 paragraph above it contradicts. It now says the probe
+  fires only for the consumer's content that holds focus as a close commit unmounts it.
+
+**Tests.** `combobox-focus-loss.test.tsx` adds three rows for the Popup's focus-leave path when
+the related target is null (L2):
+- focus in the Popup's content, then a released press on nothing focusable: closes and reverts;
+- the same with a press on the label, whose click focuses the input: text kept;
+- focus reaching the content from nowhere, then the label press: text kept. This covers the
+  Popup's `focusin`, which starts the press tracking.
+
+Mutations: the Popup's `focusout` ignoring a null related target fails the first row, and
+dropping its `focusin` fails the third. Both survived before. `listbox-tab-stop.browser.test.tsx`
+now asserts that outside WebKit the first Tab lands on a consumer's scrolling wrapper (L4), so the
+row cannot silently stop testing the Popup's listeners. Nits (L5): literal backslash escapes in
+two source comments, and the "Owned keys" JSDoc lines are wrapped to 100 columns.
