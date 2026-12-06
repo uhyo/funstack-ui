@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode, RefObject, ViewTransitionClass } from "react";
 import { useContentFocusProbe } from "./content-focus-probe.js";
 import { withCssTransitionCut } from "./css-transition-cut.js";
@@ -13,8 +13,9 @@ import {
   returnFocusToTrigger,
   useCloseHold,
   useInitialFocusTarget,
+  useMountedRef,
 } from "./overlay-popup.js";
-import { createPopupFlags, showWithFocus } from "./overlay-show.js";
+import { createPopupFlags, reportFact, showWithFocus } from "./overlay-show.js";
 import { useApplyOpenState } from "./use-apply-open-state.js";
 import { hideLayer } from "./layer-gate.js";
 import type { WhenHidden } from "./layer-gate.js";
@@ -175,8 +176,8 @@ export function usePopoverPopup(
   // Set across `reshow()`: the show is not a new open.
   const reshowing = useRef(false);
   // `awaitingClose` (design 2.5), the library echo `libraryHide` (conventions 3.9.2) and
-  // `refusedFact` (3.9.4; #155: otherwise Tab and Escape could never leave a menu whose parent
-  // keeps `open={true}`), as Dialog's.
+  // `quietNextShow` (3.9.4, 3.9.16.3; #155: otherwise Tab and Escape could never leave a menu
+  // whose parent keeps `open={true}`), as Dialog's.
   const [flags] = useState(createPopupFlags);
   // Whether focus was inside the popup when its last close began (design 6.2 rule 1).
   const focusWasInside = useRef(false);
@@ -235,15 +236,16 @@ export function usePopoverPopup(
   };
 
   const showPopup = (element: HTMLElement): void => {
-    // A refused re-open never moves focus (#155, #156): no initial focus target, and the popup is
+    // A quiet show never moves focus (the re-open of a refused fact, #155, #156; a return,
+    // conventions 3.9.16.3; HoverCard's every show): no initial focus target, and the popup is
     // `inert` for the call (showWithFocus), whether the focusing steps are the dialog focusing
     // steps of a `<dialog>` (Popover's default) or a consumer's own `autofocus` in any popup.
-    const refused = flags.takeRefusedFact() || options.quietShow === true;
-    const focus = refused ? null : resolveFocusTarget(element);
+    const quiet = flags.takeQuiet() || options.quietShow === true;
+    const focus = quiet ? null : resolveFocusTarget(element);
     // Otherwise the popover focusing steps honour `autofocus` (and run the dialog focusing steps
     // for a <dialog>, in every engine). Never `.focus()` (6.1) except for the quiet target above.
     showWithFocus(element, {
-      refused,
+      quiet,
       autofocus: focus !== null && !focus.quiet ? focus.target : null,
       show: () => {
         opening.current = true;
@@ -343,11 +345,7 @@ export function usePopoverPopup(
             hide: (element) => stepOutPopup(element),
             // The fact with no event heard (the close commit hid the content first): what the
             // `toggle` listener does for a fact, then the Root.
-            report: () => {
-              flags.markFact();
-              const intent = ctx.takeCloseIntent();
-              ctx.notifyClosed(intent?.event, intent?.reason ?? "dismiss");
-            },
+            report: () => reportFact(ctx, flags, ctx.takeCloseIntent(), undefined, true),
           }
         : undefined,
     stepOut: (element) => stepOutPopup(element),
@@ -438,12 +436,9 @@ export function usePopoverPopup(
       exit.afterClose(element, echo);
       // Anything but the library's own hide is a fact: committed `false` now (urgent, this
       // event's commit) and `onOpenChange(false)` (conventions 3.9.3).
-      if (!echo) {
-        flags.markFact();
-        // A recorded intent names its event, `undefined` included (HoverCard's close when it
-        // becomes disabled, hover-card.md 2.5); without one it is this `toggle`.
-        ctx.notifyClosed(intent !== undefined ? intent.event : event, intent?.reason ?? "dismiss");
-      }
+      // A recorded intent names its event, `undefined` included (HoverCard's close when it
+      // becomes disabled, hover-card.md 2.5); without one it is this `toggle`.
+      if (!echo) reportFact(ctx, flags, intent, event, true);
     }
   };
 
@@ -457,16 +452,8 @@ export function usePopoverPopup(
     handleHidden(element, undefined, false, false);
   };
 
-  // Whether the Popup is mounted, for the #159 replay. A passive effect: a Suspense hide detaches
-  // the element's ref (and runs layout cleanups) but keeps passive effects, so a hidden Popup
-  // still counts as mounted.
-  const mounted = useRef(false);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  // Whether the Popup is mounted, for the #159 replay.
+  const mounted = useMountedRef();
 
   const onToggle = (event: Event): void => {
     const element = popupRef.current;
@@ -590,6 +577,7 @@ export function usePopoverPopup(
       isLibrary,
       staticFocus,
       attachInterest,
+      mounted,
     ],
   );
 

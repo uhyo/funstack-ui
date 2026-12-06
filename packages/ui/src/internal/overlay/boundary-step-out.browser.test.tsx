@@ -28,6 +28,7 @@ import { MultiSelect } from "../../multi-select/index.js";
 import { NavigationMenu } from "../../navigation-menu/index.js";
 import { Popover } from "../../popover/index.js";
 import { Tabs } from "../../tabs/index.js";
+import type { WhenHidden } from "./layer-gate.js";
 
 type OnOpenChange = (open: boolean, details: { reason: string; event?: Event }) => void;
 
@@ -56,8 +57,8 @@ interface NestedCase {
   readonly modal?: boolean;
   /** Focus moved to a tab closes it by its own rule (a Menu's focus leaving). */
   readonly closesOnFocusLeave?: boolean;
-  /** A menu closes, reported as a dismissal, instead of stepping out (#263). */
-  readonly closesWhenHidden?: boolean;
+  /** `"closes"`: a menu closes, reported as a dismissal, instead of stepping out (#263). */
+  readonly whenHidden?: WhenHidden;
 }
 
 const POPOVER: NestedCase = {
@@ -94,7 +95,7 @@ const dialogCase = (modal: boolean): NestedCase => ({
 const MENU: NestedCase = {
   name: "Menu",
   closesOnFocusLeave: true,
-  closesWhenHidden: true,
+  whenHidden: "closes",
   render: (onOpenChange) => (
     <Menu.Root defaultOpen onOpenChange={onOpenChange}>
       <Menu.Trigger data-testid="inner-trigger">Actions</Menu.Trigger>
@@ -109,7 +110,7 @@ const NESTED: readonly NestedCase[] = [
   POPOVER,
   {
     name: "Combobox",
-    closesWhenHidden: true,
+    whenHidden: "closes",
     render: (onOpenChange) => (
       <Combobox.Root defaultOpen onOpenChange={onOpenChange}>
         <Combobox.Label>Command</Combobox.Label>
@@ -125,7 +126,7 @@ const NESTED: readonly NestedCase[] = [
   MENU,
   {
     name: "MultiSelect",
-    closesWhenHidden: true,
+    whenHidden: "closes",
     render: (onOpenChange) => (
       <MultiSelect.Root defaultOpen onOpenChange={onOpenChange}>
         <MultiSelect.Label>Toppings</MultiSelect.Label>
@@ -142,7 +143,7 @@ const NESTED: readonly NestedCase[] = [
   },
   {
     name: "HoverCard",
-    closesWhenHidden: true,
+    whenHidden: "closes",
     render: (onOpenChange) => (
       <HoverCard.Root defaultOpen onOpenChange={onOpenChange}>
         <HoverCard.Trigger
@@ -158,7 +159,7 @@ const NESTED: readonly NestedCase[] = [
   },
   {
     name: "NavigationMenu panel",
-    closesWhenHidden: true,
+    whenHidden: "closes",
     render: (onOpenChange) => (
       <NavigationMenu.Root aria-label="Site">
         <NavigationMenu.List>
@@ -265,7 +266,7 @@ for (const container of CONTAINERS) {
         if (hider === "an arrow key on the tab" && (nested.modal || nested.closesOnFocusLeave)) {
           continue;
         }
-        if (nested.closesWhenHidden === true) {
+        if (nested.whenHidden === "closes") {
           it(`${nested.name}: closes, one dismissal; still closed when shown again (#263)`, async () => {
             const onOpenChange = vi.fn<OnOpenChange>();
             render(

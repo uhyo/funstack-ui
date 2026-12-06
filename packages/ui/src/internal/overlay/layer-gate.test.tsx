@@ -497,7 +497,7 @@ describe("closing walks and the fact-hide helper (#259)", () => {
     const menu = layer("menu", shown, log);
     const submenu = layer("submenu", shown, log);
     submenu.setOuter(menu);
-    menu.setOpen(true);
+    menu.commit(true);
     expect(submenu.closedOrRemoved()).toBe(false);
     screen.getByTestId("submenu").remove();
     // Removed while its menu is shown (the consumer unmounted it): not a close.
@@ -506,7 +506,7 @@ describe("closing walks and the fact-hide helper (#259)", () => {
     // (review of #259, N2).
     shown.delete("menu");
     expect(submenu.closedOrRemoved()).toBe(false);
-    menu.setOpen(false);
+    menu.commit(false);
     expect(submenu.closedOrRemoved()).toBe(true);
     // The whole tree left the page: nothing closed in the document.
     screen.getByTestId("menu").remove();

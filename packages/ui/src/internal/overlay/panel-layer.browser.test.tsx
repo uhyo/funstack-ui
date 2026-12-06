@@ -19,6 +19,7 @@ import { Dialog } from "../../dialog/index.js";
 import { Menu } from "../../menu/index.js";
 import { Popover } from "../../popover/index.js";
 import { Tabs } from "../../tabs/index.js";
+import type { WhenHidden } from "./layer-gate.js";
 
 type OnOpenChange = (open: boolean, details: { reason: string; event?: Event }) => void;
 
@@ -36,8 +37,8 @@ interface NestedCase {
   readonly name: string;
   readonly render: (onOpenChange: OnOpenChange, defaultOpen?: boolean) => ReactNode;
   readonly modal?: boolean;
-  /** A menu closes, reported as a dismissal, instead of stepping out (#263). */
-  readonly closesWhenHidden?: boolean;
+  /** `"closes"`: a menu closes, reported as a dismissal, instead of stepping out (#263). */
+  readonly whenHidden?: WhenHidden;
 }
 
 const POPOVER: NestedCase = {
@@ -75,7 +76,7 @@ const NESTED: readonly NestedCase[] = [
   POPOVER,
   {
     name: "Combobox",
-    closesWhenHidden: true,
+    whenHidden: "closes",
     render: (onOpenChange) => (
       <Combobox.Root defaultOpen onOpenChange={onOpenChange}>
         <Combobox.Label>Command</Combobox.Label>
@@ -90,7 +91,7 @@ const NESTED: readonly NestedCase[] = [
   },
   {
     name: "Menu",
-    closesWhenHidden: true,
+    whenHidden: "closes",
     render: (onOpenChange) => (
       <Menu.Root defaultOpen onOpenChange={onOpenChange}>
         <Menu.Trigger data-testid="inner-trigger">Actions</Menu.Trigger>
@@ -263,7 +264,7 @@ function harness(panel: PanelCase, inner: ReactNode, startClosed = false) {
 for (const panel of PANELS) {
   describe(`a popup open inside a ${panel.name} (#259)`, () => {
     for (const nested of NESTED) {
-      if (nested.closesWhenHidden === true) {
+      if (nested.whenHidden === "closes") {
         it(`${nested.name}: closes with the panel, one dismissal; still closed when it opens (#263)`, async () => {
           const onOpenChange = vi.fn<OnOpenChange>();
           harness(panel, nested.render(onOpenChange));

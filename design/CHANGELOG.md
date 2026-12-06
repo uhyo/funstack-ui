@@ -21927,3 +21927,58 @@ Refactor, no behaviour change (user decision on #270: the A plan, rank 7 of
   `combobox/use-combobox-chips.ts`, and its public types to `combobox/combobox-root-types.ts`
   (re-exported from the root; the package's exports are unchanged); `direction-locale.md` names the
   new file for the chip arrows.
+
+## 2026-12-05, #270 A4: the step-out state in the gate; `quietNextShow` (`refactor/270-a4`)
+
+Rank 4 of `memo/architect/refactor-audit-2.md`, with the reviewer's LG8 and `afterShow` items.
+No behaviour change. Changed: conventions 3.9.4 (the flag's name), `popover.md` 2.5,
+`dialog.md` 2.5, `internal-hooks.md` (the module map).
+
+- **One owner for the step-out state.** The apply effect kept `{ connected, open, returning }` in
+  a ref next to the gate's `{ stepped, open }`, written in pairs. The gate now owns all of it:
+  `commit(open)` (every run: the committed value, and committed closed ends a step out and a
+  return), `stillOpen()` / `reportClosed()` (the committed open unless the popup reported its
+  close since), `returning()` / `markReturning()` (set by the gate's own step out, or by the
+  boundary check), `shown()` (no longer stepped out, nothing returns) and
+  `effectsConnected()` / `setEffectsConnected()`.
+- **`refusedFact` is `quietNextShow`.** The flag meant "the next show moves no focus" for three
+  writers (a fact, a return with no container being shown, HoverCard's `quietShow`), and the
+  apply effect set it through `markFact()` for a return. Now `markQuiet()`, `clearQuiet()`,
+  `takeQuiet()`, and `showWithFocus({ quiet })`.
+- **LG8 removed.** `steppedOut()` no longer also checks `!isShown()`: every caller of
+  `isSteppedOut` asks only about a popup it found not shown (`memo/reviewer/review-270-tests.md`).
+- **The queued show checks `stillOpen()`** as the `rejoin` does since #277: a popup whose close
+  was reported is not shown by its layer's queue either (no row can reach it: the entry is
+  cancelled by the next run, which the report causes).
+
+## 2026-12-05, #270 A6: Dialog.Popup catches up with the popover hook (`refactor/270-a6`)
+
+Rank 6 of `memo/architect/refactor-audit-2.md`, with two items of `memo/reviewer/review-270-a3.md`.
+No rule change; one timing difference (below). Changed: `internal-hooks.md` (the module map).
+
+- **Listeners in the callback ref.** Dialog.Popup attached its `command`, `submit`, `close` and
+  `beforetoggle` listeners in a passive effect on a `useState` copy of the element, a render
+  after the element and again on every change of `modal`, `lightDismiss` or
+  `experimental_closedBy`. They are now attached by the callback ref with `useLatest` handlers,
+  as `usePopoverPopup`'s: in place from the commit that mounts the element. One observable
+  difference follows: a show in the mounting or revealing commit (`defaultOpen`, a two-step mount
+  open, an `<Activity>` or Suspense reveal) now fires a `beforetoggle` the Dialog hears, which
+  runs `nextOpenGeneration()` and `contentProbe.forget()`, as for its later opens and as Popover
+  always did (before, that first show's event came before the effect attached the listener).
+  The element copy stays for what needs a render or reads props: the modal registration, the name warning, the
+  Escape / light-dismiss listeners of `listenDialogDismiss` (re-installed when those props
+  change), the component's own dismissal gesture and the JS-free `autofocus` write (an
+  `initialFocus` function would re-run the ref every render).
+- **`useMountedRef()`** (`overlay-popup.tsx`) for the #159 replay's mounted check, in both
+  Popups (Dialog's effect listed `[mounted]`, Popover's `[]`: the same).
+- **`reportFact(root, flags, intent, event, recordedEventWins, ...args)`** (`overlay-show.ts`)
+  for the three copies of "a fact: `markQuiet`, `notifyClosed` with the recorded intent" (the
+  popover `toggle`, the popover's direct report, Dialog's `close`). The one difference stays
+  explicit: an intent recorded with `event: undefined` names no event on the popover path
+  (HoverCard's close when it becomes disabled), while Dialog falls back to its `close` event
+  (only a Dialog.Form settle close with no submission recorded reaches it); aligning them would
+  be a behaviour change.
+- Review of a3: the browser test case field `closesWhenHidden` is `whenHidden: WhenHidden` in
+  the four step-out matrices; `layerCloses` reads `whenHidden() === "closes-with-layer" ?
+  closeWith(direct) : stepOut(false)` (equivalent: a step out asked of a popup that closes is a
+  direct close).

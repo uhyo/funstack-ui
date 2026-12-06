@@ -94,3 +94,42 @@ closes through the focus-leave rule first, with the `focusout`).
 - Unit test `layer-gate.test.tsx`: driver fields renamed; the `"part"` kind (closes with its
   layer, steps out otherwise) is not expressible any more, so its rows use `"submenu"` (same
   expectations) and "a stepping walk steps out both" drives two returning popups.
+
+## Step 4: `refactor/270-a4`, step-out state in the gate, `quietNextShow`, LG8, queued check
+
+- Gate (`OwnLayerGate`): `setOpen` → `commit(open)` (also resets `stepped` and `returning` when
+  closed, which the effect did by hand with `gate.shown()` + `shared.returning = false`);
+  `stillOpen()` / `reportClosed()` replace `link.current.open`; `returning()` /
+  `markReturning()` replace `link.current.returning` (the gate's own step out sets it where the
+  driver wrapper did; the boundary check calls `markReturning()`, as it set it by hand even when
+  the step out did nothing); `shown()` now also ends `returning`; `effectsConnected()` /
+  `setEffectsConnected()` replace `link.current.connected` (JS-free mode included). `committed`
+  (for `closedOrRemoved`) stays separate from `open` (cleared by a report): merging them would
+  make a reported-but-uncommitted menu read as closed to its submenu's unmount check.
+- `refusedFact` → `quietNextShow`: `markQuiet` / `clearQuiet` / `takeQuiet`,
+  `showWithFocus({ quiet })`; Dialog's `wasQuiet` / `quiet`; design text (3.9.4, popover.md 2.5,
+  dialog.md 2.5, internal-hooks.md) and the unit test renamed.
+- LG8: `steppedOut: () => stepped`.
+- Queued `afterShow` show: `gate.stillOpen() &&` added (the reviewer's optional item; no row can
+  reach it, as R277q showed).
+
+## Step 5: `refactor/270-a6`, Dialog.Popup catches up (rank 6)
+
+Branched from a4 and rebased onto origin/master (13819829, the #272 follow-up; a3 and a1 merged):
+CHANGELOG append conflict only.
+
+- Dialog listeners (`command`, `submit` on the root node, `close`, `beforetoggle`) in the
+  callback ref with `useLatest` handlers (were `useEffectEvent` + a passive effect on the
+  `dialog` state, re-attached on `modal` / `lightDismiss` / `experimental_closedBy` changes).
+  `listenDialogDismiss` stays in an effect (it takes those props), as do `attachDismiss` and
+  the JS-free `autofocus` (an inline `initialFocus` function would make the ref re-run every
+  render). Timing change: the listeners are now in place from the mount commit instead of one
+  passive effect later; nothing observed depended on the gap.
+- `useMountedRef()` in `overlay-popup.tsx`, used by both Popups.
+- `reportFact(root, flags, intent, event, recordedEventWins, ...args)` in `overlay-show.ts` for
+  the popover `toggle` fact, the popover's direct report and Dialog's `close` fact. The popover
+  path passes `true` (a recorded `event: undefined` stays undefined), Dialog `false` (falls back
+  to the `close` event): kept as it was. A candidate for B alignment, low value.
+- a3 review items folded in: the `closesWhenHidden` case field is `whenHidden` in four browser
+  files (the review named two; panel-layer and nested-layer-close had it too), and
+  `layerCloses` uses `=== "closes-with-layer"`.

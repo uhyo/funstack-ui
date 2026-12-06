@@ -407,7 +407,7 @@ the dialog at once):
   `autofocus` on the `initialFocus` target (section 6) and call `showModal()` or `show()`,
   inside `withCssTransitionCut` when the Popup has `transition` (10.3). For the re-show of a
   refused fact on a non-modal dialog: no `autofocus`, `inert` for the call (conventions 3.9.4);
-  the `refusedFact` flag is cleared by any commit with committed `false`. Inside an enclosing
+  the `quietNextShow` flag is cleared by any commit with committed `false`. Inside an enclosing
   library Popup that is not shown yet, the show waits for it and runs right after its show
   (`nested-popups.md` 1). The Popup gives its own content a layer gate
   in turn: a popover part open in content that mounts with the dialog (a Combobox with

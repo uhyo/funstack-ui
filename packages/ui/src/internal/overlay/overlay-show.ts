@@ -1,9 +1,11 @@
-// Two pieces of the popup state machine that usePopoverPopup (Popover, Menu, Combobox) and
-// Dialog.Popup share: the close / echo / refused-fact flags, and the show wrapper (the refused
-// re-open's `inert` guard and the `autofocus` write around the show call). What differs stays
-// with the caller: whether a refused fact applies to the show (Dialog: non-modal dialogs only),
+// Pieces of the popup state machine that usePopoverPopup (Popover, Menu, Combobox) and
+// Dialog.Popup share: the close / echo / quiet-show flags, the show wrapper (a quiet show's
+// `inert` guard and the `autofocus` write around the show call) and the report of a fact. What
+// differs stays with the caller: whether a quiet show applies (Dialog: non-modal dialogs only),
 // the initial focus target, the show call itself. No "use client" directive: no hook, no React
 // (conventions 7.1); a Popup keeps its flags with `useState(createPopupFlags)`.
+import type { ChangeReason } from "../types.js";
+import type { OverlayCloseIntent } from "./use-overlay-root.js";
 
 /**
  * The bookkeeping flags of one Popup between a platform event and the apply effect
@@ -28,17 +30,21 @@ export interface PopupFlags {
   /** Reads and clears the echo marker. */
   readonly takeLibraryClose: () => boolean;
   /**
-   * `refusedFact`: marked when a fact hid the popup, cleared by a commit with committed `false`
-   * (the fact was adopted). A show while it is set is the re-open of a dismissal a controlled
-   * parent refused (conventions 3.9.4), which leaves focus where the dismissal put it.
+   * `quietNextShow`: the next show moves no focus (no initial focus, `inert` for the call). Marked
+   * by its three writers: a fact that hid the popup (the next show, while the fact is not
+   * adopted, is the re-open of a dismissal a controlled parent refused, conventions 3.9.4, which
+   * leaves focus where the dismissal put it), and the apply effect's show of a popup that comes
+   * back with no container being shown (a return after a boundary or a panel, conventions
+   * 3.9.16.3). Cleared by a commit with committed `false` (the fact was adopted, or anything else
+   * closed it: a later show is a new open).
    */
-  readonly markFact: () => void;
-  readonly factAdopted: () => void;
+  readonly markQuiet: () => void;
+  readonly clearQuiet: () => void;
   /**
-   * Reads and clears the refused-fact flag; call once per show, also when the caller does not
-   * apply it (a modal dialog).
+   * Reads and clears `quietNextShow`; call once per show, also when the caller does not apply it
+   * (a modal dialog).
    */
-  readonly takeRefusedFact: () => boolean;
+  readonly takeQuiet: () => boolean;
   /**
    * The popup element the callback ref attached (#159). When it is a different element than the
    * last one during a close (a remount mid-close, such as a change of `transition`), the old
@@ -64,7 +70,7 @@ export interface PopupFlags {
 export function createPopupFlags(): PopupFlags {
   let awaitingClose = false;
   let libraryClose = false;
-  let refusedFact = false;
+  let quietNextShow = false;
   let attached: Element | null = null;
   // A lost fact's replay is queued: its wait stays set until it runs.
   let replaying = false;
@@ -84,16 +90,16 @@ export function createPopupFlags(): PopupFlags {
       libraryClose = false;
       return echo;
     },
-    markFact: () => {
-      refusedFact = true;
+    markQuiet: () => {
+      quietNextShow = true;
     },
-    factAdopted: () => {
-      refusedFact = false;
+    clearQuiet: () => {
+      quietNextShow = false;
     },
-    takeRefusedFact: () => {
-      const refused = refusedFact;
-      refusedFact = false;
-      return refused;
+    takeQuiet: () => {
+      const quiet = quietNextShow;
+      quietNextShow = false;
+      return quiet;
     },
     attach: (element, replayLostFact) => {
       if (element === attached) return;
@@ -116,12 +122,13 @@ export function createPopupFlags(): PopupFlags {
 
 export interface ShowWithFocusOptions {
   /**
-   * The show is the re-open of a refused fact (#155, #156): the popup is `inert` for the duration
+   * The show moves no focus (`quietNextShow`: the re-open of a refused fact, #155, #156; a
+   * return, conventions 3.9.16.3; HoverCard's every show): the popup is `inert` for the duration
    * of `show`, so the platform's focusing steps find nothing focusable and do nothing (the dialog
    * focusing steps of a `<dialog>`, a consumer's own `autofocus`). The element the dismissal
    * focused sees no blur. A consumer's own `inert` is left alone.
    */
-  readonly refused: boolean;
+  readonly quiet: boolean;
   /**
    * The element to carry `autofocus` during `show`, or `null`. The platform's focusing steps
    * honour the attribute; React drops `autoFocus` on client-rendered content (react/react#23301),
@@ -134,19 +141,19 @@ export interface ShowWithFocusOptions {
 }
 
 /**
- * Runs a library show with the refused re-open's `inert` guard and the initial focus `autofocus`
+ * Runs a library show with a quiet show's `inert` guard and the initial focus `autofocus`
  * write, both undone right after the call (also when it throws).
  */
 export function showWithFocus(
   element: HTMLElement,
-  { refused, autofocus, show }: ShowWithFocusOptions,
+  { quiet, autofocus, show }: ShowWithFocusOptions,
 ): void {
-  const inerted = refused && !element.hasAttribute("inert");
+  const inerted = quiet && !element.hasAttribute("inert");
   if (inerted) element.setAttribute("inert", "");
   const autofocused = autofocus !== null && !autofocus.hasAttribute("autofocus") ? autofocus : null;
   autofocused?.setAttribute("autofocus", "");
   const doc = element.ownerDocument;
-  const focused = refused ? doc.activeElement : null;
+  const focused = quiet ? doc.activeElement : null;
   try {
     show();
   } finally {
@@ -164,4 +171,35 @@ export function showWithFocus(
   ) {
     focused.focus({ preventScroll: true });
   }
+}
+
+/** What `reportFact` tells: the Root's fact channel. */
+export interface FactReceiver<Args extends unknown[]> {
+  readonly notifyClosed: (event: Event | undefined, reason: ChangeReason, ...args: Args) => void;
+}
+
+/**
+ * Reports a fact (a close that was not the library's own hide; conventions 3.9.3): the next
+ * show is quiet while the fact is not adopted (`markQuiet`, 3.9.4), then `onOpenChange(false)`
+ * through the Root with the recorded intent's reason (else `"dismiss"`) and its event. `intent`
+ * is the one the caller took (`takeCloseIntent()`); `event` is the platform's (`undefined` for
+ * a replayed or a reported-directly close).
+ *
+ * `recordedEventWins`: an intent recorded with `event: undefined` names no event (HoverCard's
+ * close when it becomes disabled, hover-card.md 2.5), the popover parts; `false`: the platform
+ * event is used then (Dialog, whose recorded intents always carry one but for a Dialog.Form
+ * settle close with no submission recorded).
+ */
+export function reportFact<Args extends unknown[]>(
+  root: FactReceiver<Args>,
+  flags: Pick<PopupFlags, "markQuiet">,
+  intent: OverlayCloseIntent | undefined,
+  event: Event | undefined,
+  recordedEventWins: boolean,
+  ...args: Args
+): void {
+  flags.markQuiet();
+  const cause =
+    intent === undefined ? event : recordedEventWins ? intent.event : (intent.event ?? event);
+  root.notifyClosed(cause, intent?.reason ?? "dismiss", ...args);
 }

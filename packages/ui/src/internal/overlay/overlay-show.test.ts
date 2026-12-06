@@ -6,7 +6,7 @@ describe("createPopupFlags", () => {
     const flags = createPopupFlags();
     expect(flags.awaitingClose()).toBe(false);
     expect(flags.takeLibraryClose()).toBe(false);
-    expect(flags.takeRefusedFact()).toBe(false);
+    expect(flags.takeQuiet()).toBe(false);
   });
 
   it("awaitingClose follows beginClose / endClose", () => {
@@ -28,13 +28,13 @@ describe("createPopupFlags", () => {
 
   it("the refused fact is consumed by the next show, or cleared once adopted", () => {
     const flags = createPopupFlags();
-    flags.markFact();
-    expect(flags.takeRefusedFact()).toBe(true);
-    expect(flags.takeRefusedFact()).toBe(false);
+    flags.markQuiet();
+    expect(flags.takeQuiet()).toBe(true);
+    expect(flags.takeQuiet()).toBe(false);
 
-    flags.markFact();
-    flags.factAdopted();
-    expect(flags.takeRefusedFact()).toBe(false);
+    flags.markQuiet();
+    flags.clearQuiet();
+    expect(flags.takeQuiet()).toBe(false);
   });
 
   it("a different element ends a library close and drops the echo; the same one keeps them (#159)", () => {
@@ -44,7 +44,7 @@ describe("createPopupFlags", () => {
     flags.attach(first, replay);
     flags.beginClose();
     flags.markLibraryClose();
-    flags.markFact();
+    flags.markQuiet();
     // Re-attached: its event still comes.
     flags.attach(first, replay);
     expect(flags.awaitingClose()).toBe(true);
@@ -54,7 +54,7 @@ describe("createPopupFlags", () => {
     expect(flags.takeLibraryClose()).toBe(false);
     expect(replay).not.toHaveBeenCalled();
     // The refused fact is about state, not the element.
-    expect(flags.takeRefusedFact()).toBe(true);
+    expect(flags.takeQuiet()).toBe(true);
   });
 
   it("a different element during a fact's close queues one replay a task later; the wait stays until then (#159)", () => {
@@ -84,10 +84,10 @@ describe("createPopupFlags", () => {
     const b = createPopupFlags();
     a.beginClose();
     a.markLibraryClose();
-    a.markFact();
+    a.markQuiet();
     expect(b.awaitingClose()).toBe(false);
     expect(b.takeLibraryClose()).toBe(false);
-    expect(b.takeRefusedFact()).toBe(false);
+    expect(b.takeQuiet()).toBe(false);
   });
 });
 
@@ -105,7 +105,7 @@ describe("showWithFocus", () => {
     let during: boolean | undefined;
     let inertDuring: boolean | undefined;
     showWithFocus(popup, {
-      refused: false,
+      quiet: false,
       autofocus: target,
       show: () => {
         during = target.hasAttribute("autofocus");
@@ -120,7 +120,7 @@ describe("showWithFocus", () => {
   it("keeps a consumer's own autofocus", () => {
     const { popup, target } = setup();
     target.setAttribute("autofocus", "");
-    showWithFocus(popup, { refused: false, autofocus: target, show: () => {} });
+    showWithFocus(popup, { quiet: false, autofocus: target, show: () => {} });
     expect(target.hasAttribute("autofocus")).toBe(true);
   });
 
@@ -128,7 +128,7 @@ describe("showWithFocus", () => {
     const { popup } = setup();
     let during: boolean | undefined;
     showWithFocus(popup, {
-      refused: true,
+      quiet: true,
       autofocus: null,
       show: () => {
         during = popup.hasAttribute("inert");
@@ -141,7 +141,7 @@ describe("showWithFocus", () => {
   it("leaves a consumer's own inert alone", () => {
     const { popup } = setup();
     popup.setAttribute("inert", "");
-    showWithFocus(popup, { refused: true, autofocus: null, show: () => {} });
+    showWithFocus(popup, { quiet: true, autofocus: null, show: () => {} });
     expect(popup.hasAttribute("inert")).toBe(true);
   });
 
@@ -149,7 +149,7 @@ describe("showWithFocus", () => {
     const { popup, target } = setup();
     expect(() =>
       showWithFocus(popup, {
-        refused: true,
+        quiet: true,
         autofocus: target,
         show: () => {
           throw new Error("show failed");
@@ -172,11 +172,11 @@ describe("showWithFocus", () => {
       focus(options);
     };
     // What Chromium does: the dialog focusing steps find nothing focusable and blur.
-    showWithFocus(popup, { refused: true, autofocus: null, show: () => outside.blur() });
+    showWithFocus(popup, { quiet: true, autofocus: null, show: () => outside.blur() });
     expect(document.activeElement).toBe(outside);
     expect(focusOptions).toEqual([{ preventScroll: true }]);
     // A show with focus (not refused) leaves focus to the platform.
-    showWithFocus(popup, { refused: false, autofocus: null, show: () => outside.blur() });
+    showWithFocus(popup, { quiet: false, autofocus: null, show: () => outside.blur() });
     expect(document.activeElement).toBe(document.body);
     outside.remove();
     popup.remove();

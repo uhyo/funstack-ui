@@ -134,9 +134,9 @@ apply effect shows it again (`showPopover({ source })` / `showModal()` / `show()
 - **A refused re-open never moves focus.** Focus stays where the dismissal put it (the Trigger
   after Escape, the next tab stop after a Tab-out, the element the user clicked outside, with
   no `blur` / `focus` event and its selection kept), so a controlled Root without
-  `onOpenChange` cannot trap the keyboard. The popup hook keeps a `refusedFact` flag: set when
-  a fact hides the popup, cleared by any commit with committed `false` (the fact was adopted),
-  consumed by the next show. For that show the library runs no initial focus of its own and
+  `onOpenChange` cannot trap the keyboard. The popup hook keeps a `quietNextShow` flag: set when
+  a fact hides the popup (and by a return with no container being shown, 3.9.16.3), cleared by
+  any commit with committed `false` (the fact was adopted), consumed by the next show. For that show the library runs no initial focus of its own and
   sets `inert` on the popup for the duration of the synchronous `showPopover()` / `show()` call
   (only when the consumer has not set `inert`), so the platform's focusing steps find nothing
   focusable, whether they are the dialog focusing steps of a `<dialog popover>` or a consumer's

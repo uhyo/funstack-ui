@@ -25,9 +25,10 @@ import {
   useCloseHold,
   useInitialFocusTarget,
   useJsFreePropWarnings,
+  useMountedRef,
   useTwoStepMount,
 } from "../internal/overlay/overlay-popup.js";
-import { createPopupFlags, showWithFocus } from "../internal/overlay/overlay-show.js";
+import { createPopupFlags, reportFact, showWithFocus } from "../internal/overlay/overlay-show.js";
 import { useApplyOpenState } from "../internal/overlay/use-apply-open-state.js";
 import { eventSource } from "../internal/overlay/invokers.js";
 import { useTransitionBoundary } from "../internal/transition-boundary.js";
@@ -292,7 +293,7 @@ export function useDialogPopup(
   const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
   // `awaitingClose` (the `close` event of a close has not arrived), the library echo
   // `libraryClose` (every other close is a fact, dialog.md 2.7, reported the moment it happens,
-  // also while a part's close is in flight) and `refusedFact` (conventions 3.9.4), as
+  // also while a part's close is in flight) and `quietNextShow` (conventions 3.9.4), as
   // usePopoverPopup's.
   const [flags] = useState(createPopupFlags);
   // Re-renders the Popup so its apply effect runs again (a re-open the close's wait skipped).
@@ -334,12 +335,12 @@ export function useDialogPopup(
     // nothing (a consumer's own `inert` is left alone). A modal dialog must hold focus: its
     // re-open is a normal open. Two steps on purpose: the flag is taken (and cleared) on every
     // show, a modal one included; `!modal && take()` would leave it set for a modal dialog.
-    const wasRefused = flags.takeRefusedFact();
-    const refused = wasRefused && !modal;
+    const wasQuiet = flags.takeQuiet();
+    const quiet = wasQuiet && !modal;
     // Otherwise the platform's dialog focusing steps honour `autofocus` (design 6.1).
     showWithFocus(element, {
-      refused,
-      autofocus: refused
+      quiet,
+      autofocus: quiet
         ? null
         : initialFocus === undefined && defaultInitialFocus !== undefined
           ? defaultInitialFocus(element)
@@ -424,7 +425,7 @@ export function useDialogPopup(
 
   // --- Native listeners (conventions 7.4) ---------------------------------------------------
 
-  const onCommand = useEffectEvent((event: Event) => {
+  const onCommand = (event: Event): void => {
     const element = popupRef.current;
     if (element === null || event.target !== element || event.defaultPrevented) return;
     const command = commandOf(event);
@@ -446,11 +447,11 @@ export function useDialogPopup(
         ctx.recordCloseIntent({ reason: "activate", event });
       }
     }
-  });
+  };
 
   // On the dialog's root node (the document, or a shadow root: `submit` is not composed), bubble
   // phase: after React's root listener, so a consumer's `onSubmit` has run (design 8.1).
-  const onSubmit = useEffectEvent((event: Event) => {
+  const onSubmit = (event: Event): void => {
     const element = popupRef.current;
     const form = event.target;
     if (element === null || !(form instanceof HTMLFormElement)) return;
@@ -472,7 +473,7 @@ export function useDialogPopup(
     // Cancel the native close; the library closes once `openChangeAction(false)` settled.
     event.preventDefault();
     ctx.requestClose(event, "activate", valueOf(submitter));
-  });
+  };
 
   // The `close` listener's work, also replayed for an element that remounted before its `close`
   // event (#159; `event` is `undefined` there: no event fired).
@@ -505,16 +506,15 @@ export function useDialogPopup(
       if (ctx.deferred) decideAgain();
       return;
     }
-    flags.markFact();
     // Closed by the browser: a returnValue a pending part close recorded will never be used.
     ctx.takeCloseReturnValue();
     // A fact, also while a part's close is in flight: it supersedes that request (committed
-    // `false` now) and `onOpenChange(false)` is called (conventions 3.9.5, dialog.md 2.7).
-    ctx.notifyClosed(intent?.event ?? event, intent?.reason ?? "dismiss", element.returnValue);
+    // `false` now) and `onOpenChange(false)` is called (conventions 3.9.5, dialog.md 2.7). An
+    // intent recorded without an event falls back to this `close` (`recordedEventWins: false`).
+    reportFact(ctx, flags, intent, event, false, element.returnValue);
   };
-  const latestHandleClose = useLatest(handleClose);
 
-  const onClose = useEffectEvent((event: Event) => {
+  const onClose = (event: Event): void => {
     const element = popupRef.current;
     if (element === null || event.target !== element) return;
     // The close of a step out (#258): the library's, reported to nobody, nothing to return
@@ -523,41 +523,9 @@ export function useDialogPopup(
     // its own event.
     if (steppedOutCloses.has(event)) return;
     handleClose(element, event);
-  });
+  };
 
-  // Whether the Popup is mounted, for the #159 replay. A passive effect: a Suspense hide detaches
-  // the element's ref (and runs layout cleanups) but keeps passive effects, so a hidden Popup
-  // still counts as mounted.
-  const mounted = useRef(false);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, [mounted]);
-
-  const libraryRef = useCallback(
-    (element: HTMLDialogElement) => {
-      checkElement?.(element);
-      popupRef.current = element;
-      // A new element (a remount mid-close): the old one's `close` event never comes (#159). A
-      // lost fact is replayed a timer task later, unless the Popup unmounted meanwhile; also while
-      // a Suspense boundary hides it (the fact happened before the hide). Here, not in the
-      // listener effect's cleanup: that passive cleanup runs after the remount's layout effects,
-      // and no apply follows it.
-      flags.attach(element, (lost) => {
-        if (mounted.current) latestHandleClose.current(lost as HTMLDialogElement, undefined);
-      });
-      setDialog(element);
-      return () => {
-        if (popupRef.current === element) popupRef.current = null;
-        setDialog(null);
-      };
-    },
-    [checkElement, popupRef, flags, latestHandleClose, mounted],
-  );
-
-  const onBeforeToggle = useEffectEvent((event: Event) => {
+  const onBeforeToggle = (event: Event): void => {
     const element = popupRef.current;
     if (element === null || event.target !== element) return;
     const newState = (event as ToggleEvent).newState;
@@ -580,36 +548,59 @@ export function useDialogPopup(
       ctx.nextOpenGeneration();
       contentProbe.forget();
     }
-  });
+  };
 
+  // The listeners the callback ref attaches call the latest render's handlers, as
+  // usePopoverPopup's: in place from the commit that mounts the element (no passive-effect
+  // window), never re-attached for a prop change.
+  const handlers = useLatest({ onCommand, onSubmit, onClose, onBeforeToggle, handleClose });
+
+  // Whether the Popup is mounted, for the #159 replay.
+  const mounted = useMountedRef();
+
+  const libraryRef = useCallback(
+    (element: HTMLDialogElement) => {
+      checkElement?.(element);
+      popupRef.current = element;
+      // A new element (a remount mid-close): the old one's `close` event never comes (#159). A
+      // lost fact is replayed a timer task later, unless the Popup unmounted meanwhile; also while
+      // a Suspense boundary hides it (the fact happened before the hide).
+      flags.attach(element, (lost) => {
+        if (mounted.current) handlers.current.handleClose(lost as HTMLDialogElement, undefined);
+      });
+      // The document, or the shadow root the dialog lives in (`submit` does not cross it).
+      const root = element.getRootNode();
+      const listeners: [EventTarget, string, EventListener][] = [
+        [element, "command", (event) => handlers.current.onCommand(event)],
+        // Bubble phase on the root node: after React's root listener (the consumer's `onSubmit`).
+        [root, "submit", (event) => handlers.current.onSubmit(event)],
+        [element, "close", (event) => handlers.current.onClose(event)],
+        [element, "beforetoggle", (event) => handlers.current.onBeforeToggle(event)],
+      ];
+      for (const [target, type, listener] of listeners) target.addEventListener(type, listener);
+      // The element for what needs a render or reads props (the modal registration, the name
+      // warning, the dismissals below, the JS-free `autofocus`).
+      setDialog(element);
+      return () => {
+        for (const [target, type, listener] of listeners) {
+          target.removeEventListener(type, listener);
+        }
+        if (popupRef.current === element) popupRef.current = null;
+        setDialog(null);
+      };
+    },
+    [checkElement, popupRef, flags, handlers, mounted],
+  );
+
+  // Escape on a non-modal dialog and light dismiss, where native `closedby` does not do them. An
+  // effect, not the ref: it is installed again when `modal`, `lightDismiss` or
+  // `experimental_closedBy` changes.
   useEffect(() => {
     if (dialog === null) return;
-    // The document, or the shadow root the dialog lives in (`submit` does not cross it).
-    const root = dialog.getRootNode();
     // Feature detection only with the flag on, inside an effect (conventions 8).
     const nativeClosedBy = experimental_closedBy && "closedBy" in dialog;
-
-    const listeners: [EventTarget, string, EventListener, boolean][] = [
-      [dialog, "command", onCommand, false],
-      // Bubble phase on the root node: after React's root listener (the consumer's `onSubmit`).
-      [root, "submit", onSubmit, false],
-      [dialog, "close", onClose, false],
-      [dialog, "beforetoggle", onBeforeToggle, false],
-    ];
-
-    for (const [target, type, listener, capture] of listeners) {
-      target.addEventListener(type, listener, capture);
-    }
-    // Escape on a non-modal dialog and light dismiss, where native `closedby` does not do them.
-    const stopDismiss = nativeClosedBy
-      ? null
-      : listenDialogDismiss(dialog, { modal, lightDismiss });
-    return () => {
-      for (const [target, type, listener, capture] of listeners) {
-        target.removeEventListener(type, listener, capture);
-      }
-      stopDismiss?.();
-    };
+    if (nativeClosedBy) return;
+    return listenDialogDismiss(dialog, { modal, lightDismiss });
   }, [dialog, modal, lightDismiss, experimental_closedBy]);
 
   // A component's own dismissal gesture (Drawer's swipe): a fact, through `requestClose()`.

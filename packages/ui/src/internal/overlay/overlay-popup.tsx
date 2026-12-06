@@ -1,10 +1,10 @@
 "use client";
 // The pieces Dialog.Popup shares with usePopoverPopup (Popover, Menu, Combobox); the close /
-// echo / refused-fact flags and the show wrapper are in overlay-show.ts, the apply effect in
+// echo / quiet-show flags and the show wrapper are in overlay-show.ts, the apply effect in
 // use-apply-open-state.ts. The two stay separate: Dialog has showModal / show, `close` /
 // `cancel` / `submit` and light dismiss. What they still write twice: mount reconciliation, the
 // platform listeners and the JS-free `autofocus` write.
-import { Activity, useInsertionEffect, useLayoutEffect, useRef, useState } from "react";
+import { Activity, useEffect, useInsertionEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode, RefObject, ViewTransitionClass } from "react";
 import { ToolbarContext } from "../toolbar-context.js";
 import { useDevAdvice } from "../use-dev-warning.js";
@@ -249,4 +249,20 @@ export function useJsFreePropWarnings(
         "`defaultOpen={false}`, `open`, `openChangeAction` or `onOpenChange` to the Root (on a " +
         "NavigationMenu, to the Item).",
   );
+}
+
+/**
+ * Whether the Popup is mounted, for the replay of a fact whose element remounted before its
+ * event (#159). A passive effect: a Suspense hide detaches the element's ref (and runs layout
+ * cleanups) but keeps passive effects, so a hidden Popup still counts as mounted. Both Popups.
+ */
+export function useMountedRef(): RefObject<boolean> {
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  return mounted;
 }
