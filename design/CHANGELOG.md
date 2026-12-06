@@ -22031,3 +22031,17 @@ the paragraph after the table).
   urgent; a value alone with no known text (stays) and with a known text (rolls back to it); a
   known value answered with the parent's own text, in a transition and urgent (pins the first
   fix: without it the urgent row rolls back to "Mango").
+
+## 2026-12-06, #280 review follow-up (`dev/280`)
+
+From `memo/reviewer/review-280.md` (of 9cfcf5db). Changed: `combobox.md` 2.2 (the paragraph on
+a pick answered with another value is its own paragraph, after the `itemToString` example).
+
+- Finding 1 (a create option whose text equals the name) is fixed in code by the follow-up
+  entry above rather than documented as a caveat.
+- Finding 2: the "known value answered with the parent's own text" rows now edit and blur; the
+  urgent row fails when the new branch keeps the pick's record (mutation M1), because the
+  parent's text is then never learnt for a1 and the blur reverts to "Mango".
+- Finding 3: the value-alone rows assert the text (it stays with no known text; it rolls back
+  to the known one).
+- Finding 4: the wording above. SKILL.md's create-option line corrected to the follow-up rule.

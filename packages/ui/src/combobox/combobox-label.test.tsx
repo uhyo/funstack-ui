@@ -1134,6 +1134,12 @@ describe("Combobox: a parent that adopts another value with its text (#280)", ()
       expect(screen.getByTestId("parent-value")).toHaveTextContent("a1");
       expect(input().value).toBe("Zed");
       expect(texts.mock.lastCall![1].reason).toBe("activate");
+      // "Zed" replaced a1's older entry: an edit reverts to it (review-280 finding 2: the urgent
+      // shape must drop the pick's record, or the entry is never written).
+      await typeText(user, "x");
+      await user.click(screen.getByTestId("elsewhere"));
+      await flushTasks(2);
+      expect(input().value).toBe("Zed");
     },
   );
 });

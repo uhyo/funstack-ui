@@ -223,16 +223,7 @@ urgent write, a controlled parent's `setText` included, becomes a transition upd
 reaches the boundary.
 
 The library never writes the text because the **`value` prop changed** (a controlled parent
-set a new value, `defaultValue` at mount). This holds while a pick is in flight too: a parent
-that answers the pick with **another value and a text for it in the same update** (a "create new"
-option, `new:Zed`, answered with the created record's id and `"Zed"`, urgently or in one
-transition) has chosen the text, and the rollback of the third row does not run over it; the
-text becomes the label of the value committed (2.3). A parent that commits another value
-**alone** gets the rollback to the label cache's text for the value it committed. When the cache
-has no text for that value (a record just created), there is nothing to roll back to: the text
-in the input stays and becomes its entry, as for any value changed alone (2.3). The Root cannot
-see a `setText` that repeats the text already shown (the create option's `label` is the typed
-name), so that parent is served by this case. Then the text is what the consumer passes as
+set a new value, `defaultValue` at mount). Then the text is what the consumer passes as
 `defaultInputValue` / `inputValue`; development warns once when `value` / `defaultValue` is
 non-null at mount and neither text prop is given, because the input would show nothing for a
 selection. This keeps the Root free of an `itemToString` function (which a Server Component
@@ -241,6 +232,17 @@ could not pass anyway) at the cost of one extra prop at the call site for a pres
 ```tsx
 <Combobox.Root defaultValue={user.countryCode} defaultInputValue={user.countryName}>
 ```
+
+**A pick answered with another value.** That rule holds while a pick is in flight too. A parent
+that answers the pick with **another value and a text for it in the same update** (a "create
+new" option, `new:Zed`, answered with the created record's id and `"Zed"`, urgently or in one
+transition) has chosen the text: the rollback of the third row does not run over it, and the
+text becomes the label of the value committed (2.3). A parent that commits another value
+**alone** gets the rollback to the label cache's text for the value it committed. When the
+cache has no text for that value (a record just created), there is nothing to roll back to: the
+text in the input stays and becomes its entry, as for any value changed alone (2.3). The Root
+cannot see a `setText` that repeats the text already shown (the create option's `label` is the
+typed name), so that parent is served by this case.
 
 ### 2.3 The label cache
 
