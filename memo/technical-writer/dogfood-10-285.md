@@ -33,11 +33,11 @@
 
 ## Not documented: reported to the PO as possible bugs
 
-- **F8**: the submenu hover open passes React's `onPointerEnter` `nativeEvent`, which is a
+- **F8** (#286): the submenu hover open passes React's `onPointerEnter` `nativeEvent`, which is a
   `pointerout` (or a `pointerover`) because of React's EnterLeave plugin. The design says
   `pointerenter`. The hover close has the same problem (`pointerout`, not `pointerleave`). Files:
   menu-submenu-trigger.tsx:169-174, menu-popup.tsx:407-410.
-- **F15**: the first pick's value commit and listbox close wait for the results for `""`. The
+- **F15** (#287): the first pick's value commit and listbox close wait for the results for `""`. The
   close hold keeps the List mounted, and a non-urgent render gives `useDeferredValue` the new
   `query=""`, so the List suspends inside a visible boundary. A jsdom probe reproduced it with a
   controlled value, a sync action, and plain uncontrolled. Probe:
