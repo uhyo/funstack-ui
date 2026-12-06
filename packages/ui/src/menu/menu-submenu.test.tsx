@@ -349,6 +349,47 @@ describe("submenus", () => {
       expect(event?.target).toBe(item("move"));
     });
 
+    // Not owned (conventions 7.4): the hover intent listens natively, so the consumer's handlers
+    // run beside it (#286).
+    it("a consumer's `onPointerEnter` / `onPointerLeave` run, and hover intent still works", async () => {
+      const user = setupUser();
+      const subAction = vi.fn<OpenAction>();
+      const triggerEnter = vi.fn();
+      const triggerLeave = vi.fn();
+      const popupEnter = vi.fn();
+      const popupLeave = vi.fn();
+      render(
+        <Harness
+          content={
+            <SubmenuContent
+              sub={{ openChangeAction: subAction }}
+              subTrigger={{ onPointerEnter: triggerEnter, onPointerLeave: triggerLeave }}
+              subPopup={{ onPointerEnter: popupEnter, onPointerLeave: popupLeave }}
+            />
+          }
+        />,
+      );
+      await openMenu(user);
+      vi.useFakeTimers();
+      fireEvent.pointerEnter(item("move"), { pointerType: "mouse" });
+      expect(triggerEnter).toHaveBeenCalledTimes(1);
+      await advance(110);
+      expect(isOpen(sub())).toBe(true);
+      expect(subAction.mock.calls[0]![1].event?.type).toBe("pointerenter");
+      fireEvent.pointerLeave(item("move"), { pointerType: "mouse" });
+      expect(triggerLeave).toHaveBeenCalledTimes(1);
+      await advance(100);
+      fireEvent.pointerEnter(sub(), { pointerType: "mouse" });
+      expect(popupEnter).toHaveBeenCalledTimes(1);
+      await advance(500);
+      expect(isOpen(sub())).toBe(true);
+      fireEvent.pointerLeave(sub(), { pointerType: "mouse" });
+      expect(popupLeave).toHaveBeenCalledTimes(1);
+      await advance(160);
+      expect(isOpen(sub())).toBe(false);
+      expect(subAction.mock.calls.at(-1)![1].event?.type).toBe("pointerleave");
+    });
+
     // React builds `onPointerEnter` / `onPointerLeave` from `pointerover` / `pointerout`; the
     // hover intent listens to the native boundary events only (#286).
     it("`pointerover` / `pointerout` alone start no hover intent", async () => {

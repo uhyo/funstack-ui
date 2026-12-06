@@ -10,6 +10,7 @@ import type {
   MenuOpenChangeDetails,
   MenuPopupProps,
   MenuRootProps,
+  MenuSubmenuTriggerProps,
 } from "../menu/index.js";
 
 export type OpenAction = (next: boolean, details: MenuOpenChangeDetails) => unknown;
@@ -56,10 +57,12 @@ export function Harness({ root, popup, content, boundary }: HarnessProps) {
 /** A menu with a submenu ("Move to" > Inbox / Later) between two items. */
 export function SubmenuContent({
   sub,
+  subTrigger,
   subPopup,
   onItem,
 }: {
   sub?: Partial<MenuRootProps>;
+  subTrigger?: Partial<MenuSubmenuTriggerProps>;
   subPopup?: Partial<MenuPopupProps>;
   onItem?: (details: MenuItemActionDetails) => unknown;
 }) {
@@ -67,7 +70,9 @@ export function SubmenuContent({
     <>
       <Menu.Item data-testid="rename">Rename</Menu.Item>
       <Menu.Root {...sub}>
-        <Menu.SubmenuTrigger data-testid="move">Move to</Menu.SubmenuTrigger>
+        <Menu.SubmenuTrigger data-testid="move" {...subTrigger}>
+          Move to
+        </Menu.SubmenuTrigger>
         <Menu.Popup data-testid="subpopup" {...subPopup}>
           <Menu.Item data-testid="inbox" action={onItem}>
             Inbox

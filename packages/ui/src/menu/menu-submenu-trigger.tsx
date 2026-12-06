@@ -38,8 +38,6 @@ export interface MenuSubmenuTriggerProps extends Omit<
   | "command"
   | "popoverTarget"
   | "popoverTargetAction"
-  | "onPointerEnter"
-  | "onPointerLeave"
   | "className"
   | "style"
   | "children"
@@ -66,8 +64,9 @@ export interface MenuSubmenuTriggerProps extends Omit<
  * Owned keys (conventions 1.2), omitted from the props type: the Trigger's (`type`, `id`,
  * `popoverTarget`, `aria-haspopup`, `aria-expanded`; `commandfor`, `command` and
  * `popoverTargetAction`, never written) and the item's (`role`, `tabIndex`, `aria-disabled`,
- * `onClick`, `onKeyDown`, `onPointerMove`, `onPointerEnter`, `onPointerLeave`). Also owned:
- * `disabled` (absent), `data-open`, `data-pending`, `data-disabled`, `data-fsui-typeahead`.
+ * `onClick`, `onKeyDown`, `onPointerMove`). Also owned: `disabled` (absent), `data-open`,
+ * `data-pending`, `data-disabled`, `data-fsui-typeahead`. The hover intent listens with
+ * `addEventListener`, so your `onPointerEnter` / `onPointerLeave` pass through and run.
  *
  * @see https://ui.funstack.work/components/menu
  */

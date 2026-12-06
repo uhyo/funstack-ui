@@ -89,8 +89,6 @@ export interface MenuPopupProps extends Omit<
   | "onBlur"
   | "onMouseDown"
   | "onContextMenu"
-  | "onPointerEnter"
-  | "onPointerLeave"
   | "onToggle"
   | "onBeforeToggle"
   | "className"
@@ -192,10 +190,11 @@ const FOCUSABLE_SELECTOR =
  * Owned keys (conventions 1.5): `id`, `popover`, `role`, `tabIndex`, `focusgroup` (the token
  * list with the flag, removed otherwise), `onKeyDown`, `onBlur`, `onMouseDown` (a press on
  * non-item space keeps focus on the current item), `onContextMenu` (no native menu over this
- * one), `onPointerEnter` / `onPointerLeave`, `data-side` / `data-align` unless `side` is `null`
+ * one), `data-side` / `data-align` unless `side` is `null`
  * or the menu is placed at a point, `data-context` for an open from a `Menu.ContextTrigger`,
  * and `data-submenu` on a submenu's popup. `aria-labelledby` (the Trigger's id) is token-merged
- * with yours, so it stays in the props type.
+ * with yours, so it stays in the props type. A submenu's hover intent listens with
+ * `addEventListener`, so your `onPointerEnter` / `onPointerLeave` pass through and run.
  * Such an open is placed at the pointer: `--menu-point-x` / `--menu-point-y` inline and, unless
  * `side` is `null`, `top` and `left` (`right` for an RTL popup) at the point with the library's
  * `@position-try` fallbacks, whose rules it renders as a hoisted `<style>`. A top-level menu
