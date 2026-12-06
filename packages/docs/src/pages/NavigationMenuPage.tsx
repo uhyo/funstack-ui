@@ -88,9 +88,10 @@ export function NavigationMenuPage() {
         <strong>JS-free mode</strong>: the browser toggles the panel and the content is always
         mounted. Any of them selects <strong>library mode</strong>: the Trigger's click is a
         request, the content mounts on open, and the closes the browser performs are facts. With{" "}
-        <code>openChangeAction</code> or <code>open</code> the request is awaited in the Item&apos;s
-        transition; without either it is written at once, and nothing waits. The mode is fixed at
-        mount, and the two can be mixed in one navigation.
+        <code>openChangeAction</code> the request is awaited in the Item&apos;s transition; without
+        it, it is written at once and nothing waits (a controlled Item without{" "}
+        <code>openChangeAction</code> drops an open; see <code>onOpenChange</code>). The mode is
+        fixed at mount, and the two can be mixed in one navigation.
       </p>
       <Table
         head={["Close", "Who", "Library mode channel", "`reason`"]}
