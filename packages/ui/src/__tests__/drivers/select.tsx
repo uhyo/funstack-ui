@@ -27,8 +27,11 @@ let selectedContentWarned = false;
  * asserting no `console.error` do not depend on running after another row that rendered one (#101:
  * failed under --sequence.shuffle). The `jsdom` project shares one module graph between the files
  * of a worker (#107), React's included, so only the first warm-up in a graph sees the warning;
- * this module lives exactly as long as that graph, so its flag tells which call is the first. The
- * expectation fails the day React stops warning: drop the warm-up then.
+ * this module lives exactly as long as that graph, so its flag tells which call is the first.
+ * Other files render a Select.Value without the warm-up (render-sweep, part-references, the Field
+ * rows), so the first warm-up in a graph may come after React has warned: it accepts the warning
+ * or nothing, and nothing else (#288: the file order of a worker changed and select.test.tsx
+ * failed). Later calls expect no error at all.
  */
 export function takeSelectedContentWarning(): void {
   const error = silenceErrors();
@@ -45,10 +48,10 @@ export function takeSelectedContentWarning(): void {
   if (selectedContentWarned) {
     expect(error).not.toHaveBeenCalled();
   } else {
-    expect(error).toHaveBeenCalledWith(
-      expect.stringContaining("is unrecognized"),
-      "selectedcontent",
-    );
+    for (const call of error.mock.calls) {
+      expect(call).toEqual([expect.stringContaining("is unrecognized"), "selectedcontent"]);
+    }
+    expect(error.mock.calls.length).toBeLessThanOrEqual(1);
     selectedContentWarned = true;
   }
   error.mockRestore();
