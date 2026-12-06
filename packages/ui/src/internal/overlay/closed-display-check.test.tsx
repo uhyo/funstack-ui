@@ -4,10 +4,12 @@
 // rows drive every Popup; the exit animation wait and the real UA styles are in
 // closed-display-check.browser.test.tsx.
 import { act, render, screen } from "@testing-library/react";
+import type { CSSProperties } from "react";
 import { describe, expect, it } from "vitest";
 import { onCleanup } from "../../__tests__/cleanups.js";
-import { silenceErrors } from "../../__tests__/helpers.js";
+import { hydrateFromServer, silenceErrors } from "../../__tests__/helpers.js";
 import { TWO_STEP_POPUPS } from "../../__tests__/two-step-popups.js";
+import { Menu } from "../../menu/index.js";
 import { NavigationMenu } from "../../navigation-menu/index.js";
 import { Popover } from "../../popover/index.js";
 import { createToastManager, Toast } from "../../toast/index.js";
@@ -178,6 +180,81 @@ describe("a closed Popup shown by an author display (#284)", () => {
     // The region attaches inside its portal host before the host is in the document.
     await act(async () => {});
     expect(displayErrors(error)).toEqual([expect.stringContaining(`Toast.Viewport: ${MESSAGE}`)]);
+  });
+
+  describe("one message per part and cause (#298)", () => {
+    function Row({ id, style }: { id: string; style?: CSSProperties }) {
+      return (
+        <Menu.Root>
+          <Menu.Trigger>Actions {id}</Menu.Trigger>
+          <Menu.Popup className="menu" style={style} aria-label={`Actions ${id}`}>
+            <Menu.Item>Edit</Menu.Item>
+          </Menu.Popup>
+        </Menu.Root>
+      );
+    }
+
+    it("four rows with the same class rule: one message", () => {
+      const error = silenceErrors();
+      addStyle(".menu { display: flex; }");
+      render(
+        <>
+          {["a", "b", "c", "d"].map((id) => (
+            <Row key={id} id={id} />
+          ))}
+        </>,
+      );
+      expect(displayErrors(error)).toEqual([expect.stringContaining(`Menu.Popup: ${MESSAGE}`)]);
+    });
+
+    it("a style and a stylesheet rule on the same part: one message each", () => {
+      const error = silenceErrors();
+      addStyle(".menu { display: flex; }");
+      render(
+        <>
+          <Row id="a" />
+          <Row id="b" />
+          <Row id="c" style={{ display: "grid" }} />
+          <Row id="d" style={{ display: "grid" }} />
+        </>,
+      );
+      expect(displayErrors(error)).toEqual([
+        expect.stringContaining("a stylesheet rule (display: flex"),
+        expect.stringContaining("`style` (display: grid)"),
+      ]);
+    });
+
+    it("another part with the same rule has its own message", () => {
+      const error = silenceErrors();
+      addStyle(".menu { display: flex; }");
+      render(
+        <>
+          <Row id="a" />
+          <Popover.Root>
+            <Popover.Trigger>Filters</Popover.Trigger>
+            <Popover.Popup className="menu" aria-label="Filters">
+              Content
+            </Popover.Popup>
+          </Popover.Root>
+        </>,
+      );
+      expect(displayErrors(error)).toEqual([
+        expect.stringContaining("Menu.Popup:"),
+        expect.stringContaining("Popover.Popup:"),
+      ]);
+    });
+
+    it("a hydrated Toast.Viewport logs once (its region is replaced by the portalled one)", async () => {
+      const error = silenceErrors();
+      const manager = createToastManager();
+      await hydrateFromServer(
+        <Toast.Viewport manager={manager} style={{ display: "flex" }}>
+          {() => null}
+        </Toast.Viewport>,
+      );
+      await act(async () => {});
+      expect(displayErrors(error)).toEqual([expect.stringContaining(`Toast.Viewport: ${MESSAGE}`)]);
+    });
   });
 
   it("`display: none` in the author style does not warn", () => {

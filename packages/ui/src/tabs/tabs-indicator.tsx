@@ -6,6 +6,7 @@ import { useRender } from "../internal/use-render.js";
 import { useTabsContext } from "./tabs-context.js";
 import type { TabsOrientation } from "./tabs-context.js";
 import { anchorName } from "./tabs-ids.js";
+import { useIndicatorCheck } from "./use-indicator-check.js";
 
 /**
  * State of `Tabs.Indicator`, passed to the function forms of `className`, `style`, `children` and
@@ -64,6 +65,8 @@ export function TabsIndicator({ className, style, children, render, ...rest }: T
     orientation: ctx.orientation,
   };
   const anchor = value === null ? undefined : anchorName(ctx.rootId, value);
+  // Development hint: an Indicator positioned without anchor sizing draws nothing (#298).
+  const check = useIndicatorCheck(value !== null);
 
   return useRender<ComponentPropsWithRef<"span">, TabsIndicatorState>({
     defaultElement: "span",
@@ -74,6 +77,7 @@ export function TabsIndicator({ className, style, children, render, ...rest }: T
     style,
     libraryStyle: anchor === undefined ? undefined : ({ positionAnchor: anchor } as CSSProperties),
     styleId: `${ctx.rootId}-indicator`,
+    ref: check,
     children,
     props: rest,
     libraryProps: {

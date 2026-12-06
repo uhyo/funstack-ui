@@ -89,7 +89,7 @@ Import path, parts, main state props, must-know rules. The rest is on `component
 - `Toggle` (`@funstack/ui/toggle`): `pressed` / `defaultPressed` / `pressedChangeAction`.
 - `ToggleGroup` (`@funstack/ui/toggle-group`): `Root`, `Item`. `value` is `readonly string[]`, or `string | null` with `exclusive`; `details` has `added` / `removed`.
 - `Toolbar` (`@funstack/ui/toolbar`): `Root`, `Separator`. Any focusable descendant is an item. A disabled library `Button`, `Toggle`, `ToggleGroup.Item` or overlay Trigger inside stays focusable (`aria-disabled`): style `[data-disabled]`, not `:disabled`.
-- `Tabs` (`@funstack/ui/tabs`): `Root`, `List`, `Tab`, `Panel`, `Indicator`. `value` / `defaultValue` / `valueChangeAction`.
+- `Tabs` (`@funstack/ui/tabs`): `Root`, `List`, `Tab`, `Panel`, `Indicator`. `value` / `defaultValue` / `valueChangeAction`. Size the Indicator from the Tab: `left: anchor(left); width: anchor-size(width)` (an empty span otherwise has no width; dev warns).
 - `Accordion` (`@funstack/ui/accordion`): `Root`, `Item` (`<details>`), `Trigger` (`<summary>`), `Panel`. `value` / `valueChangeAction`; `exclusive` for one open item. Without them it needs no JavaScript: style `:open`, not `state.open`.
 - `Collapsible` (`@funstack/ui/collapsible`): `Root` (`<details>`), `Trigger`, `Panel`. `open` / `defaultOpen` / `openChangeAction`. One disclosure; use it rather than a lone `Accordion.Item`.
 - `NavigationMenu` (`@funstack/ui/navigation-menu`): `Root`, `List`, `Item`, `Trigger`, `Popup`, `Link`. Open props on `Item`. Site navigation, not a menu (no menu roles, no arrow keys); mark the current page with `aria-current="page"` yourself.

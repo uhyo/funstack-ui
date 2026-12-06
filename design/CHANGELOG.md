@@ -22695,3 +22695,38 @@ it):** `dialog.md` 7's bullet says that on Windows, where `contextmenu` fires at
 right-button drag that starts inside a non-modal dialog and is released outside closes it,
 unlike the `click` path; it also says that inside means on the composed path. The Dialog docs
 page says the same about Windows.
+
+## 2026-12-07, #298: dev message follow-ups (`dev/298`)
+
+From dogfood run 11, F3 and F13 (`memo/product-owner/dogfood-11-friction.md`), and the optional
+points of the #284 review (`memo/reviewer/review-284.md`). Rules: conventions 9.5 (the closed
+popup bullet amended, a new Tabs.Indicator bullet); tabs.md section 10 (the Indicator note).
+
+- **One closed-display message per part and cause.** Four rows of Menu, HoverCard and Popover
+  with a `display` class gave 25 lines. The key is now part, cause (`style` or a stylesheet) and
+  the computed `display` (`warnOnce`, reset per test by `vitest.setup.ts`); an element already
+  read is not read again (a `WeakSet`).
+- **Toast.Viewport logged twice:** only on hydration. The hydration render places the region
+  inline (it matches the server HTML); every later render portals it into the library's host
+  (`use-modal-portal-host.ts`), so React replaces the hydrated `<section>` with a new one, and
+  per-element dedupe reported both. A client-only render and StrictMode log once (browser probe:
+  plain 1, StrictMode 1, hydrated 2). The per-cause key fixes it; a jsdom row hydrates a Viewport.
+- **Paused animations** no longer hold the check: it waits only on `playState === "running"`
+  finite animations (a `.x { display: grid; animation: a 1s paused }` popup logged nothing).
+- **Dead guard removed:** `toggle` and `close` do not bubble, so `event.target !== element`
+  never held.
+- **Tabs.Indicator hint** (F13): `tabs/use-indicator-check.ts`, a callback ref passed to
+  `useRender`. Advice, not an error (9.5: the Tabs work, the decoration is missing). The
+  conditions (anchor positioning supported, shown, absolute or fixed, parent laid out, no
+  content and no pseudo content, zero width or height) keep it to the case the dogfood hit; a
+  `@starting-style` entry from zero width is waited out. Not detected: an Indicator that is
+  visible but in the wrong place (`left: 0; right: 0`), an unstyled (static) one, one inside a
+  subtree hidden at attach that is shown later.
+- **Tests.** jsdom (`closed-display-check.test.tsx`): four rows one message, style and
+  stylesheet one each, another part its own, a hydrated Toast.Viewport once. Browser:
+  `closed-display-check.browser.test.tsx` adds the paused-animation row;
+  `tabs/indicator-check.browser.test.tsx` (the dogfood CSS warns once for two Tabs and names
+  `width`; anchored, unstyled, pseudo-drawn, hidden subtree and a `@starting-style` entry do not;
+  a selection appearing later is checked; an engine without anchor positioning does not).
+  Mutations: per-element keys fail three jsdom rows; the old `!== "finished"` filter fails the
+  paused row; dropping the animation wait or the pseudo-content guard fails the Indicator rows.

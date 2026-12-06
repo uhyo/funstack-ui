@@ -155,6 +155,17 @@ describe("a closed Popup shown by an author display (#284)", () => {
     expect(displayErrors(error)[0]).toContain("for a closed <dialog>");
   });
 
+  // #298 (review of #284): a paused finite animation is no exit; the check reads at once.
+  it("a paused finite animation does not hold the check", async () => {
+    const error = silenceErrors();
+    addStyle(`@keyframes fsui-probe { to { opacity: 0.5; } }
+      .paused { display: grid; animation: fsui-probe 1s paused; }`);
+    render(<Filters className="paused" />);
+    expect(popup().getAnimations()[0]?.playState).toBe("paused");
+    await flushFor();
+    expect(displayErrors(error)).toEqual([expect.stringContaining("a stylesheet rule")]);
+  });
+
   it("a Tooltip with an inline display warns", () => {
     const error = silenceErrors();
     render(

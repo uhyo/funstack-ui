@@ -1,5 +1,6 @@
 "use client";
 import { useCallback } from "react";
+import { warnOnce } from "../dev-warn.js";
 import { isPopoverOpen } from "./popover-open.js";
 
 const isDev = process.env.NODE_ENV !== "production";
@@ -14,7 +15,7 @@ export type ClosedDisplayCheck = (element: HTMLElement) => () => void;
  * Checked when the element attaches and after each close (the `toggle` of a popover, the `close`
  * of a `<dialog>` that is not one), once the element's own exit animations have finished (a
  * `transition-behavior: allow-discrete` exit keeps `display` until it ends). Logs one
- * `console.error` per element.
+ * `console.error` per part, cause (`style` or a stylesheet) and `display` value (`warnOnce`).
  *
  * The result is a callback ref (merge it with the part's own) or a function to call from the
  * part's own ref; its result removes the listeners. In production the hook is a no-op that
@@ -47,8 +48,8 @@ function useClosedDisplayCheckDev(part: string): ClosedDisplayCheck {
         : element.tagName === "DIALOG"
           ? "close"
           : null;
+      // `toggle` and `close` do not bubble: every event heard is the element's own.
       const onClose = (event: Event): void => {
-        if (event.target !== element) return;
         if (type === "toggle" && (event as ToggleEvent).newState !== "closed") return;
         checkClosedDisplay(element, part);
       };
@@ -62,8 +63,8 @@ function useClosedDisplayCheckDev(part: string): ClosedDisplayCheck {
   );
 }
 
-// Elements already warned about: one message per element.
-const warned = new WeakSet<Element>();
+// Elements already reported (or covered by a message logged for another element): not read again.
+const reported = new WeakSet<Element>();
 
 // How many times a check waits for exit animations before giving up (an exit restarted over and
 // over would otherwise keep a chain of waits alive).
@@ -81,17 +82,20 @@ function hiddenByPlatform(element: HTMLElement): boolean {
   return element.tagName === "DIALOG" && !dialogOpen;
 }
 
-/** The element's own running animations that end (a CSS exit transition, a WAAPI exit). */
+/**
+ * The element's own running animations that end (a CSS exit transition, a WAAPI exit). A paused
+ * one is no exit: waiting on it would never read `display`.
+ */
 function runningExits(element: HTMLElement): Animation[] {
   if (typeof element.getAnimations !== "function") return [];
   return element.getAnimations().filter((animation) => {
     const end = animation.effect?.getComputedTiming().endTime;
-    return typeof end === "number" && Number.isFinite(end) && animation.playState !== "finished";
+    return typeof end === "number" && Number.isFinite(end) && animation.playState === "running";
   });
 }
 
 function checkClosedDisplay(element: HTMLElement, part: string, waits = 0): void {
-  if (warned.has(element) || !element.isConnected || !hiddenByPlatform(element)) return;
+  if (reported.has(element) || !element.isConnected || !hiddenByPlatform(element)) return;
   // `getAnimations()` flushes style, so an exit the close just started is in the list.
   const exits = runningExits(element);
   if (exits.length > 0) {
@@ -108,8 +112,14 @@ function checkClosedDisplay(element: HTMLElement, part: string, waits = 0): void
   const display = view.getComputedStyle(element).display;
   // `""`: an engine (or jsdom on a document without a window) that computes nothing.
   if (display === "none" || display === "") return;
-  warned.add(element);
-  console.error(closedDisplayMessage(part, element, display));
+  reported.add(element);
+  // One message per part and cause (#298): the rows of a list, or the hydrated region Toast
+  // replaces with its portalled one, repeat the same mistake.
+  const inline = element.style.display !== "";
+  warnOnce(
+    `closed-display:${part}:${inline ? "style" : "stylesheet"}:${display}`,
+    closedDisplayMessage(part, element, display),
+  );
 }
 
 function closedDisplayMessage(part: string, element: HTMLElement, display: string): string {

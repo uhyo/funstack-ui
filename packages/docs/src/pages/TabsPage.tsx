@@ -282,6 +282,11 @@ export function TabsPage() {
 .tab[aria-disabled="true"] { opacity: 0.4; }
 .tabs[data-pending] .panel { opacity: 0.6; transition: opacity 150ms 150ms; }
 .indicator { position: absolute; left: anchor(left); width: anchor-size(width); transition: left 200ms, width 200ms; }`}</CodeBlock>
+      <p>
+        The Indicator is an empty <code>&lt;span&gt;</code>: without <code>anchor-size()</code> (or
+        another width) it has no width and draws nothing. In development an absolutely positioned
+        Indicator with no width or height logs a <code>console.warn</code> naming the fix.
+      </p>
 
       <h3 id="keyboard-and-aria">Keyboard and ARIA</h3>
       <Table

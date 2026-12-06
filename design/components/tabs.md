@@ -723,6 +723,8 @@ Consequences, stated so nobody is surprised:
   `anchor-size()` values (WPT `anchor-transition-default.html`); Gecko does not yet
   (`docs/research/popover-anchor-tooltip.md`), so in Firefox the indicator jumps. That is a
   missing animation, not a broken feature, and the library ships no JS measurement fallback.
+  In development an absolutely positioned, empty Indicator with no width or height gets a
+  `console.warn` naming the anchor sizing it lacks (conventions 9.5, #298).
 - `Tab`: `<button …/>`, never wrapped.
 
 Types added per dispatch: `fsui-tabs`, and `fsui-tabs-next` or `fsui-tabs-prev` when both the
