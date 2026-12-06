@@ -55,6 +55,9 @@ The name is a contract, and it separates requests from facts:
 Most state has only an action. Where both kinds of change exist (an overlay's `open`), a component
 offers both props, `openChangeAction` and `onOpenChange`.
 
+Observing is neither: an app that logs or measures what the components do listens on one app-level
+channel (`<EventLogProvider onEvent>`), which never decides and never delays a component.
+
 Consequences:
 
 - Components expose **pending state** (e.g. a `data-pending` attribute or render-prop value) while an
