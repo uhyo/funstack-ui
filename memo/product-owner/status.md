@@ -598,3 +598,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-06 MERGED dev/281 8dfc396a (#281 closed; follow-up #292), dev/287+280 16aec25e (#280 #287 closed). All dogfood-10 work merged except #284 (dev warn display), #288 (non-overlay request handlers), #289 #290 #291 #292 follow-ups. dev-280 on dev/287b small follow-ups. Next: master CI, propose beta.13.
 2026-12-06 #288 decisions: minimal entry, scope-only identity. arch-282 writing rules on docs/288. beta.13 release in progress (bump e64eb60d).
 2026-12-06 0.1.0-beta.13 RELEASED (latest=beta=beta.13; publish+deploy green). Notes: memo/product-owner/notes-beta13.md. dev-282 implementing #288 v1 on docs/288.
+2026-12-06 MERGED dev/288 6ea42968 (#288 EventLogProvider v1, closed). Open: user to confirm 16.5 limits before later phases. Remaining small: #284 #289 #290 #291 #292.
