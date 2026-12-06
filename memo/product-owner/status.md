@@ -603,3 +603,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-06 0.1.0-beta.14 RELEASED (latest=beta=beta.14; publish+deploy green). Open: #284 #289 #290 #291 #292 #293 (event log later phases).
 2026-12-07 User: defer #293; do small issues then dogfood run 11. Cleaned old worktrees/branches (kept wip-281-on-283 local branch). Spawned dev-284, dev-289, dev-290, dev-291 (#291+#292; PO decision: Dialog lightDismiss right-click -> extend #281 if Firefox/WebKit close natively, else document).
 2026-12-07 MERGED dev/290 (#290 closed; PO-reviewed, docs-only). rev-289 reviewing dev/289 (Tooltip #273 repro, tests+docs only).
+2026-12-07 MERGED dev/289 (#289 closed; Tooltip also hits #273; workaround design -> #294 for Tooltip+HoverCard, also HoverCard wording).
