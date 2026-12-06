@@ -22314,3 +22314,18 @@ listbox's content keeps the results it showed").
   public explanation of #214 fits it: #214 is the async-action lane; this is the deferred
   render batched with the pick's transition, which happens with no action too. So the docs
   describe it on their own and link nothing.
+
+## 2026-12-06, #287 review follow-ups (`dev/287b`)
+
+From `memo/reviewer/review-287.md` (findings 1 to 3). Changed: `combobox.md` 6.2 (the closed
+content paragraph names `keepMounted`: its hidden content keeps the old query while closed and
+renders for the live one at the next open, the open not held).
+
+- Rows: the Popup's render-prop `query` (results rendered from the Popup's children; fails with
+  a live Popup `query`); the CSS-exit browser row asserts the held List's frozen state (old
+  options, `data-stale`, `aria-busy`, no `data-empty`, no Empty), required in Chromium, where the
+  content is held through the exit (Firefox has released it by then). Fails with a live List
+  `data-stale`. A live `shownEmpty` still passes: the held List has options, so frozen and live
+  `empty` agree; they differ only for a held List with no options whose staleness changed.
+- SKILL.md: the `components/combobox.md#create-option` reference, left after the #285 chip-label
+  sentence by the merge, moved back after the create-option sentences.

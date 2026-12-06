@@ -1045,7 +1045,10 @@ results for `""` (the full list) are shown as stale until the results for the ne
 deferred open state is `false`), the content parts (`Popup`, `List`, `Empty`) get the `query`
 and `stale` of the last render in which it was open; the Root's own `state.query` stays the
 live one. A closed Popup renders no children, so this matters only for the content held
-through a close (popover.md 4.4: the hiding commit, a CSS exit). It is what keeps a pick's close
+through a close (popover.md 4.4: the hiding commit, a CSS exit) and for a Popup with
+`keepMounted`, whose hidden content keeps the old query while closed: nothing renders it in the
+background for the live query, and the next open renders it for the live `query` (the
+boundary's fallback if that suspends; the open is not held). It is what keeps a pick's close
 free of the search: the pick sets the search to `""` (the label rule below) in the event that
 closes the listbox, and the held List rendered for `""` would suspend under its already shown
 boundary, which makes React hold that commit, the hide and the value transition with it, until
