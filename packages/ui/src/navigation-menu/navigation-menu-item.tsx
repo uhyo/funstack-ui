@@ -54,7 +54,7 @@ export interface NavigationMenuItemProps extends Omit<
 > {
   /**
    * Controlled open state of this Item's panel. `undefined` means uncontrolled (and, with
-   * `defaultOpen`, `openChangeAction` and `onOpenChange` also absent, JS-free mode). A controlled
+   * `defaultOpen`, `openChangeAction`, `onOpenChange` and `onOpenChangeRequest` also absent, JS-free mode). A controlled
    * Item needs `onOpenChange` too: the browser closes the panel without asking.
    */
   open?: boolean;
@@ -72,6 +72,15 @@ export interface NavigationMenuItemProps extends Omit<
    * not awaited. Controlled: set your state directly here (`onOpenChange={setOpen}`).
    */
   onOpenChange?: UrgentChangeHandler<boolean, NavigationMenuOpenChangeDetails>;
+  /**
+   * Requests, observed (conventions 3.9.17): called once for each open or close a part asks for,
+   * synchronously where it is asked and before `openChangeAction`, with or without one. It is
+   * not awaited and puts nothing in a Transition, so without an action nothing waits; it cannot
+   * refuse the request and is not told the outcome. The place to log requests: dismissals go to
+   * `onOpenChange`. `details` is the action's, without `reject`. A throw or a rejected promise
+   * goes to `reportError`.
+   */
+  onOpenChangeRequest?: UrgentChangeHandler<boolean, NavigationMenuOpenChangeDetails>;
   /** Class name, or a function of the part's state that returns one. */
   className?: StateValue<string | undefined, NavigationMenuItemState>;
   /** Inline style, or a function of the part's state that returns one. */
@@ -85,7 +94,7 @@ export interface NavigationMenuItemProps extends Omit<
 /**
  * One top-level entry, an `<li>`, and the owner of one flyout: the id the Trigger and Popup share
  * and the open state, with Popover's two modes (design 2). Without `open`, `defaultOpen`,
- * `openChangeAction` and `onOpenChange` the Item runs in **JS-free mode**: the browser toggles
+ * `openChangeAction`, `onOpenChange` and `onOpenChangeRequest` the Item runs in **JS-free mode**: the browser toggles
  * the panel. With any of them it runs in **library mode**: opening and the closes a part asks for
  * (Trigger, a followed Link) are requests through `openChangeAction`; dismissals are facts for
  * `onOpenChange`.
@@ -105,6 +114,7 @@ export function NavigationMenuItem({
   defaultOpen,
   openChangeAction,
   onOpenChange,
+  onOpenChangeRequest,
   className,
   style,
   children,
@@ -118,6 +128,7 @@ export function NavigationMenuItem({
     defaultOpen,
     openChangeAction,
     onOpenChange,
+    onOpenChangeRequest,
     details: popoverDetails,
   });
   const { mode, popupRef, intended, hiddenBeforeToggle, requestClose, recordCloseIntent } = context;

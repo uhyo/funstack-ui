@@ -1481,3 +1481,74 @@ describe("HoverCard: a controlled Root without openChangeAction (#256)", () => {
     expect(content()).not.toBeNull();
   });
 });
+
+// #282 (design/overlay-open-state.md 3.9.17): HoverCard has no Trigger click or Close part, so the
+// shared suite's rows are written here against interest.
+describe("onOpenChangeRequest (#282)", () => {
+  type Fn = (next: boolean, details: Details) => void;
+
+  it("the delayed open is observed when its timer fires, not at pointerenter; before the action, without reject", async () => {
+    const order: string[] = [];
+    const request = vi.fn<Fn>(() => void order.push("request"));
+    const action = vi.fn<Fn>(() => void order.push("action"));
+    await renderAsync(
+      <Harness root={{ openChangeAction: action, onOpenChangeRequest: request }} />,
+    );
+    const enter = pointer("pointerenter", trigger());
+    await advance(599);
+    expect(request).not.toHaveBeenCalled();
+    await advance(1);
+    expect(order).toEqual(["request", "action"]);
+    const [next, details] = request.mock.calls[0]!;
+    expect(next).toBe(true);
+    expect(details.reason).toBe("activate");
+    expect(details.event).toBe(enter);
+    expect("reject" in details).toBe(false);
+    expect("reject" in action.mock.calls[0]![1]).toBe(true);
+  });
+
+  it("with onOpenChangeRequest alone: the card opens and nothing is pending", async () => {
+    const request = vi.fn<Fn>();
+    await renderAsync(<Harness root={{ onOpenChangeRequest: request }} />);
+    await hoverOpen();
+    expect(isPopoverOpen(popup())).toBe(true);
+    expectNotPending(trigger());
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it("lost interest while shown is a fact: onOpenChange only", async () => {
+    const request = vi.fn<Fn>();
+    const onOpenChange = vi.fn<Fn>();
+    await renderAsync(<Harness root={{ onOpenChangeRequest: request, onOpenChange }} />);
+    await hoverOpen();
+    request.mockClear();
+    pointer("pointerleave", trigger());
+    await advance(300);
+    await task();
+    expect(isPopoverOpen(popup())).toBe(false);
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it("leaving while the open loads is a request with reason 'dismiss': observed, then the action", async () => {
+    const { Suspender, resolve } = createSuspender();
+    const order: string[] = [];
+    const request = vi.fn<Fn>(() => void order.push("request"));
+    const action = vi.fn<Fn>(() => void order.push("action"));
+    await renderAsync(
+      <Harness
+        root={{ openChangeAction: action, onOpenChangeRequest: request }}
+        content={<Suspender value="slow-282" />}
+      />,
+    );
+    await hoverOpen();
+    const leave = pointer("pointerleave", trigger());
+    await advance(300);
+    expect(order).toEqual(["request", "action", "request", "action"]);
+    expect(request.mock.calls[1]![0]).toBe(false);
+    expect(request.mock.calls[1]![1].reason).toBe("dismiss");
+    expect(request.mock.calls[1]![1].event).toBe(leave);
+    await act(async () => resolve("slow-282"));
+    await task();
+  });
+});

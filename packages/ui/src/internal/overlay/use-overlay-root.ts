@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useId, useInsertionEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
-import { createActionDetails } from "../action/action-details.js";
+import { createActionDetails, handlerDetails } from "../action/action-details.js";
 import { callUrgentHandler } from "../action/call-urgent-handler.js";
 import { dismissShown } from "./fact-hide.js";
 import { isPopoverOpen } from "./popover-open.js";
@@ -222,9 +222,14 @@ export interface UseOverlayRootOptions<
   /** The fact handler (#148): called for a hide the library did not perform. */
   readonly onOpenChange: UrgentChangeHandler<boolean, Details> | undefined;
   /**
+   * The request handler (conventions 3.9.17): called for every request the Root takes up, before
+   * the action or the urgent write. Not an action: it never reaches `useControllableAction`.
+   */
+  readonly onOpenChangeRequest?: UrgentChangeHandler<boolean, Details> | undefined;
+  /**
    * `"library"` forces library mode whatever the props (Menu, which has no JS-free mode). Default:
-   * detected from `open` / `defaultOpen` / `openChangeAction` / `onOpenChange` on the first
-   * render.
+   * detected from `open` / `defaultOpen` / `openChangeAction` / `onOpenChange` /
+   * `onOpenChangeRequest` on the first render.
    */
   readonly mode?: "library";
   /**
@@ -306,6 +311,7 @@ export function useOverlayRoot<
     defaultOpen,
     openChangeAction,
     onOpenChange,
+    onOpenChangeRequest,
     details,
     onDispatch,
   } = options;
@@ -316,13 +322,14 @@ export function useOverlayRoot<
     open !== undefined ||
     defaultOpen !== undefined ||
     openChangeAction !== undefined ||
-    onOpenChange !== undefined;
+    onOpenChange !== undefined ||
+    onOpenChangeRequest !== undefined;
   const mode = useMountFixed<OverlayMode>(
     isLibraryNow ? "library" : "static",
     isDev &&
-      `${part}: the mode changed after mount (\`open\`, \`defaultOpen\`, \`openChangeAction\` ` +
-        "and `onOpenChange` were all absent on one render and present on another). Switching " +
-        "between JS-free and library mode is not supported.",
+      `${part}: the mode changed after mount (\`open\`, \`defaultOpen\`, \`openChangeAction\`, ` +
+        "`onOpenChange` and `onOpenChangeRequest` were all absent on one render and present on " +
+        "another). Switching between JS-free and library mode is not supported.",
   );
   const isLibrary = mode === "library";
   // W1 (conventions 3.9.13): React's `value` without `onChange`. Static only: a handler
@@ -369,6 +376,7 @@ export function useOverlayRoot<
     details,
     onDispatch,
     onOpenChange,
+    onOpenChangeRequest,
     isShown: options.isShown,
     hide: options.hide,
   });
@@ -423,8 +431,14 @@ export function useOverlayRoot<
 
   const send = useCallback(
     (next: boolean, event: Event | undefined, reason: ChangeReason, args: CloseArgs | []): void => {
-      const { details, onDispatch } = callbacks.current;
+      const { details, onDispatch, onOpenChangeRequest } = callbacks.current;
       const built = details(event, reason, ...args);
+      // Conventions 3.9.17: observed where the request is made, before anything else. Its own
+      // copy of the details: `callAction` gives `built` a `reject` (`attachReject` fills the same
+      // object), which the handler must never see, not even through a reference it kept.
+      if (onOpenChangeRequest !== undefined) {
+        callUrgentHandler(onOpenChangeRequest, next, handlerDetails(built));
+      }
       if (next) nextOpenGeneration();
       latestIntentRef.current = next;
       onDispatch?.(next, built);
@@ -463,8 +477,12 @@ export function useOverlayRoot<
         // without the library-hide marker: its `toggle` / `close` is the fact that tells
         // `onOpenChange(false)` with this intent. Nothing is dispatched, nothing is pending.
         const popup = popupRef.current;
-        const { isShown, hide } = callbacks.current;
+        const { isShown, hide, details, onOpenChangeRequest } = callbacks.current;
         if (popup !== null && isShown(popup)) {
+          // Conventions 3.9.14 step 1: asked (3.9.17), then told by the fact.
+          if (onOpenChangeRequest !== undefined) {
+            callUrgentHandler(onOpenChangeRequest, false, details(event, reason, ...args));
+          }
           recordCloseIntent({ reason, event });
           hide(popup, ...args);
         }

@@ -43,7 +43,7 @@ export interface PopoverRootState {
 export interface PopoverRootProps {
   /**
    * Controlled open state. `undefined` means uncontrolled (and, with `defaultOpen`,
-   * `openChangeAction` and `onOpenChange` also absent, JS-free mode). A controlled Root needs
+   * `openChangeAction`, `onOpenChange` and `onOpenChangeRequest` also absent, JS-free mode). A controlled Root needs
    * `onOpenChange` too: the browser closes the popover without asking (development warns).
    */
   open?: boolean;
@@ -76,6 +76,15 @@ export interface PopoverRootProps {
    * goes to `reportError`.
    */
   onOpenChange?: UrgentChangeHandler<boolean, PopoverOpenChangeDetails>;
+  /**
+   * Requests, observed (conventions 3.9.17): called once for each open or close a part asks for,
+   * synchronously where it is asked and before `openChangeAction`, with or without one. It is
+   * not awaited and puts nothing in a Transition, so without an action nothing waits; it cannot
+   * refuse the request and is not told the outcome. The place to log requests: dismissals go to
+   * `onOpenChange`. `details` is the action's, without `reject`. A throw or a rejected promise
+   * goes to `reportError`.
+   */
+  onOpenChangeRequest?: UrgentChangeHandler<boolean, PopoverOpenChangeDetails>;
   /** The parts. The function form receives the optimistic state and must not suspend. */
   children?: StateValue<ReactNode, PopoverRootState>;
 }
@@ -84,7 +93,7 @@ export interface PopoverRootProps {
  * Owns the ids, the mode, the open state and the context. Renders no DOM, so it has no `ref`,
  * `className` or `style`; `pending` is exposed through `children(state)` and the Trigger.
  *
- * Without `open`, `defaultOpen`, `openChangeAction` and `onOpenChange` the Popover runs in
+ * Without `open`, `defaultOpen`, `openChangeAction`, `onOpenChange` and `onOpenChangeRequest` the Popover runs in
  * **JS-free mode**: the Trigger is a native `popovertarget` invoker and the browser owns
  * everything. With any of them it runs in **library mode**: opening and the closes the user asks
  * a part for are requests, transitions through `openChangeAction` (the Trigger shows
@@ -99,6 +108,7 @@ export function PopoverRoot({
   defaultOpen,
   openChangeAction,
   onOpenChange,
+  onOpenChangeRequest,
   children,
 }: PopoverRootProps) {
   const root = usePopoverRoot<PopoverOpenChangeDetails>({
@@ -108,6 +118,7 @@ export function PopoverRoot({
     defaultOpen,
     openChangeAction,
     onOpenChange,
+    onOpenChangeRequest,
     details: popoverDetails,
   });
   // The Popup names a Title and a Description only while they are mounted (conventions 1.1.1).

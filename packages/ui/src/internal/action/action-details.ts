@@ -99,3 +99,13 @@ export function attachReject<D extends ActionDetails>(
   slot.reject = reject;
   return target as D & Rejectable;
 }
+
+/**
+ * A copy of `details` for a request handler (conventions 2.1, "Request handlers"): the same
+ * `event` and fields, its own object, so the `reject` that `attachReject` later puts on the
+ * original (the action's) is never visible through it. Fields are copied shallowly.
+ */
+export function handlerDetails<D extends ActionDetails>(details: D): D {
+  const { event, ...fields } = details;
+  return createActionDetails(event, fields) as unknown as D;
+}

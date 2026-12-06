@@ -745,8 +745,10 @@ call is in the Root's dispatch (`internal/overlay/use-overlay-root.ts`), through
 | A request that changes nothing (the value is already intended), a disabled part, JS-free mode | None. |
 | A Close part with its own `action` | When that action has settled and the close is asked, not in the click. None if a fact closed the popup meanwhile (3.9.5). |
 
-- **`details`** is the object `openChangeAction` receives for the same request, without
-  `reject`: the handler cannot refuse, and nothing it returns is read.
+- **`details`** has the fields and the `event` that `openChangeAction` receives for the same
+  request, without `reject`: the handler cannot refuse, and nothing it returns is read. It is
+  its own object (`handlerDetails` in `internal/action/action-details.ts`), because `callAction`
+  gives the action's object its `reject` in place: a reference the handler keeps never shows it.
 - **It hears attempts.** It is called before the action, so a request the action rejects,
   `details.reject()` refuses, a controlled parent does not adopt, or a later request or a fact
   supersedes (3.9.5) was still observed. The outcome is the action's to know, or the committed

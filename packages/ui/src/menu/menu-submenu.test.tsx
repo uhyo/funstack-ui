@@ -326,6 +326,31 @@ describe("submenus", () => {
       expect(subAction.mock.calls.at(-1)![1].reason).toBe("dismiss");
     });
 
+    // #282 (design/overlay-open-state.md 3.9.17): the hover open and the hover-out close are
+    // requests (the close with `reason: "dismiss"`), observed when their timers fire.
+    it("onOpenChangeRequest hears the hover open and the hover-out close ('dismiss'), each before the action", async () => {
+      const order: string[] = [];
+      const request = vi.fn<OpenAction>(() => void order.push("request"));
+      const { subAction } = await setup({ onOpenChangeRequest: request });
+      subAction.mockImplementation(() => void order.push("action"));
+      fireEvent.pointerEnter(item("move"), { pointerType: "mouse" });
+      await advance(99);
+      expect(request).not.toHaveBeenCalled();
+      await advance(1);
+      await advance(10);
+      expect(isOpen(sub())).toBe(true);
+      fireEvent.pointerLeave(item("move"), { pointerType: "mouse" });
+      await advance(150);
+      await advance(10);
+      expect(isOpen(sub())).toBe(false);
+      expect(order).toEqual(["request", "action", "request", "action"]);
+      expect(request.mock.calls.map(([next, d]) => [next, d.reason])).toEqual([
+        [true, "activate"],
+        [false, "dismiss"],
+      ]);
+      expect("reject" in request.mock.calls[1]![1]).toBe(false);
+    });
+
     it("keyboard focus inside the submenu blocks the hover close", async () => {
       await setup();
       fireEvent.pointerEnter(item("move"), { pointerType: "mouse" });

@@ -22051,3 +22051,38 @@ list until their follow-up.
 
 **Not measured.** No new probe. That a Root with the handler and no action is not held rests on
 the existing urgent path (#206, F5's 273 ms); the plan has a test row for it.
+
+## 2026-12-06, #282: `onOpenChangeRequest` implemented (`dev/282`)
+
+Implements the entry above (the plan, `memo/architect/282-plan.md`). The nine Props types have
+`onOpenChangeRequest`; the type guard's list names it on exactly those nine (plus the Combobox
+variants). Changed: `overlay-open-state.md` 3.9.17, the `details` bullet (below).
+
+**One correction to the plan.** The plan expected the handler to receive the dispatch's own
+`details` object, "with no `reject` at this point". `attachReject` does not copy an object that
+`createActionDetails` built: it fills its `reject` slot in place, so that the library's maps keyed
+by a dispatch's details still find it. A handler that kept its `details` (a logger that reads it
+after an `await`) would then see `reject` and `"reject" in details === true`. The handler gets a
+copy instead (`handlerDetails`: the same fields and `event`, its own object); 3.9.17 now says so.
+A test row reads both objects after the action ran and fails without the copy.
+
+**Call sites.** `send` in `use-overlay-root.ts` (every request that is dispatched: Trigger,
+items, Close parts and their continuations, keys, hover and interest timers, routed foreign
+commands, the mount reconciliation) and the controlled-without-action branch of `requestClose`
+(3.9.14 step 1, before the close intent is recorded). Every other close path of the Roots (Dialog's
+`requestClose` wrapper, a Combobox pick, `closeOnActivate`) ends in the hook's `requestClose`. The
+handler is read from the latest-ref with `onOpenChange` and never passed to
+`useControllableAction`. The hook option is optional, so internal callers that do not pass it are
+unchanged.
+
+**Tests.** The shared rows are in `src/__tests__/overlay-open-change-request-suite.tsx`, run by
+`describeOverlayOpenState` for its eight owners (the harness gained a `request` prop and a
+`"request-only"` mode: `onOpenChangeRequest` alone); `overlay-close-part-suite.tsx` has the Close
+part with its own `action` (asked when the action settles, not asked when a dismissal came
+first). HoverCard is not on the shared suite: its rows (the delayed open called when the timer
+fires, lost interest not called, the pending open's `"dismiss"` cancel called) are in
+`hover-card.test.tsx`. Per component: a submenu's hover open and hover-out close
+(`menu-submenu.test.tsx`), Combobox's ArrowDown open (`combobox.test.tsx`), a `Dialog.Form` close
+with its `returnValue` (`dialog-form.test.tsx`). Browser: the two "activate" facts in
+`popover.browser.test.tsx` (a foreign `commandfor` close, a link Trigger pressed while open) assert
+the handler heard only the open.
