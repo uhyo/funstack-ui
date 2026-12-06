@@ -175,7 +175,26 @@ describe.each(components)("$name: Tab out of a scrolling listbox (#296)", ({ Tre
     render(<Tree scroll="list" onOpenChange={fact} />);
     await open();
     await settle(() => expect(isOpen()).toBe(true));
+    const log: string[] = [];
+    const describeEl = (t: EventTarget | null) =>
+      t instanceof Element
+        ? `${t.tagName}${t.getAttribute("data-testid") ? "#" + t.getAttribute("data-testid") : ""}${t.getAttribute("role") ? "[" + t.getAttribute("role") + "]" : ""}`
+        : String(t);
+    for (const type of ["focusin", "focusout", "keydown", "toggle", "beforetoggle"]) {
+      document.addEventListener(
+        type,
+        (e) =>
+          log.push(
+            `${type} ${describeEl(e.target)} rel=${describeEl((e as FocusEvent).relatedTarget ?? null)} key=${(e as KeyboardEvent).key ?? ""} prevented=${e.defaultPrevented}`,
+          ),
+        true,
+      );
+    }
     await user.tab({ shift: true });
+    await quietPeriod(200, "diag");
+    if (document.activeElement !== byId("before")) {
+      expect({ active: describeEl(document.activeElement), log }).toEqual({});
+    }
     await settle(() => expect(document.activeElement).toBe(byId("before")));
     await expectClosedByFocusLeaving(fact);
   });
@@ -189,7 +208,7 @@ describe.each(components)("$name: Tab out of a scrolling listbox (#296)", ({ Tre
     await open();
     await settle(() => expect(isOpen()).toBe(true));
     await user.tab();
-    if (document.activeElement === byId("wrapper")) {
+    if (document.activeElement === screen.queryByTestId("wrapper")) {
       expect(browserName).not.toBe("webkit");
       expect(isOpen()).toBe(true);
       expect(fact).not.toHaveBeenCalled();
