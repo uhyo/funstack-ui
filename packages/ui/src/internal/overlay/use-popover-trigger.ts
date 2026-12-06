@@ -86,10 +86,13 @@ export interface PopoverTriggerHookState {
   readonly disabled: boolean;
 }
 
-/** Event handlers a component layers onto the Trigger's own (Menu's keys and hover intent). */
+/**
+ * Event handlers a component layers onto the Trigger's own (Menu's keys, its press guard and
+ * pointer focus). Submenu hover intent listens natively (`menu-hover.ts`), not through these.
+ */
 export type PopoverTriggerHandlers = Pick<
   DOMAttributes<HTMLButtonElement>,
-  "onClick" | "onKeyDown" | "onMouseDown" | "onPointerMove" | "onPointerEnter" | "onPointerLeave"
+  "onClick" | "onKeyDown" | "onMouseDown" | "onPointerMove"
 >;
 
 export interface UsePopoverTriggerOptions<State> {

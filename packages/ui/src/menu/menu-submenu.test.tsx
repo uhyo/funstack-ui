@@ -334,6 +334,43 @@ describe("submenus", () => {
       expect(subAction.mock.calls.at(-1)![1].event?.target).toBe(sub());
     });
 
+    // A tap is followed by a touch `pointerleave` after its `pointerup` (#291): it must not start
+    // the close timer of a submenu the tap opened.
+    it("a touch `pointerleave` from the SubmenuTrigger or the submenu does not close it", async () => {
+      const { subAction } = await setup();
+      fireEvent.pointerEnter(item("move"), { pointerType: "mouse" });
+      await advance(110);
+      expect(isOpen(sub())).toBe(true);
+      expect(subAction).toHaveBeenCalledTimes(1);
+      fireEvent.pointerLeave(item("move"), { pointerType: "touch" });
+      await advance(500);
+      fireEvent.pointerLeave(sub(), { pointerType: "touch" });
+      await advance(500);
+      expect(isOpen(sub())).toBe(true);
+      expect(subAction).toHaveBeenCalledTimes(1);
+    });
+
+    // Hover intent is a submenu's only (design/components/menu.md 7): the pointer leaving a
+    // top-level Popup closes nothing (#291).
+    it("leaving the top-level Popup closes nothing", async () => {
+      const user = setupUser();
+      const action = vi.fn<OpenAction>();
+      render(<Harness root={{ openChangeAction: action }} />);
+      await openMenu(user);
+      // Focus out of the popup without closing it (`blur()` moves it to <body>): the submenu's
+      // close timer spares a menu holding focus, so with focus inside the row would pass anyway.
+      act(() => (document.activeElement as HTMLElement).blur());
+      expect(isOpen(popup())).toBe(true);
+      const calls = action.mock.calls.length;
+      vi.useFakeTimers();
+      fireEvent.pointerEnter(popup(), { pointerType: "mouse" });
+      fireEvent.pointerLeave(popup(), { pointerType: "mouse" });
+      fireEvent.pointerLeave(trigger(), { pointerType: "mouse" });
+      await advance(500);
+      expect(isOpen(popup())).toBe(true);
+      expect(action).toHaveBeenCalledTimes(calls);
+    });
+
     it("leaving the SubmenuTrigger reports its native `pointerleave` (#286)", async () => {
       const { subAction } = await setup();
       fireEvent.pointerEnter(item("move"), { pointerType: "mouse" });

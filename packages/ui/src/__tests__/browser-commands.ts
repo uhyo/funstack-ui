@@ -239,6 +239,20 @@ export const touch = {
     await dispatchTouch("touchMove", x, y);
     await moved;
   },
+  /**
+   * Moves the finger far enough for the engine to take the touch over as a pan: resolves after
+   * the page handled the `pointercancel` (no `pointermove` reaches it). Follow with `lift`.
+   */
+  pan: async (x: number, y: number) => {
+    const cancelled = inputHandled("pointercancel");
+    await dispatchTouch("touchMove", x, y);
+    await cancelled;
+  },
+  /** Lifts the finger after a `pan` (no `pointerup` reaches the page then); no event wait. */
+  lift: async () => {
+    touching = false;
+    await dispatchTouch("touchEnd", 0, 0);
+  },
   /** Lifts the finger (where the last move left it). */
   end: async () => {
     const handled = inputHandled("pointerup");

@@ -20,13 +20,15 @@
 //   a pointer open now focuses with `focus({ focusVisible: false })` where supported; the WebKit
 //   branch of that row records what WebKit does.
 // - `popover="hint"` (`supportsPopoverHint`): the Tooltip row expects the same either way.
+// - Real touch (the submenu's touch `pointerleave`, #291) exists only through Chromium's CDP
+//   (`touch` in browser-commands.ts): those rows run in Chromium; jsdom covers the filter too.
 import { act, render, screen } from "@testing-library/react";
 import { userEvent } from "vitest/browser";
 import { useState } from "react";
 import type { ReactNode, ViewTransitionClass } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { expectInvokerExpanded } from "../__tests__/ax-tree.js";
-import { centre, mouse } from "../__tests__/browser-commands.js";
+import { centre, mouse, touch } from "../__tests__/browser-commands.js";
 import { user } from "../__tests__/browser-user.js";
 import { deferred } from "../__tests__/helpers.js";
 import {
@@ -680,6 +682,67 @@ describe("Menu (browser)", () => {
       expect(open).toBe(false);
       expect(details.reason).toBe("dismiss");
       expect(details.event?.type).toBe("pointerleave");
+    });
+
+    // Hover intent ignores touch (design/components/menu.md 7). A touch pointer leaves an element
+    // when it is lifted or when the engine takes it over as a pan (`pointercancel`), and that
+    // `pointerleave` must not start the ~150 ms close of an open submenu (#291). Real touch:
+    // Chromium only (CDP).
+    describe.runIf(browserName === "chromium")("touch (Chromium, CDP)", () => {
+      afterEach(() => touch.releaseHeld());
+
+      // The tap's `pointerleave` comes before its `click` opens the submenu, and Chromium keeps
+      // `:hover` on the tapped element: nothing here depends on the touch filter alone.
+      it("a tap on the SubmenuTrigger opens the submenu and it stays open", async () => {
+        const subAction = vi.fn<OpenAction>();
+        render(
+          <Basic>
+            <Submenu sub={{ openChangeAction: subAction }} />
+          </Basic>,
+        );
+        await openWithKeyboard();
+        leaveActEnvironment();
+        const leaves: string[] = [];
+        item("move").addEventListener("pointerleave", (event) => leaves.push(event.pointerType));
+        const at = centre(item("move"));
+        await touch.start(at.x, at.y);
+        await touch.end();
+        await expect.poll(() => isOpen(sub())).toBe(true);
+        expect(leaves).toContain("touch");
+        await quietPeriod(400, "the tap's touch pointerleave must not close the submenu");
+        expect(isOpen(sub())).toBe(true);
+        expect(subAction).toHaveBeenCalledTimes(1);
+      });
+
+      // A pan that starts in the submenu: its `pointercancel` is followed by a touch
+      // `pointerleave` and, once the finger is lifted, nothing is `:hover`. With focus on the
+      // SubmenuTrigger (not in the submenu), only the touch filter keeps it open.
+      it("a pan started in the open submenu does not close it", async () => {
+        const subAction = vi.fn<OpenAction>();
+        render(
+          <Basic>
+            <Submenu sub={{ openChangeAction: subAction }} />
+          </Basic>,
+        );
+        await openSub();
+        leaveActEnvironment();
+        const leaves: string[] = [];
+        sub().addEventListener("pointerleave", (event) => leaves.push(event.pointerType));
+        const at = centre(item("inbox"));
+        await touch.start(at.x, at.y);
+        await touch.pan(at.x + 300, at.y + 200);
+        // The touch moved focus to the item it started on; park it on the SubmenuTrigger before
+        // the close timer would run (~150 ms after the pan's `pointerleave`).
+        item("move").focus();
+        await touch.lift();
+        expect(leaves).toEqual(["touch"]);
+        expect(document.activeElement).toBe(item("move"));
+        expect(item("move").matches(":hover") || sub().matches(":hover")).toBe(false);
+        await quietPeriod(400, "the pan's touch pointerleave must not close the submenu");
+        expect(isOpen(sub())).toBe(true);
+        expect(isOpen()).toBe(true);
+        expect(subAction).toHaveBeenCalledTimes(1);
+      });
     });
 
     it("near the right edge the submenu flips to the inline start", async () => {
