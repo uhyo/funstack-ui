@@ -139,7 +139,9 @@ not place a far popover next in the Tab order after its invoker (research, WPT
 trigger; and HTML-AAM suppresses the redundant `aria-details` relation when the popover is the
 next accessibility sibling. With the default `<dialog>` focus moves into the popup on open, so
 adjacency is a recommendation, not a requirement (as `popovertarget` links by id, the parts need
-not be siblings at all).
+not be siblings at all). With an `experimental_InterestTrigger` as well, the Popup cannot follow
+both; put it after the Trigger, since the Safari gap concerns the Trigger and the InterestTrigger
+is Chromium-only (Chromium places the popup after its `source` wherever it is in the DOM).
 
 ---
 
@@ -538,7 +540,9 @@ whose content is still loading does not appear under a pointer that has left. No
 in JS-free mode, where the platform's own interest relationship is intact. An interest open is
 shown with the element that has interest as `source` (its `beforetoggle` `source`, while that
 open lasts; the Trigger again for any other open), as the platform's own interest show is: the
-popup is anchored to that element and follows it in the Tab order, in both modes.
+popup is anchored to that element and follows it in the Tab order, in both modes. This holds
+for every popup on the shared Popup hook that has no `source` of its own (Popover, HoverCard,
+Combobox, MultiSelect, NavigationMenu); Menu passes its own `source` and is not affected.
 The rows below are for a button that does nothing else to the popup. **A button that opens the
 popup on activation should not also carry `interestfor` for it**, the Trigger included: the
 Popup is rich content, and HTML's author guidance for interest invokers (whatwg/html PR #11006;
@@ -962,7 +966,12 @@ disable, and in Chromium removing `interestfor` leaves the element unable to gai
 again (#273), so an app that wants no interest stops rendering the part. No `aria-expanded`:
 the platform maps the interest relation (HTML-AAM, w3c/aria#2617). The part is not the Root's
 Trigger: it does not register in `triggerRef`, the focus-return fallback (6.2) and the default
-anchor stay `Popover.Trigger`'s, and any number may name one Popup. No library style: the
+anchor stay `Popover.Trigger`'s, and any number may name one Popup. **Focus: an interest open
+of a default `<dialog>` Popup runs the dialog focusing steps like any show** (6.1), so a pointer
+passing over the part moves focus into the popup, out of a field the user is typing in, and
+lost interest leaves it on `<body>` (2.9). The docs recommend `render={<div />}` (focus stays
+where it is, 6.1) for a Popover with an InterestTrigger, or an `initialFocus` the user expects.
+No library style: the
 consumer sets `interest-delay` in CSS. Development warning: an element other than a `<button>`,
 an `<a href>` or an `<area href>` (no interest invoker).
 
@@ -1188,8 +1197,9 @@ state).
 A popover is not modal: Tab past the last element leaves the popup and it **stays open** (research,
 verified). That is the APG non-modal dialog's allowed behaviour and the library does nothing
 about it; Menu closes its stack on focus leaving (#39), Popover does not. Shift+Tab from the
-first element returns to the Trigger: `popovertarget` and `showPopover({ source })` insert the
-popover after its invoker in sequential focus order (Chromium 156 and Firefox 157; Safari 27.0
+first element returns to the Trigger (to the element with interest, for an interest open,
+2.9): `popovertarget` and `showPopover({ source })` insert the popover after its invoker or
+`source` in sequential focus order (Chromium 156 and Firefox 157; Safari 27.0
 only when DOM-adjacent, section 1).
 
 ---
@@ -1261,7 +1271,7 @@ and every prior-art library opens it below the trigger.
 | --- | --- | --- |
 | Enter / Space on Trigger | toggles (JS-free: the command; library: the intercepted click) | browser / Trigger |
 | Tab to an `experimental_InterestTrigger` (Chromium) | interest after `interest-delay-start` opens the popup (2.9); focus leaving the part and the popup loses interest and hides it | browser / Popup listener |
-| Tab / Shift+Tab | moves through the popup's content; the popup follows the Trigger in focus order; Tab past the end leaves, the popup stays open | browser |
+| Tab / Shift+Tab | moves through the popup's content; the popup follows the Trigger in focus order (the element with interest, for an interest open, 2.9); Tab past the end leaves, the popup stays open (an interest open hides once focus has left the popup and that element) | browser |
 | Escape | closes the innermost open popover (or an open Tooltip first); focus returns to the Trigger (first in stack: platform; nested: library, 6.2); `onOpenChange(false, { reason: "dismiss" })` in library mode | browser / Popup listener |
 | Escape inside a modal Dialog opened from the popup | closes the Dialog only (its close watcher is on top); a second Escape closes the popover | browser |
 

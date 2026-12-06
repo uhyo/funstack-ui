@@ -434,7 +434,7 @@ export function PopoverPage() {
           "`type` (only on a `<button>`), `interestfor` (written after hydration, not in the server HTML), `data-open`, `data-pending`. Owned and never written: `popoverTarget`, `popoverTargetAction`, `commandfor`, `command`."
         }
         note={
-          "Set the delays in CSS with `interest-delay` (or `interest-delay-start` / `-end`). An open by interest is anchored to this element and follows it in the Tab order."
+          "**Render the Popup as a `<div>`** (`render={<div />}`): a default `<dialog>` Popup takes focus on every open, an open by interest included, so a pointer passing over this element would pull focus out of a field the user is typing in. Set the delays in CSS with `interest-delay` (or `interest-delay-start` / `-end`). An open by interest is anchored to this element and follows it in the Tab order."
         }
       />
 

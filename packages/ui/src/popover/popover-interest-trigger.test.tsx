@@ -165,6 +165,7 @@ describe("Popover.experimental_InterestTrigger", () => {
       const second = interestTrigger();
       expect(second).not.toBe(first);
       expect(second).toHaveAttribute("interestfor", popup().id);
+      expect(first).not.toHaveAttribute("interestfor");
     });
 
     it("several InterestTriggers may name one Popup", () => {

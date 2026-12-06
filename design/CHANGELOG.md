@@ -22133,9 +22133,15 @@ table; conventions 8 (rule 2 and the `interestfor` row); `internal-hooks.md`.
   wrote it) moved to `internal/overlay/use-interest-for-attribute.ts`; HoverCard's behaviour is
   unchanged.
 - **Behaviour change: an interest open is shown with the element that has interest as
-  `source`** (any `interestfor` button, not only the new part), where it used the Trigger (or no
-  source, centred). It matches the platform's own interest show and JS-free mode: the popup is
+  `source`** (any `interestfor` button, not only the new part, in every popup on the shared
+  Popup hook without a `source` of its own: Popover, HoverCard, Combobox, MultiSelect,
+  NavigationMenu; Menu passes its own `source` and is unchanged), where it used the Trigger (or
+  no source, centred). It matches the platform's own interest show and JS-free mode: the popup is
   anchored to the element the user hovered or focused, and follows it in the Tab order (a Tab
   out of the popup lands after that element, not after the Trigger). Without it, a Trigger-less
   Popover opened by an InterestTrigger would show centred on the screen. Two tests changed
   their expectation accordingly (`popover-invokers.test.tsx`, `popover.browser.test.tsx`).
+- Review follow-ups (`memo/reviewer/review-283.md`), same branch: 3.7 states that an interest
+  open of a default `<dialog>` Popup moves focus into it (out of a field being typed in) and the
+  docs recommend `render={<div />}`; sections 1, 6.3 and 9 name the element with interest in the
+  Tab-order rules; the scope of the `source` rule is spelled out in 2.9.

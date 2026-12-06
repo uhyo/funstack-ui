@@ -15,3 +15,4 @@
   Tab out of an interest-opened popup now lands after the interest button (was after the Trigger).
 - Example: docs `PopoverInterest.tsx` uses a `<div>` Popup so a hover open does not steal focus
   (a `<dialog>` Popup runs the dialog focusing steps on every open, hover included).
+- 2026-12-06: review MERGE; rebased on #282/#286; follow-ups: dialog focus on hover (3.7, docs note), Tab-order text (1, 6.3, 9), source scope wording, old-element assertion.
