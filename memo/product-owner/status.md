@@ -605,3 +605,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-07 MERGED dev/290 (#290 closed; PO-reviewed, docs-only). rev-289 reviewing dev/289 (Tooltip #273 repro, tests+docs only).
 2026-12-07 MERGED dev/289 (#289 closed; Tooltip also hits #273; workaround design -> #294 for Tooltip+HoverCard, also HoverCard wording).
 2026-12-07 MERGED dev/284 (#284 closed; rev-284 MERGE; minor: paused finite animation never reports, dead event.target guard). Filed #295 (Chromium nested Popover fact lost on Dialog light dismiss). rev-291 reviewing dev/291 (#291 #292 + Dialog right/middle-click close).
+2026-12-07 MERGED dev/291 (#291 #292 closed; Dialog right/middle-click close in all engines). All small issues done. Next: master CI, then dogfood run 11.
