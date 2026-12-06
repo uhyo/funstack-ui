@@ -1,8 +1,9 @@
 "use client";
-import { useCallback, useId, useInsertionEffect, useMemo, useRef, useState } from "react";
+import { use, useCallback, useId, useInsertionEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { createActionDetails } from "../action/action-details.js";
 import { callUrgentHandler } from "../action/call-urgent-handler.js";
+import { emitEventLog, EventLogContext } from "../action/event-log.js";
 import { dismissShown } from "./fact-hide.js";
 import { isPopoverOpen } from "./popover-open.js";
 import { instanceTransitionType, transitionTypes } from "../transition-types.js";
@@ -365,7 +366,13 @@ export function useOverlayRoot<
   const committedOptimistic = useLatest(optimistic);
   // `details`, `onDispatch` and `isShown` are usually inline functions: read the committed render's
   // through a ref so that the functions below, and with them the returned value, stay stable.
+  // The event log (conventions 16): the innermost provider, `null` outside every one. Its
+  // entries name the component as imported, the part's namespace (`"AlertDialog.Root"` gives
+  // `"AlertDialog"`, `"NavigationMenu.Item"` gives `"NavigationMenu"`; 16.5).
+  const eventLog = use(EventLogContext);
+  const logName = part.slice(0, part.indexOf("."));
   const callbacks = useLatest({
+    eventLog,
     details,
     onDispatch,
     onOpenChange,
@@ -423,14 +430,16 @@ export function useOverlayRoot<
 
   const send = useCallback(
     (next: boolean, event: Event | undefined, reason: ChangeReason, args: CloseArgs | []): void => {
-      const { details, onDispatch } = callbacks.current;
+      const { details, onDispatch, eventLog } = callbacks.current;
       const built = details(event, reason, ...args);
+      // Conventions 16.2, 16.4: a request, where `openChangeAction` is or would be called.
+      emitEventLog(eventLog, "request", logName, "open", next, reason);
       if (next) nextOpenGeneration();
       latestIntentRef.current = next;
       onDispatch?.(next, built);
       dispatch(next, built);
     },
-    [callbacks, nextOpenGeneration, dispatch],
+    [callbacks, nextOpenGeneration, dispatch, logName],
   );
 
   const requestOpen = useCallback(
@@ -478,16 +487,19 @@ export function useOverlayRoot<
   const notifyClosed = useCallback(
     (event: Event | undefined, reason: ChangeReason, ...args: CloseArgs): void => {
       if (!isLibrary) return;
-      const { details, onDispatch, onOpenChange } = callbacks.current;
+      const { details, onDispatch, onOpenChange, eventLog } = callbacks.current;
       const built = details(event, reason, ...args);
       onDispatch?.(false, built);
       latestIntentRef.current = false;
       // Supersede the requests in flight and write committed `false` (urgent), then tell the
       // consumer; both in the platform event, so one discrete commit follows (design 2.3).
       adoptFact(false);
+      // Conventions 16.2: a fact, where `onOpenChange` is or would be called. The close of
+      // 3.9.14 arrives here too, and only here: one entry.
+      emitEventLog(eventLog, "fact", logName, "open", false, reason);
       callUrgentHandler(onOpenChange, false, built);
     },
-    [isLibrary, callbacks, adoptFact],
+    [isLibrary, callbacks, adoptFact, logName],
   );
 
   const ids = useMemo(

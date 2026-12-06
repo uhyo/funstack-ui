@@ -22507,3 +22507,46 @@ name `onEvent`.
 
 **Not measured.** The cost statements of 16.3 and 16.4 are by construction; the plan has test
 rows for them (no re-render, no entry object without a provider, not held).
+
+## 2026-12-06, #288 implemented: `EventLogProvider` (`dev/288`)
+
+Implements the entry above (conventions 16) for the nine overlay owners. Plan:
+`memo/architect/288-plan.md`; notes: `memo/developer/issue-288.md`.
+
+**Code.**
+
+- `packages/ui/src/internal/action/event-log.ts` (`"use client"`): `EventLogContext` (one node
+  per provider: `parent`, the frozen `scope`, `onEvent` in a ref) and `emitEventLog`, which
+  returns at once for `null`, walks the chain innermost first, builds the entry only when the
+  first `onEvent` is found and calls each through `callUrgentHandler`.
+- `packages/ui/src/event-log/` (`EventLogProvider`, `EventLogProviderProps`; `EventLogEntry`
+  is declared in `internal/types.ts` and exported from `@funstack/ui/event-log`,
+  `@funstack/ui/types` and the root entry). New tsdown entry; the entry list of conventions 7.2
+  now names `src/event-log/index.ts` (a list of facts, brought up to date).
+- Emitted from `internal/overlay/use-overlay-root.ts` only: in `send`, right after the details
+  are built (before the generation, `onDispatch` and the dispatch), a `"request"`; in
+  `notifyClosed`, after the urgent write and immediately before `onOpenChange`, a `"fact"`. The
+  `factOnly` branches emit nothing of their own: the close of 3.9.14 reaches `notifyClosed`, so
+  it is one fact. `component` is the namespace of the hook's `part` option
+  (`"AlertDialog.Root"` gives `"AlertDialog"`, `"NavigationMenu.Item"` gives
+  `"NavigationMenu"`), not its `component` option. The value hooks of Combobox and
+  MultiSelect emit nothing.
+
+**Deviation from the plan.** The plan put the context in a flat module
+(`internal/event-log-context.ts`). A flat module may not import `action/` (9.1), and the emitter
+reuses `callUrgentHandler`, so the module is `internal/action/event-log.ts`.
+
+**Tests.** `event-log/event-log-provider.test.tsx` (entry shape, scope and the `id`-only
+provider, one frozen array, bubbling with one entry object, no re-render for a new `onEvent`,
+errors to `reportError`, server render, no entry built without a listener, JS-free Popover and
+Dialog); `__tests__/overlay-event-log-suite.tsx`, run by the shared open-state suite for the
+eight owners on it (requests, facts with and without `onOpenChange`, order before the action and
+before `onOpenChange`, attempts logged once, a close overtaken by a dismissal, the 3.9.14 close
+as one fact and its dropped open, zero delay and the held action next to an unrelated pending
+action, a throwing `onEvent`, the hydration open); HoverCard rows in `hover-card.test.tsx`;
+`event-log/event-log-owners.test.tsx` (submenu and context menu as `"Menu"`, a `Menu.Item`
+action and value picks not logged); `event-log/event-log.browser.test.tsx` (a real light
+dismiss, a real HoverCard hover); the type guard of `action-naming.test.ts` names `onEvent`.
+
+**Docs.** New page `/concepts/event-log`; Action props "Logging without waiting" leads with it;
+the shared `ACTION_WAITS` row text links to it; SKILL.md rule 3 and the subpath list.

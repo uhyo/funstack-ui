@@ -269,6 +269,9 @@ const clientFiles = [
   // The CSP provider and its context (conventions 12, wave 11).
   "csp/csp-provider.mjs",
   "internal/csp-context.mjs",
+  // The event log provider and its context (conventions 16).
+  "event-log/event-log-provider.mjs",
+  "internal/action/event-log.mjs",
   // The `inlineStyles="after-hydration"` decision and the shared client component of the
   // directive-free Roots (placement.md 12.1).
   "internal/use-inline-style.mjs",
@@ -368,6 +371,7 @@ const directiveFreeFiles = [
   // The CSP subpath's entry and data, and Tooltip's skip-delay constants (conventions 12).
   "csp/index.mjs",
   "csp/style-hashes.mjs",
+  "event-log/index.mjs",
   "tooltip/tooltip-warm.mjs",
   // The inline-style recipes and the stand-in stylesheet built from them (placement.md 12.1).
   "internal/inline-style-recipes.mjs",

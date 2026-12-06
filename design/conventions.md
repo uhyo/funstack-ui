@@ -3320,7 +3320,7 @@ the top of each (verified against tsdown 0.23.1; the default bundled build strip
 warning). `sideEffects: false` stays.
 
 The configuration is `packages/ui/tsdown.config.ts`: `entry` lists the root `src/index.ts`,
-every component's `src/<component>/index.ts`, `src/csp/index.ts`, the types entry (9.2) and the skill-installer bin
+every component's `src/<component>/index.ts`, `src/csp/index.ts`, `src/event-log/index.ts`, the types entry (9.2) and the skill-installer bin
 (`src/bin/skill-installer.ts`); `format` is ESM only; `unbundle` and `dts` are on; and
 `exports` generates the package's exports map from the entry list (9.2), with the bin excluded
 from the map and declared as the package's `bin`.

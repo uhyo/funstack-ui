@@ -804,10 +804,21 @@ useEffect(() => {
         is pending anywhere in the app, the change waits for it. Without it, an uncontrolled part
         writes the change urgently and nothing waits. In a test app with a 1.5 s save pending, a
         Tabs switch whose only action logged the value took 1.5 s (28 ms with no save pending),
-        while uncontrolled parts with no action opened in about 60 ms.
+        while uncontrolled parts with no action opened in about 60 ms. With a row save pending,
+        opening another row&apos;s menu took 1082 ms with a logging-only{" "}
+        <code>openChangeAction</code> and 273 ms without it.
       </p>
       <p>Where to log instead:</p>
       <ul>
+        <li>
+          <strong>
+            In the <a href="/concepts/event-log">event log</a>
+          </strong>
+          , for the overlays (Dialog, AlertDialog, Drawer, Popover, Menu, Combobox, MultiSelect,
+          HoverCard, NavigationMenu). One <code>EventLogProvider</code> above them hears every open
+          and close request and every dismissal, as plain data, synchronously and without making
+          anything wait. No prop on the component.
+        </li>
         <li>
           <strong>In an action the part needs anyway</strong>, such as a controlled part&apos;s
           setter or a save. The change runs in a transition with or without the log, so the log adds
