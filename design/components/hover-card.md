@@ -435,7 +435,7 @@ export interface HoverCardRootProps {
 }
 ```
 
-- Any combination of the four open props is the same mode; a Root with none of them is an
+- Any combination of the five open props is the same mode; a Root with none of them is an
   uncontrolled Root that starts closed.
 - `disabled` gates interest only. It does not make the Trigger a disabled link, and a
   controlled `open={true}` still shows the card. When it becomes true while the card is shown

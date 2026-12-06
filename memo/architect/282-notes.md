@@ -1,7 +1,7 @@
 # #282 notes: observe-only request handler
 
-Proposal: `design/proposals/282-observe-requests.md` (branch `docs/282`). Not a rule until the
-user approves; no other design doc was touched.
+Accepted by the user on 2026-12-06 and written into the rules (`design/CHANGELOG.md`, #282 entry);
+the proposal file (commit 31e40f79) is deleted. Plan: `memo/architect/282-plan.md`.
 
 ## What I read
 

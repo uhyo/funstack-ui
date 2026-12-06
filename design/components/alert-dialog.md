@@ -180,7 +180,7 @@ export type AlertDialogFormState = DialogFormState;
 
 `keepMounted`, `transition`, `className` / `style` / `children` as functions of state, `render`
 and the native pass-through are Dialog's. The mode rule is Dialog's too: a Root with none of
-`open`, `defaultOpen`, `openChangeAction`, `onOpenChange` is JS-free; any of them selects library
+`open`, `defaultOpen`, `openChangeAction`, `onOpenChange`, `onOpenChangeRequest` is JS-free; any of them selects library
 mode (conventions 3.9.11).
 
 ### 3.1 `AlertDialog.Cancel`
@@ -406,7 +406,7 @@ to the boundary above the Root, which removes the dialog. Prefer the `action`.
 
 ## 6. JS-free mode and the path without JavaScript
 
-A Root with none of the four state props is JS-free, as a Dialog's (`dialog.md` 2.1): the
+A Root with none of the five state props is JS-free, as a Dialog's (`dialog.md` 2.1): the
 Trigger is `command="show-modal"`, the Cancel `command="request-close"`, the content is in the
 server HTML, the role and the wiring are attributes, the Cancel carries `autofocus`, the
 backdrop does not dismiss and Escape does. All of it works from a Server Component and before
