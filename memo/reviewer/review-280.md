@@ -73,3 +73,48 @@ Matches the behaviour for the shown code (children `Create “{query}”`): text
 query `""` after, blur reverts to it, value alone gives `""`. "Make sure the new record is in the
 results" is advice, not required for the text (the probe without the Option keeps "Zed"). Needs
 the caveat of finding 1.
+
+## Re-review: 347a86c8
+
+Verdict: **FIX FIRST** (tests and docs; plus a decision for the lead on finding R1). The code is
+correct for refusals and null commits.
+
+Change: the settle rollback writes only a text the cache has for the committed value, skips a
+write equal to what is shown, and with no entry for a non-null committed value keeps the shown
+text as its entry (2.3 "value changed alone"). This fixes my finding 1 (`label={query}` create
+option) in code; rows added for both shapes.
+
+Probes (scratch file, not committed; branch vs 9cfcf5db vs master):
+- Refusal from `null`: rolls back to `""` (all three). Refusal from a cached value: rolls back to
+  it. Answer `null`: `""`. Unchanged.
+- **R1 (Medium, decision).** Normalise to an *existing* record whose label is not cached (no Option
+  for it has rendered, e.g. a paginated list or a dedupe on the server): user picks Mango (a1),
+  the parent answers `a9` alone. Branch: input shows "Mango", learnt as a9's label, kept after a
+  blur, never refreshed (no a9 Option). Master and 9cfcf5db: `""`. Same for a value set from
+  outside while a pick is pending, then the pick refused: "Mango" under a9. The Root cannot tell
+  this from the `label={query}` create option (both: uncached value committed alone, the pick's
+  text shown), so it is a trade-off, not a bug to fix: a silently wrong name vs an empty field.
+  It is consistent with 2.3 for outside sets. If accepted: say it explicitly in 2.2 and on the
+  docs page ("answering with another existing record: set its text, or the picked text stays as
+  its label"), and pin it with a row.
+
+Mutations on the new code (jsdom combobox, 505 rows):
+
+| Mutation | Result |
+| --- | --- |
+| N1 no "unknown value" branch | killed (3 rows) |
+| N2 no `markLabel` in it | survives |
+| N3 no `labels.set` in it | survives (transition shape learns later anyway; urgent shape masked by the created Option) |
+| N4 always write (no skip of an equal text) | survives |
+| N5 no `markLabel` in the equal-text case | survives |
+| N6 drop the `committed !== null` guard | **survives**: a refusal from `null` would keep the pick's text; no row covers a controlled refusal / null answer from a `null` value |
+| M1 (first review) keep the record | still survives |
+
+Earlier findings: 2 not addressed (M1 survives; the urgent no-Option row would kill M1 and N3);
+3 addressed (value-alone row with a known text asserts "Mango"); 4 not addressed (2.2 paragraph
+still ends "...served by this case. Then the text is what the consumer passes as", line not
+rewrapped).
+
+To fix: rows for refusal from `null` (text `""`, one `dismiss`), the urgent create with no Option
+for the new id (blur after an edit reverts to "Zed"), a no-extra-write assertion for the
+equal-text skip; the 2.2 wording; R1 documented and pinned if the lead accepts it.
