@@ -85,6 +85,7 @@ const box = (width: number, height: number) => ({
 function Library({
   action,
   fact,
+  request,
   popup: popupProps,
   children,
   before,
@@ -93,6 +94,8 @@ function Library({
   action?: ActionFn;
   /** The Root's `onOpenChange` (facts). */
   fact?: ActionFn;
+  /** The Root's `onOpenChangeRequest` (#282). */
+  request?: ActionFn;
   popup?: Partial<PopoverPopupProps>;
   children?: ReactNode;
   /** Rendered before the Root (an outside button). */
@@ -107,7 +110,12 @@ function Library({
         Outside
       </button>
       {before}
-      <Popover.Root defaultOpen={false} openChangeAction={action} onOpenChange={fact}>
+      <Popover.Root
+        defaultOpen={false}
+        openChangeAction={action}
+        onOpenChange={fact}
+        onOpenChangeRequest={request}
+      >
         <Popover.Trigger data-testid="trigger" style={{ width: 100, height: 30 }}>
           Filters
         </Popover.Trigger>
@@ -455,10 +463,12 @@ describe("Popover (browser)", () => {
     it("a foreign commandfor hide-popover close keeps the CommandEvent though its beforetoggle names the button", async () => {
       const action = vi.fn<ActionFn>();
       const fact = vi.fn<ActionFn>();
+      const request = vi.fn<ActionFn>();
       render(
         <Library
           action={action}
           fact={fact}
+          request={request}
           before={
             <button type="button" data-testid="foreign">
               Foreign
@@ -479,6 +489,8 @@ describe("Popover (browser)", () => {
       expect(action).toHaveBeenCalledTimes(1);
       expect(fact.mock.calls[0]![1].reason).toBe("activate");
       expect(fact.mock.calls[0]![1].event!.type).toBe("command");
+      // #282 (3.9.17): a fact with "activate" is no request; only the Trigger's open was one.
+      expect(request.mock.calls.map(([next]) => next)).toEqual([true]);
     });
 
     // #125 review F2
@@ -1405,9 +1417,15 @@ describe("Popover (browser)", () => {
       silenceErrors();
       const action = vi.fn<ActionFn>();
       const fact = vi.fn<ActionFn>();
+      const request = vi.fn<ActionFn>();
       render(
         <div style={{ padding: "40px 160px" }}>
-          <Popover.Root defaultOpen={false} openChangeAction={action} onOpenChange={fact}>
+          <Popover.Root
+            defaultOpen={false}
+            openChangeAction={action}
+            onOpenChange={fact}
+            onOpenChangeRequest={request}
+          >
             <Popover.Trigger
               data-testid="trigger"
               render={<a href="#x" />}
@@ -1461,6 +1479,8 @@ describe("Popover (browser)", () => {
       expect(isOpen()).toBe(false);
       expect(action).toHaveBeenCalledTimes(1);
       expect(fact).toHaveBeenCalledTimes(1);
+      // #282 (3.9.17): the browser performed the close; only the open was a request.
+      expect(request.mock.calls.map(([next]) => next)).toEqual([true]);
     });
   });
 

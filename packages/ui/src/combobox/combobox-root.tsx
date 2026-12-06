@@ -162,6 +162,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     defaultOpen,
     openChangeAction,
     onOpenChange,
+    onOpenChangeRequest,
     allowCustomValue = false,
     autoHighlight = false,
     openOnClick = false,
@@ -217,6 +218,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     defaultOpen,
     openChangeAction,
     onOpenChange,
+    onOpenChangeRequest,
     details: popoverDetails,
   });
 

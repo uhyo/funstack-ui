@@ -7,7 +7,13 @@ import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
 import { MenuRowActions } from "../examples/MenuRowActions.js";
 import { MenuSlowOpen } from "../examples/MenuSlowOpen.js";
 import { MenuViewOptions } from "../examples/MenuViewOptions.js";
-import { ACTION_WAITS, functionProps, renderProp } from "./shared-props.js";
+import {
+  ACTION_WAITS,
+  OPEN_ACTION_WAITS,
+  functionProps,
+  renderProp,
+  openChangeRequestProp,
+} from "./shared-props.js";
 
 const itemRows = (state: string, closeDefault: string, closeNote: string) => [
   {
@@ -267,10 +273,14 @@ export function MenuPage() {
                 the Root's transition; may be a Server Function. <code>details.reason</code>:{" "}
                 <code>"activate"</code>, <code>"dismiss"</code> (the hover close of a submenu) or{" "}
                 <code>"platform"</code> (found open on hydration; <code>event</code> is{" "}
-                <code>undefined</code>). {inline(ACTION_WAITS)}
+                <code>undefined</code>). {inline(OPEN_ACTION_WAITS)}
               </>
             ),
           },
+          openChangeRequestProp(
+            "MenuOpenChangeDetails",
+            "the Trigger, an item, a key that opens, a submenu's hover",
+          ),
           {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, MenuOpenChangeDetails>",

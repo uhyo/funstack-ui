@@ -21982,3 +21982,107 @@ No rule change; one timing difference (below). Changed: `internal-hooks.md` (the
   the four step-out matrices; `layerCloses` reads `whenHidden() === "closes-with-layer" ?
   closeWith(direct) : stepOut(false)` (equivalent: a step out asked of a popup that closes is a
   direct close).
+
+## 2026-12-06, #282: request handlers, `onOpenChangeRequest` (`docs/282`)
+
+Decided by the user (the shape was proposed by the architect in
+`design/proposals/282-observe-requests.md`, commit 31e40f79, deleted by this entry's commit).
+Source: dogfood run 10, F5 (`memo/product-owner/dogfood-10-friction.md`). Notes and the
+implementation plan: `memo/architect/282-notes.md`, `memo/architect/282-plan.md`.
+
+Changed: `docs/vision.md` principle 3 (`onFoo` also reports a request that was made);
+`conventions.md` decision 11, 2.1 (naming table row, the "Request handlers" rule, the handler
+list, the owners paragraph, the gate for a new handler), 2.2 (`reason`, `valid`), 2.6, the 3.9
+stub; `overlay-open-state.md` 3.9 intro, 3.9.1, 3.9.10, 3.9.11, 3.9.13, 3.9.14 and the new
+3.9.17; `testing.md` 10.1 "Action naming"; the mode rule (the list of props that select library
+mode) in `dialog.md`, `alert-dialog.md`, `drawer.md`, `popover.md`, `navigation-menu.md`,
+`hover-card.md`.
+
+**The problem.** A request (a Trigger click, an item activation, a Close part) could be heard
+only by the action prop, and an action prop, even a synchronous one, puts the change on the
+awaited path, where it waits for every pending action in the app (2.3 item 5). F5 measured
+1082 ms to open a menu with a logging-only `openChangeAction` while a row save was pending,
+273 ms without it. `onOpenChange` hears facts only, and a handler on the `render` element hears
+the input, not the request. The #262 callout documented the trade-off; it gave no place that
+hears a request without the wait.
+
+**The rule.** A state change action has a request handler next to it:
+`on<State>ChangeRequest` (and `on<State>CommitRequest` for a commit action), typed
+`UrgentChangeHandler` with the action's details type without `reject`, under the one handler
+rule. Called once per request the owner takes up, where the request is made, before the action
+or the urgent write; with or without an action; it does not select the awaited path, is not
+told the outcome and cannot refuse. Not for pure triggers.
+
+**The user's decisions.**
+
+1. The name is `onOpenChangeRequest`.
+2. The close of 3.9.14 (controlled, no action) calls both `onOpenChangeRequest` and
+   `onOpenChange`: "a part asked" then means the same on every Root. A logger of both sees that
+   close twice, with the same `details.event`.
+3. The rule is library-wide; the nine owners of an overlay's `open` are implemented first, the
+   other owners of a change or commit action are a follow-up.
+4. The `docs/vision.md` wording.
+5. The dropped open on a controlled Root without an action is not reported. Reporting it would
+   make `open` + `onOpenChangeRequest={setOpen}` a controlled Root whose Trigger opens it
+   urgently, and the handler would no longer only observe. A separate issue if wanted.
+
+**Why it is a handler under the existing rule.** The request had been made when the handler
+hears of it and the library cannot take a click back, so it is a fact as 2.1 defines one; what
+it reports is "a part asked", not "the state changed". The test of 2.1 ("can the library put
+the UI back?") is about a state change and separates actions from fact handlers; a request
+handler is neither side of it, which is why 2.1 has its own paragraph for it.
+
+**Alternatives rejected.**
+
+| Alternative | Why not |
+| --- | --- |
+| `onOpenChange` also hears requests | Two meanings for one name (already rejected in 3.9.1). It would be called with `true`, and a controlled `onOpenChange={setOpen}` would open urgently before the action is asked. |
+| A flag that runs a logging-only action outside a transition | Breaks the one promise of the `Action` suffix (2.1, the 3.9.14 trade-off); the library cannot know that an action only logs. |
+| `onOpenChangeComplete` (Base UI's name), called when the change has committed | It needs the outcome, so with an action it can only be called after the wait F5 objects to; the committed state is already observable (the action, an effect). |
+| One prop for requests and facts, with a `kind` field | Requests are attempts and facts are changes; every consumer would branch on `kind` first. |
+| `onOpenRequest` / `onCloseRequest` | Two props where every other state has one with `next`; does not derive from the state name. |
+| `onRequestOpenChange`, `onBeforeOpenChange` | The first breaks the `on<State>Change` prefix that groups the props; `before` suggests a veto point. |
+| Docs only (#262) | Shipped; F5 shows it is not enough. |
+
+**State at this entry.** The rules are written; nothing is implemented. Until the
+implementation lands, the nine Props types have no `onOpenChangeRequest` and the type guard's
+list does not name it. The non-overlay owners have no request handler and no row in the 2.1
+list until their follow-up.
+
+**Not measured.** No new probe. That a Root with the handler and no action is not held rests on
+the existing urgent path (#206, F5's 273 ms); the plan has a test row for it.
+
+## 2026-12-06, #282: `onOpenChangeRequest` implemented (`dev/282`)
+
+Implements the entry above (the plan, `memo/architect/282-plan.md`). The nine Props types have
+`onOpenChangeRequest`; the type guard's list names it on exactly those nine (plus the Combobox
+variants). Changed: `overlay-open-state.md` 3.9.17, the `details` bullet (below).
+
+**One correction to the plan.** The plan expected the handler to receive the dispatch's own
+`details` object, "with no `reject` at this point". `attachReject` does not copy an object that
+`createActionDetails` built: it fills its `reject` slot in place, so that the library's maps keyed
+by a dispatch's details still find it. A handler that kept its `details` (a logger that reads it
+after an `await`) would then see `reject` and `"reject" in details === true`. The handler gets a
+copy instead (`handlerDetails`: the same fields and `event`, its own object); 3.9.17 now says so.
+A test row reads both objects after the action ran and fails without the copy.
+
+**Call sites.** `send` in `use-overlay-root.ts` (every request that is dispatched: Trigger,
+items, Close parts and their continuations, keys, hover and interest timers, routed foreign
+commands, the mount reconciliation) and the controlled-without-action branch of `requestClose`
+(3.9.14 step 1, before the close intent is recorded). Every other close path of the Roots (Dialog's
+`requestClose` wrapper, a Combobox pick, `closeOnActivate`) ends in the hook's `requestClose`. The
+handler is read from the latest-ref with `onOpenChange` and never passed to
+`useControllableAction`. The hook option is optional, so internal callers that do not pass it are
+unchanged.
+
+**Tests.** The shared rows are in `src/__tests__/overlay-open-change-request-suite.tsx`, run by
+`describeOverlayOpenState` for its eight owners (the harness gained a `request` prop and a
+`"request-only"` mode: `onOpenChangeRequest` alone); `overlay-close-part-suite.tsx` has the Close
+part with its own `action` (asked when the action settles, not asked when a dismissal came
+first). HoverCard is not on the shared suite: its rows (the delayed open called when the timer
+fires, lost interest not called, the pending open's `"dismiss"` cancel called) are in
+`hover-card.test.tsx`. Per component: a submenu's hover open and hover-out close
+(`menu-submenu.test.tsx`), Combobox's ArrowDown open (`combobox.test.tsx`), a `Dialog.Form` close
+with its `returnValue` (`dialog-form.test.tsx`). Browser: the two "activate" facts in
+`popover.browser.test.tsx` (a foreign `commandfor` close, a link Trigger pressed while open) assert
+the handler heard only the open.

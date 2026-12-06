@@ -52,7 +52,7 @@ export interface DialogRootState {
 export interface DialogRootProps {
   /**
    * Controlled open state. `undefined` means uncontrolled (and, with `defaultOpen`,
-   * `openChangeAction` and `onOpenChange` also absent, JS-free mode). A controlled Root needs
+   * `openChangeAction`, `onOpenChange` and `onOpenChangeRequest` also absent, JS-free mode). A controlled Root needs
    * `onOpenChange` too: the browser closes the dialog without asking (development warns).
    */
   open?: boolean;
@@ -90,6 +90,15 @@ export interface DialogRootProps {
    */
   onOpenChange?: UrgentChangeHandler<boolean, DialogOpenChangeDetails>;
   /**
+   * Requests, observed (conventions 3.9.17): called once for each open or close a part asks for,
+   * synchronously where it is asked and before `openChangeAction`, with or without one. It is
+   * not awaited and puts nothing in a Transition, so without an action nothing waits; it cannot
+   * refuse the request and is not told the outcome. The place to log requests: dismissals go to
+   * `onOpenChange`. `details` is the action's, without `reject`. A throw or a rejected promise
+   * goes to `reportError`.
+   */
+  onOpenChangeRequest?: UrgentChangeHandler<boolean, DialogOpenChangeDetails>;
+  /**
    * `showModal()` (top layer, backdrop, inert page, Escape) or `show()`.
    *
    * @defaultValue `true`
@@ -119,7 +128,7 @@ const closeDialog = (dialog: HTMLDialogElement, returnValue: string): void => {
  * Owns the ids, the mode, the open state and the context. Renders no DOM, so it has no `ref`,
  * `className` or `style`; `pending` is exposed through `children(state)` and the Trigger.
  *
- * Without `open`, `defaultOpen`, `openChangeAction` and `onOpenChange` the Dialog runs in
+ * Without `open`, `defaultOpen`, `openChangeAction`, `onOpenChange` and `onOpenChangeRequest` the Dialog runs in
  * **JS-free mode**: the Trigger is a native `command="show-modal"` invoker and the browser owns
  * everything. With any of them it runs in **library mode**: opening is a request, a transition
  * (the Trigger shows `data-pending`, content renders from committed state, `showModal()` runs
@@ -153,7 +162,14 @@ export interface DialogRootOptions {
  * (drawer.md 9).
  */
 export function useDialogRoot(
-  { open, defaultOpen, openChangeAction, onOpenChange, children }: Omit<DialogRootProps, "modal">,
+  {
+    open,
+    defaultOpen,
+    openChangeAction,
+    onOpenChange,
+    onOpenChangeRequest,
+    children,
+  }: Omit<DialogRootProps, "modal">,
   { namespace, modal, component }: DialogRootOptions,
 ): ReactNode {
   // The popover machinery (design/components/popover.md 14.1) with the `<dialog>`'s `open` and
@@ -165,6 +181,7 @@ export function useDialogRoot(
     defaultOpen,
     openChangeAction,
     onOpenChange,
+    onOpenChangeRequest,
     details: dialogDetails,
     isShown: isDialogOpen,
     hide: closeDialog,

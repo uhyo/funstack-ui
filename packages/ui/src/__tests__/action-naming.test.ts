@@ -16,7 +16,8 @@ import type * as UI from "../index.js";
  * of its type returns `unknown`, as `Action` / `ChangeAction` do; `UrgentChangeHandler` returns
  * `void` and fails), and the library's own `on*` keys are exactly the handlers of conventions 2.1
  * (#148): `Combobox.Root`'s `onInputValueChange`, `OTPField.Root`'s `onValueChange` (#171) and
- * the overlay Roots' `onOpenChange`, each typed `UrgentChangeHandler`. DOM pass-through props (`onClick`, `onClose`, `formAction`, …) are
+ * the overlay Roots' `onOpenChange` and their request handler `onOpenChangeRequest` (#282), each
+ * typed `UrgentChangeHandler`. DOM pass-through props (`onClick`, `onClose`, `formAction`, …) are
  * excluded when their type is React's. `Form.Root`'s `action` is React's form channel (a URL
  * string or `(formData) => unknown`): its function part returns `unknown` and passes, as it
  * should.
@@ -501,7 +502,7 @@ describe("action naming (conventions 10.1)", () => {
 
   it("the library's own `on*` props are the handlers of conventions 2.1 (#148)", () => {
     expectTypeOf<OwnHandlers>().toEqualTypeOf<
-      "onInputValueChange" | "onOpenChange" | "onValueChange"
+      "onInputValueChange" | "onOpenChange" | "onOpenChangeRequest" | "onValueChange"
     >();
     expectTypeOf<UI.ComboboxRootProps["onInputValueChange"]>().toEqualTypeOf<
       UI.UrgentChangeHandler<string, UI.ComboboxInputValueChangeDetails> | undefined
@@ -557,6 +558,53 @@ describe("action naming (conventions 10.1)", () => {
       UI.UrgentChangeHandler<boolean, UI.MultiSelectOpenChangeDetails> | undefined
     >();
     expectTypeOf<UI.NavigationMenuItemProps["onOpenChange"]>().toEqualTypeOf<
+      UI.UrgentChangeHandler<boolean, UI.NavigationMenuOpenChangeDetails> | undefined
+    >();
+    // The request handler (#282, conventions 3.9.17): the same owners, the same type.
+    type WithOpenChangeRequest = {
+      [K in keyof PublicProps]: "onOpenChangeRequest" extends OwnHandlerKeys<PublicProps[K]>
+        ? K
+        : never;
+    }[keyof PublicProps];
+    expectTypeOf<WithOpenChangeRequest>().toEqualTypeOf<
+      | "AlertDialogRootProps"
+      | "ComboboxRootProps"
+      | "ComboboxRootBaseProps"
+      | "ComboboxRootSingleProps"
+      | "ComboboxRootMultipleProps"
+      | "DialogRootProps"
+      | "DrawerRootProps"
+      | "HoverCardRootProps"
+      | "MenuRootProps"
+      | "MultiSelectRootProps"
+      | "NavigationMenuItemProps"
+      | "PopoverRootProps"
+    >();
+    expectTypeOf<UI.PopoverRootProps["onOpenChangeRequest"]>().toEqualTypeOf<
+      UI.UrgentChangeHandler<boolean, UI.PopoverOpenChangeDetails> | undefined
+    >();
+    expectTypeOf<UI.MenuRootProps["onOpenChangeRequest"]>().toEqualTypeOf<
+      UI.UrgentChangeHandler<boolean, UI.MenuOpenChangeDetails> | undefined
+    >();
+    expectTypeOf<UI.ComboboxRootProps["onOpenChangeRequest"]>().toEqualTypeOf<
+      UI.UrgentChangeHandler<boolean, UI.ComboboxOpenChangeDetails> | undefined
+    >();
+    expectTypeOf<UI.DialogRootProps["onOpenChangeRequest"]>().toEqualTypeOf<
+      UI.UrgentChangeHandler<boolean, UI.DialogOpenChangeDetails> | undefined
+    >();
+    expectTypeOf<UI.AlertDialogRootProps["onOpenChangeRequest"]>().toEqualTypeOf<
+      UI.UrgentChangeHandler<boolean, UI.AlertDialogOpenChangeDetails> | undefined
+    >();
+    expectTypeOf<UI.DrawerRootProps["onOpenChangeRequest"]>().toEqualTypeOf<
+      UI.UrgentChangeHandler<boolean, UI.DrawerOpenChangeDetails> | undefined
+    >();
+    expectTypeOf<UI.HoverCardRootProps["onOpenChangeRequest"]>().toEqualTypeOf<
+      UI.UrgentChangeHandler<boolean, UI.HoverCardOpenChangeDetails> | undefined
+    >();
+    expectTypeOf<UI.MultiSelectRootProps["onOpenChangeRequest"]>().toEqualTypeOf<
+      UI.UrgentChangeHandler<boolean, UI.MultiSelectOpenChangeDetails> | undefined
+    >();
+    expectTypeOf<UI.NavigationMenuItemProps["onOpenChangeRequest"]>().toEqualTypeOf<
       UI.UrgentChangeHandler<boolean, UI.NavigationMenuOpenChangeDetails> | undefined
     >();
   });

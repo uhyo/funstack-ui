@@ -266,6 +266,12 @@ export function ContextMenuPage() {
         ]}
       />
       <p>
+        Every <code>openChangeAction</code> row is a request, and <code>onOpenChangeRequest</code>{" "}
+        hears it first, where it is made, with or without an action and without making anything wait
+        (<a href="/concepts/action-props#request-handlers">Request handlers</a>). The{" "}
+        <code>onOpenChange</code> rows are facts, which it does not hear.
+      </p>
+      <p>
         Focus after a close is the platform's: the element focused when the menu opened. A
         right-click on a region that cannot take focus leaves focus on <code>&lt;body&gt;</code>{" "}
         (the right-button press already moved it there, as with native menus); with a{" "}

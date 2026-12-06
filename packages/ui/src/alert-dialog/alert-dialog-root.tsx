@@ -18,7 +18,7 @@ export type AlertDialogRootState = DialogRootState;
 
 /**
  * Props of `AlertDialog.Root`: `Dialog.Root`'s without `modal` (an alert dialog is always
- * modal). Without `open`, `defaultOpen`, `openChangeAction` and `onOpenChange` it is JS-free.
+ * modal). Without `open`, `defaultOpen`, `openChangeAction`, `onOpenChange` and `onOpenChangeRequest` it is JS-free.
  *
  * @see https://ui.funstack.work/components/alert-dialog
  */

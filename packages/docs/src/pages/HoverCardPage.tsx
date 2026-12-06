@@ -6,7 +6,12 @@ import { DocPage } from "../components/DocPage.js";
 import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
 import { HoverCardMentions } from "../examples/HoverCardMentions.js";
 import { HoverCardRepos } from "../examples/HoverCardRepos.js";
-import { ACTION_WAITS, functionProps, renderProp } from "./shared-props.js";
+import {
+  OPEN_ACTION_WAITS,
+  functionProps,
+  renderProp,
+  openChangeRequestProp,
+} from "./shared-props.js";
 
 export function HoverCardPage() {
   return (
@@ -125,6 +130,12 @@ export function HoverCardPage() {
           ],
         ]}
       />
+      <p>
+        Every <code>openChangeAction</code> row is a request, and <code>onOpenChangeRequest</code>{" "}
+        hears it first, where it is made, with or without an action and without making anything wait
+        (<a href="/concepts/action-props#request-handlers">Request handlers</a>). The{" "}
+        <code>onOpenChange</code> rows are facts, which it does not hear.
+      </p>
       <ul>
         <li>
           <strong>The latest event wins.</strong> Any leave starts the close delay and any enter
@@ -196,10 +207,14 @@ export function HoverCardPage() {
                 Function. A rejection reaches the nearest Error Boundary{" "}
                 <strong>above the Root</strong>, which takes the link with it: catch inside the
                 action, or load in the content with an Error Boundary inside the Popup.{" "}
-                {inline(ACTION_WAITS)}
+                {inline(OPEN_ACTION_WAITS)}
               </>
             ),
           },
+          openChangeRequestProp(
+            "HoverCardOpenChangeDetails",
+            "the open once interest lasted `delay`; leaving while it is pending",
+          ),
           {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, HoverCardOpenChangeDetails>",

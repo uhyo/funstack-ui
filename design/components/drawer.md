@@ -450,7 +450,7 @@ export const Drawer = {
 ```
 
 `keepMounted`, `initialFocus`, `experimental_closedBy`, `transition`, `role` pass-through and
-the mode rule (a Root with none of `open`, `defaultOpen`, `openChangeAction`, `onOpenChange` is
+the mode rule (a Root with none of `open`, `defaultOpen`, `openChangeAction`, `onOpenChange`, `onOpenChangeRequest` is
 JS-free) are Dialog's.
 
 Owned keys on the Popup, in addition to Dialog's: `data-side`, `data-swiping`. The inline

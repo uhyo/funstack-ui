@@ -73,6 +73,42 @@ describe("Dialog", () => {
         await flushTasks(2);
         expect(popup().open).toBe(false);
       });
+
+      // #282 (design/overlay-open-state.md 3.9.17): the Form's close is asked when its action
+      // settles, with the submitter's value.
+      it("onOpenChangeRequest hears the Form's close when its action settles, with returnValue", async () => {
+        const user = setupUser();
+        const saving = deferred();
+        const request = vi.fn<ActionFn>();
+        render(
+          <Harness
+            mode={mode}
+            action={() => {}}
+            request={request}
+            content={
+              <Dialog.Form action={() => saving.promise}>
+                <button type="submit" value="save">
+                  Save
+                </button>
+              </Dialog.Form>
+            }
+          />,
+        );
+        await openThroughTrigger(user);
+        request.mockClear();
+        await user.click(screen.getByRole("button", { name: "Save" }));
+        await flushTasks(2);
+        expect(request).not.toHaveBeenCalled();
+        await act(async () => saving.resolve());
+        await flushTasks(2);
+        expect(popup().open).toBe(false);
+        expect(request).toHaveBeenCalledTimes(1);
+        const [next, details] = request.mock.calls[0]!;
+        expect(next).toBe(false);
+        expect(details.returnValue).toBe("save");
+        expect(details.event!.type).toBe("submit");
+        expect("reject" in details).toBe(false);
+      });
     });
 
     it("with an action that throws: the dialog stays open", async () => {

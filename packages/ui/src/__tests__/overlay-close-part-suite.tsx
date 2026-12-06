@@ -880,4 +880,67 @@ export function describeOverlayClosePart<D extends OverlayDetailsLike>(
       expectNotPending(part());
     });
   });
+
+  // #282 (design/overlay-open-state.md 3.9.17): a Close part with its own `action` asks for the
+  // close when that action has settled, so that is where `onOpenChangeRequest` hears it.
+  describe(`${config.name} Close part with action: onOpenChangeRequest (#282)`, () => {
+    renderBoth("library mode", (mode) => {
+      it("not observed in the click; observed once, before the Root's action, when the part's action settles", async () => {
+        const user = setupUser();
+        const order: string[] = [];
+        const request = vi.fn<Action>(() => void order.push("request"));
+        const action = vi.fn<Action>(() => void order.push("action"));
+        const work = deferred();
+        render(
+          <Harness
+            mode={mode}
+            action={action}
+            request={request}
+            content={withClose({ action: () => work.promise })}
+          />,
+        );
+        await openThroughTrigger(user);
+        order.length = 0;
+        request.mockClear();
+        await user.click(part());
+        expect(request).not.toHaveBeenCalled();
+        await act(async () => work.resolve());
+        await flushTasks(2);
+        expect(order).toEqual(["request", "action"]);
+        const [next, details] = request.mock.calls[0]!;
+        expect(next).toBe(false);
+        expect(details.reason).toBe("activate");
+        expect(details.event?.type).toBe("click");
+        if (config.value !== undefined) expect(returnValueOf(details)).toBe(config.value);
+        expect("reject" in details).toBe(false);
+        expect(isOpen()).toBe(false);
+      });
+
+      it("a dismissal while the part's action runs: the close is never asked, so not observed", async () => {
+        const user = setupUser();
+        const request = vi.fn<Action>();
+        const fact = vi.fn<Action>();
+        const work = deferred();
+        render(
+          <Harness
+            mode={mode}
+            action={() => {}}
+            request={request}
+            fact={fact}
+            content={withClose({ action: () => work.promise })}
+          />,
+        );
+        await openThroughTrigger(user);
+        request.mockClear();
+        await user.click(part());
+        await act(async () => config.dismiss());
+        await flushTasks(2);
+        expect(fact).toHaveBeenCalledTimes(1);
+        await act(async () => work.resolve());
+        await flushTasks(2);
+        expect(request).not.toHaveBeenCalled();
+        expect(isOpen()).toBe(false);
+      });
+    });
+  });
 }
