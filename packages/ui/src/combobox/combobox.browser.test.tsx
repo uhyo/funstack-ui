@@ -672,6 +672,21 @@ describe("Combobox (browser)", () => {
       await settle(() => expect(input()).not.toHaveAttribute("data-pending"));
       expect(input()).toHaveAttribute("aria-expanded", "false");
       expect(input().value).toBe("Japan");
+      // review-287 finding 2: content held through the exit keeps the state of its last open
+      // render (6.2), here the pick's urgent commit, whose results ("j") are for an older search:
+      // still stale and busy, not empty, no Empty. Not the live state (the deferred render for ""
+      // has none of that). Chromium holds the content through the exit; Firefox has released it
+      // by now (the hold ends when the engine reports no exit animation).
+      const held = screen.queryAllByRole("option").length > 0;
+      if (exit && browserName === "chromium") expect(held).toBe(true);
+      if (held) {
+        const list = screen.getByTestId("list");
+        expect(optionTexts()).toEqual(["Japan", "Jamaica", "Jersey"]);
+        expect(list).toHaveAttribute("data-stale", "");
+        expect(list).toHaveAttribute("aria-busy", "true");
+        expect(list).not.toHaveAttribute("data-empty");
+        expect(screen.queryByTestId("empty")).toBeNull();
+      }
       if (exit) await settle(() => expect(screen.queryByRole("option")).toBeNull());
       await act(async () => search.resolve(""));
       await user.keyboard("{ArrowDown}");

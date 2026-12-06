@@ -29,3 +29,9 @@ jsdom: combobox-label.test.tsx "#287" (3 modes). Browser: "the first pick with a
 (no exit / CSS exit), Chromium + Firefox, fail without fix. Changed "the same with an async search".
 
 Decision (lead): (a) accept + document. Done in combobox.md 15.3 and the docs multiple list.
+
+## Follow-ups (dev/287b)
+
+Review-287 findings 1-3: Popup render-prop query row, frozen stale/busy in the CSS-exit browser row
+(Chromium holds through the exit; Firefox releases first), keepMounted in 6.2. Live `shownEmpty`
+mutation survives (held list has options); noted in CHANGELOG.

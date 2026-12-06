@@ -1292,4 +1292,53 @@ describe('Combobox: the closing listbox does not hold the pick on the search for
       expect(optionTexts()).toEqual(["Japan", "Jamaica", "Jersey", "France"]);
     },
   );
+
+  // review-287 finding 1: the Popup's render-prop `query` is public; results rendered from it
+  // must not reintroduce the hold.
+  it('results rendered from the Popup\'s render-prop query: hidden and committed before "" loads', async () => {
+    const search = createSearch();
+    const seen: string[] = [];
+    const user = setupUser();
+    function App() {
+      const [value, setValue] = useState<string | null>(null);
+      return (
+        <>
+          <output data-testid="parent-value">{String(value)}</output>
+          <Combobox.Root
+            value={value}
+            valueChangeAction={(next) => startTransition(() => setValue(next))}
+          >
+            <Combobox.Label>Country</Combobox.Label>
+            <Combobox.Input data-testid="input" />
+            <Combobox.Popup data-testid="popup">
+              {({ query }) => {
+                seen.push(query);
+                return (
+                  <Combobox.List>
+                    <Suspense fallback={<Combobox.Status>Searching</Combobox.Status>}>
+                      <search.Results query={query} />
+                    </Suspense>
+                  </Combobox.List>
+                );
+              }}
+            </Combobox.Popup>
+          </Combobox.Root>
+        </>
+      );
+    }
+    render(<App />);
+    await typeText(user, "ja");
+    await act(async () => search.resolve("ja"));
+    await flushTasks(3);
+    expect(optionTexts()).toEqual(["Japan", "Jamaica"]);
+    seen.length = 0;
+    await user.keyboard("{ArrowDown}{Enter}");
+    await flushTasks(5);
+    expect(isOpen()).toBe(false);
+    expect(input()).toHaveAttribute("aria-expanded", "false");
+    expectNotPending(input());
+    expect(screen.getByTestId("parent-value")).toHaveTextContent("jp");
+    // The held content never rendered for the new search.
+    expect(seen).not.toContain("");
+  });
 });
