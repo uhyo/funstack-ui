@@ -467,6 +467,19 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
   const active = useActiveOption({ popover, orderedOptions, autoHighlight, stale });
   const { activeValue, activeRef, setActive, pendingEdgeRef, autoArmedRef } = active;
 
+  // The content renders the results it last showed while the listbox is closed (design 6.2,
+  // #287): a pick sets the search to "" (the label rule) in the same event that closes the
+  // listbox, and the close hold keeps the List mounted through the hiding commit. Rendered with
+  // the new query, an async List would suspend inside its shown boundary, and React would hold
+  // that commit (the hide) and the value transition with it until the search for "" loads.
+  // Adjusted during render (React's "storing information from previous renders").
+  const [shown, setShown] = useState({ query, stale });
+  if (popover.deferred && (shown.query !== query || shown.stale !== stale)) {
+    setShown({ query, stale });
+  }
+  const shownQuery = popover.deferred ? query : shown.query;
+  const shownStale = popover.deferred ? stale : shown.stale;
+
   // A Status inside the List is a Suspense fallback: the results are loading (design 6.3).
   const loading = statusCount > 0;
   const empty = optionCount === 0 && !stale && !loading;
@@ -489,16 +502,26 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     // parent's transition) renames the old selection, as 2.3 documents.
     const answersWrite = writeCountRef.current !== writesAtCommit.current;
     writesAtCommit.current = writeCountRef.current;
+    const valueChanged = prevCommitted.current !== selection.committed;
     let consumerText = false;
     if (inputValueProp !== undefined && inputValueProp !== prevInputValue.current) {
-      const named = selection.optimistic;
-      if (!answersWrite && !multiple && inputValueProp !== "" && named !== null) {
-        consumerText = true;
-        labels.set(named, inputValueProp);
-        shownText.current = null;
-        // A pending pick rolls back from the text the consumer renamed it to.
-        const pending = textRecord.current;
-        if (pending !== null) textRecord.current = { ...pending, text: inputValueProp };
+      if (!answersWrite && !multiple && inputValueProp !== "") {
+        if (valueChanged && selection.committed !== null) {
+          // A value the parent changed together with the text (design 2.3): the text is the
+          // consumer's for that value, also when it is not the pick's (a "create new" option
+          // answered with the created id, #280). Nothing of the pick is rolled back over it
+          // (design 2.2, third row); the entry is written below with the committed value.
+          consumerText = true;
+          shownText.current = null;
+          textRecord.current = null;
+        } else if (selection.optimistic !== null) {
+          consumerText = true;
+          labels.set(selection.optimistic, inputValueProp);
+          shownText.current = null;
+          // A pending pick rolls back from the text the consumer renamed it to.
+          const pending = textRecord.current;
+          if (pending !== null) textRecord.current = { ...pending, text: inputValueProp };
+        }
       }
     }
     prevInputValue.current = inputValueProp;
@@ -511,11 +534,16 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
       selection.latestInFlight() === null
     ) {
       textRecord.current = null;
-      if (selection.committed !== record.value && textRef.current === record.text) {
-        writeText(labelFor(selection.committed), "dismiss", undefined, true);
+      const committed = selection.committed;
+      if (committed !== record.value && textRef.current === record.text) {
+        // Back to the committed value's known text: `""` for a value with none (design 2.2;
+        // never the picked text, which may name another record). A text already shown is not
+        // written again: the pick wrote it as a label (6.2), and it is one unless edited.
+        const target = labelFor(committed);
+        if (target !== textRef.current) writeText(target, "dismiss", undefined, true);
       }
     }
-    if (prevCommitted.current !== selection.committed) {
+    if (valueChanged) {
       prevCommitted.current = selection.committed;
       const committed = selection.committed;
       if (
@@ -926,6 +954,9 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     inputValue: text,
     query,
     stale,
+    shownQuery,
+    shownStale,
+    shownEmpty: optionCount === 0 && !shownStale && !loading,
     activeValue,
     empty,
     loading,

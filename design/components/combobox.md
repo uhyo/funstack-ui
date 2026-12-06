@@ -208,7 +208,7 @@ reason given) in exactly these cases, and nowhere else:
 | --- | --- | --- | --- |
 | Typing, cut, paste, IME composition, browser autofill | the input's DOM value | `"activate"` | the `input` event |
 | An option is accepted (Enter, click) | the option's `label` prop, else its `textContent` trimmed, read **at that moment** from the DOM | `"activate"` | the `keydown` / `click` |
-| The accepted option's action rejects, or a controlled parent does not adopt the value | the text of the previous committed value (the label cache, 2.3) | `"dismiss"` | `undefined` |
+| The accepted option's action rejects, or a controlled parent does not adopt the value, unless the parent set `inputValue` together with the value it committed instead (below) | the text of the committed value (the label cache, 2.3), `""` when the cache has none; nothing when the input already shows that text | `"dismiss"` | `undefined` |
 | Focus leaves with text that is not the selection's label: unmatched text with `allowCustomValue` off, or, in either mode, the unedited text of a label an Option refreshed since (2.3) | the committed value's label (cache), or `""` when `value` is `null` | `"dismiss"` | the `focusout` |
 | Escape while the listbox is closed (no open on its way) and the text differs from the committed value's text (section 8) | single: the optimistic selection's label (cache), the committed custom value with `allowCustomValue`, or `""` when `value` is `null`; `multiple`: `""` | `"dismiss"` | the `keydown` |
 | `Clear` | `""` | `"activate"` | the `click` |
@@ -232,6 +232,18 @@ could not pass anyway) at the cost of one extra prop at the call site for a pres
 ```tsx
 <Combobox.Root defaultValue={user.countryCode} defaultInputValue={user.countryName}>
 ```
+
+**A pick answered with another value.** That rule holds while a pick is in flight too. A parent
+that answers the pick with **another value and a text for it in the same update** (a "create
+new" option, `new:Zed`, answered with the created record's id and `"Zed"`, urgently or in one
+transition) has chosen the text: the rollback of the third row does not run over it, and the
+text becomes the label of the value committed (2.3). A parent that commits another value
+**alone** gets the rollback to the label cache's text for the value it committed, and `""` when
+the cache has none (a record just created, or an existing one no Option has shown): the picked
+text is never kept for it, since it may name another record. The Root sees the parent's text
+only as a change of `inputValue`: a `setText` that repeats the text already shown is a value
+set alone. So a create option's text must differ from the name it creates (`Create "Zed"`,
+not `label="Zed"`), or the parent must set a text that differs from what the input shows.
 
 ### 2.3 The label cache
 
@@ -274,7 +286,8 @@ if (shownLocale !== locale) {
   a pick is pending this is the picked value, and the rollback of 2.2 (third row) compares
   against the new text, so a rejection still rolls back.
 - A `value` the parent changes together with the text (`setValue("cai"); setText("Cairo")`)
-  takes the text passed with it, also when the map already has an older entry for that value.
+  takes the text passed with it, also when the map already has an older entry for that value,
+  and also when it answers a pending pick of another value (2.2: no rollback runs over it).
   A `value` changed alone keeps the map's entry; when it has none, the entry is the text in
   the input at that commit (the mount rule, applied later). "Together" means **in the same
   update** (one commit): a text committed before its value (`startTransition(() =>
@@ -937,7 +950,10 @@ closed with the typed text intact.
 A controlled **`value`** parent that does not adopt an accepted option (an "update on success"
 parent whose save failed and was caught) gets the rollback of 2.2: text and `data-selected`
 revert with no error. The listbox was closed by the pick and stays closed, as after a
-rejection (5.2).
+rejection (5.2). One that commits a different value **with** a changed text in the same update
+(a created record's id for a "create new" option labelled `Create "Zed"`) is not refusing the
+text: the text it set stays (2.2). A different value with no text, or with the text already
+shown, gets that value's known text, or `""`.
 
 A controlled **`open`** without `openChangeAction` (conventions 3.9.14): the pick's close is
 performed at once and told to `onOpenChange(false, { reason: "activate" })`; typing cannot open
@@ -1024,6 +1040,16 @@ and should not be async anyway; the name without `Action` is the hint).
 
 `stale` also covers the first keystrokes after a selection: the user types over "Japan", the
 results for `""` (the full list) are shown as stale until the results for the new text land.
+
+**A closed listbox's content keeps the results it showed.** While the listbox is closed (the
+deferred open state is `false`), the content parts (`Popup`, `List`, `Empty`) get the `query`
+and `stale` of the last render in which it was open; the Root's own `state.query` stays the
+live one. A closed Popup renders no children, so this matters only for the content held
+through a close (popover.md 4.4: the hiding commit, a CSS exit). It is what keeps a pick's close
+free of the search: the pick sets the search to `""` (the label rule below) in the event that
+closes the listbox, and the held List rendered for `""` would suspend under its already shown
+boundary, which makes React hold that commit, the hide and the value transition with it, until
+the results for `""` load (#287). Opened again, the List mounts for the live `query`.
 
 **The selection's label is not a search.** After a pick the input holds "Japan" because Japan
 is selected, not because the user is looking for it. A listbox opened then (the Trigger,
@@ -1854,6 +1880,15 @@ Consequences:
 - Clearing the text makes the results stale until those for `""` render (6.2): the old list
   stays, with the picked option now `data-selected`. With a synchronous filter this is one
   frame.
+- **With an async search the value's commit waits for the results for `""`** (a React
+  limitation, accepted; #287). React renders the deferred render of the List for `""` in the
+  same batch as the pick's transition (all pending transition lanes render together), so while
+  it suspends under the shown boundary the transition is held too: `data-pending` on the Input
+  and a controlled `value` lag until `""` loads, also uncontrolled with no action. The chips and
+  `data-selected` are optimistic and show the pick at once. Single mode is not affected: its
+  listbox closes with the pick and the closed content keeps the results it showed (6.2). Not
+  worked around: keeping the old search until the value commits would hold the list refresh
+  behind a slow save instead. The docs suggest preloading the search for `""`.
 - Selected options **stay in the list** (`aria-selected="true"`). The library filters nothing;
   a consumer who wants "selected items disappear from the results" filters by `state.value`.
 - `Clear` empties the text and dispatches one change that removes every value

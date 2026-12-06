@@ -93,7 +93,11 @@ export function ComboboxList({ className, style, children, render, ...rest }: Co
     [listRef, checkName],
   );
 
-  const state: ComboboxListState = { query: ctx.query, stale: ctx.stale, empty: ctx.empty };
+  const state: ComboboxListState = {
+    query: ctx.shownQuery,
+    stale: ctx.shownStale,
+    empty: ctx.shownEmpty,
+  };
 
   const libraryProps: ComponentPropsWithRef<"div"> & DataAttributes = {
     id: ctx.ids.list,
@@ -101,11 +105,11 @@ export function ComboboxList({ className, style, children, render, ...rest }: Co
     ...(ctx.hasLabel
       ? { "aria-labelledby": ctx.ids.label }
       : ctx.fieldLabelId !== undefined && { "aria-labelledby": ctx.fieldLabelId }),
-    "aria-busy": ctx.stale || ctx.loading ? true : undefined,
+    "aria-busy": ctx.shownStale || ctx.loading ? true : undefined,
     // `multiple` (design 15.7): every option toggles.
     ...(ctx.multiple && { "aria-multiselectable": true }),
-    "data-stale": dataAttr(ctx.stale),
-    "data-empty": dataAttr(ctx.empty),
+    "data-stale": dataAttr(ctx.shownStale),
+    "data-empty": dataAttr(ctx.shownEmpty),
   };
 
   return useRender<ComponentPropsWithRef<"div">, ComboboxListState>({

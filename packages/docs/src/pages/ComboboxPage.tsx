@@ -222,7 +222,11 @@ export function ComboboxPage() {
         A controlled "update on success" parent (
         <code>{"startTransition(() => setValue(next))"}</code> after its <code>await</code>) works
         as everywhere. A parent that refuses a value gets the text and the selection reverted, with
-        the listbox closed, as after a rejection.
+        the listbox closed, as after a rejection. A parent that answers with a different value and
+        sets <code>inputValue</code> in the same update keeps its text: that is how a{" "}
+        <a href="#create-option">"create new" option</a> works. A different value set alone gets the
+        last text shown for that value, or an empty field when none was shown yet: the picked text
+        might name another record.
       </p>
 
       <h4 id="query">The selection's label is not a search</h4>
@@ -277,6 +281,17 @@ export function ComboboxPage() {
           <code>aria-multiselectable</code> and every option keeps its <code>aria-selected</code>. A
           rejection rolls back that one change (the chip and <code>data-selected</code>), never the
           text.
+        </li>
+        <li>
+          <strong>With an async search, the commit waits for the results for &quot;&quot;.</strong>{" "}
+          The cleared text is a new search, so the List renders for <code>""</code> while it stays
+          open, showing the old results with <code>data-stale</code> until those for <code>""</code>{" "}
+          load. React renders that update together with the pick&apos;s transition, so until then
+          the Input keeps <code>data-pending</code> and a controlled <code>value</code> lags, also
+          with no action. The chip and <code>data-selected</code> show at once (they are
+          optimistic), so the user sees the pick. It costs one load of the full list, after which{" "}
+          <code>""</code> is cached; preload it (start the search for <code>""</code> when the page
+          renders) if the lag matters, for example a value-derived UI next to the field.
         </li>
         <li>
           <strong>The value follows the set rules</strong> of CheckboxGroup: each dispatch is one
@@ -1368,6 +1383,74 @@ if (shownLocale !== locale) {
         IME composition to the input method: in WebKit that Escape has <code>isComposing</code>{" "}
         false and <code>keyCode</code> 229. Without the handler the palette keeps the three steps
         above.
+      </p>
+
+      <h4 id="create-option">A "create new" option</h4>
+      <p>
+        Offer a last option that creates a record from the typed text, with a value of its own that
+        no record has (<code>new:Zed</code>) and a text that differs from the name (
+        <code>Create “Zed”</code>). In <code>valueChangeAction</code>, create the record, then set{" "}
+        <code>value</code> to its id and <code>inputValue</code> to its name{" "}
+        <strong>in the same update</strong>: both in one <code>startTransition</code> (or both
+        urgent). The text you set is then the label of the new value: the Combobox does not roll it
+        back although the value is not the one picked, it reverts to it when focus leaves after an
+        edit, and <code>query</code> is <code>""</code> for it, so ArrowDown shows the full list.
+      </p>
+      <CodeBlock>{`const NEW = "new:";
+const [value, setValue] = useState<string | null>(null);
+const [text, setText] = useState("");
+
+<Combobox.Root
+  value={value}
+  inputValue={text}
+  onInputValueChange={setText}
+  valueChangeAction={async (next) => {
+    if (next?.startsWith(NEW)) {
+      const name = next.slice(NEW.length);
+      const agent = await createAgent(name); // a throw rolls the text and the selection back
+      startTransition(() => {
+        setValue(agent.id);
+        setText(name); // with the value: the text is its label
+      });
+      return;
+    }
+    startTransition(() => setValue(next));
+  }}
+>
+  <Combobox.Label>Assignee</Combobox.Label>
+  <Combobox.Input />
+  <Combobox.Popup>
+    <Combobox.List>
+      {({ query }) => {
+        const found = agents.filter((a) => a.name.toLowerCase().includes(query.toLowerCase()));
+        return (
+          <>
+            {found.map((a) => (
+              <Combobox.Option key={a.id} value={a.id}>{a.name}</Combobox.Option>
+            ))}
+            {query !== "" && !found.some((a) => a.name === query) && (
+              <Combobox.Option value={NEW + query}>Create “{query}”</Combobox.Option>
+            )}
+          </>
+        );
+      }}
+    </Combobox.List>
+  </Combobox.Popup>
+</Combobox.Root>`}</CodeBlock>
+      <p>
+        While the create runs, the input shows the option&apos;s text (&quot;Create “Zed”&quot;)
+        with <code>data-pending</code>. Set the text with the value: a text set before the value
+        commits (the value in a transition, the text urgently) names the old selection, and a new
+        value set alone ends with an empty field, since the Combobox knows no text for it.{" "}
+        <strong>The option&apos;s text must differ from the name.</strong> The Combobox sees your
+        text only as a change of <code>inputValue</code>: with <code>label={"{query}"}</code> the
+        pick already writes &quot;Zed&quot;, your <code>setText(&quot;Zed&quot;)</code> changes
+        nothing, and the new value counts as set alone, so the field is emptied. Make sure the new
+        record is in the results your List renders (<code>agents</code> above), so its Option
+        carries the same name. With <code>multiple</code>, replace the picked <code>new:</code>{" "}
+        value with the id in the array you set; the text is the search and was already cleared by
+        the pick, and the chip takes the new Option&apos;s label once it renders (give{" "}
+        <code>Combobox.Chip</code> a name from your data for a record no Option shows).
       </p>
 
       <h3 id="browser-notes">Browser notes</h3>

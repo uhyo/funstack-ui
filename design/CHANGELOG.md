@@ -22170,3 +22170,147 @@ table; conventions 8 (rule 2 and the `interestfor` row); `internal-hooks.md`.
   open of a default `<dialog>` Popup moves focus into it (out of a field being typed in) and the
   docs recommend `render={<div />}`; sections 1, 6.3 and 9 name the element with interest in the
   Tab-order rules; the scope of the `source` rule is spelled out in 2.9.
+
+## 2026-12-06, #280: a pick answered with another value and its text (`dev/280`)
+
+Dogfood run 10, F13 (`memo/product-owner/dogfood-10-friction.md`). Decided by the lead's task
+brief (the lead's reading of 2.2 and 2.3), as a clarification: 2.2 said both "the library never
+writes the text because the `value` prop changed" and, third row, "a controlled parent does not
+adopt the value → roll the text back", and a parent that commits a *different* value than the
+pick, with a text, met both. Changed: `combobox.md` 2.2 (third row, and the paragraph after the
+table), 2.3 (the "together" bullet), 5.5.
+
+- **The case.** A "create new" option (`new:Zed`): `valueChangeAction` awaits the create, then
+  sets `value` to the new id and `inputValue` to `"Zed"`. In one transition the Root saw a
+  consumer text, renamed the pending pick's rollback record to it and rolled back anyway (a
+  spurious `("Zed", "dismiss")` write, harmless only because the cache had just learnt "Zed" for
+  the pick). Urgently (the parent sets both outside a transition while the action is still
+  pending) the text was learnt for the *optimistic* value `new:Zed`, the committed id had no
+  entry, and the rollback after the action settled wrote `""`: the wiped field of the report.
+- **The rule.** A commit that changes the committed value and the controlled `inputValue`
+  together (not answering a library write, text not `""`) drops the pending pick's rollback
+  record, and the text becomes the label of the committed value. A value committed alone still
+  gets the rollback, to that value's cached label (unchanged).
+- **`multiple` and MultiSelect** have no text rollback (a pick clears the text, 15.3): nothing to
+  change. A regression row covers the create-new shape in `multiple` (the created value
+  replaces the pick, the chip takes the new Option's label, no text write).
+- Rows: `combobox-label.test.tsx` "a parent that adopts another value with its text (#280)"
+  (transition and urgent, then the 6.2 label rule and a blur; the value-alone rollback);
+  `combobox-multiple.test.tsx` "a create-new option answered with another value (#280)".
+
+## 2026-12-06, #280 follow-up: no rollback to a value with no known text (`dev/280`)
+
+Adds to the #280 entry above, after the dogfood app's own repro (`CreateRepro`) was read: its
+create option has `label={query}`, so the pick writes "Zed" and the parent's `setText("Zed")`
+changes nothing the Root can see. The first fix (keyed on a changed `inputValue`) missed it; the
+rollback still wrote the new id's cached text, `""`. Changed: `combobox.md` 2.2 (third row, and
+the paragraph after the table).
+
+- **The rule.** The "not adopted" rollback writes the cache's text for the value the parent
+  committed only when the cache has one, and only when the input does not already show it. With
+  no text known for a non-null value, the text in the input stays and becomes its entry (and
+  the selection's label for 6.2): 2.3's rule for a value changed alone, which the rollback had
+  overridden. A refusal (the old value kept) always has an entry, so it rolls back as before; a
+  committed `null` still rolls back to `""`.
+- **Consequence.** A parent that answers with a new value alone, without setting any text, now
+  keeps the pick's text ("Create “Zed”") as that value's label rather than getting an empty
+  field. The docs say to set the text with the value.
+- Rows added to `combobox-label.test.tsx` (#280 block): the dogfood shape in a transition and
+  urgent; a value alone with no known text (stays) and with a known text (rolls back to it); a
+  known value answered with the parent's own text, in a transition and urgent (pins the first
+  fix: without it the urgent row rolls back to "Mango").
+
+## 2026-12-06, #280 review follow-up (`dev/280`)
+
+From `memo/reviewer/review-280.md` (of 9cfcf5db). Changed: `combobox.md` 2.2 (the paragraph on
+a pick answered with another value is its own paragraph, after the `itemToString` example).
+
+- Finding 1 (a create option whose text equals the name) is fixed in code by the follow-up
+  entry above rather than documented as a caveat.
+- Finding 2: the "known value answered with the parent's own text" rows now edit and blur; the
+  urgent row fails when the new branch keeps the pick's record (mutation M1), because the
+  parent's text is then never learnt for a1 and the blur reverts to "Mango".
+- Finding 3: the value-alone rows assert the text (it stays with no known text; it rolls back
+  to the known one).
+- Finding 4: the wording above. SKILL.md's create-option line corrected to the follow-up rule.
+
+## 2026-12-06, #280 re-review follow-up and a flaky row (`dev/280`)
+
+From the re-review of 347a86c8 in `memo/reviewer/review-280.md`. No rule change.
+
+- **CI flake (00759cdf, jsdom):** "another value set alone, with a text known for it" got "Zed"
+  for "Mango". The test's parent appended `{ id, name }` even for an existing id, so a duplicate
+  `a1` Option labelled "Zed" taught the cache when it rendered before the create settled (the
+  List held through the close). A harness bug: the parent now keeps an existing record.
+- **Simplified:** the two `markLabel` calls of the follow-up (the unknown-value case and the
+  equal-text case) are gone. The pick writes its text as a label (6.2), and it is one at settle
+  unless the user edited it, in which case it should stay a search (mutations N2, N5 were
+  equivalent).
+- **Rows:** refusal from a `null` value (`""`, one `dismiss`; kills N6), the urgent create with
+  no Option for the new id in both label shapes (kills M1 and N3), a refusal whose pick showed
+  the kept value's own text (no write, the text a label again; kills N4).
+- **Open (R1, for the lead):** answering a pick with an *existing* record whose text is not
+  cached keeps the picked text as that record's label. Not decided here.
+
+## 2026-12-06, #280 R1 decided: the empty field (`dev/280`)
+
+User decision, relayed by the lead (re-review R1 in `memo/reviewer/review-280.md`). It replaces
+the rule of the entry "#280 follow-up: no rollback to a value with no known text" above. Changed:
+`combobox.md` 2.2 (third row; the paragraph "A pick answered with another value"), 5.5.
+
+- **The rule.** When a pick is answered with another value and no text that changes `inputValue`,
+  the rollback writes the text the label cache has for that value, and `""` when it has none, as
+  on master. The picked text is never kept as that value's label: for an existing record whose
+  name is not cached (a paginated list, a server-side dedupe), it would silently show a wrong
+  name. A write equal to the text already shown is skipped (kept, pinned by the row "a refusal
+  whose pick showed the kept value's own text").
+- **Kept:** the first fix (a commit that changes the value and the text together drops the
+  pick's rollback record; the text becomes the value's label), the review rows, the dropped
+  `markLabel` calls, the 2.2 wording.
+- **Consequence, accepted:** the dogfood `CreateRepro` shape (`label={query}` on the create
+  option) is wiped again: the parent's `setText("Zed")` repeats the text shown and the Root
+  cannot see it. Documented: a create option's text must differ from the name
+  (`Create "Zed"`), or the parent sets a text that differs from what is shown (recipe,
+  `combobox.md` 2.2 / 5.5, SKILL.md).
+- **Rows:** `""` for the value alone, the `label={query}` create in a transition and urgently,
+  and a pick answered with another, uncached existing record; the rows of the earlier entries
+  stand except those for the reverted rule.
+
+## 2026-12-06, #287: a pick's close no longer waits for the search for "" (`dev/287`)
+
+From #285 (dogfood run 10, F15), diagnosed by the technical writer. A bug against `combobox.md`
+5.2 item 3 and walkthrough 3 (the popup hides in the deferred commit of the pick's event; the
+value commits when its action settles). Changed: `combobox.md` 6.2 (new paragraph "A closed
+listbox's content keeps the results it showed").
+
+- **Cause.** A pick sets the search to `""` (6.2 label rule) in the event that closes the
+  listbox. Without `transition`, the close hold (`useCloseHold`) keeps the Popup's children
+  mounted through the hiding commit, and in that non-urgent render `useDeferredValue` returns
+  the latest value: the held List rendered for `""`, suspended inside its shown boundary, and
+  React held the whole commit (`:popover-open`, `aria-expanded`, `data-pending`, the value
+  transition rendered in the same batch of transition lanes) until `""` loaded. Only the first
+  pick (later `""` is cached); dogfood measured ~490 ms against ~30 ms. Controlled, with a
+  synchronous action and uncontrolled with none alike.
+- **Fix.** While the listbox is closed, the content parts (Popup, List, Empty) get the `query`
+  / `stale` (and with them `empty`) of the last render in which it was open (render-time state
+  adjustment; context fields `shownQuery`, `shownStale`, `shownEmpty`). The Root's
+  `state.query` and the Input's `stale` / `empty` stay live.
+- **A browser row changed:** "the same with an async search" expected the List to be
+  `data-stale` when the user typed again right after a pick whose `""` never loaded. It saw the
+  bug: the close was held, so the old List was still mounted. Now the listbox has closed, and
+  typing opens a List mounted for the new text, which shows its Suspense fallback (`aria-busy`)
+  until the results land. Rows: `combobox-label.test.tsx` "#287" (three value modes, jsdom), and
+  `combobox.browser.test.tsx` "the first pick with an async search" (no CSS exit / a CSS exit),
+  all failing without the fix.
+- **MultiSelect:** no query; a pick changes only the Options' selection state, nothing in the
+  List suspends again. Not affected.
+- **`Combobox multiple` (not changed, reported):** a pick keeps the listbox open and clears the
+  text, so the List renders for `""` while shown; old results stay (stale), as designed, but
+  React renders all pending transition lanes together, so the value transition (`data-pending`,
+  a controlled value) also waits for the results for `""`. The chip shows at once (optimistic).
+  Not the close hold; a React batching property. Left for a decision.
+- **`multiple`, decided (lead, option (a)):** accepted and documented, `combobox.md` 15.3 and
+  the docs page's multiple-selection list (preload the search for `""` if the lag matters). No
+  public explanation of #214 fits it: #214 is the async-action lane; this is the deferred
+  render batched with the pick's transition, which happens with no action too. So the docs
+  describe it on their own and link nothing.
