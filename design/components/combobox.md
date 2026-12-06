@@ -208,7 +208,7 @@ reason given) in exactly these cases, and nowhere else:
 | --- | --- | --- | --- |
 | Typing, cut, paste, IME composition, browser autofill | the input's DOM value | `"activate"` | the `input` event |
 | An option is accepted (Enter, click) | the option's `label` prop, else its `textContent` trimmed, read **at that moment** from the DOM | `"activate"` | the `keydown` / `click` |
-| The accepted option's action rejects, or a controlled parent does not adopt the value | the text of the previous committed value (the label cache, 2.3) | `"dismiss"` | `undefined` |
+| The accepted option's action rejects, or a controlled parent does not adopt the value, unless the parent set `inputValue` together with the value it committed instead (below) | the text of the previous committed value (the label cache, 2.3) | `"dismiss"` | `undefined` |
 | Focus leaves with text that is not the selection's label: unmatched text with `allowCustomValue` off, or, in either mode, the unedited text of a label an Option refreshed since (2.3) | the committed value's label (cache), or `""` when `value` is `null` | `"dismiss"` | the `focusout` |
 | Escape while the listbox is closed (no open on its way) and the text differs from the committed value's text (section 8) | single: the optimistic selection's label (cache), the committed custom value with `allowCustomValue`, or `""` when `value` is `null`; `multiple`: `""` | `"dismiss"` | the `keydown` |
 | `Clear` | `""` | `"activate"` | the `click` |
@@ -223,7 +223,12 @@ urgent write, a controlled parent's `setText` included, becomes a transition upd
 reaches the boundary.
 
 The library never writes the text because the **`value` prop changed** (a controlled parent
-set a new value, `defaultValue` at mount). Then the text is what the consumer passes as
+set a new value, `defaultValue` at mount). This holds while a pick is in flight too: a parent
+that answers the pick with **another value and a text for it in the same update** (a "create new"
+option, `new:Zed`, answered with the created record's id and `"Zed"`, urgently or in one
+transition) has chosen the text, and the rollback of the third row does not run over it; the
+text becomes the label of the value committed (2.3). A parent that commits another value
+**alone** gets the rollback, to the label cache's text for the value it committed. Then the text is what the consumer passes as
 `defaultInputValue` / `inputValue`; development warns once when `value` / `defaultValue` is
 non-null at mount and neither text prop is given, because the input would show nothing for a
 selection. This keeps the Root free of an `itemToString` function (which a Server Component
@@ -274,7 +279,8 @@ if (shownLocale !== locale) {
   a pick is pending this is the picked value, and the rollback of 2.2 (third row) compares
   against the new text, so a rejection still rolls back.
 - A `value` the parent changes together with the text (`setValue("cai"); setText("Cairo")`)
-  takes the text passed with it, also when the map already has an older entry for that value.
+  takes the text passed with it, also when the map already has an older entry for that value,
+  and also when it answers a pending pick of another value (2.2: no rollback runs over it).
   A `value` changed alone keeps the map's entry; when it has none, the entry is the text in
   the input at that commit (the mount rule, applied later). "Together" means **in the same
   update** (one commit): a text committed before its value (`startTransition(() =>
@@ -937,7 +943,9 @@ closed with the typed text intact.
 A controlled **`value`** parent that does not adopt an accepted option (an "update on success"
 parent whose save failed and was caught) gets the rollback of 2.2: text and `data-selected`
 revert with no error. The listbox was closed by the pick and stays closed, as after a
-rejection (5.2).
+rejection (5.2). One that commits a different value **with** its text in the same update (a
+created record's id for a "create new" option) is not refusing the text: the text it set stays
+(2.2).
 
 A controlled **`open`** without `openChangeAction` (conventions 3.9.14): the pick's close is
 performed at once and told to `onOpenChange(false, { reason: "activate" })`; typing cannot open

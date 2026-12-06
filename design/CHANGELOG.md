@@ -21982,3 +21982,30 @@ No rule change; one timing difference (below). Changed: `internal-hooks.md` (the
   the four step-out matrices; `layerCloses` reads `whenHidden() === "closes-with-layer" ?
   closeWith(direct) : stepOut(false)` (equivalent: a step out asked of a popup that closes is a
   direct close).
+
+## 2026-12-06, #280: a pick answered with another value and its text (`dev/280`)
+
+Dogfood run 10, F13 (`memo/product-owner/dogfood-10-friction.md`). Decided by the lead's task
+brief (the lead's reading of 2.2 and 2.3), as a clarification: 2.2 said both "the library never
+writes the text because the `value` prop changed" and, third row, "a controlled parent does not
+adopt the value → roll the text back", and a parent that commits a *different* value than the
+pick, with a text, met both. Changed: `combobox.md` 2.2 (third row, and the paragraph after the
+table), 2.3 (the "together" bullet), 5.5.
+
+- **The case.** A "create new" option (`new:Zed`): `valueChangeAction` awaits the create, then
+  sets `value` to the new id and `inputValue` to `"Zed"`. In one transition the Root saw a
+  consumer text, renamed the pending pick's rollback record to it and rolled back anyway (a
+  spurious `("Zed", "dismiss")` write, harmless only because the cache had just learnt "Zed" for
+  the pick). Urgently (the parent sets both outside a transition while the action is still
+  pending) the text was learnt for the *optimistic* value `new:Zed`, the committed id had no
+  entry, and the rollback after the action settled wrote `""`: the wiped field of the report.
+- **The rule.** A commit that changes the committed value and the controlled `inputValue`
+  together (not answering a library write, text not `""`) drops the pending pick's rollback
+  record, and the text becomes the label of the committed value. A value committed alone still
+  gets the rollback, to that value's cached label (unchanged).
+- **`multiple` and MultiSelect** have no text rollback (a pick clears the text, 15.3): nothing to
+  change. A regression row covers the create-new shape in `multiple` (the created value
+  replaces the pick, the chip takes the new Option's label, no text write).
+- Rows: `combobox-label.test.tsx` "a parent that adopts another value with its text (#280)"
+  (transition and urgent, then the 6.2 label rule and a blur; the value-alone rollback);
+  `combobox-multiple.test.tsx` "a create-new option answered with another value (#280)".

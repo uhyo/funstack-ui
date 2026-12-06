@@ -926,3 +926,136 @@ describe("Combobox: the pick's close and openChangeAction (#253, S2)", () => {
     expectNotPending(input());
   });
 });
+
+// #280 (design 2.2, 2.3): a "create new" option. The parent answers the pick of `new:Zed` with a
+// different value (the created record's id) and the text for it, in one update: that text is
+// the consumer's, not the pick's, and the library must not roll it back.
+describe("Combobox: a parent that adopts another value with its text (#280)", () => {
+  const AGENTS = [
+    { id: "a1", name: "Mango" },
+    { id: "a2", name: "Priya" },
+  ];
+
+  function CreateBox({
+    texts,
+    create,
+    urgent = false,
+    withText = true,
+  }: {
+    texts?: TextAction;
+    create: () => Promise<string>;
+    /** The parent sets both states urgently after the await (else in one transition). */
+    urgent?: boolean;
+    /** The parent sets the text with the value (else the value alone). */
+    withText?: boolean;
+  }) {
+    const [value, setValue] = useState<string | null>(null);
+    const [text, setText] = useState("");
+    const [agents, setAgents] = useState(AGENTS);
+    return (
+      <>
+        <output data-testid="parent-value">{String(value)}</output>
+        <Combobox.Root
+          value={value}
+          inputValue={text}
+          onInputValueChange={(next, details) => {
+            texts?.(next, details);
+            setText(next);
+          }}
+          valueChangeAction={async (next) => {
+            if (next?.startsWith("new:")) {
+              const name = next.slice(4);
+              const id = await create();
+              const apply = () => {
+                setAgents((list) => [...list, { id, name }]);
+                setValue(id);
+                if (withText) setText(name);
+              };
+              if (urgent) apply();
+              else startTransition(apply);
+              return;
+            }
+            startTransition(() => setValue(next));
+          }}
+        >
+          <Combobox.Label>Agent</Combobox.Label>
+          <Combobox.Input data-testid="input" />
+          <Combobox.Popup data-testid="popup">
+            <Combobox.List>
+              {({ query }) => {
+                const found = agents.filter((a) =>
+                  a.name.toLowerCase().includes(query.toLowerCase()),
+                );
+                return (
+                  <>
+                    {found.map((a) => (
+                      <Combobox.Option key={a.id} value={a.id} data-testid={`opt-${a.id}`}>
+                        {a.name}
+                      </Combobox.Option>
+                    ))}
+                    {query !== "" && !found.some((a) => a.name === query) ? (
+                      <Combobox.Option value={`new:${query}`} data-testid="opt-new">
+                        {`Create “${query}”`}
+                      </Combobox.Option>
+                    ) : null}
+                  </>
+                );
+              }}
+            </Combobox.List>
+          </Combobox.Popup>
+        </Combobox.Root>
+        <button type="button" data-testid="elsewhere">
+          Elsewhere
+        </button>
+      </>
+    );
+  }
+
+  it.each([
+    ["in one transition", false],
+    ["both urgent", true],
+  ] as const)("the parent's text survives (%s), and a blur keeps it", async (_label, urgent) => {
+    const texts = vi.fn<TextAction>();
+    const created = deferred<string>();
+    const user = setupUser();
+    render(<CreateBox texts={texts} create={() => created.promise} urgent={urgent} />);
+    await typeText(user, "Zed");
+    await user.click(screen.getByTestId("opt-new"));
+    expect(input().value).toBe("Create “Zed”");
+    await act(async () => created.resolve("a3"));
+    await flushTasks(3);
+    expect(screen.getByTestId("parent-value")).toHaveTextContent("a3");
+    expect(input().value).toBe("Zed");
+    expect(texts.mock.calls.map(([t, d]) => [t, d.reason])).toEqual([
+      ["Z", "activate"],
+      ["Ze", "activate"],
+      ["Zed", "activate"],
+      ["Create “Zed”", "activate"],
+    ]);
+    // "Zed" is the label of a3 now: the search for it is "" (design 6.2), an edit reverts to it.
+    await user.keyboard("{ArrowDown}");
+    await flushTasks(2);
+    expect(isOpen()).toBe(true);
+    expect(optionTexts()).toEqual(["Mango", "Priya", "Zed"]);
+    expect(screen.getByTestId("opt-a3")).toHaveAttribute("aria-selected", "true");
+    act(() => popup().hidePopover());
+    await flushTasks(2);
+    await typeText(user, "x");
+    await user.click(screen.getByTestId("elsewhere"));
+    await flushTasks(2);
+    expect(input().value).toBe("Zed");
+  });
+
+  it("a different value adopted alone (no text): the pick's text rolls back", async () => {
+    const texts = vi.fn<TextAction>();
+    const created = deferred<string>();
+    const user = setupUser();
+    render(<CreateBox texts={texts} create={() => created.promise} withText={false} />);
+    await typeText(user, "Zed");
+    await user.click(screen.getByTestId("opt-new"));
+    await act(async () => created.resolve("a3"));
+    await flushTasks(3);
+    expect(screen.getByTestId("parent-value")).toHaveTextContent("a3");
+    expect(texts.mock.lastCall![1].reason).toBe("dismiss");
+  });
+});

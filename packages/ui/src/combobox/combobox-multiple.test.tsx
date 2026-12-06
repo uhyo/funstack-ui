@@ -1305,3 +1305,96 @@ describe("Combobox multiple: the label cache after a language switch (#239)", ()
     expect(chip("dxb")).toHaveTextContent("دبي");
   });
 });
+
+// #280: a "create new" option in `multiple`. The parent answers `new:Zed` with the created id in
+// place of it; the text was cleared by the pick and nothing is written back (no rollback of the
+// text exists in `multiple`, design 15.3); the chip takes the new Option's label as it mounts.
+describe("Combobox multiple: a create-new option answered with another value (#280)", () => {
+  function CreateBox({
+    texts,
+    create,
+  }: {
+    texts: (next: string, details: { reason: string }) => void;
+    create: () => Promise<string>;
+  }) {
+    const [value, setValue] = useState<string[]>([]);
+    const [agents, setAgents] = useState([{ id: "a1", name: "Mango" }]);
+    return (
+      <>
+        <output data-testid="parent-value">{value.join(",")}</output>
+        <Combobox.Root
+          multiple
+          value={value}
+          onInputValueChange={texts}
+          valueChangeAction={async (next) => {
+            const fresh = next.find((v) => v.startsWith("new:"));
+            if (fresh === undefined) {
+              startTransition(() => setValue(next));
+              return;
+            }
+            const id = await create();
+            startTransition(() => {
+              setAgents((list) => [...list, { id, name: fresh.slice(4) }]);
+              setValue(next.map((v) => (v === fresh ? id : v)));
+            });
+          }}
+        >
+          <Combobox.Label>Agents</Combobox.Label>
+          <Combobox.Chips>
+            {({ value: vs }) =>
+              vs.map((v) => (
+                <Combobox.Chip key={v} value={v} data-testid={`chip-${v}`}>
+                  {({ label }) => label ?? v}
+                </Combobox.Chip>
+              ))
+            }
+          </Combobox.Chips>
+          <Combobox.Input data-testid="input" />
+          <Combobox.Popup data-testid="popup">
+            <Combobox.List>
+              {({ query }) => (
+                <>
+                  {agents
+                    .filter((a) => a.name.toLowerCase().includes(query.toLowerCase()))
+                    .map((a) => (
+                      <Combobox.Option key={a.id} value={a.id} data-testid={`opt-${a.id}`}>
+                        {a.name}
+                      </Combobox.Option>
+                    ))}
+                  {query !== "" ? (
+                    <Combobox.Option value={`new:${query}`} data-testid="opt-new">
+                      {`Create “${query}”`}
+                    </Combobox.Option>
+                  ) : null}
+                </>
+              )}
+            </Combobox.List>
+          </Combobox.Popup>
+        </Combobox.Root>
+      </>
+    );
+  }
+
+  it("the created value replaces the pick; no text is written back; the chip shows its name", async () => {
+    const texts = vi.fn<(next: string, details: { reason: string }) => void>();
+    const created = deferred<string>();
+    const user = setupUser();
+    render(<CreateBox texts={texts} create={() => created.promise} />);
+    await user.click(screen.getByTestId("input"));
+    await user.keyboard("Zed");
+    await flushTasks(2);
+    await user.click(screen.getByTestId("opt-new"));
+    expect(screen.getByTestId("chip-new:Zed")).toHaveTextContent("Create “Zed”");
+    await act(async () => created.resolve("a2"));
+    await flushTasks(3);
+    expect(screen.getByTestId("parent-value")).toHaveTextContent("a2");
+    expect(screen.getByTestId("chip-a2")).toHaveTextContent("Zed");
+    expect((screen.getByTestId("input") as HTMLInputElement).value).toBe("");
+    expect(texts.mock.calls.map(([t, d]) => [t, d.reason])).toEqual([
+      ["Z", "activate"],
+      ["Ze", "activate"],
+      ["Zed", "activate"],
+      ["", "activate"],
+    ]);
+  });
+});

@@ -487,16 +487,26 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     // parent's transition) renames the old selection, as 2.3 documents.
     const answersWrite = writeCountRef.current !== writesAtCommit.current;
     writesAtCommit.current = writeCountRef.current;
+    const valueChanged = prevCommitted.current !== selection.committed;
     let consumerText = false;
     if (inputValueProp !== undefined && inputValueProp !== prevInputValue.current) {
-      const named = selection.optimistic;
-      if (!answersWrite && !multiple && inputValueProp !== "" && named !== null) {
-        consumerText = true;
-        labels.set(named, inputValueProp);
-        shownText.current = null;
-        // A pending pick rolls back from the text the consumer renamed it to.
-        const pending = textRecord.current;
-        if (pending !== null) textRecord.current = { ...pending, text: inputValueProp };
+      if (!answersWrite && !multiple && inputValueProp !== "") {
+        if (valueChanged && selection.committed !== null) {
+          // A value the parent changed together with the text (design 2.3): the text is the
+          // consumer's for that value, also when it is not the pick's (a "create new" option
+          // answered with the created id, #280). Nothing of the pick is rolled back over it
+          // (design 2.2, third row); the entry is written below with the committed value.
+          consumerText = true;
+          shownText.current = null;
+          textRecord.current = null;
+        } else if (selection.optimistic !== null) {
+          consumerText = true;
+          labels.set(selection.optimistic, inputValueProp);
+          shownText.current = null;
+          // A pending pick rolls back from the text the consumer renamed it to.
+          const pending = textRecord.current;
+          if (pending !== null) textRecord.current = { ...pending, text: inputValueProp };
+        }
       }
     }
     prevInputValue.current = inputValueProp;
@@ -513,7 +523,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
         writeText(labelFor(selection.committed), "dismiss", undefined, true);
       }
     }
-    if (prevCommitted.current !== selection.committed) {
+    if (valueChanged) {
       prevCommitted.current = selection.committed;
       const committed = selection.committed;
       if (
