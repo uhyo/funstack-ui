@@ -22087,3 +22087,37 @@ the rule of the entry "#280 follow-up: no rollback to a value with no known text
 - **Rows:** `""` for the value alone, the `label={query}` create in a transition and urgently,
   and a pick answered with another, uncached existing record; the rows of the earlier entries
   stand except those for the reverted rule.
+
+## 2026-12-06, #287: a pick's close no longer waits for the search for "" (`dev/287`)
+
+From #285 (dogfood run 10, F15), diagnosed by the technical writer. A bug against `combobox.md`
+5.2 item 3 and walkthrough 3 (the popup hides in the deferred commit of the pick's event; the
+value commits when its action settles). Changed: `combobox.md` 6.2 (new paragraph "A closed
+listbox's content keeps the results it showed").
+
+- **Cause.** A pick sets the search to `""` (6.2 label rule) in the event that closes the
+  listbox. Without `transition`, the close hold (`useCloseHold`) keeps the Popup's children
+  mounted through the hiding commit, and in that non-urgent render `useDeferredValue` returns
+  the latest value: the held List rendered for `""`, suspended inside its shown boundary, and
+  React held the whole commit (`:popover-open`, `aria-expanded`, `data-pending`, the value
+  transition rendered in the same batch of transition lanes) until `""` loaded. Only the first
+  pick (later `""` is cached); dogfood measured ~490 ms against ~30 ms. Controlled, with a
+  synchronous action and uncontrolled with none alike.
+- **Fix.** While the listbox is closed, the content parts (Popup, List, Empty) get the `query`
+  / `stale` (and with them `empty`) of the last render in which it was open (render-time state
+  adjustment; context fields `shownQuery`, `shownStale`, `shownEmpty`). The Root's
+  `state.query` and the Input's `stale` / `empty` stay live.
+- **A browser row changed:** "the same with an async search" expected the List to be
+  `data-stale` when the user typed again right after a pick whose `""` never loaded. It saw the
+  bug: the close was held, so the old List was still mounted. Now the listbox has closed, and
+  typing opens a List mounted for the new text, which shows its Suspense fallback (`aria-busy`)
+  until the results land. Rows: `combobox-label.test.tsx` "#287" (three value modes, jsdom), and
+  `combobox.browser.test.tsx` "the first pick with an async search" (no CSS exit / a CSS exit),
+  all failing without the fix.
+- **MultiSelect:** no query; a pick changes only the Options' selection state, nothing in the
+  List suspends again. Not affected.
+- **`Combobox multiple` (not changed, reported):** a pick keeps the listbox open and clears the
+  text, so the List renders for `""` while shown; old results stay (stale), as designed, but
+  React renders all pending transition lanes together, so the value transition (`data-pending`,
+  a controlled value) also waits for the results for `""`. The chip shows at once (optimistic).
+  Not the close hold; a React batching property. Left for a decision.

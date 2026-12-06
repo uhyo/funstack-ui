@@ -4,7 +4,7 @@
 // the harness is src/__tests__/combobox-harness.tsx.
 import { act, render, screen } from "@testing-library/react";
 import * as React from "react";
-import { startTransition, useState } from "react";
+import { Suspense, startTransition, useState } from "react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -32,6 +32,7 @@ import {
   optionTexts,
   hidden,
   typeText,
+  createSearch,
 } from "../__tests__/combobox-harness.js";
 import type { ValueAction, TextAction, OpenAction } from "../__tests__/combobox-harness.js";
 
@@ -1237,4 +1238,58 @@ describe("Combobox: a parent that adopts another value with its text (#280)", ()
     await flushTasks(2);
     expect(optionTexts()).toEqual(["Mango", "Priya"]);
   });
+});
+
+// #287 (design 5.2 item 3, 6.2): the first pick sets the search to "" while the listbox closes.
+// The List held through the hiding commit renders the results it showed, not those for "", so an
+// async search that has not loaded "" yet holds neither the hide nor the value.
+describe('Combobox: the closing listbox does not hold the pick on the search for "" (#287)', () => {
+  const cases = [
+    ["controlled, update on success", "controlled"],
+    ["uncontrolled with a valueChangeAction", "uncontrolled"],
+    ["uncontrolled with no action", "none"],
+  ] as const;
+
+  it.each(cases)(
+    '%s: hidden, committed and not pending before the results for "" load',
+    async (_l, mode) => {
+      const search = createSearch();
+      const results = (query: string) => (
+        <Suspense fallback={<Combobox.Status data-testid="status">Searching</Combobox.Status>}>
+          <search.Results query={query} />
+        </Suspense>
+      );
+      const user = setupUser();
+      const root = { name: "country" };
+      render(
+        mode === "none" ? (
+          <Harness root={root} results={results} />
+        ) : (
+          <ValueHarness mode={mode} action={() => undefined} root={root} results={results} />
+        ),
+      );
+      await typeText(user, "ja");
+      await act(async () => search.resolve("ja"));
+      await flushTasks(3);
+      expect(optionTexts()).toEqual(["Japan", "Jamaica"]);
+      await user.keyboard("{ArrowDown}{Enter}");
+      await flushTasks(5);
+      // The search for "" has not loaded: nothing waits for it.
+      expect(input().value).toBe("Japan");
+      expect(isOpen()).toBe(false);
+      expect(input()).toHaveAttribute("aria-expanded", "false");
+      expectNotPending(input());
+      expect(hidden()!.value).toBe("jp");
+      if (mode === "controlled") expect(screen.getByTestId("parent-value")).toHaveTextContent("jp");
+      // Opened again, the List mounts for "" (the label is no search): the fallback, then the
+      // full list.
+      await user.keyboard("{ArrowDown}");
+      await flushTasks(3);
+      expect(isOpen()).toBe(true);
+      expect(screen.getByTestId("status")).toBeInTheDocument();
+      await act(async () => search.resolve(""));
+      await flushTasks(3);
+      expect(optionTexts()).toEqual(["Japan", "Jamaica", "Jersey", "France"]);
+    },
+  );
 });

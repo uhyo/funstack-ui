@@ -44,6 +44,14 @@ export interface ComboboxContextValue {
   /** `useDeferredValue(inputValue)`: what the mounted results are for. */
   readonly query: string;
   readonly stale: boolean;
+  /**
+   * `query`, `stale` and `empty` as the content parts (Popup, List, Empty) render them: while
+   * the listbox is closed, those of its last open render (design 6.2, #287), so content held
+   * through a close keeps the results it showed.
+   */
+  readonly shownQuery: string;
+  readonly shownStale: boolean;
+  readonly shownEmpty: boolean;
   /** The option `aria-activedescendant` points at (urgent virtual focus), or `null`. */
   readonly activeValue: string | null;
   /** No option is mounted and the results are settled (`Empty`, `data-empty`). */

@@ -625,15 +625,59 @@ describe("Combobox (browser)", () => {
     );
     await typeInto("j");
     await user.keyboard("{ArrowDown}{Enter}");
+    // #287: the pick's close does not wait for the search for "" (never resolved here).
+    await settle(() => expect(isOpen()).toBe(false));
     await user.clear(input());
     await user.keyboard("f");
-    await settle(() => expect(screen.getByTestId("list")).toHaveAttribute("data-stale", ""));
+    // The listbox opens with a List mounted for the new text: its fallback while "f" loads.
+    await settle(() => expect(isOpen()).toBe(true));
+    await settle(() => expect(screen.getByText("Searching…")).toBeInTheDocument());
+    expect(screen.getByTestId("list")).toHaveAttribute("aria-busy", "true");
     await act(async () => search.resolve("f"));
     await expect.poll(() => optionTexts(), { timeout: 2000 }).toEqual(["France"]);
     expect(input()).toHaveAttribute("data-pending", "");
     await act(async () => save.resolve());
     await flushFor();
   });
+
+  // #287 (design 5.2 item 3): the first pick sets the search to "" as the listbox closes. The
+  // List held through the hide (and a CSS exit) keeps the results it showed, so a search for ""
+  // that has not loaded holds neither the hide nor the value.
+  it.each([
+    ["no CSS exit", false],
+    ["a CSS exit", true],
+  ] as const)(
+    'the first pick with an async search (%s): hidden and committed before the results for "" load',
+    async (_label, exit) => {
+      if (exit) addExitStyle("fade", "150ms", { openPseudo: ":popover-open" });
+      const action = vi.fn<ValueAction>();
+      const search = createSearch();
+      search.resolve("j");
+      render(
+        <Harness
+          root={{ valueChangeAction: action }}
+          popup={exit ? { className: "fade" } : {}}
+          results={(query) => (
+            <Suspense fallback={<Combobox.Status>Searching…</Combobox.Status>}>
+              <search.Results query={query} />
+            </Suspense>
+          )}
+        />,
+      );
+      await typeInto("j");
+      await settle(() => expect(optionTexts()).toEqual(["Japan", "Jamaica", "Jersey"]));
+      await user.keyboard("{ArrowDown}{Enter}");
+      expect(action).toHaveBeenCalledWith("jp", expect.anything());
+      await settle(() => expect(isOpen()).toBe(false));
+      await settle(() => expect(input()).not.toHaveAttribute("data-pending"));
+      expect(input()).toHaveAttribute("aria-expanded", "false");
+      expect(input().value).toBe("Japan");
+      if (exit) await settle(() => expect(screen.queryByRole("option")).toBeNull());
+      await act(async () => search.resolve(""));
+      await user.keyboard("{ArrowDown}");
+      await settle(() => expect(optionTexts()).toEqual(["Japan", "Jamaica", "Jersey", "France"]));
+    },
+  );
 
   it("Enter submits with the new value: the hidden input is updated before implicit submission", async () => {
     const submitted: (string | null)[] = [];

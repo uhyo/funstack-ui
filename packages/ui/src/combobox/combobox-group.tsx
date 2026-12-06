@@ -148,7 +148,11 @@ export interface ComboboxEmptyProps extends Omit<
  */
 export function ComboboxEmpty({ className, style, children, render, ...rest }: ComboboxEmptyProps) {
   const ctx = useComboboxContext("Combobox.Empty");
-  const state: ComboboxEmptyState = { query: ctx.query, stale: ctx.stale, empty: ctx.empty };
+  const state: ComboboxEmptyState = {
+    query: ctx.shownQuery,
+    stale: ctx.shownStale,
+    empty: ctx.shownEmpty,
+  };
   const element = useRender<ComponentPropsWithRef<"div">, ComboboxEmptyState>({
     defaultElement: "div",
     render,
@@ -158,7 +162,7 @@ export function ComboboxEmpty({ className, style, children, render, ...rest }: C
     children,
     props: rest,
   });
-  return ctx.empty ? element : null;
+  return ctx.shownEmpty ? element : null;
 }
 
 ComboboxEmpty.displayName = "ComboboxEmpty";

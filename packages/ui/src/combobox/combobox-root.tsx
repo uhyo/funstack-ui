@@ -465,6 +465,19 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
   const active = useActiveOption({ popover, orderedOptions, autoHighlight, stale });
   const { activeValue, activeRef, setActive, pendingEdgeRef, autoArmedRef } = active;
 
+  // The content renders the results it last showed while the listbox is closed (design 6.2,
+  // #287): a pick sets the search to "" (the label rule) in the same event that closes the
+  // listbox, and the close hold keeps the List mounted through the hiding commit. Rendered with
+  // the new query, an async List would suspend inside its shown boundary, and React would hold
+  // that commit (the hide) and the value transition with it until the search for "" loads.
+  // Adjusted during render (React's "storing information from previous renders").
+  const [shown, setShown] = useState({ query, stale });
+  if (popover.deferred && (shown.query !== query || shown.stale !== stale)) {
+    setShown({ query, stale });
+  }
+  const shownQuery = popover.deferred ? query : shown.query;
+  const shownStale = popover.deferred ? stale : shown.stale;
+
   // A Status inside the List is a Suspense fallback: the results are loading (design 6.3).
   const loading = statusCount > 0;
   const empty = optionCount === 0 && !stale && !loading;
@@ -939,6 +952,9 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     inputValue: text,
     query,
     stale,
+    shownQuery,
+    shownStale,
+    shownEmpty: optionCount === 0 && !shownStale && !loading,
     activeValue,
     empty,
     loading,

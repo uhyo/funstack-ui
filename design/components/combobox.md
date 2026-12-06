@@ -1041,6 +1041,16 @@ and should not be async anyway; the name without `Action` is the hint).
 `stale` also covers the first keystrokes after a selection: the user types over "Japan", the
 results for `""` (the full list) are shown as stale until the results for the new text land.
 
+**A closed listbox's content keeps the results it showed.** While the listbox is closed (the
+deferred open state is `false`), the content parts (`Popup`, `List`, `Empty`) get the `query`
+and `stale` of the last render in which it was open; the Root's own `state.query` stays the
+live one. A closed Popup renders no children, so this matters only for the content held
+through a close (popover.md 4.4: the hiding commit, a CSS exit). It is what keeps a pick's close
+free of the search: the pick sets the search to `""` (the label rule below) in the event that
+closes the listbox, and the held List rendered for `""` would suspend under its already shown
+boundary, which makes React hold that commit, the hide and the value transition with it, until
+the results for `""` load (#287). Opened again, the List mounts for the live `query`.
+
 **The selection's label is not a search.** After a pick the input holds "Japan" because Japan
 is selected, not because the user is looking for it. A listbox opened then (the Trigger,
 ArrowDown, Alt+ArrowDown, a click with `openOnClick`) must offer the other choices, and a

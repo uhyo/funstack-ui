@@ -157,8 +157,8 @@ export function ComboboxPopup({
 
   const state: ComboboxPopupState = {
     open: popover.deferred,
-    stale: ctx.stale,
-    query: ctx.query,
+    stale: ctx.shownStale,
+    query: ctx.shownQuery,
   };
 
   const libraryProps: ComponentPropsWithRef<"div"> & DataAttributes = {
@@ -166,7 +166,7 @@ export function ComboboxPopup({
     popover: "auto",
     onPointerDown: (event: PointerEvent<HTMLDivElement>) => preventDefault(event),
     onMouseDown: (event: MouseEvent<HTMLDivElement>) => preventDefault(event),
-    "data-stale": dataAttr(ctx.stale),
+    "data-stale": dataAttr(ctx.shownStale),
   };
 
   const content = (s: ComboboxPopupState): ReactNode => (
