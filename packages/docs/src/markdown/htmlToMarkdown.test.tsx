@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { prerender } from "react-dom/static";
-import { describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test } from "vitest";
 import { Callout } from "../components/Callout.js";
 import { CodeBlock } from "../components/CodeBlock.js";
 import { BehaviourIndex, BehaviourSection, Terms } from "../components/Concept.js";
@@ -35,6 +35,32 @@ async function renderPage(content: ReactNode, description = "A test page."): Pro
 }
 
 describe("pageToMarkdown", () => {
+  // Pay the one-time costs before the tests: React's server renderer, shiki's engine, theme and
+  // grammars, the first tokenization of each example file (its regexes compile and JIT on first
+  // use), and the converter's first run over that highlighted markup. This CPU-bound warm-up takes
+  // about a second on an idle machine but several under the full gate, where turbo runs the ui
+  // jsdom suite alongside, and it used to land on whichever test first rendered a code block and
+  // push it past the 5 s test timeout (#290). The hook gets its own budget; the tests then only
+  // pay for their own rendering and conversion.
+  beforeAll(async () => {
+    const html = await renderPage(
+      <>
+        <h2>Warm-up</h2>
+        <Example file="ToggleFavorite.tsx" css="toggle.css">
+          <button type="button">Live demo DOM</button>
+        </Example>
+        <Example file="DialogConfirm.tsx" css="dialog.css">
+          <button type="button">Live demo DOM</button>
+        </Example>
+        <Example file="DialogProfile.tsx" css="dialog.css">
+          <button type="button">Live demo DOM</button>
+        </Example>
+        <CodeBlock language="bash">{"npm install @funstack/ui"}</CodeBlock>
+      </>,
+    );
+    pageToMarkdown(html);
+  }, 60_000);
+
   test("converts a page title, prose, a callout and the description", async () => {
     const html = await renderPage(
       <>
