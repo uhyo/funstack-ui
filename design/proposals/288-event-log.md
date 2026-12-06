@@ -56,55 +56,44 @@ interface EventLogProviderProps {
   allow-list.
 - No prop is added to any component, and no component behaves differently under a provider.
 
-## 3. The entry
+## 3. The entry (revised after the user's decision, 2026-12-06)
+
+The user decided: a minimal entry of plain data, with `scope` as the only identity. No `part`,
+`prop`, `details` or `event`; no live DOM object.
 
 ```ts
 interface EventLogEntry {
-  /** Which channel carried it: asked of the app (an action's), or told (a fact handler's). */
   readonly kind: "request" | "fact";
-  /** The component as imported: "Menu", "Dialog", "NavigationMenu". */
-  readonly component: string;
-  /** The part that owns the state: "Root", "Item". */
-  readonly part: string;
-  /** The prop that hears this event on that part, passed or not: "openChangeAction", "onOpenChange". */
-  readonly prop: string;
-  /** The state: "open". */
-  readonly state: string;
-  /** The value asked for or reported. */
-  readonly next: unknown;
-  /** What the prop receives as `details`, without `reject`: `event`, `reason` (on every change), component fields. */
-  readonly details: ActionDetails & { readonly reason?: ChangeReason };
-  /** The `id`s of the providers above the part, outermost first. */
+  readonly component: string;      // "Menu", as imported
+  readonly state: string;          // "open"
+  readonly value?: unknown;        // true / false for `open`
+  readonly reason: ChangeReason;   // "activate" | "platform" | "dismiss" | "timeout"
   readonly scope: readonly string[];
 }
 ```
 
-- **One entry per call the library makes or would make.** An entry is emitted exactly where
-  `prop` is called, or would be called if it were passed. The two cases with nobody to ask are
-  filed where the rules already file them: an uncontrolled owner's urgent write is a
-  `"request"` (the action's dispatch), and a part's close on a controlled Root without
-  `openChangeAction` is a `"fact"` (conventions 3.9.14). **No change is reported twice**; the
-  log has the double report of #282 nowhere.
-- **`next` and `details` are the callback's own arguments**, so the docs of each prop are the
-  docs of its entries, and `details.reason`, `details.event` and Dialog's `details.returnValue`
-  need no second definition. The log cannot refuse: there is no `reject`.
-- **Strings, not unions**, for `component`, `part`, `prop` and `state`: a new component is not
-  a type change for consumers. `kind` is a union that may grow; the docs say to ignore an
-  unknown kind.
-- **Instance identity is `scope`**, set by the app, as `<Profiler id>` is:
+- **`value`, not `next`.** `next` is the name of a callback argument, read next to the current
+  value; an entry is a record, and for a fact the change has happened.
+- **One entry per call the library makes or would make** to the owner's action (`"request"`) or
+  fact handler (`"fact"`). No change is reported twice.
+- **`kind` + `component` + `state` name one prop.** Checked for the nine overlay owners: each
+  component has exactly one `open` state and one owner part for it (`<C>.Root`;
+  `NavigationMenu.Item` for NavigationMenu; a context menu and a submenu are `Menu.Root`s). For
+  the later families it holds with two rules, both smaller than bringing `part` back: a pure
+  trigger (`action`, `completeAction`) has no entry (it has no state, and several parts of one
+  component have an `action`), and a continuous control logs its commit and not its steps
+  (`valueChangeAction` and `valueCommitAction` share the state `value`).
+- **Dialog's `returnValue` is left out.** A dialog whose result matters has an action that
+  receives it (`AlertDialog.Action`'s `action`, a `Dialog.Form`, `openChangeAction`); no case
+  was found where only the log could know it. A field can be added later.
+- **Fields and kinds may be added**; consumers ignore what they do not know.
+- **Text carries no `value`** (a Combobox's input text, an OTP code, a TextField's text).
+- **Plain data**, so a Server Function works as `onEvent`. Cost: one network call per entry.
+- **`scope`**: an `id`-only provider is the per-instance label; see the rules for its cost.
 
-  ```tsx
-  <EventLogProvider id="orders">
-    {rows.map((row) => (
-      <EventLogProvider key={row.id} id={`row:${row.id}`}>
-        <RowMenu row={row} />   {/* entries: scope ["orders", "row:42"] */}
-      </EventLogProvider>
-    ))}
-  </EventLogProvider>
-  ```
-
-  No element is in the entry: most owners render none (`Popover.Root`), and `details.event`
-  already has the target of the gesture. No id prop is added to the parts.
+The rest of this proposal (sections 4 to 9) stands except where it mentions `part`, `prop`,
+`details` or `event`, question 7 (settled by the above) and "a Server Function is not accepted"
+in section 5.
 
 ## 4. Timing and errors
 
