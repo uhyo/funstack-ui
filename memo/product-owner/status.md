@@ -584,3 +584,5 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 - MERGED refactor/270-a3 (4e27311b); review MERGE. Nits to fold into a4/a6: rename closesWhenHidden case field in two browser tests; optional layerCloses simplification. a4 in review (rev-272b); dev on a6.
 - a6 review MERGE after rebase (drop duplicate a3) + CHANGELOG sentence (listeners exist in mount commit → beforetoggle heard). Asked dev. Waiting a4 review (rev-272b). LESSON: agents must use private scratchpad subdirs (rev-269's mutation script got overwritten).
 - MERGED refactor/270-a7 0e1c2bb5 (listbox core; review MERGE, API identical). Remaining: a4 (rev-272b rerun), a6 rebase+CHANGELOG (dev).
+- HOST REBOOT (2026-12-06): all agents terminated. State: master 776ec1af (a1, a2, a3, a7, small, small-2, nested-popups merged). a4 review was lost (no memo) → new reviewer rev-a4 on commit 92fcd38b (= ab65bd77). refactor/270-a6 e6dca383 (a4+a6, CI green, a6 reviewed MERGE) waits for a4 verdict; base 77a0fed1, merge onto master after.
+- Housekeeping later: 84 git worktrees (55 under .claude/worktrees) + many merged remote branches.
