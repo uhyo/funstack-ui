@@ -22729,3 +22729,12 @@ Chromium and Firefox, and removing the Popup's listeners fails the 4 wrapper row
 and focus going back to the input keeps the listbox open; `multi-select.test.tsx` has the same
 rows plus the `tabindex` attributes; `__tests__/overlay-types.test.ts` has the type rows.
 Docs: the Combobox and MultiSelect pages (owned keys, Styling) and the example CSS comments.
+
+## 2026-12-07, #296: WebKit rows (`dev/296`)
+
+CI's WebKit makes no Tab stop of a scrolling element, so the fix changes nothing there. One
+pre-existing WebKit behaviour, found by the new rows and unrelated to the `tabindex`, is asserted
+in WebKit only (`listbox-tab-stop.browser.test.tsx`): Shift+Tab from an open MultiSelect's
+Trigger leaves focus on the Trigger, so the listbox stays open with no fact. The same happens
+with the attributes stripped. A plain popover invoker in WebKit does move back. No rule changed;
+the probes are in `memo/developer/issue-296.md`.

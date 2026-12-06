@@ -20,3 +20,26 @@ Mutations:
   Popup's content" row fails.
 
 WebKit can't run locally, so it was checked on CI. Its wrapper row takes the one-Tab path.
+
+## WebKit (CI)
+
+The first CI run failed in WebKit only:
+1. The wrapper row called `byId("wrapper")` after the listbox had closed and unmounted it.
+   That was a test bug, fixed with `queryByTestId`. WebKit makes no Tab stop of the wrapper.
+2. In WebKit, Shift+Tab from an **open** MultiSelect's Trigger leaves focus on the Trigger: no
+   focusin or focusout, and the keydown is not prevented. Probed on CI with temporary commits
+   (since removed):
+   - A plain `<button popovertarget>` with an open `auto` popover (source = the button) and a
+     scrolling listbox: Shift+Tab reaches the previous button in WebKit, Chromium and Firefox,
+     with or without tabindex=-1 on the popover or the list.
+   - The real MultiSelect: stuck in WebKit when open, whether or not the label is there and even
+     with every tabindex attribute stripped at runtime. Closed, it works. Chromium works in all
+     cases.
+   So it is pre-existing and unrelated to #296's change. The row asserts this per engine (WebKit
+   + MultiSelect: focus stays, the listbox stays open, no fact). Worth its own issue: find what
+   in the MultiSelect Trigger or Popup makes WebKit's backward navigation stop. Candidates are
+   role=combobox / aria-activedescendant on the invoker, the hidden form `<select>`, and the
+   `whileShown` invoker-press listener.
+
+Also, in Chromium and Firefox, a scrolling listbox with no tabindex is a forward Tab stop, even
+directly after its invoker (probe: tab->ll). WebKit never makes one.
