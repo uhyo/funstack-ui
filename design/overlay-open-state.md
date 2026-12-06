@@ -773,7 +773,7 @@ call is in the Root's dispatch (`internal/overlay/use-overlay-root.ts`), through
 ### 3.9.18 A right- or middle-click outside
 
 Light dismiss is click-based in Chromium: a right- or middle-button press outside an `auto`
-popover leaves it open. Firefox light-dismisses on any button. So the same gesture
+popover leaves it open. Firefox and WebKit light-dismiss on the right and middle buttons too. So the same gesture
 would close a popup in one engine and not in another. The library makes it close everywhere,
 as native menus do: **while Menu (a top-level menu), Popover or a NavigationMenu panel is
 shown, a `contextmenu` (a right-click, Ctrl+click on macOS, the keyboard's context-menu key)
@@ -794,9 +794,9 @@ implementation; each Popup installs it while shown (its `whileShown`).
   `commandfor` (their Trigger, a consumer's button), and a `<button>`, `<a href>` or
   `<area href>` whose `interestfor` names them (`Popover.experimental_InterestTrigger`, a
   consumer's interest invoker; read through `interestForElement`, else the attribute against
-  the popup's `id`). In Firefox, which has no `interestfor`, its own light dismiss still hides
-  the popup on a right-click on such an element (the browser's fact, a `ToggleEvent`); the
-  element does nothing there anyway. **Menu does not** spare its invokers: a right-click on its Trigger closes it, as
+  the popup's `id`). In Firefox and WebKit, which have no `interestfor`, their own light dismiss
+  still hides the popup on a right-click on such an element (the browser's fact, a
+  `ToggleEvent`); the element does nothing there anyway. **Menu does not** spare its invokers: a right-click on its Trigger closes it, as
   a native menu closes on any press outside the menu; a `contextmenu` its own `ContextTrigger`
   handled is a move, not a close (`context-menu.md` 4.3), for the menu and for every popup
   nested in it (the move's re-show steps them out and brings them back, `nested-popups.md` 2.4).
@@ -807,9 +807,9 @@ implementation; each Popup installs it while shown (its `whileShown`).
   recorded (3.9.16.5). A Menu in a Popover, both closed by one right-click: each Root reports
   the `contextmenu`. Where the press moved focus first (Chromium and Firefox focus on
   `mousedown`), a popup that closes on focus leaving has already closed with the `focusout`.
-- **Firefox reports once.** Its light dismiss runs at `pointerup`; the middle `pointerdown`,
-  and the `contextmenu` where it fires at the press (Linux, macOS), come first, so the library's
-  close is the one that is reported. Where the `contextmenu` follows the release (Windows),
+- **Firefox and WebKit report once.** Their light dismiss runs at `pointerup`; the middle
+  `pointerdown`, and the `contextmenu` where it fires at the press (Linux, macOS), come first,
+  so the library's close is the one that is reported. Where the `contextmenu` follows the release (Windows),
   Firefox's light dismiss hides the popup first and reports its `ToggleEvent`; the
   `contextmenu` then finds nothing shown. Either way one report, `"dismiss"`.
 - **JS-free mode**: the same hide, a DOM-level `hidePopover()` that no React state hears (as

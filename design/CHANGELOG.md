@@ -22204,9 +22204,10 @@ Numbered 3.9.18: #282 took 3.9.17 (`onOpenChangeRequest`) first.
   a popup found shown at hydration) and passes it to `whileShown` (`ShownPopup.source`), which
   Menu, Popover and NavigationMenu read instead of resolving it again. And `interestfor`
   invokers (`<button>`, `<a href>`, `<area href>`) are spared like `popovertarget` ones, so a
-  right-click on an InterestTrigger leaves what its interest opened open. Firefox, without
-  `interestfor`, light-dismisses on that right-click itself (a `ToggleEvent` fact; the browser
-  row asserts it).
+  right-click on an InterestTrigger leaves what its interest opened open. Firefox and WebKit,
+  without `interestfor`, light-dismiss on that right-click themselves (a `ToggleEvent` fact; the
+  browser row asserts it; branch CI 47632004327 showed WebKit's light dismiss takes the right
+  button too).
 - **A move keeps what is nested.** A `contextmenu` a menu's ContextTrigger handled (a move)
   spares that menu and every popup nested in it: the move's re-show steps them out and brings
   them back (#259), as before.

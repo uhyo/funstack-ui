@@ -1,7 +1,7 @@
 // The outside right- and middle-click close (conventions 3.9.18, #281) with real presses in
 // Chromium, Firefox and WebKit (Playwright's `page.mouse`, `mouse` in
 // src/__tests__/browser-commands.ts): Chromium's click-based light dismiss ignores those buttons,
-// Firefox's does not. Every engine must end the same way: the popup hidden, its Root told once,
+// Firefox's and WebKit's do not. Every engine must end the same way: the popup hidden, its Root told once,
 // `"dismiss"`, with the `contextmenu` (or the middle button's `pointerdown`) as `details.event`,
 // and a press on the popup or its Trigger leaving it open. Menu's own rows are in
 // menu-context-trigger.browser.test.tsx.
@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { centre, mouse } from "../../__tests__/browser-commands.js";
 import { addStyle, onCleanup, quietPeriod, settle } from "../../__tests__/browser-helpers.js";
 import { user } from "../../__tests__/browser-user.js";
-import { browserName, supportsInterestFor } from "../../__tests__/engine.js";
+import { supportsInterestFor } from "../../__tests__/engine.js";
 import { Menu } from "../../menu/index.js";
 import type { MenuOpenChangeDetails } from "../../menu/index.js";
 import { NavigationMenu } from "../../navigation-menu/index.js";
@@ -76,7 +76,8 @@ async function expectClosedBy(
 ) {
   await expect.poll(() => isOpen(popup)).toBe(false);
   await settle(() => expect(fact).toHaveBeenCalled());
-  // A second report (Firefox's light dismiss after the library's close) would come within a task.
+  // A second report (Firefox's or WebKit's light dismiss after the library's close) would come
+  // within a task.
   await quietPeriod(100, "a second report of the same press");
   expect(fact).toHaveBeenCalledTimes(1);
   const [next, details] = fact.mock.calls[0]!;
@@ -261,17 +262,17 @@ describe("interest invokers and the source the show used (#281, review R1 / R2)"
   }
 
   // The library spares the element in every engine (the `interestfor` attribute is written
-  // wherever the part renders). Firefox has no `interestfor`, so for its own light dismiss, which
-  // takes the right button, the element is outside: it hides the popup at `pointerup` and its
-  // `toggle` reports it (the part does nothing in Firefox anyway; popover.md 2.9).
-  it("a right-click on the InterestTrigger of a Trigger-opened Popover keeps it open (Firefox: its own light dismiss)", async () => {
+  // wherever the part renders). Firefox and WebKit have no `interestfor`, so for their own light
+  // dismiss, which takes the right button, the element is outside: it hides the popup at
+  // `pointerup` and its `toggle` reports it (the part does nothing there anyway; popover.md 2.9).
+  it("a right-click on the InterestTrigger of a Trigger-opened Popover keeps it open (no interestfor: the engine's light dismiss)", async () => {
     const fact = vi.fn<Fact>();
     render(<InterestTree onOpenChange={fact} />);
     byId("interest").style.setProperty("interest-delay", "0s");
     await openWith("trigger", "popup");
     await pressAt("interest", "right");
     await quietPeriod(100, "a close of the popup");
-    if (browserName === "firefox" && !supportsInterestFor) {
+    if (!supportsInterestFor) {
       expect(isOpen("popup")).toBe(false);
       expect(fact).toHaveBeenCalledTimes(1);
       expect(fact.mock.calls[0]![1].reason).toBe("dismiss");
