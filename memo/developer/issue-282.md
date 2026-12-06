@@ -7,3 +7,4 @@
 - HoverCard is not on the shared suite (no Trigger click); its rows are in `hover-card.test.tsx`.
 - Docs: `OPEN_ACTION_WAITS` + `openChangeRequestProp()` in `packages/docs/src/pages/shared-props.ts`; `#request-handlers` section on the Action props page.
 - Follow-up (not here): request handlers for the non-overlay change/commit actions (plan "Follow-up").
+- Review follow-ups on dev/282b: outside-transition row (setState in the handler renders while an unrelated action is pending; kills the startTransition mutation), `isOpen()` inside the handler in the 3.9.14 row (kills the after-hide mutation). Both mutations checked locally (6 and 4 failures).

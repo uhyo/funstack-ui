@@ -47,8 +47,8 @@ The name is a contract, and it separates requests from facts:
   on failure.
 - A prop named `onFoo` reports a **fact**: a change that had already happened when the library heard
   of it and that it could not hold, such as the text of a controlled input (React requires it to
-  update synchronously) or a popup the user dismissed with Escape, or a request that was made
-  (`onFooRequest`, which observes the request and does not decide it). Every `on*` handler the
+  update synchronously) or a popup the user dismissed with Escape; or, as `onFooRequest`, that a
+  request was made (observed, not decided). Every `on*` handler the
   library defines follows one rule: it is called synchronously, outside any transition, and is not
   awaited, so there is no pending state. It may return a promise; a rejected promise or a thrown
   error goes to `reportError`.

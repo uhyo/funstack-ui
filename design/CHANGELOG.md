@@ -22086,3 +22086,28 @@ fires, lost interest not called, the pending open's `"dismiss"` cancel called) a
 with its `returnValue` (`dialog-form.test.tsx`). Browser: the two "activate" facts in
 `popover.browser.test.tsx` (a foreign `commandfor` close, a link Trigger pressed while open) assert
 the handler heard only the open.
+
+## 2026-12-06, #282 review follow-ups (`dev/282b`)
+
+Source: `memo/reviewer/review-282.md` (findings 1 to 6). No rule changes; three wording
+fixes. Changed: `conventions.md` 2.1 (owners paragraph), `overlay-open-state.md` 3.9.17 (the
+"not always an event" bullet), `docs/vision.md` principle 3.
+
+- **Conventions 2.1.** "No form control gets a fact handler for its value" was false for
+  OTPField, whose `onValueChange` is exactly that. It now reads "a fact handler next to its
+  value action": OTPField's handler is its value's only callback.
+- **3.9.17.** The list of places where a request is made outside an event gains the close of a
+  Combobox or MultiSelect that became `readOnly` while open: a `"dismiss"` request from a layout
+  effect (`internal/use-listbox-popup.ts`), observed there.
+- **Vision principle 3.** A request is not "a change that had already happened": the sentence
+  now says `onFooRequest` reports that a request was made (observed, not decided).
+- **Tests** (findings 1, 2; both mutations of the review now fail):
+  `overlay-open-change-request-suite.tsx` has a row where the handler sets the consumer's own
+  state with an unrelated action pending, with only the handler and with an action; the count
+  renders before the unrelated action settles (the handler called inside `startTransition`
+  fails it). The 3.9.14 "asked, then told" row records `isOpen()` inside the handler and
+  asserts it was still shown (the handler called after `hide()` fails it).
+- **Finding 6** (no rule): the NavigationMenu docs' "How it works" no longer says every
+  library-mode click is awaited, and the JS-free development advice of `overlay-popup.tsx` names
+  `onOpenChangeRequest` among the props that select library mode and no longer implies that
+  library mode means a React transition.

@@ -758,7 +758,9 @@ call is in the Root's dispatch (`internal/overlay/use-overlay-root.ts`), through
   warning of 3.9.13.
 - **"Where the request is made" is not always an event**: the hydration open is called from a
   mount effect, a Close part's close from the continuation of its own `action`, an interest or
-  hover open from its timer. A `setState` in the handler is an urgent update in each.
+  hover open from its timer, and the close of a Combobox or MultiSelect that became `readOnly`
+  while open (`reason: "dismiss"`) from a layout effect (`internal/use-listbox-popup.ts`). A
+  `setState` in the handler is an urgent update in each.
 - **A throw or a rejected promise** goes to `reportError` (3.9.9) and the request goes on.
 - **`onOpenChange` is unchanged**: the same calls, only ever `false`. Logging both handlers
   hears every open and close that was asked for or performed. One close reaches both in two
