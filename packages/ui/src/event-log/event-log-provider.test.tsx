@@ -3,11 +3,11 @@
 // nothing, errors, the server render and the cost outside every provider. The per-owner rows are
 // the shared suite's (`__tests__/overlay-event-log-suite.tsx`).
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { useState } from "react";
+import { startTransition, useState } from "react";
 import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { flushTasks, setupUser } from "../__tests__/helpers.js";
+import { deferred, flushTasks, setupUser } from "../__tests__/helpers.js";
 import { Dialog } from "../dialog/index.js";
 import * as root from "../index.js";
 import { emitEventLog } from "../internal/action/event-log.js";
@@ -101,6 +101,8 @@ describe("EventLogProvider", () => {
       await flushTasks(2);
       const scopes = onEvent.mock.calls.map(([e]) => e.scope);
       expect(scopes.length).toBeGreaterThanOrEqual(2);
+      // The owner's scope, not the listening provider's (16.3): the label is below the listener.
+      expect(scopes[0]).toEqual(["row:1"]);
       expect(Object.isFrozen(scopes[0])).toBe(true);
       for (const scope of scopes) expect(scope).toBe(scopes[0]);
     });
@@ -182,6 +184,36 @@ describe("EventLogProvider", () => {
       await user.click(trigger());
       expect(logged.at(-1)!.entry.scope).toEqual(["b"]);
     });
+  });
+
+  // 16.1: `onEvent` is called outside any transition, so a `setState` in it is urgent and is not
+  // held by an unrelated pending action (conventions 2.3 item 5).
+  it("a setState in onEvent renders while an unrelated action is pending", async () => {
+    const user = setupUser();
+    const unrelated = deferred();
+    function App() {
+      const [count, setCount] = useState(0);
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => startTransition(async () => await unrelated.promise)}
+          >
+            Busy
+          </button>
+          <output data-testid="count">{count}</output>
+          <EventLogProvider onEvent={() => setCount((c) => c + 1)}>
+            <Pop />
+          </EventLogProvider>
+        </>
+      );
+    }
+    render(<App />);
+    await user.click(trigger("Busy"));
+    await user.click(trigger());
+    await flushTasks(2);
+    expect(screen.getByTestId("count")).toHaveTextContent("1");
+    await act(async () => unrelated.resolve());
   });
 
   describe("errors", () => {

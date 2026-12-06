@@ -370,7 +370,7 @@ export function useOverlayRoot<
   // entries name the component as imported, the part's namespace (`"AlertDialog.Root"` gives
   // `"AlertDialog"`, `"NavigationMenu.Item"` gives `"NavigationMenu"`; 16.5).
   const eventLog = use(EventLogContext);
-  const logName = part.slice(0, part.indexOf("."));
+  const logName = part.split(".")[0]!;
   const callbacks = useLatest({
     eventLog,
     details,

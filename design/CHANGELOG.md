@@ -22550,3 +22550,12 @@ dismiss, a real HoverCard hover); the type guard of `action-naming.test.ts` name
 
 **Docs.** New page `/concepts/event-log`; Action props "Logging without waiting" leads with it;
 the shared `ACTION_WAITS` row text links to it; SKILL.md rule 3 and the subpath list.
+
+## 2026-12-06, #288 review follow-ups (`dev/288`)
+
+From `memo/reviewer/review-288.md`. Tests: the frozen-scope row of
+`event-log/event-log-provider.test.tsx` asserts the owner's scope (`["row:1"]`, below the
+listener), and a new row pins "outside any transition" (16.1): a `setState` in `onEvent` renders
+while an unrelated action is pending. Docs: the event log page says "one entry per call", as
+16.2 item 2 does, with the overtaken close as the one two-entry case. Code: the component name
+is `part.split(".")[0]`. The live example keys its entries by a counter. No rule changed.

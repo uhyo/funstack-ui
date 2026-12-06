@@ -108,9 +108,11 @@ export function EventLogPage() {
           request or a dismissal overtakes was still logged. There are no outcome entries.
         </li>
         <li>
-          <strong>One entry per change.</strong> A close is a request or a fact, never both. A
-          request the component drops (the popup is already opening, a disabled Trigger) has no
-          entry.
+          <strong>One entry per call.</strong> A close the library asks for is a request, one the
+          browser performed is a fact, and a part&apos;s close on a controlled Root without{" "}
+          <code>openChangeAction</code> is one fact. Only a part&apos;s close that a dismissal
+          overtakes is two entries, because two calls were made. A request the component drops (the
+          popup is already opening, a disabled Trigger) has no entry.
         </li>
       </ul>
       <Callout title="Ignore what you do not know">

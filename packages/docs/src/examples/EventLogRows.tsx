@@ -1,5 +1,5 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { EventLogProvider } from "@funstack/ui/event-log";
 import type { EventLogEntry } from "@funstack/ui/event-log";
 import { Menu } from "@funstack/ui/menu";
@@ -16,11 +16,17 @@ const FILES = [
 // slow save below is pending (try it: start the save, then open a menu). The log sees every
 // open and every close, with `scope` naming the row.
 export function EventLogRows() {
-  const [entries, setEntries] = useState<EventLogEntry[]>([]);
+  const [entries, setEntries] = useState<{ n: number; entry: EventLogEntry }[]>([]);
+  const counter = useRef(0);
   const [saving, startSave] = useTransition();
   return (
     <div className="demo-stack">
-      <EventLogProvider onEvent={(entry) => setEntries((prev) => [entry, ...prev].slice(0, 6))}>
+      <EventLogProvider
+        onEvent={(entry) => {
+          const n = ++counter.current;
+          setEntries((prev) => [{ n, entry }, ...prev].slice(0, 6));
+        }}
+      >
         <ul className="demo-event-log-rows">
           {FILES.map((file) => (
             <EventLogProvider key={file.id} id={`row:${file.id}`}>
@@ -46,8 +52,8 @@ export function EventLogRows() {
       </button>
       <ol className="demo-event-log" aria-label="Event log" aria-live="polite">
         {entries.length === 0 && <li>Open a menu.</li>}
-        {entries.map((entry, i) => (
-          <li key={entries.length - i}>
+        {entries.map(({ n, entry }) => (
+          <li key={n}>
             <code>{JSON.stringify(entry)}</code>
           </li>
         ))}
