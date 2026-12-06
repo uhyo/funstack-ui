@@ -3964,6 +3964,19 @@ and applies it to every value-bearing Root rather than some.
   too, but parses as written and hydrates, so it does not warn; a Tooltip or HoverCard Popup
   rendered as a `<span>` never warns. The message names the fix: `render={<span />}` where the
   part allows it, otherwise a `<div>` for the text or the Popup after the `<p>`.
+- **A closed popup that an author `display` shows warns** (`internal/overlay/closed-display-check.ts`,
+  from `usePopoverPopup`, `useDialogPopup`, `Tooltip.Popup` and `Toast.Viewport`: every element
+  the library hides with the UA `display: none` of a popover that is not `:popover-open` or a
+  `<dialog>` that is not open), once per element, in development, as an error: the user sees a
+  popup that is closed (#284). The check reads `getComputedStyle(element).display` when the
+  element attaches (after the commit when it attaches outside the document, as Toast's region in
+  its portal host) and after each close (the popover's `toggle` to `closed`, the `close` of a
+  `<dialog>` that is not a popover), only while the element is still closed. A close waits first
+  for the element's own finite animations (a `transition-behavior: allow-discrete` exit keeps
+  `display` until it ends; a view transition does not touch the element's `display`), then reads.
+  Not checked: an engine without the Popover API (nothing hides the popover there), an element
+  whose document has no window, a `display` of `none` or `""`. The message names the source (the
+  `style` prop, or a stylesheet rule) and the fix, `:popover-open` (`:open` for a `<dialog>`).
 
 ---
 

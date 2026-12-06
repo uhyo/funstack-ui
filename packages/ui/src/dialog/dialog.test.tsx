@@ -1360,6 +1360,8 @@ describe("Dialog", () => {
       await flushTasks(2);
       // Rendered once closed, so no focus fixup moves that focus first (testing 10.3): after a
       // fixup the record is all the rule has, and focus stays on <body>.
+      // The closed dialog stays displayed on purpose: its dev error (#284) is expected.
+      silenceErrors();
       const style = document.createElement("style");
       style.textContent = '[data-testid="popup"] { display: block !important; }';
       document.head.append(style);

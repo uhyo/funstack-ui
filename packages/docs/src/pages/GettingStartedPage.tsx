@@ -161,6 +161,12 @@ export function FavoriteButton({ postId, initial }: { postId: string; initial: b
       <CodeBlock language="css">{`.card:popover-open { display: grid; } /* a popover */
 .sheet:open { display: flex; }        /* a <dialog>: Dialog, AlertDialog, Drawer */`}</CodeBlock>
       <p>
+        In development, a Popup that is closed but displayed logs a <code>console.error</code>{" "}
+        naming the part and where its <code>display</code> comes from (the <code>style</code> prop
+        or a stylesheet rule). The check runs when the Popup mounts and after each close, once its
+        exit transition has finished.
+      </p>
+      <p>
         When CSS is not enough, <code>className</code>, <code>style</code> and <code>children</code>{" "}
         also accept a function of the part's state:
       </p>

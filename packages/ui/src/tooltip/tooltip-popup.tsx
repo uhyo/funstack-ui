@@ -6,6 +6,7 @@ import type { RenderProp, StateValue } from "../internal/types.js";
 import { paragraphBreakMessage } from "../internal/paragraph-break.js";
 import { useElementCheck } from "../internal/use-element-check.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
+import { useClosedDisplayCheck } from "../internal/overlay/closed-display-check.js";
 import { useAnchoredPlacement } from "../internal/overlay/use-resolved-placement.js";
 import { useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
@@ -120,7 +121,9 @@ export function TooltipPopup({
   const checkParagraph = useElementCheck(
     isDev && ((element) => paragraphBreakMessage("Tooltip.Popup", element, true)),
   );
-  const ref = useMergedRefs(ctx.setPopupElement, placement.ref, checkParagraph);
+  // A closed tooltip shown by an author `display` (conventions 9.5, #284).
+  const checkDisplay = useClosedDisplayCheck("Tooltip.Popup");
+  const ref = useMergedRefs(ctx.setPopupElement, placement.ref, checkParagraph, checkDisplay);
 
   const libraryProps: ComponentPropsWithRef<"div"> & DataAttributes = {
     id: ctx.popupId,

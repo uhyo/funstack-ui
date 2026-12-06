@@ -36,6 +36,7 @@ import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { paragraphBreakMessage } from "../internal/paragraph-break.js";
 import { useElementCheck } from "../internal/use-element-check.js";
+import { useClosedDisplayCheck } from "../internal/overlay/closed-display-check.js";
 import { useLatest } from "../internal/use-latest.js";
 import { useModalRegistration } from "../internal/overlay/use-modal-registration.js";
 import { useShownNameWarning } from "../internal/use-name-warning.js";
@@ -327,6 +328,8 @@ export function useDialogPopup(
           : // A <dialog> inside a <p> breaks the server HTML (conventions 9.5).
             paragraphBreakMessage(part, element, false)),
   );
+  // A closed dialog shown by an author `display` (conventions 9.5, #284).
+  const checkDisplay = useClosedDisplayCheck(part);
   // --- Opening -----------------------------------------------------------------------------
 
   const openDialog = (element: HTMLDialogElement): void => {
@@ -561,6 +564,7 @@ export function useDialogPopup(
   const libraryRef = useCallback(
     (element: HTMLDialogElement) => {
       checkElement?.(element);
+      const stopDisplayCheck = checkDisplay?.(element);
       popupRef.current = element;
       // A new element (a remount mid-close): the old one's `close` event never comes (#159). A
       // lost fact is replayed a timer task later, unless the Popup unmounted meanwhile; also while
@@ -585,11 +589,12 @@ export function useDialogPopup(
         for (const [target, type, listener] of listeners) {
           target.removeEventListener(type, listener);
         }
+        stopDisplayCheck?.();
         if (popupRef.current === element) popupRef.current = null;
         setDialog(null);
       };
     },
-    [checkElement, popupRef, flags, handlers, mounted],
+    [checkElement, checkDisplay, popupRef, flags, handlers, mounted],
   );
 
   // Escape on a non-modal dialog and light dismiss, where native `closedby` does not do them. An
