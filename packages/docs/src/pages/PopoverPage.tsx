@@ -184,8 +184,8 @@ export function PopoverPage() {
           closes it. It is a <code>"dismiss"</code> fact whose <code>details.event</code> is the{" "}
           <code>contextmenu</code> (or the middle button&apos;s <code>pointerdown</code>); the
           browser&apos;s own context menu still opens. A right-click on the popup, on a popup nested
-          in it or on its Trigger leaves it open. In JS-free mode the same close runs once the page
-          has hydrated.
+          in it, on its Trigger or on an InterestTrigger naming it leaves it open. In JS-free mode
+          the same close runs once the page has hydrated.
         </li>
         <li>
           <strong>

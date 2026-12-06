@@ -52,6 +52,7 @@ export function listenOutside(
   popup: HTMLElement,
   menu: MenuContextValue,
   placement: () => MenuPlacement,
+  source: () => Element | null,
 ): () => void {
   const doc = popup.ownerDocument;
   const inside = (target: EventTarget | null) => target instanceof Node && popup.contains(target);
@@ -64,10 +65,8 @@ export function listenOutside(
   // this menu's region handled is a move.
   const stopOutsidePress = listenOutsidePress(popup, {
     root: menu.popover,
-    source: () => {
-      const current = placement();
-      return current.kind === "point" ? current.source : menu.popover.triggerRef.current;
-    },
+    // What the show used: the region of a point open, else the Trigger.
+    source,
     sparesInvokers: false,
     handled: (event) => isHandledBy(event, menu),
   });

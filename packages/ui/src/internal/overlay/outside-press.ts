@@ -2,7 +2,7 @@
 // directive: DOM listeners only (conventions 7.1).
 import { dismissShown } from "./fact-hide.js";
 import type { CauseRecorder } from "./fact-hide.js";
-import { isPopoverInvoker } from "./invokers.js";
+import { isInterestInvoker, isPopoverInvoker } from "./invokers.js";
 import { isPopoverOpen } from "./popover-open.js";
 
 /** One shown popup that closes on a right- or middle-click outside it. */
@@ -10,13 +10,15 @@ export interface OutsidePressPopup {
   /** The Root the close is recorded on; `undefined` in JS-free mode (nothing to record). */
   readonly root?: CauseRecorder | undefined;
   /**
-   * The element the popup was shown with (`showPopover({ source })`): a popup shown inside
-   * another through its source counts as nested in it, as for the platform's popover stack.
+   * The element the popup was shown with (`ShownPopup.source` of `use-popover-popup.ts`: what
+   * the show actually used): a popup shown inside another through its source counts as nested
+   * in it, as for the platform's popover stack.
    */
   readonly source: () => Element | null;
   /**
-   * Whether a press on a button that invokes the popup (`popovertarget`, `commandfor` with a
-   * popover command) is inside it, as for light dismiss (Popover, NavigationMenu). Menu closes
+   * Whether a press on an element that invokes the popup (a `popovertarget` button, a
+   * `commandfor` one with a popover command, a `<button>` / `<a href>` / `<area href>` whose
+   * `interestfor` names it) is inside it, as for light dismiss (Popover, NavigationMenu). Menu closes
    * on a right-click on its Trigger, as native menus do.
    */
   readonly sparesInvokers: boolean;
@@ -49,7 +51,12 @@ function isWithin(node: Node | null, entry: Entry, entries: readonly Entry[], de
   for (let current = node; current !== null; current = parentOf(current)) {
     if (current === entry.popup) return true;
     if (!(current instanceof Element)) continue;
-    if (entry.sparesInvokers && isPopoverInvoker(current, entry.popup)) return true;
+    if (
+      entry.sparesInvokers &&
+      (isPopoverInvoker(current, entry.popup) || isInterestInvoker(current, entry.popup))
+    ) {
+      return true;
+    }
     // `entries` holds shown popups only (the caller's snapshot).
     const nested = entries.find((other) => other.popup === current && other !== entry);
     if (nested !== undefined) {

@@ -6,6 +6,7 @@ import { act, render, screen } from "@testing-library/react";
 import { createPortal } from "react-dom";
 import { describe, expect, it, vi } from "vitest";
 import { flushTasks, setupUser } from "../../__tests__/helpers.js";
+import { gainInterest } from "../../__tests__/interest-shim.js";
 import { Menu } from "../../menu/index.js";
 import type { MenuOpenChangeDetails } from "../../menu/index.js";
 import { NavigationMenu } from "../../navigation-menu/index.js";
@@ -375,5 +376,158 @@ describe("shadow DOM: the real target, not the retargeted host (#281)", () => {
     } finally {
       host.remove();
     }
+  });
+});
+
+describe("interest invokers and the source the show used (#281, review R1 / R2)", () => {
+  it("a right-click on the InterestTrigger keeps an interest-opened Popover open", async () => {
+    const fact = vi.fn<PopoverFact>();
+    render(
+      <>
+        <button type="button" data-testid="outside">
+          Outside
+        </button>
+        <Popover.Root onOpenChange={fact}>
+          <Popover.experimental_InterestTrigger data-testid="interest">
+            Preview
+          </Popover.experimental_InterestTrigger>
+          <Popover.Popup data-testid="popup" aria-label="Preview">
+            content
+          </Popover.Popup>
+        </Popover.Root>
+      </>,
+    );
+    await act(async () => gainInterest(byId("popup"), byId("interest")));
+    await flushTasks(2);
+    expect(isOpen("popup")).toBe(true);
+    // The pointer is on it, interest holds: a right-click there is not outside (light dismiss
+    // counts an interest invoker in the popover's ancestry).
+    press("interest", contextMenu());
+    press("interest", middleDown());
+    expect(isOpen("popup")).toBe(true);
+    const event = press("outside", contextMenu());
+    expect(isOpen("popup")).toBe(false);
+    await flushTasks(2);
+    expect(fact).toHaveBeenCalledTimes(1);
+    expect(fact.mock.calls[0]![1].event).toBe(event);
+  });
+
+  it.each(["a", "area"] as const)(
+    "a consumer's <%s href interestfor> naming the Popup is spared too; without href it is not",
+    async (tag) => {
+      const user = setupUser();
+      render(<PopoverTree />);
+      await open(user, "trigger", "popup");
+      const link = document.createElement(tag);
+      link.setAttribute("data-testid", "link");
+      link.setAttribute("href", "#preview");
+      link.setAttribute("interestfor", byId("popup").id);
+      const holder = tag === "area" ? document.createElement("map") : document.body;
+      holder.append(link);
+      if (holder !== document.body) document.body.append(holder);
+      try {
+        press("link", contextMenu());
+        expect(isOpen("popup")).toBe(true);
+        link.removeAttribute("href");
+        press("link", contextMenu());
+        expect(isOpen("popup")).toBe(false);
+      } finally {
+        (holder === document.body ? link : holder).remove();
+      }
+    },
+  );
+
+  it("NavigationMenu: an interestfor button naming the panel is spared", async () => {
+    const user = setupUser();
+    const fact = vi.fn<NavFact>();
+    render(<NavTree onOpenChange={fact} />);
+    await open(user, "trigger", "popup");
+    byId("outside").setAttribute("interestfor", byId("popup").id);
+    press("outside", contextMenu());
+    expect(isOpen("popup")).toBe(true);
+    byId("outside").removeAttribute("interestfor");
+    press("outside", contextMenu());
+    expect(isOpen("popup")).toBe(false);
+  });
+
+  it("a Popover opened by interest from inside an outer one, rendered elsewhere: nested through that element", async () => {
+    const user = setupUser();
+    const outer = vi.fn<PopoverFact>();
+    const inner = vi.fn<PopoverFact>();
+    render(
+      <>
+        <button type="button" data-testid="outside">
+          Outside
+        </button>
+        <Popover.Root onOpenChange={outer}>
+          <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
+          <Popover.Popup data-testid="popup" aria-label="Filters">
+            <Popover.Root onOpenChange={inner}>
+              <Popover.experimental_InterestTrigger data-testid="interest">
+                Preview
+              </Popover.experimental_InterestTrigger>
+              {createPortal(
+                <Popover.Popup data-testid="inner" aria-label="Preview">
+                  <span data-testid="inner-content">preview</span>
+                </Popover.Popup>,
+                document.body,
+              )}
+            </Popover.Root>
+          </Popover.Popup>
+        </Popover.Root>
+      </>,
+    );
+    await open(user, "trigger", "popup");
+    await act(async () => gainInterest(byId("inner"), byId("interest")));
+    await flushTasks(2);
+    expect(isOpen("inner")).toBe(true);
+    // The inner Root has no Trigger: only the source the show used (the element with interest,
+    // inside the outer popup) nests it.
+    press("inner-content", contextMenu());
+    expect(isOpen("inner")).toBe(true);
+    expect(isOpen("popup")).toBe(true);
+    const event = press("outside", contextMenu());
+    expect(isOpen("inner")).toBe(false);
+    expect(isOpen("popup")).toBe(false);
+    await flushTasks(2);
+    expect(inner.mock.calls[0]![1].event).toBe(event);
+    expect(outer.mock.calls[0]![1].event).toBe(event);
+  });
+
+  it("JS-free mode: a nested Popover shown by a foreign invoker inside the outer one is nested through it", async () => {
+    const user = setupUser();
+    render(
+      <>
+        <button type="button" data-testid="outside">
+          Outside
+        </button>
+        <Popover.Root>
+          <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
+          <Popover.Popup data-testid="popup" aria-label="Filters">
+            <Popover.Root>
+              <button type="button" data-testid="foreign">
+                Dates
+              </button>
+              {createPortal(
+                <Popover.Popup data-testid="inner" aria-label="Dates">
+                  <span data-testid="inner-content">dates</span>
+                </Popover.Popup>,
+                document.body,
+              )}
+            </Popover.Root>
+          </Popover.Popup>
+        </Popover.Root>
+      </>,
+    );
+    await open(user, "trigger", "popup");
+    // The browser's own show, with the consumer's button as its source.
+    act(() => {
+      byId("inner").showPopover({ source: byId("foreign") } as ShowPopoverOptions);
+    });
+    await flushTasks(2);
+    expect(isOpen("inner")).toBe(true);
+    press("inner-content", contextMenu());
+    expect(isOpen("inner")).toBe(true);
+    expect(isOpen("popup")).toBe(true);
   });
 });

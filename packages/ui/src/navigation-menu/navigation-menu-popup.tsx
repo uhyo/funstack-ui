@@ -168,11 +168,11 @@ export function NavigationMenuPopup({
     // is harmless and intended: focus is already inside the Item, and the hide returns it.
     // And a right- or middle-click outside closes it in every engine (design 3.2, conventions
     // 3.9.18): a fact with that event in library mode, a plain hide in JS-free mode.
-    whileShown: (element) => {
+    whileShown: (element, shown) => {
       const stopPresses = listenInvokerPresses(element);
       const stopOutsidePress = listenOutsidePress(element, {
         root: isLibrary ? ctx : undefined,
-        source: () => triggerRef.current,
+        source: shown.source,
         sparesInvokers: true,
       });
       return () => {

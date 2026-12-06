@@ -22198,6 +22198,15 @@ Numbered 3.9.18: #282 took 3.9.17 (`onOpenChangeRequest`) first.
   innermost out. With one listener per popup in show order, a Popover would hide first and step
   its nested Menu out with nothing recorded, so the Menu would lose the `contextmenu` that B1
   (#270) gave it.
+- **Review R1 / R2 (after #283).** The nesting reads the source the show actually used:
+  `usePopoverPopup` records it (the `source` passed to the library's `showPopover`, the element
+  with interest included; a browser show's `ToggleEvent.source` in JS-free mode; the Trigger for
+  a popup found shown at hydration) and passes it to `whileShown` (`ShownPopup.source`), which
+  Menu, Popover and NavigationMenu read instead of resolving it again. And `interestfor`
+  invokers (`<button>`, `<a href>`, `<area href>`) are spared like `popovertarget` ones, so a
+  right-click on an InterestTrigger leaves what its interest opened open. Firefox, without
+  `interestfor`, light-dismisses on that right-click itself (a `ToggleEvent` fact; the browser
+  row asserts it).
 - **A move keeps what is nested.** A `contextmenu` a menu's ContextTrigger handled (a move)
   spares that menu and every popup nested in it: the move's re-show steps them out and brings
   them back (#259), as before.

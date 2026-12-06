@@ -189,10 +189,10 @@ export function PopoverPopup({
     whenHidden: ({ interestOpen }) => (interestOpen ? "closes" : "returns"),
     // A right- or middle-click outside closes it in every engine (design 7, conventions 3.9.18):
     // a fact with that event in library mode, a plain hide in JS-free mode.
-    whileShown: (element) =>
+    whileShown: (element, shown) =>
       listenOutsidePress(element, {
         root: isLibrary ? ctx : undefined,
-        source: () => ctx.triggerRef.current,
+        source: shown.source,
         sparesInvokers: true,
       }),
   });

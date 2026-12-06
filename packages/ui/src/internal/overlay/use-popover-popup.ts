@@ -3,7 +3,7 @@ import { useCallback, useEffectEvent, useLayoutEffect, useRef, useState } from "
 import type { ReactNode, RefObject, ViewTransitionClass } from "react";
 import { useContentFocusProbe } from "./content-focus-probe.js";
 import { withCssTransitionCut } from "./css-transition-cut.js";
-import { closedByPopoverTarget } from "./invokers.js";
+import { closedByPopoverTarget, eventSource } from "./invokers.js";
 import { supportsFocusVisibleOption } from "./focus-visible.js";
 import type { QuietFocusTarget } from "./focus-visible.js";
 import {
@@ -47,12 +47,13 @@ export interface UsePopoverPopupOptions {
   /** The consumer's `transition`; decides how a library-driven close keeps its content (4.4). */
   readonly transition: ViewTransitionClass | undefined;
   /**
-   * Installs listeners that live while the popup is shown (Menu: the outside right-click
-   * listeners; Menu and Combobox: the foreign invoker press guard) and returns their cleanup.
+   * Installs listeners that live while the popup is shown (Menu, Popover, NavigationMenu: the
+   * outside right- and middle-click close, which reads `shown.source()`; Menu, Combobox and
+   * NavigationMenu: the foreign invoker press guard) and returns their cleanup.
    * Called at the `toggle` that finds the popup shown, and again when the ref attaches to a
    * shown popup; the cleanup runs at the `toggle` of the close and when the element detaches.
    */
-  readonly whileShown?: ((popup: HTMLElement) => () => void) | undefined;
+  readonly whileShown?: ((popup: HTMLElement, shown: ShownPopup) => () => void) | undefined;
   /**
    * The `source` of each library `showPopover({ source })`, read right before the call. Default:
    * the element with interest for an interest open (popover.md 2.9), else the registered
@@ -99,6 +100,18 @@ export interface UsePopoverPopupOptions {
    * (`"returns"`).
    */
   readonly whenHidden?: ((popup: { readonly interestOpen: boolean }) => WhenHidden) | undefined;
+}
+
+/** What `whileShown` can read of the popup's current show. */
+export interface ShownPopup {
+  /**
+   * The element the popup was shown with, read at each call: the `source` the library's last
+   * `showPopover({ source })` passed (the Trigger, the element with interest for an interest
+   * open, Menu's region), the `ToggleEvent.source` of a show the browser ran itself (JS-free
+   * mode), the Trigger for a popup found shown at hydration (its pre-hydration invoker); `null`
+   * when shown with none. The platform nests a popover in the one that holds this element.
+   */
+  readonly source: () => Element | null;
 }
 
 export interface PopoverPopupHook {
@@ -189,6 +202,9 @@ export function usePopoverPopup(
   const interest = useInterestDismiss(ctx, {
     beforeHide: (element) => beforeInterestHide.current?.(element),
   });
+  // The element the current show used as its `source` (`ShownPopup`).
+  const shownSource = useRef<Element | null>(null);
+  const [shown] = useState<ShownPopup>(() => ({ source: () => shownSource.current }));
   // The cleanup of `whileShown` while the popup is shown.
   const stopWhileShown = useRef<(() => void) | null>(null);
   const stopListeningWhileShown = (): void => {
@@ -256,8 +272,10 @@ export function usePopoverPopup(
             options.source !== undefined
               ? options.source()
               : (interest.interestSource() ?? triggerRef.current);
+          const used = source != null && source.isConnected ? source : null;
+          shownSource.current = used;
           withCssTransitionCut(element, hasTransition, () =>
-            element.showPopover(source != null && source.isConnected ? { source } : undefined),
+            element.showPopover(used !== null ? { source: used } : undefined),
           );
         } finally {
           opening.current = false;
@@ -395,10 +413,12 @@ export function usePopoverPopup(
         interest.noteOpen(toggle);
         options.onRoutedOpen?.(toggle);
         ctx.requestOpen(event, "activate");
-      } else if (!reshowing.current) {
+      } else {
+        // A show the browser runs itself (JS-free mode): its invoker, if any, is the source.
+        if (!opening.current) shownSource.current = eventSource(toggle);
         // A Close action that resolves after this open must not close it (design 3.4). A re-show
         // (Menu's move) is the same open: an item action pending across it still closes.
-        ctx.nextOpenGeneration();
+        if (!reshowing.current) ctx.nextOpenGeneration();
       }
       contentProbe.forget();
     } else {
@@ -476,7 +496,7 @@ export function usePopoverPopup(
     if (!isPopoverOpen(element)) handleHidden(element, event, echo, lostInterest);
     const { newState } = event as ToggleEvent;
     if (newState === "open" && isPopoverOpen(element)) {
-      stopWhileShown.current ??= options.whileShown?.(element) ?? null;
+      stopWhileShown.current ??= options.whileShown?.(element, shown) ?? null;
     } else if (newState === "closed") {
       stopListeningWhileShown();
     }
@@ -552,7 +572,9 @@ export function usePopoverPopup(
       // The ref re-runs whenever the merged ref changes (an inline consumer `ref`), and its detach
       // stopped the listeners: a popup that is still shown gets them back, as no `toggle` comes.
       if (isPopoverOpen(element)) {
-        stopWhileShown.current ??= latestWhileShown.current?.(element) ?? null;
+        // Found shown with no show of ours: opened before hydration, by its Trigger.
+        if (shownSource.current === null) shownSource.current = triggerRef.current;
+        stopWhileShown.current ??= latestWhileShown.current?.(element, shown) ?? null;
       }
 
       let autofocused: HTMLElement | null = null;
@@ -579,6 +601,8 @@ export function usePopoverPopup(
       setShown,
       handlers,
       latestWhileShown,
+      shown,
+      triggerRef,
       isLibrary,
       staticFocus,
       attachInterest,

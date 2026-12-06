@@ -288,8 +288,13 @@ export function MenuPopup({
     // top-level menu.
     whileShown: submenu
       ? undefined
-      : (element) => {
-          const stopListening = listenOutside(element, menu, () => latestPlacement.current);
+      : (element, shown) => {
+          const stopListening = listenOutside(
+            element,
+            menu,
+            () => latestPlacement.current,
+            shown.source,
+          );
           const stopPresses = listenInvokerPresses(element);
           return () => {
             stopListening();

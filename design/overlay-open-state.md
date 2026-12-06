@@ -784,9 +784,19 @@ implementation; each Popup installs it while shown (its `whileShown`).
 
 - **Outside** is light dismiss's notion of it: not in the popup, and not in a popup nested in
   it, whether nested as a DOM descendant or through the element it was shown with (a nested
-  Popover rendered elsewhere, `showPopover({ source })`). Popover and NavigationMenu also spare
-  a `<button>` that invokes them (their Trigger, a consumer's `popovertarget` or `commandfor`
-  button), as light dismiss does. **Menu does not**: a right-click on its Trigger closes it, as
+  Popover rendered elsewhere). That element is the one the show actually used
+  (`use-popover-popup.ts` records it, `ShownPopup`): the `source` of the library's
+  `showPopover({ source })` (the Trigger; the element with interest for an interest open,
+  `popover.md` 2.9; a context menu's region), the `ToggleEvent.source` of a show the browser ran
+  (JS-free mode: a consumer's invoker inside another popup nests it there), or the Trigger for
+  a popup found shown at hydration. Popover and NavigationMenu also spare the elements that
+  invoke them, as light dismiss does: a `<button>` naming them through `popovertarget` or
+  `commandfor` (their Trigger, a consumer's button), and a `<button>`, `<a href>` or
+  `<area href>` whose `interestfor` names them (`Popover.experimental_InterestTrigger`, a
+  consumer's interest invoker; read through `interestForElement`, else the attribute against
+  the popup's `id`). In Firefox, which has no `interestfor`, its own light dismiss still hides
+  the popup on a right-click on such an element (the browser's fact, a `ToggleEvent`); the
+  element does nothing there anyway. **Menu does not** spare its invokers: a right-click on its Trigger closes it, as
   a native menu closes on any press outside the menu; a `contextmenu` its own `ContextTrigger`
   handled is a move, not a close (`context-menu.md` 4.3), for the menu and for every popup
   nested in it (the move's re-show steps them out and brings them back, `nested-popups.md` 2.4).

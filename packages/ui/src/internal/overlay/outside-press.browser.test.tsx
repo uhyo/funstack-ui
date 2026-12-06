@@ -10,10 +10,12 @@
 // document listener has seen the event), so a headless engine never opens its own menu over the
 // page.
 import { act, render, screen } from "@testing-library/react";
+import { createPortal } from "react-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { centre, mouse } from "../../__tests__/browser-commands.js";
 import { addStyle, onCleanup, quietPeriod, settle } from "../../__tests__/browser-helpers.js";
 import { user } from "../../__tests__/browser-user.js";
+import { browserName, supportsInterestFor } from "../../__tests__/engine.js";
 import { Menu } from "../../menu/index.js";
 import type { MenuOpenChangeDetails } from "../../menu/index.js";
 import { NavigationMenu } from "../../navigation-menu/index.js";
@@ -235,4 +237,109 @@ describe("nesting (#281)", () => {
     expect(isOpen("popup")).toBe(true);
     expect(outer).not.toHaveBeenCalled();
   });
+});
+
+describe("interest invokers and the source the show used (#281, review R1 / R2)", () => {
+  function InterestTree({ onOpenChange }: { onOpenChange: Fact }) {
+    return (
+      <>
+        <div data-testid="outside" />
+        <Popover.Root onOpenChange={onOpenChange}>
+          <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
+          <Popover.experimental_InterestTrigger
+            data-testid="interest"
+            style={{ marginInlineStart: 40 }}
+          >
+            Preview
+          </Popover.experimental_InterestTrigger>
+          <Popover.Popup data-testid="popup" aria-label="Preview">
+            content
+          </Popover.Popup>
+        </Popover.Root>
+      </>
+    );
+  }
+
+  // The library spares the element in every engine (the `interestfor` attribute is written
+  // wherever the part renders). Firefox has no `interestfor`, so for its own light dismiss, which
+  // takes the right button, the element is outside: it hides the popup at `pointerup` and its
+  // `toggle` reports it (the part does nothing in Firefox anyway; popover.md 2.9).
+  it("a right-click on the InterestTrigger of a Trigger-opened Popover keeps it open (Firefox: its own light dismiss)", async () => {
+    const fact = vi.fn<Fact>();
+    render(<InterestTree onOpenChange={fact} />);
+    byId("interest").style.setProperty("interest-delay", "0s");
+    await openWith("trigger", "popup");
+    await pressAt("interest", "right");
+    await quietPeriod(100, "a close of the popup");
+    if (browserName === "firefox" && !supportsInterestFor) {
+      expect(isOpen("popup")).toBe(false);
+      expect(fact).toHaveBeenCalledTimes(1);
+      expect(fact.mock.calls[0]![1].reason).toBe("dismiss");
+      expect(fact.mock.calls[0]![1].event?.type).toBe("toggle");
+    } else {
+      expect(isOpen("popup")).toBe(true);
+      expect(fact).not.toHaveBeenCalled();
+    }
+  });
+
+  it.runIf(supportsInterestFor)(
+    "Chromium: a right-click on the InterestTrigger keeps the Popover its interest opened",
+    async () => {
+      const fact = vi.fn<Fact>();
+      render(<InterestTree onOpenChange={fact} />);
+      byId("interest").style.setProperty("interest-delay", "0s");
+      await user.hover(byId("interest"));
+      await expect.poll(() => isOpen("popup")).toBe(true);
+      await pressAt("interest", "right");
+      await quietPeriod(100, "a close of the popup");
+      expect(isOpen("popup")).toBe(true);
+      expect(fact).not.toHaveBeenCalled();
+    },
+  );
+
+  it.runIf(supportsInterestFor)(
+    "Chromium: a Popover opened by interest from inside an outer one, rendered elsewhere, is nested through that element",
+    async () => {
+      const outer = vi.fn<Fact>();
+      const inner = vi.fn<Fact>();
+      render(
+        <>
+          <div data-testid="outside" />
+          <Popover.Root onOpenChange={outer}>
+            <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
+            <Popover.Popup data-testid="popup" aria-label="Filters">
+              <Popover.Root onOpenChange={inner}>
+                <Popover.experimental_InterestTrigger data-testid="interest">
+                  Preview
+                </Popover.experimental_InterestTrigger>
+                {createPortal(
+                  <Popover.Popup
+                    data-testid="inner"
+                    aria-label="Preview"
+                    side={null}
+                    style={{ position: "fixed", insetInlineEnd: 0, insetBlockStart: 0 }}
+                  >
+                    <p data-testid="inner-content">preview</p>
+                  </Popover.Popup>,
+                  document.body,
+                )}
+              </Popover.Root>
+            </Popover.Popup>
+          </Popover.Root>
+        </>,
+      );
+      await openWith("trigger", "popup");
+      byId("interest").style.setProperty("interest-delay", "0s");
+      await user.hover(byId("interest"));
+      await expect.poll(() => isOpen("inner")).toBe(true);
+      // Pointer onto the inner popup: interest holds while it is over its target.
+      await user.hover(byId("inner-content"));
+      await pressAt("inner-content", "right");
+      await quietPeriod(100, "a close of either popup");
+      expect(isOpen("inner")).toBe(true);
+      expect(isOpen("popup")).toBe(true);
+      expect(outer).not.toHaveBeenCalled();
+      expect(inner).not.toHaveBeenCalled();
+    },
+  );
 });
