@@ -6,12 +6,7 @@ import { DocPage } from "../components/DocPage.js";
 import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
 import { NavigationMenuRecent } from "../examples/NavigationMenuRecent.js";
 import { NavigationMenuSite } from "../examples/NavigationMenuSite.js";
-import {
-  OPEN_ACTION_WAITS,
-  functionProps,
-  renderProp,
-  openChangeRequestProp,
-} from "./shared-props.js";
+import { ACTION_WAITS, functionProps, renderProp } from "./shared-props.js";
 
 export function NavigationMenuPage() {
   return (
@@ -89,14 +84,13 @@ export function NavigationMenuPage() {
       <h3 id="how-it-works">How it works</h3>
       <p>
         An Item with none of <code>open</code>, <code>defaultOpen</code>,{" "}
-        <code>openChangeAction</code>, <code>onOpenChange</code> and{" "}
-        <code>onOpenChangeRequest</code> runs in <strong>JS-free mode</strong>: the browser toggles
-        the panel and the content is always mounted. Any of them selects{" "}
-        <strong>library mode</strong>: the Trigger's click is a request, the content mounts on open,
-        and the closes the browser performs are facts. With <code>openChangeAction</code> or{" "}
-        <code>open</code> the request is awaited in the Item&apos;s transition; without either it is
-        written at once, and nothing waits. The mode is fixed at mount, and the two can be mixed in
-        one navigation.
+        <code>openChangeAction</code> and <code>onOpenChange</code> runs in{" "}
+        <strong>JS-free mode</strong>: the browser toggles the panel and the content is always
+        mounted. Any of them selects <strong>library mode</strong>: the Trigger's click is a
+        request, the content mounts on open, and the closes the browser performs are facts. With{" "}
+        <code>openChangeAction</code> or <code>open</code> the request is awaited in the Item&apos;s
+        transition; without either it is written at once, and nothing waits. The mode is fixed at
+        mount, and the two can be mixed in one navigation.
       </p>
       <Table
         head={["Close", "Who", "Library mode channel", "`reason`"]}
@@ -141,12 +135,6 @@ export function NavigationMenuPage() {
           ["Controlled `open={false}`", "the library", "none", "–"],
         ]}
       />
-      <p>
-        Every <code>openChangeAction</code> row is a request, and <code>onOpenChangeRequest</code>{" "}
-        hears it first, where it is made, with or without an action and without making anything wait
-        (<a href="/concepts/action-props#request-handlers">Request handlers</a>). The{" "}
-        <code>onOpenChange</code> rows are facts, which it does not hear.
-      </p>
       <ul>
         <li>
           <strong>Opens on a click only</strong> (Enter and Space are the native click), never on
@@ -280,11 +268,10 @@ export function NavigationMenuPage() {
                 Item's transition: the panel opens when it resolves and the content has rendered,
                 and closes when a close resolves. May be a Server Function. A rejection reaches the
                 nearest Error Boundary above the Item and the panel keeps its previous state.{" "}
-                {inline(OPEN_ACTION_WAITS)}
+                {inline(ACTION_WAITS)}
               </>
             ),
           },
-          openChangeRequestProp("NavigationMenuOpenChangeDetails", "the Trigger, a followed Link"),
           {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, NavigationMenuOpenChangeDetails>",

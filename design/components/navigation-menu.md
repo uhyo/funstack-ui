@@ -34,7 +34,7 @@ asked, the Async React half: a panel whose content loads on open.
 | --- | --- | --- |
 | 1 | Anatomy | `NavigationMenu.Root` (`nav`), `List` (`ul`), `Item` (`li`; owns one flyout's open state), `Trigger` (`button[popovertarget]`), `Popup` (`div[popover=auto]`), `Link` (`a`). From `@funstack/ui/navigation-menu`. No Portal, Positioner, Viewport, Indicator, Arrow, Content or Sub. |
 | 2 | Pattern | APG disclosure navigation: buttons that show and hide panels of links. No ARIA menu roles anywhere. |
-| 3 | Open state | Per `Item`, Popover's model unchanged. **JS-free mode** (an Item with none of `open` / `defaultOpen` / `openChangeAction` / `onOpenChange` / `onOpenChangeRequest`): the browser owns everything, content always mounted. **Library mode**: opening and part-initiated closes are requests through `openChangeAction`; dismissals are facts through `onOpenChange`. No state on the Root. |
+| 3 | Open state | Per `Item`, Popover's model unchanged. **JS-free mode** (an Item with none of `open` / `defaultOpen` / `openChangeAction` / `onOpenChange`): the browser owns everything, content always mounted. **Library mode**: opening and part-initiated closes are requests through `openChangeAction`; dismissals are facts through `onOpenChange`. No state on the Root. |
 | 4 | One at a time | The platform: sibling `popover="auto"` elements close each other. Opening another Item's panel is a dismissal of the open one. |
 | 5 | Opens on | A click on the Trigger (Enter, Space). Not on hover in v1. |
 | 6 | Closes on | Trigger toggle, Escape, a press outside (a right- or middle-click too, in every engine), another panel opening (all Popover's), plus two of this component's: **focus leaving the Item**, and **a followed `Link` inside the Popup**. |
@@ -141,7 +141,7 @@ Selected per Item by Popover's rule (conventions 3.9.11), fixed at mount.
 
 | | JS-free mode (default) | Library mode |
 | --- | --- | --- |
-| Selected by | none of `open`, `defaultOpen`, `openChangeAction`, `onOpenChange`, `onOpenChangeRequest` | any of them |
+| Selected by | none of `open`, `defaultOpen`, `openChangeAction`, `onOpenChange` | any of them |
 | Toggle | the browser, through `popovertarget` | Trigger click intercepted; `openChangeAction(next)` awaited in the Item's transition; `showPopover({ source })` / `hidePopover()` in the apply effect |
 | Content | always mounted, in the server HTML | from committed state: mounted on open, unmounted after the close (`keepMounted`: hidden `<Activity>`) |
 | Works before hydration | completely | the Trigger opens an empty panel; mount reconciliation fills it (popover.md 2.4) |
@@ -191,7 +191,7 @@ link.
 | A followed `Link` inside the Popup | library | section 4 | `"activate"`, request |
 | Escape | browser | focus returns to the Trigger | `"dismiss"`, fact |
 | A press outside | browser | light dismiss | `"dismiss"`, fact |
-| A right- or middle-click outside the panel and its Trigger | library-initiated, browser-shaped | Popover's (popover.md 7, conventions 3.9.18): hidden at once in every engine; `details.event` the `contextmenu` / `pointerdown`. JS-free mode: a DOM-level hide | `"dismiss"`, fact |
+| A right- or middle-click outside the panel and its Trigger | library-initiated, browser-shaped | Popover's (popover.md 7, conventions 3.9.17): hidden at once in every engine; `details.event` the `contextmenu` / `pointerdown`. JS-free mode: a DOM-level hide | `"dismiss"`, fact |
 | Another Item's panel (or any other `auto` popover) opening | browser | the platform hides this one | `"dismiss"`, fact |
 | **Focus leaving the Item** | library-initiated, browser-shaped | below | `"dismiss"`, fact |
 | Controlled `open={false}` | library | apply effect | none |

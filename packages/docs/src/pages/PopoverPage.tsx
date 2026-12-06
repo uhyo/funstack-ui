@@ -8,12 +8,7 @@ import { PopoverActions } from "../examples/PopoverActions.js";
 import { PopoverInterest } from "../examples/PopoverInterest.js";
 import { PopoverShare } from "../examples/PopoverShare.js";
 import { PopoverSlowOpen } from "../examples/PopoverSlowOpen.js";
-import {
-  OPEN_ACTION_WAITS,
-  functionProps,
-  renderProp,
-  openChangeRequestProp,
-} from "./shared-props.js";
+import { ACTION_WAITS, functionProps, renderProp } from "./shared-props.js";
 
 export function PopoverPage() {
   return (
@@ -110,7 +105,7 @@ export function PopoverPage() {
         rows={[
           [
             "Selected when",
-            "Root has none of `open`, `defaultOpen`, `openChangeAction`, `onOpenChange`, `onOpenChangeRequest`",
+            "Root has none of `open`, `defaultOpen`, `openChangeAction`, `onOpenChange`",
             "Root has any of them",
           ],
           [
@@ -327,11 +322,10 @@ export function PopoverPage() {
                 open), <code>"dismiss"</code> (lost interest while an <code>interestfor</code> open
                 is still pending) or <code>"platform"</code> (found open on hydration;{" "}
                 <code>event</code> is <code>undefined</code>). Selects library mode.{" "}
-                {inline(OPEN_ACTION_WAITS)}
+                {inline(ACTION_WAITS)}
               </>
             ),
           },
-          openChangeRequestProp("PopoverOpenChangeDetails", "the Trigger, a Close part"),
           {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, PopoverOpenChangeDetails>",

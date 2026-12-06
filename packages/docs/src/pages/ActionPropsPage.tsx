@@ -297,40 +297,6 @@ type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: De
           what each one does to the popup.
         </p>
       </ConceptExample>
-      <h4 id="request-handlers">Request handlers</h4>
-      <p>
-        A request is heard by the action, and an action prop is never free: with one, the change
-        runs in a transition and waits for every pending action in the app (
-        <a href="#logging">Logging without waiting</a>). So that a request can be observed without
-        that wait, a change action has a <strong>request handler</strong> next to it, named after
-        it: <code>onOpenChangeRequest</code> next to <code>openChangeAction</code>. Today the
-        overlays have one (Popover, Menu, Combobox, MultiSelect, Dialog, AlertDialog, Drawer,
-        HoverCard and NavigationMenu&apos;s Item).
-      </p>
-      <ul>
-        <li>
-          It hears <strong>every request the component takes up</strong>, with or without an action:
-          a Trigger click, an item, a Close button, a key that opens, a popup found open at
-          hydration. It is called where the request is made, before the action, with the
-          action&apos;s <code>details</code> (the same <code>reason</code> and <code>event</code>)
-          without <code>reject</code>.
-        </li>
-        <li>
-          It is <strong>not told the outcome and cannot refuse</strong>. A request the action
-          rejects, or a controlled parent does not adopt, was still observed; nothing it returns is
-          read. The outcome is the action&apos;s to know, or the state&apos;s.
-        </li>
-        <li>
-          It <strong>selects no transition</strong>: an uncontrolled Root with a request handler and
-          no action opens and closes urgently. It follows the handler rule above.
-        </li>
-        <li>
-          It does not hear facts: a dismissal goes to <code>onOpenChange</code> only. The close a
-          part asks for on a controlled Root without an action is both: asked (
-          <code>onOpenChangeRequest</code>), then told (<code>onOpenChange</code>), with the same{" "}
-          <code>details.event</code>.
-        </li>
-      </ul>
       <ConceptExample component="Combobox" href="/components/combobox">
         <h4 id="urgent-lane">The text of a controlled input</h4>
         <p>
@@ -838,21 +804,10 @@ useEffect(() => {
         is pending anywhere in the app, the change waits for it. Without it, an uncontrolled part
         writes the change urgently and nothing waits. In a test app with a 1.5 s save pending, a
         Tabs switch whose only action logged the value took 1.5 s (28 ms with no save pending),
-        while uncontrolled parts with no action opened in about 60 ms. Another app, with a row save
-        pending, opened a menu in 1082 ms with a logging-only <code>openChangeAction</code> and in
-        273 ms without it.
+        while uncontrolled parts with no action opened in about 60 ms.
       </p>
       <p>Where to log instead:</p>
       <ul>
-        <li>
-          <strong>
-            In a <a href="#request-handlers">request handler</a>
-          </strong>
-          , where the component has one: an overlay&apos;s <code>onOpenChangeRequest</code> hears
-          every open and close a part asks for (a Trigger, an item, a Close button), where it is
-          asked, and nothing waits for it. With <code>onOpenChange</code> next to it, every open and
-          close is logged.
-        </li>
         <li>
           <strong>In an action the part needs anyway</strong>, such as a controlled part&apos;s
           setter or a save. The change runs in a transition with or without the log, so the log adds
@@ -866,7 +821,7 @@ useEffect(() => {
             </a>
           </strong>
           , where the component has one. A handler is called synchronously, outside any transition,
-          and never waits. A fact handler hears facts only: an overlay&apos;s{" "}
+          and never waits. It reports facts only, not every change: an overlay&apos;s{" "}
           <code>onOpenChange</code> hears the closes the browser performed (Escape, a click
           outside), not opens and not the closes a part asks for.
         </li>
@@ -893,16 +848,6 @@ useEffect(() => {
     <Tabs.Tab value="general" render={<button onClick={() => track("tab", "general")} />}>
       General
     </Tabs.Tab>`}</CodeBlock>
-      </ConceptExample>
-      <ConceptExample component="Menu" href="/components/menu">
-        <CodeBlock>{`// Waits behind every pending save:
-<Menu.Root openChangeAction={(open, { reason }) => track("menu", open, reason)}>
-
-// Never waits: requests and dismissals are both logged, and the menu opens and closes urgently.
-<Menu.Root
-  onOpenChangeRequest={(open, { reason }) => track("menu", open, reason)}
-  onOpenChange={(open, { reason }) => track("menu dismissed", open, reason)}
->`}</CodeBlock>
       </ConceptExample>
 
       <h3>Errors go to Error Boundaries</h3>

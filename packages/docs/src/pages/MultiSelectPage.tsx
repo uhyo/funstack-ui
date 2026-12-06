@@ -6,14 +6,7 @@ import { DocPage } from "../components/DocPage.js";
 import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { MultiSelectForm } from "../examples/MultiSelectForm.js";
 import { MultiSelectToppings } from "../examples/MultiSelectToppings.js";
-import {
-  ACTION_WAITS,
-  OPEN_ACTION_WAITS,
-  functionProps,
-  renderProp,
-  stylingProps,
-  openChangeRequestProp,
-} from "./shared-props.js";
+import { ACTION_WAITS, functionProps, renderProp, stylingProps } from "./shared-props.js";
 
 export function MultiSelectPage() {
   return (
@@ -213,12 +206,8 @@ export function MultiSelectPage() {
             type: "ChangeAction<boolean, MultiSelectOpenChangeDetails>",
             description:
               'Requests only: awaited for opens and for the closes a part asks for (the Trigger, Alt+ArrowUp). Never called for a dismissal. `details.reason`: `"activate"` (the Trigger, the opening keys, Alt+ArrowUp, a foreign `showPopover()`) or `"platform"` (found open on mount). ' +
-              OPEN_ACTION_WAITS,
+              ACTION_WAITS,
           },
-          openChangeRequestProp(
-            "MultiSelectOpenChangeDetails",
-            "the Trigger, the opening keys, Alt+ArrowUp",
-          ),
           {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, MultiSelectOpenChangeDetails>",

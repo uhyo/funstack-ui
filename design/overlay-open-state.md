@@ -13,8 +13,7 @@ section of `design/conventions.md`, or of the document its stub there names.
 
 The `open` state of an overlay is the one state in the library that has both channels of 2.1:
 parts ask for a change (a request, `openChangeAction`), and the browser performs one in front
-of the user (a fact, `onOpenChange`). A request can also be observed without being decided
-(`onOpenChangeRequest`, 3.9.17). This section is the rule for **every owner listed in
+of the user (a fact, `onOpenChange`). This section is the rule for **every owner listed in
 conventions 2.1** (the one list of `onOpenChange` owners): `Popover.Root`, `Menu.Root` (a
 context-menu Root and each submenu Root included), `Combobox.Root` and `MultiSelect.Root`
 (their `open` only), `Dialog.Root`, `HoverCard.Root`, and `NavigationMenu.Item`, the owner of
@@ -33,11 +32,9 @@ which channel: `popover.md` 2.8, `menu.md` 2.4, `combobox.md` 5.6, `dialog.md` 2
 | `open` / `defaultOpen` | `boolean` | Controlled value / initial uncontrolled value. |
 | `openChangeAction` | `ChangeAction<boolean, <C>OpenChangeDetails>` | **Requests only**: opens, and the closes a part asks for. Transition, awaited, pending, optimistic, Error Boundary, veto in controlled mode (section 2). Never called for a fact. |
 | `onOpenChange` | `UrgentChangeHandler<boolean, <C>OpenChangeDetails>` | **Facts only**: the popup was closed without the library performing the close. Synchronous, urgent, not awaited (2.1). Only ever called with `false` (3.9.12); the `boolean` stays for the pair's symmetry. |
-| `onOpenChangeRequest` | `UrgentChangeHandler<boolean, <C>OpenChangeDetails>` | **Requests, observed**: a part asked for an open or a close. Called where the request is made, before the action; not awaited, cannot refuse, is not told the outcome, and does not put the change in a transition (3.9.17). The place to log requests. |
 
-`<C>OpenChangeDetails` is one type for the three props (`reason`, the virtual `event`, Dialog's
-`returnValue`; the action's also has `reject`), so one function can serve the action and the
-fact handler:
+`<C>OpenChangeDetails` is one type for both props (`reason`, the virtual `event`, Dialog's
+`returnValue`), so one function can serve both:
 
 ```tsx
 // Controlled, opened by the app (a menu item, a shortcut, a route): the handler alone.
@@ -54,12 +51,6 @@ const [open, setOpen] = useState(false);
 <Popover.Root
   openChangeAction={async (open) => { if (open) await preloadFilters(); }}
   onOpenChange={(open, { reason }) => track("filters closed", reason)}
->
-
-// Uncontrolled, logging only: no action, so nothing waits (3.9.17).
-<Menu.Root
-  onOpenChangeRequest={(open, { reason }) => track(open ? "menu open" : "menu close", reason)}
-  onOpenChange={(open, { reason }) => track("menu dismissed", reason)}
 >
 
 // Controlled, server-backed open; dismissals adopted at once.
@@ -87,7 +78,7 @@ hide is recognised by a marker set in the apply effect, not by "`false` is alrea
 so a dismissal during a pending part close is a fact and not mistaken for the echo. The set
 includes hides the library _triggers_ but cannot hold, because holding them would leave a popup
 on screen that the user has already left: Menu's Tab-out and scroll close, the right- or
-middle-click outside close of Menu, Popover and a NavigationMenu panel (3.9.18),
+middle-click outside close of Menu, Popover and a NavigationMenu panel (3.9.17),
 Combobox's focus-leaving close, the lost-interest hide (HoverCard's on both of its paths),
 HoverCard's Escape and press outside, NavigationMenu's focus-leaving close of a shown panel,
 Dialog's JS Escape and light dismiss, a Drawer's swipe
@@ -259,8 +250,7 @@ the library cuts the CSS transition around its own show and hide (5.1,
 ### 3.9.10 Server Functions
 
 `details` is serialisable with a virtual `event` (2.2) for both props. A Server Function passed
-to `openChangeAction` hears requests only: not Escape, not a click outside. One passed to
-`onOpenChangeRequest` hears the same requests and is not awaited. A Server Function
+to `openChangeAction` hears requests only: not Escape, not a click outside. A Server Function
 may be passed to `onOpenChange`, also from a Server Component; it is called from the event and
 not awaited, nothing shows pending, a rejection goes to `reportError`. To hear both a Close
 button and Escape, pass both:
@@ -272,12 +262,12 @@ button and Escape, pass both:
 ### 3.9.11 JS-free mode
 
 Popover, Dialog (with AlertDialog and Drawer) and `NavigationMenu.Item` select JS-free mode when
-the Root has **none of** `open`, `defaultOpen`, `openChangeAction`, `onOpenChange`, `onOpenChangeRequest`. In it the
+the Root has **none of** `open`, `defaultOpen`, `openChangeAction`, `onOpenChange`. In it the
 browser owns every open and close, no callback exists, and the CSS exit is the only animation.
 React holds no value for the open state there, so **`state.open` is `false` on every part**
 (typed `boolean`; conventions 4.1 rule 3), and **every Trigger's `data-open` is kept current by
 a DOM write** from the `toggle` event of its popup or `<dialog>` (conventions 7.4): `[data-open]`
-on a Trigger is the styling hook in both modes of every overlay, Dialog's included. A Root with only `onOpenChange`, or only `onOpenChangeRequest`, is an
+on a Trigger is the styling hook in both modes of every overlay, Dialog's included. A Root with only `onOpenChange` is an
 uncontrolled library-mode Root; there is no "JS-free plus listener" mode (a `toggle` listener
 on a `ref` covers the need). Menu, Combobox and HoverCard have no JS-free mode.
 
@@ -309,7 +299,6 @@ This is React's `value` without `onChange`; the opt-out is an explicit empty han
 **no runtime heuristic** for late adoption (a handler that sets state in `startTransition` or
 after an `await`): at runtime it looks exactly like an intentional re-open followed by an
 unrelated programmatic close, and a child cannot observe when the parent scheduled its update.
-`onOpenChangeRequest` does not count as `onOpenChange` here: `open` with it alone still warns.
 Not warned either: `open` without `openChangeAction` (a Trigger-less controlled dialog is
 legitimate with `onOpenChange` alone, and its Close parts work, 3.9.14), and a promise returned
 from any `on*` handler. An **open** requested on such a Root is warned about when it happens
@@ -337,8 +326,7 @@ after its `action`, a closing `Menu.Item`, a Trigger click while open, a `Dialog
 Combobox pick, a routed foreign close command) on a Root with `open` set and no
 `openChangeAction`:
 
-1. The library calls `onOpenChangeRequest(false, details)` (3.9.17: a part asked), then
-   records the close intent (`reason`, the event, Dialog's `returnValue`) and hides
+1. The library records the close intent (`reason`, the event, Dialog's `returnValue`) and hides
    the popup itself, in the event, **without** the library-hide marker: `hidePopover()`, or
    `close(returnValue)` on a `<dialog>` (not `requestClose()`: no `cancel` veto, as for any
    part close).
@@ -348,7 +336,7 @@ Combobox pick, a routed foreign close command) on a Root with `open` set and no
 3. Nothing is dispatched: no transition, no optimistic value, no `data-pending` on the Root,
    the Trigger or the part (conventions 4.3), no view transition and no `fsui-<c>-close` type
    (3.9.8, a fact: the CSS exit animates it). An async action pending elsewhere delays nothing.
-4. If the popup is not shown (nothing to hide), nothing happens and no handler is called.
+4. If the popup is not shown (nothing to hide), nothing happens.
 
 It is every close on such a Root, not only a Close part without `action`: the Root, not the
 part, is what has nobody to ask. A part's own `action` still runs first, in the part's
@@ -357,8 +345,7 @@ transition, with its `data-pending`; the close in its continuation is then the f
 **An open requested on such a Root** (a Trigger part, a key that opens a Combobox or a Menu, a
 routed foreign open, a popup found open at hydration) cannot be performed as a fact: the
 content is not mounted, and mounting it is the parent's value. It is dropped, with a
-development warning once per Root, and `onOpenChangeRequest` is not called for it (the handler
-observes, and a call here would be the only way such a Root's Trigger could open it):
+development warning once per Root:
 
 ```
 Dialog.Root: an open was requested, but `open` is controlled and there is no
@@ -373,7 +360,6 @@ What the consumer chooses with the prop:
 | | `open` + `onOpenChange` | `open` + `openChangeAction` + `onOpenChange` |
 | --- | --- | --- |
 | A part's close | performed at once, told (`onOpenChange`, `"activate"`) | asked (`openChangeAction`), in a transition, awaited; a pending async action anywhere holds it (conventions 2.3 item 5) |
-| `onOpenChangeRequest` for that close | called, then `onOpenChange`, with the same `details.event` | called, then the action |
 | Veto | no: a parent that keeps `open={true}` sees the popup go and come back (3.9.4) | yes: the parent does not adopt |
 | Animation of that close | CSS exit | `<ViewTransition>` exit |
 | Trigger parts, keys that open | do nothing (development warning) | work |
@@ -720,57 +706,7 @@ click in one task and a synthesised click runs no light dismiss): a browser row 
 pointer that asserts the reason, `document.activeElement` and `:popover-open` across the
 click's pending window is required.
 
-### 3.9.17 `onOpenChangeRequest`: observing requests
-
-The request handler of conventions 2.1 on every owner listed there. It exists so that a request
-can be logged without an action prop, which would put every open and close of the Root in a
-transition that waits for whatever is pending in the app (conventions 2.3 item 5).
-
-**It is called once for each request the Root takes up, synchronously where the request is
-made, before anything else the library does with it.** That is every call of
-`openChangeAction`, plus the two cases where the library performs the change with nobody to
-ask: an uncontrolled Root without an action (the urgent write) and the close of 3.9.14. The
-call is in the Root's dispatch (`internal/overlay/use-overlay-root.ts`), through
-`internal/action/call-urgent-handler.ts`.
-
-| Case | Calls, in order |
-| --- | --- |
-| Uncontrolled, no action: a Trigger, an item, a Close part, a key that opens | `onOpenChangeRequest`; the urgent write. Nothing waits. |
-| An action prop, uncontrolled or controlled | `onOpenChangeRequest`, where the request is made; then the transition and `openChangeAction`. The handler never waits; the change waits as it does without the handler. |
-| Controlled, no action, a part's close (3.9.14) | `onOpenChangeRequest(false)`; the library hides; `onOpenChange(false, { reason: "activate" })`. Asked, then told, with the same `details.event`. |
-| Controlled, no action, an open (3.9.14) | None: the request is dropped. |
-| A fact: Escape, light dismiss, focus leaving, a swipe | `onOpenChange` only. |
-| A fact with `reason: "activate"` (a consumer's own invoker button, a non-button Trigger pressed while open; 3.9.2) | `onOpenChange` only: the browser performed it, no request was made. |
-| A request with `reason: "dismiss"` (the pointer leaving a hover-opened submenu; 3.9.2) | `onOpenChangeRequest`, then the action if there is one. |
-| A popup found open at hydration (3.9.12) | `onOpenChangeRequest(true, { reason: "platform", event: undefined })`, from the mount effect. |
-| A request that changes nothing (the value is already intended), a disabled part, JS-free mode | None. |
-| A Close part with its own `action` | When that action has settled and the close is asked, not in the click. None if a fact closed the popup meanwhile (3.9.5). |
-
-- **`details`** has the fields and the `event` that `openChangeAction` receives for the same
-  request, without `reject`: the handler cannot refuse, and nothing it returns is read. It is
-  its own object (`handlerDetails` in `internal/action/action-details.ts`), because `callAction`
-  gives the action's object its `reject` in place: a reference the handler keeps never shows it.
-- **It hears attempts.** It is called before the action, so a request the action rejects,
-  `details.reject()` refuses, a controlled parent does not adopt, or a later request or a fact
-  supersedes (3.9.5) was still observed. The outcome is the action's to know, or the committed
-  state's.
-- **It selects no path** (conventions 2.3): a Root with this handler and no action stays
-  urgent. It selects library mode (3.9.11), and it does not stand in for `onOpenChange` in the
-  warning of 3.9.13.
-- **"Where the request is made" is not always an event**: the hydration open is called from a
-  mount effect, a Close part's close from the continuation of its own `action`, an interest or
-  hover open from its timer, and the close of a Combobox or MultiSelect that became `readOnly`
-  while open (`reason: "dismiss"`) from a layout effect (`internal/use-listbox-popup.ts`). A
-  `setState` in the handler is an urgent update in each.
-- **A throw or a rejected promise** goes to `reportError` (3.9.9) and the request goes on.
-- **`onOpenChange` is unchanged**: the same calls, only ever `false`. Logging both handlers
-  hears every open and close that was asked for or performed. One close reaches both in two
-  cases: the close of 3.9.14 (asked, then told, in one event) and a part's close that a
-  dismissal overtakes (3.9.5).
-- **It is for observing.** The docs do not present it as a way to drive `open`; a `setState`
-  in it is the consumer's own urgent update, as in any handler.
-
-### 3.9.18 A right- or middle-click outside
+### 3.9.17 A right- or middle-click outside
 
 Light dismiss is click-based in Chromium: a right- or middle-button press outside an `auto`
 popover leaves it open. Firefox and WebKit light-dismiss on the right and middle buttons too. So the same gesture

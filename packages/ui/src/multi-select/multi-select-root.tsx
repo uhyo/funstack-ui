@@ -130,15 +130,6 @@ export interface MultiSelectRootProps<V extends string = string> {
    * promise; a rejection or a throw goes to `reportError`.
    */
   onOpenChange?: UrgentChangeHandler<boolean, MultiSelectOpenChangeDetails>;
-  /**
-   * Requests, observed (conventions 3.9.17): called once for each open or close a part asks for,
-   * synchronously where it is asked and before `openChangeAction`, with or without one. It is
-   * not awaited and puts nothing in a Transition, so without an action nothing waits; it cannot
-   * refuse the request and is not told the outcome. The place to log requests: dismissals go to
-   * `onOpenChange`. `details` is the action's, without `reject`. A throw or a rejected promise
-   * goes to `reportError`.
-   */
-  onOpenChangeRequest?: UrgentChangeHandler<boolean, MultiSelectOpenChangeDetails>;
 
   /**
    * Wrap from the last option to the first and back with the arrow keys.
@@ -199,7 +190,6 @@ export function MultiSelectRoot(props: MultiSelectRootProps) {
     defaultOpen,
     openChangeAction,
     onOpenChange,
-    onOpenChangeRequest,
     loop = false,
     form,
     children,
@@ -236,7 +226,6 @@ export function MultiSelectRoot(props: MultiSelectRootProps) {
     defaultOpen,
     openChangeAction,
     onOpenChange,
-    onOpenChangeRequest,
     details: popoverDetails,
   });
 

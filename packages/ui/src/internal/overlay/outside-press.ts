@@ -1,4 +1,4 @@
-// The outside right- and middle-click close of an open `auto` popup (conventions 3.9.18). No
+// The outside right- and middle-click close of an open `auto` popup (conventions 3.9.17). No
 // directive: DOM listeners only (conventions 7.1).
 import { dismissShown } from "./fact-hide.js";
 import type { CauseRecorder } from "./fact-hide.js";
@@ -109,7 +109,7 @@ function onPointerDown(event: Event): void {
 /**
  * While `popup` is shown: a `contextmenu` (a right-click, the keyboard's context-menu key) or a
  * middle-button `pointerdown` outside it hides it at once, a fact recorded with that event as
- * its cause (`"dismiss"`; conventions 3.9.6, 3.9.18). Chromium's click-based light dismiss
+ * its cause (`"dismiss"`; conventions 3.9.6, 3.9.17). Chromium's click-based light dismiss
  * ignores those buttons; Firefox's and WebKit's do not, but the middle `pointerdown`, and the `contextmenu`
  * where it fires at the press (Linux, macOS), come before the `pointerup` that would run it, so
  * the press is reported once. Where the `contextmenu` follows the release (Windows), Firefox's

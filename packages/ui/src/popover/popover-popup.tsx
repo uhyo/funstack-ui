@@ -187,7 +187,7 @@ export function PopoverPopup({
     // An interest open (`interestfor`, design 2.9) is held by interest: it closes rather than step
     // out when what is around it hides; any other open returns (conventions 3.9.16.1).
     whenHidden: ({ interestOpen }) => (interestOpen ? "closes" : "returns"),
-    // A right- or middle-click outside closes it in every engine (design 7, conventions 3.9.18):
+    // A right- or middle-click outside closes it in every engine (design 7, conventions 3.9.17):
     // a fact with that event in library mode, a plain hide in JS-free mode.
     whileShown: (element, shown) =>
       listenOutsidePress(element, {

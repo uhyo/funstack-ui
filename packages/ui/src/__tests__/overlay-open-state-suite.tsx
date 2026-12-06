@@ -41,20 +41,13 @@ import {
 } from "./helpers.js";
 import type { ControlMode, Deferred } from "./helpers.js";
 import { spyHide, spyShow } from "./overlay-helpers.js";
-import { describeOpenChangeRequest } from "./overlay-open-change-request-suite.js";
 
 /**
  * `"static"`: no open-state props, JS-free mode (Dialog, Popover). `"urgent"`: `defaultOpen` and
  * no `openChangeAction`, the urgent path of conventions 2.3 (#206). `"handler-only"`: `open` and
- * `onOpenChange` with no `openChangeAction` (conventions 3.9.14, #256). `"request-only"`:
- * `onOpenChangeRequest` alone (conventions 3.9.17, #282): library mode, the urgent path.
+ * `onOpenChange` with no `openChangeAction` (conventions 3.9.14, #256).
  */
-export type OverlayHarnessMode =
-  | ControlMode
-  | "static"
-  | "urgent"
-  | "handler-only"
-  | "request-only";
+export type OverlayHarnessMode = ControlMode | "static" | "urgent" | "handler-only";
 
 /** What every overlay's `openChangeAction` details have (Dialog's add `returnValue`). */
 export interface OverlayDetailsLike {
@@ -70,7 +63,6 @@ export interface OverlayRootProps<D> {
   defaultOpen?: boolean;
   openChangeAction?: (next: boolean, details: D & Rejectable) => Promise<void>;
   onOpenChange?: (next: boolean, details: D) => void;
-  onOpenChangeRequest?: (next: boolean, details: D) => void;
 }
 
 export interface OverlayHarnessProps<D> {
@@ -85,11 +77,6 @@ export interface OverlayHarnessProps<D> {
    * `reportError`).
    */
   fact?: OpenChangeFn<D>;
-  /**
-   * The consumer's `onOpenChangeRequest` (#282), passed in every mode but `"static"`; what it
-   * returns is returned to the library.
-   */
-  request?: OpenChangeFn<D>;
   /**
    * How the harness's `onOpenChange` adopts a fact: `"urgent"` (default: `setOpen(next)` in the
    * handler, as the docs say), `"transition"` (the late-adoption mistake: inside
@@ -133,7 +120,6 @@ export function createOverlayHarness<D, P extends object>(
     initialOpen = false,
     action,
     fact,
-    request,
     factAdoption = "urgent",
     catchErrors = false,
     rejectCaught = false,
@@ -169,25 +155,18 @@ export function createOverlayHarness<D, P extends object>(
       }
       return result as void;
     };
-    const onOpenChangeRequest = (next: boolean, details: D): void =>
-      request?.(next, details) as void;
-    const handler = {
-      ...(factAdoption === "omit" ? {} : { onOpenChange }),
-      ...(request === undefined ? {} : { onOpenChangeRequest }),
-    };
+    const handler = factAdoption === "omit" ? {} : { onOpenChange };
 
     const rootProps: OverlayRootProps<D> =
       mode === "static"
         ? {}
-        : mode === "request-only"
-          ? { onOpenChangeRequest }
-          : mode === "controlled"
-            ? { open, openChangeAction, ...handler }
-            : mode === "urgent"
-              ? { defaultOpen: initialOpen, ...handler }
-              : mode === "handler-only"
-                ? { open, ...handler }
-                : { defaultOpen: initialOpen, openChangeAction, ...handler };
+        : mode === "controlled"
+          ? { open, openChangeAction, ...handler }
+          : mode === "urgent"
+            ? { defaultOpen: initialOpen, ...handler }
+            : mode === "handler-only"
+              ? { open, ...handler }
+              : { defaultOpen: initialOpen, openChangeAction, ...handler };
 
     let overlay = renderRoot(rootProps, rest as unknown as P);
     if (boundary) overlay = <ErrorCatcher onError={boundary}>{overlay}</ErrorCatcher>;
@@ -221,7 +200,7 @@ export interface OverlaySuiteHarnessProps<D> extends OverlayHarnessProps<D> {
   content?: ReactNode;
 }
 
-export type User = ReturnType<typeof setupUser>;
+type User = ReturnType<typeof setupUser>;
 
 /**
  * A component with an async action of its own that waits for `until` once clicked: a transition
@@ -229,7 +208,7 @@ export type User = ReturnType<typeof setupUser>;
  * item 5). The row must settle `until` before it ends: React's entangled action lane is
  * module-wide, so a pending one would hold every later file's transitions.
  */
-export function Unrelated({ until }: { until: Promise<void> }) {
+function Unrelated({ until }: { until: Promise<void> }) {
   const [busy, startBusy] = useTransition();
   return (
     <button
@@ -2147,5 +2126,4 @@ export function describeOverlayOpenState<D extends OverlayDetailsLike>(
       expect(open).toHaveBeenCalledTimes(1);
     });
   });
-  describeOpenChangeRequest(config);
 }

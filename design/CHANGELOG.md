@@ -22390,3 +22390,38 @@ renders for the live one at the next open, the open not held).
   `empty` agree; they differ only for a held List with no options whose staleness changed.
 - SKILL.md: the `components/combobox.md#create-option` reference, left after the #285 chip-label
   sentence by the merge, moved back after the create-option sentences.
+
+## 2026-12-06, #282 withdrawn before release (`dev/282-revert`)
+
+Decided by the user. `onOpenChangeRequest` was never released (merged after beta.12, removed
+before beta.13). The two #282 entries above stay as history; what they describe no longer holds.
+
+Removed: the request-handler rule (conventions decision 11, 2.1 "Request handlers", its naming
+table row, its handler-list row, the "five users" of `UrgentChangeHandler` and the gate for a new
+request handler, the 2.2 and 2.6 mentions, the 3.9 stub); `overlay-open-state.md` 3.9.17 and its
+mentions in 3.9 intro, 3.9.1, 3.9.10, 3.9.11, 3.9.13 and 3.9.14; the `onOpenChangeRequest`
+clause of `docs/vision.md` principle 3; the `testing.md` 10.1 "Action naming" clause; the prop
+in the mode rule of `dialog.md`, `alert-dialog.md`, `drawer.md`, `popover.md`,
+`navigation-menu.md` and `hover-card.md`. The code (the prop on the nine owners, the hook's call
+sites and mode selection, `handlerDetails`), its tests, the docs rows and callout (the "Logging
+without waiting" callout is the #262 wording again) and the skill's rules go back to their
+state before #282.
+
+**Why.** The handler introduced a third kind of callback next to actions and fact handlers: an
+`on*` prop that reports a request, which the vision's model (an action hears a request, an
+`on*` handler hears a fact) did not have, and which needed its own exception in 2.1. It also
+made one close reach two callbacks (the close of 3.9.14 asked, then told; a part's close that a
+dismissal overtook), a double report that a logger of both had to de-duplicate. Both weakened the
+action / fact model the vision rests on. Logging without the wait of an action prop moves to an
+app-level event channel, designed separately (#288).
+
+Kept from the #282 review follow-ups (true without the handler): the conventions 2.1 owners
+paragraph says "no form control gets a fact handler next to its value action" (OTPField's
+`onValueChange` is its value's only callback); the NavigationMenu docs' "How it works" says a
+library-mode click is awaited only with `openChangeAction` or `open`; the JS-free development
+advice of `overlay-popup.tsx` says the browser opens and closes the popup itself with no view
+transition.
+
+**Renumbered.** #281's section "A right- or middle-click outside" was 3.9.18 because #282 held
+3.9.17; it is now 3.9.17, with every citation (conventions, the design docs, source comments).
+Entries above that cite 3.9.18 for it mean this section.
