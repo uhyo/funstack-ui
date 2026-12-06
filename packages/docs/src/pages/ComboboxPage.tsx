@@ -276,6 +276,17 @@ export function ComboboxPage() {
           text.
         </li>
         <li>
+          <strong>With an async search, the commit waits for the results for &quot;&quot;.</strong>{" "}
+          The cleared text is a new search, so the List renders for <code>""</code> while it stays
+          open, showing the old results with <code>data-stale</code> until those for <code>""</code>{" "}
+          load. React renders that update together with the pick&apos;s transition, so until then
+          the Input keeps <code>data-pending</code> and a controlled <code>value</code> lags, also
+          with no action. The chip and <code>data-selected</code> show at once (they are
+          optimistic), so the user sees the pick. It costs one load of the full list, after which{" "}
+          <code>""</code> is cached; preload it (start the search for <code>""</code> when the page
+          renders) if the lag matters, for example a value-derived UI next to the field.
+        </li>
+        <li>
           <strong>The value follows the set rules</strong> of CheckboxGroup: each dispatch is one
           change, with <code>details.added</code> and <code>details.removed</code>; picks made while
           an earlier save runs stack, and only the changes whose action resolved are kept. Persist

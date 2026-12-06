@@ -1880,6 +1880,15 @@ Consequences:
 - Clearing the text makes the results stale until those for `""` render (6.2): the old list
   stays, with the picked option now `data-selected`. With a synchronous filter this is one
   frame.
+- **With an async search the value's commit waits for the results for `""`** (a React
+  limitation, accepted; #287). React renders the deferred render of the List for `""` in the
+  same batch as the pick's transition (all pending transition lanes render together), so while
+  it suspends under the shown boundary the transition is held too: `data-pending` on the Input
+  and a controlled `value` lag until `""` loads, also uncontrolled with no action. The chips and
+  `data-selected` are optimistic and show the pick at once. Single mode is not affected: its
+  listbox closes with the pick and the closed content keeps the results it showed (6.2). Not
+  worked around: keeping the old search until the value commits would hold the list refresh
+  behind a slow save instead. The docs suggest preloading the search for `""`.
 - Selected options **stay in the list** (`aria-selected="true"`). The library filters nothing;
   a consumer who wants "selected items disappear from the results" filters by `state.value`.
 - `Clear` empties the text and dispatches one change that removes every value

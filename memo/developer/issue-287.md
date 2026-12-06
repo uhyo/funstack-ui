@@ -27,3 +27,5 @@ refresh waits for the save).
 
 jsdom: combobox-label.test.tsx "#287" (3 modes). Browser: "the first pick with an async search"
 (no exit / CSS exit), Chromium + Firefox, fail without fix. Changed "the same with an async search".
+
+Decision (lead): (a) accept + document. Done in combobox.md 15.3 and the docs multiple list.

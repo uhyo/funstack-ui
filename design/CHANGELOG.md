@@ -22121,3 +22121,8 @@ listbox's content keeps the results it showed").
   React renders all pending transition lanes together, so the value transition (`data-pending`,
   a controlled value) also waits for the results for `""`. The chip shows at once (optimistic).
   Not the close hold; a React batching property. Left for a decision.
+- **`multiple`, decided (lead, option (a)):** accepted and documented, `combobox.md` 15.3 and
+  the docs page's multiple-selection list (preload the search for `""` if the lag matters). No
+  public explanation of #214 fits it: #214 is the async-action lane; this is the deferred
+  render batched with the pick's transition, which happens with no action too. So the docs
+  describe it on their own and link nothing.
