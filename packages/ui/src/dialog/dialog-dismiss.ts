@@ -196,12 +196,14 @@ export function listenDialogOutsidePress(
   if (win === null) return () => {};
   const onPress = (event: Event) => {
     if (!dialog.open) return;
-    // The real target: at the window an event from a shadow tree is retargeted to its host.
-    const target = event.composedPath()[0] ?? event.target;
     if (modal) {
-      // Nothing outside a modal dialog is hit (inert): a press on its ::backdrop targets it.
+      // Nothing outside a modal dialog is hit (inert): a press on its ::backdrop targets it. The
+      // real target: at the window an event from a shadow tree is retargeted to its host.
+      const target = event.composedPath()[0] ?? event.target;
       if (target !== dialog || !outsideBox(dialog, event)) return;
-    } else if (target instanceof Node && dialog.contains(target)) {
+    } else if (event.composedPath().includes(dialog)) {
+      // In the dialog, also through a shadow root inside it (`contains` stops at the boundary;
+      // for a closed root the path ends at its host, which is in the dialog too).
       return;
     }
     dismiss(event);

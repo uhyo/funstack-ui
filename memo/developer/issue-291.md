@@ -68,3 +68,14 @@ close@popup, both reported. Worth an issue.
 
 Process note: never `git checkout <file>` to undo a mutation on a file with uncommitted work
 (lost dialog-dismiss.ts once; rewritten). Back up with `cp`.
+
+## Review 291 follow-ups
+
+- F1: non-modal outside test is `composedPath().includes(dialog)`. jsdom rows for open and closed
+  shadow roots; with the old `contains(composedPath()[0])` the open one fails, while the closed
+  one passes under both (the target is retargeted to the host at the window). Known limit, not
+  covered: a dialog that is itself inside a closed shadow root cannot tell inside from outside
+  at the window (the path stops at the host).
+- F2: Windows right-drag clause added to dialog.md 7 and the Dialog docs page.
+- Rebased onto origin/master after dev/284. The CHANGELOG conflict was EOF-only: master's
+  entries are kept first, then mine.

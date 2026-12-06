@@ -22682,3 +22682,16 @@ build has `closedBy` (the rows gated on it ran), closing a modal and a non-modal
 (wording only): `dialog.md` 7's new bullet and 3.9.17's Dialog bullet said WebKit has no
 `closedby`; they now say Safari 27.0 has none and WebKit closes where it has it. 3.9.17 cites
 the rows for the per-engine claim.
+
+## 2026-12-07, #292 review follow-ups (`dev/291`)
+
+From `memo/reviewer/review-291.md`. **F1 (fix):** `listenDialogOutsidePress`'s non-modal branch
+tested `dialog.contains(composedPath()[0])`, which stops at a shadow boundary, so a right- or
+middle-click on content in a shadow root inside the dialog closed it. It now tests
+`event.composedPath().includes(dialog)` (for a closed root the path at the window ends at its
+host, inside the dialog). New jsdom rows in `internal/overlay/outside-press.test.tsx` (open and
+closed shadow roots; the open one fails against the old test). **F2 (amended, PO: document
+it):** `dialog.md` 7's bullet says that on Windows, where `contextmenu` fires at the release, a
+right-button drag that starts inside a non-modal dialog and is released outside closes it,
+unlike the `click` path; it also says that inside means on the composed path. The Dialog docs
+page says the same about Windows.

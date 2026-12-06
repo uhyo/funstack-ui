@@ -747,6 +747,51 @@ describe("Dialog lightDismiss: a right- or middle-click outside closes it (#292)
     expect(fact.mock.calls[0]![1].event).toBe(event);
   });
 
+  // Review 291 F1: `contains` stops at a shadow boundary; the composed path does not.
+  it.each(["open", "closed"] as const)(
+    "non-modal: a right- or middle-click in a shadow root (mode %s) inside the dialog keeps it open",
+    async (mode) => {
+      const user = setupUser();
+      const fact = vi.fn<DialogFact>();
+      let inner: HTMLButtonElement | null = null;
+      const attach = (host: HTMLSpanElement | null) => {
+        if (host === null || host.shadowRoot !== null || inner !== null) return;
+        const shadow = host.attachShadow({ mode });
+        inner = document.createElement("button");
+        shadow.append(inner);
+      };
+      render(
+        <>
+          <button type="button" data-testid="outside">
+            Outside
+          </button>
+          <DialogHarness
+            mode="uncontrolled"
+            fact={fact}
+            modal={false}
+            popup={{ lightDismiss: true }}
+            content={<span data-testid="host" ref={attach} />}
+          />
+        </>,
+      );
+      await openDialog(user);
+      expect(inner).not.toBeNull();
+      const composed = (init: PointerEventInit, type: string) =>
+        new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, ...init });
+      act(() => {
+        inner!.dispatchEvent(composed({ button: 2 }, "contextmenu"));
+        inner!.dispatchEvent(composed({ button: 1, buttons: 4 }, "pointerdown"));
+      });
+      await flushTasks(2);
+      expect((byId("popup") as HTMLDialogElement).open).toBe(true);
+      expect(fact).not.toHaveBeenCalled();
+      const event = press("outside", contextMenu());
+      expect((byId("popup") as HTMLDialogElement).open).toBe(false);
+      await flushTasks(2);
+      expect(fact.mock.calls[0]![1].event).toBe(event);
+    },
+  );
+
   it("a right-click after the close does nothing (the document listeners left with it)", async () => {
     const user = setupUser();
     const fact = vi.fn<DialogFact>();

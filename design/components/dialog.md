@@ -1365,8 +1365,12 @@ Menu opened from inside the dialog renders inside its subtree and the top layer 
   while the dialog is open, `listenDialogOutsidePress` (`dialog/dialog-dismiss.ts`) closes it on
   a `contextmenu` (a right-click, Ctrl+click on macOS, the context-menu key) or a middle-button
   `pointerdown` outside it, the same outside as the `click` (the `::backdrop` of a modal dialog;
-  anywhere not in a non-modal one, its Trigger included). Press only: the `contextmenu` fires at
-  the press (Linux, macOS), so a drag has nothing to protect. The close records
+  anywhere not in a non-modal one, its Trigger included; inside means on the event's composed
+  path, so content in a shadow root inside the dialog is inside). Press only: the `contextmenu`
+  fires at the press on Linux and macOS, so a drag has nothing to protect there; on Windows it
+  fires at the release, on the element under it, so a right-button drag that starts inside a
+  non-modal dialog and is released outside closes it (the `click` path does not; accepted, PO,
+  #292 review F2). The close records
   `{ reason: "dismiss", event }` and calls `requestClose()` (as Drawer's swipe), so
   `details.event` is that `contextmenu` or `pointerdown`, as for Popover (a left click's light
   dismiss still reports the `close` `Event`). The event is not prevented: the browser's own
