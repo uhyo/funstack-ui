@@ -15,7 +15,7 @@ export type ClosedDisplayCheck = (element: HTMLElement) => () => void;
  * Checked when the element attaches and after each close (the `toggle` of a popover, the `close`
  * of a `<dialog>` that is not one), once the element's own exit animations have finished (a
  * `transition-behavior: allow-discrete` exit keeps `display` until it ends). Logs one
- * `console.error` per part, cause (`style` or a stylesheet) and `display` value (`warnOnce`).
+ * `console.error` per part and cause (`style` or a stylesheet; `warnOnce`).
  *
  * The result is a callback ref (merge it with the part's own) or a function to call from the
  * part's own ref; its result removes the listeners. In production the hook is a no-op that
@@ -117,7 +117,7 @@ function checkClosedDisplay(element: HTMLElement, part: string, waits = 0): void
   // replaces with its portalled one, repeat the same mistake.
   const inline = element.style.display !== "";
   warnOnce(
-    `closed-display:${part}:${inline ? "style" : "stylesheet"}:${display}`,
+    `closed-display:${part}:${inline ? "style" : "stylesheet"}`,
     closedDisplayMessage(part, element, display),
   );
 }

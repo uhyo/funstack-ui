@@ -1604,3 +1604,31 @@ describeStrictStyle(
     ];
   })(),
 );
+
+// #298 review: the development Indicator check adds a stable ref, so a consumer callback ref is
+// attached once, as in production, also when a selection appears.
+describe("Tabs.Indicator: the dev check keeps the merged ref stable", () => {
+  it("a consumer callback ref is not re-attached when a selection appears", () => {
+    const attached = vi.fn();
+    const ref = (element: HTMLSpanElement | null) => {
+      if (element !== null) attached(element);
+    };
+    function Harness({ value }: { value: string | null }) {
+      return (
+        <Tabs.Root value={value}>
+          <Tabs.List aria-label="Settings">
+            <Tabs.Tab value="general">General</Tabs.Tab>
+            <Tabs.Tab value="billing">Billing</Tabs.Tab>
+            <Tabs.Indicator ref={ref} />
+          </Tabs.List>
+          <Tabs.Panel value="general">General settings</Tabs.Panel>
+          <Tabs.Panel value="billing">Billing settings</Tabs.Panel>
+        </Tabs.Root>
+      );
+    }
+    const { rerender } = render(<Harness value={null} />);
+    rerender(<Harness value="billing" />);
+    rerender(<Harness value={null} />);
+    expect(attached).toHaveBeenCalledTimes(1);
+  });
+});

@@ -3964,31 +3964,35 @@ and applies it to every value-bearing Root rather than some.
   too, but parses as written and hydrates, so it does not warn; a Tooltip or HoverCard Popup
   rendered as a `<span>` never warns. The message names the fix: `render={<span />}` where the
   part allows it, otherwise a `<div>` for the text or the Popup after the `<p>`.
-- **A closed popup that an author `display` shows warns** (`internal/overlay/closed-display-check.ts`,
-  from `usePopoverPopup`, `useDialogPopup`, `Tooltip.Popup` and `Toast.Viewport`: every element
-  the library hides with the UA `display: none` of a popover that is not `:popover-open` or a
-  `<dialog>` that is not open), in development, as an error: the user sees a popup that is
-  closed (#284). Once per part, cause (the `style` prop or a stylesheet) and `display` value
-  (`warnOnce`), not per element: the rows of a list repeat one mistake, and a hydrated Toast
-  region is replaced by its portalled one (#298). The check reads `getComputedStyle(element).display` when the
-  element attaches (after the commit when it attaches outside the document, as Toast's region in
-  its portal host) and after each close (the popover's `toggle` to `closed`, the `close` of a
-  `<dialog>` that is not a popover), only while the element is still closed. A close waits first
-  for the element's own running finite animations (a paused one is no exit; a
-  `transition-behavior: allow-discrete` exit keeps
-  `display` until it ends; a view transition does not touch the element's `display`), then reads.
-  Not checked: an engine without the Popover API (nothing hides the popover there), an element
-  whose document has no window, a `display` of `none` or `""`. The message names the source (the
-  `style` prop, or a stylesheet rule) and the fix, `:popover-open` (`:open` for a `<dialog>`).
+- **A closed popup that an author `display` shows warns**
+  (`internal/overlay/closed-display-check.ts`, from `usePopoverPopup`, `useDialogPopup`,
+  `Tooltip.Popup` and `Toast.Viewport`: every element the library hides with the UA
+  `display: none` of a popover that is not `:popover-open` or a `<dialog>` that is not open), in
+  development, as an error: the user sees a popup that is closed (#284). Once per part and cause
+  (the `style` prop or a stylesheet; `warnOnce`), not per element: the rows of a list repeat one
+  mistake, and a hydrated Toast region is replaced by its portalled one (#298). The check reads
+  `getComputedStyle(element).display` when the element attaches (after the commit when it
+  attaches outside the document, as Toast's region in its portal host) and after each close (the
+  popover's `toggle` to `closed`, the `close` of a `<dialog>` that is not a popover), only while
+  the element is still closed. A close waits first for the element's own running finite
+  animations (a paused or infinite one is no exit; a `transition-behavior: allow-discrete` exit
+  keeps `display` until it ends; a view transition does not touch the element's `display`), then
+  reads. Not checked: an engine without the Popover API (nothing hides the popover there), an
+  element whose document has no window, a `display` of `none` or `""`. The message names the
+  source (the `style` prop, or a stylesheet rule) and the fix, `:popover-open` (`:open` for a
+  `<dialog>`).
 - **A `Tabs.Indicator` with no width or no height hints** (`tabs/use-indicator-check.ts`, #298):
   advice (`console.warn`, `adviseOnce`, once per page), since the Tabs work and only the
-  decoration is missing. Read at attach and when the Indicator becomes shown (a selection
-  appears), after its own running animations (an entry from `@starting-style`). It hints when
-  the engine has CSS anchor positioning, the Indicator is shown, `position` is `absolute` or
-  `fixed`, its parent has a box (not in a hidden subtree), it has no child nodes and no
-  `::before` / `::after` content, and its border box has zero width or height: the usual
-  `position: absolute; bottom: 0; height: 2px` without `left: anchor(left); width:
-  anchor-size(width)`. The message names the missing dimension and both orientations' fix.
+  decoration is missing. A layout effect on whether the Indicator is shown reads it at mount and
+  when a selection appears, through a stable callback ref (a consumer's callback ref is attached
+  as in production), after its own running finite animations (an entry from `@starting-style`;
+  an infinite `[data-pending]` pulse is not waited on). It hints when the engine has CSS anchor
+  positioning, the Indicator computes a `display` other than `none` and a `position` of
+  `absolute` or `fixed`, its parent has a box (not in a hidden subtree), nothing else can draw
+  the marker (no child nodes, no `::before` / `::after` content, no `box-shadow`, no visible
+  `outline`), and its border box has zero width or height: the usual `position: absolute;
+  bottom: 0; height: 2px` without `left: anchor(left); width: anchor-size(width)`. The message
+  names the missing dimension and both orientations' fix.
 
 ---
 

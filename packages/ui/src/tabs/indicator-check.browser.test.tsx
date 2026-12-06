@@ -2,6 +2,7 @@
 // height (positioned without `anchor()` / `anchor-size()`) logs one `console.warn`. Only a
 // browser lays out the Indicator, so every row is here.
 import { render } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { addStyle, flushFor } from "../__tests__/browser-helpers.js";
 import { silenceWarnings } from "../__tests__/helpers.js";
@@ -19,18 +20,25 @@ function Settings({
   value,
   defaultValue = "general",
   hidden = false,
+  orientation,
+  indicator,
 }: {
   value?: string | null;
   defaultValue?: string | null;
   hidden?: boolean;
+  orientation?: "vertical";
+  indicator?: ReactNode;
 }) {
   return (
     <div style={hidden ? { display: "none" } : undefined}>
-      <Tabs.Root {...(value !== undefined ? { value, onValueChange: () => {} } : { defaultValue })}>
+      <Tabs.Root
+        {...(value !== undefined ? { value, onValueChange: () => {} } : { defaultValue })}
+        orientation={orientation}
+      >
         <Tabs.List className="list" aria-label="Settings">
           <Tabs.Tab value="general">General</Tabs.Tab>
           <Tabs.Tab value="billing">Billing</Tabs.Tab>
-          <Tabs.Indicator className="indicator" />
+          <Tabs.Indicator className="indicator">{indicator}</Tabs.Indicator>
         </Tabs.List>
         <Tabs.Panel value="general">General settings</Tabs.Panel>
         <Tabs.Panel value="billing">Billing settings</Tabs.Panel>
@@ -111,6 +119,56 @@ describe("Tabs.Indicator without anchor sizing (#298)", () => {
     render(<Settings />);
     await flushFor(300);
     expect(hints(warn)).toEqual([]);
+  });
+
+  // #298 review, item 1: a zero-height line drawn by a box-shadow or an outline is visible.
+  it.each([
+    ["a spread box-shadow", "box-shadow: 0 0 0 1px red;"],
+    ["an outline", "outline: 1px solid red;"],
+  ])("a zero-height Indicator drawn with %s: no hint", async (_name, draw) => {
+    const warn = silenceWarnings();
+    addStyle(`${LIST} .indicator { position: absolute; bottom: 1px; left: anchor(left);
+      width: anchor-size(width); height: 0; ${draw} }`);
+    render(<Settings />);
+    await flushFor();
+    if (supportsAnchoring) {
+      const box = document.querySelector(".indicator")!.getBoundingClientRect();
+      expect([box.width > 0, box.height]).toEqual([true, 0]);
+    }
+    expect(hints(warn)).toEqual([]);
+  });
+
+  it.runIf(supportsAnchoring)(
+    "a vertical list without anchor sizing: names the height",
+    async () => {
+      const warn = silenceWarnings();
+      addStyle(`.list { position: relative; display: flex; flex-direction: column; }
+      .indicator { position: absolute; left: 0; width: 2px; background: red; }`);
+      render(<Settings orientation="vertical" />);
+      await flushFor();
+      expect(hints(warn)).toEqual([expect.stringContaining("has no height, so it draws nothing")]);
+    },
+  );
+
+  it("an Indicator with content on a zero-size box: no hint", async () => {
+    const warn = silenceWarnings();
+    // The child is out of flow: the Indicator's own box stays zero-width, the child draws.
+    addStyle(`${UNANCHORED} .indicator i { position: absolute; inset: 0 -20px; background: red; }`);
+    render(<Settings indicator={<i />} />);
+    await flushFor();
+    if (supportsAnchoring) {
+      expect(document.querySelector(".indicator")!.getBoundingClientRect().width).toBe(0);
+    }
+    expect(hints(warn)).toEqual([]);
+  });
+
+  it.runIf(supportsAnchoring)("an infinite animation does not hold the check", async () => {
+    const warn = silenceWarnings();
+    addStyle(`${UNANCHORED} @keyframes fsui-pulse-probe { to { opacity: 0.5; } }
+      .indicator { animation: fsui-pulse-probe 1s infinite; }`);
+    render(<Settings />);
+    await flushFor();
+    expect(hints(warn)).toHaveLength(1);
   });
 
   it.runIf(supportsAnchoring)("checked again when a selection appears", async () => {

@@ -14,3 +14,10 @@ tabs.md 10; changelog 2026-12-07 #298.
   shown (no re-check on reveal; would need a ResizeObserver, not worth it).
 - Chromium and Firefox both report `CSS.supports("anchor-name: --a")` true here. WebKit can't
   launch locally.
+
+## Review fixes (review-298, FIX FIRST)
+- Bail on box-shadow / visible outline (zero-height line drawn by them). Rows + mutations.
+- Child-guard row needs an out-of-flow child: an in-flow `<i>▲</i>` sizes the span, so the
+  mutation passed with it.
+- Key is part + cause only. Indicator waits on finite running animations only.
+- Stable ref: element recorded by a `[]` callback ref, check in a layout effect on `shown`.

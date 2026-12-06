@@ -22730,3 +22730,27 @@ popup bullet amended, a new Tabs.Indicator bullet); tabs.md section 10 (the Indi
   a selection appearing later is checked; an engine without anchor positioning does not).
   Mutations: per-element keys fail three jsdom rows; the old `!== "finished"` filter fails the
   paused row; dropping the animation wait or the pseudo-content guard fails the Indicator rows.
+
+## 2026-12-07, #298 review follow-ups (`dev/298`)
+
+From `memo/reviewer/review-298.md` (FIX FIRST). Rule: conventions 9.5, both bullets of #298.
+
+- **Indicator false positive (must fix).** A zero-height Indicator drawn with a spread
+  `box-shadow` or an `outline` is visible but warned (its border box is 63x0). The check now
+  also bails on any `box-shadow` other than `none` and on an `outline` with a style other than
+  `none` and a non-zero width; a border needs no guard (it gives the border box a size). Rows
+  for both.
+- **Rows for the `height` branch** (a vertical list with `left: 0; width: 2px` and no height
+  names the height) and **for the child guard** (an out-of-flow child draws while the Indicator
+  box stays zero-width; an in-flow child would size the box, so it could not pin the guard).
+- **The closed-display key drops the `display` value**: part and cause, as the issue asked. A
+  jsdom row puts two stylesheet rules with different `display` values on one part: one message.
+- **The Indicator waits only on finite running animations**, as the closed-display check: an
+  infinite pulse no longer suppresses the hint (row).
+- **Stable ref.** The dev check was a callback ref re-created when `shown` changed, so a
+  consumer callback ref on the Indicator was detached and re-attached in development only. It is
+  now a stable callback ref that records the element, plus a layout effect on `shown`. A jsdom
+  row counts the consumer ref's attachments across a selection appearing and going.
+- The redundant `element.hidden` guard is gone (a hidden Indicator computes `display: none`).
+- The over-long line of the 9.5 closed-popup bullet is rewrapped.
+

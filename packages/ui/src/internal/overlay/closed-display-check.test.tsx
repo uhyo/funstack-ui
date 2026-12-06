@@ -224,6 +224,25 @@ describe("a closed Popup shown by an author display (#284)", () => {
       ]);
     });
 
+    it("two stylesheet rules with different display values on one part: one message", () => {
+      const error = silenceErrors();
+      addStyle(".menu { display: flex; } .menu.wide { display: grid; }");
+      render(
+        <>
+          <Row id="a" />
+          <Menu.Root>
+            <Menu.Trigger>Actions b</Menu.Trigger>
+            <Menu.Popup className="menu wide" aria-label="Actions b">
+              <Menu.Item>Edit</Menu.Item>
+            </Menu.Popup>
+          </Menu.Root>
+        </>,
+      );
+      expect(displayErrors(error)).toEqual([
+        expect.stringContaining("a stylesheet rule (display: flex"),
+      ]);
+    });
+
     it("another part with the same rule has its own message", () => {
       const error = silenceErrors();
       addStyle(".menu { display: flex; }");
