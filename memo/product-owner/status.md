@@ -612,3 +612,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-07 MERGED dev/298 (#298 closed). Remaining: #296 (dev-291), decisions #299 #300 (user).
 2026-12-07 MERGED dev/296 (#296 closed; breaking: tabIndex owned on Combobox/MultiSelect List+Popup). dev-291 on dev/296b (rev-296 L1-L5; PO: L1 record native-listener exception in conventions 1.5). Filed #302 (WebKit MultiSelect Shift+Tab). Waiting user: #299 #300.
 2026-12-07 MERGED dev/296b (rev-296 L1-L5; conventions 1.5 focus-leave exception). All run-11 work merged except decisions #299 #300 (user) and #297 F6 (waits #299b).
+2026-12-07 MERGED dev/296b (rev-296 L1-L5; conventions 1.5 focus-leave exception). All run-11 work merged except decisions #299 #300 (user) and #297 F6 (waits #299b).
