@@ -4,25 +4,30 @@ import { Combobox } from "@funstack/ui/combobox";
 import { DemoErrorBoundary } from "./DemoErrorBoundary.js";
 import { fakeSave } from "./fake-api.js";
 
+// The values are ids, as they usually are in an app. The chip text comes from this list, not from
+// the chip's `label` state: "ts" is preselected, so no option has shown its name yet.
 const LANGUAGES = [
-  "C",
-  "C++",
-  "Elixir",
-  "Go",
-  "Haskell",
-  "Java",
-  "JavaScript",
-  "Kotlin",
-  "OCaml",
-  "Python",
-  "Ruby",
-  "Rust",
-  "Swift",
-  "TypeScript",
+  { id: "c", name: "C" },
+  { id: "cpp", name: "C++" },
+  { id: "ex", name: "Elixir" },
+  { id: "go", name: "Go" },
+  { id: "hs", name: "Haskell" },
+  { id: "java", name: "Java" },
+  { id: "js", name: "JavaScript" },
+  { id: "kt", name: "Kotlin" },
+  { id: "ml", name: "OCaml" },
+  { id: "py", name: "Python" },
+  { id: "rb", name: "Ruby" },
+  { id: "rs", name: "Rust" },
+  { id: "swift", name: "Swift" },
+  { id: "ts", name: "TypeScript" },
 ];
+const NAMES = new Map(LANGUAGES.map((l) => [l.id, l.name]));
+// A free-text tag's value is the text itself, so it has no entry and shows as it is.
+const nameOf = (value: string) => NAMES.get(value) ?? value;
 
 export function ComboboxTags() {
-  const [saved, setSaved] = useState<string[]>(["TypeScript"]);
+  const [saved, setSaved] = useState<string[]>(["ts"]);
   const [fail, setFail] = useState(false);
   return (
     <div className="demo-stack">
@@ -30,7 +35,7 @@ export function ComboboxTags() {
         <Combobox.Root
           multiple
           name="languages"
-          defaultValue={["TypeScript"]}
+          defaultValue={["ts"]}
           allowCustomValue
           // With free text, Enter on no active option adds the typed text as a tag: make the first
           // match active, so "ja" then Enter picks Java rather than adding "ja".
@@ -50,19 +55,15 @@ export function ComboboxTags() {
           <div className="demo-combobox-field demo-combobox-tags">
             <Combobox.Chips className="demo-combobox-chips">
               {({ value }) =>
-                value.map((language) => (
-                  <Combobox.Chip key={language} value={language} className="demo-combobox-chip">
-                    {({ label }) => (
-                      <>
-                        {label ?? language}
-                        <Combobox.ChipRemove
-                          className="demo-combobox-chip-remove"
-                          aria-label={`Remove ${label ?? language}`}
-                        >
-                          <span aria-hidden>×</span>
-                        </Combobox.ChipRemove>
-                      </>
-                    )}
+                value.map((id) => (
+                  <Combobox.Chip key={id} value={id} className="demo-combobox-chip">
+                    {nameOf(id)}
+                    <Combobox.ChipRemove
+                      className="demo-combobox-chip-remove"
+                      aria-label={`Remove ${nameOf(id)}`}
+                    >
+                      <span aria-hidden>×</span>
+                    </Combobox.ChipRemove>
                   </Combobox.Chip>
                 ))
               }
@@ -73,12 +74,12 @@ export function ComboboxTags() {
             <Combobox.Popup className="demo-combobox-popup">
               <Combobox.List>
                 {({ query }) =>
-                  LANGUAGES.filter((l) => l.toLowerCase().includes(query.toLowerCase())).map(
+                  LANGUAGES.filter((l) => l.name.toLowerCase().includes(query.toLowerCase())).map(
                     (l) => (
-                      <Combobox.Option key={l} value={l}>
+                      <Combobox.Option key={l.id} value={l.id}>
                         {({ pending }) => (
                           <>
-                            {l}
+                            {l.name}
                             {pending && <span className="demo-spinner" aria-hidden />}
                           </>
                         )}

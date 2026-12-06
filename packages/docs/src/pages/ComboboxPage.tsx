@@ -302,9 +302,9 @@ export function ComboboxPage() {
           item list, so it has no text for a value whose option has not been rendered yet: a{" "}
           <code>defaultValue</code>, or a value your app sets from outside before the listbox showed
           that option. Its <code>label</code> is <code>undefined</code> until then, and the default
-          content shows the raw value. If values are ids, render the chip text from your own names,
-          as below. It is the list of chips only, not the field box: put the Input next to it in
-          your own element.
+          content shows the raw value: <code>ts</code>, not TypeScript. If values are ids, render
+          the chip text from your own names, as the example above and the code below do. It is the
+          list of chips only, not the field box: put the Input next to it in your own element.
         </li>
         <li>
           <strong>Keys:</strong> Backspace in the empty input removes the last chip; the

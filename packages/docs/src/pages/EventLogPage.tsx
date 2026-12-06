@@ -148,13 +148,45 @@ export function EventLogPage() {
       />
       <p>
         A part&apos;s close that a dismissal overtakes is two entries, a request and then a fact:
-        two calls were made. Not logged (yet): the value of Combobox, MultiSelect and the other form
-        controls, Tabs, Accordion and the other state owners, and pure triggers: a{" "}
-        <code>Menu.Item</code>&apos;s, a <code>Button</code>&apos;s or a Close part&apos;s own{" "}
-        <code>action</code> (log those in the action; the menu close that follows a{" "}
-        <code>Menu.Item</code> is logged). Nothing is logged on the server, and a Popover or Dialog
-        in JS-free mode logs nothing: the browser owns its state and the library makes no call
-        (listen to <code>toggle</code> on a <code>ref</code> there).
+        two calls were made.
+      </p>
+      <p>
+        An entry is written only where the library calls, or would call, the component&apos;s{" "}
+        <code>openChangeAction</code> or <code>onOpenChange</code>. Two kinds of change have no such
+        call, so they have no entry, even though the component is in the list above:
+      </p>
+      <ul>
+        <li>
+          <strong>
+            A change your app makes through <code>open</code>.
+          </strong>{" "}
+          When your code sets a controlled Root&apos;s <code>open</code> (from a menu item, a
+          shortcut or a store), the library is told the new value; it asks nobody and reports
+          nothing. This holds for opens and closes alike. A dismissal of that overlay, and a close
+          one of its parts asks for, are still logged. So an overlay your app opens itself logs its
+          closes but not its open: log the open where you set the state.
+        </li>
+        <li>
+          <strong>
+            A component in <a href="/concepts/browser-owned-state#js-free-mode">JS-free mode</a>.
+          </strong>{" "}
+          Popover, Dialog, AlertDialog, Drawer and a NavigationMenu <code>Item</code> are in JS-free
+          mode when the Root (for NavigationMenu, the <code>Item</code>) has none of{" "}
+          <code>open</code>, <code>defaultOpen</code>, <code>openChangeAction</code> and{" "}
+          <code>onOpenChange</code>. The browser owns the open state there and the library makes no
+          call, so nothing is logged, before or after hydration. To log such a component, either
+          give it one of those props, such as <code>defaultOpen={"{false}"}</code> (it is then in
+          library mode, and its content is no longer in the server HTML), or listen to its{" "}
+          <code>toggle</code> event through a <code>ref</code>.
+        </li>
+      </ul>
+      <p>
+        Not logged (yet): the value of Combobox, MultiSelect and the other form controls, Tabs,
+        Accordion and the other state owners, Tooltip and Toast (a toast&apos;s <code>onClose</code>{" "}
+        is where to log it), and pure triggers: a <code>Menu.Item</code>
+        &apos;s, a <code>Button</code>&apos;s or a Close part&apos;s own <code>action</code> (log
+        those in the action; the menu close that follows a <code>Menu.Item</code> is logged).
+        Nothing is logged on the server.
       </p>
 
       <h3 id="scope">Which instance: scope</h3>
