@@ -37,6 +37,8 @@ import {
 } from "../__tests__/interest-helpers.js";
 import { isPopoverOpen, popoverSource } from "../__tests__/popover-shim.js";
 import { Tooltip } from "../tooltip/index.js";
+import { EventLogProvider } from "../event-log/index.js";
+import type { EventLogEntry } from "../event-log/index.js";
 import { HoverCard } from "./index.js";
 import { describeStrictStyle } from "../__tests__/strict-style-suite.js";
 import type {
@@ -1479,5 +1481,68 @@ describe("HoverCard: a controlled Root without openChangeAction (#256)", () => {
     await task();
     expect(isPopoverOpen(popup())).toBe(true);
     expect(content()).not.toBeNull();
+  });
+});
+
+// The event log (#288, conventions 16.5): a hover open is a request entry, the lost-interest
+// close a fact entry, each before its callback; a delay that is cancelled logs nothing.
+describe("Event log", () => {
+  it("hover open: one request entry (true, 'activate') before the action; the lost-interest close: one fact entry before onOpenChange", async () => {
+    const order: string[] = [];
+    const entries: EventLogEntry[] = [];
+    const log = (entry: EventLogEntry) => {
+      entries.push(entry);
+      order.push(`log:${entry.kind}`);
+    };
+    await renderAsync(
+      <EventLogProvider id="card" onEvent={log}>
+        <Harness
+          root={{
+            openChangeAction: () => void order.push("action"),
+            onOpenChange: () => void order.push("fact"),
+          }}
+        />
+      </EventLogProvider>,
+    );
+    await hoverOpen();
+    expect(isPopoverOpen(popup())).toBe(true);
+    pointer("pointerleave", trigger());
+    await advance(300);
+    await task();
+    expect(isPopoverOpen(popup())).toBe(false);
+    expect(order).toEqual(["log:request", "action", "log:fact", "fact"]);
+    expect(entries).toEqual([
+      {
+        kind: "request",
+        component: "HoverCard",
+        state: "open",
+        value: true,
+        reason: "activate",
+        scope: ["card"],
+      },
+      {
+        kind: "fact",
+        component: "HoverCard",
+        state: "open",
+        value: false,
+        reason: "dismiss",
+        scope: ["card"],
+      },
+    ]);
+  });
+
+  it("a hover that leaves before the delay logs nothing", async () => {
+    const log = vi.fn();
+    await renderAsync(
+      <EventLogProvider onEvent={log}>
+        <Harness />
+      </EventLogProvider>,
+    );
+    pointer("pointerenter", trigger());
+    await advance(300);
+    pointer("pointerleave", trigger());
+    await advance(1000);
+    expect(isPopoverOpen(popup())).toBe(false);
+    expect(log).not.toHaveBeenCalled();
   });
 });

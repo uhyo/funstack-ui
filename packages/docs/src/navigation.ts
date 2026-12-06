@@ -23,6 +23,7 @@ export const conceptNavItems: NavItem[] = [
   { path: "/concepts/suspense", label: "Suspense" },
   { path: "/concepts/browser-owned-state", label: "Browser-owned state" },
   { path: "/concepts/server-components", label: "Server Components" },
+  { path: "/concepts/event-log", label: "Event log" },
 ];
 
 export const guideNavItems: NavItem[] = [

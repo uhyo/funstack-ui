@@ -22425,3 +22425,137 @@ transition.
 **Renumbered.** #281's section "A right- or middle-click outside" was 3.9.18 because #282 held
 3.9.17; it is now 3.9.17, with every citation (conventions, the design docs, source comments).
 Entries above that cite 3.9.18 for it mean this section.
+
+## 2026-12-06, #288: the event log, `EventLogProvider` (`docs/288`)
+
+Decided by the user. Proposed by the architect in `design/proposals/288-event-log.md` (commits
+02ad8c86 and 9eb7b0b9 on `docs/288`; deleted by this entry's commit). Replaces the withdrawn
+`onOpenChangeRequest` (#282, the entry above). Source: dogfood run 10, F5
+(`memo/product-owner/dogfood-10-friction.md`). Notes and the implementation plan:
+`memo/architect/288-notes.md`, `memo/architect/288-plan.md`.
+
+Changed: `docs/vision.md` principle 3 (one sentence: observing is neither kind of prop);
+`conventions.md` decision 15, the handler list of 2.1 (`onEvent`), 9.2 (the subpath), the new
+section 16; `overlay-open-state.md` 3.9.1 (a pointer); `testing.md` 10.1 ("Action naming"
+allow-list, the new "Event log" row).
+
+**The problem** is F5's: a request could be logged only from an action prop, and an action
+prop, even a synchronous one, makes the part wait for every pending action in the app (1082 ms
+against 273 ms to open a menu). #282 answered with an observing prop on each Root and was
+withdrawn: a third kind of component prop, and one close on two callbacks.
+
+**The rule.** Observation is a channel above the components: `<EventLogProvider onEvent id>`
+from `@funstack/ui/event-log`, called with one entry of plain data per request and per fact of
+the state owners below it, where the owner's own callback is or would be called. It adds no
+kind of event and no prop to any part, never selects the awaited path, never changes a mode.
+Precedents: `<Profiler onRender>`, the root's `onCaughtError`.
+
+**The user's decisions.**
+
+1. A minimal entry, plain serialisable data: `kind`, `component`, `state`, `value`, `reason`,
+   `scope`. The first proposal's `part`, `prop`, `details` (with the DOM `event`) are dropped:
+   no live object in an entry.
+2. `scope` (the `id`s of the providers above) is the only identity: no id prop on parts, no
+   element.
+3. Fields and kinds may be added; consumers ignore what they do not know.
+4. Text the user typed carries no `value` in the later phases.
+5. The architect's recommendations for the rest: the names (`EventLogProvider`, `onEvent`,
+   `EventLogEntry`, `@funstack/ui/event-log`), nested providers bubble, no outcome entries, no
+   entries in JS-free mode, the vision sentence.
+6. Coverage: the nine overlay owners first; the other state owners later.
+
+**Decided by the architect within that direction** (reported to the user with this entry):
+
+- **`value`, not `next`.** `next` is a callback argument read next to the current value; an
+  entry is a record, and for a fact the change has happened.
+- **Dialog's `returnValue` is not in the entry.** A dialog whose result matters has an action
+  that receives it (`AlertDialog.Action`'s `action`, a `Dialog.Form`, `openChangeAction`); no
+  case was found where only the log could know it.
+- **`part` and `prop` are derivable from `kind` + `component` + `state`.** Checked against the
+  source: each of the nine components has one `open` state and one owner part
+  (`NavigationMenu.Item`; a context menu and a submenu are `Menu.Root`s; AlertDialog and Drawer
+  report their own namespace). Across the other components it fails in two places, each with a
+  fix smaller than a `part` field: pure triggers (several parts of one component have an
+  `action`: `Menu.Item`, `Dialog.Close`, `AlertDialog.Action`) get no entry, and Slider and
+  NumberField (`valueChangeAction` and `valueCommitAction` share `value`) log the commit and not
+  the steps. Both are written as constraints on any extension (16.5), not as coverage.
+- **A Server Function as `onEvent` is supported**, a change from the first proposal, which
+  refused it because an entry held a DOM event. Cost stated in 16.4: one network call per
+  entry.
+- **The `id`-only provider** is the per-instance label, with its cost stated (16.3): one
+  component and one context provider, a context value memoised on `id` and the parent,
+  `onEvent` through a ref, one frozen `scope` array per provider.
+- **Inline section 16**, not a part file: it is short, and a part file would be one more name
+  in the list of parts.
+
+**Alternatives rejected.**
+
+| Alternative | Why not |
+| --- | --- |
+| A per-Root request handler (#282) | A third kind of component prop; one close on two props; a prop on every owner, wired on every instance. |
+| `onOpenChange` also hears requests | Two meanings for one name; `onOpenChange={setOpen}` would open urgently before the action is asked. |
+| A global singleton (`subscribe(listener)`) | No scope: two React roots, a micro-frontend and a test share one list; nothing labels a subtree; a duplicated copy of the package splits it silently. |
+| DOM `CustomEvent`s from the parts | Most owners have no element; a second public event surface with its own ordering contract. |
+| Nearest provider only | An inner logger would hide entries from the app's analytics. |
+| An id prop on each owner, or an element in the entry | The user chose `scope` alone; most owners render no element. |
+| Outcome entries (`"settled"`) | Double the entries and need rules for superseded and rolled-back requests; can be added as a new kind. |
+| Facts from `toggle` in JS-free mode | The library makes no call there; a provider would have to make a JS-free Root do work. |
+
+**State at this entry.** The rules are written; nothing is implemented. Until the
+implementation lands there is no `@funstack/ui/event-log` and the type guard's list does not
+name `onEvent`.
+
+**Not measured.** The cost statements of 16.3 and 16.4 are by construction; the plan has test
+rows for them (no re-render, no entry object without a provider, not held).
+
+## 2026-12-06, #288 implemented: `EventLogProvider` (`dev/288`)
+
+Implements the entry above (conventions 16) for the nine overlay owners. Plan:
+`memo/architect/288-plan.md`; notes: `memo/developer/issue-288.md`.
+
+**Code.**
+
+- `packages/ui/src/internal/action/event-log.ts` (`"use client"`): `EventLogContext` (one node
+  per provider: `parent`, the frozen `scope`, `onEvent` in a ref) and `emitEventLog`, which
+  returns at once for `null`, walks the chain innermost first, builds the entry only when the
+  first `onEvent` is found and calls each through `callUrgentHandler`.
+- `packages/ui/src/event-log/` (`EventLogProvider`, `EventLogProviderProps`; `EventLogEntry`
+  is declared in `internal/types.ts` and exported from `@funstack/ui/event-log`,
+  `@funstack/ui/types` and the root entry). New tsdown entry; the entry list of conventions 7.2
+  now names `src/event-log/index.ts` (a list of facts, brought up to date).
+- Emitted from `internal/overlay/use-overlay-root.ts` only: in `send`, right after the details
+  are built (before the generation, `onDispatch` and the dispatch), a `"request"`; in
+  `notifyClosed`, after the urgent write and immediately before `onOpenChange`, a `"fact"`. The
+  `factOnly` branches emit nothing of their own: the close of 3.9.14 reaches `notifyClosed`, so
+  it is one fact. `component` is the namespace of the hook's `part` option
+  (`"AlertDialog.Root"` gives `"AlertDialog"`, `"NavigationMenu.Item"` gives
+  `"NavigationMenu"`), not its `component` option. The value hooks of Combobox and
+  MultiSelect emit nothing.
+
+**Deviation from the plan.** The plan put the context in a flat module
+(`internal/event-log-context.ts`). A flat module may not import `action/` (9.1), and the emitter
+reuses `callUrgentHandler`, so the module is `internal/action/event-log.ts`.
+
+**Tests.** `event-log/event-log-provider.test.tsx` (entry shape, scope and the `id`-only
+provider, one frozen array, bubbling with one entry object, no re-render for a new `onEvent`,
+errors to `reportError`, server render, no entry built without a listener, JS-free Popover and
+Dialog); `__tests__/overlay-event-log-suite.tsx`, run by the shared open-state suite for the
+eight owners on it (requests, facts with and without `onOpenChange`, order before the action and
+before `onOpenChange`, attempts logged once, a close overtaken by a dismissal, the 3.9.14 close
+as one fact and its dropped open, zero delay and the held action next to an unrelated pending
+action, a throwing `onEvent`, the hydration open); HoverCard rows in `hover-card.test.tsx`;
+`event-log/event-log-owners.test.tsx` (submenu and context menu as `"Menu"`, a `Menu.Item`
+action and value picks not logged); `event-log/event-log.browser.test.tsx` (a real light
+dismiss, a real HoverCard hover); the type guard of `action-naming.test.ts` names `onEvent`.
+
+**Docs.** New page `/concepts/event-log`; Action props "Logging without waiting" leads with it;
+the shared `ACTION_WAITS` row text links to it; SKILL.md rule 3 and the subpath list.
+
+## 2026-12-06, #288 review follow-ups (`dev/288`)
+
+From `memo/reviewer/review-288.md`. Tests: the frozen-scope row of
+`event-log/event-log-provider.test.tsx` asserts the owner's scope (`["row:1"]`, below the
+listener), and a new row pins "outside any transition" (16.1): a `setState` in `onEvent` renders
+while an unrelated action is pending. Docs: the event log page says "one entry per call", as
+16.2 item 2 does, with the overtaken close as the one two-entry case. Code: the component name
+is `part.split(".")[0]`. The live example keys its entries by a counter. No rule changed.

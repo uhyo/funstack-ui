@@ -40,7 +40,10 @@ import {
   silenceErrors,
 } from "./helpers.js";
 import type { ControlMode, Deferred } from "./helpers.js";
+import { EventLogProvider } from "../event-log/index.js";
+import type { EventLogEntry } from "../event-log/index.js";
 import { spyHide, spyShow } from "./overlay-helpers.js";
+import { describeOverlayEventLog } from "./overlay-event-log-suite.js";
 
 /**
  * `"static"`: no open-state props, JS-free mode (Dialog, Popover). `"urgent"`: `defaultOpen` and
@@ -94,6 +97,8 @@ export interface OverlayHarnessProps<D> {
   refuseClose?: boolean;
   /** Controlled mode: never adopt `true` (a parent that vetoes the open). */
   refuseOpen?: boolean;
+  /** Wrap the Root in an `EventLogProvider` with this `onEvent` (#288, conventions 16). */
+  log?: (entry: EventLogEntry) => void;
   /** Wrap the Root in an `ErrorCatcher` that reports to this callback. */
   boundary?: (error: unknown) => void;
   /** Wrap everything in a Suspense boundary (above the Root). */
@@ -126,6 +131,7 @@ export function createOverlayHarness<D, P extends object>(
     refuseClose = false,
     refuseOpen = false,
     boundary,
+    log,
     suspense = false,
     outside,
     outsideUrgent,
@@ -169,6 +175,7 @@ export function createOverlayHarness<D, P extends object>(
               : { defaultOpen: initialOpen, openChangeAction, ...handler };
 
     let overlay = renderRoot(rootProps, rest as unknown as P);
+    if (log) overlay = <EventLogProvider onEvent={log}>{overlay}</EventLogProvider>;
     if (boundary) overlay = <ErrorCatcher onError={boundary}>{overlay}</ErrorCatcher>;
 
     const body = (
@@ -200,7 +207,7 @@ export interface OverlaySuiteHarnessProps<D> extends OverlayHarnessProps<D> {
   content?: ReactNode;
 }
 
-type User = ReturnType<typeof setupUser>;
+export type User = ReturnType<typeof setupUser>;
 
 /**
  * A component with an async action of its own that waits for `until` once clicked: a transition
@@ -208,7 +215,7 @@ type User = ReturnType<typeof setupUser>;
  * item 5). The row must settle `until` before it ends: React's entangled action lane is
  * module-wide, so a pending one would hold every later file's transitions.
  */
-function Unrelated({ until }: { until: Promise<void> }) {
+export function Unrelated({ until }: { until: Promise<void> }) {
   const [busy, startBusy] = useTransition();
   return (
     <button
@@ -2126,4 +2133,5 @@ export function describeOverlayOpenState<D extends OverlayDetailsLike>(
       expect(open).toHaveBeenCalledTimes(1);
     });
   });
+  describeOverlayEventLog(config);
 }

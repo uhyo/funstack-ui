@@ -87,6 +87,29 @@ export type UrgentHandler<Details extends ActionDetails = ActionDetails> = (
 export type ChangeReason = "activate" | "dismiss" | "platform" | "timeout";
 
 /**
+ * One entry of the event log (conventions 16.2): plain data, passed to every
+ * `EventLogProvider`'s `onEvent` above a state owner. `kind` + `component` + `state` name one
+ * prop of one part (`{ kind: "request", component: "Menu", state: "open" }` is `Menu.Root`'s
+ * `openChangeAction`); a request entry is an attempt, logged before the action is called.
+ *
+ * The entry may grow: ignore an entry whose `kind` you do not know, and fields you do not know.
+ */
+export interface EventLogEntry {
+  /** Asked (where the owner's action is or would be called) or told (where its fact handler is). */
+  readonly kind: "request" | "fact";
+  /** The component as imported: `"Menu"`, `"AlertDialog"`, `"NavigationMenu"`. */
+  readonly component: string;
+  /** The state, named as its controlled prop: `"open"`. */
+  readonly state: string;
+  /** The value asked for or reported: `true` / `false` for `open`. */
+  readonly value?: unknown;
+  /** Why (conventions 2.2). */
+  readonly reason: ChangeReason;
+  /** The `id`s of the `EventLogProvider`s above the owner, outermost first. */
+  readonly scope: readonly string[];
+}
+
+/**
  * What a pure trigger (`Button`, `Dialog.Close`, `Popover.Close`, `Menu.Item`, `Toast.Action`)
  * does with an activation that arrives while its own action is pending (conventions 2.5.1):
  *

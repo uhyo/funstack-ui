@@ -515,11 +515,15 @@ export type {
 export { CSPProvider, STYLE_SHA256 } from "./csp/index.js";
 export type { CSPProviderProps } from "./csp/index.js";
 
+export { EventLogProvider } from "./event-log/index.js";
+export type { EventLogProviderProps } from "./event-log/index.js";
+
 export type {
   Action,
   ActionDetails,
   ChangeAction,
   ChangeReason,
+  EventLogEntry,
   InferredValue,
   Rejectable,
   RenderProp,

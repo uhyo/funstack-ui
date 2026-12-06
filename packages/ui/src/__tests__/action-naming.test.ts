@@ -16,7 +16,8 @@ import type * as UI from "../index.js";
  * of its type returns `unknown`, as `Action` / `ChangeAction` do; `UrgentChangeHandler` returns
  * `void` and fails), and the library's own `on*` keys are exactly the handlers of conventions 2.1
  * (#148): `Combobox.Root`'s `onInputValueChange`, `OTPField.Root`'s `onValueChange` (#171) and
- * the overlay Roots' `onOpenChange`, each typed `UrgentChangeHandler`. DOM pass-through props (`onClick`, `onClose`, `formAction`, …) are
+ * the overlay Roots' `onOpenChange`, each typed `UrgentChangeHandler`, and
+ * `EventLogProvider`'s `onEvent` (#288, conventions 16.1). DOM pass-through props (`onClick`, `onClose`, `formAction`, …) are
  * excluded when their type is React's. `Form.Root`'s `action` is React's form channel (a URL
  * string or `(formData) => unknown`): its function part returns `unknown` and passes, as it
  * should.
@@ -105,6 +106,7 @@ type PublicProps = {
   AvatarRootProps: UI.AvatarRootProps;
   ButtonProps: UI.ButtonProps;
   CSPProviderProps: UI.CSPProviderProps;
+  EventLogProviderProps: UI.EventLogProviderProps;
   CheckboxGroupItemProps: UI.CheckboxGroupItemProps;
   CheckboxGroupLabelProps: UI.CheckboxGroupLabelProps;
   CheckboxGroupParentProps: UI.CheckboxGroupParentProps;
@@ -276,6 +278,7 @@ const listedKeys = {
   AvatarRootProps: true,
   ButtonProps: true,
   CSPProviderProps: true,
+  EventLogProviderProps: true,
   CheckboxGroupItemProps: true,
   CheckboxGroupLabelProps: true,
   CheckboxGroupParentProps: true,
@@ -503,7 +506,7 @@ describe("action naming (conventions 10.1)", () => {
 
   it("the library's own `on*` props are the handlers of conventions 2.1 (#148)", () => {
     expectTypeOf<OwnHandlers>().toEqualTypeOf<
-      "onInputValueChange" | "onOpenChange" | "onValueChange"
+      "onEvent" | "onInputValueChange" | "onOpenChange" | "onValueChange"
     >();
     expectTypeOf<UI.ComboboxRootProps["onInputValueChange"]>().toEqualTypeOf<
       UI.UrgentChangeHandler<string, UI.ComboboxInputValueChangeDetails> | undefined
@@ -513,6 +516,14 @@ describe("action naming (conventions 10.1)", () => {
       [K in keyof PublicProps]: "onValueChange" extends OwnHandlerKeys<PublicProps[K]> ? K : never;
     }[keyof PublicProps];
     expectTypeOf<WithValueChange>().toEqualTypeOf<"OTPFieldRootProps">();
+    // The event log (#288, conventions 16.1): only its provider has `onEvent`.
+    type WithEvent = {
+      [K in keyof PublicProps]: "onEvent" extends OwnHandlerKeys<PublicProps[K]> ? K : never;
+    }[keyof PublicProps];
+    expectTypeOf<WithEvent>().toEqualTypeOf<"EventLogProviderProps">();
+    expectTypeOf<UI.EventLogProviderProps["onEvent"]>().toEqualTypeOf<
+      ((entry: UI.EventLogEntry) => void) | undefined
+    >();
     expectTypeOf<UI.OTPFieldRootProps["onValueChange"]>().toEqualTypeOf<
       UI.UrgentChangeHandler<string, UI.OTPFieldValueChangeDetails> | undefined
     >();

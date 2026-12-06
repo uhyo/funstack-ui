@@ -70,6 +70,11 @@ prefix and a suffix, and the difference is the point (one is asked, one is told)
 name; 3.9.14 keeps the one meaning, because there the library performs the close before it
 tells), and a combined `openChange` prop (no name left to say which lane it runs in).
 
+Neither prop is for logging alone. An `openChangeAction` passed only to log puts every open and
+close of the Root in a transition, and `onOpenChange` hears no request. An app that logs listens
+on the event log (conventions 16): one entry where each of the two props is or would be called,
+`kind: "request"` or `"fact"`, and no change to how the Root behaves.
+
 ### 3.9.2 What is a fact
 
 **A fact is the platform event (`toggle` with `newState: "closed"` on a popover, `close` on a
