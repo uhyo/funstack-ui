@@ -39,3 +39,15 @@ sort fails 2 rows).
 
 Combobox / MultiSelect (close already, focusout vs toggle), HoverCard (any pointerdown), Dialog
 lightDismiss (closedby=any, click-based), Tooltip.
+
+## Later in the same change
+
+- A `contextmenu` a menu handled (ContextTrigger move) spares that menu and every popup nested
+  in it (the move's re-show steps them out and back, #259). Found by the full browser run:
+  fact-hide-step-out "a move" row failed without it.
+- fact-hide-step-out "Menu: a right-click outside" now expects the nested Popover to close as its
+  own fact with the contextmenu (no longer a step out).
+- Full local browser run (Chromium + Firefox): only those rows failed before the fix; one
+  overlay-browser-suite Escape row timed out once under load (other agents running browser
+  suites), passed on rerun.
+- Branch CI run 47625748214 on 9abb0421: ci, chromium, firefox, webkit all green.
