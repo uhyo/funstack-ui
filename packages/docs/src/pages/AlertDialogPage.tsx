@@ -162,6 +162,35 @@ export function AlertDialogPage() {
         take more than a moment, disable Cancel while it runs with your own optimistic state: see{" "}
         <a href="#cancel-while-pending">Cancel unavailable while the confirm runs</a>.
       </Callout>
+      <h4 id="focus-after-delete">Focus after a delete</h4>
+      <p>
+        When the dialog closes, focus goes back to the element that was focused when it opened. If
+        that element is gone, it goes to the Trigger, and if the Trigger is gone too, to{" "}
+        <code>&lt;body&gt;</code>. A confirmed delete often removes both: the dialog was opened from
+        a row (its menu, or a button in it), and the action removes the row. Focus then ends on{" "}
+        <code>&lt;body&gt;</code>, and a keyboard user loses their place. The dialog has no prop for
+        this. Your app must place focus itself.
+      </p>
+      <ul>
+        <li>
+          Focus a neighbour of the removed row, or the list, once the dialog has closed and the
+          removal is committed.
+        </li>
+        <li>
+          Not earlier: while a modal dialog is open, the rest of the page is inert and{" "}
+          <code>focus()</code> on an element there does nothing. With an optimistic removal the row
+          disappears while the dialog is still open, so the focus move must wait for the close.
+        </li>
+        <li>
+          When the removal commits later than the close (a save in the background), the user may be
+          working elsewhere by then: move focus only if it is still on <code>&lt;body&gt;</code> (
+          <code>document.activeElement === document.body</code>).
+        </li>
+      </ul>
+      <p>
+        The <a href="/components/context-menu#how-it-works">context menu</a> has the same rule for
+        an item that removes its own row.
+      </p>
 
       <h3 id="props">Props</h3>
       <h4>

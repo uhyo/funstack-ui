@@ -94,6 +94,24 @@ export function ExperimentalPage() {
         </li>
       </ul>
 
+      <h3 id="known-engine-bugs">Known engine bugs</h3>
+      <p>
+        A flag hands part of the behaviour to the engine, so the engine's bugs come with it. The
+        library works around the ones it can. The ones it cannot are listed here and in the Browser
+        notes of the component they affect.
+      </p>
+      <Table
+        head={["Prop", "Engine", "Bug", "Documented on"]}
+        rows={[
+          [
+            "`experimental_interestFor`",
+            "Chromium",
+            "If the Root's `disabled` turns on and then off again while the link has interest, the link never opens the card again ([#273](https://github.com/uhyo/funstack-ui/issues/273)).",
+            "[HoverCard Browser notes](/components/hover-card#browser-notes)",
+          ],
+        ]}
+      />
+
       <h3>
         <code>@funstack/ui/experimental</code>
       </h3>

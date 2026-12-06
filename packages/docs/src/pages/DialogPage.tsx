@@ -919,6 +919,19 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
           <code>setOpen(false)</code> of your own closes it at once even while that request is held.
         </li>
       </ul>
+      <p>
+        <strong>Closing and reopening at once does not reset focus.</strong> Initial focus runs when
+        the <code>&lt;dialog&gt;</code> opens. A "Next" or "Save &amp; open next" button that sets{" "}
+        <code>open</code> to <code>false</code> and then back to <code>true</code> in the same
+        handler commits no change, so the dialog never closes: the content changes, and focus stays
+        where it was. A short gap (a <code>setTimeout(…, 0)</code>) may not close it either, because
+        the Popup applies <code>open</code> to the element in a deferred render that the reopen can
+        overtake. If the next record should start with focus somewhere, move focus yourself when its
+        content has rendered. Also, don&apos;t natively disable the focused button while it saves:
+        Chromium and Firefox move focus to <code>&lt;body&gt;</code> when a focused button becomes
+        disabled, here inside an open modal dialog. Use a <a href="/components/button">Button</a>{" "}
+        with an <code>action</code>, which stays focusable while it is pending.
+      </p>
       <h4>Branch on how it closed</h4>
       <CodeBlock>{`<Dialog.Root
   defaultOpen={false}

@@ -11,6 +11,20 @@ Requirements: `react` and `react-dom` `>=19.3.0`. ESM only. Latest stable Chrome
 
 **Read the component's page before you use it.** The docs are bundled as Markdown at `node_modules/@funstack/ui/dist/docs/<route>.md` (start from `index.md`, which lists every page). In this Markdown edition each component page starts with its Anatomy (the parts and main props), then a full example with CSS. Without the package, use https://ui.funstack.work/llms.txt (each page is at its URL plus `.md`). Paths below are relative to the docs root.
 
+## Start here
+
+This file is dense. Read it in this order, and only as far as your task needs:
+
+1. **The bold opening of each Mental model bullet.** Together they are the whole model; the rest of each bullet is detail for when you hit it.
+2. **Things agents get wrong, items 1, 2, 3 (its bold opening and first sentence), 4, 9, 10 and 12.** They apply to every component.
+3. **The items for what you are building:**
+   - Setup and tooling: 16, 17, 18, 20, 22.
+   - Popups and overlays (Dialog, Popover, Menu, HoverCard, a Combobox listbox): the Mental model bullet "Requests and facts", then all of item 3, and 14, 19, 21.
+   - Forms and saving: 5, 6, 7, 8.
+   - Combobox and MultiSelect: 13, and their lines in the Component index.
+   - Typed values: 23. Development messages: 24.
+4. **The component's page** (`components/<name>.md`) before you write its markup: Anatomy first, then How it works.
+
 ## Mental model
 
 - **Action props, not event handlers.** A prop named `action` or `xChangeAction` runs inside the component's own transition, and a returned promise is awaited. Change actions take `(next, details)`; task actions (`Button`, `Menu.Item`, `Dialog.Close`, `Drawer.Close`, `Popover.Close`, `AlertDialog.Cancel`, `AlertDialog.Action`, `Toast.Action`) take only `(details)`. `concepts/action-props.md`
@@ -78,8 +92,8 @@ Import path, parts, main state props, must-know rules. The rest is on `component
 - `CheckboxGroup` (`@funstack/ui/checkbox-group`): `Root`, `Label`, `Item`, `Parent` (select-all). `value` is `readonly string[]`.
 - `RadioGroup` (`@funstack/ui/radio-group`): `Root`, `Label`, `Item`. `value` / `valueChangeAction`.
 - `Select` (`@funstack/ui/select`): a real `<select>`. `Root`, `Trigger`, `Value`, `Option`, `Group`, `GroupLabel`, `Separator`. Single value only (several: `MultiSelect`); style the picker with `appearance: base-select`.
-- `Combobox` (`@funstack/ui/combobox`): `Root`, `Label`, `Input`, `Trigger`, `Clear`, `Popup`, `List`, `Option`, `Group`, `GroupLabel`, `Empty`, `Status`; with `multiple` also `Chips`, `Chip`, `ChipRemove`. `value` / `valueChangeAction`, and the urgent `inputValue` / `onInputValueChange`. You render and filter the options (`List` children get the deferred `query`, which is `""` while the input shows the selection's unedited label, so a filter shows every option after a pick). A pick closes the listbox at once when there is no `openChangeAction` (with one, the close waits for the save); the save is pending on the Input. A controlled `onInputValueChange` that transforms the text ends the label rule.
-- `MultiSelect` (`@funstack/ui/multi-select`): `Root`, `Label`, `Trigger`, `Value`, `Popup`, `List`, `Option`, `Group`, `GroupLabel`, `Empty`, `Status`. `value` is `readonly string[]`; persist `added` / `removed`. Render the summary in `MultiSelect.Value` from `value` (labels are yours). No search or chips: that is `Combobox multiple`.
+- `Combobox` (`@funstack/ui/combobox`): `Root`, `Label`, `Input`, `Trigger`, `Clear`, `Popup`, `List`, `Option`, `Group`, `GroupLabel`, `Empty`, `Status`; with `multiple` also `Chips`, `Chip`, `ChipRemove`. `value` / `valueChangeAction`, and the urgent `inputValue` / `onInputValueChange`. You render and filter the options (`List` children get the deferred `query`, which is `""` while the input shows the selection's unedited label, so a filter shows every option after a pick). A pick closes the listbox at once when there is no `openChangeAction` (with one, the close waits for the save); the save is pending on the Input. A controlled `onInputValueChange` that transforms the text ends the label rule. With `multiple`, a chip's `label` is `undefined` (and the default content the raw value) until an option with its value has rendered, so a preselected or app-set id shows as the id: render chip text from your own names.
+- `MultiSelect` (`@funstack/ui/multi-select`): `Root`, `Label`, `Trigger`, `Value`, `Popup`, `List`, `Option`, `Group`, `GroupLabel`, `Empty`, `Status`. `value` is `readonly string[]`; persist `added` / `removed`. Render the summary in `MultiSelect.Value` from `value` (labels are yours): its default content shows raw values until the listbox has shown their options. No search or chips: that is `Combobox multiple`.
 - `Slider` (`@funstack/ui/slider`): `Root`, `Label`, `Track`, `Indicator`, `Thumb`, `Value`. `valueChangeAction` per step, `valueCommitAction` once per gesture: save in the commit action.
 - `NumberField` (`@funstack/ui/number-field`): `Root`, `Label`, `Input`, `Increment`, `Decrement`. `value` (`number | null`), `valueChangeAction`, `valueCommitAction`.
 - `OTPField` (`@funstack/ui/otp-field`): `Root` (`length` required), `Input`, `Slot`. The text is urgent: `value` / `onValueChange`. `completeAction` runs when the code is complete; a wrong code is not an error (resolve, show a message).

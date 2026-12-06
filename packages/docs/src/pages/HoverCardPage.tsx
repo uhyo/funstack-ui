@@ -270,9 +270,9 @@ export function HoverCardPage() {
                 and renders <code>interest-delay-start</code> / <code>-end</code> from the Root's
                 delays, so the browser decides when interest starts and ends, long-press on touch
                 included. The library still owns the open, Escape and a press outside. Firefox and
-                Safari ignore the attribute and run the JS path. Known Chromium bug: if{" "}
-                <code>disabled</code> turns on and off again while the pointer or focus is on the
-                Trigger, the link opens nothing afterwards. See{" "}
+                Safari ignore the attribute and run the JS path. A Chromium bug breaks the link if{" "}
+                <code>disabled</code> turns on and off while it has interest (
+                <a href="#browser-notes">Browser notes</a>). See{" "}
                 <a href="/concepts/experimental">Experimental features</a>.
               </>
             ),
@@ -574,6 +574,36 @@ export function HoverCardPage() {
   <HoverCard.Trigger href="/u/ada" experimental_interestFor>@ada</HoverCard.Trigger>
   <HoverCard.Popup experimental_hint className="card">…</HoverCard.Popup>
 </HoverCard.Root>`}</CodeBlock>
+
+      <h3 id="browser-notes">Browser notes</h3>
+      <h4>
+        <code>disabled</code> and <code>experimental_interestFor</code> in Chromium
+      </h4>
+      <p>
+        With the flag on, the Trigger carries the <code>interestfor</code> attribute, and{" "}
+        <code>disabled</code> removes it so that the browser cannot open the card. Chromium has a
+        bug here: removing <code>interestfor</code> while the link has interest (the pointer is on
+        it, or it has keyboard focus) leaves that element unable to gain interest again. So if{" "}
+        <code>disabled</code> turns on and then off again while the user is on the link, the
+        attribute comes back but hovering or focusing the link opens nothing afterwards. No{" "}
+        <code>openChangeAction</code> is called for it.
+      </p>
+      <ul>
+        <li>
+          The JS path is not affected: without the flag, and in Firefox and Safari, a fresh hover
+          opens the card again.
+        </li>
+        <li>
+          If <code>disabled</code> can change while the user is on the link (a row that locks while
+          it saves, for example), leave <code>experimental_interestFor</code> off on that Trigger.
+        </li>
+        <li>
+          Tracked in <a href="https://github.com/uhyo/funstack-ui/issues/273">#273</a>. The library
+          writes the attribute only when it must (it is left alone across re-renders, a new{" "}
+          <code>ref</code> and an <code>&lt;Activity&gt;</code> hiding the link), but{" "}
+          <code>disabled</code> has to remove it, so this case has no workaround.
+        </li>
+      </ul>
 
       <h3 id="not-included">Not included</h3>
       <ul>

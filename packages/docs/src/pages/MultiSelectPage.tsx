@@ -345,7 +345,7 @@ export function MultiSelectPage() {
             type: "ReactNode | ((state: MultiSelectValueState) => ReactNode)",
             default: 'the labels joined with ", "',
             description:
-              "The summary, usually a function of `{ value }` with your own names. Not used while the selection is empty and `placeholder` is given. `labels[i]` is the text of the option for `value[i]` as the library last saw it, `undefined` if it never saw one. Must not suspend.",
+              "The summary, usually a function of `{ value }` with your own names. Not used while the selection is empty and `placeholder` is given. `labels[i]` is the text of the option for `value[i]` as the library last saw it, `undefined` if it never saw one. The default shows the raw value for an `undefined` label: a preselected value or one set from outside reads as its raw value until the listbox has shown its option, and always in the server HTML. Must not suspend.",
           },
           renderProp("span", "MultiSelectValueState"),
         ]}

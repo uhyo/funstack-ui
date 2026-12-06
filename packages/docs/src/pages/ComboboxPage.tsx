@@ -283,9 +283,13 @@ export function ComboboxPage() {
           </strong>{" "}
           is a list of the optimistic values (a removed chip disappears at once and comes back if
           its save fails); you map them to <code>Combobox.Chip</code>s. A chip's <code>label</code>{" "}
-          state is the text of the option the library last saw for its value, so an async search
-          needs no map of its own. It is the list of chips only, not the field box: put the Input
-          next to it in your own element.
+          state is the text of the option the library last saw for its value. The library keeps no
+          item list, so it has no text for a value whose option has not been rendered yet: a{" "}
+          <code>defaultValue</code>, or a value your app sets from outside before the listbox showed
+          that option. Its <code>label</code> is <code>undefined</code> until then, and the default
+          content shows the raw value. If values are ids, render the chip text from your own names,
+          as below. It is the list of chips only, not the field box: put the Input next to it in
+          your own element.
         </li>
         <li>
           <strong>Keys:</strong> Backspace in the empty input removes the last chip; the
@@ -316,18 +320,17 @@ export function ComboboxPage() {
           the active option and nothing highlights it again until the next edit.
         </li>
       </ul>
-      <CodeBlock>{`<Combobox.Root multiple name="countries" defaultValue={["jp"]} valueChangeAction={saveCountries}>
+      <CodeBlock>{`// Your app's names: "jp" is preselected, so no option has shown it yet.
+const countryNames: Record<string, string> = { jp: "Japan", fr: "France" /* … */ };
+
+<Combobox.Root multiple name="countries" defaultValue={["jp"]} valueChangeAction={saveCountries}>
   <Combobox.Label>Countries</Combobox.Label>
   <div className="field">                                {/* your box around chips and input */}
     <Combobox.Chips>                                     {/* div[role=list] */}
       {({ value }) => value.map((code) => (
         <Combobox.Chip key={code} value={code}>          {/* div[role=listitem][tabindex=-1] */}
-          {({ label }) => (
-            <>
-              {label ?? code}
-              <Combobox.ChipRemove aria-label={\`Remove \${label ?? code}\`} />  {/* button */}
-            </>
-          )}
+          {countryNames[code]}
+          <Combobox.ChipRemove aria-label={\`Remove \${countryNames[code]}\`} />  {/* button */}
         </Combobox.Chip>
       ))}
     </Combobox.Chips>
@@ -843,7 +846,7 @@ if (shownLocale !== locale) {
           },
           ...functionProps(
             "ComboboxChipState",
-            "Content, or a function of the chip's state; default `label ?? value`. Must not suspend.",
+            "Content, or a function of the chip's state; default `label ?? value`, so a value whose option has not been rendered yet shows as the raw value ([Multiple selection](#multiple)). Must not suspend.",
           ),
           renderProp("div", "ComboboxChipState"),
         ]}
