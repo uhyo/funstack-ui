@@ -38,9 +38,9 @@ async function call<T>(fn: () => T): Promise<T> {
 const STARTER_CSS = `
   .toasts {
     position: fixed; inset: auto 16px 16px auto; margin: 0; padding: 0; border: 0;
-    display: flex; flex-direction: column-reverse; gap: 8px; width: 240px;
-    pointer-events: none; background: transparent; overflow: visible;
+    width: 240px; pointer-events: none; background: transparent; overflow: visible;
   }
+  .toasts:popover-open { display: flex; flex-direction: column-reverse; gap: 8px; }
   .toast { pointer-events: auto; padding: 12px; background: white; color: black;
            transition: opacity 120ms, translate 120ms; }
   @starting-style { .toast { opacity: 0; translate: 0 16px; } }

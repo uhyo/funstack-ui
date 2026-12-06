@@ -15,7 +15,11 @@ export interface StubbedStyle {
 export interface PlacementStub {
   /** Replaces the values reported for the element from now on. */
   set(values: StubbedStyle): void;
-  /** Calls of `getComputedStyle` for the stubbed element so far. */
+  /**
+   * Placement reads for the stubbed element so far: the `getComputedStyle` results whose
+   * `positionArea` was read (the hook reads it first). Other reads of the element's computed
+   * style (the closed-`display` dev check, #284) do not count.
+   */
   calls(): number;
   readonly spy: MockInstance<typeof getComputedStyle>;
 }
@@ -36,10 +40,14 @@ export function stubComputedPlacement(
     .mockImplementation((element: Element, pseudo?: string | null) => {
       const style = original(element, pseudo);
       if (element !== target()) return style;
-      count++;
       const current = values;
+      let counted = false;
       return new Proxy(style, {
         get(object, key) {
+          if (key === "positionArea" && !counted) {
+            counted = true;
+            count++;
+          }
           if (typeof key === "string" && key in current) {
             return current[key as keyof StubbedStyle];
           }

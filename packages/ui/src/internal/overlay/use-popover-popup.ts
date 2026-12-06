@@ -22,6 +22,7 @@ import type { WhenHidden } from "./layer-gate.js";
 import { isPopoverOpen } from "./popover-open.js";
 import { paragraphBreakMessage } from "../paragraph-break.js";
 import { useElementCheck } from "../use-element-check.js";
+import { useClosedDisplayCheck } from "./closed-display-check.js";
 import { useInterestDismiss } from "./use-interest-dismiss.js";
 import { useLatest } from "../use-latest.js";
 import { useShownNameWarning } from "../use-name-warning.js";
@@ -544,10 +545,13 @@ export function usePopoverPopup(
           : // A <div> or <dialog> inside a <p> breaks the server HTML (conventions 9.5).
             paragraphBreakMessage(part, element, elements.includes("SPAN"))),
   );
+  // A closed popup shown by an author `display` (conventions 9.5, #284).
+  const checkDisplay = useClosedDisplayCheck(part);
   const attachInterest = interest.attach;
   const setElement = useCallback(
     (element: HTMLElement) => {
       checkElement?.(element);
+      const stopDisplayCheck = checkDisplay?.(element);
       popupRef.current = element;
       // Interest state is forgotten only for a different element, not at every detach (#271).
       attachInterest(element);
@@ -588,6 +592,7 @@ export function usePopoverPopup(
 
       return () => {
         for (const [type, listener] of listeners) element.removeEventListener(type, listener);
+        stopDisplayCheck?.();
         stopListeningWhileShown();
         if (isLibrary) setShown(false);
         autofocused?.removeAttribute("autofocus");
@@ -596,6 +601,7 @@ export function usePopoverPopup(
     },
     [
       checkElement,
+      checkDisplay,
       popupRef,
       flags,
       setShown,

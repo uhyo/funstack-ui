@@ -22581,3 +22581,48 @@ WebKit: the `disabled` round trip while hovered, then a fresh hover opens it (JS
 
 **Docs.** Tooltip Browser notes get a "`disabled` and `experimental_interestFor` in Chromium"
 section; the Known engine bugs table on the experimental page gets a Tooltip row.
+
+## 2026-12-07, #284: a closed popup shown by an author `display` warns (`dev/284`)
+
+From dogfood run 10, F24 (`memo/product-owner/dogfood-10-friction.md`): `style={{ display:
+"grid" }}` or a class with `display` on a Popup shows it while it is closed, and only the skill
+and the Getting started page said so. Rule: conventions 9.5, new bullet "A closed popup that an
+author `display` shows warns"; index line in internal-hooks.md (`overlay/closed-display-check.ts`).
+
+- **Where.** One hook, `useClosedDisplayCheck(part)`, called from the shared Popup code:
+  `usePopoverPopup` (Popover, Menu and its submenus, Combobox, MultiSelect, HoverCard,
+  NavigationMenu), `useDialogPopup` (Dialog, AlertDialog, Drawer), and the two popovers that have
+  their own ref, `Tooltip.Popup` and `Toast.Viewport` (its region is a `popover="manual"` hidden
+  while it has no toast). Select has no popup element of its own (its picker is the native
+  `::picker(select)`), so it has nothing to check.
+- **Level.** `console.error` (conventions 9.5, #250): a user of the shipped page sees a popup
+  that should be closed.
+- **When.** At attach and after each close, never at render: a callback ref plus a `toggle`
+  (popover) or `close` (`<dialog>`) listener. A close's `toggle` arrives while an exit transition
+  with `transition-behavior: allow-discrete` still holds `display` (Chromium reports `grid` there;
+  Firefox has already dropped it), so the check waits for the element's own finite animations to
+  settle (up to three rounds) and reads only if the element is still closed. A library close
+  inside a view transition needs nothing more: the view transition snapshots the old state, it
+  does not keep the element's `display`. A region attached outside the document (Toast's portal
+  host) is checked in a microtask after the commit.
+- **Once per element** (a module `WeakSet`), not per instance: a remount is a new element.
+- **Not checked:** a popover in an engine without the Popover API (no UA rule hides it), a
+  document without a window, a computed `display` of `""` (jsdom on such a document).
+- **Tests.** `internal/overlay/closed-display-check.test.tsx` (jsdom, whose cascade computes
+  `display` from inline styles and stylesheets: every Popup of `two-step-popups.tsx` with a class
+  rule at mount, once across a re-open; no rule through open and close; a rule added while open
+  warns at the close; the full inline-style message; an open-state rule; JS-free mode;
+  Tooltip, NavigationMenu, Toast.Viewport) and `closed-display-check.browser.test.tsx` (real UA
+  styles: inline and class cases, the allow-discrete exit, in Chromium checked to hold `grid` at
+  the close's `toggle`, a close in a view transition, Dialog with an `[open]` rule and an inline
+  style, Tooltip). `__tests__/placement-stub.ts` now counts placement reads (a read of
+  `positionArea`), not every `getComputedStyle` call, so the `side={null}` rows keep their meaning
+  with the new read of `display`.
+- **Toast's starter stylesheet broke the rule.** toast.md 10.4 put `display: flex` on `.toasts`,
+  so the empty region was displayed (an empty "Notifications (F8)" landmark; invisible only
+  because it is transparent and click-through). The new check reported it in the playground and
+  in `toast.browser.test.tsx`. 10.4 now sets `display` on `.toasts:popover-open`; the playground's
+  `toast-demo.css` and the browser test's copy follow. The docs' Toast example set no `display`
+  on its region.
+- Two jsdom rows that keep a closed popup displayed on purpose (a focus case in
+  `dialog.test.tsx` and `popover-focus.test.tsx`) silence the expected error.

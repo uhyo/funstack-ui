@@ -9,13 +9,16 @@
   padding: 0;
   border: 0;
   inline-size: min(22rem, calc(100vw - 2rem));
-  display: flex;
-  flex-direction: column;
-  gap: 0;
   overflow: visible;
   background: transparent;
   /* The region's box never blocks the page. */
   pointer-events: none;
+}
+/* Only while shown: a \`display\` on \`.toasts\` itself would show the empty region. */
+.toasts:popover-open {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
 }
 .toast-slot {
   display: grid;

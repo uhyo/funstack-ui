@@ -720,9 +720,10 @@ Two things were considered and deferred, recorded so they are not re-derived:
 ```css
 .toasts {
   position: fixed; inset: auto 1rem 1rem auto; margin: 0; padding: 0; border: 0;
-  display: flex; flex-direction: column-reverse; gap: .5rem; /* newest at the bottom */
   pointer-events: none;            /* the region's box never blocks the page */
 }
+/* `display` only while shown: on `.toasts` it would show the empty region (conventions 9.5). */
+.toasts:popover-open { display: flex; flex-direction: column-reverse; gap: .5rem; } /* newest at the bottom */
 .toast { pointer-events: auto; padding: 1rem; border-radius: .5rem; background: Canvas; color: CanvasText;
          box-shadow: 0 .5rem 2rem rgb(0 0 0 / .2); transition: opacity 200ms, translate 200ms; }
 @starting-style { .toast { opacity: 0; translate: 0 1rem; } }

@@ -6,6 +6,7 @@ import { DialogContext } from "../dialog/dialog-context.js";
 import { createActionDetails } from "../internal/action/action-details.js";
 import { callUrgentHandler } from "../internal/action/call-urgent-handler.js";
 import { dataAttr } from "../internal/data-attr.js";
+import { useClosedDisplayCheck } from "../internal/overlay/closed-display-check.js";
 import { isPopoverOpen } from "../internal/overlay/popover-open.js";
 import type { ChangeReason, RenderProp, StateValue } from "../internal/types.js";
 import { useDevAdvice, useDevWarning } from "../internal/use-dev-warning.js";
@@ -480,12 +481,19 @@ export function ToastViewport({
     empty: visible.length === 0,
   };
 
-  const regionCallbackRef = useCallback((element: HTMLElement) => {
-    regionRef.current = element;
-    return () => {
-      if (regionRef.current === element) regionRef.current = null;
-    };
-  }, []);
+  // A region with no toast shown by an author `display` (conventions 9.5, #284).
+  const checkDisplay = useClosedDisplayCheck("Toast.Viewport");
+  const regionCallbackRef = useCallback(
+    (element: HTMLElement) => {
+      regionRef.current = element;
+      const stopDisplayCheck = checkDisplay?.(element);
+      return () => {
+        stopDisplayCheck?.();
+        if (regionRef.current === element) regionRef.current = null;
+      };
+    },
+    [checkDisplay],
+  );
 
   // Touch lifts the pointer at once (`pointerleave` follows `pointerup`), so a tap never sticks.
   const onPointerEnter = (): void => setPause("hover", true);

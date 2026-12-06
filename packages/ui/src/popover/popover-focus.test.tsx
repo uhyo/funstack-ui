@@ -413,6 +413,8 @@ describe("Popover", () => {
           <Harness mode="static" />
         </div>,
       );
+      // The closed popup stays displayed on purpose: its dev error (#284) is expected.
+      silenceErrors();
       const style = document.createElement("style");
       style.textContent =
         '[data-testid="outer"], [data-testid="popup"] { display: block !important; }';
