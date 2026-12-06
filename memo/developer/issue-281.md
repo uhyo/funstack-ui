@@ -59,5 +59,13 @@ lightDismiss (closedby=any, click-based), Tooltip.
 - nested-popups.md 2.4 names the shared right-/middle-click close.
 - Shadow-DOM jsdom row (Popover rendered in an open shadow root): `event.target` mutation fails it.
 - Dropped the redundant `isPopoverOpen` in `isWithin` (snapshot is shown-only).
-- Pending: after dev/283 (InterestTrigger) lands, read the source `show` used, and spare
-  `interestfor` invokers.
+- R1 / R2 (after dev/283 landed): `usePopoverPopup` records the source each show used
+  (`ShownPopup.source`, passed as whileShown's second argument; library show source incl. the
+  interest source, JS-free `ToggleEvent.source`, Trigger when found shown at hydration). Menu,
+  Popover, NavigationMenu read it. `isInterestInvoker` (invokers.ts): button / a[href] /
+  area[href] whose `interestForElement` (else attribute vs id) is the popup; spared with
+  `sparesInvokers`. Firefox has no interestfor: its own light dismiss closes on a right-click
+  on an InterestTrigger (ToggleEvent); the browser row asserts that branch.
+- Mutations: Popover source back to triggerRef fails 2 jsdom rows + the Chromium nested row;
+  no isInterestInvoker fails 4 jsdom rows + 2 Chromium rows; no JS-free eventSource record
+  fails the JS-free foreign-invoker row.
