@@ -640,7 +640,8 @@ For a state with a handler the triple reads `inputValue` / `defaultInputValue` /
 props: `open` / `defaultOpen` / `openChangeAction` / `onOpenChange`, and the request handler
 `onOpenChangeRequest` as a fifth. The action and fact handler pair exists **only on
 the owner of an overlay's `open`**: a Root, or `NavigationMenu.Item`, which owns one flyout. No
-form control gets a fact handler for its value.
+form control gets a fact handler next to its value action (OTPField's `onValueChange` is its
+value's only callback: the field has no `valueChangeAction`).
 
 **This table is the one list of `onOpenChange` owners, and of `onOpenChangeRequest` owners.** It equals the allow-list of the type
 guard (10.1, "Action naming": the nine props types `PopoverRootProps`, `MenuRootProps`,

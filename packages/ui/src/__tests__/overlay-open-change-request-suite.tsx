@@ -5,7 +5,8 @@
 // it never selects the awaited path (the zero-wait rows), is not told the outcome and cannot
 // refuse; it is not called for a fact, a dropped open or a no-op; it selects library mode.
 import { act, render, screen } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { useState } from "react";
+import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { Rejectable } from "../internal/types.js";
 import {
@@ -229,6 +230,42 @@ export function describeOpenChangeRequest<D extends OverlayDetailsLike>(
         expect(isOpen()).toBe(true);
         expect(request).toHaveBeenCalledTimes(1);
       });
+
+      // Conventions decision 11, 3.9.17: the handler runs outside any transition, so the
+      // consumer's own `setState` in it is urgent and not held by the unrelated action either.
+      for (const mode of ["request-only", "uncontrolled"] as const)
+        it(`a setState in the handler renders before the unrelated action settles (${mode})`, async () => {
+          const user = setupUser();
+          const unrelated = deferred();
+          const setters: { count?: Dispatch<SetStateAction<number>> } = {};
+          function Count() {
+            const [count, setCount] = useState(0);
+            setters.count = setCount;
+            return <output data-testid="count">{count}</output>;
+          }
+          render(
+            <Harness
+              mode={mode}
+              action={mode === "uncontrolled" ? () => {} : undefined}
+              request={() => setters.count?.((c) => c + 1)}
+              outside={() => (
+                <>
+                  <Unrelated until={unrelated.promise} />
+                  <Count />
+                </>
+              )}
+            />,
+          );
+          await user.click(busy());
+          expect(busy()).toHaveAttribute("data-busy", "");
+          await user.click(trigger());
+          await flushTasks(2);
+          expect(busy()).toHaveAttribute("data-busy", "");
+          expect(screen.getByTestId("count")).toHaveTextContent("1");
+          await act(async () => unrelated.resolve());
+          await flushTasks(2);
+          expect(screen.getByTestId("count")).toHaveTextContent("1");
+        });
     });
 
     renderBoth("with an action", (mode) => {
@@ -327,7 +364,12 @@ export function describeOpenChangeRequest<D extends OverlayDetailsLike>(
         it(`a part's close: onOpenChangeRequest(false), then onOpenChange(false, 'activate') with the same event; not held${partName(part)}`, async () => {
           const user = setupUser();
           const order: string[] = [];
-          const request = vi.fn<Fn>(() => void order.push("request"));
+          // Whether the popup was still shown when the handler ran: asked before the library hides.
+          const shownAtRequest: boolean[] = [];
+          const request = vi.fn<Fn>(() => {
+            shownAtRequest.push(isOpen());
+            order.push("request");
+          });
           const fact = vi.fn<Fn>(() => void order.push("fact"));
           const unrelated = deferred();
           render(
@@ -352,6 +394,7 @@ export function describeOpenChangeRequest<D extends OverlayDetailsLike>(
           await part.close(user);
           // Asked in the event, before the library hides.
           expect(request).toHaveBeenCalledTimes(1);
+          expect(shownAtRequest).toEqual([true]);
           expect(isOpen()).toBe(false);
           await flushTasks(2);
           expect(order).toEqual(["request", "fact"]);
