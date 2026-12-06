@@ -946,6 +946,7 @@ describe("Combobox: a parent that adopts another value with its text (#280)", ()
     refuse = false,
     alwaysCreate = false,
     initial = { value: null, text: "" },
+    redirect,
   }: {
     texts?: TextAction;
     create: () => Promise<string>;
@@ -965,6 +966,8 @@ describe("Combobox: a parent that adopts another value with its text (#280)", ()
     /** The create option is offered also for a name that exists. */
     alwaysCreate?: boolean;
     initial?: { value: string | null; text: string };
+    /** The parent answers a pick of an existing record with this other id, alone (a dedupe). */
+    redirect?: string;
   }) {
     const [value, setValue] = useState<string | null>(initial.value);
     const [text, setText] = useState(initial.text);
@@ -998,7 +1001,7 @@ describe("Combobox: a parent that adopts another value with its text (#280)", ()
               else startTransition(apply);
               return;
             }
-            startTransition(() => setValue(next));
+            startTransition(() => setValue(redirect ?? next));
           }}
         >
           <Combobox.Label>Agent</Combobox.Label>
@@ -1039,72 +1042,83 @@ describe("Combobox: a parent that adopts another value with its text (#280)", ()
   }
 
   it.each([
-    ["in one transition", false, false],
-    ["both urgent", true, false],
-    // The dogfood repro: the option's label is the name, so the text does not change.
-    ["in one transition, the option labelled with the name", false, true],
-    ["both urgent, the option labelled with the name", true, true],
-  ] as const)(
-    "the parent's text survives (%s), and a blur keeps it",
-    async (_label, urgent, nameLabel) => {
-      const texts = vi.fn<TextAction>();
-      const created = deferred<string>();
-      const picked = nameLabel ? "Zed" : "Create “Zed”";
-      const user = setupUser();
-      render(
-        <CreateBox
-          texts={texts}
-          create={() => created.promise}
-          urgent={urgent}
-          nameLabel={nameLabel}
-        />,
-      );
-      await typeText(user, "Zed");
-      await user.click(screen.getByTestId("opt-new"));
-      expect(input().value).toBe(picked);
-      await act(async () => created.resolve("a3"));
-      await flushTasks(3);
-      expect(screen.getByTestId("parent-value")).toHaveTextContent("a3");
-      expect(input().value).toBe("Zed");
-      expect(texts.mock.calls.map(([t, d]) => [t, d.reason])).toEqual([
-        ["Z", "activate"],
-        ["Ze", "activate"],
-        ["Zed", "activate"],
-        [picked, "activate"],
-      ]);
-      // "Zed" is the label of a3 now: the search for it is "" (design 6.2), an edit reverts to it.
-      await user.keyboard("{ArrowDown}");
-      await flushTasks(2);
-      expect(isOpen()).toBe(true);
-      expect(optionTexts()).toEqual(["Mango", "Priya", "Zed"]);
-      expect(screen.getByTestId("opt-a3")).toHaveAttribute("aria-selected", "true");
-      act(() => popup().hidePopover());
-      await flushTasks(2);
-      await typeText(user, "x");
-      await user.click(screen.getByTestId("elsewhere"));
-      await flushTasks(2);
-      expect(input().value).toBe("Zed");
-    },
-  );
-
-  it("another value set alone, with no text known for it: the text stays and becomes its label", async () => {
+    ["in one transition", false],
+    ["both urgent", true],
+  ] as const)("the parent's text survives (%s), and a blur keeps it", async (_label, urgent) => {
     const texts = vi.fn<TextAction>();
     const created = deferred<string>();
+    const picked = "Create “Zed”";
     const user = setupUser();
-    render(<CreateBox texts={texts} create={() => created.promise} withText={false} />);
+    render(<CreateBox texts={texts} create={() => created.promise} urgent={urgent} />);
     await typeText(user, "Zed");
     await user.click(screen.getByTestId("opt-new"));
+    expect(input().value).toBe(picked);
     await act(async () => created.resolve("a3"));
     await flushTasks(3);
     expect(screen.getByTestId("parent-value")).toHaveTextContent("a3");
-    // Nothing to roll back to (design 2.3: a value changed alone takes the text in the input).
-    expect(input().value).toBe("Create “Zed”");
-    expect(texts.mock.lastCall).toEqual(["Create “Zed”", expect.anything()]);
-    expect(texts.mock.lastCall![1].reason).toBe("activate");
+    expect(input().value).toBe("Zed");
+    expect(texts.mock.calls.map(([t, d]) => [t, d.reason])).toEqual([
+      ["Z", "activate"],
+      ["Ze", "activate"],
+      ["Zed", "activate"],
+      [picked, "activate"],
+    ]);
+    // "Zed" is the label of a3 now: the search for it is "" (design 6.2), an edit reverts to it.
+    await user.keyboard("{ArrowDown}");
+    await flushTasks(2);
+    expect(isOpen()).toBe(true);
+    expect(optionTexts()).toEqual(["Mango", "Priya", "Zed"]);
+    expect(screen.getByTestId("opt-a3")).toHaveAttribute("aria-selected", "true");
+    act(() => popup().hidePopover());
+    await flushTasks(2);
     await typeText(user, "x");
     await user.click(screen.getByTestId("elsewhere"));
     await flushTasks(2);
-    expect(input().value).toBe("Create “Zed”");
+    expect(input().value).toBe("Zed");
+  });
+
+  // The user's decision (R1, design 2.2): a value with no known text gets the empty field,
+  // never the picked text, which could name another record.
+  it.each([
+    ["the value alone", { withText: false }],
+    // The dogfood repro: the option's label is the name, so the parent's text changes nothing.
+    ["the option labelled with the name, in one transition", { nameLabel: true }],
+    ["the option labelled with the name, both urgent", { nameLabel: true, urgent: true }],
+  ] as const)(
+    'another value with no known text (%s): the text rolls back to ""',
+    async (_l, shape) => {
+      const texts = vi.fn<TextAction>();
+      const created = deferred<string>();
+      const user = setupUser();
+      render(
+        <CreateBox texts={texts} create={() => created.promise} listCreated={false} {...shape} />,
+      );
+      await typeText(user, "Zed");
+      await user.click(screen.getByTestId("opt-new"));
+      await act(async () => created.resolve("a3"));
+      await flushTasks(3);
+      expect(screen.getByTestId("parent-value")).toHaveTextContent("a3");
+      expect(input().value).toBe("");
+      expect(texts.mock.calls.filter(([, d]) => d.reason === "dismiss")).toEqual([
+        ["", expect.anything()],
+      ]);
+    },
+  );
+
+  it('a pick of a record answered with another, uncached record alone: the text rolls back to ""', async () => {
+    const texts = vi.fn<TextAction>();
+    const user = setupUser();
+    render(<CreateBox texts={texts} create={() => Promise.resolve("")} redirect="a9" />);
+    await typeText(user, "Man");
+    await user.click(screen.getByTestId("opt-a1"));
+    await flushTasks(3);
+    expect(screen.getByTestId("parent-value")).toHaveTextContent("a9");
+    // Not "Mango": that names a1, and a9's name is unknown.
+    expect(input().value).toBe("");
+    expect(texts.mock.calls.slice(-2).map(([t, d]) => [t, d.reason])).toEqual([
+      ["Mango", "activate"],
+      ["", "dismiss"],
+    ]);
   });
 
   it("another value set alone, with a text known for it: the text rolls back to that text", async () => {
@@ -1160,35 +1174,21 @@ describe("Combobox: a parent that adopts another value with its text (#280)", ()
     },
   );
 
-  it.each([
-    ["the option labelled Create", false],
-    ["the option labelled with the name", true],
-  ] as const)(
-    "the urgent create with no Option for the new id (%s): the parent's text is its label (review-280)",
-    async (_label, nameLabel) => {
-      const texts = vi.fn<TextAction>();
-      const created = deferred<string>();
-      const user = setupUser();
-      render(
-        <CreateBox
-          texts={texts}
-          create={() => created.promise}
-          urgent
-          listCreated={false}
-          nameLabel={nameLabel}
-        />,
-      );
-      await typeText(user, "Zed");
-      await user.click(screen.getByTestId("opt-new"));
-      await act(async () => created.resolve("a3"));
-      await flushTasks(3);
-      expect(input().value).toBe("Zed");
-      await typeText(user, "x");
-      await user.click(screen.getByTestId("elsewhere"));
-      await flushTasks(2);
-      expect(input().value).toBe("Zed");
-    },
-  );
+  it("the urgent create with no Option for the new id: the parent's text is its label (review-280)", async () => {
+    const texts = vi.fn<TextAction>();
+    const created = deferred<string>();
+    const user = setupUser();
+    render(<CreateBox texts={texts} create={() => created.promise} urgent listCreated={false} />);
+    await typeText(user, "Zed");
+    await user.click(screen.getByTestId("opt-new"));
+    await act(async () => created.resolve("a3"));
+    await flushTasks(3);
+    expect(input().value).toBe("Zed");
+    await typeText(user, "x");
+    await user.click(screen.getByTestId("elsewhere"));
+    await flushTasks(2);
+    expect(input().value).toBe("Zed");
+  });
 
   it('a refusal from a null value: the text rolls back to "" with one dismiss write (review-280)', async () => {
     const texts = vi.fn<TextAction>();

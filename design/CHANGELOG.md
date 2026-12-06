@@ -22063,3 +22063,27 @@ From the re-review of 347a86c8 in `memo/reviewer/review-280.md`. No rule change.
   the kept value's own text (no write, the text a label again; kills N4).
 - **Open (R1, for the lead):** answering a pick with an *existing* record whose text is not
   cached keeps the picked text as that record's label. Not decided here.
+
+## 2026-12-06, #280 R1 decided: the empty field (`dev/280`)
+
+User decision, relayed by the lead (re-review R1 in `memo/reviewer/review-280.md`). It replaces
+the rule of the entry "#280 follow-up: no rollback to a value with no known text" above. Changed:
+`combobox.md` 2.2 (third row; the paragraph "A pick answered with another value"), 5.5.
+
+- **The rule.** When a pick is answered with another value and no text that changes `inputValue`,
+  the rollback writes the text the label cache has for that value, and `""` when it has none, as
+  on master. The picked text is never kept as that value's label: for an existing record whose
+  name is not cached (a paginated list, a server-side dedupe), it would silently show a wrong
+  name. A write equal to the text already shown is skipped (kept, pinned by the row "a refusal
+  whose pick showed the kept value's own text").
+- **Kept:** the first fix (a commit that changes the value and the text together drops the
+  pick's rollback record; the text becomes the value's label), the review rows, the dropped
+  `markLabel` calls, the 2.2 wording.
+- **Consequence, accepted:** the dogfood `CreateRepro` shape (`label={query}` on the create
+  option) is wiped again: the parent's `setText("Zed")` repeats the text shown and the Root
+  cannot see it. Documented: a create option's text must differ from the name
+  (`Create "Zed"`), or the parent sets a text that differs from what is shown (recipe,
+  `combobox.md` 2.2 / 5.5, SKILL.md).
+- **Rows:** `""` for the value alone, the `label={query}` create in a transition and urgently,
+  and a pick answered with another, uncached existing record; the rows of the earlier entries
+  stand except those for the reverted rule.

@@ -208,7 +208,7 @@ reason given) in exactly these cases, and nowhere else:
 | --- | --- | --- | --- |
 | Typing, cut, paste, IME composition, browser autofill | the input's DOM value | `"activate"` | the `input` event |
 | An option is accepted (Enter, click) | the option's `label` prop, else its `textContent` trimmed, read **at that moment** from the DOM | `"activate"` | the `keydown` / `click` |
-| The accepted option's action rejects, or a controlled parent does not adopt the value, unless the parent set `inputValue` together with the value it committed instead (below) | the text of the committed value (the label cache, 2.3); nothing when the cache has no text for it or the input already shows that text | `"dismiss"` | `undefined` |
+| The accepted option's action rejects, or a controlled parent does not adopt the value, unless the parent set `inputValue` together with the value it committed instead (below) | the text of the committed value (the label cache, 2.3), `""` when the cache has none; nothing when the input already shows that text | `"dismiss"` | `undefined` |
 | Focus leaves with text that is not the selection's label: unmatched text with `allowCustomValue` off, or, in either mode, the unedited text of a label an Option refreshed since (2.3) | the committed value's label (cache), or `""` when `value` is `null` | `"dismiss"` | the `focusout` |
 | Escape while the listbox is closed (no open on its way) and the text differs from the committed value's text (section 8) | single: the optimistic selection's label (cache), the committed custom value with `allowCustomValue`, or `""` when `value` is `null`; `multiple`: `""` | `"dismiss"` | the `keydown` |
 | `Clear` | `""` | `"activate"` | the `click` |
@@ -238,11 +238,12 @@ that answers the pick with **another value and a text for it in the same update*
 new" option, `new:Zed`, answered with the created record's id and `"Zed"`, urgently or in one
 transition) has chosen the text: the rollback of the third row does not run over it, and the
 text becomes the label of the value committed (2.3). A parent that commits another value
-**alone** gets the rollback to the label cache's text for the value it committed. When the
-cache has no text for that value (a record just created), there is nothing to roll back to: the
-text in the input stays and becomes its entry, as for any value changed alone (2.3). The Root
-cannot see a `setText` that repeats the text already shown (the create option's `label` is the
-typed name), so that parent is served by this case.
+**alone** gets the rollback to the label cache's text for the value it committed, and `""` when
+the cache has none (a record just created, or an existing one no Option has shown): the picked
+text is never kept for it, since it may name another record. The Root sees the parent's text
+only as a change of `inputValue`: a `setText` that repeats the text already shown is a value
+set alone. So a create option's text must differ from the name it creates (`Create "Zed"`,
+not `label="Zed"`), or the parent must set a text that differs from what the input shows.
 
 ### 2.3 The label cache
 
@@ -949,9 +950,10 @@ closed with the typed text intact.
 A controlled **`value`** parent that does not adopt an accepted option (an "update on success"
 parent whose save failed and was caught) gets the rollback of 2.2: text and `data-selected`
 revert with no error. The listbox was closed by the pick and stays closed, as after a
-rejection (5.2). One that commits a different value **with** its text in the same update (a
-created record's id for a "create new" option) is not refusing the text: the text it set stays
-(2.2).
+rejection (5.2). One that commits a different value **with** a changed text in the same update
+(a created record's id for a "create new" option labelled `Create "Zed"`) is not refusing the
+text: the text it set stays (2.2). A different value with no text, or with the text already
+shown, gets that value's known text, or `""`.
 
 A controlled **`open`** without `openChangeAction` (conventions 3.9.14): the pick's close is
 performed at once and told to `onOpenChange(false, { reason: "activate" })`; typing cannot open

@@ -40,3 +40,10 @@ rollback wrote `labelFor(newId) === ""`. Second part of the fix: the settle roll
 *known* label for the committed value, and skips a write equal to the current text; a non-null
 committed value with no entry learns the input's text (2.3 "value changed alone"). Both parts
 needed (verified by reverting each: master 7/8 rows fail, first fix alone 3 fail).
+
+## R1 decided by the user: empty field (2026-12-06)
+
+Reverted the "unknown value keeps the text" branch: rollback writes `labelFor(committed)` (""
+when unknown) unless equal to the shown text. The `label={query}` create shape is wiped again
+(accepted, documented: create option text must differ from the name). Rows pin "" for value
+alone, label={query} (transition, urgent), and redirect to an uncached existing record.
