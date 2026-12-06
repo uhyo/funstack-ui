@@ -1,12 +1,6 @@
 "use client";
 import { useCallback, useLayoutEffect } from "react";
-import type {
-  ComponentPropsWithRef,
-  CSSProperties,
-  KeyboardEvent,
-  PointerEvent,
-  ReactNode,
-} from "react";
+import type { ComponentPropsWithRef, CSSProperties, KeyboardEvent, ReactNode } from "react";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useLatest } from "../internal/use-latest.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
@@ -15,7 +9,7 @@ import { usePopoverTrigger } from "../internal/overlay/use-popover-trigger.js";
 import { availability, useRender } from "../internal/use-render.js";
 import { registerSubmenuHover, useMenuContext } from "./menu-context.js";
 import { hasModifier, isRtl } from "./menu-dom.js";
-import { scheduleHoverClose } from "./menu-hover.js";
+import { listenHover, scheduleHoverClose } from "./menu-hover.js";
 import type { MenuItemProps } from "./menu-item.js";
 import { openMenuWithFocus } from "./menu-trigger.js";
 import type { MenuTriggerState } from "./menu-trigger.js";
@@ -122,7 +116,7 @@ export function MenuSubmenuTrigger({
     open(event.nativeEvent);
   };
 
-  // Hover intent (design/components/menu.md 7), shared by the pointer handlers and a
+  // Hover intent (design/components/menu.md 7), shared by the native pointer listeners and a
   // press-drag-release gesture of a context menu, whose captured pointer never enters this element
   // (context-menu.md 2.6).
   const hoverEnter = (native: Event) => {
@@ -141,12 +135,23 @@ export function MenuSubmenuTrigger({
   const submenuPopupRef = menu.popover.popupRef;
   const latestHover = useLatest({ enter: hoverEnter, leave: hoverLeave });
   const hoverRef = useCallback(
-    (element: HTMLElement) =>
-      registerSubmenuHover(element, {
+    (element: HTMLElement) => {
+      const unregister = registerSubmenuHover(element, {
         enter: (event) => latestHover.current.enter(event),
         leave: (event) => latestHover.current.leave(event),
         popup: () => submenuPopupRef.current,
-      }),
+      });
+      // Native listeners, so `details.event` is the `pointerenter` / `pointerleave` (#286).
+      const unlisten = listenHover(
+        element,
+        (event) => latestHover.current.enter(event),
+        (event) => latestHover.current.leave(event),
+      );
+      return () => {
+        unregister();
+        unlisten();
+      };
+    },
     [latestHover, submenuPopupRef],
   );
 
@@ -166,12 +171,6 @@ export function MenuSubmenuTrigger({
         onKeyDown(event);
       },
       onPointerMove: item.libraryProps.onPointerMove,
-      onPointerEnter: (event: PointerEvent<HTMLButtonElement>) => {
-        if (event.pointerType !== "touch") hoverEnter(event.nativeEvent);
-      },
-      onPointerLeave: (event: PointerEvent<HTMLButtonElement>) => {
-        if (event.pointerType !== "touch") hoverLeave(event.nativeEvent);
-      },
     },
     // A click opens (or moves focus into the open submenu); it never closes.
     onActivate: (event) => open(event.nativeEvent),

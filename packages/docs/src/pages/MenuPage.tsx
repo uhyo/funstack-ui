@@ -744,7 +744,10 @@ export function MenuPage() {
         <li>
           <strong>Hover intent</strong> for submenus: the submenu opens <code>delay</code> ms (100)
           after the pointer enters its trigger and closes <code>closeDelay</code> ms (150) after the
-          pointer leaves both, unless keyboard focus is inside it. Touch never opens on hover.
+          pointer leaves both, unless keyboard focus is inside it. Touch never opens on hover.{" "}
+          <code>details.event</code> is the <code>pointerenter</code> on the trigger for the open (
+          <code>"activate"</code>) and the <code>pointerleave</code> that started the close delay
+          for the close (<code>"dismiss"</code>).
         </li>
         <li>
           <strong>Tab closes immediately</strong>, without asking <code>openChangeAction</code>: a

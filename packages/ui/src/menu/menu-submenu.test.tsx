@@ -290,6 +290,11 @@ describe("submenus", () => {
       expect(isOpen(sub())).toBe(true);
       expect(calls.at(-1)!.autofocus).toBeNull();
       expect(item("move")).toHaveFocus();
+      // The native `pointerenter` (#286), not the `pointerover` React builds its enter from.
+      const { reason, event } = subAction.mock.calls[0]![1];
+      expect(reason).toBe("activate");
+      expect(event?.type).toBe("pointerenter");
+      expect(event?.target).toBe(item("move"));
     });
 
     it("leaving before the delay cancels; touch never opens; a custom delay applies", async () => {
@@ -324,6 +329,39 @@ describe("submenus", () => {
       expect(isOpen(sub())).toBe(false);
       expect(subAction.mock.calls.at(-1)![0]).toBe(false);
       expect(subAction.mock.calls.at(-1)![1].reason).toBe("dismiss");
+      // The Popup's native `pointerleave` (#286), not React's `pointerout`.
+      expect(subAction.mock.calls.at(-1)![1].event?.type).toBe("pointerleave");
+      expect(subAction.mock.calls.at(-1)![1].event?.target).toBe(sub());
+    });
+
+    it("leaving the SubmenuTrigger reports its native `pointerleave` (#286)", async () => {
+      const { subAction } = await setup();
+      fireEvent.pointerEnter(item("move"), { pointerType: "mouse" });
+      await advance(110);
+      expect(isOpen(sub())).toBe(true);
+      fireEvent.pointerLeave(item("move"), { pointerType: "mouse" });
+      await advance(160);
+      expect(isOpen(sub())).toBe(false);
+      const [open, { reason, event }] = subAction.mock.calls.at(-1)!;
+      expect(open).toBe(false);
+      expect(reason).toBe("dismiss");
+      expect(event?.type).toBe("pointerleave");
+      expect(event?.target).toBe(item("move"));
+    });
+
+    // React builds `onPointerEnter` / `onPointerLeave` from `pointerover` / `pointerout`; the
+    // hover intent listens to the native boundary events only (#286).
+    it("`pointerover` / `pointerout` alone start no hover intent", async () => {
+      const { subAction } = await setup();
+      fireEvent.pointerOver(item("move"), { pointerType: "mouse" });
+      await advance(500);
+      expect(subAction).not.toHaveBeenCalled();
+      fireEvent.pointerEnter(item("move"), { pointerType: "mouse" });
+      await advance(110);
+      expect(isOpen(sub())).toBe(true);
+      fireEvent.pointerOut(item("move"), { pointerType: "mouse" });
+      await advance(500);
+      expect(isOpen(sub())).toBe(true);
     });
 
     it("keyboard focus inside the submenu blocks the hover close", async () => {

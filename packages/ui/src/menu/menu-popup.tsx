@@ -6,7 +6,6 @@ import type {
   FocusEvent,
   KeyboardEvent,
   MouseEvent,
-  PointerEvent,
   ReactNode,
   ViewTransitionClass,
 } from "react";
@@ -34,7 +33,7 @@ import type { DataAttributes } from "../internal/use-render.js";
 import { claimPress, MenuListContext, useMenuContext } from "./menu-context.js";
 import type { MenuListContextValue } from "./menu-context.js";
 import { edgeItem, hasModifier, ITEM_SELECTOR } from "./menu-dom.js";
-import { scheduleHoverClose } from "./menu-hover.js";
+import { listenHover, scheduleHoverClose } from "./menu-hover.js";
 import { listenOutside } from "./menu-outside.js";
 import { MENU_POINT_HREF, MENU_POINT_RULES, pointStyle } from "./menu-point.js";
 import { useMenuKeyboard } from "./use-menu-keyboard.js";
@@ -335,6 +334,10 @@ export function MenuPopup({
             "focusing steps, which fight the menu's item focus."
           : null),
   );
+  // The submenu's hover intent (design/components/menu.md 7): entering the Popup cancels the
+  // close delay, leaving it starts it again. Native listeners, so `details.event` is the
+  // `pointerleave` itself (`listenHover`).
+  const latestMenu = useLatest(menu);
   const pressRef = useCallback(
     (element: HTMLElement) => {
       checkElement?.(element);
@@ -342,9 +345,19 @@ export function MenuPopup({
       // Native, so it runs before React's root listener dispatches to the region.
       const onPointerDown = (event: Event) => claimPress(event);
       element.addEventListener("pointerdown", onPointerDown);
-      return () => element.removeEventListener("pointerdown", onPointerDown);
+      const unlistenHover = submenu
+        ? listenHover(
+            element,
+            () => latestMenu.current.timers.cancelClose(),
+            (event) => scheduleHoverClose(latestMenu.current, event),
+          )
+        : undefined;
+      return () => {
+        element.removeEventListener("pointerdown", onPointerDown);
+        unlistenHover?.();
+      };
     },
-    [checkElement],
+    [checkElement, submenu, latestMenu],
   );
   const ref = useMergedRefs(setElement, pressRef, placementRef);
 
@@ -403,14 +416,6 @@ export function MenuPopup({
     onContextMenu: (event: MouseEvent<HTMLElement>) => {
       event.preventDefault();
     },
-    ...(submenu && {
-      onPointerEnter: (event: PointerEvent<HTMLElement>) => {
-        if (event.pointerType !== "touch") menu.timers.cancelClose();
-      },
-      onPointerLeave: (event: PointerEvent<HTMLElement>) => {
-        if (event.pointerType !== "touch") scheduleHoverClose(menu, event.nativeEvent);
-      },
-    }),
     ...placement.dataAttributes,
     "data-context": point !== null ? "" : undefined,
     "data-submenu": dataAttr(submenu),
