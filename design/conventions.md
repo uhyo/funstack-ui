@@ -1236,8 +1236,10 @@ The contract:
    development warning. Of two contradicting calls the library takes the one that loses
    nothing.
 4. **What is put back** is what the user saw when the request was made: for TextField the text
-   `next`; for NumberField the text as it was typed when the commit came from typed text, and
-   the formatted value (`format(next)`) when it came from a step (a key, a button, the wheel).
+   `next`; for NumberField the formatted value (`format(next)`), for typed text as for a step (a
+   key, a button, the wheel): a typed commit already shows `format(next)` while it is pending
+   (number-field.md 2.4), so `12.0` comes back as `12`. The number is kept; only its formatting
+   is normalised.
    The characters on screen do not change at any point (the draft, then the optimistic value,
    then the draft again), so the caret stays, and the library writes no text the platform would
    stop counting as the user's edit (3.3.1 rule 3).

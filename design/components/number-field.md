@@ -561,9 +561,10 @@ Subpath `@funstack/ui/number-field`; the root entry re-exports the namespace.
 conventions 2.4.2, the contract TextField has). Controlled or not, when the latest commit's
 action called it and no draft is open at the settle:
 
-- **The draft is put back**: the text as it was typed when the gesture was typed text (not
-  re-formatted: `1.0` stays `1.0`), and `format(next)` when it was a step, a hold or a wheel
-  event. The characters on screen do not change.
+- **The draft is put back** as `format(next)`, whatever the gesture: a typed commit already
+  shows that text while it is pending (2.4), so typed `12.0` comes back as `12` and `1200` as
+  `1,200`. The number is kept, only its formatting is normalised, and the characters on screen
+  do not change after the dispatch.
 - **Nothing is written.** `state.value` is the saved number again, `state.text` the kept text,
   `state.unsaved` is `true`; Root and Input lose `data-pending` and carry `data-unsaved`.
 - **The hidden input holds the draft's number** for as long as the draft is kept, as for an

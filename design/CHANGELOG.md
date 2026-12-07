@@ -23090,3 +23090,15 @@ Field call).**
   recommended pattern (a Field, `keepDraft(message)` and the app's toast), and the "adopt the
   text and keep your own flag" recipe is gone. Also the skill's items 3, 4 and 5, and the
   playground's notes textarea.
+
+## 2026-12-07, #300: a refused typed NumberField commit puts back `format(next)` (`dev/300`)
+
+**Amended: conventions 2.4.2 item 4, number-field.md 4.1 ("The draft is put back").** PO
+decision, on the open question of the entry above. NumberField puts back `format(next)` for every
+refused gesture, typed text included. Why: the no-change rule wins over the exact characters. A
+typed commit already shows `format(next)` while it is pending, because its step clears the draft
+(2.4). Putting the typed characters back made non-canonical text flicker (`12.0`, `12`, `12.0`)
+and moved the caret to the end. Now nothing on screen changes after the dispatch: the number the
+user typed is kept, and only its formatting is normalised. Tests: the jsdom row types `12.0` and
+gets `12`. Browser rows for `12.0` → `12` and `1200` → `1,200` check that the caret set after the
+dispatch stays through the settle.

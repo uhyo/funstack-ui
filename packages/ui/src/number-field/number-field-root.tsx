@@ -397,10 +397,6 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
   const draftRef = useRef<string | null>(null);
   const [kept, setKept] = useState<KeptDraft | null>(null);
   const keptRef = useRef<KeptDraft | null>(null);
-  /** The typed text of the commit being dispatched (`commitDraft`), read by `onCommit`. */
-  const typedText = useRef<string | null>(null);
-  /** The text the latest writing commit was dispatched for (`onCommit`). */
-  const commitText = useRef<string>("");
   /** A commit left the draft unsaved (conventions 3.3.1 rule 11); survives an edit. */
   const [unsavedMark, setUnsavedMark] = useState(false);
   const unsavedRef = useRef(false);
@@ -520,11 +516,6 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
     },
     // `announceValue` is declared below; this runs in an event, long after the render.
     onCommit: (next, source, reason) => {
-      // What `keepRefused` puts back if this commit's action calls `keepDraft()` (2.4.2 item 4).
-      commitText.current =
-        source === "input" && typedText.current !== null
-          ? typedText.current
-          : formatter.format(next);
       if (reason === "activate" && source !== "input" && source !== null) announceValue(next);
     },
     // `keepRefused` is declared below; this runs at a settle, long after the render.
@@ -619,8 +610,9 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
    */
   const keepRefused = (next: number | null, message: string | undefined): void => {
     if (draftRef.current !== null) return;
-    // `onKeptDraft` is called for the latest commit only, whose text `onCommit` recorded.
-    const text = commitText.current;
+    // `format(next)` for every gesture, typed text included: the text the commit showed while it
+    // was pending, so nothing on screen changes (conventions 2.4.2 item 4).
+    const text = formatter.format(next);
     const token: KeptDraft = { text, value: next, kind: "refused" };
     draftRef.current = text;
     keptRef.current = token;
@@ -698,10 +690,8 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
         }
       }
       openGesture();
-      typedText.current = open;
       step(parsed, "input", "activate", event);
       commit("input", "activate", event);
-      typedText.current = null;
     },
     [
       clearDraft,

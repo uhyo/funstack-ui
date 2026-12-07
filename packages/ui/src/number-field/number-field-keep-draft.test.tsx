@@ -101,7 +101,7 @@ const dismissals = (change: ReturnType<typeof vi.fn<Change>>) =>
   change.mock.calls.filter(([, d]) => d.reason === "dismiss").map(([n]) => n);
 
 renderBoth("NumberField: details.keepDraft() (#300)", (mode) => {
-  it("typed commit refused: the text as typed, saved value, hidden input holds the draft, no dismiss", async () => {
+  it("typed commit refused: format(next) as shown while pending, saved value, hidden input holds the draft, no dismiss", async () => {
     const reportError = vi.fn();
     vi.stubGlobal("reportError", reportError);
     const errors = silenceErrors();
@@ -119,17 +119,17 @@ renderBoth("NumberField: details.keepDraft() (#300)", (mode) => {
         }}
       />,
     );
-    typeText("1.0");
-    // `1.0` is the saved number: typing `12.0` instead (a different value, kept as typed).
+    // Non-canonical text: the commit shows `12` while pending, and `12` is what comes back.
     typeText("12.0");
     blur();
     expectPending(root());
+    expect(input().value).toBe("12");
     expectUnsaved(false);
     const from = seen.length;
     await act(async () => d.resolve());
     await flushMicrotasks(2);
-    expect(input().value).toBe("12.0");
-    expect(seen.at(-1)).toMatchObject({ value: 1, text: "12.0", unsaved: true, pending: false });
+    expect(input().value).toBe("12");
+    expect(seen.at(-1)).toMatchObject({ value: 1, text: "12", unsaved: true, pending: false });
     expectUnsaved(true);
     expectNotPending(root());
     expect(hidden().value).toBe("12");

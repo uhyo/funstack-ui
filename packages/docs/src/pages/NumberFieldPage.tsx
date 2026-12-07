@@ -215,8 +215,9 @@ export function NumberFieldPage() {
       <p>
         When the latest commit's action calls <code>details.keepDraft()</code> and the user has not
         started typing again, controlled or not: the gesture's text stays on screen as a draft
-        (typed text as typed, a step's value formatted), <code>state.value</code> is the saved
-        number and <code>state.unsaved</code> is <code>true</code>, so the Root and the Input lose{" "}
+        (formatted, as it showed while the save ran: typed <code>12.0</code> comes back as{" "}
+        <code>12</code>), <code>state.value</code> is the saved number and{" "}
+        <code>state.unsaved</code> is <code>true</code>, so the Root and the Input lose{" "}
         <code>data-pending</code> and carry <code>data-unsaved</code>. The hidden input holds the
         draft's number, so a form posts it. Enter on the unchanged text tries again (one step and
         one commit); a blur dispatches nothing. A step uses the draft as its base. Escape, a form

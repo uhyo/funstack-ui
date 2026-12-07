@@ -189,8 +189,6 @@ describe("NumberField: keepDraft() with real keys (#300)", () => {
     render(<Line action={action} />);
     await flushMicrotasks();
     await user.click(field());
-    // Canonical text: a typed commit re-formats at its dispatch (number-field.md 2.4), so only
-    // text equal to `format(next)` keeps every character (memo/developer/issue-300.md).
     await user.keyboard("{ControlOrMeta>}a{/ControlOrMeta}12");
     field().setSelectionRange(1, 1);
     await user.keyboard("{Enter}");
@@ -208,4 +206,28 @@ describe("NumberField: keepDraft() with real keys (#300)", () => {
     const form = screen.getByTestId("form") as HTMLFormElement;
     expect(new FormData(form).get("qty")).toBe("12");
   });
+
+  // Non-canonical text (conventions 2.4.2 item 4): the typed commit shows `format(next)` from its
+  // dispatch, and the refusal puts back that same text, so the caret set after the dispatch stays.
+  for (const [typed, shown, posted] of [
+    ["12.0", "12", "12"],
+    ["1200", "1,200", "1200"],
+  ] as const) {
+    it(`non-canonical ${typed}: ${shown} from the dispatch, kept through the settle with the caret`, async () => {
+      const action = vi.fn<(next: number | null) => void>();
+      render(<Line action={action} />);
+      await flushMicrotasks();
+      await user.click(field());
+      await user.keyboard(`{ControlOrMeta>}a{/ControlOrMeta}${typed}`);
+      await user.keyboard("{Enter}");
+      expect(field().value).toBe(shown);
+      field().setSelectionRange(1, 1);
+      await settle(() => expect(field()).toHaveAttribute("data-unsaved", ""));
+      expect(field().value).toBe(shown);
+      expect([field().selectionStart, field().selectionEnd]).toEqual([1, 1]);
+      expect(document.activeElement).toBe(field());
+      const form = screen.getByTestId("form") as HTMLFormElement;
+      expect(new FormData(form).get("qty")).toBe(posted);
+    });
+  }
 });

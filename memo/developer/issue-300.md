@@ -15,6 +15,9 @@
 - Plan question 7 (a warning when keepDraft leaves nothing unsaved): none added. Edge case: with
   an adopting parent inside a Field, the message still shows.
 
+## Resolved: option A (PO, 2026-12-07): format(next) for typed text too
+Was the open question below.
+
 ## Open question sent to team-lead
 number-field.md 4.1 says "typed text as typed (`1.0` stays `1.0`)" AND "characters do not change".
 A typed commit re-formats at dispatch, because `step` clears the draft. So non-canonical text
