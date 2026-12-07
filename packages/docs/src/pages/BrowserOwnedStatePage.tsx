@@ -134,7 +134,9 @@ export function BrowserOwnedStatePage() {
         pages have a <strong>Two modes</strong> section). Without any controlled value, default
         value, change action or <code>on*</code> handler it runs in{" "}
         <a href="#js-free-mode">JS-free mode</a>: the browser owns the state and nothing runs when
-        it changes. Add any of them and the component switches to <strong>library mode</strong>: the
+        it changes (except, for an overlay under an{" "}
+        <a href="/concepts/event-log#js-free">EventLogProvider</a>, a log entry once it has
+        hydrated). Add any of them and the component switches to <strong>library mode</strong>: the
         native interaction is intercepted, the state is React state changed in a transition, and
         triggers get optimistic data attributes and <code>data-pending</code>. The parts and the
         markup are the same in both. The mode is decided on the first render; switching between them

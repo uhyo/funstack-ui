@@ -87,7 +87,8 @@ export interface PopoverRootProps {
  *
  * Without `open`, `defaultOpen`, `openChangeAction` and `onOpenChange` the Popover runs in
  * **JS-free mode**: the Trigger is a native `popovertarget` invoker and the browser owns
- * everything. With any of them it runs in **library mode**: opening and the closes the user asks
+ * everything (an `EventLogProvider` above still logs each open and close, as facts, once
+ * hydrated). With any of them it runs in **library mode**: opening and the closes the user asks
  * a part for are requests, transitions through `openChangeAction` (the Trigger shows
  * `data-pending`, content renders from committed state, `showPopover()` / `hidePopover()` run
  * when the change has committed); dismissals are the browser's facts, reported to

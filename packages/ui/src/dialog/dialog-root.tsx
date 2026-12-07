@@ -121,7 +121,8 @@ const closeDialog = (dialog: HTMLDialogElement, returnValue: string): void => {
  *
  * Without `open`, `defaultOpen`, `openChangeAction` and `onOpenChange` the Dialog runs in
  * **JS-free mode**: the Trigger is a native `command="show-modal"` invoker and the browser owns
- * everything. With any of them it runs in **library mode**: opening is a request, a transition
+ * everything (an `EventLogProvider` above still logs each open and close, as facts, once
+ * hydrated). With any of them it runs in **library mode**: opening is a request, a transition
  * (the Trigger shows `data-pending`, content renders from committed state, `showModal()` runs
  * when it has committed), and so is a close a part asks for (Close, Form, a foreign close
  * command: `openChangeAction(false)` is awaited, `close(returnValue)` runs when it has

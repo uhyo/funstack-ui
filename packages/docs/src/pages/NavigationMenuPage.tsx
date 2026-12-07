@@ -136,6 +136,10 @@ export function NavigationMenuPage() {
           ["Controlled `open={false}`", "the library", "none", "–"],
         ]}
       />
+      <p>
+        Under an <a href="/concepts/event-log">EventLogProvider</a> the reasons above are logged in
+        both modes; in JS-free mode as facts after hydration, the panel&apos;s opens included.
+      </p>
       <ul>
         <li>
           <strong>Opens on a click only</strong> (Enter and Space are the native click), never on

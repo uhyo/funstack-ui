@@ -96,7 +96,10 @@ export function MenuPage() {
         <li>
           <strong>A submenu is a nested Root</strong> whose trigger is a{" "}
           <code>Menu.SubmenuTrigger</code>, an item of the parent menu. Submenus are DOM descendants
-          of their parent popup: nothing is portalled.
+          of their parent popup: nothing is portalled. In the{" "}
+          <a href="/concepts/event-log#scope">event log</a> a submenu&apos;s entries equal its
+          parent&apos;s; wrap the submenu&apos;s Root in{" "}
+          <code>&lt;EventLogProvider id=&quot;…&quot;&gt;</code> to tell them apart.
         </li>
         <li>
           No Portal, Positioner, Arrow or Close part. A "Cancel" item is an <code>Item</code> with

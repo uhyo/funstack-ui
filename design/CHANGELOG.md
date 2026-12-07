@@ -22860,3 +22860,34 @@ Reasoning worth keeping:
   event.
 - Submenus: a `submenu` flag or a depth was rejected under the minimal-entry rule and the root
   rule of #293 (every entry belongs to a component root; the instance is named by `scope`).
+
+## 2026-12-07, #299: the event log in JS-free mode, implemented (`dev/299`)
+
+Implements conventions 16.6 and the 16.3 submenu docs (`memo/architect/299-plan.md`). No rule
+changed.
+
+- Emit point: `OverlayRootPopupChannel.logShown` (use-overlay-root.ts), called by the Popups'
+  own listeners through `logShownIfChanged` (overlay-show.ts), which keeps the last logged state
+  per element in a `WeakMap` and reads `:popover-open` / `dialog.open`. Popover-based Popups log
+  from `toggle` (use-popover-popup.ts); the dialog Popup logs opens from a new `toggle` listener
+  and closes from its `close` handler (dialog-popup.tsx). Both log the state found at attach
+  (callback ref, after hydration) as `"platform"`.
+- Plan step 5: a JS-free Close part with `action` does close (it records an `"activate"` intent
+  and calls `hidePopover()` / `close()` once the action settled), so no stop.
+- Found: the `popovertarget` close intent was recorded in library mode only; it is now recorded in
+  both, so a Trigger or a consumer's `popovertarget` close is `"activate"`. A followed
+  `NavigationMenu.Link` in JS-free mode hid the panel with no intent (a `"dismiss"`); it now
+  records an `"activate"` intent first, as library mode's request does.
+- Tests: the JS-free block of the shared event-log suite (`jsFreeCloses` in the open-state suite
+  config; Popover, Dialog, AlertDialog, Drawer, NavigationMenu), `event-log-jsfree.test.tsx`
+  (Close with action, consumer invokers, `Dialog.Form`, Link, nesting, DOM state over
+  `newState`, unmount, provider id change), and JS-free rows in `event-log.browser.test.tsx`
+  (Trigger, Escape and light dismiss of a Popover; Dialog Close and Escape; AlertDialog Cancel
+  and Action; two NavigationMenu Items; InterestTrigger, Chromium only, with the no-op elsewhere
+  asserted; a Popover inside a closing Dialog; a real click before `hydrateRoot`).
+- Mutations: removing the last-logged guard fails the queued-toggle-at-hydration and
+  merged-toggle rows; reading `newState` instead of the DOM fails the "hidden before the log hears
+  its open" row (a coalesced `toggle` alone carries the final `newState`, so only a listener that
+  changes the state first tells them apart); restoring the library-only `popovertarget` intent
+  fails the Trigger-close rows (jsdom and browser); dropping the Link's intent fails the Link row.
+

@@ -326,6 +326,13 @@ export interface OverlayOpenStateConfig<D extends OverlayDetailsLike> {
    * context (`useIntents`) and opens the popup (`open`: natively; omit when `render` already opens
    * it, as Menu's `defaultOpen`, whose library mode would cancel a native open).
    */
+  /**
+   * The component has a JS-free mode (conventions 16.6): the names of the `partCloses` that close
+   * the popup natively there (a `commandfor` / `popovertarget` invoker), each logged as an
+   * `"activate"` fact. Omit for a component without one (Menu, Combobox, MultiSelect,
+   * HoverCard): the JS-free event log rows do not run.
+   */
+  readonly jsFreeCloses?: readonly string[];
   readonly closeIntents?: {
     readonly render: (probe: ReactNode) => ReactNode;
     readonly useIntents: () => CloseIntents;

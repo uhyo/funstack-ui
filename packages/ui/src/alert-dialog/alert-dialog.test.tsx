@@ -53,6 +53,7 @@ async function openThroughTrigger(user: ReturnType<typeof setupUser>): Promise<v
 
 describeOverlayOpenState<AlertDialogOpenChangeDetails>({
   name: "AlertDialog",
+  jsFreeCloses: ["the Cancel part", "the Action part without action"],
   Harness: AlertHarness,
   isOpen: () => popup().open,
   spyOpen: spyShowModal,

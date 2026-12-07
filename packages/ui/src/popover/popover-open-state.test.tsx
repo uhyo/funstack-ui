@@ -14,6 +14,7 @@ import { Harness, trigger } from "../__tests__/popover-harness.js";
 describeOverlayOpenState<PopoverOpenChangeDetails>({
   ...popoverLikeDriver(),
   name: "Popover",
+  jsFreeCloses: ["the Trigger"],
   Harness,
   partCloses: [
     {

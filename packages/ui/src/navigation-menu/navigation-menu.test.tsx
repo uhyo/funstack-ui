@@ -86,6 +86,7 @@ const isOpen = (element: Element = popup()) => element.matches(":popover-open");
 describeOverlayOpenState<NavigationMenuOpenChangeDetails>({
   ...popoverLikeDriver(),
   name: "NavigationMenu",
+  jsFreeCloses: ["the Trigger"],
   component: "navigation-menu",
   Harness,
   partCloses: [
