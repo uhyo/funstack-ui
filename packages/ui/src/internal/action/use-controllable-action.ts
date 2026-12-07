@@ -161,6 +161,12 @@ export interface Refusal {
   readonly message: string | undefined;
   /** No later dispatch (or fact) has superseded this one. */
   readonly latest: boolean;
+  /**
+   * The owner's effects are connected at the settle: not unmounted, not hidden by an
+   * `<Activity>`. A `keepDraft()` that settles after the owner left has no effect (conventions
+   * 2.4.2 items 2 and 12): its message must not reach a Field the control is no longer in.
+   */
+  readonly connected: boolean;
 }
 
 /** One uncontrolled reducer-mode dispatch of a burst; `resolved` once its action resolved. */
@@ -397,6 +403,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
             keptDraft,
             message: keptDraft ? keepDraft?.message : undefined,
             latest: id === latest.current,
+            connected: connected.current,
           });
           // The action called `details.reject()` (2.4.1): the rejection path above and below,
           // minus the boundary and `reportError`, whether latest, superseded or owner gone.

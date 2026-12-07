@@ -6,6 +6,7 @@ import { callAction, isKeptDraft } from "./call-action.js";
 import type { KeepDraftRecord } from "./call-action.js";
 import type { ActionDetails, ChangeAction, ChangeReason } from "../types.js";
 import { useActionTrigger } from "./use-action-trigger.js";
+import { useConnected } from "./use-connected.js";
 import { useControllableAction } from "./use-controllable-action.js";
 import { useLatest } from "../use-latest.js";
 
@@ -195,6 +196,8 @@ export function useStepCommit<T, V, S, F extends object>(
   );
   /** The source of the commit being dispatched, read by `runCommit` when it starts. */
   const dispatchSource = useRef<S | null>(null);
+  /** Whether the owner is mounted and shown: a kept draft settling later has no effect. */
+  const connected = useConnected();
 
   /**
    * A rejected stateless commit ended its kept draft while a writing commit was in flight: the
@@ -217,7 +220,8 @@ export function useStepCommit<T, V, S, F extends object>(
       } catch (error) {
         // `keepDraft()` on an invalid draft that is already kept: it stays (a bare `return`).
         if (isKeptDraft(error)) {
-          stateless.handlers.onKept(keep?.message);
+          // No effect once the owner left (conventions 2.4.2 items 2 and 12).
+          if (connected.current) stateless.handlers.onKept(keep?.message);
           throw error;
         }
         // Yield once to leave the commit's transition, as the writing path below does
@@ -252,7 +256,7 @@ export function useStepCommit<T, V, S, F extends object>(
       // `keepDraft()` (2.4.2): the latest commit's text is put back, in both modes, and the
       // preview channel stays on its number (no `"dismiss"`). A superseded one changes nothing.
       if (isKeptDraft(error)) {
-        if (seq === commitSeq.current) {
+        if (seq === commitSeq.current && connected.current) {
           // The value the gesture reached is the control's draft now, not `live`: a later
           // pending step (the `"dismiss"` notice at the draft's end) must show the saved value.
           liveRef.current = null;

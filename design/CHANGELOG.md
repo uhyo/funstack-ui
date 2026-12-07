@@ -23116,3 +23116,24 @@ control is not `unsaved`. It runs before paint. The commit of the settle still h
 `Field.Error` and its id together, so no id dangles. Rows: the TextField and NumberField
 adopting parents inside a Field show no `Field.Error`, and get `aria-invalid="false"` and no
 `data-invalid`. Removing the effect makes both rows fail.
+
+## 2026-12-07, #300 review follow-ups (`dev/300`, `memo/reviewer/review-300.md`)
+
+**Amended: internal-hooks.md 3.4 (`onReject`'s `connected`), field-form.md 2.2 (the pseudo-code
+names `reportRefusal`).** Item 1 (the message tied to `data-unsaved`) is the entry above.
+- Item 2: a `keepDraft()` that settles after the control unmounted, or after an `<Activity>` hid
+  it, reported its message to the Field. The Field then showed an error with no control in it,
+  and nothing ever removed it. This breaks conventions 2.4.2 items 2 and 12 (no effect once the
+  owner is gone). The fix:
+  - `useControllableAction` tells `onReject` whether the owner is `connected` at the settle;
+  - TextField's writing and stateless refusals act only when it is;
+  - `useStepCommit` checks `useConnected` in both kept branches.
+  Rows, for both controls: a writing commit and an invalid stateless commit, each unmounted or
+  hidden before the settle, show no message and no `data-invalid`, and nothing is kept on reveal.
+  TextField also has a row where a shown message leaves when the control unmounts, which covers
+  the `useFieldControl` cleanup; removing that cleanup now fails it.
+- Item 3: new rows for `useStepCommit`'s `seq` check (commit 12 refused slowly after commit 13
+  resolved, with no draft open: 12 does not come back) and for NumberField's invalid stateless
+  `keepDraft(m)` inside a Field. The mutations the review listed now fail, as do dropping either
+  `connected` check.
+- Item 5: the NumberField page says the adopt-every-step parent shows no message.

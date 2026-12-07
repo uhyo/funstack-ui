@@ -1235,6 +1235,7 @@ describe("useControllableAction: keepDraft (#300)", () => {
       },
       hook: () => hook,
       value: () => view.getByTestId("value").textContent,
+      unmount: view.unmount,
     };
   }
 
@@ -1261,6 +1262,7 @@ describe("useControllableAction: keepDraft (#300)", () => {
         keptDraft: true,
         message: "Not saved",
         latest: true,
+        connected: true,
       });
       expect(onResolve).not.toHaveBeenCalled();
       const shown = controlled ?? "";
@@ -1269,6 +1271,27 @@ describe("useControllableAction: keepDraft (#300)", () => {
       expect(reportError).not.toHaveBeenCalled();
     },
   );
+
+  it("a refusal that settles after the owner unmounted is told connected: false", async () => {
+    const { set, hook, unmount } = setupKeep();
+    const onReject = vi.fn();
+    const gate = deferred();
+    set(async (d) => {
+      await gate.promise;
+      d.keepDraft("late");
+    });
+    act(() => {
+      void hook().dispatch("a", details(), { keepDraft: true, onReject });
+    });
+    unmount();
+    await act(async () => gate.resolve());
+    expect(onReject).toHaveBeenCalledExactlyOnceWith({
+      keptDraft: true,
+      message: "late",
+      latest: true,
+      connected: false,
+    });
+  });
 
   it("a stateless dispatch: the same, and onResolve when it resolves", async () => {
     const { set, hook } = setupKeep();
@@ -1282,6 +1305,7 @@ describe("useControllableAction: keepDraft (#300)", () => {
       keptDraft: true,
       message: undefined,
       latest: true,
+      connected: true,
     });
     set(() => undefined);
     await act(async () =>
@@ -1301,6 +1325,7 @@ describe("useControllableAction: keepDraft (#300)", () => {
       keptDraft: false,
       message: undefined,
       latest: true,
+      connected: true,
     });
     const first = deferred();
     set(async (d, next) => {
@@ -1314,7 +1339,12 @@ describe("useControllableAction: keepDraft (#300)", () => {
       hook().dispatch("c", details(), { keepDraft: true, onReject });
     });
     await act(async () => first.resolve());
-    expect(onReject).toHaveBeenLastCalledWith({ keptDraft: true, message: "old", latest: false });
+    expect(onReject).toHaveBeenLastCalledWith({
+      keptDraft: true,
+      message: "old",
+      latest: false,
+      connected: true,
+    });
     const boom = new Error("boom");
     set(async (d) => {
       d.keepDraft();
@@ -1325,6 +1355,7 @@ describe("useControllableAction: keepDraft (#300)", () => {
       keptDraft: false,
       message: undefined,
       latest: true,
+      connected: true,
     });
     expect(caught).toHaveBeenCalledExactlyOnceWith(boom);
   });

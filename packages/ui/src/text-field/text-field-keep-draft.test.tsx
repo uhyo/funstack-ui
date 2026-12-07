@@ -3,7 +3,7 @@
 // The browser rows (real keys, the caret, `tooShort` after the settle, a form submitted while
 // unsaved) are in text-field.browser.test.tsx.
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { Profiler, startTransition, useState } from "react";
+import { Activity, Profiler, startTransition, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { field } from "../__tests__/drivers/text-field.js";
 import {
@@ -781,5 +781,87 @@ describe("TextField: keepDraft(message) inside a Field (#300)", () => {
     await flushMicrotasks(2);
     expect(state[0]).toBe("Not saved");
     expect(state.length).toBe(2);
+  });
+});
+
+// Review 300 item 2: a refusal that settles after the control left its Field (unmounted, or hidden
+// by an `<Activity>`) has no effect (conventions 2.4.2 items 2 and 12); and a message already shown
+// leaves with the control (`useFieldControl`'s unmount cleanup).
+describe("TextField: keepDraft(message) after the control left its Field (#300)", () => {
+  function Host({
+    show = true,
+    hidden = false,
+    action,
+    required = false,
+  }: {
+    show?: boolean;
+    hidden?: boolean;
+    action: Fn;
+    required?: boolean;
+  }) {
+    return (
+      <Field.Root name="title" data-testid="host">
+        <Field.Label>Title</Field.Label>
+        <Activity mode={hidden ? "hidden" : "visible"}>
+          {show && <TextField defaultValue="Plan" required={required} valueCommitAction={action} />}
+        </Activity>
+        <Field.Error data-testid="error" />
+      </Field.Root>
+    );
+  }
+
+  const host = () => screen.getByTestId("host");
+
+  for (const [name, text, required] of [
+    ["a writing commit", "Report", false],
+    ["an invalid stateless commit", "", true],
+  ] as const) {
+    it(`${name}: unmounted before the settle, no message on the Field`, async () => {
+      const gate = deferred();
+      const action: Fn = async (_n, details) => {
+        await gate.promise;
+        details.keepDraft("Not saved");
+      };
+      const { rerender } = render(<Host action={action} required={required} />);
+      typeText(text);
+      blur();
+      rerender(<Host action={action} required={required} show={false} />);
+      await act(async () => gate.resolve());
+      await flushMicrotasks(3);
+      expect(screen.queryByTestId("error")).toBeNull();
+      expect(host()).not.toHaveAttribute("data-invalid");
+    });
+
+    it(`${name}: hidden by an Activity before the settle, no message, nothing kept on reveal`, async () => {
+      const gate = deferred();
+      const action: Fn = async (_n, details) => {
+        await gate.promise;
+        details.keepDraft("Not saved");
+      };
+      const { rerender } = render(<Host action={action} required={required} />);
+      typeText(text);
+      blur();
+      rerender(<Host action={action} required={required} hidden />);
+      await act(async () => gate.resolve());
+      await flushMicrotasks(3);
+      expect(screen.queryByTestId("error")).toBeNull();
+      expect(host()).not.toHaveAttribute("data-invalid");
+      rerender(<Host action={action} required={required} />);
+      await flushMicrotasks(2);
+      expect(screen.queryByTestId("error")).toBeNull();
+      expect(field()).not.toHaveAttribute("data-unsaved");
+    });
+  }
+
+  it("a message already shown leaves when the control unmounts", async () => {
+    const action: Fn = async (_n, details) => details.keepDraft("Not saved");
+    const { rerender } = render(<Host action={action} />);
+    typeText("Report");
+    blur();
+    await flushMicrotasks(3);
+    expect(screen.getByTestId("error")).toHaveTextContent("Not saved");
+    rerender(<Host action={action} show={false} />);
+    expect(screen.queryByTestId("error")).toBeNull();
+    expect(host()).not.toHaveAttribute("data-invalid");
   });
 });

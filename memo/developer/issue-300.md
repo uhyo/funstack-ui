@@ -41,3 +41,9 @@ browser row uses canonical `12`. Note that `1200` is non-canonical in en-US (`1,
 ## Resolved: edge case (PO, 2026-12-07)
 The message is tied to data-unsaved. A layout effect withdraws it when the keep has committed
 (`unsavedMark`) and `!unsaved`. Mutation (remove the effect): 2 rows fail.
+
+## Review 300 (FIX FIRST) follow-ups
+- Item 2: `Refusal.connected` (from `useConnected`) and connected checks in `useStepCommit`'s kept
+  branches. Mutations killed: the TextField checks dropped (4 rows), the `useFieldControl`
+  cleanup dropped (1), the NumberField writing-path and stateless checks dropped (2 each).
+- Item 3: the seq check dropped (1) and NumberField `onKept` with no message (1), both killed now.

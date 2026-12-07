@@ -101,9 +101,12 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   `undefined`. `callAction` reads it at the settle with `reject()`: called, the action throws a
   second frozen sentinel (`isKeptDraft`; `isHandledRejection` is true for it too, so the hook
   swallows it as a `reject()`), and the message of the last call is in the dispatch's own
-  record (the sentinel is shared). `onReject` is told `{ keptDraft, message, latest }`:
-  `latest` is whether no later dispatch or fact superseded this one (only the latest one's
-  `keepDraft()` acts, 2.4.2 item 5). `onResolve` runs when the action resolved, before the
+  record (the sentinel is shared). `onReject` is told `{ keptDraft, message, latest,
+  connected }`: `latest` is whether no later dispatch or fact superseded this one (only the
+  latest one's `keepDraft()` acts, 2.4.2 item 5), `connected` whether the owner's effects are
+  connected at the settle (`useConnected`): a `keepDraft()` that settles after the control
+  unmounted or an `<Activity>` hid it has no effect (items 2 and 12), so its message never
+  reaches a Field the control has left. `useStepCommit` checks the same in its kept branches. `onResolve` runs when the action resolved, before the
   uncontrolled write (a stateless dispatch's kept draft is `unsaved` from its settle, 3.3.1
   rule 11). A caller that restores a draft in `onReject` does so in a `startTransition`: the
   update is entangled with the action's transition and commits with its end, so the restored

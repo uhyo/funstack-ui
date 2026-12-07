@@ -218,9 +218,10 @@ with no event (a Combobox pick, 7.1).
 ```
 userInvalid = control.matches(":user-invalid")      // read on: input, change, focusout, invalid, after reset
 serverShown = serverMessages.length > 0 && !dismissed && !suppressed   // section 3.4
-refusalShown = refusalMessage !== undefined         // from the control, 7.1; TextField and NumberField only
+refusal     = the message the control last passed to reportRefusal   // 7.1; TextField and NumberField only
+refusalShown = refusal !== undefined                // reported only while the control is unsaved
 invalid     = userInvalid || serverShown || refusalShown
-messages    = [refusalMessage if shown, then validationMessage or the server's strings as before]
+messages    = [refusal if shown, then validationMessage or the server's strings as before]
 ```
 
 **The refusal message's lifetime is the control's, not the Field's.** The control holds it

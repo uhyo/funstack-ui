@@ -339,7 +339,8 @@ export function TextField(props: TextFieldProps) {
    */
   const keepOnRefusal = useCallback(
     (text: string, valid: boolean) => (refusal: Refusal) => {
-      if (!refusal.keptDraft || !refusal.latest || draftRef.current !== null) return;
+      if (!refusal.keptDraft || !refusal.latest || !refusal.connected) return;
+      if (draftRef.current !== null) return;
       keepDraft({ text, kind: valid ? "refused" : "invalid" }, refusal.message);
     },
     [keepDraft],
@@ -415,6 +416,8 @@ export function TextField(props: TextFieldProps) {
             if (keptRef.current !== token) return;
             // `keepDraft()` here is a bare `return` (2.4.2 item 11), with its message.
             if (refusal.keptDraft) {
+              // The owner left (unmounted, hidden): no effect, and no message for the Field.
+              if (!refusal.connected) return;
               startTransition(() => {
                 markUnsaved(true);
                 showRefusal(refusal.message);

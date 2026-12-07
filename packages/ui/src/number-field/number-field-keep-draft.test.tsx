@@ -2,7 +2,7 @@
 // refused commit that keeps the draft"; the test plan of the CHANGELOG entry "#300:
 // `details.keepDraft()`"). Browser rows are in number-field.browser.test.tsx.
 import { act, render, screen } from "@testing-library/react";
-import { startTransition, useState } from "react";
+import { Activity, startTransition, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import {
   blur,
@@ -404,4 +404,114 @@ describe("NumberField: details.keepDraft() rows per mode (#300)", () => {
     key("ArrowUp");
     expect(screen.queryByTestId("error")).toBeNull();
   });
+});
+
+describe("NumberField: keepDraft() review rows (#300)", () => {
+  it("a superseded writing commit that keeps changes nothing, with no draft open (the seq check)", async () => {
+    const gate = deferred();
+    const commit = vi.fn<Commit>(async (next, details) => {
+      if (next === 12) {
+        await gate.promise;
+        details.keepDraft();
+      }
+    });
+    render(<Line mode="uncontrolled" commit={commit} />);
+    typeText("12");
+    blur();
+    input().focus();
+    key("ArrowUp");
+    expect(commit).toHaveBeenCalledTimes(2);
+    expect(commit.mock.calls[1]![0]).toBe(13);
+    await flushMicrotasks(3);
+    await act(async () => gate.resolve());
+    await flushMicrotasks(3);
+    expect(input().value).toBe("13");
+    expectUnsaved(false);
+  });
+
+  it("an invalid stateless commit with keepDraft(m) in a Field: the message shows", async () => {
+    render(
+      <Field.Root name="qty">
+        <NumberField.Root
+          data-testid="root"
+          locale="en-US"
+          defaultValue={1}
+          min={1}
+          valueCommitAction={async (_n, details) => details.keepDraft("Not saved")}
+        >
+          <Parts />
+        </NumberField.Root>
+        <Field.Error data-testid="error" />
+      </Field.Root>,
+    );
+    typeText("0");
+    blur();
+    await flushMicrotasks(3);
+    expectUnsaved(true);
+    expect(screen.getByTestId("error").textContent).toContain("Not saved");
+  });
+
+  function Host({
+    show = true,
+    hidden = false,
+    commit,
+  }: {
+    show?: boolean;
+    hidden?: boolean;
+    commit: Commit;
+  }) {
+    return (
+      <Field.Root name="qty" data-testid="host">
+        <Activity mode={hidden ? "hidden" : "visible"}>
+          {show && (
+            <NumberField.Root
+              data-testid="root"
+              locale="en-US"
+              defaultValue={1}
+              min={1}
+              valueCommitAction={commit}
+            >
+              <Parts />
+            </NumberField.Root>
+          )}
+        </Activity>
+        <Field.Error data-testid="error" />
+      </Field.Root>
+    );
+  }
+
+  for (const [name, text] of [
+    ["a writing commit", "12"],
+    ["an invalid stateless commit", "0"],
+  ] as const) {
+    for (const leave of ["unmounted", "hidden"] as const) {
+      it(`${name}, ${leave} before the settle: no message on the Field`, async () => {
+        const gate = deferred();
+        const commit: Commit = async (_n, details) => {
+          await gate.promise;
+          details.keepDraft("Not saved");
+        };
+        const { rerender } = render(<Host commit={commit} />);
+        typeText(text);
+        blur();
+        rerender(
+          leave === "unmounted" ? (
+            <Host commit={commit} show={false} />
+          ) : (
+            <Host commit={commit} hidden />
+          ),
+        );
+        await act(async () => gate.resolve());
+        await flushMicrotasks(3);
+        expect(screen.queryByTestId("error")).toBeNull();
+        expect(screen.getByTestId("host")).not.toHaveAttribute("data-invalid");
+        if (leave === "hidden") {
+          rerender(<Host commit={commit} />);
+          await flushMicrotasks(2);
+          expect(screen.queryByTestId("error")).toBeNull();
+          expect(input()).not.toHaveAttribute("data-unsaved");
+        }
+      });
+    }
+  }
 });

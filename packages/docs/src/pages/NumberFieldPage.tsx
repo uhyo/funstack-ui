@@ -225,10 +225,11 @@ export function NumberFieldPage() {
         <code>valueChangeAction</code>, which heard the draft's number and no <code>"dismiss"</code>{" "}
         at the refusal, then hears one <code>"dismiss"</code> with the shown number. A parent that
         adopts every step already holds the number, so the field is not <code>data-unsaved</code>{" "}
-        there. Inside a Field, <code>keepDraft(message)</code> makes the message the field's error
-        until the next edit, step or commit, or the end of the draft; it is not a constraint and the
-        form still submits. Say it in a toast as well: the message is read when the user comes back,
-        the toast tells them now.
+        there and shows no message. Inside a Field, <code>keepDraft(message)</code> makes the
+        message the field's error until the next edit, step or commit, or the end of the draft, and
+        only while the field is <code>data-unsaved</code>; it is not a constraint and the form still
+        submits. Say it in a toast as well: the message is read when the user comes back, the toast
+        tells them now.
       </p>
 
       <h3 id="props">Props</h3>
