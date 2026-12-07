@@ -613,3 +613,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-07 MERGED dev/296 (#296 closed; breaking: tabIndex owned on Combobox/MultiSelect List+Popup). dev-291 on dev/296b (rev-296 L1-L5; PO: L1 record native-listener exception in conventions 1.5). Filed #302 (WebKit MultiSelect Shift+Tab). Waiting user: #299 #300.
 2026-12-07 MERGED dev/296b (rev-296 L1-L5; conventions 1.5 focus-leave exception). All run-11 work merged except decisions #299 #300 (user) and #297 F6 (waits #299b).
 2026-12-07 MERGED dev/296b (rev-296 L1-L5; conventions 1.5 focus-leave exception). All run-11 work merged except decisions #299 #300 (user) and #297 F6 (waits #299b).
+2026-12-07 User: #299 agreed (a JS-free facts after hydration, b docs-only) -> arch-299 rules+plan. #300: user finds revert unnatural; arch-300 sketching option B (keepDraft signal). beta.15 not yet asked/answered.
