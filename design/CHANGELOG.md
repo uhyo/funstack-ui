@@ -23039,3 +23039,54 @@ changed.
   Item JSDoc rewrapped, the EventLogPage `"dismiss"` row names a boundary hiding the popup, and a
   plain JS-free `Popover.Close` row was added.
 
+## 2026-12-07, #300: `details.keepDraft()` implemented (`dev/300`)
+
+**Amended: field-form.md 7.1 (the hook's return value and a new paragraph), internal-hooks.md
+3.4 (the `keepDraft` dispatch option), text-field.md 7 and number-field.md 4.1 (the name of the
+Field call).**
+- Developer choice, reported to the team lead: `useFieldControl` returns `reportRefusal(message)`
+  instead of taking a `refusalMessage` option. The plan's trap "same commit" cannot be met with
+  an option: the control reads it on every render, so it reaches the Field's state only from an
+  effect, one commit after `data-unsaved`. With a setter, the control reports the message in the
+  same batch as its own kept-draft write, so `Field.Error` mounts, and its id joins
+  `aria-describedby`, in the commit that shows `data-unsaved`. The keystroke that withdraws it
+  removes both in one commit too. The hook withdraws the message when the control unmounts.
+- The restore of a refused save is a `startTransition` update made after the action's await. It
+  is entangled with the action's transition, so the restored draft, `data-unsaved`, the end of
+  `data-pending` and the optimistic revert are one commit, with no frame of the saved text. A
+  keystroke after the settle is urgent and still wins. An urgent restore showed the message one
+  commit before `data-unsaved`.
+- `callAction` takes a per-dispatch `KeepDraftRecord` and throws a second frozen sentinel
+  (`isKeptDraft`; `isHandledRejection` is true for it too). The record carries the message,
+  because a shared sentinel cannot. `useControllableAction`'s `onReject` receives `{ keptDraft,
+  message, latest }`, and its new `onResolve` runs after a successful await.
+- `useStepCommit` gets `onKeptDraft(next, source, message)` and passes its own record to the
+  inner `callAction`. A kept commit sends no `"dismiss"` step and clears the hook's `live`
+  value, so the `"dismiss"` step at the draft's end shows the saved number and not the gesture's
+  (found by the `disabled` row: the text stayed `12`).
+- Open question, sent to the team lead: number-field.md 4.1 puts back typed text "as typed
+  (`1.0` stays `1.0`)" and also says "the characters on screen do not change". Today a typed
+  commit re-formats at its dispatch (2.4, the step clears the draft), so non-canonical text
+  goes `12.0`, `12`, `12.0` and the caret moves to the end (measured in Chromium and Firefox).
+  The branch implements "as typed". The browser row uses canonical text.
+
+**Tests.**
+- `call-action.test.ts`: 12 rows. `use-controllable-action.test.tsx`: the dispatch options.
+- `text-field-keep-draft.test.tsx`: 47 rows, both modes and inside a Field. The same-commit
+  check reads `<Profiler onRender>`.
+- `number-field-keep-draft.test.tsx`: 25 rows.
+- `text-field-keep-draft.browser.test.tsx`: the caret, no `value` write, `tooShort`, a real Tab,
+  real Enter and Ctrl/Cmd+Enter, and a form submission, plus the NumberField copy.
+- `__tests__/keep-draft-types.test.tsx`: no `keepDraft` on Switch, on Slider's commit, or on
+  NumberField's `valueChangeAction`.
+- Mutations, each killed by at least one row:
+  - blur retrying a refused draft, and the key not retrying (both controls);
+  - `unsaved` cleared by an edit (both);
+  - a `"dismiss"` step sent at the refusal;
+  - an urgent restore instead of the transition;
+  - the message not withdrawn at a dispatch;
+  - `live` kept after a kept commit.
+- Docs: the TextField, NumberField, Field and Action props pages. `TextFieldNotes` is now the
+  recommended pattern (a Field, `keepDraft(message)` and the app's toast), and the "adopt the
+  text and keep your own flag" recipe is gone. Also the skill's items 3, 4 and 5, and the
+  playground's notes textarea.

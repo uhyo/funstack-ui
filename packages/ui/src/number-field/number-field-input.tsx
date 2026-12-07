@@ -75,8 +75,8 @@ const TEXT_TYPES = ["text", "search", "tel"];
  *
  * Owned keys on the visible input: `id`, `type`, `value`, `disabled`, `readOnly`, `onChange`,
  * `onKeyDown`, `onBlur`, `aria-invalid` and `aria-describedby` (Field, token-merged),
- * `data-pending`, `data-disabled`, `data-invalid`. Defaults the consumer's own prop replaces:
- * `inputMode`, `autoComplete="off"`, `autoCorrect="off"`, `spellCheck={false}`.
+ * `data-pending`, `data-unsaved`, `data-disabled`, `data-invalid`. Defaults the consumer's own
+ * prop replaces: `inputMode`, `autoComplete="off"`, `autoCorrect="off"`, `spellCheck={false}`.
  *
  * @see https://ui.funstack.work/components/number-field
  */
