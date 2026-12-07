@@ -22947,3 +22947,51 @@ unless said:
   after the settle: TextField's rows.
 - The invalid kept draft carries `data-unsaved` on Root and Input.
 - Browser: real keys, the caret after the settle; a form submitted while `data-unsaved`.
+
+## 2026-12-07, #300: the message, `keepDraft(message)` shown by `Field.Error` (design)
+
+The user answered question 2 of the entry above: **variant B**. `details.keepDraft(message)`
+takes an optional string; inside a Field it is shown by `Field.Error`, with a server error's
+lifecycle; the application still tells the user at the moment of the failure with its own
+toast or alert. No `ariaNotify()` from the Field for now.
+
+**Amended: conventions 2.2 (`keepDraft: (message?: string) => void`), 2.4.2 ("The message";
+variant A and the `#300 Q2` markers are removed); `text-field.md` 5, 7 (a row), 8, 13, 14;
+`number-field.md` 4.1; `field-form.md` decision 3, 2.1 (the refusal message), 2.2 (`invalid`,
+`messages`, the lifetime), 4.1 (`FieldState`), 4.2 (`Field.Error`'s default content), 5.3
+(item 6), 7.1 (`useFieldControl`'s `refusalMessage`), 7.5, 12.**
+
+- **A refusal message is a fourth message of a Field and not a constraint.** It is not in the
+  control's `validity` and is never written with `setCustomValidity`. This is the one
+  deliberate difference from a server error, which is written to the slot and blocks a
+  resubmission of the unchanged value: a refused save must not make `details.valid` of the
+  retry `false`, and must not block a form submission, which also saves the text.
+  Consequence: `FieldState.invalid` can be `true` while `validity.valid` is, and
+  `:user-invalid` does not match for it (`data-invalid` does).
+- **The control owns its lifetime.** It reports the message to the Field while its kept draft
+  is unchanged, and withdraws it at the user's next edit, when a commit is dispatched and when
+  the draft is cleared. The Field keeps no `dismissed` flag for it, does not re-arm it and
+  moves no focus. `data-unsaved` can outlast the message (text typed on from a kept draft).
+- **`messages` order**: the refusal message first, then what was shown before.
+- **Outside a Field the message is not used**, with no warning. A standalone field has no
+  lasting text; the limit is stated in conventions 2.4.2 and text-field.md 8.
+- **In a Field without a `Field.Error`** the state is the same (`invalid`, `data-invalid`,
+  `aria-invalid`); only the element that would render the text is missing. (The earlier
+  variant text said "not shown" for this case; the state is now defined.)
+- **`keepDraft()` with no message** shows no error in a Field.
+
+Not in v1 (field-form.md 12, text-field.md 13): the Field speaking the message with
+`ariaNotify()`; a message for a standalone field; a refusal message for other controls.
+
+**Test plan, `field-form.md`** (jsdom; TextField's own rows are in text-field.md 14, "Inside a
+Field, `keepDraft(message)`", and NumberField repeats them on its Root and Input):
+
+- The Field shows a control's `refusalMessage`: `invalid`, `messages`, `Field.Error`'s default
+  content and function children, `data-invalid` on every Field part, `aria-invalid` and the
+  error id on the control.
+- The control's `validity` snapshot is unchanged, `validationMessage` is empty, the
+  custom-validity slot still holds `validate`'s result, and the form's `submit` event fires.
+- With a server error shown for the same field: both messages, the refusal first; the user's
+  edit dismisses both.
+- A submission attempt does not focus the field for a refusal message alone.
+- A read-only Field: the control dropped the draft, so no message.

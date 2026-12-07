@@ -5,13 +5,13 @@ For the developer. The rules are on branch `docs/300`: conventions 2.2, 2.4.2 (n
 changelog entry "#300: `details.keepDraft()`" (NumberField's test plan is there). Read 2.4.2
 first; this file is only the order of work and the traps.
 
-**Blocked part.** Question 2 (the message) is open. Everything below is variant A and is needed
-by both variants. Do not start the `Field.Error` part (section 6) before the product owner says
-B was chosen.
+**The message is decided** (2026-12-07): `keepDraft(message)`, shown by `Field.Error`
+(changelog entry "#300: the message"). Section 6 is part of the work. The Field does not speak
+the message (`ariaNotify()` is not in v1); the docs examples keep the application's toast.
 
 ## 1. The signal (`internal/`)
 
-- `internal/types.ts`: `DraftKeepable { readonly keepDraft: () => void }`, exported from
+- `internal/types.ts`: `DraftKeepable { readonly keepDraft: (message?: string) => void }`, exported from
   `@funstack/ui/types` and the root entry next to `Rejectable`.
 - `internal/action/action-details.ts`: `keepDraft` is the third virtual property (`get` / `has`
   traps, write rejected like `event` and `reject`). Served only when the caller attached one,
@@ -93,18 +93,34 @@ wrote, so react-dom writes nothing to `input.value`. The browser row with `minLe
   `reject()` (dogfood 11 followed items 4 and 5 into F10) get "for TextField and NumberField,
   `keepDraft()`".
 - `packages/example`: a notes textarea with a failing save.
-- `design/components/field-form.md` 7.5 (the table "What an invalid dispatch does"): one
-  sentence that a draft kept by `keepDraft()` is the control's DOM value too.
 - A changelog entry for the implementation.
 
-## 6. Only if variant B is chosen (`keepDraft(message)`)
+## 6. The message (`keepDraft(message)`)
 
-- The signature takes `message?: string`; the component passes it on with the restore.
-- `useFieldControl` gets a way to hand the Field a refusal message; the Field adds a third
-  source to `invalid` / `messages`, dismissed by the control's next edit and when the control
-  says the draft ended. Not written with `setCustomValidity`.
-- field-form.md 2.1, the `invalid` / `messages` definitions, 4.2 and 7.5 are amended by the
-  architect first; ask before starting.
+Rules: conventions 2.4.2 "The message", field-form.md 2.1, 2.2, 7.1, text-field.md 7 and 8.
+
+- `DraftKeepable.keepDraft` is `(message?: string) => void`. `callAction` keeps the last
+  message; the kept sentinel cannot carry it (it is a shared frozen object), so return it
+  beside the sentinel (a per-call record the caller reads in `onReject`). An empty string is
+  no message.
+- The control holds `refusalMessage` next to its kept draft: set with the restore, cleared in
+  `writeDraft` (the user's edit), at every commit dispatch and in `clearDraft`. For NumberField
+  also by a step. It is separate from `unsaved`, which survives the edit.
+- `useFieldControl({ refusalMessage })`: the control passes it on every render; the Field
+  stores what its control reports (urgent state, as the rest of the display state, field-form
+  2.4) and computes `invalid` and `messages` with it. No `setCustomValidity`, no `dismissed`
+  flag, no focus, not part of `showsServerError` (the Form's server-error focus must skip it).
+- **Trap: same commit.** The message must be in the DOM in the commit that shows
+  `data-unsaved`, and gone in the commit of the keystroke that dismisses it, or the control's
+  `aria-describedby` names an element that is not there (the #217 rule: an id is listed only
+  while its part is mounted).
+- **Trap: `details.valid` of the retry.** It is computed from the validity element; assert it
+  is `true` for a retry of valid text with a message shown.
+- Outside a Field the message is dropped without a warning.
+- Tests: text-field.md 14 "Inside a Field, `keepDraft(message)`", the changelog's field-form
+  plan, NumberField's copies. Docs: the Field page (`invalid` and `messages` wording, a
+  TextField-in-a-Field example with `Field.Error`), and "say it in a toast as well" on the
+  TextField and NumberField pages.
 
 ## 7. Questions to send back rather than decide
 

@@ -41,7 +41,7 @@ reported no errors**, so a failed submission never wipes what the user typed.
 | --- | --- | --- |
 | 1 | Anatomy | `Field.Root` (`div`), `Field.Label` (`label[for]`), `Field.Control` (a native `input`, or `textarea` / `select` through `render`), `Field.Description` (`p[id]`), `Field.Error` (`div[id]`, rendered only while an error is shown). `Form.Root` (`form`), `Form.Submit` (`button[type=submit]` with `data-pending`), `Form.Error` (`div`, rendered only while the form has a form-level error, 3.7). Any FUNSTACK form control (Checkbox, Switch, RadioGroup, CheckboxGroup, Select, Combobox, Slider) placed inside a `Field.Root` is the field's control (section 7), no wrapper part needed. |
 | 2 | Validity source | Native constraints (`required`, `type`, `pattern`, `min`/`max`, `minLength`, …) plus **one custom-validity slot** the Field owns: `validate(value, formData)` (sync, re-run on every `input` / `change` in the form and after a FUNSTACK control's value change that fired no event, 7.1) and the server error for the field, both written with `setCustomValidity`. Cleared on the control's next edit. No JS schema, no `validationMode`. |
-| 3 | When an error is shown | `invalid = userInvalid \|\| serverShown`. `userInvalid` is read from the DOM (`control.matches(":user-invalid")`) on `input`, `change`, `focusout`, `invalid` and after `reset`: the platform's heuristic (changed-then-blurred, or a submission attempt; live afterwards; cleared by a reset). `serverShown` is the field's entry in `Form.Root errors` until the user edits the control, re-armed by the next settled submission (each Field re-arms itself on its own `useFormStatus` edge, in the settle commit, 3.4). |
+| 3 | When an error is shown | `invalid = userInvalid \|\| serverShown \|\| refusalShown` (`refusalShown`: a TextField or NumberField in the Field holds a message from `details.keepDraft(message)`, 2.2). `userInvalid` is read from the DOM (`control.matches(":user-invalid")`) on `input`, `change`, `focusout`, `invalid` and after `reset`: the platform's heuristic (changed-then-blurred, or a submission attempt; live afterwards; cleared by a reset). `serverShown` is the field's entry in `Form.Root errors` until the user edits the control, re-armed by the next settled submission (each Field re-arms itself on its own `useFormStatus` edge, in the settle commit, 3.4). |
 | 4 | The display state is urgent | `invalid`, `messages` and `validity` are a **mirror of a browser-owned fact**, written with plain `useState` from the DOM event (the urgent lane of conventions 2.6, like virtual focus): the DOM already holds the truth, and the error must be in the DOM when focus moves to the field. No `transition` prop on any Field or Form part; `Field.Error` animates with CSS. |
 | 5 | ARIA | `Field.Label` is `<label for>` (for a group control it renders no `for` and the group gets `aria-labelledby`). The control carries `aria-describedby` = consumer tokens + the description id + the error id while invalid, and a group's `aria-labelledby` the label id, each **only while its part is mounted** (registered from a layout effect; every part counts as mounted until the Field's first commit, so the server HTML references them all, 4.2), and an **explicit** `aria-invalid="true" \| "false"` (for a CheckboxGroup, on every Item: ARIA 1.2 does not support it on `group`, 5.1). `aria-errormessage` is **not rendered in v1** (VoiceOver ignores it, NVDA would read the error twice); if it is ever added it is only ever in addition to `aria-describedby`. No live region on the error: focus moving to the control reads it, and when focus is already there the message is spoken through `ariaNotify()` (2.5, 3.5). |
 | 6 | The bubble | After hydration a Field cancels the control's `invalid` event **when a `Field.Error` is mounted and the control matches `:user-invalid`** (a submission attempt), renders the message instead, and focuses the first such control in document order (module-level collector, works in any form). A `checkValidity()` or `reportValidity()` call, and a Field without `Field.Error`, keep the platform's behaviour. Before hydration the bubble is the fallback. |
@@ -166,7 +166,15 @@ development when the mounted element is wrong.
 | Custom | `Field.Root validate(value, formData)`; sync; written into the control with `setCustomValidity` | "Passwords do not match" | the string(s) `validate` returned |
 | Server | `Form.Root errors[name]` (from `useActionState`'s result, a loader, anything); written with `setCustomValidity` while shown | "This email is already registered" | the string(s) in `errors[name]` |
 
-All three end up in the control's `validity`: the native flags, and `customError` for the other
+**A fourth message that is not a constraint: the refusal message.** A TextField or a
+NumberField whose own save was refused with `details.keepDraft(message)` (conventions 2.4.2)
+gives the message to its Field, which shows it as an error (2.2). It says "this text is not
+saved", not "this value is wrong": it is **not** in the control's `validity` and never written
+with `setCustomValidity`, so the control stays valid for the platform, `details.valid` of the
+retry does not see it, and a form submission, which is a legitimate way to save the text, is
+not blocked.
+
+The three constraints end up in the control's `validity`: the native flags, and `customError` for the other
 two. That is why the Field has no `invalid` prop and no validity of its own: the DOM's
 `ValidityState` is read into a plain snapshot, `FieldValidity`, and that snapshot is the
 `validity` every function prop receives.
@@ -210,8 +218,19 @@ with no event (a Combobox pick, 7.1).
 ```
 userInvalid = control.matches(":user-invalid")      // read on: input, change, focusout, invalid, after reset
 serverShown = serverMessages.length > 0 && !dismissed && !suppressed   // section 3.4
-invalid     = userInvalid || serverShown
+refusalShown = refusalMessage !== undefined         // from the control, 7.1; TextField and NumberField only
+invalid     = userInvalid || serverShown || refusalShown
+messages    = [refusalMessage if shown, then validationMessage or the server's strings as before]
 ```
+
+**The refusal message's lifetime is the control's, not the Field's.** The control holds it
+with its kept draft and withdraws it at the user's next edit (the rule a server error has), when
+a commit is dispatched and when the draft is cleared (Escape, a reset, `disabled` or `readOnly`
+turning on). The Field only displays what the control currently reports: it has no `dismissed`
+flag for it, does not re-arm it, and does not focus the control for it (nothing was submitted).
+While it is shown, `invalid` is `true` although `validity.valid` may be: a function prop that
+needs the difference reads `validity`. `:user-invalid` does not match for it; `data-invalid`
+does, on every Field part.
 
 `:user-invalid` is the platform's heuristic and the library does not re-implement it: it starts
 matching after the user changed the value and left the field, or after a submission attempt
@@ -654,9 +673,9 @@ export interface FieldValidity {
 }
 
 export interface FieldState {
-  /** An error is shown: the control matches `:user-invalid`, or a server error for this field is shown. */
+  /** An error is shown: the control matches `:user-invalid`, a server error for this field is shown, or the control holds a refusal message (`details.keepDraft(message)`, 2.2). */
   readonly invalid: boolean;
-  /** The messages shown: `[validationMessage]` for a native or custom constraint, the server's strings for a server error; `[]` while valid. */
+  /** The messages shown: `[validationMessage]` for a native or custom constraint, the server's strings for a server error, with a refusal message first when the control holds one; `[]` while nothing is shown. */
   readonly messages: readonly string[];
   readonly validity: FieldValidity;
   readonly disabled: boolean;
@@ -762,7 +781,7 @@ export interface FieldErrorProps
   className?: StateValue<string | undefined, FieldState>;
   style?: StateValue<CSSProperties | undefined, FieldState>;
   /**
-   * Rendered only while `state.invalid`. Default: `state.messages` joined by a space. A function
+   * Rendered only while `state.invalid`. Default: `state.messages` joined by a space (a refusal message of the control's `details.keepDraft(message)` is one of them, 2.2). A function
    * gets the state: `({ validity, messages }) => validity.valueMissing ? "Enter your email" : messages.join(" ")`.
    * Must not suspend (urgent render, section 2.4).
    */
@@ -1074,6 +1093,11 @@ focuses (or activates) the labelable control. The library installs no key handle
 5. The server could not be reached and the action returned a form-level `error`: `Form.Error`
    appears, focus stays on the submit button, and the message is spoken through `ariaNotify()`
    on the form (3.7). Pressing the button again retries; a second failure is spoken again.
+6. A TextField's own save is refused with `details.keepDraft("Not saved. Press Enter to try
+   again.")` after the user tabbed on: nothing is announced by the Field (the application's
+   toast says it). When the user returns to the field they hear "Display name, edit text,
+   invalid entry, Not saved. Press Enter to try again." They press Enter: the message leaves
+   with the dispatch.
 
 ---
 
@@ -1147,6 +1171,8 @@ export function useFieldControl(options: {
   readOnly?: boolean;
   /** The consumer's own `id`: ignored inside a Field (the Field owns it), with a warning. */
   id?: string;
+  /** TextField and NumberField: the message of `details.keepDraft(message)` while the control shows it, else `undefined` (2.2). The Field displays it; the control decides when it ends. */
+  refusalMessage?: string;
   /** Dev warning tag. */
   component: string;
 }): {
@@ -1416,6 +1442,11 @@ server error shown, `details.valid` equals `validityElement.validity.valid`.
 | `Checkbox`, `Switch`, `RadioGroup`, `Select`, `Combobox`, `Slider` | written, as before | what the user chose, with its error | that state |
 | `CheckboxGroup`, `MultiSelect`, `Combobox` with `multiple` | the change is kept, as before | the set the user made, with its error | the set without the rejected change |
 | `OTPField` | nothing is written by `completeAction` in any case | the code | not applicable |
+
+A draft kept by `details.keepDraft()` (conventions 2.4.2) is the same thing to the Field: the
+control's DOM value (NumberField: the hidden input holds its number). Its message, if the
+action gave one, is the refusal message of 2.2, which is outside `details.valid`: the retry's
+`valid` is computed from the constraints alone.
 
 Inside a Field nothing else changes: the kept draft is the control's DOM value, so `validate`,
 `:user-invalid`, `Field.Error`, the first-invalid focus and a submission all see it. The
@@ -1796,6 +1827,11 @@ present at mount are shown, 3.4). The docs write the recipe this way.
   `errorMessage`): `validate` and `Form.Root errors` are the two channels; a third would need a
   display rule of its own.
 - `aria-errormessage` (5.1).
+- **Announcing a refusal message** (`ariaNotify()` when a TextField's save is refused, as 5.3
+  item 4 does for a submission): the application says it at the failure, with a toast or an
+  alert (text-field.md 8).
+- A refusal message for the other controls: only TextField and NumberField have
+  `details.keepDraft()` (conventions 2.4.2 item 1).
 - A `Form.Root data-invalid` ("any field shows an error"): `form:has([data-invalid])` is CSS.
 - A `Form.Reset` part, a `Field.RequiredIndicator` part (Ark): `data-required` and CSS.
 - Exit animation for `Field.Error`.

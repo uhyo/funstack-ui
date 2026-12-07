@@ -650,8 +650,8 @@ export type ChangeAction<T, Details extends ActionDetails = ActionDetails> = Act
 
 /** What the commit action of a draft control (TextField, NumberField) has besides `reject` (2.4.2). */
 export interface DraftKeepable {
-  /** Call before the action returns or resolves: the request is refused, and what it asked for stays in the field as an unsaved draft. */
-  readonly keepDraft: () => void;
+  /** Call before the action returns or resolves: the request is refused, and what it asked for stays in the field as an unsaved draft. Inside a Field, `message` is shown as the field's error. */
+  readonly keepDraft: (message?: string) => void;
 }
 
 /** Why a change action was dispatched; the full vocabulary (section 2.2, "reason" table). */
@@ -1199,8 +1199,8 @@ effect is defined as "a rejection", the word this document already uses for it e
     try {
       await saveNotes(id, next);
     } catch {
-      toast({ type: "error", title: "Could not save your note" });
-      details.keepDraft();       // not saved; the text stays, marked unsaved
+      toast({ type: "error", title: "Could not save your note" });   // said once, now
+      details.keepDraft("Not saved. Press Ctrl+Enter to try again.");  // the text stays, marked unsaved; in a Field, this is its error
     }
   }}
 />
@@ -1228,7 +1228,7 @@ The contract:
    their values take one gesture to enter again. NumberField's step action
    (`valueChangeAction`) does not have it: a step writes no state.
 2. **The mechanics are `reject()`'s** (2.4.1 items 1 to 4, 6 and 10): read once, when the action
-   settles; calling it twice is calling it once; called after the action settled it has no
+   settles; calling it twice is calling it once, with the message of the last call; called after the action settled it has no
    effect and warns in development; a throw or a rejection after it wins and takes the route of
    2.4; no effect once the owner is gone; a virtual, non-own property, so a Server Function
    passed directly has none and keeps the text through a client wrapper.
@@ -1281,53 +1281,39 @@ The contract:
 12. **Unmount** drops the draft, silently, as it drops any draft: a navigation is not a
     mistake. An application that wants to ask before leaving looks for
     `document.querySelector("[data-unsaved]")`.
-13. **Nothing else follows.** No view-transition types (a rollback carries none), no Field
-    notification (the text did not change), no entry in the event log (16.2 item 4: the log has
+13. **Nothing else follows.** No view-transition types (a rollback carries none), no
+    `useFieldValueChange` notification (the text did not change; the message reaches the
+    Field its own way, below), no entry in the event log (16.2 item 4: the log has
     no outcome entries; a retry is one more request where the component is covered).
 
-<!-- #300 Q2: pending the user's answer. Exactly one of the two variants below stays. -->
+**The message: `keepDraft(message)`.** The library adds no string (11) and holds no error
+object. The optional `message` is the application's text for "this is not saved".
 
-**The message (#300 Q2, undecided).** The rules above are variant A. Variant B lists what it
-would change.
+- **The failure is an event; the application says it as one.** A toast, or an element with
+  `role="alert"`: it is announced once, when the save fails. The library announces nothing by
+  itself: the save usually fails after the user has left the field, and `Field.Error` is no
+  live region (field-form.md 4.2).
+- **Inside a Field the message is the field's error for as long as the kept draft is
+  untouched.** The control hands it to its Field as a **refusal message** (field-form.md 2.1,
+  2.2): `invalid` is `true` and `messages` contains it, so `Field.Error` renders it, the
+  control has `aria-invalid="true"` and names the error in `aria-describedby`, and the Field
+  parts carry `data-invalid`. It is read when the user returns to the field.
+- **Its lifetime is a server error's, bounded by the draft's**: shown from the settle until
+  the user's next edit of the control, or until a commit is dispatched (a retry dismisses it
+  at once, and a second refusal shows its own message), or until the draft is cleared (item
+  8), whichever is first. `data-unsaved` can outlast it: text the user types on is still
+  unsaved, with no message.
+- **It is not a constraint.** It is not written to the custom-validity slot: the control stays
+  valid for the platform, `details.valid` of the retry is not `false` because of it, and a
+  form submission, which is a legitimate way to save the text, is not blocked. No focus moves.
+- **Outside a Field the message is not used**, and there is no warning: one action can serve
+  both. `state.unsaved` and `data-unsaved` are the same everywhere, and the lasting mark of a
+  standalone field is CSS. A lasting *text* next to a standalone field cannot be kept in step
+  by the application (Escape ends the unsaved state and calls nothing): a field that needs one
+  is placed in a Field.
+- **`keepDraft()` with no message** shows no error in a Field either: only the mark.
+- Not in v1: the Field speaking the message itself with `ariaNotify()`.
 
-*Variant A: no message API.* The library holds no message and no error object, as for
-`reject()` (2.4.1 item 12): the action that calls `keepDraft()` tells the user.
-
-- **The failure is an event; say it as one.** A toast, or an element with `role="alert"`: it is
-  announced once, when the save fails, and it cannot go stale.
-- **The lasting mark is `data-unsaved`**, in CSS. Inside a Field the Field parts do not carry
-  it; `.field:has([data-unsaved])` reaches them.
-- **Known limit.** A lasting *text* next to the field ("Not saved", named by
-  `aria-describedby`) needs state the application cannot keep in step: Escape ends the unsaved
-  state and calls nothing. The docs say so and show the toast.
-
-*Variant B: `keepDraft(message)`, shown by `Field.Error`.* What changes:
-
-- `DraftKeepable.keepDraft` becomes `(message?: string) => void`. The string is the
-  application's; the library adds none (11). Calling it twice keeps the last message.
-- **Inside a Field** the control hands the message to its Field, which shows it as a
-  **refusal message**: a third source next to the native constraints and the server error
-  (field-form.md 2.1). `invalid` is `true` and `messages` is `[message]` while it is shown, so
-  `Field.Error` renders it, the control has `aria-invalid="true"` and names the error in
-  `aria-describedby`, and the Field parts carry `data-invalid`.
-- **Its lifecycle is the kept draft's, or shorter**: it is shown from the settle until the
-  user's next edit of the control (the rule a server error has), or until the draft ends
-  (rule 8), whichever is first. A retry dismisses it at once, and a second refusal shows its
-  own message.
-- **It is not written to the custom-validity slot.** The control stays valid as far as the
-  platform is concerned: `details.valid` of the retry is not `false` because of it, and a form
-  submission, which is a legitimate way to save the text, is not blocked.
-- **Outside a Field, and in a Field without a `Field.Error`**, the message is not shown, and
-  there is no warning: one action can serve both. `state.unsaved` and `data-unsaved` are the
-  same everywhere.
-- **Announcing it is still the application's.** `Field.Error` is no live region
-  (field-form.md 4.2), and the save usually fails after the user has left the field. The
-  message is read when they return to the field (the description); a toast or an alert says
-  it at the moment of the failure. Whether the Field should speak it itself with
-  `ariaNotify()` is part of this question.
-- The limit of variant A goes away inside a Field, and stays outside one.
-
-<!-- end of #300 Q2 -->
 
 Why a second call and not the alternatives: an option on `reject()` (`reject({ keepDraft:
 true })`) would put a parameter on a function every action shares and that means "roll back";

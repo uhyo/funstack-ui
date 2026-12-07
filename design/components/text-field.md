@@ -438,6 +438,22 @@ for text that must not stay:
   }}
 />
 
+// In a Field: the message is the field's error until the user edits, retries or gives up.
+<Field.Root name="displayName">
+  <Field.Label>Display name</Field.Label>
+  <TextField
+    defaultValue={user.displayName}
+    valueCommitAction={async (next, details) => {
+      const result = await saveDisplayName(next);
+      if (!result.ok) {
+        toast({ type: "error", title: "Could not save your display name" });
+        details.keepDraft(result.message ?? "Not saved. Press Enter to try again.");
+      }
+    }}
+  />
+  <Field.Error />
+</Field.Root>
+
 // Roll back: the document is gone, so the title the user typed must not stay.
 <TextField
   defaultValue={doc.title}
@@ -468,6 +484,10 @@ for text that must not stay:
 - If the user is typing again when the save fails, their newer text is on screen and stays;
   it is an ordinary draft, not `data-unsaved`, and commits at their next blur or commit key.
 - `keepDraft()` and `reject()` in one action: the text is kept, with a development warning.
+- **`keepDraft(message)`**: inside a Field the string is shown as the field's error
+  (section 7); outside one it is not used. The toast in the examples is not replaced by it:
+  the message is what the user reads when they come back, the toast is what tells them now
+  (section 8).
 
 **After `details.reject()`, or a throw**: the optimistic value reverts and the input shows the
 saved text again. A controlled parent gets the same by not adopting. **A draft opened meanwhile
@@ -595,6 +615,7 @@ the returned ref and attributes, which is `Field.Control`'s registration:
 | Owned inside a Field | `id`, `aria-describedby` (token-merged), `aria-invalid`, `data-invalid` |
 | `data-pending` | its own action's only; never the form's (the Field parts carry that) |
 | `validate`'s `value` | `formData.get(name)`: the text in the input, per keystroke |
+| A refusal message | The `message` of `details.keepDraft(message)`, passed to the Field while the kept draft is unchanged (`useFieldControl`'s `refusalMessage`, field-form.md 7.1). The Field shows it as an error: `invalid`, `messages`, `Field.Error`, `aria-invalid`, `data-invalid`. The field clears it at the user's next edit, when a commit is dispatched (a retry) and when the draft is cleared (Escape, a reset, `disabled` / `readOnly`). It is not in the custom-validity slot: the element stays valid for the platform, and the form can be submitted. |
 | `useFieldValueChange` | `(text)`: the text changes with no event the Field hears on an Escape revert, a rollback and a controlled change from outside. `takeEdit` is not passed: a revert follows keystrokes the Field already heard as `input`, and a rollback or a controlled change is not the user's edit |
 
 Timing. Typing is an `input` event the Field hears on the control before React does; the Field
@@ -644,22 +665,20 @@ consumer's (conventions 3.6). The docs show the three cases:
 - *Failed, rolled back.* The text of the field changes while the user is somewhere else, so a
   message is required, not optional: a toast, or text in an element the field's
   `aria-describedby` names, with `role="alert"` when it appears.
-- *Failed, text kept* (`details.keepDraft()`). Nothing on screen changes when the save
-  fails, so without a message nobody is told: the action shows a toast or an element with
-  `role="alert"`. `data-unsaved` is for styling; it is not exposed to assistive technology.
+- *Failed, text kept* (`details.keepDraft(message)`). Nothing on screen changes when the save
+  fails, so the user is told twice, by two things:
+  - **at the failure**, by the application: a toast, or an element with `role="alert"`. The
+    save usually fails after the user has left the field, and `Field.Error` is not a live
+    region (field-form.md 4.2);
+  - **for as long as the text is unsaved and untouched**, inside a Field, by the `message`:
+    it is the field's error (`Field.Error`, `aria-invalid="true"`, named in
+    `aria-describedby`), so it is read when the user returns to the field. It leaves at their
+    next edit, at a retry and when the draft ends (section 7).
 
-<!-- #300 Q2: pending the user's answer (conventions 2.4.2, "The message"). -->
-
-  *Variant A (no message API).* A lasting text next to the field cannot be kept in step by the
-  application, because Escape ends the unsaved state and calls nothing; the docs show the
-  toast and say so.
-
-  *Variant B (`keepDraft(message)`).* Inside a Field with a `Field.Error` the message is the
-  field's error until the user edits the text or the draft ends: `aria-invalid`, named in
-  `aria-describedby`, read when the user returns to the field. The toast or alert at the
-  moment of the failure is still the application's.
-
-<!-- end of #300 Q2 -->
+  `data-unsaved` is for styling; it is not exposed to assistive technology. A standalone field
+  (no Field) has no lasting text of the library's: the application cannot keep one in step
+  either, because Escape ends the unsaved state and calls nothing. A field whose unsaved
+  state must be readable later is placed in a Field.
 
 Inside a `Form.Root`, an error for the field's `name` in `errors` is the Field's and is read as
 field-form.md 5.3 describes. A standalone field has no server-error channel in the Field (it has
@@ -739,6 +758,8 @@ Each of these is a question for a later issue, not a decision made against it.
   submit button.
 - **A fact handler for the draft or the unsaved state** (`onUnsavedChange`): nothing reports
   the draft outside the component (2.1).
+- **The Field speaking a refusal message itself** (`ariaNotify()`), and a message shown for a
+  standalone field: the announcement at the failure is the application's (section 8).
 - **A commit that waits for validity** (do not call the action while the element is invalid).
   The action is always called (`details.valid`, 4.2); what an invalid commit does not do is
   write the value. The edited, unfocused draft this leaves on screen is accepted (#220), and
@@ -778,11 +799,12 @@ jsdom, the component's test file:
 | Commit key, textarea (both) | Enter alone, with Shift and with Alt: nothing dispatched, not `defaultPrevented`. With `ctrlKey`, with `metaKey`, and with Shift or Alt held as well: one dispatch with `(next, { reason: "activate" })` and the `keydown`, `defaultPrevented`, the draft cleared. With no draft, an equal draft, `disabled` and `readOnly`: nothing dispatched, still `defaultPrevented`. With `isComposing` or `keyCode` 229: nothing, not prevented. A blur with a draft open commits; a blur after the key dispatches nothing more. Typing after it opens a new draft and a second key press commits it. An `<input>` with Ctrl+Enter: commits, not prevented (unchanged). |
 | Escape | With an edited draft: the text returns, nothing is dispatched, the event is `defaultPrevented` and marked consumed; with no draft, with an equal draft, when already prevented, and while composing: untouched. Inside a non-modal Dialog: the first Escape reverts and the dialog stays, the second closes it. |
 | Async action (both) | `data-pending` from the commit until the deferred resolves; the text does not change during it; the field is not disabled and typing during it opens a draft. |
-| `keepDraft()` (both) | After the settle: the text is unchanged in the DOM, `state.value` is the saved text, `state.text` the kept one, `data-unsaved` on, `data-pending` off, nothing thrown and nothing at `reportError`; the uncontrolled value is unchanged and a controlled parent was not asked again. A blur with the text unchanged dispatches nothing and keeps the draft; the commit key dispatches the same text once (and a blur after it nothing more), `data-unsaved` off while it is pending, on again after a second `keepDraft()`, off after a resolve with the value written. An edit keeps `data-unsaved`; its blur dispatches the new text. Escape shows the saved text, removes the mark, dispatches nothing and is consumed. Typing the saved text back and blurring clears it with no dispatch. A draft opened before the settle stays and is not `data-unsaved`. On a superseded dispatch: nothing. With `reject()` in the same action, in both orders: the text is kept and development warns once. Called after the settle: no effect, one warning. A throw after it: the boundary, the saved text. On a `"platform"` commit (reset, text adopted at mount): the dispatched text is the draft. On a `valid: false` dispatch: uncontrolled, as a bare `return`; controlled, the draft is kept. A reset, and `disabled` / `readOnly` turning on, drop it. A controlled `value` changed from outside does not replace it; Escape then shows the new value. A parent that adopts and calls it: the adopted value, not `data-unsaved`. An invalid kept draft carries `data-unsaved` from the settle, through an edit, until it ends. |
+| `keepDraft()` (both) | After the settle: the text is unchanged in the DOM, `state.value` is the saved text, `state.text` the kept one, `data-unsaved` on, `data-pending` off, nothing thrown and nothing at `reportError`; the uncontrolled value is unchanged and a controlled parent was not asked again. A blur with the text unchanged dispatches nothing and keeps the draft; the commit key dispatches the same text once (and a blur after it nothing more), `data-unsaved` off while it is pending, on again after a second `keepDraft()`, off after a resolve with the value written. An edit keeps `data-unsaved`; its blur dispatches the new text. Escape shows the saved text, removes the mark, dispatches nothing and is consumed. Typing the saved text back and blurring clears it with no dispatch. A draft opened before the settle stays and is not `data-unsaved`. On a superseded dispatch: nothing. With `reject()` in the same action, in both orders: the text is kept and development warns once. Called after the settle: no effect, one warning. A throw after it: the boundary, the saved text. On a `"platform"` commit (reset, text adopted at mount): the dispatched text is the draft. On a `valid: false` dispatch: uncontrolled, as a bare `return`; controlled, the draft is kept. A reset, and `disabled` / `readOnly` turning on, drop it. A controlled `value` changed from outside does not replace it; Escape then shows the new value. A parent that adopts and calls it: the adopted value, not `data-unsaved`. An invalid kept draft carries `data-unsaved` from the settle, through an edit, until it ends. `keepDraft("m")` outside a Field: as without a message, no warning. |
 | Rejection (both) | The boundary receives it; the optimistic text reverts; the uncontrolled value is unchanged. Caught inside: resolves and commits (uncontrolled). A controlled parent that does not adopt: the saved text returns. A draft opened before the settle is kept in each case. |
 | Overlap, superseded rejection (both) | Two commits resolved out of order: the later text wins, `data-pending` until both settled; the older one's rejection goes to the stubbed `reportError` once, after and separately while the newer pends. |
 | Suspending content (both) | Content keyed on the committed value suspends: the old content stays, no fallback, `data-pending` on, the field shows the new text. |
 | Platform path (both) | Hydration with changed text, unfocused: one `"platform"` dispatch with `event === undefined`, once under StrictMode; focused: no dispatch, the text is the draft and a blur commits it. Reset through `form.reset()`, a reset button and React's reset after a form action: one dispatch with the `reset` event and the computed target; an open draft is cleared; a cancelled reset dispatches nothing; a controlled parent that refuses gets its value back in the input. |
+| Inside a Field, `keepDraft(message)` | After the settle: `Field.Error` renders the message, `aria-invalid="true"`, the error id in `aria-describedby`, `data-invalid` on the element and the Field parts, `state.invalid`; the element's `validity.valid` is unchanged and `validationMessage` is empty; the form submits. The message leaves at the first keystroke (`data-unsaved` stays), at a retry's dispatch, on Escape, on a reset and when `disabled` / `readOnly` turns on. A second refusal shows its own message; `keepDraft()` with none after one with a message shows none. With a `:user-invalid` text as well: both messages, the refusal first. Without a `Field.Error`: `data-invalid` and `aria-invalid`, no error id. Focus does not move. |
 | Inside a Field | The Field's `id`, `name`, `aria-describedby`, `aria-invalid`, `disabled` / `required`; `Field.Label`'s `for`; `data-invalid` on the element; its `data-pending` is its own and the Field parts' is the form's; an Escape revert and a rollback re-run `validate` (no event); a server error is dismissed by the first keystroke. |
 | Form | `FormData` holds the text shown, draft included; Enter in a `Form.Root` dispatches the commit and then submits with the same text; `autoReset` after a successful submission dispatches a `"platform"` commit. A textarea's Ctrl+Enter in a `Form.Root` commits and does not submit; with the form-level handler of section 7 the commit is dispatched before the submission, once each. |
 | Function props, `render`, post-await rule, directive | As in testing.md 10.1. |
