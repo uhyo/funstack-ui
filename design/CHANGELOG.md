@@ -22860,3 +22860,90 @@ Reasoning worth keeping:
   event.
 - Submenus: a `submenu` flag or a depth was rejected under the minimal-entry rule and the root
   rule of #293 (every entry belongs to a component root; the instance is named by `scope`).
+
+## 2026-12-07, #300: `details.keepDraft()`, a failed save that keeps the text (design)
+
+Source: dogfood 11, F10 (`memo/product-owner/dogfood-11-friction.md`): a notes textarea whose
+save failed and called `details.reject()` lost what the user typed, and the docs had no way to
+keep the text and still report the failure. The user (2026-12-07): the automatic revert is
+unnatural for text; rollback suits values that are cheap to enter again. Sketch:
+`memo/architect/300-sketch.md`. Design only; not implemented.
+
+**Amended: conventions 2.2 (the `DraftKeepable` type, the third virtual property), 2.4 (a
+closing paragraph), 2.4.1 (item 13), 2.4.2 (new), 3.3.1 (the opening, rules 4 and 5, rule 11);
+`text-field.md` (decisions 6 and 7, sections 2, 3, 4.2, 4.3, 5, 6, 7, 8, 9, 13, 14);
+`number-field.md` (decision 5, sections 2, 2.3, 2.4, 3.1, 4.1, 4.2, 9.1, 12).**
+
+Decided by the user (the sketch's questions):
+
+1. **The signal is `details.keepDraft()`**, a call on the commit action's `details`, with the
+   mechanics of `reject()`. `reject()` keeps one meaning everywhere: roll back. The mark is
+   `data-unsaved` / `state.unsaved`, and the invalid kept draft of 3.3.1 carries it too.
+3. **Retry**: the commit key dispatches unchanged text again; a blur does not.
+4. **No "Try again" part** and no imperative commit.
+5. **NumberField is included**, typed and stepped commits alike: a stepped commit keeps the
+   formatted value as the draft.
+6. **`disabled` / `readOnly` turning on keeps dropping the draft** (3.3.1 rule 4), also one
+   kept by `keepDraft()`.
+7. **A controlled value changed from outside does not replace the unsaved draft.**
+
+Not taken:
+
+- **Keeping as the default of `reject()` on text.** It would break the one rule of 2.4.1 and
+  remove the documented way to discard a draft (3.3.1 rule 6). Instead `keepDraft()` is what
+  the docs of the two components show first.
+- **`reject({ keepDraft: true })`**: an option on a function every action shares.
+- **A prop** (`keepDraftOnReject`): decides per field, not per failure.
+- **The docs-only recipe** (the old text-field.md 5: a controlled field that adopts the text
+  and keeps its own "unsaved" flag): controlled only, Escape then reverts to text that was
+  never saved, and Enter does not retry (an equal draft does not dispatch). The recipe is
+  removed from text-field.md 5.
+- **`data-dirty`** as the name: "differs from the initial value" in form libraries.
+
+Changed meaning of an existing term: 3.3.1 rule 4 still says an edit makes a kept draft an
+ordinary draft. New: the `unsaved` mark outlasts that edit and ends when the draft is cleared
+(rule 11). Rule 5 (an unchanged, still invalid kept draft is not dispatched again) is
+unchanged; the draft kept by `keepDraft()` has its own rule (2.4.2 item 7).
+
+**Open: question 2, the message.** Conventions 2.4.2 ("The message") and text-field.md 8 carry
+both variants between `#300 Q2` comment markers: A, no message API (toast, plus the CSS mark);
+B, `keepDraft(message)` shown by `Field.Error` with a server error's lifecycle, not written to
+the custom-validity slot. The product owner recommends B. The answer removes one variant and
+the markers; B also amends field-form.md (2.1, the `invalid` / `messages` definitions, 4.2,
+7.5) and is recorded in its own entry.
+
+Decided by the architect, for the product owner to confirm:
+
+- With `reject()` in the same action, `keepDraft()` wins and development warns.
+- A `"platform"` commit (a reset, text adopted at mount) can keep its text too.
+- `keepDraft()` works in controlled mode, including on a `valid: false` dispatch, where 3.3.1
+  rule 9 otherwise clears the draft.
+- NumberField: the refusal sends no `"dismiss"` step (the preview channel stays on the number
+  the text shows); the end of that kept draft sends the one `"dismiss"` step **in both
+  modes**. The rollback's `"dismiss"` stays uncontrolled only. A retry by Enter is a full
+  gesture, so `valueChangeAction` hears the number again.
+- A parent that adopted the value anyway (NumberField's adopt-every-step parent among them)
+  has nothing unsaved: `unsaved` is `false` when the draft's text equals the shown value's.
+- The event log is unaffected (16.2 item 4).
+
+**Test plan, `number-field.md`** (TextField's rows are in its section 14). jsdom, both modes
+unless said:
+
+- Typed commit refused with `keepDraft()`: the text is unchanged in the DOM (`1.0` stays
+  `1.0`), `state.value` is the saved number, `data-unsaved` on Root and Input, `data-pending`
+  off, the hidden input holds the draft's number, `FormData` posts it, no `"dismiss"` step,
+  nothing thrown or reported.
+- Stepped commit refused (ArrowUp, a button click, the release of a hold, a wheel event): the
+  draft is `format(next)`; a further step uses it as the base and clears `data-unsaved` while
+  its commit is pending.
+- Retry: Enter on the unchanged text dispatches one step and one commit; a blur dispatches
+  nothing; Enter then blur is one dispatch.
+- The end of the kept draft: Escape, `disabled`, `readOnly`, a reset whose target is the shown
+  number each send one `"dismiss"` step with the shown number, after the hidden input returned
+  to it; an edit sends none, moves the hidden input back and keeps `data-unsaved`; a step, a
+  typed commit and a dispatching reset send none.
+- An adopt-every-step parent: not `data-unsaved`, Escape not consumed.
+- Superseded commit, a draft opened before the settle, `reject()` with it, a throw after it,
+  after the settle: TextField's rows.
+- The invalid kept draft carries `data-unsaved` on Root and Input.
+- Browser: real keys, the caret after the settle; a form submitted while `data-unsaved`.
