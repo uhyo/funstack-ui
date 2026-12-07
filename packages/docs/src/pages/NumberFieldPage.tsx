@@ -111,9 +111,13 @@ export function NumberFieldPage() {
           until it is committed.
         </li>
         <li>
-          A rejected save reaches the nearest Error Boundary above the Root. For a visible rollback,
-          catch inside the action and adopt the value only on success, as the example does: the text
-          and the hidden input return to the parent's value.
+          A save that fails is the commit action's choice. <code>details.keepDraft()</code> keeps
+          what the user entered: the text stays as an unsaved draft (<code>data-unsaved</code>),
+          Enter tries again and Escape gives up (
+          <a href="#a-refused-commit-that-keeps-the-draft">below</a>). <code>details.reject()</code>{" "}
+          rolls the text and the hidden input back to the saved number, and a throw does the same
+          through the nearest Error Boundary above the Root. A controlled parent that does not adopt
+          gets the rollback too, as the example does. Tell the user with a toast as well.
         </li>
       </ul>
 
@@ -194,7 +198,36 @@ export function NumberFieldPage() {
         that rejection, it hears one <code>"dismiss"</code> carrying the shown number; an edit sends
         none, and a step reports itself. Steps have no draft and are written as before. A form reset
         is written whatever its validity. Controlled, nothing of this applies: the draft is cleared
-        and the parent decides.
+        and the parent decides. From the settle of that commit the Root and the Input carry{" "}
+        <code>data-unsaved</code>.
+      </p>
+      <h4 id="a-refused-commit-that-keeps-the-draft">A refused commit that keeps the draft</h4>
+      <CodeBlock>{`<NumberField.Root
+  defaultValue={line.quantity}
+  valueCommitAction={async (next, details) => {
+    const result = await setQuantity(line.id, next);
+    if (!result.ok) {
+      toast({ type: "error", title: "Could not update the quantity" });
+      details.keepDraft("Not saved. Press Enter to try again.");   // the message: inside a Field
+    }
+  }}
+>`}</CodeBlock>
+      <p>
+        When the latest commit's action calls <code>details.keepDraft()</code> and the user has not
+        started typing again, controlled or not: the gesture's text stays on screen as a draft
+        (typed text as typed, a step's value formatted), <code>state.value</code> is the saved
+        number and <code>state.unsaved</code> is <code>true</code>, so the Root and the Input lose{" "}
+        <code>data-pending</code> and carry <code>data-unsaved</code>. The hidden input holds the
+        draft's number, so a form posts it. Enter on the unchanged text tries again (one step and
+        one commit); a blur dispatches nothing. A step uses the draft as its base. Escape, a form
+        reset, <code>disabled</code> or <code>readOnly</code> end it, and{" "}
+        <code>valueChangeAction</code>, which heard the draft's number and no <code>"dismiss"</code>{" "}
+        at the refusal, then hears one <code>"dismiss"</code> with the shown number. A parent that
+        adopts every step already holds the number, so the field is not <code>data-unsaved</code>{" "}
+        there. Inside a Field, <code>keepDraft(message)</code> makes the message the field's error
+        until the next edit, step or commit, or the end of the draft; it is not a constraint and the
+        form still submits. Say it in a toast as well: the message is read when the user comes back,
+        the toast tells them now.
       </p>
 
       <h3 id="props">Props</h3>
@@ -227,7 +260,7 @@ export function NumberFieldPage() {
             name: "valueCommitAction",
             type: "ChangeAction<number | null, NumberFieldValueCommitDetails>",
             description:
-              "Runs in the Root's commit transition once per gesture. Awaited; the field keeps the gesture's value with `data-pending` until it settles. Uncontrolled, the value is committed when it resolves and reverts when it rejects. May be a Server Function. " +
+              "Runs in the Root's commit transition once per gesture. Awaited; the field keeps the gesture's value with `data-pending` until it settles. Uncontrolled, the value is committed when it resolves and reverts when it rejects. `details.keepDraft(message?)` keeps the gesture's text as an unsaved draft instead ([A refused commit that keeps the draft](#a-refused-commit-that-keeps-the-draft)); `details.reject()` reverts. May be a Server Function. " +
               ACTION_WAITS,
           },
           {
@@ -307,10 +340,10 @@ export function NumberFieldPage() {
       />
       <PartFacts
         state={
-          "`NumberFieldState` (every part but the buttons; aliased as `NumberFieldRootState`, `NumberFieldInputState` and `NumberFieldLabelState`) is `{ value, text, pending, disabled, readOnly, required, invalid }`; `value` is the shown value (the gesture's while one is open or in flight) and `text` the shown text (the draft while editing); `invalid` is `true` while the enclosing `Field.Root` shows an error (`data-invalid` on the Root and the Input), `false` outside a Field."
+          "`NumberFieldState` (every part but the buttons; aliased as `NumberFieldRootState`, `NumberFieldInputState` and `NumberFieldLabelState`) is `{ value, text, pending, unsaved, disabled, readOnly, required, invalid }`; `value` is the shown value (the gesture's while one is open or in flight) and `text` the shown text (the draft while editing); `unsaved` is `true` while `text` is a draft a commit left unsaved (invalid, or `details.keepDraft()`; `data-unsaved` on the Root and the Input); `invalid` is `true` while the enclosing `Field.Root` shows an error (`data-invalid` on the Root and the Input), `false` outside a Field."
         }
         owned={
-          '`role` (`"group"`), `data-pending`, `data-disabled`, `data-readonly`, `data-invalid` (inside a Field). The group has no name of its own; your `aria-label` or `aria-labelledby` passes through.'
+          '`role` (`"group"`), `data-pending`, `data-unsaved`, `data-disabled`, `data-readonly`, `data-invalid` (inside a Field). The group has no name of its own; your `aria-label` or `aria-labelledby` passes through.'
         }
         note={
           'Details are `{ reason, source, valid, event }`, typed `NumberFieldValueChangeDetails` for `valueChangeAction` and `NumberFieldValueCommitDetails` for `valueCommitAction` (never `"dismiss"`): `reason` is `"activate"`, `"platform"` (a form reset, text found at hydration) or `"dismiss"` (the revert after a failed save, steps only); `source` is a `NumberFieldSource` (`"input"`, `"increment"`, `"decrement"`, `"keyboard"`, `"wheel"`), or `null` on platform paths and the revert; `valid` is whether the field would be valid holding the value (`required`, `min`, `max`, `step` and the Field\'s `validate`: a typed `0` with `min={1}` is dispatched with `valid: false`; see [details.valid](/components/field#details-valid)); `event` is the DOM event, and `undefined` for the repeats of a held button, a hold that ended at its bound, hydration and the revert. There is no `transition` prop on any part; the dispatches carry the types `fsui-number-field` plus `fsui-number-field-change` (step) or `fsui-number-field-commit` (gesture) for your own boundaries.'
@@ -342,7 +375,7 @@ export function NumberFieldPage() {
       <PartFacts
         state={"`NumberFieldState`."}
         owned={
-          "on the visible input: `id`, `type` (`text`, or `search` / `tel` from a `render` element; a `number` element logs a warning), `value`, `disabled`, `readOnly`, `onChange`, `onKeyDown`, `onBlur`, `aria-invalid` and `aria-describedby` (inside a Field), `data-pending`, `data-disabled`, `data-readonly`, `data-invalid`. `name`, `min`, `max`, `step`, `required` and `pattern` are not props: constraints live on the hidden input."
+          "on the visible input: `id`, `type` (`text`, or `search` / `tel` from a `render` element; a `number` element logs a warning), `value`, `disabled`, `readOnly`, `onChange`, `onKeyDown`, `onBlur`, `aria-invalid` and `aria-describedby` (inside a Field), `data-pending`, `data-unsaved`, `data-disabled`, `data-readonly`, `data-invalid`. `name`, `min`, `max`, `step`, `required` and `pattern` are not props: constraints live on the hidden input."
         }
         note={
           "`placeholder`, `aria-*`, `onFocus`, `onPaste`, `onCompositionStart` / `onCompositionEnd` and the rest pass through. A constraint on the visible input would make it invalid for a reason nobody reports. In development an Input with no accessible name (no `NumberField.Label`, `Field.Label`, `<label>`, `aria-label` or `aria-labelledby`) logs a warning."
@@ -422,6 +455,11 @@ export function NumberFieldPage() {
             "`data-pending`",
             "Increment / Decrement",
             "The latest step or commit came from this button and is in flight.",
+          ],
+          [
+            "`data-unsaved`",
+            "Root, Input",
+            "The input shows a draft a commit left unsaved: the typed value was invalid, or `valueCommitAction` called `details.keepDraft()`. Stays while the user types on; leaves when the value is saved, reverted or dropped, and while a new commit is pending. Styling only: say it in words as well.",
           ],
           [
             "`data-disabled`",

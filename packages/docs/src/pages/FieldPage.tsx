@@ -115,8 +115,12 @@ import { Form } from "@funstack/ui/form";
       <h3 id="how-it-works">How it works</h3>
       <h4>When an error is shown</h4>
       <p>
-        A field shows an error when its control matches <code>:user-invalid</code> or the Form has a
-        server error for it:
+        A field shows an error when its control matches <code>:user-invalid</code>, the Form has a
+        server error for it, or its TextField or NumberField refused a save with{" "}
+        <a href="#refusal-message">
+          <code>details.keepDraft(message)</code>
+        </a>
+        :
       </p>
       <ul>
         <li>
@@ -206,6 +210,36 @@ import { Form } from "@funstack/ui/form";
         receives it. Handlers (<code>onValueChange</code>, <code>onInputValueChange</code>) and the
         actions of components that are not form controls (Toggle, Tabs, menus) have none.
       </p>
+
+      <h4 id="refusal-message">A refused save: details.keepDraft(message)</h4>
+      <p>
+        A <a href="/components/text-field#a-save-that-fails">TextField</a> or{" "}
+        <a href="/components/number-field#a-refused-commit-that-keeps-the-draft">NumberField</a>{" "}
+        whose save failed keeps the user's text with <code>details.keepDraft()</code>. Given a
+        message, inside a Field the message is the field's error: <code>invalid</code> is{" "}
+        <code>true</code>, <code>messages</code> has it first, <code>Field.Error</code> renders it
+        and the control is <code>aria-invalid</code> and names the error in{" "}
+        <code>aria-describedby</code>, so a screen reader reads it when the user comes back to the
+        field. It leaves at their next edit, at a retry and when the draft ends (Escape, a reset,{" "}
+        <code>disabled</code> / <code>readOnly</code>). It is not a constraint: the control stays
+        valid for the browser, the form still submits, and focus does not move. Field.Error is not a
+        live region, and the save usually fails after the user has left the field, so tell them with
+        a toast as well.
+      </p>
+      <CodeBlock>{`<Field.Root name="displayName">
+  <Field.Label>Display name</Field.Label>
+  <TextField
+    defaultValue={user.displayName}
+    valueCommitAction={async (next, details) => {
+      const result = await saveDisplayName(next);
+      if (!result.ok) {
+        toast({ type: "error", title: "Could not save your display name" });
+        details.keepDraft(result.message ?? "Not saved. Press Enter to try again.");
+      }
+    }}
+  />
+  <Field.Error />
+</Field.Root>`}</CodeBlock>
 
       <h4>Submission and server errors</h4>
       <p>
@@ -468,7 +502,7 @@ function NewTaskForm() {
       />
       <PartFacts
         state={
-          "`FieldState`, shared by every Field part, is `{ invalid, messages, validity, disabled, required, readOnly, pending }`; `invalid`: an error is shown; `messages`: the shown messages (the browser's `validationMessage`, `validate`'s strings, or the server's), `[]` while valid; `validity`: a `FieldValidity` snapshot of the control's `ValidityState` (`valueMissing`, `typeMismatch`, `tooShort`, …, `customError`, `valid`); `disabled` / `required` / `readOnly`: the Field's or the control's own; `pending`: the enclosing form's submission is in flight."
+          "`FieldState`, shared by every Field part, is `{ invalid, messages, validity, disabled, required, readOnly, pending }`; `invalid`: an error is shown; `messages`: the shown messages (the browser's `validationMessage`, `validate`'s strings, or the server's, with a TextField's or NumberField's `details.keepDraft(message)` first), `[]` while valid; `validity`: a `FieldValidity` snapshot of the control's `ValidityState` (`valueMissing`, `typeMismatch`, `tooShort`, …, `customError`, `valid`); `disabled` / `required` / `readOnly`: the Field's or the control's own; `pending`: the enclosing form's submission is in flight."
         }
         owned={"`data-invalid`, `data-disabled`, `data-required`, `data-readonly`, `data-pending`."}
       />

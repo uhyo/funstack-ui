@@ -6,6 +6,7 @@ import { DocPage } from "../components/DocPage.js";
 import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { TextFieldNotes } from "../examples/TextFieldNotes.js";
 import { TextFieldRename } from "../examples/TextFieldRename.js";
+import { ToastNotifications } from "../examples/ToastNotifications.js";
 import { ACTION_WAITS, renderProp, stylingProps } from "./shared-props.js";
 
 export function TextFieldPage() {
@@ -27,18 +28,29 @@ export function TextFieldPage() {
         element, or <a href="/components/field">Field.Control</a> inside a Field.
       </p>
 
+      {/* This page's toast region, fed by the notes example's failed save. */}
+      <ToastNotifications />
+
       <Example file="TextFieldRename.tsx" css="text-field.css">
         <TextFieldRename />
       </Example>
 
-      <Callout kind="note" title="A refused save rolls the text back">
+      <Callout kind="note" title="A save that fails: keep the text, or roll it back">
         <p>
-          When <code>valueCommitAction</code> rejects, or a controlled parent does not adopt the
-          text, the field shows the saved text again. For a title that costs a few characters; for a
-          paragraph it costs the paragraph. Choose in the action: do not adopt and say why (roll
-          back, above), or adopt and say it is not saved (keep the text,{" "}
-          <a href="#keep-the-text">below</a>).
+          Rolling back a title costs a few characters; rolling back a paragraph costs the paragraph.
+          So the first choice for a failed save is <code>details.keepDraft()</code>: the text stays
+          on screen as an unsaved draft (<code>data-unsaved</code>), the commit key tries again and
+          Escape gives up. <code>details.reject()</code> (or a throw) shows the saved text again,
+          for text that must not stay. Either way, tell the user with a toast as well (
+          <a href="#a-save-that-fails">A save that fails</a>).
         </p>
+        <CodeBlock>{`valueCommitAction={async (next, details) => {
+  const result = await saveNotes(id, next);
+  if (!result.ok) {
+    toast({ type: "error", title: "Could not save your notes" });
+    details.keepDraft("Not saved. Press Enter to try again.");   // the message: inside a Field
+  }
+}}`}</CodeBlock>
       </Callout>
 
       <BehaviourIndex />
@@ -125,16 +137,16 @@ export function TextFieldPage() {
           (with <code>data-pending</code>) but writes nothing: the text stays in the field as typed,
           also after the blur, with the Field's error; <code>state.text</code> is that text and{" "}
           <code>state.value</code> is still the saved one. A second blur or Enter on the unchanged
-          text calls nothing. Escape shows the saved text again; fixing the text and committing is a
-          normal save; a form reset, or <code>disabled</code> / <code>readOnly</code> turning on,
-          drops it. A later save that fails rolls back to the <strong>saved</strong> text, never to
-          the invalid one. If the action rejects the invalid commit itself (a throw, or{" "}
-          <code>return details.reject()</code>), the draft is dropped and the saved text shows.
-          Because the library never rewrites the draft, the browser keeps flagging{" "}
-          <code>minLength</code> / <code>maxLength</code>, which it checks only for text the user
-          edited. Controlled, nothing of this applies: the draft is cleared at the commit and a
-          parent that does not adopt the text shows the saved one. A form reset is written whatever
-          its validity.
+          text calls nothing; the field carries <code>data-unsaved</code> once the commit settled.
+          Escape shows the saved text again; fixing the text and committing is a normal save; a form
+          reset, or <code>disabled</code> / <code>readOnly</code> turning on, drops it. A later save
+          that fails rolls back to the <strong>saved</strong> text, never to the invalid one. If the
+          action rejects the invalid commit itself (a throw, or <code>return details.reject()</code>
+          ), the draft is dropped and the saved text shows. Because the library never rewrites the
+          draft, the browser keeps flagging <code>minLength</code> / <code>maxLength</code>, which
+          it checks only for text the user edited. Controlled, nothing of this applies: the draft is
+          cleared at the commit and a parent that does not adopt the text shows the saved one. A
+          form reset is written whatever its validity.
         </li>
         <li>
           A controlled <code>value</code> that changes from outside shows at once when no draft is
@@ -147,16 +159,68 @@ export function TextFieldPage() {
         </li>
       </ul>
 
-      <h4>A save that fails</h4>
+      <h4 id="a-save-that-fails">A save that fails</h4>
+      <p>
+        The value is written when the action resolves (uncontrolled), or when the parent adopts it
+        (controlled; after an <code>await</code>, wrap the update in <code>startTransition</code>
+        ). A failed save never changes it. What the field shows is the action's choice:
+      </p>
+      <Table
+        head={["The action", "The field shows", "data-unsaved", "Error Boundary"]}
+        rows={[
+          ["calls `details.keepDraft()`", "the text the user typed, as a kept draft", "yes", "no"],
+          ["calls `details.reject()`", "the saved text", "no", "no"],
+          [
+            "throws or rejects",
+            "the saved text (the boundary replaces the field)",
+            "no",
+            "yes, for the latest commit",
+          ],
+        ]}
+      />
       <ul>
         <li>
-          Uncontrolled, the value is written when the action resolves. A rejection reaches the Error
-          Boundary above the field, and the text goes back. An action that catches its own failure
-          resolves, so the new text stays: that is how to keep it without a parent.
+          <strong>
+            After <code>details.keepDraft()</code>
+          </strong>{" "}
+          the characters on screen did not change at any point, so the caret is where it was and the
+          browser still counts the text as the user's edit. <code>state.value</code> is the saved
+          text, <code>state.text</code> the kept one and <code>state.unsaved</code> is{" "}
+          <code>true</code>: <code>data-pending</code> leaves and <code>data-unsaved</code> appears
+          in the same commit. It is the same controlled and uncontrolled: the parent does not adopt
+          the text.
         </li>
         <li>
-          Controlled, a parent that does not adopt gets the saved text back once the action has
-          settled. After an <code>await</code>, wrap the update in <code>startTransition</code>.
+          <strong>Trying again</strong>: the commit key (Enter; Ctrl+Enter / Cmd+Enter in a
+          textarea) dispatches the same text again. A blur with the text unchanged dispatches
+          nothing, and the field never retries by itself. After an edit the text is a draft as usual
+          and stays <code>data-unsaved</code> until a commit. <strong>Giving up</strong>: Escape
+          shows the saved text. A form reset, or <code>disabled</code> / <code>readOnly</code>{" "}
+          turning on, drops the kept text; a controlled <code>value</code> changed from outside does
+          not replace it.
+        </li>
+        <li>
+          <strong>
+            <code>keepDraft(message)</code>
+          </strong>
+          : inside a Field the message is the field's error (<code>Field.Error</code>,{" "}
+          <code>aria-invalid</code>, <code>data-invalid</code>) until the user edits, retries or
+          gives up. It is not a constraint: the form still submits, and focus does not move. Outside
+          a Field it is not used. <strong>Say it in a toast as well</strong>: the save usually fails
+          after the user has left the field, and <code>Field.Error</code> is not a live region. The
+          toast tells them now; the message is what they read when they come back.
+          <code>data-unsaved</code> is for styling only.
+        </li>
+        <li>
+          Only the latest commit's <code>keepDraft()</code> acts, and only when the user is not
+          typing again: newer text on screen stays as an ordinary draft. Called after the action
+          settled it does nothing (a development warning); with <code>reject()</code> in the same
+          action the text is kept, with a warning.
+        </li>
+        <li>
+          An action that catches its failure and calls neither resolves, and a resolved action is a
+          saved value: uncontrolled, the text becomes the value and nothing marks it. Call one of
+          the two.
         </li>
         <li>
           A draft the user opened while the save ran stays on screen; it commits at their next blur
@@ -188,7 +252,7 @@ export function TextFieldPage() {
             name: "valueCommitAction",
             type: "ChangeAction<string, TextFieldValueCommitDetails>",
             description:
-              "Once per edit (blur, Enter in an input, Ctrl+Enter / Cmd+Enter in a textarea), and for a form reset or text adopted at mount. Runs in the field's transition and is awaited, with `data-pending`. Uncontrolled state is committed when it resolves. May be a Server Function. " +
+              "Once per edit (blur, Enter in an input, Ctrl+Enter / Cmd+Enter in a textarea), and for a form reset or text adopted at mount. Runs in the field's transition and is awaited, with `data-pending`. Uncontrolled state is committed when it resolves. `details.keepDraft(message?)` keeps the text as an unsaved draft, `details.reject()` shows the saved text ([A save that fails](#a-save-that-fails)). May be a Server Function. " +
               ACTION_WAITS,
           },
           {
@@ -235,10 +299,10 @@ export function TextFieldPage() {
       />
       <PartFacts
         state={
-          "`TextFieldState` is `{ value, text, pending, disabled, readOnly, required, invalid }`: `value` is the shown value (optimistic), `text` the shown text (the draft while the user is editing, else `value`), `pending` a `valueCommitAction` in flight, `invalid` an error shown by an enclosing `Field.Root` (`data-invalid`; `false` outside one)."
+          "`TextFieldState` is `{ value, text, pending, unsaved, disabled, readOnly, required, invalid }`: `value` is the shown value (optimistic), `text` the shown text (the draft while the user is editing, else `value`), `pending` a `valueCommitAction` in flight, `unsaved` the text is one a commit left unsaved (`details.keepDraft()`, or invalid text kept as a draft; `data-unsaved`), `invalid` an error shown by an enclosing `Field.Root` (`data-invalid`; `false` outside one)."
         }
         owned={
-          "`value` (the shown text), `onChange`, `onKeyDown`, `onBlur` (`onInput`, `onFocus`, `onKeyUp` and the rest pass through), `data-pending`, `data-disabled`, `data-readonly`; inside a Field also `id`, `name`, `disabled`, `required`, `readOnly`, `aria-invalid`, `aria-describedby` (token-merged) and `data-invalid`."
+          "`value` (the shown text), `onChange`, `onKeyDown`, `onBlur` (`onInput`, `onFocus`, `onKeyUp` and the rest pass through), `data-pending`, `data-unsaved`, `data-disabled`, `data-readonly`; inside a Field also `id`, `name`, `disabled`, `required`, `readOnly`, `aria-invalid`, `aria-describedby` (token-merged) and `data-invalid`."
         }
         note={
           '`TextFieldValueCommitDetails` is `{ reason, valid, event }`: `"activate"` for a commit (`event` is the `focusout` or the `keydown` of the commit key), `"platform"` for a form reset (the `reset` event) and text adopted at mount (`undefined`); `valid`: the field would be valid holding the committed text (native constraints, the Field\'s `validate`; tooShort / tooLong only as the platform flags them, for edited text). Serialisable: a Server Function receives `{ reason, valid }`. In development a field with no accessible name (no `<label>`, `Field.Label`, `aria-label` or `aria-labelledby`) logs a warning.'
@@ -253,6 +317,11 @@ export function TextFieldPage() {
             "`data-pending`",
             "TextField",
             "A commit is in flight (including the Suspense wait of its render).",
+          ],
+          [
+            "`data-unsaved`",
+            "TextField",
+            "The field shows text a commit left unsaved: the action called `details.keepDraft()`, or the text was invalid and stayed a draft. Stays while the user types on; leaves when the text is saved, reverted or dropped, and while a new commit is pending. Styling only: tell the user in words as well.",
           ],
           ["`data-disabled`", "TextField", "The `disabled` prop, or the Field's."],
           ["`data-readonly`", "TextField", "The `readOnly` prop, or the Field's."],
@@ -424,6 +493,7 @@ export function TextFieldPage() {
 .title:hover, .title:focus-visible { border-color: var(--border); }
 .title:not(:focus) { text-overflow: ellipsis; }
 .title[data-pending] { color: var(--muted); }
+.title[data-unsaved] { border-color: var(--warning); }   /* decoration: say it in words too */
 /* A spinner next to it: an input has no pseudo-elements, so the wrapper draws it. */
 .cell:has(.title[data-pending])::after { content: ""; /* spinner */ }`}</CodeBlock>
       <p>
@@ -432,6 +502,14 @@ export function TextFieldPage() {
       </p>
 
       <h3 id="recipes">Recipes</h3>
+      <h4 id="keep-the-text">Keep the text and say it is not saved</h4>
+      <p>
+        The recommended pattern: the field in a Field, <code>keepDraft(message)</code> for the
+        lasting error, and the application's own toast for the moment of failure.
+      </p>
+      <Example file="TextFieldNotes.tsx" css="text-field.css">
+        <TextFieldNotes />
+      </Example>
       <h4 id="roll-back">Roll back and say why</h4>
       <CodeBlock>{`<TextField
   value={title}
@@ -443,21 +521,6 @@ export function TextFieldPage() {
   }}
 />
 <p id="title-error" role="alert">{error}</p>`}</CodeBlock>
-      <h4 id="keep-the-text">Keep the text and say it is not saved</h4>
-      <Example file="TextFieldNotes.tsx" css="text-field.css">
-        <TextFieldNotes />
-      </Example>
-      <CodeBlock>{`<TextField
-  value={notes}
-  render={<textarea rows={4} />}
-  aria-describedby="notes-status"
-  valueCommitAction={async (next) => {
-    const result = await saveNotes(id, next);
-    startTransition(() => { setNotes(next); setUnsaved(!result.ok); });
-  }}
-/>
-<p id="notes-status" role="status">{unsaved ? "Not saved." : ""}</p>
-{unsaved && <Button action={() => retry(notes)}>Try again</Button>}`}</CodeBlock>
     </DocPage>
   );
 }

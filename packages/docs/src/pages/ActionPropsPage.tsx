@@ -962,6 +962,19 @@ useEffect(() => {
           errors instead (<a href="/components/field">Field and Form</a>).
         </li>
       </ul>
+      <h4 id="keep-draft">Keeping what the user typed: details.keepDraft()</h4>
+      <p>
+        For the two controls with a draft, <code>reject()</code> rolls the text back, which for a
+        paragraph costs the paragraph. Their commit action has a second way to refuse:{" "}
+        <code>details.keepDraft(message?)</code>, on <code>valueCommitAction</code> of{" "}
+        <a href="/components/text-field#a-save-that-fails">TextField</a> and{" "}
+        <a href="/components/number-field#a-refused-commit-that-keeps-the-draft">NumberField</a>{" "}
+        only. It is read at the settle with the same rules as <code>reject()</code>, but the text
+        stays on screen as an unsaved draft (<code>data-unsaved</code>), the commit key tries again
+        and Escape gives up; inside a Field the message is the field's error until the user edits or
+        retries. Called with <code>reject()</code> in the same action, the text is kept, with a
+        development warning. It is the first choice for text; tell the user with a toast as well.
+      </p>
       <h4 id="reject-server">With a Server Function</h4>
       <p>
         Like <code>event</code>, <code>reject</code> is not an own property of <code>details</code>,

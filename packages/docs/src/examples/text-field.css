@@ -53,6 +53,12 @@
   color: var(--color-text-secondary);
 }
 
+/* A save that failed and kept the text: the field's error says so in words (Field.Error). */
+.demo-text-title[data-unsaved],
+.demo-text-notes[data-unsaved] {
+  border-color: #d97706;
+}
+
 .demo-text-error {
   margin: 0;
   min-block-size: 1.25em;
