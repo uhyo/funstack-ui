@@ -1,0 +1,1 @@
+Comment on whatwg/html#9046: a nested popover's toggle and its dialog's close fire in different orders across engines
