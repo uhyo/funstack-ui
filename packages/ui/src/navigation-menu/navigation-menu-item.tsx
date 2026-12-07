@@ -87,9 +87,9 @@ export interface NavigationMenuItemProps extends Omit<
  * One top-level entry, an `<li>`, and the owner of one flyout: the id the Trigger and Popup share
  * and the open state, with Popover's two modes (design 2). Without `open`, `defaultOpen`,
  * `openChangeAction` and `onOpenChange` the Item runs in **JS-free mode**: the browser toggles
- * the panel (an `EventLogProvider` above logs it as facts once hydrated). With any of them it runs in **library mode**: opening and the closes a part asks for
- * (Trigger, a followed Link) are requests through `openChangeAction`; dismissals are facts for
- * `onOpenChange`.
+ * the panel (an `EventLogProvider` above logs it as facts once hydrated). With any of them it
+ * runs in **library mode**: opening and the closes a part asks for (Trigger, a followed Link)
+ * are requests through `openChangeAction`; dismissals are facts for `onOpenChange`.
  *
  * Focus leaving the Item (to an element outside it) closes its panel (design 3.2): a shown panel
  * is hidden at once (a `"dismiss"` fact), an open still pending is superseded by a `"dismiss"`

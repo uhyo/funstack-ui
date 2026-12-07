@@ -4,7 +4,7 @@
 // the library hides with its layer, a cancelled `method="dialog"` submit, the listener cleanup and
 // a provider whose `id` changes. The gestures jsdom cannot perform are in event-log.browser.test.tsx.
 import { act, render, screen } from "@testing-library/react";
-import { useState } from "react";
+import { Activity, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { deferred, flushTasks, setupUser } from "../__tests__/helpers.js";
 import { Dialog } from "../dialog/index.js";
@@ -37,6 +37,93 @@ const fact = (
 
 const byId = (id: string) => screen.getByTestId(id);
 const shown = (id: string) => byId(id).matches(":popover-open");
+
+describe("a boundary hiding the popup (conventions 16.6 item 6)", () => {
+  function Boundary({
+    kind,
+    log,
+  }: {
+    kind: "Popover" | "Dialog";
+    log: (e: EventLogEntry) => void;
+  }) {
+    const [visible, setVisible] = useState(true);
+    return (
+      <EventLogProvider onEvent={log}>
+        <button type="button" data-testid="toggle-boundary" onClick={() => setVisible((v) => !v)}>
+          Boundary
+        </button>
+        <Activity mode={visible ? "visible" : "hidden"}>
+          {kind === "Popover" ? (
+            <Popover.Root>
+              <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
+              <Popover.Popup data-testid="popup" aria-label="Filters">
+                Content
+              </Popover.Popup>
+            </Popover.Root>
+          ) : (
+            <Dialog.Root>
+              <Dialog.Trigger data-testid="trigger">Edit</Dialog.Trigger>
+              <Dialog.Popup data-testid="popup" aria-label="Edit">
+                Content
+              </Dialog.Popup>
+            </Dialog.Root>
+          )}
+        </Activity>
+      </EventLogProvider>
+    );
+  }
+
+  for (const kind of ["Popover", "Dialog"] as const) {
+    it(`${kind}: open, hidden by an <Activity>, shown, opened again: [true, false, true]`, async () => {
+      const user = setupUser();
+      const { log, rows } = logger();
+      render(<Boundary kind={kind} log={log} />);
+      const isOpen = () =>
+        kind === "Popover" ? shown("popup") : (byId("popup") as HTMLDialogElement).open;
+      await user.click(byId("trigger"));
+      await flushTasks(2);
+      expect(isOpen()).toBe(true);
+      // A modal dialog makes the page inert: hide the boundary from a script.
+      await act(async () => byId("toggle-boundary").click());
+      await flushTasks(3);
+      expect(isOpen()).toBe(false);
+      expect(rows()).toEqual([fact(kind, true, "activate"), fact(kind, false, "dismiss")]);
+      await act(async () => byId("toggle-boundary").click());
+      await flushTasks(3);
+      await user.click(byId("trigger"));
+      await flushTasks(2);
+      expect(isOpen()).toBe(true);
+      expect(rows()).toEqual([
+        fact(kind, true, "activate"),
+        fact(kind, false, "dismiss"),
+        fact(kind, true, "activate"),
+      ]);
+    });
+  }
+});
+
+describe("a plain Close part", () => {
+  it("Popover.Close without action: one fact (false, 'activate')", async () => {
+    const user = setupUser();
+    const { log, rows } = logger();
+    render(
+      <EventLogProvider onEvent={log}>
+        <Popover.Root>
+          <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
+          <Popover.Popup data-testid="popup" aria-label="Filters">
+            <Popover.Close data-testid="close">Done</Popover.Close>
+          </Popover.Popup>
+        </Popover.Root>
+      </EventLogProvider>,
+    );
+    await user.click(byId("trigger"));
+    await flushTasks(2);
+    await user.click(byId("close"));
+    await flushTasks(2);
+    expect(shown("popup")).toBe(false);
+    expect(rows()).toEqual([fact("Popover", true, "activate"), fact("Popover", false, "activate")]);
+  });
+});
 
 describe("a Close part with action", () => {
   it("Popover.Close: one fact (false, 'activate') after the action settled", async () => {

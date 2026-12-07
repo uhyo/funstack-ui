@@ -12,3 +12,5 @@
   listener-count row is brittle: the unmount row re-appends the detached element and checks no log.
 - Browser: an open NavigationMenu panel covers the next Trigger, so reach it with focus + Enter.
 - WebKit cannot launch locally: check CI.
+- Review fix: a boundary hide (`jsFreeHide`, after the ref cleanup removed the listeners) must
+  log its own "dismiss", or the stale WeakMap `true` swallows the next open.

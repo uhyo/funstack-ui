@@ -22891,3 +22891,16 @@ changed.
   changes the state first tells them apart); restoring the library-only `popovertarget` intent
   fails the Trigger-close rows (jsdom and browser); dropping the Link's intent fails the Link row.
 
+## 2026-12-07, #299 review fixes (`dev/299`, `memo/reviewer/review-299.md`)
+
+- Finding 1: a JS-free popup hidden by a boundary (an `<Activity>` hidden, a Suspense fallback
+  shown again) logged no close, because the ref's cleanup had already removed the listeners, and
+  the stale last-logged `true` then swallowed the next open. The Popups' `jsFreeHide`
+  (use-popover-popup.ts, dialog-popup.tsx) now writes the `"dismiss"` fact itself through
+  `logShownIfChanged`; the guard drops the listener's second one where it is still attached (a
+  layer's step out). jsdom rows for Popover and Dialog: open, hidden, shown, open gives
+  `[true, false, true]`; removing the new call fails both.
+- Finding 2 and the nits: the `jsFreeCloses` JSDoc moved above `closeIntents`'s, the NavigationMenu
+  Item JSDoc rewrapped, the EventLogPage `"dismiss"` row names a boundary hiding the popup, and a
+  plain JS-free `Popover.Close` row was added.
+

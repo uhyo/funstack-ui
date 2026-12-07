@@ -373,8 +373,14 @@ export function usePopoverPopup(
           }
         : undefined,
     stepOut: (element) => stepOutPopup(element),
-    // JS-free mode: what a script would do; the `toggle` writes the Trigger's `data-open`.
-    jsFreeHide: (element) => element.hidePopover(),
+    // JS-free mode: what a script would do; the `toggle` writes the Trigger's `data-open`. The
+    // event log's `"dismiss"` (conventions 16.6) is written here: after a boundary hid the Popup,
+    // the ref's cleanup already removed the `toggle` listener (the guard drops the second one when
+    // it is still attached, as in a layer's step out).
+    jsFreeHide: (element) => {
+      element.hidePopover();
+      if (!isPopoverOpen(element)) logShownIfChanged(ctx.logShown, element, false, "dismiss");
+    },
     hide: (element) => {
       withCssTransitionCut(element, hasTransition, () => element.hidePopover());
       // The close commit may have unmounted the focused content before the hide: the platform

@@ -405,8 +405,14 @@ export function useDialogPopup(
       flags.endClose();
     },
     show: openDialog,
-    // JS-free mode: what a script would do; the Trigger's `data-open` follows the `toggle`.
-    jsFreeHide: (element) => element.close(),
+    // JS-free mode: what a script would do; the Trigger's `data-open` follows the `toggle`. The
+    // event log's `"dismiss"` (conventions 16.6) is written here: after a boundary hid the Popup,
+    // the ref's cleanup already removed the `close` listener (the guard drops the second one when
+    // it is still attached).
+    jsFreeHide: (element) => {
+      element.close();
+      if (!element.open) logShownIfChanged(ctx.logShown, element, false, "dismiss");
+    },
     hide: (element) => {
       // `close()`, not `requestClose()`: the veto point was `openChangeAction`, not `cancel`. The
       // part's `returnValue` (design 2.3), `""` for a controlled close.

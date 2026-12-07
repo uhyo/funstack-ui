@@ -215,7 +215,7 @@ export function EventLogPage() {
             '`"activate"`',
           ],
           [
-            "Every other close: Escape, a click outside, lost interest, focus leaving a navigation panel, another popover or a modal dialog hiding it, a script, the layer around it closing",
+            "Every other close: Escape, a click outside, lost interest, focus leaving a navigation panel, another popover or a modal dialog hiding it, a script, the layer around it closing or a boundary hiding it (an `<Activity>`, a Suspense fallback)",
             '`"dismiss"`',
           ],
         ]}
