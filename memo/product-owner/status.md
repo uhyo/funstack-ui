@@ -616,3 +616,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-07 User: #299 agreed (a JS-free facts after hydration, b docs-only) -> arch-299 rules+plan. #300: user finds revert unnatural; arch-300 sketching option B (keepDraft signal). beta.15 not yet asked/answered.
 2026-12-07 MERGED docs/299 575548ed (rules: JS-free facts after hydration incl. platform open fact; submenu docs). dev-284 implementing #299. arch-300 writing rules on docs/300 (Q2 message open with user; PO leans keepDraft(message)->Field.Error). beta.15: asked user for explicit yes.
 2026-12-07 User: #300 Q2 = option B (keepDraft(message) -> Field.Error + app toast; no ariaNotify) -> arch-300 finalising docs/300. beta.15 approved: bump 442980d5, background script waits CI then releases. dev-284 fixing rev-299 FIX FIRST (boundary hide).
+2026-12-07 MERGED docs/300 b39a315d (keepDraft(message) -> Field.Error rules). dev-291 implementing #300.
