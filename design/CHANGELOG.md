@@ -22823,3 +22823,40 @@ dropping its `focusin` fails the third. Both survived before. `listbox-tab-stop.
 now asserts that outside WebKit the first Tab lands on a consumer's scrolling wrapper (L4), so the
 row cannot silently stop testing the Popup's listeners. Nits (L5): literal backslash escapes in
 two source comments, and the "Owned keys" JSDoc lines are wrapped to 100 columns.
+
+## 2026-12-07, #299: the event log in JS-free mode, and submenus (`docs/299`)
+
+User decisions (2026-12-07), from dogfood run 11 (F6, F7, F14):
+(a) an overlay in JS-free mode logs its opens and closes after hydration, as facts, stays in
+JS-free mode and logs no request; (b) a submenu is told apart from its parent menu by an
+`id`-only provider around its Root, with no new entry field.
+
+**Amended: conventions 16.2 (item 2), 16.3 (the submenu bullet and example), 16.4 (the server and
+JS-free bullet), 16.5 (a table row), new 16.6; the "`"platform"` is always a request" sentence of
+conventions 2.2 and 3.9.2; 3.9.11 and 3.9.16.6 (one sentence each); `testing.md` 10.1 "Event
+log".** Rules only; the code follows (`memo/architect/299-plan.md`).
+
+Reasoning worth keeping:
+- Before this, logging a Popover, Dialog, AlertDialog, Drawer or NavigationMenu panel needed
+  `defaultOpen={false}`, which left JS-free mode: the popup opened as an empty box before
+  hydration. Analytics and progressive enhancement pulled against each other.
+- **Opens are facts there.** `kind` is the channel, and the channel says whether the library
+  held the change. In JS-free mode it holds nothing, so a request entry would claim an asking
+  that did not happen. The cost is that an open is a request in library mode and a fact in
+  JS-free mode; a consumer counting opens reads `value === true`. It is the only fact with
+  `true`.
+- **`reason` is not flattened to one value.** The Popup already records, in JS-free mode, the
+  `command` and `method="dialog"` closes of a dialog, and a popover's closing `ToggleEvent.source`
+  is in every supported engine (Chrome 140, Firefox 145, Safari 26.5). So a close by an invoker
+  or a form is `"activate"` and the rest `"dismiss"`, the same split library mode makes for a
+  consumer's own invoker. `"platform"` for every JS-free fact was rejected: a log filtered on
+  `"dismiss"` would lose every JS-free overlay.
+- **A popup open at mount is logged once, `"platform"`.** Library mode logs the same case (a
+  `"platform"` request, 3.9.12), and without it the log has a close with no open. It is emitted
+  after hydration, so "nothing before hydration" holds. This made `"platform"` a possible fact
+  reason, in the log only.
+- **Deduplicated on the DOM state**, not on `newState`: the `toggle` of a pre-hydration open can
+  arrive after the mount entry, and the browser merges a hide and a show of one task into one
+  event.
+- Submenus: a `submenu` flag or a depth was rejected under the minimal-entry rule and the root
+  rule of #293 (every entry belongs to a component root; the instance is named by `scope`).

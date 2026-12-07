@@ -681,7 +681,9 @@ exposes `reason` uses exactly these values and no synonyms:
 **Channel and `reason` are independent** (3.9.2).
 On an overlay Root the channel says whether the library held the change (`openChangeAction`, a
 request) or not (`onOpenChange`, a fact); `reason` says what the user did. Most facts are
-`"dismiss"` and most requests `"activate"`; `"platform"` is always a request. The crossovers:
+`"dismiss"` and most requests `"activate"`; `"platform"` is always a request on a Root with a
+callback (in the event log, a JS-free popup found open at mount is a `"platform"` fact, 16.6).
+The crossovers:
 
 | Channel | `reason` | Where |
 | --- | --- | --- |
@@ -4321,8 +4323,10 @@ interface EventLogEntry {
    `"fact"` entry where its `on<State>Change` is or would be. The two cases with nobody to ask
    are filed where the rules already file them: an uncontrolled owner's urgent write (2.3) is a
    request, and a part's close on a controlled overlay without `openChangeAction` is a fact
-   (3.9.14). **No change is reported twice.** A request the owner drops (the value is already
-   intended, a disabled part, the open of 3.9.14) has no entry.
+   (3.9.14). A Root in JS-free mode has neither prop and the library makes no call: what the
+   browser did there is a fact, an open included (16.6). **No change is reported twice.** A
+   request the owner drops (the value is already intended, a disabled part, the open of 3.9.14)
+   has no entry.
 3. **`kind` + `component` + `state` name one prop of one part**, so the entry needs neither:
    `{ kind: "request", component: "Menu", state: "open" }` is `Menu.Root`'s `openChangeAction`,
    and the docs of that prop say when the entry occurs and with which `reason`. A component is
@@ -4368,7 +4372,26 @@ sets `<Profiler id>`:
   is built per entry. A provider without `id` passes its parent's on.
 - **A popup's content is in its Root's scope**: context follows the React tree through the top
   layer and portals. Two menus in one scope are told apart by one more provider, not by a field.
+- **A submenu is the common case of that.** A submenu is a `Menu.Root` in its parent's scope,
+  so its entries equal the parent's (`component: "Menu"`, the same `scope`). An `id`-only
+  provider around the submenu's Root labels it and every submenu inside it; the parent menu's
+  entries do not carry the label. The provider renders no element, so the submenu is still an
+  item of its parent menu. There is no `submenu` or depth field: every entry belongs to a
+  component root, and the instance is the app's to name.
 - No `id` prop on parts, and no element in the entry (most owners render none).
+
+```tsx
+<Menu.Popup>
+  <Menu.Item action={rename}>Rename</Menu.Item>
+  <EventLogProvider id="report">
+    <Menu.Root>
+      <Menu.SubmenuTrigger>Report an issue</Menu.SubmenuTrigger>
+      <Menu.Popup>…</Menu.Popup>
+    </Menu.Root>
+  </EventLogProvider>
+</Menu.Popup>
+// The row's menu: scope ["orders", "row:42"]; its submenu: ["orders", "row:42", "report"]
+```
 
 ### 16.4 Timing and delivery
 
@@ -4386,8 +4409,9 @@ sets `<Profiler id>`:
   entries from the app's.
 - **Outside every provider**: nothing is emitted and nothing is built. The owner reads one
   context that is `null`; a dispatch costs one check. There is no global listener.
-- **On the server** nothing is emitted. **JS-free mode** emits nothing: the browser owns the
-  state there and the library makes no call (a `toggle` listener on a `ref` covers the need).
+- **On the server** nothing is emitted, and nothing for what happens in the page before the
+  Popup hydrates. **JS-free mode** emits facts from the popup's platform events once it has
+  hydrated, and no request (16.6).
 - **A Server Function as `onEvent`** works, since an entry is plain data, and is not awaited.
   It costs one network call per entry, and a framework may run such calls one at a time; an
   app with more than a few entries batches them in a client function instead.
@@ -4401,6 +4425,7 @@ The log covers **the nine owners of an overlay's `open`** (the list of 2.1), wit
 | --- | --- | --- |
 | `"request"` | Every dispatch of the Root (3.9): an open, and a close a part asks for (Trigger, item, Close, Form, a key), a popup found open at hydration (3.9.12), a close the library holds (`reason: "dismiss"`, 3.9.2). With or without `openChangeAction`. | `true` or `false` |
 | `"fact"` | Every fact (3.9.2): Escape, light dismiss, focus leaving, a swipe, a consumer's own invoker; a part's close on a controlled Root without `openChangeAction` (3.9.14). With or without `onOpenChange`. | `false` |
+| `"fact"` | A Root in JS-free mode (3.9.11), after hydration: every open and every close the browser performed (16.6). | `true` or `false` |
 
 `component` is the namespace the consumer imported: an `AlertDialog` and a `Drawer` report their
 own name, a context menu and a submenu report `"Menu"` (each is a `Menu.Root`), and
@@ -4415,6 +4440,82 @@ Covering another component is an amendment of this section. The rules any extens
    which share the state name.
 2. **Text the user typed carries no `value`**: a Combobox's input text, an OTPField's code, a
    TextField's text. The entry says that the text changed, not what it is.
+
+### 16.6 JS-free mode
+
+`Popover.Root`, `Dialog.Root`, `AlertDialog.Root`, `Drawer.Root` and `NavigationMenu.Item` with
+none of the four open-state props are in JS-free mode (3.9.11). Under a provider such a Root
+logs what the browser did to its popup. Nothing else about it changes: the mode, the server
+HTML (the content is in it), the markup, `state.open` (`false`), the props types.
+
+```tsx
+<EventLogProvider onEvent={track}>
+  <AlertDialog.Root>…</AlertDialog.Root> {/* no open-state prop: JS-free, and logged */}
+</EventLogProvider>
+// Trigger:           { kind: "fact", component: "AlertDialog", state: "open", value: true,  reason: "activate", scope: [] }
+// Cancel or Action:  { kind: "fact", component: "AlertDialog", state: "open", value: false, reason: "activate", scope: [] }
+// Escape instead:    { kind: "fact", component: "AlertDialog", state: "open", value: false, reason: "dismiss",  scope: [] }
+```
+
+1. **Facts only, opens included.** `kind` says whether the library held the change (3.9.2). In
+   library mode it holds every open (a transition, the action may refuse it), so an open is a
+   request and an attempt (16.2 item 4). In JS-free mode the invokers are the browser's and the
+   library holds nothing, so there is no request entry, and the open is logged when it has
+   happened: `kind: "fact"`, `value: true`. It is the one fact with `true` (`onOpenChange` is
+   still never called with `true`: this Root has no callback). A consumer that counts opens
+   reads `value === true` in both kinds.
+2. **`reason` is library mode's reason for the same gesture.** In JS-free mode every invoker,
+   the library's parts included, is what library mode calls a consumer's own invoker, and the
+   close is classified as that row of the component's table is (`popover.md` 2.8, `dialog.md`
+   2.7, `navigation-menu.md` 3.3):
+
+   | Change | `reason` |
+   | --- | --- |
+   | An open, whatever caused it: the Trigger, another invoker, interest, a script's `showPopover()` / `showModal()` | `"activate"` (library mode routes each of these as an `"activate"` request) |
+   | The popup found open when the Popup mounts (opened before hydration) | `"platform"` |
+   | A close by an invoker button (the Trigger of a popover pressed again, a Close part, a `popovertarget` / `commandfor` button of the consumer's), by a `method="dialog"` form, or by a Close part after its own `action` settled | `"activate"` |
+   | Every other close: Escape, light dismiss, lost interest, focus leaving a navigation panel, another popover or a modal dialog hiding it, a script, the layer or boundary around it hiding (3.9.16.6) | `"dismiss"` |
+
+   Known from what the Popup already records for its own bookkeeping: the `command` event and
+   the `submit` of a `method="dialog"` form (both recorded in JS-free mode for Dialog), and the
+   closing `ToggleEvent.source` of a popover (a `popovertarget` button; an `interestfor` source
+   is a lost-interest hide, a dismissal). Escape, light dismiss and a script are not told
+   apart: all are `"dismiss"`, as in library mode.
+3. **Read from the DOM, logged once per change.** The entry is emitted in the Popup's listener
+   of the platform event: a popover's `toggle`; a dialog's `toggle` for an open and its `close`
+   for a close (the events of 3.9.2). The listener reads `:popover-open` / `dialog.open`, not
+   `newState`, and emits only when that differs from the state last logged for this element
+   (closed, for a new element). So a hide and a show that the browser reports in one event
+   (both inside one task) log nothing, and no change is logged twice.
+4. **Nothing but the entry.** No `details` object is built, no callback is called, no React
+   state is written, nothing re-renders. The event, its `source` and a dialog's `returnValue`
+   are read to classify and are not in the entry (16.2 item 6).
+5. **Hydration.** What happens before the Popup hydrates is not logged: no listener exists. A
+   popup that is open when its Popup mounts is logged once, in the commit that attaches the
+   Popup's ref, with `reason: "platform"` (the reason of 2.2 for interaction before hydration;
+   library mode's entry for the same case is a `"platform"` request, 3.9.12). Its later close
+   then has an open before it in the log. The `toggle` of that open, still queued when the
+   listener attaches, logs nothing (item 3). An open and a close that both ended before
+   hydration leave no entry.
+6. **Nested popups.** Each Root logs its own popup's events only (the listeners ignore an event
+   whose target is another element, as they do for `data-open`). Entries are in the order the
+   browser delivers the events, and the library reorders nothing: when the browser hides the
+   popovers inside a popover it hides, the inner one's close is logged first. A dialog's `close`
+   and a popover's `toggle` come from different task sources, so the order between a dialog's
+   close and the close of a popover the same gesture hid is the engine's. A JS-free popup that
+   the library hides with what is around it (3.9.16.6) is closed by that, so it logs a
+   `"dismiss"` fact; a library-mode popup stepped out the same way logs nothing (3.9.2). A
+   library-mode popup inside a JS-free one logs as it does anywhere.
+7. **Listeners.** The entries come from listeners the Popup attaches to its own element in its
+   callback ref and removes in the ref's cleanup. Nothing is attached to the document for the
+   log, nothing depends on the provider (the node is read when the event arrives, so a provider
+   that changes re-attaches nothing), and outside every provider the cost is the one check of
+   16.4. An element that leaves the document while open logs no close (removal is no fact,
+   3.9.2), and an event that arrives after the cleanup is not heard.
+
+Not offered: a request entry in JS-free mode (nothing was asked), an entry before hydration
+(replaying is guessing: the DOM keeps the state, not its history), and `onOpenChange` on a
+JS-free Root (3.9.11: a Root with it is in library mode).
 
 ## Resolved questions (2026-10-15)
 

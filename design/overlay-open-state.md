@@ -94,7 +94,9 @@ no one to ask).
 
 **Channel and `reason` are independent.** The channel says whether the library held the change;
 `reason` (2.2) says what the user did. Most facts are `"dismiss"` and most requests
-`"activate"`; `"platform"` is always a request (3.9.12). The crossovers:
+`"activate"`; `"platform"` is always a request (3.9.12) on a Root with a callback (in the event
+log, a JS-free popup found open at mount is a `"platform"` fact, conventions 16.6). The
+crossovers:
 
 | Channel | `reason` | Where |
 | --- | --- | --- |
@@ -275,6 +277,10 @@ a DOM write** from the `toggle` event of its popup or `<dialog>` (conventions 7.
 on a Trigger is the styling hook in both modes of every overlay, Dialog's included. A Root with only `onOpenChange` is an
 uncontrolled library-mode Root; there is no "JS-free plus listener" mode (a `toggle` listener
 on a `ref` covers the need). Menu, Combobox and HoverCard have no JS-free mode.
+
+The event log is not a callback and selects no mode: under an `EventLogProvider` a JS-free Root
+stays JS-free and, once hydrated, logs each open and close of its popup as a fact (conventions
+16.6).
 
 ### 3.9.12 A popup found open at hydration is a request
 
@@ -639,7 +645,8 @@ hides and reports it is `nested-popups.md` 6. What a consumer can observe:
 It has no state but the DOM, so it cannot be hidden and still open.
 Inside a layer or a boundary that hides, it is hidden with it (`hidePopover()` / `close()`,
 the Trigger's `data-open` following the DOM), which closes it; it is not shown again. No
-callback: a JS-free Root has none (`nested-popups.md` 9.1).
+callback: a JS-free Root has none (`nested-popups.md` 9.1). The event log has the close, as a
+`"dismiss"` fact (conventions 16.6).
 
 #### 3.9.16.7 Not covered
 
