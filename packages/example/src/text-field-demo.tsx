@@ -3,6 +3,7 @@ import { Dialog } from "@funstack/ui/dialog";
 import { Field } from "@funstack/ui/field";
 import { Form } from "@funstack/ui/form";
 import { TextField } from "@funstack/ui/text-field";
+import { toast } from "@funstack/ui/toast";
 import { Demo } from "./shared/Demo.js";
 import { DemoErrorBoundary } from "./shared/DemoErrorBoundary.js";
 import { fakeSave } from "./shared/fake-backend.js";
@@ -69,11 +70,12 @@ function RollBack() {
   );
 }
 
-/** A textarea that keeps the text after a failure. */
+/**
+ * A textarea in a Field that keeps the text after a failure: `details.keepDraft(message)`, plus a
+ * toast. Ctrl+Enter / Cmd+Enter retries, Escape gives up.
+ */
 function Notes() {
   const [fail, setFail] = useState(false);
-  const [notes, setNotes] = useState("");
-  const [unsaved, setUnsaved] = useState(false);
   return (
     <section>
       <h3>Textarea, keep the text (blur commits, Enter is a new line)</h3>
@@ -81,28 +83,23 @@ function Notes() {
         <input type="checkbox" checked={fail} onChange={(e) => setFail(e.target.checked)} /> Make
         the save fail
       </label>
-      <TextField
-        aria-label="Notes"
-        aria-describedby="text-field-notes-status"
-        className="text-field notes"
-        render={<textarea rows={3} />}
-        value={notes}
-        valueCommitAction={async (next) => {
-          let ok = true;
-          try {
-            await fakeSave("text-field notes", next, { fail });
-          } catch {
-            ok = false;
-          }
-          startTransition(() => {
-            setNotes(next);
-            setUnsaved(!ok);
-          });
-        }}
-      />
-      <p id="text-field-notes-status" role="status">
-        {unsaved ? "Not saved." : ""}
-      </p>
+      <Field.Root name="notes">
+        <Field.Label>Notes</Field.Label>
+        <TextField
+          className="text-field notes"
+          render={<textarea rows={3} />}
+          defaultValue=""
+          valueCommitAction={async (next, details) => {
+            try {
+              await fakeSave("text-field notes", next, { fail });
+            } catch {
+              toast({ type: "error", title: "Could not save your notes" });
+              details.keepDraft("Not saved. Press Ctrl+Enter (Cmd+Enter) to try again.");
+            }
+          }}
+        />
+        <Field.Error className="error" />
+      </Field.Root>
     </section>
   );
 }

@@ -45,3 +45,7 @@
   font-size: 0.8rem;
   color: #475569;
 }
+
+.text-field[data-unsaved] {
+  border-color: #d97706;
+}
