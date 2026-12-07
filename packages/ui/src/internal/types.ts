@@ -95,7 +95,10 @@ export type ChangeReason = "activate" | "dismiss" | "platform" | "timeout";
  * The entry may grow: ignore an entry whose `kind` you do not know, and fields you do not know.
  */
 export interface EventLogEntry {
-  /** Asked (where the owner's action is or would be called) or told (where its fact handler is). */
+  /**
+   * Asked (where the owner's action is or would be called) or told (where its fact handler is,
+   * or what the browser did to a JS-free popup, an open included: conventions 16.6).
+   */
   readonly kind: "request" | "fact";
   /** The component as imported: `"Menu"`, `"AlertDialog"`, `"NavigationMenu"`. */
   readonly component: string;

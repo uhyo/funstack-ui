@@ -5,7 +5,9 @@
 // would be called (`"fact"`), before that callback; no second entry for one change (the close of
 // 3.9.14 is one fact); a dropped request has none; the provider never holds a change.
 import { act, render, screen } from "@testing-library/react";
+import { StrictMode } from "react";
 import type { ReactNode } from "react";
+import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { EventLogEntry } from "../event-log/index.js";
 import {
@@ -388,6 +390,182 @@ export function describeOverlayEventLog<D extends OverlayDetailsLike>(
         expect(rows()).toEqual([request(true, "platform")]);
         expect(isOpen()).toBe(true);
       });
+    });
+  });
+
+  const { jsFreeCloses } = config;
+  if (jsFreeCloses === undefined) return;
+
+  // Conventions 16.6 (#299): a Root with no open-state prop stays JS-free under a provider and,
+  // once hydrated, logs what the browser did to its popup as facts, opens included; no request.
+  describe(`${config.name} open state: the event log in JS-free mode (#299)`, () => {
+    const popupElement = () => screen.getByTestId("popup");
+    const shownFact = (value: boolean, reason: Row["reason"]): Row => ({
+      kind: "fact",
+      value,
+      reason,
+    });
+    /** Opens or closes the popup natively, as a script would (inside `act`). */
+    const nativeShow = (element: HTMLElement) => {
+      if (element.hasAttribute("popover")) element.showPopover();
+      else (element as HTMLDialogElement).showModal();
+    };
+    const nativeHide = (element: HTMLElement) => {
+      if (element.hasAttribute("popover")) element.hidePopover();
+      else (element as HTMLDialogElement).close();
+    };
+
+    it("stays JS-free: the content is in the server HTML, no pending, no request", async () => {
+      const { log } = logger();
+      const html = renderToString(<Harness mode="static" log={log} />);
+      expect(html).toContain('data-testid="content"');
+      await hydrateFromServer(<Harness mode="static" log={log} />);
+      expect(content()).not.toBeNull();
+      expect(anyPending()).toBeNull();
+      expect(isOpen()).toBe(false);
+      expect(log).not.toHaveBeenCalled();
+    });
+
+    it("a Trigger open is one fact entry (true, 'activate'), plain data, no request", async () => {
+      const user = setupUser();
+      const { log, rows } = logger();
+      render(<Harness mode="static" log={log} />);
+      await user.click(trigger());
+      await flushTasks(2);
+      expect(isOpen()).toBe(true);
+      expect(rows()).toEqual([shownFact(true, "activate")]);
+      expect(log.mock.calls[0]![0]).toEqual({
+        kind: "fact",
+        component,
+        state: "open",
+        value: true,
+        reason: "activate",
+        scope: [],
+      });
+    });
+
+    for (const name of jsFreeCloses) {
+      const part = partCloses.find((p) => p.name === name)!;
+      it(`a close by ${name} is one fact entry (false, 'activate')`, async () => {
+        const user = setupUser();
+        const { log, rows } = logger();
+        render(<Harness mode="static" log={log} />);
+        await openThroughTrigger(user);
+        log.mockClear();
+        await part.close(user);
+        await flushTasks(2);
+        expect(isOpen()).toBe(false);
+        expect(rows()).toEqual([shownFact(false, "activate")]);
+      });
+    }
+
+    it("a dismissal and a script's close are one fact entry each (false, 'dismiss')", async () => {
+      const user = setupUser();
+      const { log, rows } = logger();
+      render(<Harness mode="static" log={log} />);
+      await openThroughTrigger(user);
+      log.mockClear();
+      await act(async () => dismiss());
+      await flushTasks(2);
+      expect(rows()).toEqual([shownFact(false, "dismiss")]);
+      await act(async () => nativeShow(popupElement()));
+      await flushTasks(2);
+      await act(async () => nativeHide(popupElement()));
+      await flushTasks(2);
+      expect(rows()).toEqual([
+        shownFact(false, "dismiss"),
+        shownFact(true, "activate"),
+        shownFact(false, "dismiss"),
+      ]);
+    });
+
+    it("a close and an open in one task log nothing; one change is logged once", async () => {
+      const user = setupUser();
+      const { log, rows } = logger();
+      render(<Harness mode="static" log={log} />);
+      await openThroughTrigger(user);
+      log.mockClear();
+      await act(async () => {
+        nativeHide(popupElement());
+        nativeShow(popupElement());
+      });
+      await flushTasks(2);
+      expect(isOpen()).toBe(true);
+      expect(rows()).toEqual([]);
+    });
+
+    describe("hydration", () => {
+      async function hydrate(ui: ReactNode, mutate: (popup: HTMLElement) => Promise<void>) {
+        await hydrateFromServer(ui, {
+          mutate: (container) =>
+            mutate(container.querySelector<HTMLElement>("[data-testid=popup]")!),
+          inAct: true,
+          flush: null,
+        });
+      }
+
+      it("a popup found open: one fact (true, 'platform'); its close then one fact", async () => {
+        const { log, rows } = logger();
+        await hydrate(<Harness mode="static" log={log} />, async (popup) => {
+          await config.openBeforeHydration(popup);
+        });
+        await flushTasks(2);
+        expect(isOpen()).toBe(true);
+        expect(rows()).toEqual([shownFact(true, "platform")]);
+        await act(async () => dismiss());
+        await flushTasks(2);
+        expect(rows()).toEqual([shownFact(true, "platform"), shownFact(false, "dismiss")]);
+      });
+
+      it("the open's toggle still queued at hydration adds no entry; under StrictMode too", async () => {
+        const { log, rows } = logger();
+        const ui = (
+          <StrictMode>
+            <Harness mode="static" log={log} />
+          </StrictMode>
+        );
+        await hydrate(ui, async (popup) => {
+          // No task in between: the open's `toggle` is delivered after the ref attached.
+          nativeShow(popup);
+        });
+        await flushTasks(2);
+        expect(isOpen()).toBe(true);
+        expect(rows()).toEqual([shownFact(true, "platform")]);
+      });
+
+      it("an open and a close before hydration leave no entry", async () => {
+        const { log } = logger();
+        await hydrate(<Harness mode="static" log={log} />, async (popup) => {
+          nativeShow(popup);
+          await new Promise((resolve) => setTimeout(resolve, 0));
+          nativeHide(popup);
+          await new Promise((resolve) => setTimeout(resolve, 0));
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        });
+        await flushTasks(2);
+        expect(isOpen()).toBe(false);
+        expect(log).not.toHaveBeenCalled();
+      });
+    });
+
+    it("unmounted while open: no entry", async () => {
+      const user = setupUser();
+      const { log } = logger();
+      const { unmount } = render(<Harness mode="static" log={log} />);
+      await openThroughTrigger(user);
+      log.mockClear();
+      unmount();
+      await flushTasks(2);
+      expect(log).not.toHaveBeenCalled();
+    });
+
+    it("no provider: the same behaviour, nothing built", async () => {
+      const user = setupUser();
+      render(<Harness mode="static" />);
+      await openThroughTrigger(user);
+      await act(async () => dismiss());
+      await flushTasks(2);
+      expect(isOpen()).toBe(false);
     });
   });
 }

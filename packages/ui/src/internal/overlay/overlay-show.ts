@@ -203,3 +203,24 @@ export function reportFact<Args extends unknown[]>(
     intent === undefined ? event : recordedEventWins ? intent.event : (intent.event ?? event);
   root.notifyClosed(cause, intent?.reason ?? "dismiss", ...args);
 }
+
+// The state each popup element was last logged with in JS-free mode (conventions 16.6 item 3);
+// an element not in it is closed. Per element, so a new element starts closed and StrictMode's
+// second attach of the same element logs nothing again.
+const lastLogged = new WeakMap<Element, boolean>();
+
+/**
+ * Logs a JS-free popup's open or close (`log`, the Root's `logShown`) when `shown`, read from the
+ * DOM, differs from what was last logged for `element` (conventions 16.6 item 3): a hide and a
+ * show the browser reports in one event log nothing, and no change is logged twice.
+ */
+export function logShownIfChanged(
+  log: (shown: boolean, reason: ChangeReason) => void,
+  element: Element,
+  shown: boolean,
+  reason: ChangeReason,
+): void {
+  if ((lastLogged.get(element) ?? false) === shown) return;
+  lastLogged.set(element, shown);
+  log(shown, reason);
+}

@@ -75,6 +75,7 @@ import { describeOverlayOpenState } from "../__tests__/overlay-open-state-suite.
 
 describeOverlayOpenState<DialogOpenChangeDetails>({
   name: "Dialog",
+  jsFreeCloses: ["the Close part"],
   Harness,
   isOpen: () => popup().open,
   spyOpen: spyShowModal,

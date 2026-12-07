@@ -321,6 +321,13 @@ export interface OverlayOpenStateConfig<D extends OverlayDetailsLike> {
   /** The close call's arguments for a controlled `open={false}` (Dialog: `""`, no part's value). */
   readonly controlledCloseArgs: readonly unknown[];
   /**
+   * The component has a JS-free mode (conventions 16.6): the names of the `partCloses` that close
+   * the popup natively there (a `commandfor` / `popovertarget` invoker), each logged as an
+   * `"activate"` fact. Omit for a component without one (Menu, Combobox, MultiSelect,
+   * HoverCard): the JS-free event log rows do not run.
+   */
+  readonly jsFreeCloses?: readonly string[];
+  /**
    * The stale-intent row: renders a Root (no open-state props: JS-free mode where there is one)
    * with a Popup (`data-testid="popup"`) and `probe` where it renders at once, reads the Root's
    * context (`useIntents`) and opens the popup (`open`: natively; omit when `render` already opens

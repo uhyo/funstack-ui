@@ -9,7 +9,7 @@ export function EventLogPage() {
   return (
     <DocPage
       title="Event log"
-      description="EventLogProvider: one app-level channel for logging and analytics. Every open request and every close fact of the overlays below it arrives as a plain-data entry (kind, component, state, value, reason, scope), synchronously and without making any component wait for a pending action."
+      description="EventLogProvider: one app-level channel for logging and analytics. Every open request and every close fact of the overlays below it (and, in JS-free mode, every open and close the browser performed) arrives as a plain-data entry (kind, component, state, value, reason, scope), synchronously and without making any component wait for a pending action."
     >
       <p className="page-intro">
         Logging and analytics observe the components through one provider above them, not through a
@@ -75,7 +75,10 @@ export function EventLogPage() {
 
       <h3 id="entry">The entry</h3>
       <CodeBlock language="typescript">{`interface EventLogEntry {
-  /** Asked (where the action is or would be called) or told (where the fact handler is). */
+  /**
+   * Asked (where the action is or would be called) or told (where the fact handler is, or
+   * what the browser did to a JS-free popup, an open included).
+   */
   readonly kind: "request" | "fact";
   /** The component as imported: "Menu", "AlertDialog", "NavigationMenu". */
   readonly component: string;
@@ -144,6 +147,11 @@ export function EventLogPage() {
             "Every close the browser or the user performed without a part: Escape, a click outside, focus leaving, a swipe, your own invoker; and a part's close on a controlled Root without `openChangeAction`. With or without `onOpenChange`.",
             "`false`",
           ],
+          [
+            '`"fact"`',
+            "A component in JS-free mode, after hydration: every open and every close the browser performed (below).",
+            "`true` or `false`",
+          ],
         ]}
       />
       <p>
@@ -152,8 +160,9 @@ export function EventLogPage() {
       </p>
       <p>
         An entry is written only where the library calls, or would call, the component&apos;s{" "}
-        <code>openChangeAction</code> or <code>onOpenChange</code>. Two kinds of change have no such
-        call, so they have no entry, even though the component is in the list above:
+        <code>openChangeAction</code> or <code>onOpenChange</code>, or, in JS-free mode, where the
+        browser changed the popup (below). A change your app makes has no such call, so it has no
+        entry, even though the component is in the list above:
       </p>
       <ul>
         <li>
@@ -166,20 +175,56 @@ export function EventLogPage() {
           one of its parts asks for, are still logged. So an overlay your app opens itself logs its
           closes but not its open: log the open where you set the state.
         </li>
+      </ul>
+      <h3 id="js-free">JS-free mode</h3>
+      <p>
+        Popover, Dialog, AlertDialog, Drawer and a NavigationMenu <code>Item</code> are in{" "}
+        <a href="/concepts/browser-owned-state#js-free-mode">JS-free mode</a> when the Root (for
+        NavigationMenu, the <code>Item</code>) has none of <code>open</code>,{" "}
+        <code>defaultOpen</code>, <code>openChangeAction</code> and <code>onOpenChange</code>. Under
+        a provider such a component logs what the browser did to its popup, once it has hydrated.
+        Nothing else changes: it stays JS-free, and its content is still in the server HTML.
+      </p>
+      <CodeBlock>{`<EventLogProvider onEvent={track}>
+  <AlertDialog.Root>…</AlertDialog.Root> {/* JS-free, and logged */}
+</EventLogProvider>
+// Trigger:          { kind: "fact", component: "AlertDialog", state: "open", value: true,  reason: "activate", scope: [] }
+// Cancel or Action: { kind: "fact", component: "AlertDialog", state: "open", value: false, reason: "activate", scope: [] }
+// Escape instead:   { kind: "fact", component: "AlertDialog", state: "open", value: false, reason: "dismiss",  scope: [] }`}</CodeBlock>
+      <ul>
         <li>
-          <strong>
-            A component in <a href="/concepts/browser-owned-state#js-free-mode">JS-free mode</a>.
-          </strong>{" "}
-          Popover, Dialog, AlertDialog, Drawer and a NavigationMenu <code>Item</code> are in JS-free
-          mode when the Root (for NavigationMenu, the <code>Item</code>) has none of{" "}
-          <code>open</code>, <code>defaultOpen</code>, <code>openChangeAction</code> and{" "}
-          <code>onOpenChange</code>. The browser owns the open state there and the library makes no
-          call, so nothing is logged, before or after hydration. To log such a component, either
-          give it one of those props, such as <code>defaultOpen={"{false}"}</code> (it is then in
-          library mode, and its content is no longer in the server HTML), or listen to its{" "}
-          <code>toggle</code> event through a <code>ref</code>.
+          <strong>Facts only, opens included.</strong> The browser&apos;s invokers open and close
+          the popup and the library holds nothing, so there is no request: an open is a fact with{" "}
+          <code>value: true</code>. To count opens across both modes, read{" "}
+          <code>value === true</code> whatever the <code>kind</code>.
+        </li>
+        <li>
+          <strong>The same reasons as library mode.</strong>
         </li>
       </ul>
+      <Table
+        head={["Change", "reason"]}
+        rows={[
+          [
+            "An open: the Trigger, another invoker, interest, a script's `showPopover()` / `showModal()`",
+            '`"activate"`',
+          ],
+          ["The popup found open when it hydrates (opened before)", '`"platform"`'],
+          [
+            'A close by a button: the Trigger of a popover pressed again, a Close part (also one with `action`, once it settled), a followed NavigationMenu Link, your own `popovertarget` / `commandfor` button, a `method="dialog"` form',
+            '`"activate"`',
+          ],
+          [
+            "Every other close: Escape, a click outside, lost interest, focus leaving a navigation panel, another popover or a modal dialog hiding it, a script, the layer around it closing or a boundary hiding it (an `<Activity>`, a Suspense fallback)",
+            '`"dismiss"`',
+          ],
+        ]}
+      />
+      <p>
+        Nothing is logged for what happens before hydration (the page keeps the state, not its
+        history). Each popup logs its own events once per change, in the order the browser delivers
+        them; a popover closed together with the popover around it logs its close first.
+      </p>
       <p>
         Not logged (yet): the value of Combobox, MultiSelect and the other form controls, Tabs,
         Accordion and the other state owners, Tooltip and Toast (a toast&apos;s <code>onClose</code>{" "}
@@ -220,7 +265,23 @@ export function EventLogPage() {
           React tree through the top layer. Two menus in one scope are told apart by one more
           provider.
         </li>
+        <li>
+          <strong>A submenu is the common case.</strong> A submenu is a <code>Menu.Root</code> in
+          its parent&apos;s scope, so its entries equal the parent&apos;s. An <code>id</code>-only
+          provider around the submenu&apos;s Root labels it (and the submenus inside it); the
+          provider renders no element, so the submenu is still an item of its parent menu.
+        </li>
       </ul>
+      <CodeBlock>{`<Menu.Popup>
+  <Menu.Item action={rename}>Rename</Menu.Item>
+  <EventLogProvider id="report">
+    <Menu.Root>
+      <Menu.SubmenuTrigger>Report an issue</Menu.SubmenuTrigger>
+      <Menu.Popup>…</Menu.Popup>
+    </Menu.Root>
+  </EventLogProvider>
+</Menu.Popup>
+// The row's menu: scope ["orders", "row:42"]; its submenu: ["orders", "row:42", "report"]`}</CodeBlock>
 
       <h3 id="nested">Nested providers</h3>
       <p>

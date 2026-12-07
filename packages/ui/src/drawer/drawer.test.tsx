@@ -51,6 +51,7 @@ const spyClose = () => vi.spyOn(HTMLDialogElement.prototype, "close");
 
 describeOverlayOpenState<DrawerOpenChangeDetails>({
   name: "Drawer",
+  jsFreeCloses: ["the Close part"],
   Harness: DrawerHarness,
   isOpen: () => popup().open,
   spyOpen: spyShowModal,

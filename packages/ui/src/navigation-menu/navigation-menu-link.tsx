@@ -52,7 +52,11 @@ function closePanel(item: PopoverRootValue, event: MouseEvent): void {
     return;
   }
   const popup = item.popupRef.current;
-  if (popup !== null && isPopoverOpen(popup)) popup.hidePopover();
+  if (popup === null || !isPopoverOpen(popup)) return;
+  // The event log's reason in JS-free mode is library mode's for the same gesture (conventions
+  // 16.6 item 2): a followed Link is a part's close, `"activate"`.
+  item.recordCloseIntent({ reason: "activate", event });
+  popup.hidePopover();
 }
 
 /**

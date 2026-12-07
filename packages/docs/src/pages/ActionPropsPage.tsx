@@ -817,7 +817,8 @@ useEffect(() => {
           , for the overlays (Dialog, AlertDialog, Drawer, Popover, Menu, Combobox, MultiSelect,
           HoverCard, NavigationMenu). One <code>EventLogProvider</code> above them hears every open
           and close request and every dismissal, as plain data, synchronously and without making
-          anything wait. No prop on the component.
+          anything wait; a component in JS-free mode logs its opens and closes too. No prop on the
+          component.
         </li>
         <li>
           <strong>In an action the part needs anyway</strong>, such as a controlled part&apos;s

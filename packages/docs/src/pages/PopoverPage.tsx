@@ -124,6 +124,11 @@ export function PopoverPage() {
             "the browser; a fact: `onOpenChange(false)` is called synchronously, nothing is pending, no view transition",
           ],
           [
+            "[Event log](/concepts/event-log#js-free) entries",
+            "after hydration, facts: each open (`true`) and close (`false`) the browser performed",
+            "requests for what a part asks, facts for dismissals",
+          ],
+          [
             "Popup content",
             "always mounted (in the server HTML)",
             "rendered from committed `open`; unmounted while closed unless `keepMounted`",

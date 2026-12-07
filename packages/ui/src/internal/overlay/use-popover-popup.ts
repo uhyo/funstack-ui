@@ -15,7 +15,7 @@ import {
   useInitialFocusTarget,
   useMountedRef,
 } from "./overlay-popup.js";
-import { createPopupFlags, reportFact, showWithFocus } from "./overlay-show.js";
+import { createPopupFlags, logShownIfChanged, reportFact, showWithFocus } from "./overlay-show.js";
 import { useApplyOpenState } from "./use-apply-open-state.js";
 import { hideLayer } from "./layer-gate.js";
 import type { WhenHidden } from "./layer-gate.js";
@@ -26,7 +26,7 @@ import { useClosedDisplayCheck } from "./closed-display-check.js";
 import { useInterestDismiss } from "./use-interest-dismiss.js";
 import { useLatest } from "../use-latest.js";
 import { useShownNameWarning } from "../use-name-warning.js";
-import type { PopoverRootValue } from "./use-overlay-root.js";
+import type { OverlayCloseIntent, PopoverRootValue } from "./use-overlay-root.js";
 
 export interface UsePopoverPopupOptions {
   /** Public name of the part for development warnings (`"Popover.Popup"`). */
@@ -373,8 +373,14 @@ export function usePopoverPopup(
           }
         : undefined,
     stepOut: (element) => stepOutPopup(element),
-    // JS-free mode: what a script would do; the `toggle` writes the Trigger's `data-open`.
-    jsFreeHide: (element) => element.hidePopover(),
+    // JS-free mode: what a script would do; the `toggle` writes the Trigger's `data-open`. The
+    // event log's `"dismiss"` (conventions 16.6) is written here: after a boundary hid the Popup,
+    // the ref's cleanup already removed the `toggle` listener (the guard drops the second one when
+    // it is still attached, as in a layer's step out).
+    jsFreeHide: (element) => {
+      element.hidePopover();
+      if (!isPopoverOpen(element)) logShownIfChanged(ctx.logShown, element, false, "dismiss");
+    },
     hide: (element) => {
       withCssTransitionCut(element, hasTransition, () => element.hidePopover());
       // The close commit may have unmounted the focused content before the hide: the platform
@@ -427,7 +433,8 @@ export function usePopoverPopup(
       // button, and `null` for Escape, light dismiss and script. The library's own parts never
       // get here with a source (their clicks are cancelled; their closes are `hidePopover()`). A
       // button with `commandfor` as well runs its command, whose intent comes first and stays.
-      if (isLibrary && closedByPopoverTarget(toggle, element)) {
+      // Recorded in JS-free mode too: the event log's reason (conventions 16.6 item 2).
+      if (closedByPopoverTarget(toggle, element)) {
         ctx.recordCloseIntent({ reason: "activate", event }, { unlessRecorded: true });
       }
       flags.beginClose();
@@ -446,7 +453,7 @@ export function usePopoverPopup(
     event: Event | undefined,
     echo: boolean,
     lostInterest: boolean,
-  ): void => {
+  ): OverlayCloseIntent | undefined => {
     // A fact ends an interest open; the library's own hide leaves it to the close commit (above).
     if (!echo) interest.noteClosed();
     // Focus return for what the platform leaves out (design 6.2): a nested popover restores
@@ -466,6 +473,7 @@ export function usePopoverPopup(
       // becomes disabled, hover-card.md 2.5); without one it is this `toggle`.
       if (!echo) reportFact(ctx, flags, intent, event, true);
     }
+    return intent;
   };
 
   // A fact whose element remounted before its `toggle` (#159), in a timer task: the work that
@@ -494,7 +502,13 @@ export function usePopoverPopup(
     if (isLibrary) setShown(isPopoverOpen(element));
     else syncOpen(element);
 
-    if (!isPopoverOpen(element)) handleHidden(element, event, echo, lostInterest);
+    if (!isPopoverOpen(element)) {
+      const intent = handleHidden(element, event, echo, lostInterest);
+      // JS-free mode: the event log's close (conventions 16.6), an invoker's or a dismissal.
+      if (!isLibrary) logShownIfChanged(ctx.logShown, element, false, intent?.reason ?? "dismiss");
+    } else if (!isLibrary) {
+      logShownIfChanged(ctx.logShown, element, true, "activate");
+    }
     const { newState } = event as ToggleEvent;
     if (newState === "open" && isPopoverOpen(element)) {
       stopWhileShown.current ??= options.whileShown?.(element, shown) ?? null;
@@ -519,10 +533,19 @@ export function usePopoverPopup(
   // The listeners the callback ref attaches call the latest render's handlers. An insertion
   // effect publishes them before refs attach and before any layout effect (whose
   // `hidePopover()` dispatches `beforetoggle` synchronously).
+  // JS-free mode: a popup open when its element attaches was opened before hydration (16.6
+  // item 5). In the ref, not an effect: its queued `toggle` must find it logged.
+  const logAtAttach = (element: HTMLElement): void => {
+    if (!isLibrary && isPopoverOpen(element)) {
+      logShownIfChanged(ctx.logShown, element, true, "platform");
+    }
+  };
+
   const handlers = useLatest({
     onBeforeToggle,
     onToggle,
     onCommand,
+    logAtAttach,
     replayLostHide,
     onInterest: interest.onInterest,
     onLoseInterest: interest.onLoseInterest,
@@ -570,6 +593,7 @@ export function usePopoverPopup(
         ["loseinterest", (event) => handlers.current.onLoseInterest(event)],
       ];
       for (const [type, listener] of listeners) element.addEventListener(type, listener);
+      handlers.current.logAtAttach(element);
       // A pre-hydration open is shown from the first commit; a popup removed while open fires no
       // `toggle`, so the detach clears the mirror.
       if (isLibrary) setShown(isPopoverOpen(element));

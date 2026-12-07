@@ -138,6 +138,12 @@ export interface OverlayRootPopupChannel<CloseArgs extends unknown[]> {
     reason: ChangeReason,
     ...args: CloseArgs
   ) => void;
+  /**
+   * JS-free mode only (conventions 16.6): an open or a close the browser performed, as a
+   * `"fact"` entry of the event log. Builds no details, calls no callback, writes no state; a
+   * no-op in library mode. The Popup calls it once per change (`logShownIfChanged`).
+   */
+  readonly logShown: (shown: boolean, reason: ChangeReason) => void;
   /** Advance `openGeneration` (the Popup's `beforetoggle` for an open). */
   readonly nextOpenGeneration: () => void;
   /** Read and clear the recorded intent (the Popup's `toggle` / `close` listener). */
@@ -502,6 +508,16 @@ export function useOverlayRoot<
     [isLibrary, callbacks, adoptFact, logName],
   );
 
+  // Conventions 16.6: the event log of a JS-free Root, from the Popup's platform listeners. The
+  // node is read when the event arrives, so a provider that changes re-attaches nothing.
+  const logShown = useCallback(
+    (shown: boolean, reason: ChangeReason): void => {
+      if (isLibrary) return;
+      emitEventLog(callbacks.current.eventLog, "fact", logName, "open", shown, reason);
+    },
+    [isLibrary, callbacks, logName],
+  );
+
   const ids = useMemo(
     () => ({ popup: id, title: `${id}-title`, description: `${id}-description` }),
     [id],
@@ -524,6 +540,7 @@ export function useOverlayRoot<
       requestOpen,
       requestClose,
       notifyClosed,
+      logShown,
       latestInFlight,
       latestIntent,
       triggerRef,
@@ -547,6 +564,7 @@ export function useOverlayRoot<
       requestOpen,
       requestClose,
       notifyClosed,
+      logShown,
       latestInFlight,
       latestIntent,
       recordCloseIntent,

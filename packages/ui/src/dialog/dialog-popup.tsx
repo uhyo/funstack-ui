@@ -28,7 +28,12 @@ import {
   useMountedRef,
   useTwoStepMount,
 } from "../internal/overlay/overlay-popup.js";
-import { createPopupFlags, reportFact, showWithFocus } from "../internal/overlay/overlay-show.js";
+import {
+  createPopupFlags,
+  logShownIfChanged,
+  reportFact,
+  showWithFocus,
+} from "../internal/overlay/overlay-show.js";
 import { useApplyOpenState } from "../internal/overlay/use-apply-open-state.js";
 import { eventSource } from "../internal/overlay/invokers.js";
 import { useTransitionBoundary } from "../internal/transition-boundary.js";
@@ -400,8 +405,14 @@ export function useDialogPopup(
       flags.endClose();
     },
     show: openDialog,
-    // JS-free mode: what a script would do; the Trigger's `data-open` follows the `toggle`.
-    jsFreeHide: (element) => element.close(),
+    // JS-free mode: what a script would do; the Trigger's `data-open` follows the `toggle`. The
+    // event log's `"dismiss"` (conventions 16.6) is written here: after a boundary hid the Popup,
+    // the ref's cleanup already removed the `close` listener (the guard drops the second one when
+    // it is still attached).
+    jsFreeHide: (element) => {
+      element.close();
+      if (!element.open) logShownIfChanged(ctx.logShown, element, false, "dismiss");
+    },
     hide: (element) => {
       // `close()`, not `requestClose()`: the veto point was `openChangeAction`, not `cancel`. The
       // part's `returnValue` (design 2.3), `""` for a controlled close.
@@ -497,7 +508,12 @@ export function useDialogPopup(
 
     const intent = ctx.takeCloseIntent();
     const echo = flags.takeLibraryClose();
-    if (!isLibrary) return;
+    if (!isLibrary) {
+      // The event log's close (conventions 16.6): a Close part, a `method="dialog"` form or a
+      // `commandfor` button recorded `"activate"`; every other close is a dismissal.
+      logShownIfChanged(ctx.logShown, element, element.open, intent?.reason ?? "dismiss");
+      return;
+    }
 
     // The library's own `close()` is no fact.
     exit.afterClose(element, echo);
@@ -529,6 +545,20 @@ export function useDialogPopup(
     handleClose(element, event);
   };
 
+  // JS-free mode: the event log's open (conventions 16.6 item 3), read from the DOM. The close is
+  // the `close` event's.
+  const onToggle = (event: Event): void => {
+    const element = popupRef.current;
+    if (element === null || event.target !== element || isLibrary || !element.open) return;
+    logShownIfChanged(ctx.logShown, element, true, "activate");
+  };
+
+  // JS-free mode: a dialog open when its element attaches was opened before hydration (16.6
+  // item 5). In the ref, not an effect: its queued `toggle` must find it logged.
+  const logAtAttach = (element: HTMLDialogElement): void => {
+    if (!isLibrary && element.open) logShownIfChanged(ctx.logShown, element, true, "platform");
+  };
+
   const onBeforeToggle = (event: Event): void => {
     const element = popupRef.current;
     if (element === null || event.target !== element) return;
@@ -557,7 +587,15 @@ export function useDialogPopup(
   // The listeners the callback ref attaches call the latest render's handlers, as
   // usePopoverPopup's: in place from the commit that mounts the element (no passive-effect
   // window), never re-attached for a prop change.
-  const handlers = useLatest({ onCommand, onSubmit, onClose, onBeforeToggle, handleClose });
+  const handlers = useLatest({
+    onCommand,
+    onSubmit,
+    onClose,
+    onBeforeToggle,
+    onToggle,
+    logAtAttach,
+    handleClose,
+  });
 
   // Whether the Popup is mounted, for the #159 replay.
   const mounted = useMountedRef();
@@ -581,8 +619,10 @@ export function useDialogPopup(
         [root, "submit", (event) => handlers.current.onSubmit(event)],
         [element, "close", (event) => handlers.current.onClose(event)],
         [element, "beforetoggle", (event) => handlers.current.onBeforeToggle(event)],
+        [element, "toggle", (event) => handlers.current.onToggle(event)],
       ];
       for (const [target, type, listener] of listeners) target.addEventListener(type, listener);
+      handlers.current.logAtAttach(element);
       // The element for what needs a render or reads props (the modal registration, the name
       // warning, the dismissals below, the JS-free `autofocus`).
       setDialog(element);
