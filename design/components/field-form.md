@@ -1171,8 +1171,6 @@ export function useFieldControl(options: {
   readOnly?: boolean;
   /** The consumer's own `id`: ignored inside a Field (the Field owns it), with a warning. */
   id?: string;
-  /** TextField and NumberField: the message of `details.keepDraft(message)` while the control shows it, else `undefined` (2.2). The Field displays it; the control decides when it ends. */
-  refusalMessage?: string;
   /** Dev warning tag. */
   component: string;
 }): {
@@ -1187,6 +1185,8 @@ export function useFieldControl(options: {
   /** Owned attributes, empty outside a Field: `id` (labelable), `aria-labelledby` (groups: the Label id), `aria-describedby` (description + error while invalid; token-merged by the part; each id only while its part is mounted, a key omitted when it has none, 4.2), `aria-invalid` ("true" | "false"), `data-invalid`. */
   readonly attributes: FieldControlAttributes;
   readonly state: FieldState | undefined;
+  /** TextField and NumberField: hand the Field the message of `details.keepDraft(message)` (`undefined` withdraws it; 2.2). Called in the same batch as the control's own state write. A no-op outside a Field. */
+  readonly reportRefusal: (message: string | undefined) => void;
 };
 
 /** Tells the Field, after the commit, that the control's value changed with no `input` / `change` event the Field could hear. Nothing at mount. */
@@ -1205,6 +1205,16 @@ listeners to the registered element (`input`, `change`, `focusout`, `invalid`, a
 `<fieldset>`'s `elements` that has a `name`, else the first control inside), which is where
 `validity`, `validationMessage`, `:user-invalid` and `setCustomValidity` are read and written.
 Two registrations in one Field warn in development (the first wins).
+
+**The refusal message is reported, not passed as an option.** The control calls
+`reportRefusal(message)` where it writes its own kept draft (the settle that keeps it, the
+user's edit, a commit's dispatch, the clear), and the Field holds the message as urgent state.
+Both writes are in one batch, so the commit that shows `data-unsaved` is the commit that shows
+the error and lists its id in `aria-describedby` (4.2: an id only while its part is mounted),
+and the keystroke that withdraws it removes both in its own commit. An option read on every
+render could only reach the Field's state from an effect, one commit late. The hook withdraws
+the message when the control unmounts. A refused save's restore is a transition update, so the
+message also lands with the end of the control's `data-pending` (text-field.md 5).
 
 **Amendment (#67, NumberField).** The registration may carry `validityElement?: () =>
 ValidatableElement | null`. When given, `validity`, `validationMessage` and the custom-validity

@@ -6,7 +6,7 @@ import { act, render } from "@testing-library/react";
 import { Activity, useLayoutEffect, useState, useTransition } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { deferred, ErrorCatcher, silenceErrors } from "../../__tests__/helpers.js";
-import type { ActionDetails, ChangeAction, Rejectable } from "../types.js";
+import type { ActionDetails, ChangeAction, DraftKeepable, Rejectable } from "../types.js";
 import { createActionDetails } from "./action-details.js";
 import { intendedValue, useControllableAction } from "./use-controllable-action.js";
 import type { ControllableAction } from "./use-controllable-action.js";
@@ -19,7 +19,7 @@ function Probe({
   onHook,
 }: {
   controlled?: string;
-  action: ((next: string) => unknown) | undefined;
+  action: ((next: string, details: ActionDetails & Rejectable) => unknown) | undefined;
   onHook: (hook: Hook) => void;
 }) {
   const hook = useControllableAction<string, ActionDetails>({
@@ -1201,5 +1201,131 @@ describe("useControllableAction: a fact next to an urgent write (#206 review)", 
     expect(seen).toEqual({ next: "z" });
     expect(hook.latestInFlight()).toBeNull();
     expect(hook.committed).toBe("z");
+  });
+});
+
+// #300 (conventions 2.4.2; internal-hooks.md 3.4): the `keepDraft` opt-in of a dispatch, and what
+// `onReject` / `onResolve` are told.
+describe("useControllableAction: keepDraft (#300)", () => {
+  type KeptDetails = ActionDetails & Rejectable & DraftKeepable;
+
+  function setupKeep(controlled?: string) {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const caught = vi.fn();
+    const seen: KeptDetails[] = [];
+    let behave: (d: KeptDetails, next: string) => unknown = () => undefined;
+    const action = vi.fn((next: string, details: ActionDetails & Rejectable) => {
+      seen.push(details as KeptDetails);
+      return behave(details as KeptDetails, next);
+    });
+    let hook!: Hook;
+    const view = render(
+      <ErrorCatcher onError={caught}>
+        <Probe controlled={controlled} action={action} onHook={(h) => (hook = h)} />
+      </ErrorCatcher>,
+    );
+    return {
+      action,
+      seen,
+      caught,
+      reportError,
+      set: (fn: typeof behave) => {
+        behave = fn;
+      },
+      hook: () => hook,
+      value: () => view.getByTestId("value").textContent,
+    };
+  }
+
+  const details = () => createActionDetails(undefined, { reason: "activate" });
+
+  it("without the opt-in, the action's details.keepDraft is undefined", async () => {
+    const { seen, hook } = setupKeep();
+    await act(async () => hook().dispatch("a", details()));
+    expect(seen[0]!.keepDraft).toBeUndefined();
+    expect("keepDraft" in seen[0]!).toBe(false);
+  });
+
+  it.each([undefined, "p"])(
+    "a writing dispatch refused with keepDraft(m) (controlled: %s): onReject is told, nothing written or reported",
+    async (controlled) => {
+      const { set, hook, value, caught, reportError } = setupKeep(controlled);
+      set(async (d) => d.keepDraft("Not saved"));
+      const onReject = vi.fn();
+      const onResolve = vi.fn();
+      await act(async () =>
+        hook().dispatch("a", details(), { keepDraft: true, onReject, onResolve }),
+      );
+      expect(onReject).toHaveBeenCalledExactlyOnceWith({
+        keptDraft: true,
+        message: "Not saved",
+        latest: true,
+      });
+      expect(onResolve).not.toHaveBeenCalled();
+      const shown = controlled ?? "";
+      expect(value()).toBe(`${shown}|${shown}|false`);
+      expect(caught).not.toHaveBeenCalled();
+      expect(reportError).not.toHaveBeenCalled();
+    },
+  );
+
+  it("a stateless dispatch: the same, and onResolve when it resolves", async () => {
+    const { set, hook } = setupKeep();
+    const onReject = vi.fn();
+    const onResolve = vi.fn();
+    set(async (d) => d.keepDraft());
+    await act(async () =>
+      hook().dispatch("x", details(), { stateless: true, keepDraft: true, onReject, onResolve }),
+    );
+    expect(onReject).toHaveBeenCalledExactlyOnceWith({
+      keptDraft: true,
+      message: undefined,
+      latest: true,
+    });
+    set(() => undefined);
+    await act(async () =>
+      hook().dispatch("x", details(), { stateless: true, keepDraft: true, onReject, onResolve }),
+    );
+    expect(onResolve).toHaveBeenCalledTimes(1);
+    expect(onReject).toHaveBeenCalledTimes(1);
+  });
+
+  it("reject() and a throw are told as not kept; a superseded dispatch is told it is not the latest", async () => {
+    silenceErrors();
+    const { set, hook, caught } = setupKeep();
+    const onReject = vi.fn();
+    set(async (d) => d.reject());
+    await act(async () => hook().dispatch("a", details(), { keepDraft: true, onReject }));
+    expect(onReject).toHaveBeenLastCalledWith({
+      keptDraft: false,
+      message: undefined,
+      latest: true,
+    });
+    const first = deferred();
+    set(async (d, next) => {
+      if (next === "b") {
+        await first.promise;
+        d.keepDraft("old");
+      }
+    });
+    await act(async () => {
+      hook().dispatch("b", details(), { keepDraft: true, onReject });
+      hook().dispatch("c", details(), { keepDraft: true, onReject });
+    });
+    await act(async () => first.resolve());
+    expect(onReject).toHaveBeenLastCalledWith({ keptDraft: true, message: "old", latest: false });
+    const boom = new Error("boom");
+    set(async (d) => {
+      d.keepDraft();
+      throw boom;
+    });
+    await act(async () => hook().dispatch("d", details(), { keepDraft: true, onReject }));
+    expect(onReject).toHaveBeenLastCalledWith({
+      keptDraft: false,
+      message: undefined,
+      latest: true,
+    });
+    expect(caught).toHaveBeenCalledExactlyOnceWith(boom);
   });
 });

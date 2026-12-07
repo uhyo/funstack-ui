@@ -1,7 +1,7 @@
 import type { Ref } from "react";
 import { describe, expectTypeOf, it } from "vitest";
 import { NumberField } from "./index.js";
-import type { Rejectable } from "../internal/types.js";
+import type { DraftKeepable, Rejectable } from "../internal/types.js";
 import type {
   NumberFieldInputProps,
   NumberFieldInputState,
@@ -29,8 +29,11 @@ describe("NumberField types", () => {
         }}
         valueCommitAction={(next, details) => {
           expectTypeOf(next).toEqualTypeOf<number | null>();
-          // A commit action has its own details type (conventions 9.4).
-          expectTypeOf(details).toEqualTypeOf<NumberFieldValueCommitDetails & Rejectable>();
+          // A commit action has its own details type (conventions 9.4), and may keep the draft
+          // (#300, conventions 2.4.2): `keepDraft` is on the action's details only.
+          expectTypeOf(details).toEqualTypeOf<
+            NumberFieldValueCommitDetails & Rejectable & DraftKeepable
+          >();
         }}
       >
         {(state) => {
@@ -41,6 +44,20 @@ describe("NumberField types", () => {
     );
     void element;
     expectTypeOf<NumberFieldRootProps["defaultValue"]>().toEqualTypeOf<number | null | undefined>();
+  });
+
+  it("keepDraft: not on the step action, not on the named details; state.unsaved (#300)", () => {
+    void (
+      <NumberField.Root
+        valueChangeAction={(_next, details) => {
+          // @ts-expect-error -- a step writes no state: no keepDraft (conventions 2.4.2 item 1)
+          details.keepDraft();
+        }}
+      />
+    );
+    expectTypeOf<NumberFieldValueCommitDetails>().not.toHaveProperty("keepDraft");
+    expectTypeOf<NumberFieldValueChangeDetails>().not.toHaveProperty("keepDraft");
+    expectTypeOf<NumberFieldState["unsaved"]>().toEqualTypeOf<boolean>();
   });
 
   it("the source union, exported as NumberFieldSource", () => {

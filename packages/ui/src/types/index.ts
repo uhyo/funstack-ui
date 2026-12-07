@@ -11,6 +11,7 @@ export type {
   ActionDetails,
   ChangeAction,
   ChangeReason,
+  DraftKeepable,
   EventLogEntry,
   InferredValue,
   Rejectable,

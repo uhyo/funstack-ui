@@ -1,28 +1,34 @@
-import type { ActionDetails, Rejectable } from "../types.js";
+import type { ActionDetails, DraftKeepable, Rejectable } from "../types.js";
 
 function isDev(): boolean {
   return process.env.NODE_ENV !== "production";
 }
 
-function rejectVirtualWrite(key: "event" | "reject"): never {
+type VirtualKey = "event" | "reject" | "keepDraft";
+
+function rejectVirtualWrite(key: VirtualKey): never {
   throw new TypeError(
     key === "event"
       ? "`details.event` is a read-only virtual property; it cannot be assigned or defined. " +
           "Keep the DOM event out of `details` so that it stays serialisable."
-      : "`details.reject` is a read-only virtual property; it cannot be assigned or defined.",
+      : `\`details.${key}\` is a read-only virtual property; it cannot be assigned or defined.`,
   );
 }
 
-/** The per-details slot that `attachReject` fills: the `reject` an action's details serves. */
+/**
+ * The per-details slot that `attachReject` fills: the `reject` an action's details serves, and
+ * the `keepDraft` of a draft control's commit action (conventions 2.4.2).
+ */
 interface RejectSlot {
   reject: (() => void) | undefined;
+  keepDraft: ((message?: string) => void) | undefined;
 }
 
 /** The slot of every details object `createActionDetails` built. */
 const slots = new WeakMap<object, RejectSlot>();
 
-function isVirtual(key: string | symbol): key is "event" | "reject" {
-  return key === "event" || key === "reject";
+function isVirtual(key: string | symbol): key is VirtualKey {
+  return key === "event" || key === "reject" || key === "keepDraft";
 }
 
 /**
@@ -36,9 +42,10 @@ function isVirtual(key: string | symbol): key is "event" | "reject" {
  * `reject` (conventions 2.4.1) is the second virtual property, served the same way once
  * `attachReject` gave the object one, which `callAction` does when it calls an action with it. A
  * handler's details never gets one: `details.reject` is `undefined` and `"reject" in details` is
- * `false` there.
+ * `false` there. `keepDraft` (conventions 2.4.2) is the third, served only once `attachReject`
+ * was given one (the commit action of TextField and NumberField).
  *
- * Writing `event` or `reject` (`details.event = x`, `Object.defineProperty(details, "event",
+ * Writing `event`, `reject` or `keepDraft` (`details.event = x`, `Object.defineProperty(details, "event",
  * ...)`) is rejected so that an own, enumerable one can never appear: in development it throws a
  * `TypeError`; in production an assignment is ignored and a `defineProperty` is declined (which
  * makes `Object.defineProperty` throw and `Reflect.defineProperty` return `false`).
@@ -50,13 +57,20 @@ export function createActionDetails<T extends object>(
   event: Event | undefined,
   fields: T,
 ): T & ActionDetails {
-  const slot: RejectSlot = { reject: undefined };
+  const slot: RejectSlot = { reject: undefined, keepDraft: undefined };
   const details = new Proxy(fields, {
     get: (target, key, receiver) =>
-      key === "event" ? event : key === "reject" ? slot.reject : Reflect.get(target, key, receiver),
+      key === "event"
+        ? event
+        : key === "reject"
+          ? slot.reject
+          : key === "keepDraft"
+            ? slot.keepDraft
+            : Reflect.get(target, key, receiver),
     has: (target, key) =>
       key === "event" ||
       (key === "reject" && slot.reject !== undefined) ||
+      (key === "keepDraft" && slot.keepDraft !== undefined) ||
       Reflect.has(target, key),
     set: (target, key, value, receiver) => {
       if (isVirtual(key)) {
@@ -78,8 +92,9 @@ export function createActionDetails<T extends object>(
 }
 
 /**
- * Gives `details` the `reject` an action calls (conventions 2.4.1) and returns the object to pass
- * to the action. The same object when `createActionDetails` built it, so the library's own maps
+ * Gives `details` the `reject` an action calls (conventions 2.4.1), and the `keepDraft` when one
+ * is given (2.4.2; else none: a later call without one removes an earlier one), and returns the
+ * object to pass to the action. The same object when `createActionDetails` built it, so the library's own maps
  * keyed by a dispatch's details (Menu's close continuations, Combobox's dispatch records) still
  * find it; a later call (a library wrapper that calls the consumer's action through `callAction`
  * again) replaces the earlier `reject`. Any other object is copied into a new details object.
@@ -88,7 +103,8 @@ export function createActionDetails<T extends object>(
 export function attachReject<D extends ActionDetails>(
   details: D,
   reject: () => void,
-): D & Rejectable {
+  keepDraft?: (message?: string) => void,
+): D & Rejectable & Partial<DraftKeepable> {
   let target: object = details;
   let slot = slots.get(target);
   if (slot === undefined) {
@@ -97,5 +113,6 @@ export function attachReject<D extends ActionDetails>(
     slot = slots.get(target) as RejectSlot;
   }
   slot.reject = reject;
-  return target as D & Rejectable;
+  slot.keepDraft = keepDraft;
+  return target as D & Rejectable & Partial<DraftKeepable>;
 }

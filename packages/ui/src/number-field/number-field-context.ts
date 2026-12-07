@@ -44,7 +44,8 @@ export interface NumberFieldContextValue {
   /** `input` on the visible input: the urgent draft. */
   readonly typed: (text: string) => void;
   /** `focusout` on the visible input: commit the draft (4.1). */
-  readonly commitDraft: (event: Event) => void;
+  /** `byKey`: Enter, which retries a draft kept by `details.keepDraft()`; else a blur. */
+  readonly commitDraft: (event: Event, byKey: boolean) => void;
   /** `keydown` on the visible input (4.2). */
   readonly keyDown: (event: KeyboardEvent) => void;
   /** The native `wheel` listener on the visible input (4.4). */

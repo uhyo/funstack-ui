@@ -95,6 +95,21 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   the action rejects, before the error takes its route. TextField dispatches through it
   directly; NumberField through `useStepCommit`'s `commitStateless`, which also runs the step
   action and sends the `"dismiss"` notice of number-field.md 4.1.
+- `dispatch(next, details, { keepDraft: true, onReject, onResolve })` (conventions 2.4.2, #300):
+  the action's `details` gets `keepDraft`, a third virtual property next to `event` and
+  `reject`, served only with the opt-in, so every other action's `details.keepDraft` is
+  `undefined`. `callAction` reads it at the settle with `reject()`: called, the action throws a
+  second frozen sentinel (`isKeptDraft`; `isHandledRejection` is true for it too, so the hook
+  swallows it as a `reject()`), and the message of the last call is in the dispatch's own
+  record (the sentinel is shared). `onReject` is told `{ keptDraft, message, latest }`:
+  `latest` is whether no later dispatch or fact superseded this one (only the latest one's
+  `keepDraft()` acts, 2.4.2 item 5). `onResolve` runs when the action resolved, before the
+  uncontrolled write (a stateless dispatch's kept draft is `unsaved` from its settle, 3.3.1
+  rule 11). A caller that restores a draft in `onReject` does so in a `startTransition`: the
+  update is entangled with the action's transition and commits with its end, so the restored
+  draft, `data-unsaved` and the optimistic revert are one commit. A wrapper that calls the
+  consumer's action through `callAction` again passes its own record (`useStepCommit`'s
+  `onKeptDraft`): the inner call's `attachReject` replaces the outer one's `keepDraft`.
 
 **The `reducer` option.** A component passes **no `reducer`** for single-valued state (the
 optimistic value is the dispatched `next`, the uncontrolled commit is the latest dispatch's

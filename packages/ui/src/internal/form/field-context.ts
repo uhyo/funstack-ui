@@ -5,9 +5,9 @@ import type { FieldValidity, FormErrors, ValidatableElement } from "./validity.j
 
 /** The state every Field part receives (design/components/field-form.md 4.1). */
 export interface FieldState {
-  /** An error is shown: the control matches `:user-invalid`, or a server error for this field is shown. */
+  /** An error is shown: the control matches `:user-invalid`, a server error for this field is shown, or the control holds a refusal message (`details.keepDraft(message)`, field-form.md 2.2). */
   readonly invalid: boolean;
-  /** The messages shown: `[validationMessage]` for a native constraint, the strings `validate` returned for a custom one, the server's strings for a server error; `[]` while valid. */
+  /** The messages shown: `[validationMessage]` for a native constraint, the strings `validate` returned for a custom one, the server's strings for a server error, with a refusal message first when the control holds one; `[]` while nothing is shown. */
   readonly messages: readonly string[];
   /** A snapshot of the control's `ValidityState` (all valid on the server and before the first read). */
   readonly validity: FieldValidity;
@@ -109,6 +109,13 @@ export interface FieldContextValue {
    * and no slot. Handlers only.
    */
   readonly validateNext: (patch: ((formData: FormData) => void) | null) => boolean;
+  /**
+   * The control's refusal message (field-form.md 2.1, 2.2: the `message` of
+   * `details.keepDraft(message)`), or `undefined` to withdraw it. Urgent state of the Field, set
+   * by the control in the same batch as its own kept draft, so the error and `data-unsaved`
+   * appear in one commit. Not a constraint: no slot write, no focus, no `dismissed` flag.
+   */
+  readonly reportRefusal: (message: string | undefined) => void;
 }
 
 export const FieldContext = createContext<FieldContextValue | null>(null);

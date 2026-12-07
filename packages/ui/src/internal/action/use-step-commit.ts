@@ -1,8 +1,9 @@
 "use client";
-import { addTransitionType, useCallback, useMemo, useRef, useState } from "react";
+import { addTransitionType, startTransition, useCallback, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { createActionDetails } from "./action-details.js";
-import { callAction } from "./call-action.js";
+import { callAction, isKeptDraft } from "./call-action.js";
+import type { KeepDraftRecord } from "./call-action.js";
 import type { ActionDetails, ChangeAction, ChangeReason } from "../types.js";
 import { useActionTrigger } from "./use-action-trigger.js";
 import { useControllableAction } from "./use-controllable-action.js";
@@ -48,6 +49,31 @@ export interface StepCommitOptions<T, V, S, F extends object> {
   readonly onStep?: ((next: V) => void) | undefined;
   /** Called by a commit that dispatched, after the dispatch. */
   readonly onCommit?: ((next: V, source: S | null, reason: ChangeReason) => void) | undefined;
+  /**
+   * The commit action's `details` has `keepDraft` (conventions 2.4.2: NumberField's
+   * `valueCommitAction`; Slider's has none). Called when the latest writing commit's action called
+   * it, in both modes, instead of the `"dismiss"` step of a rollback: the control puts back what
+   * the gesture reached as a kept draft. `message` is `keepDraft(message)`'s. Called after the
+   * action's `await`, before the commit transition ends: a `startTransition` there is entangled
+   * with it and commits with the revert.
+   */
+  readonly onKeptDraft?:
+    | ((next: V, source: S | null, message: string | undefined) => void)
+    | undefined;
+}
+
+/** What a stateless commit's caller is told when it settles (`commitStateless`). */
+export interface StatelessCommitHandlers {
+  /**
+   * The commit action rejected (a throw or `details.reject()`), before the rethrow: returns
+   * whether the caller dropped what the commit kept, having put the form value back to the shown
+   * value (the `"dismiss"` notice follows).
+   */
+  readonly onReject: () => boolean;
+  /** The action called `details.keepDraft(message?)`: what the commit kept stays (2.4.2 item 11). */
+  readonly onKept: (message: string | undefined) => void;
+  /** The action resolved. */
+  readonly onResolve: () => void;
 }
 
 export interface StepCommit<T, V, S> {
@@ -82,19 +108,20 @@ export interface StepCommit<T, V, S> {
    * The commit of a value that writes no state (conventions 3.3.1: NumberField's invalid typed
    * draft, uncontrolled): no gesture, no `live` step, no optimistic value. Runs `stepAction` in
    * the step transition and `commitAction` as a stateless dispatch, both with the same details
-   * (`valid: false`). When the commit action rejects, `onReject` runs (before the rethrow); it
-   * returns whether it dropped what the commit kept, having put the form value back to the shown
-   * value, and then, unless a writing commit came after this one, the preview channel hears one
-   * `"dismiss"` step of the shown value (no `live` step: the field already shows it), deferred
-   * to the settle of a writing commit still in flight (its own revert replaces it if that commit
-   * rejects). A stateless commit is not a later commit for a writing one's own `"dismiss"`.
+   * (`valid: false`). When the commit action rejects, `handlers.onReject` runs (before the
+   * rethrow); it returns whether it dropped what the commit kept, having put the form value back
+   * to the shown value, and then, unless a writing commit came after this one, the preview
+   * channel hears one `"dismiss"` step of the shown value (no `live` step: the field already
+   * shows it), deferred to the settle of a writing commit still in flight (its own revert
+   * replaces it if that commit rejects). A stateless commit is not a later commit for a writing
+   * one's own `"dismiss"`. `handlers.onKept` and `handlers.onResolve` report the other settles.
    */
   readonly commitStateless: (
     next: V,
     source: S | null,
     reason: ChangeReason,
     event: Event | undefined,
-    onReject: () => boolean,
+    handlers: StatelessCommitHandlers,
   ) => void;
   /**
    * One `"dismiss"` step of the shown value for the preview channel, with no `live` step (the
@@ -164,8 +191,10 @@ export function useStepCommit<T, V, S, F extends object>(
    * (`commitSeq`, not advanced by them) and their `onReject`.
    */
   const statelessCommits = useRef(
-    new WeakMap<object, { readonly seq: number; readonly onReject: () => boolean }>(),
+    new WeakMap<object, { readonly seq: number; readonly handlers: StatelessCommitHandlers }>(),
   );
+  /** The source of the commit being dispatched, read by `runCommit` when it starts. */
+  const dispatchSource = useRef<S | null>(null);
 
   /**
    * A rejected stateless commit ended its kept draft while a writing commit was in flight: the
@@ -175,18 +204,27 @@ export function useStepCommit<T, V, S, F extends object>(
   const dismissDeferred = useRef(false);
 
   const runCommit = async (next: T, details: F & ActionDetails): Promise<void> => {
+    // `keepDraft` (conventions 2.4.2) is offered by this wrapper's own call: the consumer's
+    // details are the ones it attaches last.
+    const keep: KeepDraftRecord | undefined =
+      options.onKeptDraft === undefined ? undefined : { message: undefined };
     const stateless = statelessCommits.current.get(details);
     if (stateless !== undefined) {
       try {
         await (commitAction === undefined
           ? undefined
-          : callAction(warn.component, details, (d) => commitAction(next, d)));
+          : callAction(warn.component, details, (d) => commitAction(next, d), keep));
       } catch (error) {
+        // `keepDraft()` on an invalid draft that is already kept: it stays (a bare `return`).
+        if (isKeptDraft(error)) {
+          stateless.handlers.onKept(keep?.message);
+          throw error;
+        }
         // Yield once to leave the commit's transition, as the writing path below does
         // (conventions 2.6): `onReject` writes urgent state (the draft).
         await undefined;
         // `notifyDismiss` and `commitState` are declared below; this runs long after the render.
-        if (stateless.onReject() && stateless.seq === commitSeq.current) {
+        if (stateless.handlers.onReject() && stateless.seq === commitSeq.current) {
           // A writing commit still in flight reports the end itself: its own `"dismiss"` if it
           // rejects, the deferred notice below if it resolves. One notice either way.
           if (commitState.latestInFlight() === null) notifyDismiss();
@@ -194,21 +232,35 @@ export function useStepCommit<T, V, S, F extends object>(
         }
         throw error;
       }
+      stateless.handlers.onResolve();
       return;
     }
     const seq = ++commitSeq.current;
+    const source = dispatchSource.current;
     try {
       // Through `callAction` here, not only in `useControllableAction`: a `details.reject()`
       // (conventions 2.4.1) must take the revert below too.
       await (commitAction === undefined
         ? undefined
-        : callAction(warn.component, details, (d) => commitAction(next, d)));
+        : callAction(warn.component, details, (d) => commitAction(next, d), keep));
       if (dismissDeferred.current && seq === commitSeq.current) {
         dismissDeferred.current = false;
         notifyDismiss();
       }
     } catch (error) {
       if (seq === commitSeq.current) dismissDeferred.current = false;
+      // `keepDraft()` (2.4.2): the latest commit's text is put back, in both modes, and the
+      // preview channel stays on its number (no `"dismiss"`). A superseded one changes nothing.
+      if (isKeptDraft(error)) {
+        if (seq === commitSeq.current) {
+          // The value the gesture reached is the control's draft now, not `live`: a later
+          // pending step (the `"dismiss"` notice at the draft's end) must show the saved value.
+          liveRef.current = null;
+          startTransition(() => setLive(null));
+          options.onKeptDraft?.(toShown(next), source, keep?.message);
+        }
+        throw error;
+      }
       // In uncontrolled mode, tell the preview channel about the rollback, for the latest commit
       // only. Yield once to leave the commit's transition (conventions 2.6).
       if (controlled === undefined && seq === commitSeq.current) {
@@ -316,6 +368,7 @@ export function useStepCommit<T, V, S, F extends object>(
       const next = reached.value;
       lastReason.current = reason;
       setPendingSource(source);
+      dispatchSource.current = source;
       dispatch(fromShown(next), createActionDetails(event, details(reason, source, next)));
       onCommit?.(next, source, reason);
       return true;
@@ -329,7 +382,7 @@ export function useStepCommit<T, V, S, F extends object>(
       source: S | null,
       reason: ChangeReason,
       event: Event | undefined,
-      onReject: () => boolean,
+      handlers: StatelessCommitHandlers,
     ): void => {
       const {
         stepAction: action,
@@ -357,7 +410,7 @@ export function useStepCommit<T, V, S, F extends object>(
         });
       }
       const commitDetails = createActionDetails(event, fields);
-      statelessCommits.current.set(commitDetails, { seq: commitSeq.current, onReject });
+      statelessCommits.current.set(commitDetails, { seq: commitSeq.current, handlers });
       dispatch(fromShown(next), commitDetails, { stateless: true });
     },
     [dispatch, latest, shownRef],

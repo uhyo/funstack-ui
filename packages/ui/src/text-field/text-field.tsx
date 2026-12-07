@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { startTransition, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type {
   ChangeEvent,
   ComponentPropsWithRef,
@@ -22,10 +22,12 @@ import { useNextValidity } from "../internal/form/use-next-validity.js";
 import type { FormAssociatedElement } from "../internal/form/use-form-owner-event.js";
 import { useNativeGroupReconciliation } from "../internal/form/use-native-group-reconciliation.js";
 import { transitionTypes } from "../internal/transition-types.js";
+import type { Refusal } from "../internal/action/use-controllable-action.js";
 import type {
   ActionDetails,
   ChangeAction,
   ChangeReason,
+  DraftKeepable,
   RenderProp,
   StateValue,
 } from "../internal/types.js";
@@ -66,6 +68,13 @@ export interface TextFieldState {
   readonly value: string;
   /** The shown text: the draft while the user is editing, else `value`. */
   readonly text: string;
+  /**
+   * `text` is a draft a commit left unsaved (`data-unsaved`): it was invalid, or the action
+   * called `details.keepDraft()`. Stays while the user types on; `false` once the draft is
+   * cleared (saved, reverted, dropped), while a new commit is pending, and whenever the text
+   * equals `value`.
+   */
+  readonly unsaved: boolean;
   /** A `valueCommitAction` dispatched through this field is in flight. */
   readonly pending: boolean;
   /** The `disabled` prop, or the enclosing Field's. */
@@ -107,9 +116,11 @@ export interface TextFieldProps extends Omit<
    * Runs inside the field's transition once per edit (blur, or the commit key: Enter in an
    * `<input>`, Ctrl+Enter or Cmd+Enter in a `<textarea>`), and for a platform change (a form
    * reset, text adopted at mount). Where the save goes: uncontrolled state is committed when it
-   * resolves; a rejection shows the saved text again. May be a Server Function.
+   * resolves; a rejection shows the saved text again. `details.keepDraft(message?)` refuses and
+   * keeps the text as an unsaved draft instead (the commit key tries again; inside a Field the
+   * message is its error). May be a Server Function.
    */
-  valueCommitAction?: ChangeAction<string, TextFieldValueCommitDetails>;
+  valueCommitAction?: ChangeAction<string, TextFieldValueCommitDetails & DraftKeepable>;
   /**
    * Native `name`.
    *
@@ -155,6 +166,12 @@ const TEXT_TYPES = new Set(["text", "tel", "url", "email", "password"]);
 
 type TextElement = HTMLInputElement | HTMLTextAreaElement;
 
+/** A kept draft (conventions 3.3.1, 2.4.2): its text, and why a commit left it. */
+interface KeptDraft {
+  readonly text: string;
+  readonly kind: "invalid" | "refused";
+}
+
 /**
  * A text field that saves itself (design/components/text-field.md). The typed text is an urgent
  * internal draft; a blur or the commit key (Enter in an `<input>`, Ctrl+Enter or Cmd+Enter in a
@@ -164,9 +181,10 @@ type TextElement = HTMLInputElement | HTMLTextAreaElement;
  * element: it carries `name`, the constraints and the text the form posts.
  *
  * Owned keys (conventions 1.2): `value` (the shown text), `onChange`, `onKeyDown`, `onBlur`,
- * `data-pending`, `data-disabled`, `data-readonly`; inside a `Field.Root` also `id`, `name`,
- * `disabled`, `required`, `readOnly`, `aria-invalid`, `aria-describedby` (token-merged) and `data-invalid`. Everything
- * else passes through; the library sets no default but `type="text"` on the default element.
+ * `data-pending`, `data-unsaved`, `data-disabled`, `data-readonly`; inside a `Field.Root` also
+ * `id`, `name`, `disabled`, `required`, `readOnly`, `aria-invalid`, `aria-describedby`
+ * (token-merged) and `data-invalid`. Everything else passes through; the library sets no
+ * default but `type="text"` on the default element.
  *
  * @see https://ui.funstack.work/components/text-field
  */
@@ -203,7 +221,7 @@ export function TextField(props: TextFieldProps) {
 
   const { optimistic, pending, dispatch, latestInFlight } = useControllableAction<
     string,
-    TextFieldValueCommitDetails
+    TextFieldValueCommitDetails & DraftKeepable
   >({
     controlled: value,
     defaultValue,
@@ -216,92 +234,213 @@ export function TextField(props: TextFieldProps) {
   const [draft, setDraft] = useState<string | null>(null);
   const draftRef = useRef<string | null>(null);
   /**
-   * The draft is a kept draft (conventions 3.3.1): the text of the invalid uncontrolled commit
-   * it was dispatched for, unchanged since. One object per commit, so a rejection drops only the
-   * draft it was dispatched for. `null` for an ordinary draft and for none.
+   * The draft is a kept draft (conventions 3.3.1), unchanged since a commit left it: `"invalid"`,
+   * the text of an invalid commit (a commit of it again dispatches nothing while it stays
+   * invalid); `"refused"`, the text an action kept with `details.keepDraft()` (2.4.2: the commit
+   * key tries again, a blur does not). One object per commit, so a settle acts only on the draft
+   * it was dispatched for. `null` for an ordinary draft and for none.
    */
-  const keptRef = useRef<{ readonly text: string } | null>(null);
+  const keptRef = useRef<KeptDraft | null>(null);
+  /** A commit left the draft unsaved (conventions 3.3.1 rule 11); survives an edit. */
+  const [unsavedMark, setUnsavedMark] = useState(false);
+  const unsavedRef = useRef(false);
+  /** The refusal message handed to the Field (field-form.md 2.2), `undefined` for none. */
+  const refusalRef = useRef<string | undefined>(undefined);
   const elementRef = useRef<TextElement | null>(null);
 
   const text = draft ?? optimistic;
+  // Never on a draft equal to the shown value: a parent that adopted the text has nothing unsaved.
+  const unsaved = unsavedMark && draft !== null && draft !== optimistic;
 
   const state = useMemo<TextFieldState>(
-    () => ({ value: optimistic, text, pending, disabled, readOnly, required, invalid }),
-    [optimistic, text, pending, disabled, readOnly, required, invalid],
+    () => ({ value: optimistic, text, unsaved, pending, disabled, readOnly, required, invalid }),
+    [optimistic, text, unsaved, pending, disabled, readOnly, required, invalid],
   );
 
   // An Escape revert, a rollback and a controlled change move the text with no event the Field
   // hears; typing does too, which the Field heard already (design 7, no `takeEdit`).
   useFieldValueChange(text);
 
-  const latest = useLatest({ optimistic, disabled, readOnly, uncontrolled: value === undefined });
+  const latest = useLatest({
+    optimistic,
+    disabled,
+    readOnly,
+    uncontrolled: value === undefined,
+    hasAction: valueCommitAction !== undefined,
+  });
 
-  const openDraft = useCallback((next: string) => {
-    draftRef.current = next;
-    // An edit makes a kept draft an ordinary one again (conventions 3.3.1 rule 4).
-    keptRef.current = null;
-    setDraft(next);
+  const { reportRefusal } = field;
+  /** Hands the Field the refusal message, or withdraws it; in the caller's batch (same commit). */
+  const showRefusal = useCallback(
+    (message: string | undefined) => {
+      if (refusalRef.current === message) return;
+      refusalRef.current = message;
+      reportRefusal(message);
+    },
+    [reportRefusal],
+  );
+
+  const markUnsaved = useCallback((on: boolean) => {
+    if (unsavedRef.current === on) return;
+    unsavedRef.current = on;
+    setUnsavedMark(on);
   }, []);
+
+  const openDraft = useCallback(
+    (next: string) => {
+      draftRef.current = next;
+      // An edit makes a kept draft an ordinary one again (conventions 3.3.1 rule 4); it stays
+      // unsaved (rule 11), and the refusal message leaves (conventions 2.4.2, "The message").
+      keptRef.current = null;
+      setDraft(next);
+      showRefusal(undefined);
+    },
+    [showRefusal],
+  );
 
   const clearDraft = useCallback(() => {
+    markUnsaved(false);
+    showRefusal(undefined);
+    keptRef.current = null;
     if (draftRef.current === null) return;
     draftRef.current = null;
-    keptRef.current = null;
     setDraft(null);
-  }, []);
+  }, [markUnsaved, showRefusal]);
+
+  /**
+   * Puts `kept.text` back as a kept draft after a refusal (conventions 2.4.2): unsaved, with the
+   * action's message. The characters on screen are the same as before (the draft, then the
+   * optimistic value, then the draft), so react-dom writes nothing to the element.
+   *
+   * A transition update: called from the settle of the action, it is entangled with that action's
+   * transition and commits with its end, so the draft, `data-unsaved`, the Field's message and
+   * the optimistic revert are one commit, and no commit shows the saved text (text-field.md 5).
+   * A keystroke meanwhile is an urgent update queued after it, so it is applied last and wins.
+   */
+  const keepDraft = useCallback(
+    (kept: KeptDraft, message: string | undefined) => {
+      draftRef.current = kept.text;
+      keptRef.current = kept;
+      unsavedRef.current = true;
+      refusalRef.current = message;
+      startTransition(() => {
+        setDraft(kept.text);
+        setUnsavedMark(true);
+        reportRefusal(message);
+      });
+    },
+    [reportRefusal],
+  );
+
+  /**
+   * The `onReject` of a writing dispatch of `text`: after `details.keepDraft()`, for the latest
+   * dispatch only and only when the user has not opened a draft meanwhile (2.4.2 item 5), the
+   * text is the draft again.
+   */
+  const keepOnRefusal = useCallback(
+    (text: string, valid: boolean) => (refusal: Refusal) => {
+      if (!refusal.keptDraft || !refusal.latest || draftRef.current !== null) return;
+      keepDraft({ text, kind: valid ? "refused" : "invalid" }, refusal.message);
+    },
+    [keepDraft],
+  );
 
   // `details.valid` (field-form.md 7.5): every dispatch runs when the element already holds the
   // text (the draft being committed, the reset text, the text adopted at mount).
   const nextValidity = useNextValidity();
   const details = useCallback(
-    (event: Event | undefined, reason: ChangeReason): TextFieldValueCommitDetails => {
+    (
+      event: Event | undefined,
+      reason: ChangeReason,
+    ): TextFieldValueCommitDetails & DraftKeepable => {
       const element = elementRef.current;
       const valid = nextValidity.native(element);
-      return createActionDetails(event, { reason, valid });
+      // `keepDraft` is virtual: `callAction` attaches it for the action (conventions 2.4.2).
+      return createActionDetails(event, { reason, valid }) as TextFieldValueCommitDetails &
+        DraftKeepable;
     },
     [nextValidity],
   );
 
   // --- The commit (design 4.2) ------------------------------------------------------------------
 
+  /** `byKey`: the commit key (Enter, Ctrl+Enter), which retries a refused draft; else a blur. */
   const commit = useCallback(
-    (event: Event) => {
+    (event: Event, byKey: boolean) => {
       const open = draftRef.current;
       if (open === null) return;
-      const { optimistic: shown, disabled: off, readOnly: ro, uncontrolled } = latest.current;
+      const {
+        optimistic: shown,
+        disabled: off,
+        readOnly: ro,
+        uncontrolled,
+        hasAction,
+      } = latest.current;
       // Disabled or read-only, or nothing changed (conventions 2.3 item 8): no dispatch.
       if (off || ro || open === shown) {
         clearDraft();
         return;
       }
       const commitDetails = details(event, "activate");
-      if (!commitDetails.valid) {
-        // Step 4: a kept draft that has not changed (an edit drops it) is not dispatched again.
-        if (keptRef.current !== null) return;
-        // Step 5: uncontrolled, invalid text stays a draft; the action runs, nothing is written.
-        if (uncontrolled) {
-          const token = { text: open };
-          keptRef.current = token;
-          dispatch(open, commitDetails, {
-            stateless: true,
-            // Rule 6: a rejection drops the draft it was dispatched for, not a newer one.
-            onReject: () => {
-              if (keptRef.current === token) clearDraft();
-            },
-          });
+      // Step 4: a kept draft that has not changed (an edit drops it). Invalid and still invalid:
+      // not dispatched again (3.3.1 rule 5). Refused by the action: a blur leaves it, the commit
+      // key tries again (2.4.2 item 7).
+      const kept = keptRef.current;
+      if (kept !== null) {
+        if (kept.kind === "invalid" && !commitDetails.valid) return;
+        if (kept.kind === "refused" && !byKey) return;
+      }
+      // Step 5: uncontrolled, invalid text stays a draft; the action runs, nothing is written.
+      if (!commitDetails.valid && uncontrolled) {
+        const token: KeptDraft = { text: open, kind: "invalid" };
+        keptRef.current = token;
+        // A dispatch ends the unsaved mark and the message (rule 11); the settle sets them again.
+        markUnsaved(false);
+        showRefusal(undefined);
+        // Rule 10: no action, nothing to settle: unsaved at the commit.
+        if (!hasAction) {
+          markUnsaved(true);
           return;
         }
+        dispatch(open, commitDetails, {
+          stateless: true,
+          keepDraft: true,
+          // The mark (and a message) lands with the end of the dispatch's pending state, as for
+          // a refused writing commit (`keepDraft` above).
+          onResolve: () => {
+            if (keptRef.current === token) startTransition(() => markUnsaved(true));
+          },
+          onReject: (refusal) => {
+            // Settles act on the draft they were dispatched for, not a newer one.
+            if (keptRef.current !== token) return;
+            // `keepDraft()` here is a bare `return` (2.4.2 item 11), with its message.
+            if (refusal.keptDraft) {
+              startTransition(() => {
+                markUnsaved(true);
+                showRefusal(refusal.message);
+              });
+              return;
+            }
+            // Rule 6: a rejection drops the draft.
+            clearDraft();
+          },
+        });
+        return;
       }
+      // Step 6.
       clearDraft();
-      dispatch(open, commitDetails);
+      dispatch(open, commitDetails, {
+        keepDraft: true,
+        onReject: keepOnRefusal(open, commitDetails.valid),
+      });
     },
-    [clearDraft, dispatch, latest, details],
+    [clearDraft, dispatch, latest, details, keepOnRefusal, markUnsaved, showRefusal],
   );
 
-  // `disabled` or `readOnly` turning on ends a kept draft (conventions 3.3.1 rule 4); an open
-  // draft is dropped by its commit (4.2 step 2).
+  // `disabled` or `readOnly` turning on ends a kept draft, and an unsaved one the user typed on
+  // (conventions 3.3.1 rule 4, 2.4.2 item 8); an open draft is dropped by its commit (4.2 step 2).
   useLayoutEffect(() => {
-    if ((disabled || readOnly) && keptRef.current !== null) clearDraft();
+    if ((disabled || readOnly) && (keptRef.current !== null || unsavedRef.current)) clearDraft();
   }, [disabled, readOnly, clearDraft]);
 
   const keyDown = useCallback(
@@ -311,7 +450,7 @@ export function TextField(props: TextFieldProps) {
         if (isComposingKey(event)) return;
         if (element.tagName === "INPUT") {
           // Not prevented: inside a form the implicit submission follows (design 7).
-          commit(event);
+          commit(event, true);
           return;
         }
         // A textarea: Enter without Ctrl or Cmd is not the field's (a new line, alone or with
@@ -319,7 +458,7 @@ export function TextField(props: TextFieldProps) {
         // (design 4.2). Always prevented, so the key means one thing and adds no line.
         if (!event.ctrlKey && !event.metaKey) return;
         event.preventDefault();
-        commit(event);
+        commit(event, true);
         return;
       }
       // Escape reverts an edited draft, in the field's own handler (design 4.3, conventions 15).
@@ -358,7 +497,12 @@ export function TextField(props: TextFieldProps) {
     },
     base: () => intendedValue(latestInFlight, latest.current.optimistic),
     onPlatformChange: (next, event) => {
-      dispatch(next, details(event, "platform"));
+      const platformDetails = details(event, "platform");
+      // A refused platform commit keeps its text too (conventions 2.4.2 item 10).
+      dispatch(next, platformDetails, {
+        keepDraft: true,
+        onReject: keepOnRefusal(next, platformDetails.valid),
+      });
     },
     // Read-only (internal-hooks 3.8 rule 10): text restored by the browser is put back.
     readOnly,
@@ -435,9 +579,10 @@ export function TextField(props: TextFieldProps) {
       keyDown(event.nativeEvent, event.currentTarget);
     },
     onBlur: (event: FocusEvent<HTMLInputElement>) => {
-      commit(event.nativeEvent);
+      commit(event.nativeEvent, false);
     },
     "data-pending": dataAttr(pending),
+    "data-unsaved": dataAttr(unsaved),
     "data-disabled": dataAttr(disabled),
     "data-readonly": dataAttr(readOnly),
     ...(field.inField && { readOnly }),

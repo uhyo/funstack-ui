@@ -595,8 +595,21 @@ export function FieldRoot({
     );
   }, []);
 
-  const invalid = mirror.userInvalid || serverShown;
-  const messages = serverShown ? serverMessages : mirror.userInvalid ? mirror.messages : NONE;
+  // The control's refusal message (design 2.1, 2.2): shown while the control reports it, first.
+  const [refusal, setRefusal] = useState<string | undefined>(undefined);
+  const reportRefusal = useCallback((message: string | undefined) => {
+    setRefusal(message === "" ? undefined : message);
+  }, []);
+  const constraintMessages = serverShown
+    ? serverMessages
+    : mirror.userInvalid
+      ? mirror.messages
+      : NONE;
+  const invalid = mirror.userInvalid || serverShown || refusal !== undefined;
+  const messages = useMemo(
+    () => (refusal === undefined ? constraintMessages : [refusal, ...constraintMessages]),
+    [refusal, constraintMessages],
+  );
   const validity = mirror.validity;
   const stateDisabled = disabled || (control?.disabled ?? false);
   const stateRequired = required || (control?.required ?? false);
@@ -642,6 +655,7 @@ export function FieldRoot({
       registerError,
       notifyChange,
       validateNext,
+      reportRefusal,
     }),
     [
       ids,
@@ -659,6 +673,7 @@ export function FieldRoot({
       registerError,
       notifyChange,
       validateNext,
+      reportRefusal,
     ],
   );
 

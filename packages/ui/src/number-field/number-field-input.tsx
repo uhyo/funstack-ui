@@ -213,9 +213,10 @@ export function NumberFieldInput({
       ctx.keyDown(event.nativeEvent);
     },
     onBlur: (event: FocusEvent<HTMLInputElement>) => {
-      ctx.commitDraft(event.nativeEvent);
+      ctx.commitDraft(event.nativeEvent, false);
     },
     "data-pending": dataAttr(state.pending),
+    "data-unsaved": dataAttr(state.unsaved),
     "data-disabled": dataAttr(state.disabled),
     "data-readonly": dataAttr(state.readOnly),
     ...dataInvalid,

@@ -37,6 +37,23 @@ export interface Rejectable {
   readonly reject: () => void;
 }
 
+/**
+ * What the commit action of a draft control (TextField, NumberField) has besides `reject`
+ * (conventions 2.4.2). Only `valueCommitAction` of those two is typed
+ * `<Details> & Rejectable & DraftKeepable`; on every other action the property is `undefined`.
+ */
+export interface DraftKeepable {
+  /**
+   * Call before the action returns or its promise resolves: the request is refused, as with
+   * `reject()` (nothing is written, nothing is thrown or reported), and what it asked to save
+   * stays in the field as an unsaved draft (`data-unsaved`). The commit key tries again.
+   * Inside a Field, `message` is shown as the field's error until the user edits, retries or
+   * gives up. Wins over `reject()` in the same action. A call after the action settled has no
+   * effect (a development warning). A virtual property, like `reject`.
+   */
+  readonly keepDraft: (message?: string) => void;
+}
+
 /** An action called with the next value of a controllable state. */
 export type ChangeAction<T, Details extends ActionDetails = ActionDetails> = Action<
   [next: T, details: Details & Rejectable]

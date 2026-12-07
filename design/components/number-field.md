@@ -587,7 +587,7 @@ action called it and no draft is open at the settle:
   not `data-unsaved`, Escape is not the field's, and the draft is cleared by its next commit.
   Such a parent keeps its own record of what is saved; `keepDraft()` adds nothing there.
 - **`keepDraft(message)`**: inside a Field the Root passes the message to the Field
-  (`refusalMessage`, field-form.md 7.1) while the kept draft is unchanged, and the Field shows
+  (`reportRefusal`, field-form.md 7.1) while the kept draft is unchanged, and the Field shows
   it as the field's error, as for TextField (text-field.md 7, 8). It is cleared by an edit, a
   step, a commit and the end of the draft. Outside a Field it is not used.
 - An unparsable draft never reaches the action, so it cannot be kept this way: it reverts at

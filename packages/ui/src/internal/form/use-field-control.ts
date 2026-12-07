@@ -1,5 +1,5 @@
 "use client";
-import { use, useCallback, useLayoutEffect, useRef } from "react";
+import { use, useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import type { RefCallback } from "react";
 import { dataAttr } from "../data-attr.js";
 import { mergeTokenLists } from "../merge-props.js";
@@ -66,7 +66,17 @@ export interface FieldControlBinding {
   readonly attributes: FieldControlAttributes;
   /** The Field's state, `undefined` outside a Field. */
   readonly state: FieldState | undefined;
+  /**
+   * TextField and NumberField: hand the Field the `message` of `details.keepDraft(message)`, or
+   * `undefined` to withdraw it (field-form.md 2.1, 2.2, 7.1). Call it in the same batch as the
+   * control's own state write (the kept draft, the edit, the clear), so the error, its id in
+   * `aria-describedby` and `data-unsaved` change in one commit. A no-op outside a Field: there
+   * the message is not used, with no warning (conventions 2.4.2).
+   */
+  readonly reportRefusal: (message: string | undefined) => void;
 }
+
+function ignoreRefusal(): void {}
 
 /**
  * "Own or the Field's" (design/components/field-form.md 7.1): `name` falls back to the Field's,
@@ -141,6 +151,9 @@ export function useFieldControl(options: UseFieldControlOptions): FieldControlBi
   } = options;
   const field = use(FieldContext);
   const registerControl = field?.registerControl;
+  const reportRefusal = field?.reportRefusal ?? ignoreRefusal;
+  // A control that leaves its Field takes its refusal message with it.
+  useEffect(() => () => reportRefusal(undefined), [reportRefusal]);
   // Registered resolved: the Field bars the control from validation whichever of the two set it.
   const resolvedReadOnly = readOnly || (field?.readOnly ?? false);
 
@@ -184,6 +197,7 @@ export function useFieldControl(options: UseFieldControlOptions): FieldControlBi
       readOnly,
       attributes: {},
       state: undefined,
+      reportRefusal,
     };
   }
 
@@ -207,6 +221,7 @@ export function useFieldControl(options: UseFieldControlOptions): FieldControlBi
     fieldName: field.name,
     attributes,
     state,
+    reportRefusal,
   };
 }
 

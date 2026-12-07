@@ -12,7 +12,8 @@ import {
 } from "react";
 import type { ActionDetails, ChangeAction } from "../types.js";
 import { useLatest } from "../use-latest.js";
-import { callAction, isHandledRejection } from "./call-action.js";
+import { callAction, isHandledRejection, isKeptDraft } from "./call-action.js";
+import type { KeepDraftRecord } from "./call-action.js";
 import { reportDropped } from "./report-dropped.js";
 import { useConnected } from "./use-connected.js";
 import { useModeWarnings } from "../use-dev-warning.js";
@@ -130,11 +131,36 @@ export interface DispatchOptions {
    */
   readonly stateless?: boolean | undefined;
   /**
-   * Called when the action rejects (a throw or `details.reject()`), whatever route the
-   * rejection then takes, before it is rethrown. The caller drops what it kept for the dispatch
-   * (a stateless dispatch's kept draft, conventions 3.3.1 rule 6).
+   * The action's `details` gets `keepDraft` (conventions 2.4.2): the commit of a draft control
+   * (TextField, NumberField), writing or stateless. A `keepDraft()` call is a handled rejection
+   * (`onReject` with `keptDraft: true`). Default `false`: every other action's `details.keepDraft`
+   * is `undefined`.
    */
-  readonly onReject?: (() => void) | undefined;
+  readonly keepDraft?: boolean | undefined;
+  /**
+   * Called when the action rejects (a throw, `details.reject()` or `details.keepDraft()`),
+   * whatever route the rejection then takes, before it is rethrown. The caller drops what it
+   * kept for the dispatch (a stateless dispatch's kept draft, conventions 3.3.1 rule 6), or puts
+   * the dispatched text back as a kept draft (`refusal.keptDraft`, 2.4.2). `refusal.latest`:
+   * this dispatch is still the latest one (2.5: only the latest one's `keepDraft()` acts).
+   */
+  readonly onReject?: ((refusal: Refusal) => void) | undefined;
+  /**
+   * Called when the action resolves (no throw, no `reject()`, no `keepDraft()`), before the
+   * uncontrolled write. The caller marks what the dispatch kept (a stateless dispatch's kept
+   * draft is `unsaved` from its settle, conventions 3.3.1 rule 11).
+   */
+  readonly onResolve?: (() => void) | undefined;
+}
+
+/** What `DispatchOptions.onReject` is told about the rejection. Internal. */
+export interface Refusal {
+  /** The action called `details.keepDraft()` (and threw nothing after it). */
+  readonly keptDraft: boolean;
+  /** `keepDraft(message)`'s message; `undefined` for none, an empty one, or no `keepDraft()`. */
+  readonly message: string | undefined;
+  /** No later dispatch (or fact) has superseded this one. */
+  readonly latest: boolean;
 }
 
 /** One uncontrolled reducer-mode dispatch of a burst; `resolved` once its action resolved. */
@@ -281,6 +307,10 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       const whole = options?.whole ?? false;
       const stateless = options?.stateless ?? false;
       const onReject = options?.onReject;
+      const onResolve = options?.onResolve;
+      const keepDraft: KeepDraftRecord | undefined = options?.keepDraft
+        ? { message: undefined }
+        : undefined;
       // Read once, at the call, as the per-render closure did: the action, the mode and the
       // previous value belong to the UI the user acted on, even after the `await`.
       const {
@@ -359,10 +389,15 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
         try {
           await (action === undefined
             ? undefined
-            : callAction(component, details, (d) => action(next, d)));
+            : callAction(component, details, (d) => action(next, d), keepDraft));
         } catch (error) {
           if (!stateless) settle();
-          onReject?.();
+          const keptDraft = isKeptDraft(error);
+          onReject?.({
+            keptDraft,
+            message: keptDraft ? keepDraft?.message : undefined,
+            latest: id === latest.current,
+          });
           // The action called `details.reject()` (2.4.1): the rejection path above and below,
           // minus the boundary and `reportError`, whether latest, superseded or owner gone.
           if (isHandledRejection(error)) return;
@@ -373,6 +408,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
           reportDropped(error);
           return;
         }
+        onResolve?.();
         if (stateless) return;
         if (entry) entry.resolved = true;
         settle();
