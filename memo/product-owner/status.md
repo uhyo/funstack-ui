@@ -620,3 +620,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-07 0.1.0-beta.15 RELEASED (latest=beta=beta.15; publish+deploy green). In progress: #299 fix (dev-284), #300 impl (dev-291).
 2026-12-07 MERGED dev/299 (#299 #297 closed). dev-291 on #300.
 2026-12-07 MERGED dev/300 (#300 closed). Since beta.15: #299 (JS-free event log facts), #300 (keepDraft). Nothing running.
+2026-12-08 res-upstream: #295 = spec-allowed interop (draft comment for whatwg/html#9046 in upstream/295.md, human) + library bug (report from toggle only); #302 = WebKit 316027 already fixed upstream, nothing to report; #294 none.
