@@ -526,6 +526,14 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
   // Never on a draft that is the shown value's text: a parent that adopted the number (one that
   // adopts every step) has nothing unsaved (number-field.md 4.1).
   const unsaved = unsavedMark && draft !== null && draft !== formatter.format(shown);
+  // The refusal message lives only while the control is unsaved (conventions 2.4.2, "The
+  // message"): a keepDraft() whose parent adopted the value left nothing unsaved, so the message
+  // is withdrawn before paint. `unsavedMark` committed true means the keep's batch (which
+  // reported the message) has committed, so a render before it cannot withdraw it early.
+  useLayoutEffect(() => {
+    if (unsavedMark && !unsaved && refusalRef.current !== undefined) showRefusal(undefined);
+  }, [unsavedMark, unsaved, showRefusal]);
+
   // The value a button press steps from (4.3 step 3): the parsed draft while one is open.
   const parsedDraft = draft === null ? undefined : formatter.parse(draft);
   const stepBase = parsedDraft === undefined ? shown : parsedDraft;

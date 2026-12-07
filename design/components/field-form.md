@@ -226,9 +226,10 @@ messages    = [refusalMessage if shown, then validationMessage or the server's s
 **The refusal message's lifetime is the control's, not the Field's.** The control holds it
 with its kept draft and withdraws it at the user's next edit (the rule a server error has), when
 a commit is dispatched and when the draft is cleared (Escape, a reset, `disabled` or `readOnly`
-turning on). The Field only displays what the control currently reports: it has no `dismissed`
-flag for it, does not re-arm it, and does not focus the control for it (nothing was submitted).
-While it is shown, `invalid` is `true` although `validity.valid` may be: a function prop that
+turning on), and it is shown only while the control is `unsaved` (a refusal whose value the
+parent adopted reports none, conventions 2.4.2). The Field only displays what the control
+currently reports: it has no `dismissed` flag for it, does not re-arm it, and does not focus
+the control for it (nothing was submitted). While it is shown, `invalid` is `true` although `validity.valid` may be: a function prop that
 needs the difference reads `validity`. `:user-invalid` does not match for it; `data-invalid`
 does, on every Field part.
 

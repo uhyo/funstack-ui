@@ -37,3 +37,7 @@ browser row uses canonical `12`. Note that `1200` is non-canonical in en-US (`1,
 - TF blur retries: 2 failed. TF key does not retry: 3. TF edit clears unsaved: 7.
 - NF dismiss at refusal: 8. TF urgent restore: 1. NF blur retries: 2. NF edit clears unsaved: 4.
 - NF live not reset: 2. TF message not withdrawn at dispatch: 5.
+
+## Resolved: edge case (PO, 2026-12-07)
+The message is tied to data-unsaved. A layout effect withdraws it when the keep has committed
+(`unsavedMark`) and `!unsaved`. Mutation (remove the effect): 2 rows fail.

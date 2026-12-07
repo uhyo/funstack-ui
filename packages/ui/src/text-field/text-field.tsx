@@ -437,6 +437,14 @@ export function TextField(props: TextFieldProps) {
     [clearDraft, dispatch, latest, details, keepOnRefusal, markUnsaved, showRefusal],
   );
 
+  // The refusal message lives only while the control is unsaved (conventions 2.4.2, "The
+  // message"): a keepDraft() whose parent adopted the value left nothing unsaved, so the message
+  // is withdrawn before paint. `unsavedMark` committed true means the keep's batch (which
+  // reported the message) has committed, so a render before it cannot withdraw it early.
+  useLayoutEffect(() => {
+    if (unsavedMark && !unsaved && refusalRef.current !== undefined) showRefusal(undefined);
+  }, [unsavedMark, unsaved, showRefusal]);
+
   // `disabled` or `readOnly` turning on ends a kept draft, and an unsaved one the user typed on
   // (conventions 3.3.1 rule 4, 2.4.2 item 8); an open draft is dropped by its commit (4.2 step 2).
   useLayoutEffect(() => {

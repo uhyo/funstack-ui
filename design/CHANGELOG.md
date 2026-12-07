@@ -23102,3 +23102,17 @@ and moved the caret to the end. Now nothing on screen changes after the dispatch
 user typed is kept, and only its formatting is normalised. Tests: the jsdom row types `12.0` and
 gets `12`. Browser rows for `12.0` → `12` and `1200` → `1,200` check that the caret set after the
 dispatch stays through the settle.
+
+## 2026-12-07, #300: the refusal message is tied to `data-unsaved` (`dev/300`)
+
+**Amended: conventions 2.4.2 ("The message", the lifetime item), field-form.md 2.2, text-field.md
+7, number-field.md 4.1.** PO decision on the implementation entry's edge case: a parent that
+adopted the value (NumberField's adopt-every-step parent, or a controlled TextField parent that
+adopts and still calls `keepDraft(message)`) left nothing unsaved, but its message still showed
+in the Field. The message now never outlasts `data-unsaved`. That follows from the existing rule
+that the message is withdrawn when the draft is cleared. Implementation: a layout effect in each
+control withdraws the reported message once the keep has committed (`unsavedMark`) and the
+control is not `unsaved`. It runs before paint. The commit of the settle still holds
+`Field.Error` and its id together, so no id dangles. Rows: the TextField and NumberField
+adopting parents inside a Field show no `Field.Error`, and get `aria-invalid="false"` and no
+`data-invalid`. Removing the effect makes both rows fail.

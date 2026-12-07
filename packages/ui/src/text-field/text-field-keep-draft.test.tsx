@@ -553,6 +553,35 @@ describe("TextField: keepDraft(message) inside a Field (#300)", () => {
     return ids.find((id) => document.getElementById(id)?.dataset.testid === "error");
   }
 
+  it("a parent that adopted the value: nothing unsaved, so no message (tied to data-unsaved)", async () => {
+    function Adopting() {
+      const [value, setValue] = useState("Plan");
+      return (
+        <Field.Root name="title">
+          <Field.Label>Title</Field.Label>
+          <TextField
+            value={value}
+            valueCommitAction={async (next, details) => {
+              await Promise.resolve();
+              startTransition(() => setValue(next));
+              details.keepDraft("Not saved");
+            }}
+          />
+          <Field.Error data-testid="error" />
+        </Field.Root>
+      );
+    }
+    render(<Adopting />);
+    typeText("Report");
+    blur();
+    await flushMicrotasks(3);
+    expect(field().value).toBe("Report");
+    expect(field()).not.toHaveAttribute("data-unsaved");
+    expect(screen.queryByTestId("error")).toBeNull();
+    expect(field()).toHaveAttribute("aria-invalid", "false");
+    expect(field()).not.toHaveAttribute("data-invalid");
+  });
+
   it("after the settle: the message is the field's error, with no constraint", async () => {
     const submit = vi.fn((e: Event) => e.preventDefault());
     render(<InField action={refuse} />);

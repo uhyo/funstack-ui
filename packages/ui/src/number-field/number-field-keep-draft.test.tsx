@@ -353,6 +353,35 @@ describe("NumberField: details.keepDraft() rows per mode (#300)", () => {
     expectUnsaved(true);
   });
 
+  it("a parent that adopts every step: nothing unsaved, so no message", async () => {
+    function Adopting() {
+      const [value, setValue] = useState<number | null>(1);
+      return (
+        <Field.Root name="qty">
+          <NumberField.Root
+            data-testid="root"
+            locale="en-US"
+            value={value}
+            valueChangeAction={(next) => startTransition(() => setValue(next))}
+            valueCommitAction={async (_n, details) => details.keepDraft("Not saved")}
+          >
+            <Parts />
+          </NumberField.Root>
+          <Field.Error data-testid="error" />
+        </Field.Root>
+      );
+    }
+    render(<Adopting />);
+    typeText("12");
+    blur();
+    await flushMicrotasks(3);
+    expect(input().value).toBe("12");
+    expectUnsaved(false);
+    expect(screen.queryByTestId("error")).toBeNull();
+    expect(input()).toHaveAttribute("aria-invalid", "false");
+    expect(root()).not.toHaveAttribute("data-invalid");
+  });
+
   it("the message leaves at a step", async () => {
     render(
       <Field.Root name="qty">

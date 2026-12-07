@@ -590,7 +590,8 @@ action called it and no draft is open at the settle:
 - **`keepDraft(message)`**: inside a Field the Root passes the message to the Field
   (`reportRefusal`, field-form.md 7.1) while the kept draft is unchanged, and the Field shows
   it as the field's error, as for TextField (text-field.md 7, 8). It is cleared by an edit, a
-  step, a commit and the end of the draft. Outside a Field it is not used.
+  step, a commit and the end of the draft, and it is never shown while the field is not
+  `data-unsaved` (the adopt-every-step parent above gets none). Outside a Field it is not used.
 - An unparsable draft never reaches the action, so it cannot be kept this way: it reverts at
   the commit, as before.
 

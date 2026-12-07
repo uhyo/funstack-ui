@@ -1304,7 +1304,8 @@ object. The optional `message` is the application's text for "this is not saved"
   the user's next edit of the control, or until a commit is dispatched (a retry dismisses it
   at once, and a second refusal shows its own message), or until the draft is cleared (item
   8), whichever is first. `data-unsaved` can outlast it: text the user types on is still
-  unsaved, with no message.
+  unsaved, with no message. It never outlasts `data-unsaved`: a `keepDraft(message)` that
+  leaves nothing unsaved (the parent adopted the value, item 9) shows no message.
 - **It is not a constraint.** It is not written to the custom-validity slot: the control stays
   valid for the platform, `details.valid` of the retry is not `false` because of it, and a
   form submission, which is a legitimate way to save the text, is not blocked. No focus moves.
