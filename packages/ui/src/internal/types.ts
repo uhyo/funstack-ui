@@ -93,7 +93,8 @@ export type UrgentHandler<Details extends ActionDetails = ActionDetails> = (
  * - `"dismiss"`: the user closed the component without acting on one of its parts: Escape,
  *   Android back, an assistive-technology dismiss gesture, or a click outside (light dismiss);
  *   also a close nobody caused through the component (script, another top-layer element, focus
- *   leaving). `details.event` is the platform's `close` or `toggle` event. On an overlay Root most
+ *   leaving). `details.event` is the platform's `close` event (a dialog) or closing
+ *   `beforetoggle` event (a popover). On an overlay Root most
  *   such closes are facts, reported to `onOpenChange`, not to `openChangeAction`
  *   (conventions 3.9.5).
  * - `"platform"`: the browser changed the state itself: find-in-page, a form reset (`event` is

@@ -284,9 +284,10 @@ export function NavigationMenuPage() {
               <>
                 Facts only: the panel was dismissed (Escape, a click outside, a right- or
                 middle-click outside, another panel opening, focus leaving the Item). Always{" "}
-                <code>false</code>, with <code>reason: "dismiss"</code>. Called synchronously,
-                outside any transition, not awaited. Controlled: set state directly here (
-                <code>onOpenChange={"{setOpen}"}</code>
+                <code>false</code>, with <code>reason: "dismiss"</code>. Called synchronously in the
+                browser&apos;s closing <code>beforetoggle</code> event, while the panel is still
+                shown, outside any transition, not awaited; do not call <code>flushSync</code> in
+                it. Controlled: set state directly here (<code>onOpenChange={"{setOpen}"}</code>
                 ). On a controlled Item with no <code>openChangeAction</code>, also a close by the
                 Trigger or a followed Link: the library performs it at once and calls this with{" "}
                 <code>"activate"</code> (

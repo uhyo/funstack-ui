@@ -288,7 +288,7 @@ describe("NavigationMenu (browser, beyond the shared suite)", () => {
     const [next, details] = fact.mock.calls[0]!;
     expect(next).toBe(false);
     expect(details.reason).toBe("dismiss");
-    expect(details.event?.type).toBe(focusesButtons ? "focusout" : "toggle");
+    expect(details.event?.type).toBe(focusesButtons ? "focusout" : "beforetoggle");
     expect(action).toHaveBeenCalledTimes(calls);
     expect(document.activeElement).toBe(focusesButtons ? outside : document.body);
     await expectInvokerExpanded(suiteTrigger(), suitePopup(), false);

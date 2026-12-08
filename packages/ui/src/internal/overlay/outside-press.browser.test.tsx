@@ -283,7 +283,7 @@ describe("interest invokers and the source the show used (#281, review R1 / R2)"
   // The library spares the element in every engine (the `interestfor` attribute is written
   // wherever the part renders). Firefox and WebKit have no `interestfor`, so for their own light
   // dismiss, which takes the right button, the element is outside: it hides the popup at
-  // `pointerup` and its `toggle` reports it (the part does nothing there anyway; popover.md 2.9).
+  // `pointerup` and its closing `beforetoggle` reports it (the part does nothing there anyway; popover.md 2.9).
   it("a right-click on the InterestTrigger of a Trigger-opened Popover: open where interestfor exists, else the engine's light dismiss closes it", async () => {
     const fact = vi.fn<Fact>();
     render(<InterestTree onOpenChange={fact} />);
@@ -295,7 +295,7 @@ describe("interest invokers and the source the show used (#281, review R1 / R2)"
       expect(isOpen("popup")).toBe(false);
       expect(fact).toHaveBeenCalledTimes(1);
       expect(fact.mock.calls[0]![1].reason).toBe("dismiss");
-      expect(fact.mock.calls[0]![1].event?.type).toBe("toggle");
+      expect(fact.mock.calls[0]![1].event?.type).toBe("beforetoggle");
     } else {
       expect(isOpen("popup")).toBe(true);
       expect(fact).not.toHaveBeenCalled();
@@ -477,9 +477,8 @@ describe("Dialog and Drawer lightDismiss (#292)", () => {
   }
 
   // The Popover closes first (its document listener runs before the Dialog's window one) and
-  // records the press. Chromium dispatches the Popover's `toggle` after the dialog's `close`, whose
-  // fact unmounts the content first, so there the Popover's Root never reports: the same as for a
-  // left click outside both (light dismiss), not something this close adds (#292, issue-291 memo).
+  // records the press. Its fact is told at its closing `beforetoggle`, synchronously inside that
+  // hide (conventions 3.9.2.1, #295), so it reports before the Dialog's `close` in every engine.
   it("a Popover inside a non-modal Dialog: a right-click outside both closes both; the Dialog is named by the contextmenu", async () => {
     const outer = vi.fn<Fact>();
     const inner = vi.fn<Fact>();
@@ -504,11 +503,8 @@ describe("Dialog and Drawer lightDismiss (#292)", () => {
     await pressAt("outside", "right");
     await expect.poll(() => isOpen(popover)).toBe(false);
     await expectClosedBy(outer, "popup", "right");
-    if (browserName === "chromium") {
-      expect(inner).not.toHaveBeenCalled();
-    } else {
-      await expectClosedBy(inner, popover, "right");
-    }
+    await expectClosedBy(inner, popover, "right");
+    expect(inner.mock.invocationCallOrder[0]!).toBeLessThan(outer.mock.invocationCallOrder[0]!);
   });
 
   it("Drawer (modal: lightDismiss by default): a right-click on the backdrop closes it", async () => {

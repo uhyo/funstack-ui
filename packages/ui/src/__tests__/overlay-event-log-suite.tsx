@@ -479,19 +479,37 @@ export function describeOverlayEventLog<D extends OverlayDetailsLike>(
       ]);
     });
 
-    it("a close and an open in one task log nothing; one change is logged once", async () => {
+    // A popover part logs its close at the closing `beforetoggle` (16.6 item 3, #295): a hide and
+    // a show in one task are a close and an open. A dialog logs at `close`, which then finds it
+    // open again: nothing.
+    it("a close and an open in one task: a popover logs both, a dialog nothing", async () => {
       const user = setupUser();
       const { log, rows } = logger();
       render(<Harness mode="static" log={log} />);
       await openThroughTrigger(user);
       log.mockClear();
+      const isPopover = popupElement().hasAttribute("popover");
       await act(async () => {
         nativeHide(popupElement());
         nativeShow(popupElement());
       });
       await flushTasks(2);
       expect(isOpen()).toBe(true);
-      expect(rows()).toEqual([]);
+      expect(rows()).toEqual(
+        isPopover ? [shownFact(false, "dismiss"), shownFact(true, "activate")] : [],
+      );
+    });
+
+    it("an open and a close in one task log nothing", async () => {
+      const { log } = logger();
+      render(<Harness mode="static" log={log} />);
+      await act(async () => {
+        nativeShow(popupElement());
+        nativeHide(popupElement());
+      });
+      await flushTasks(2);
+      expect(isOpen()).toBe(false);
+      expect(log).not.toHaveBeenCalled();
     });
 
     describe("hydration", () => {

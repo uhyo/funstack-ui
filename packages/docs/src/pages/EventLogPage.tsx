@@ -159,6 +159,15 @@ export function EventLogPage() {
         two calls were made.
       </p>
       <p>
+        <strong>One gesture, several popups.</strong> When one gesture closes several popups (a
+        click outside a Popover open inside a Dialog, Escape on popups shown at load), each logs its
+        own fact: the popover-based ones (Popover, Menu, a submenu, the Combobox and MultiSelect
+        listboxes, HoverCard, a NavigationMenu panel) innermost first, then the dialogs, in every
+        browser. A Dialog inside a Popover is the exception: the Popover comes first, and in Firefox
+        and Safari the Dialog&apos;s close is not logged when the Popover&apos;s content unmounts
+        with it.
+      </p>
+      <p>
         An entry is written only where the library calls, or would call, the component&apos;s{" "}
         <code>openChangeAction</code> or <code>onOpenChange</code>, or, in JS-free mode, where the
         browser changed the popup (below). A change your app makes has no such call, so it has no
@@ -222,8 +231,10 @@ export function EventLogPage() {
       />
       <p>
         Nothing is logged for what happens before hydration (the page keeps the state, not its
-        history). Each popup logs its own events once per change, in the order the browser delivers
-        them; a popover closed together with the popover around it logs its close first.
+        history). Each popup logs its own events once per change. A popover&apos;s close is logged
+        when the hide starts (its closing <code>beforetoggle</code>), its open once it has happened;
+        a dialog&apos;s close at its <code>close</code> event. So the order is library mode&apos;s
+        (below).
       </p>
       <p>
         Not logged (yet): the value of Combobox, MultiSelect and the other form controls, Tabs,

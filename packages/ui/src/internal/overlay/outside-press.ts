@@ -113,7 +113,7 @@ function onPointerDown(event: Event): void {
  * ignores those buttons; Firefox's and WebKit's do not, but the middle `pointerdown`, and the `contextmenu`
  * where it fires at the press (Linux, macOS), come before the `pointerup` that would run it, so
  * the press is reported once. Where the `contextmenu` follows the release (Windows), Firefox's
- * light dismiss hides the popup first and its `toggle` reports it; the `contextmenu` then finds
+ * light dismiss hides the popup first and its closing `beforetoggle` reports it; the `contextmenu` then finds
  * nothing shown. One pair of document listeners serves every popup, innermost first: the
  * `contextmenu` one in the bubble phase (a region's own handler runs first and can mark the event
  * as handled), the `pointerdown` one in the capture phase. Returns the cleanup.

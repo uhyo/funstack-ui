@@ -334,7 +334,7 @@ type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: De
           [
             '`"dismiss"`',
             'The user closed the component without one of its parts: Escape, Android back, an assistive-technology dismiss, a click outside; also a close nobody caused through the component (script, another top-layer element, focus leaving). On an overlay most of these are [facts](#fact), reported to `onOpenChange`. Also a [Toast](/components/toast)\'s Close part, which only means "go away".',
-            "The platform's `close` or `toggle` event; for Toast the click or keydown.",
+            "The platform's `close` event (a dialog) or closing `beforetoggle` event (a popover); for Toast the click or keydown.",
           ],
           [
             '`"timeout"`',

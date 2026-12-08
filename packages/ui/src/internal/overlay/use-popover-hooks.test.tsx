@@ -348,7 +348,7 @@ describe("shared popover hooks: Menu's extension points", () => {
     // The same cause reaches both: the dismissal's reason and its `toggle` event.
     expect(dispatched[1]!.reason).toBe(facts[0]!.reason);
     expect(dispatched[1]!.event).toBe(facts[0]!.event);
-    expect(facts[0]!.event!.type).toBe("toggle");
+    expect(facts[0]!.event!.type).toBe("beforetoggle");
   });
 
   // #157 safety net (UPP2, #155): a refused re-open resolves no initial focus, not even a quiet

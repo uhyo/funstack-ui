@@ -1268,7 +1268,9 @@ describe("Combobox (browser)", () => {
       expect(screen.getByTestId("after")).toHaveFocus();
     });
 
-    it("a link render pressed while open: light-dismissed at the press, one (false, activate), no re-open", async () => {
+    // Conventions 3.9.2.2 (#295): a plain light dismiss, told at its `beforetoggle`; the click
+    // does nothing.
+    it("a link render pressed while open: light-dismissed at the press, one (false, dismiss), no re-open", async () => {
       vi.spyOn(console, "error").mockImplementation(() => {});
       const openAction = vi.fn<OpenAction>();
       render(<Harness root={{ onOpenChange: openAction }} trigger={{ render: <a href="#" /> }} />);
@@ -1294,7 +1296,7 @@ describe("Combobox (browser)", () => {
       expect(frames.samples.some(Boolean)).toBe(false);
       expect(toggles).toEqual(["closed"]);
       expect(openAction.mock.calls.map(([n, d]) => [n, d.reason, d.event?.type])).toEqual([
-        [false, "activate", "click"],
+        [false, "dismiss", "beforetoggle"],
       ]);
       expect(location.hash).toBe("");
     });
@@ -1598,7 +1600,7 @@ describe("Combobox (browser)", () => {
         } else {
           expect(isOpen()).toBe(false);
           expect(openAction.mock.calls.map(([n, d]) => [n, d.reason, d.event?.type])).toEqual([
-            [false, "dismiss", "toggle"],
+            [false, "dismiss", "beforetoggle"],
           ]);
         }
       },
@@ -1753,7 +1755,7 @@ describe("Combobox (browser)", () => {
       await quietPeriod(80, "Clear must not re-open the listbox");
       expect(isOpen()).toBe(false);
       expect(openAction.mock.calls.map(([n, d]) => [n, d.reason, d.event?.type])).toEqual([
-        [false, "dismiss", "toggle"],
+        [false, "dismiss", "beforetoggle"],
       ]);
     });
 

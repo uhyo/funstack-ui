@@ -845,7 +845,7 @@ describe("Menu.Root", () => {
     expect(action).toHaveBeenCalledTimes(2);
     expect(fact).toHaveBeenCalledTimes(2);
     expect(fact.mock.calls[1]![1].reason).toBe("dismiss");
-    expect(fact.mock.calls[1]![1].event!.type).toBe("toggle");
+    expect(fact.mock.calls[1]![1].event!.type).toBe("beforetoggle");
   });
 
   it("mount with the popup already open (pre-hydration click): one 'platform' dispatch", async () => {

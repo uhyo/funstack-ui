@@ -73,8 +73,8 @@ function firstItem(items: readonly HTMLElement[]): HTMLElement | undefined {
 }
 
 /**
- * The shown popup of a menu of the bar is hidden at once (a dismissal, reported by its `toggle`
- * with `event` as its cause); an open still pending is superseded (design/components/menubar.md
+ * The shown popup of a menu of the bar is hidden at once (a dismissal, reported inside the hide,
+ * at its closing `beforetoggle`, with `event` as its cause); an open still pending is superseded (design/components/menubar.md
  * 2.2 step 2, 4).
  */
 function closeMenu(menu: MenubarMenu, event: Event): void {

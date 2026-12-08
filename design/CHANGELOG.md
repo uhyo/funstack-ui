@@ -23235,3 +23235,68 @@ developer's notes (`memo/developer/issue-295.md`).
    `:popover-open` again right after the `toggle` task, long before the exit ends. If that row
    passes with the write removed, remove the write and report: the rule text then names the
    mirror and the hold instead.
+
+## 2026-12-08, #295 implemented (`dev/295`)
+
+Implements the entry above (`memo/architect/295-plan.md`). Notes in `memo/developer/issue-295.md`.
+
+- `PopupFlags` (`packages/ui/src/internal/overlay/overlay-show.ts`) gains `noteBefore()` /
+  `takeBefore()`: the closing `beforetoggle` turns the echo marker into a record of this hide,
+  which its `toggle` reads (a `toggle` with no record, its `beforetoggle` swallowed by a capture
+  listener, falls back to telling the fact there). The #159 lost-element replay is told whether
+  the fact was already told, and then tells nothing again.
+- The opening `beforetoggle` drops an echo marker no `beforetoggle` heard (an `<Activity>` hid
+  the popup while its ref was detached), so the next dismissal is a fact.
+- The apply effect leaves a popup alone while `awaitingClose()` (between `beforetoggle` and
+  `toggle`); the children are held until the `toggle` (and a CSS exit).
+- The Trigger's `toggleFromTrigger` does nothing while `hiddenBeforeToggle()` (3.9.2.2: the
+  click of a non-button Trigger's press, after its light dismiss).
+
+Deviations, for the architect:
+
+- The commit that ends the hide (3.9.4 "the library forces that commit itself") is a
+  Popup-local `useReducer` write in `use-popover-popup.ts`, not the Root's `epoch`: only the
+  popup's apply effect has to run again, and the fact's own commit already went through the Root.
+- Combobox `openOnClick`: the input's click (a label click forwarded to it) now also does nothing
+  while `hiddenBeforeToggle()`. Not in the design; without it a label click that light-dismisses
+  the listbox re-opened it in the same gesture, now that the fact is told before the click.
+- 3.9.4 "The handler must write state directly": for a popover part the late
+  `startTransition(() => setOpen(false))` may now commit before the `toggle`, and the popup then
+  ends closed without the re-open the rule describes; the re-open happens only when the
+  transition lands after the `toggle`. The jsdom suite row asserts the outcome (closed, open and
+  close calls balanced) instead of the re-open. Reported, rule not changed here.
+- `hover-card.browser.test.tsx` #273 row: the `interestfor` check after the rerender polls; the
+  rerender's commit lands later, outside `act`, now that the fact's commit comes first.
+
+Tests: `fact-at-beforetoggle.test.tsx` (jsdom), `fact-order.browser.test.tsx` (Chromium, Firefox,
+WebKit: innermost-first order across Popover, Menu, submenu, Combobox, MultiSelect inside
+modal / non-modal Dialogs, JS-free log order, #303 as measured, CSS exit, refused re-show,
+non-button Trigger by click, press-release outside and touch). Mutations caught: the fact at
+`toggle` again, the apply-effect guard, the held children (browser exit row), the echo record,
+the Activity marker drop, the JS-free close at `beforetoggle`, the Trigger click guard, the
+fallback. Not caught by any row: dropping the forced commit (the refused re-show still happens
+through other commits in every engine measured).
+
+## 2026-12-08, #295 review M1: the same element attached again mid-hide (`dev/295`)
+
+**Amended: conventions 3.9.2.1 (a row of the table).** From `memo/reviewer/review-295.md` M1.
+
+A note on the entry "2026-12-08, #295 implemented (`dev/295`)" above: the entry it calls "the
+entry above" is "2026-12-08, #295: a popover part's fact is told at its closing `beforetoggle`
+(design)"; the entry on the three points from the implementation came between them in the rebase.
+
+An `<Activity>` that hides the Popup between its closing `beforetoggle` and its `toggle` detaches
+the listeners, and the `toggle` may reach nobody (Firefox and WebKit fire it while hidden; in
+Chromium a Dialog's `close` comes first, so a `keepMounted` Dialog's fact hides the Popover's
+content before its `toggle`, which was broken before #295 too). The reveal attaches the same
+element, for which `attach()` did nothing: the hide waited for ever and the Popup never showed
+again. Now that attach, with the hide still waiting and the popup hidden, ends it a timer task
+later (the `toggle`'s work: the mirror, focus return, the exit, the end commit; the fact only
+when no `beforetoggle` told it), unless the `toggle` came first or another hide began. A `toggle`
+that comes after that replay finds it marked (`takeReplayed`) and tells nothing again. Dialogs
+are unchanged (their `close` is not split in two events).
+
+Rows: `overlay-show.test.ts` (the flags), `fact-at-beforetoggle.test.tsx` (the toggle lost, and
+lost then late), `fact-order.browser.test.tsx` (an `onOpenChange` that hides an `<Activity>`; a
+Popover in a `keepMounted` `lightDismiss` Dialog, modal and non-modal, a click outside both, then
+both opened again).

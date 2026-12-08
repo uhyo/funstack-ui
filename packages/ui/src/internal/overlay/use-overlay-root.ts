@@ -208,8 +208,8 @@ export interface PopoverRootValue extends OverlayRootValue<HTMLElement, []> {
   /**
    * The popup was shown at its last `toggle` and the DOM has it hidden now: the browser hid it
    * and its `toggle` has not arrived yet. A non-button Trigger's click lands in that window after
-   * light dismiss hid the popup at `pointerup` (#115): it records an `"activate"` intent for the
-   * fact instead of requesting a close. Handlers only.
+   * light dismiss hid the popup before the `pointerup` (conventions 3.9.2.2): it does nothing,
+   * rather than show the popup again. Handlers only.
    */
   readonly hiddenBeforeToggle: () => boolean;
 }

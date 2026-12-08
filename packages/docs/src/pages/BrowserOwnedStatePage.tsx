@@ -314,12 +314,13 @@ export function BrowserOwnedStatePage() {
         link or another element works through the library's click handler instead, and has none of
         the above: it renders <code>aria-expanded</code> itself, from whether the popup is shown;
         and a press on it while the popup is open counts as a click outside, so light dismiss closes
-        the popup before the click arrives. That close is a{" "}
-        <a href="/concepts/action-props#fact">fact</a>, reported to <code>onOpenChange</code> (with{" "}
-        <code>reason: "activate"</code> and the click), not a request: it is not awaited, a
-        controlled parent cannot veto it, and there is no view transition. A development warning
-        says so. A disabled Trigger that stays focusable (it renders <code>aria-disabled</code>) is
-        no invoker either, so that nothing native can open the popup.
+        the popup before the click arrives. That close is the light dismiss it is, a{" "}
+        <a href="/concepts/action-props#fact">fact</a> reported to <code>onOpenChange</code> (with{" "}
+        <code>reason: "dismiss"</code> and the <code>beforetoggle</code>), not a request: it is not
+        awaited, a controlled parent cannot veto it, and there is no view transition. The click that
+        follows does nothing (it does not open the popup again). A development warning says so. A
+        disabled Trigger that stays focusable (it renders <code>aria-disabled</code>) is no invoker
+        either, so that nothing native can open the popup.
       </p>
       <p>
         <strong>Two kinds of open state on a Trigger.</strong> What assistive technology hears is

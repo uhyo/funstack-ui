@@ -244,9 +244,12 @@ export function PopoverPage() {
         <code>onOpenChange(false, {'{ reason: "dismiss" }'})</code>. A press inside the outer popup
         but outside the inner one, the outer Close part pressed with the pointer included, closes
         the inner one (the press landed outside it) before the click closes the outer one. The inner{" "}
-        <code>onOpenChange</code> comes later than that hide: the browser fires the{" "}
-        <code>toggle</code> event it is called from after the click, so an outer{" "}
-        <code>openChangeAction(false)</code>, called in the click, runs first.
+        <code>onOpenChange</code> is called inside that hide, from the browser&apos;s closing{" "}
+        <code>beforetoggle</code> event, before the click, so it runs before an outer{" "}
+        <code>openChangeAction(false)</code> called in the click. When one gesture closes several
+        popups, the popover-based ones (Popover, Menu, the Combobox and MultiSelect listboxes,
+        HoverCard, a NavigationMenu panel) report innermost first, and all of them before a Dialog
+        the same gesture closes, in every browser.
       </p>
       <p>
         The same holds when what hides is not a popup: a <code>keepMounted</code> Tabs panel
@@ -342,16 +345,19 @@ export function PopoverPage() {
                 <code>contextmenu</code> or <code>pointerdown</code>), another popover or modal
                 dialog, a parent popover closing, script <code>hidePopover()</code>, lost interest
                 on an <code>interestfor</code> button) or <code>"activate"</code> (a foreign
-                invoker; a non-button Trigger pressed while open). Called synchronously in the
-                browser's <code>toggle</code> event, outside any transition, and not awaited:
-                nothing is pending and no view transition runs. In controlled mode set state
-                directly here (<code>onOpenChange={"{setOpen}"}</code>), never in{" "}
-                <code>startTransition</code> or after an <code>await</code>; a parent that keeps{" "}
-                <code>open</code> gets the popover shown again at once. May return a promise (a
-                Server Function); a rejection or a throw goes to <code>reportError</code>. Selects
-                library mode. On a controlled Root with no <code>openChangeAction</code>, also a
-                part&apos;s close (a Close part, the Trigger while open): the library performs it at
-                once and calls this with <code>"activate"</code> (
+                invoker). A Trigger rendered as another element, pressed while open, is a light
+                dismiss like any press outside: <code>"dismiss"</code>. Called synchronously in the
+                browser&apos;s closing <code>beforetoggle</code> event, while the popover is still
+                shown (the browser has not restored focus yet), outside any transition, and not
+                awaited: nothing is pending and no view transition runs. Do not call{" "}
+                <code>flushSync</code> in it. In controlled mode set state directly here (
+                <code>onOpenChange={"{setOpen}"}</code>), never in <code>startTransition</code> or
+                after an <code>await</code>; a parent that keeps <code>open</code> gets the popover
+                shown again at once. May return a promise (a Server Function); a rejection or a
+                throw goes to <code>reportError</code>. Selects library mode. On a controlled Root
+                with no <code>openChangeAction</code>, also a part&apos;s close (a Close part, the
+                Trigger while open): the library performs it at once and calls this with{" "}
+                <code>"activate"</code> (
                 <a href="/concepts/action-props#urgent-open">nothing waits</a>).
               </>
             ),
@@ -407,7 +413,7 @@ export function PopoverPage() {
           "`type` (only on a `<button>`), `disabled`, `aria-disabled` (a host link; in library mode also a component `render`; inside a Toolbar), `popoverTarget` (only on an invoker), `aria-expanded` (only on a Trigger that is no invoker), `onClick` (library mode), `data-open`, `data-pending`, `data-disabled`. Owned and never written: `popoverTargetAction`, `commandfor`, `command`."
         }
         note={
-          'A click on a `<button>` Trigger while open is a part\'s close; a second click during a pending open cancels it (the latest intent wins). A Trigger rendered as another element (library mode only) is light-dismissed before its click; that close is a fact, `onOpenChange(false)` with `"activate"` and the click. `aria-haspopup` and `aria-controls` pass through.'
+          'A click on a `<button>` Trigger while open is a part\'s close; a second click during a pending open cancels it (the latest intent wins). A Trigger rendered as another element (library mode only) is light-dismissed by its press, before its click; that close is a plain dismissal, `onOpenChange(false)` with `"dismiss"` and the `beforetoggle`, and the click does nothing. `aria-haspopup` and `aria-controls` pass through.'
         }
       />
 

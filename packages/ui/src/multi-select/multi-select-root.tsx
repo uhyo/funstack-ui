@@ -125,7 +125,8 @@ export interface MultiSelectRootProps<V extends string = string> {
   /**
    * Facts only: the listbox was closed without the library closing it on request (Escape, light
    * dismiss, focus leaving the Trigger, another top-layer element, script). Always `false`.
-   * Called synchronously, outside any Transition, and not awaited: nothing is pending.
+   * Called synchronously in the closing `beforetoggle` (the listbox still shown), outside any
+   * Transition, and not awaited: nothing is pending.
    * Controlled: set your state **directly** here (`onOpenChange={setOpen}`). May return a
    * promise; a rejection or a throw goes to `reportError`.
    */
