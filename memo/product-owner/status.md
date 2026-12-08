@@ -627,3 +627,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-08 MERGED dev/295 (#295 closed). Filed #304 (R1 Chromium InvalidStateError, contrived); #303 comment (R2 Dialog close lost w/ keepMounted, Firefox). Next: beta.16 (user approved after #295).
 2026-12-08 0.1.0-beta.16 RELEASED (latest=beta=beta.16; publish+deploy green). Open: #294 (decision), #303 (+R2), #304, #302 (cite WebKit 316027), #293 (deferred), #278 #279, human: #301 #295-upstream comment draft, #273.
 2026-12-08 #294 closed not planned (user: keep documented, wait for Chromium); wording commit b443d15c.
+2026-12-08 #303/#304 upstream research (d76850cf): neither is a browser flaw; both ours. Comments posted on both issues. Optional low-priority drafts in memo (crbug silent-return quirk, Playwright Firefox key microtask timing).
