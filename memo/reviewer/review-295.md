@@ -98,3 +98,95 @@ Add both rows (Activity hidden by the handler; keepMounted Dialog, Chromium orde
 - HoverCard #273 row `expect.poll`: the assertion is that the attribute comes back before the
   hover checks; the poll does not hide a behaviour change.
 - close-watcher-group row 9: deterministic now, retry/tolerance removed.
+
+# Re-review: dev/295 head d65f61dc (rebased on daaf819c)
+
+Delta: f3b9b673 (a row for mutation 5), d65f61dc (M1 fix, 3.9.2.1 table row, CHANGELOG, m1, m3
+comment, m4 row). Scratch probes run in Chromium and Firefox on the branch, on 3d6b06b4 (before
+the fix) and on master.
+
+## Verdict: MERGE, with two follow-up issues (R1, R2) for the lead to file
+
+### M1 fixed
+
+`PopupFlags.attach(..., ended)`: the same element attached again while `awaitingClose` and the
+popup hidden schedules a timer that, if the wait is still the same hide (`hide` counter), the
+element still attached and nothing ended it, consumes `before` / the marker, ends the wait, marks
+`replayed`, and runs `endLostHide` (mirror, `whileShown` stop, `handleHidden` with `told` / `echo`,
+JS-free log). A late `toggle` with no `before` record and `takeReplayed()` only mirrors.
+
+Races checked:
+- late `toggle` before the timer: `endClose` ends the wait, the timer bails. After it: `replayed`,
+  mirror only. Both orders are safe, so the task-source order does not matter.
+- a new hide in between: `beginClose` bumps `hide` and clears `replayed`; the coalesced `toggle`
+  reads the new `before`.
+- a new show: blocked by `awaitingClose` until the replay; a coalesced old/new `toggle` that finds
+  the popup open takes the open path.
+- an element swap: `attached !== element` bails; the #159 path takes over.
+- StrictMode: a double attach on reveal schedules two timers; the second finds the wait ended.
+- an inline consumer ref re-run by the mid-hide fact commit: the popup still reads open there, so
+  `hidden()` is false and nothing is scheduled.
+
+Scratch rows, all passing on d65f61dc in Chromium and Firefox (failing in Firefox on 3d6b06b4):
+- my M1 rows: `onOpenChange` hides an `<Activity>`; Popover in a `keepMounted` Dialog;
+- the same rows controlled and uncontrolled, with and without StrictMode;
+- "flash" variants: hide, then reveal in a microtask, before the `toggle`;
+- each row: one fact, opens again, a second Escape is one more fact.
+
+The new jsdom rows (toggle lost; lost then late), the flags rows and the browser rows cover it.
+The 3.9.2.1 table row and the CHANGELOG entry (appended, nothing else edited) describe the code
+accurately.
+
+- m1 fixed (ContextMenuPage).
+- m3: I was wrong that mutation 5 is near-dead in practice. f3b9b673's row (show, layout read,
+  `hidePopover()` in the microtask after the opening `beforetoggle`, refused, 60 s exit) kills it
+  in Chromium, and the comment now names that row.
+- m4: the Menubar event-log row was added.
+
+### R1 (follow-up; introduced by #295, contrived trigger): `InvalidStateError` thrown from the apply effect
+
+Setup: a controlled Popover whose parent refuses the fact (no `setOpen`), and whose `onOpenChange`
+hides an `<Activity>` around it and reveals it again in a microtask (`setVisible(false);
+queueMicrotask(() => setVisible(true))`). Escape. In Chromium 3/3 the reveal's apply effect calls
+`showNow` → `showPopover()` and throws "Invalid to show a popover during another show operation"
+(`use-apply-open-state.ts:296`, an uncaught error in a layout effect). Firefox passes; master
+passes (no commit mid-hide there).
+
+Likely path: the Activity hide's `afterDisconnect` runs `gate.stepOut(false)` → `stepOutPopup`
+while the browser's hide is still in progress. That calls `hidePopover()` again, then
+`flags.endClose()`, which clears the wait of a hide the step out did not start. The reveal then
+finds `awaitingClose()` false and the popup no longer `:popover-open`, and shows it inside the
+browser's hide.
+
+Fix direction: a step out (or `afterDisconnect`) leaves alone a popup whose hide is in progress
+(`awaitingClose()`), and the M1 same-element path ends it. Needs the reveal before the hide
+finishes, which only code in the fact handler (a microtask) can do. Not blocking.
+
+### R2 (follow-up; pre-existing, Firefox): a Dialog's `close` lost the same way
+
+Setup: a non-modal `lightDismiss` Dialog inside a `keepMounted` Popover; open both; click outside
+both. Firefox fires the Popover's `toggle` before the Dialog's `close`. The Popover's end of hide
+releases its hold and hides its `<Activity>`, which detaches the Dialog's listeners, so the
+Dialog's `close` reaches nobody. The Dialog then:
+- reports no fact (the log has only "Popover false");
+- keeps `data-open` on its Trigger;
+- does not come back when the Popover reopens;
+- can never be opened again: a Trigger click shows nothing (its `awaitingClose`, begun at its
+  closing `beforetoggle`, stays set; the same element reattaches and `attach()` returns).
+
+Identical on master (daaf819c) and on the branch. Chromium is fine: its `close` comes first and
+the Dialog reports.
+
+A Dialog in a user `<Activity>` hidden by an inner Popover's fact is not affected: it steps out
+and returns. The fix would be the Dialog analogue of the `ended` path: a same-element attach with
+`awaitingClose` and `!element.open` replays `handleClose`, guarded against a late `close`. Plus a
+row in `fact-order.browser.test.tsx`. The 3.9.2.1 table says that Dialogs are unchanged; the issue
+should say that the table's new row does not cover them yet.
+
+## Nit
+
+- The `ended` timer checks `hidden()` only at attach; re-reading it in the timer would make the
+  replay safe against a show that bypassed `awaitingClose` (none known).
+- `replayed` can linger after a replay whose `toggle` was truly lost, until the next `toggle` or
+  `beginClose`. Only a fallback `toggle` (its `beforetoggle` swallowed) of a coalesced show+hide
+  in between would be misread. Negligible.
