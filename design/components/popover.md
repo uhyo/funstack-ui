@@ -503,9 +503,10 @@ library-owned close of 2.3: HTML's light dismiss spares the shown popover's invo
 through the button attributes (`commandfor` with a popover command, `popovertarget`; the
 `source` alone does not count, and an `<a>` or `<span>` cannot be an invoker), so a press on a
 non-button Trigger while the popup is open hides it at the release, before the `pointerup` and
-the `click` reach the page. The fact is still `(false, "activate")`: the Trigger records the
-press at its `pointerdown`, and the click of that press does nothing (conventions 3.9.2.2).
-But the close is browser-shaped: nothing is awaited, a controlled parent cannot veto it (it
+the `click` reach the page. It is a light dismiss and is reported as one, `(false, "dismiss")`
+with the `beforetoggle`; the click of that press does nothing (conventions 3.9.2.2). The
+development warning for a non-button Trigger covers it.
+The close is browser-shaped: nothing is awaited, a controlled parent cannot veto it (it
 re-opens, as for any dismissal) and there is no `<ViewTransition>` exit. Nothing in the
 platform can give an `<a>` the exemption, so the library does not try (a `pointerdown`
 snapshot, Combobox's pre-#112 shape, would only fix a direction that is already right). The
@@ -534,13 +535,12 @@ For `Popover.Root`:
 | A foreign `hide-popover` / `toggle-popover` `commandfor` button | **`onOpenChange`** | `false` | `"activate"` | `CommandEvent` |
 | A foreign `popovertarget` button | **`onOpenChange`** | `false` | `"activate"` | `beforetoggle` `ToggleEvent` (`source` is the button) |
 | Lost interest after an interest open, popup shown (the library's `hidePopover()` by proxy) | **`onOpenChange`** | `false` | `"dismiss"` | `loseinterest` |
-| A non-button Trigger (`render={<a />}`) pressed while open (light dismiss hides it at the release, before the `click`; 2.7) | **`onOpenChange`** | `false` | `"activate"` | the Trigger's `pointerdown` |
+| A non-button Trigger (`render={<a />}`) pressed while open (light dismiss hides it at the release, before the `click`; 2.7) | **`onOpenChange`** | `false` | `"dismiss"` | `beforetoggle` |
 | Controlled `open` changed by the parent; the library's re-open of a refused fact; removal from the document | none | | | |
 
-The non-button Trigger row: a primary `pointerdown` on the Trigger while the popup is shown
-records an `"activate"` close intent with that event, for the length of the press; the closing
-`beforetoggle` of the light dismiss reports the fact with it, and the click of that press
-dispatches nothing (conventions 3.9.2.2).
+The non-button Trigger row: the press is a light dismiss like any other, and the click that
+follows finds the popup hidden with its `toggle` still to come and dispatches nothing
+(conventions 3.9.2.2).
 
 Nesting: an outside click closes the whole stack and each Root gets its own
 `onOpenChange(false, { reason: "dismiss" })`, innermost first and before a Dialog around them

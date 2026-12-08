@@ -77,26 +77,24 @@ nothing; check that `closes.report()` still runs when that `beforetoggle` was he
 
 ### `internal/overlay/use-popover-trigger.ts` (conventions 3.9.2.2)
 
-- A non-button Trigger (the hook already knows: the element is not a `<button>`): on a primary
-  `pointerdown` while the popup is shown, record a press intent `{ reason: "activate", event }`
-  on the Root. Its lifetime is the press, not `clearLater`'s one task: clear it at that
-  pointer's `pointerup` / `pointercancel` (document, capture, registered at the `pointerdown`),
-  unless a close took it.
-- `toggleFromTrigger`: replace the `hiddenBeforeToggle()` branch. The click of a press that
-  closed the popup does nothing: remember at `pointerdown` that the popup was shown (or the
-  Root's fact count), and return when `intended()` is `false` because a fact came during this
-  press. A keyboard activation has no `pointerdown` and toggles as before.
+- User decision (2026-12-08): no press intent. A non-button Trigger pressed while open is a
+  plain light dismiss: `"dismiss"`, `details.event` the `beforetoggle`.
+- `toggleFromTrigger`: check `ctx.hiddenBeforeToggle()` **first**, before `intended()`, and
+  return without recording anything. (`intended()` is `false` by the click now, so today's
+  order would fall into the open branch and show the popup again.) The `shown` mirror stays at
+  the `toggle`, which comes after the `click`, so the check still sees the window.
+- Update the header comment of `toggleFromTrigger`, and the non-button development warning if
+  its text names the reason.
 - Combobox.Trigger and Menu's triggers use `toggleFromTrigger` too; they are `<button>`s in the
   supported shape, check their non-button `render` rows.
 
 ### `hiddenBeforeToggle` (use-overlay-root.ts, menubar.tsx, navigation-menu-item.tsx, fact-hide.ts, use-hover-card-interest.ts)
 
-After a browser hide the fact is adopted at the `beforetoggle`, so `intended()` is `false`
-before any of these readers run, and the window the check covered is gone for an uncontrolled
-Root and an adopting parent. For a controlled parent that refuses, run the #276 rows
-(`double-report.browser.test.tsx`) and the Menubar switch rows with the check removed. Remove
-`hiddenBeforeToggle` if they pass; if a refused Root still needs it, keep it for that case only
-and tell me, the rule text in `nested-popups.md` 2.7 names both cases.
+It stays: `toggleFromTrigger` needs it (above). For its other readers the fact is now adopted
+at the `beforetoggle`, so `intended()` is `false` before they run and the check is redundant
+for an uncontrolled Root and an adopting parent. Leave them unless the #276 rows
+(`double-report.browser.test.tsx`) and the Menubar switch rows show a difference for a
+controlled parent that refuses; do not widen this change to remove them.
 
 ### `use-interest-dismiss.ts`, `hover-card/*`, `menubar/menubar.tsx`, `combobox/*`, `navigation-menu/*`
 
@@ -166,8 +164,8 @@ except where noted.
 | 12 | Popover with a CSS exit (`@starting-style` / `allow-discrete`) | Escape | `onOpenChange` first, the content still mounted while the exit runs (Chromium, WebKit), unmounted at once in Firefox |
 | 13 | Popover, `transition` set, CSS exit | Escape | the same: the content is not unmounted before the exit |
 | 14 | controlled Popover whose parent refuses | Escape | told once, shown again, focus not moved (the #156 rows, unchanged outcome) |
-| 15 | non-button Trigger (`render={<a />}`), popup shown | click the Trigger | one fact, `"activate"`, `details.event.type === "pointerdown"`, the popup stays closed after the click |
-| 16 | the same | press on the Trigger, release outside | one fact, `"activate"` |
+| 15 | non-button Trigger (`render={<a />}`), popup shown | click the Trigger | one fact, `"dismiss"`, `details.event.type === "beforetoggle"`, the popup stays closed after the click, no request entry in the log |
+| 16 | the same | press on the Trigger, release outside | one fact, `"dismiss"` |
 | 17 | the same, touch (Chromium only, `touch`) | tap the Trigger | as row 15 |
 | 18 | focus moved by the handler: `onOpenChange` focuses a field outside | Escape | focus stays on that field |
 | 19 | (documents the open gap) non-modal `lightDismiss` Dialog in an uncontrolled Popover, no `keepMounted` | left click outside both | Popover first in every engine; the Dialog's fact: Chromium yes, Firefox and WebKit no. Branch on `server.browser` with a comment that names conventions 3.9.16.2.1 and the follow-up issue |
@@ -182,7 +180,7 @@ Escape (#270): it must be deterministic now, remove any retry or tolerance there
   `grep -rl "ToggleEvent" packages/ui/src --include=*.test.tsx`).
 - Rows that wait a task for `onOpenChange` after a dismissal still pass; rows that assert
   "not called yet" right after a hide do not.
-- The #115 rows (non-button Trigger): `details.event` was the `click`.
+- The #115 rows (non-button Trigger): the reason was `"activate"` and `details.event` the `click`; now `"dismiss"` and the `beforetoggle`.
 - Event log order rows around a Menubar switch and a Combobox focus-out (see the audit above).
 
 ## Mutations (each must fail at least one row)
@@ -197,16 +195,17 @@ Escape (#270): it must be deterministic now, remove any retry or tolerance there
 6. Treat the echo as a fact at `beforetoggle`: the jsdom echo row, any Close-part row.
 7. Keep the marker after an unheard hide: the jsdom marker row, the boundary step-out rows.
 8. Log the JS-free close from the DOM read at `beforetoggle` (it reads open): rows 10, 11.
-9. Drop the press intent: row 15 reports `"dismiss"`.
-10. Drop the click guard: row 15, the popup opens again.
+9. Record an `"activate"` intent at the click again: nothing consumes it for this close; add
+   a jsdom row that the next dismissal after such a press is `"dismiss"` (no stale intent).
+10. Drop the click guard, or check it after `intended()`: row 15, the popup opens again.
 11. Remove the `toggle` fallback: the jsdom fallback row.
 
 ## Docs to update
 
 - `packages/docs/src/pages/PopoverPage.tsx`: line 248 (the nested-popups text that says the
   handler is called from the `toggle` after the click), line 346 (the `onOpenChange` prop
-  row), the non-button Trigger note, the reason table (`details.event` for the non-button
-  Trigger).
+  row), the non-button Trigger note and the reason table (a non-button Trigger pressed while
+  open is `"dismiss"` now).
 - `MenuPage.tsx` 294-296, and the same sentence on `ComboboxPage`, `MultiSelectPage`,
   `HoverCardPage`, `NavigationMenuPage`, `ContextMenuPage`: "called from the browser's
   `beforetoggle` event, while the popup is still shown; do not call `flushSync` in it".

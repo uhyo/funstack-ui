@@ -101,7 +101,7 @@ crossovers:
 
 | Channel | `reason` | Where |
 | --- | --- | --- |
-| `onOpenChange` | `"activate"` | A consumer's own invoker button (`popovertarget`, `commandfor` with a popover command) closes a popover, menu or listbox: the user acted on a button, the browser performed the hide. A non-button Trigger pressed while open (light dismiss hides the popup at the release, before the click; the Trigger's `pointerdown` records the press as the cause, 3.9.2.2). A part's close on a controlled Root without `openChangeAction` (3.9.14). |
+| `onOpenChange` | `"activate"` | A consumer's own invoker button (`popovertarget`, `commandfor` with a popover command) closes a popover, menu or listbox: the user acted on a button, the browser performed the hide. A part's close on a controlled Root without `openChangeAction` (3.9.14). |
 | `openChangeAction` | `"dismiss"` | A close the library does hold although no part asked: the pointer leaving a hover-opened submenu, lost interest while an interest open is still pending (nothing is shown yet; the `false` supersedes the open), a HoverCard's Escape or press while its open is still pending. |
 
 `onOpenChange` is never called for a change the consumer made through the `open` prop, for the
@@ -166,21 +166,19 @@ the Popup did not hear.
 
 Light dismiss spares a `<button>` that names the popover and nothing else (the light-dismiss
 traps below, item 2), so a press on a Trigger rendered as another element hides the popup. The
-hide runs before the `pointerup` is dispatched to the page (measured in Chromium and Firefox,
-`memo/architect/probes-295/`), so nothing the page hears at the release comes before the fact.
-The Trigger therefore records the cause at the press:
+library adds nothing to that: **it is the light dismiss it is, a fact with `"dismiss"` and the
+closing `beforetoggle` as `details.event`**, as for a press anywhere else outside the popup.
 
-- A primary `pointerdown` on a non-button Trigger whose popup is shown records an `"activate"`
-  close intent with that event. It lasts until the same pointer's `pointerup` or
-  `pointercancel` has been dispatched.
-- A closing `beforetoggle` in that window takes it: `onOpenChange(false, { reason: "activate"
-  })`, `details.event` the `pointerdown`.
-- The `click` of that press then does nothing. It does not open the popup again, although
-  `false` is now intended.
+It is not reported as `"activate"`. The hide runs before the `pointerup` is dispatched to the
+page (measured in Chromium and Firefox, `memo/architect/probes-295/`), so the `click` comes
+after the fact and cannot name its cause, and a cause recorded at the `pointerdown` would be
+special handling for a setup the library already warns about: the non-button development
+warning (`popover.md` 2.7) says that a press on such a Trigger while open dismisses the popup.
 
-A press that began on the Trigger and was released elsewhere outside the popup is light
-dismissed as well, and is reported the same way: the user pressed the Trigger. Escape pressed
-while the button is held is reported as `"activate"` too. The window is one press long.
+The one thing the Trigger does: **the `click` of that press does nothing.** `false` is intended
+by then, so the click would otherwise open the popup again. The Trigger recognises the press by
+the popup being hidden while its `toggle` has not arrived (`hiddenBeforeToggle()`: the `shown`
+mirror is written at the `toggle`, which comes after the `click`).
 
 ### 3.9.3 Uncontrolled: what a fact does
 
@@ -831,7 +829,7 @@ engine. Three traps, and the rule for each (the helpers are `internal/overlay/in
    after hydration, 7.4, because a pre-hydration activation would open an empty, mis-anchored
    popup). The exemption exists for `<button>`s only, so a Trigger rendered as
    another element through `render` keeps a browser-shaped close in library mode (a fact with
-   reason `"activate"`, nothing awaited, no veto, no exit transition; 3.9.2.2); the guarantee is stated
+   reason `"dismiss"`, nothing awaited, no veto, no exit transition; 3.9.2.2); the guarantee is stated
    for a `<button>` Trigger and the non-button development warning says so (popover.md 2.7).
 3. **A part that is not a `<button>` and must survive its own press** (Combobox's Input) has
    one lever, **pointer capture**: light dismiss compares the popover under the press with the

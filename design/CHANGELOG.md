@@ -23185,11 +23185,12 @@ Changed behaviour a consumer can see:
 - `onOpenChange` of a popover part runs while the popup is still `:popover-open`, before the
   platform restores focus, and it can run inside a React commit (a library show that hides
   another `auto` popover).
-- A non-button Trigger pressed while open (3.9.2.2): still `"activate"`, but `details.event` is
-  the Trigger's `pointerdown`, not the `click`. Light dismiss runs before the `pointerup`
-  reaches the page (measured, same probe), so the click cannot name the cause any more. A press
-  begun on the Trigger and released elsewhere outside the popup is `"activate"` as well
-  (before: `"dismiss"`).
+- A non-button Trigger pressed while open (3.9.2.2) is reported as the light dismiss it is:
+  `"dismiss"` with the `beforetoggle` (before: `"activate"` with the `click`). Light dismiss
+  runs before the `pointerup` reaches the page (measured, same probe), so the click comes after
+  the fact. User decision of 2026-12-08: no cause recorded at the `pointerdown`, because the
+  setup is already under the non-button development warning. The click of that press still
+  does nothing. The `"activate"` crossover row of 3.9.2 lost this case.
 
 Not solved, and written down in 3.9.16.2.1: a Dialog inside a popover part, both closed by one
 gesture, reports outermost first (the Popover, then the Dialog), and the Dialog's fact is lost
