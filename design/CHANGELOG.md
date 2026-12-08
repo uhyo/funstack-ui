@@ -23365,3 +23365,41 @@ although the old element's `close` does fire: `PopupFlags.attach` is shared with
 parts. A dialog removed while still shown reports nothing, as before.
 
 Plan for the implementation, with the test rows and the mutations: `memo/architect/303-plan.md`.
+
+## 2026-12-08, #303 implemented (`dev/303`)
+
+Implements "2026-12-08, #303: a dialog's `close` is always heard (design)"
+(`memo/architect/303-plan.md`). Notes in `memo/developer/issue-303.md`. Only
+`packages/ui/src/dialog/dialog-popup.tsx` changed in source.
+
+- One `close` listener function per Popup instance, outside the ref's listener list. The ref's
+  cleanup leaves it on the element while `awaitingClose()` (the element is kept), else removes
+  it; the attach removes it from a kept other element (a remount: the #159 replay is unchanged)
+  and adds it (a no-op on the same element).
+- `onClose` reads the element from the listener (`currentTarget`); the step out's tag is checked
+  before a kept listener is removed; heard while detached it removes itself and runs the close
+  work without the focus work (6.2 rule 1).
+
+Tests: `dialog/dialog-close-kept.test.tsx` (jsdom: an `<Activity>` hide between a dismissal and
+its `close`, an unmount with `close("x")`, hide and reveal before the event, a controlled close
+(the echo) hidden, a step out then a dismissal, a remount, focus, JS-free log, AlertDialog and
+Drawer) and `dialog/dialog-close-kept.browser.test.tsx` (Chromium, Firefox, WebKit: a non-modal
+`lightDismiss` Dialog or Drawer in a Popover, a click outside both, with and without
+`keepMounted` on either, controlled above the Popover, `experimental_closedBy`, JS-free under an
+`EventLogProvider`, a right click, a touch tap in Chromium). The #303 row of
+`internal/overlay/fact-order.browser.test.tsx` (Chromium-only Dialog fact) moved there without
+its engine branch. Mutations caught: removing the listener at detach always (the old code;
+browser rows in Firefox, jsdom rows), keeping it only for a fact, a new listener per attach,
+the tag checked after the removal, the old element's listener kept at a remount, a `mounted`
+check, the focus work when detached, the element read from `popupRef`.
+
+Deviations from the plan, for the architect:
+
+- Browser row 9 (a right click outside both, `keepMounted` Popover): measured in Chromium and
+  Firefox, the Popover's right-click close steps the dialog out (`hideLayer`) inside the same
+  `contextmenu` dispatch, before the Dialog's own `contextmenu` listener, which finds the dialog
+  closed. No Dialog fact; the dialog is still open in state and comes back when the Popover
+  opens again (#258 step out). Not this issue's path; the row pins it.
+- Browser row 6 (a Dialog in a Menu's popup) is skipped: no such stack in the suite.
+- jsdom row 7 checks focus on `<body>` at the event rather than on a field outside: rule 1 leaves
+  focus outside the dialog alone, attached or not, so a field outside tells nothing.
