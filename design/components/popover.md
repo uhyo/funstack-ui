@@ -404,6 +404,18 @@ popover" throws `InvalidStateError` while any popover hide runs (whatwg/html#123
 engines); the reconciliation would have requested an open. The browser's hide ends by itself,
 and its `toggle` (or the same-element replay, conventions 3.9.2.1) ends the wait.
 
+The step-out rule also applies when the boundary stays hidden (no reveal inside the hide). There
+the `toggle` reaches no listener, so **the wait is held across the hidden period** and ends at
+the reveal, a timer task after the same element attaches again (the same-element replay), not at
+the step out as before #304. Nothing reads it meanwhile: the Popup's effects are disconnected,
+and the walks of a layer around it find it not shown.
+
+One case is left as is (the #304 review, N3): while the wait is held that way, a script that
+calls `showPopover()` on the hidden popup (inside the `display: none` boundary, its listeners
+detached) leaves it open at the reveal. The replay does not run (the popup is not hidden) and the
+reconciliation does not request the open (the wait is set), so the Root learns of it only at the
+popup's next `toggle`. Not worth code: it needs a script show of a popup inside a hidden boundary.
+
 **A fact keeps the children mounted until its `toggle`** (`held`, 4.4), with or without
 `transition`: the exit animations can be read only once the popup is hidden, and the content
 must not unmount in the middle of the hide (the platform restores focus from inside it). As Dialog's, the flag and the `libraryHide`

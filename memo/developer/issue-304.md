@@ -35,3 +35,10 @@ refused rows threw in Chromium (both gestures) and Firefox (click outside). With
 step-out guard: adopted rows re-opened (3 failures). Both guards: all pass. Reviewer's scratch
 matrix (rev-295/scratch, plus a click-outside copy; StrictMode, uncontrolled, hide/flash) passes,
 44 rows on Chromium+Firefox.
+
+## Review nits (review-304 N1-N4)
+
+- N1/N2/N3 documented (layer-gate.ts comment, nested-popups.md 3, popover.md 2.5); no code change.
+- N4 row: stays hidden, click outside, refused. Without the sync check right after the reveal it
+  passed with the guard removed too (both paths end shown again); the check "not shown in the
+  reveal's commit" makes it fail without the guard (Chromium + Firefox, 2/2).

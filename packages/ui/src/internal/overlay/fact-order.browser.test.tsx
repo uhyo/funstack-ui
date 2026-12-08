@@ -531,6 +531,56 @@ describe("the end of the hide at the toggle (#295, conventions 3.9.3, 3.9.4)", (
     expect(fact).toHaveBeenCalledTimes(1);
   });
 
+  // #304 review N4: the same, controlled and refused, dismissed by a click outside, whose
+  // microtasks run mid-hide in every engine (Playwright's Firefox defers them for Escape). The
+  // Activity hide's step out leaves the hide alone, so its wait is held while the Popover is
+  // hidden and ends at the reveal (the same-element replay); the refused fact is then shown again.
+  it("onOpenChange that hides an Activity around the Popover, a click outside, the fact refused: told once, shown again after the reveal (#304)", async () => {
+    const fact = vi.fn<Handler>();
+    let reveal: () => void = () => {};
+    function Hiding() {
+      const [visible, setVisible] = useState(true);
+      const [open, setOpen] = useState(false);
+      reveal = () => setVisible(true);
+      return (
+        <>
+          <div data-testid="outside" style={{ height: 40 }} />
+          <Activity mode={visible ? "visible" : "hidden"}>
+            <Popover.Root
+              open={open}
+              openChangeAction={setOpen}
+              onOpenChange={(next, details) => {
+                fact(next, details);
+                if (!next) setVisible(false);
+              }}
+            >
+              <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
+              <Popover.Popup data-testid="popup" aria-label="Filters">
+                content
+              </Popover.Popup>
+            </Popover.Root>
+          </Activity>
+        </>
+      );
+    }
+    render(<Hiding />);
+    await user.click(byId("trigger"));
+    await settle(() => expect(shown("popup")).toBe(true));
+    await clickOutside();
+    await settle(() => expect(byId("trigger")).not.toBeVisible());
+    await flushFor(50);
+    expect(shown("popup")).toBe(false);
+    act(() => reveal());
+    // The wait was held: the reveal's commit does not show it; the replay a timer task later
+    // ends the hide, and its commit shows the refused fact again.
+    expect(shown("popup")).toBe(false);
+    await settle(() => expect(byId("trigger")).toBeVisible());
+    await settle(() => expect(shown("popup")).toBe(true), 1000);
+    await quietPeriod(100, "a second fact");
+    expect(fact).toHaveBeenCalledTimes(1);
+    expect(fact.mock.calls[0]![0]).toBe(false);
+  });
+
   // #304: the same, with the `<Activity>` revealed again in a microtask of the fact, so the hide
   // and the reveal both commit inside the browser's hide (a click outside runs those microtasks
   // mid-hide in every engine; Escape too, except in Playwright's Firefox, whose key dispatch

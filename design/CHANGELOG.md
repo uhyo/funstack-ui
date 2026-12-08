@@ -23440,3 +23440,17 @@ Rows: `fact-order.browser.test.tsx`, "onOpenChange that hides an Activity and re
 microtask": a click outside and Escape, the fact refused (shown again after the `toggle`) and
 adopted (stays closed, opens again), no error, told once. Each guard alone is caught: without the
 step-out guard the refused rows throw; without the reconciliation guard the adopted rows re-open.
+Review nits (`memo/reviewer/review-304.md`, before the merge):
+- N1: the gate still counts a popup it left to the browser as stepped out (and returning):
+  `isSteppedOut` reads `true` until the hide's `toggle` or replay commits. Accepted and written
+  down (nested-popups.md 3, a comment in `layer-gate.ts`), no driver change.
+- N2: popover.md 2.5 says that when the boundary stays hidden the wait is held until the reveal's
+  same-element replay, instead of ending at the step out.
+- N3: popover.md 2.5 records the case left as is: a script `showPopover()` on the popup inside
+  the hidden boundary while that wait is held is not reported at the reveal, only at the next
+  `toggle`.
+- N4: row "onOpenChange that hides an Activity around the Popover, a click outside, the fact
+  refused" (stays hidden, then revealed): the reveal's commit does not show it, and the replay
+  shows it again. Fails without the step-out guard in Chromium and Firefox (shown in the reveal's
+  commit).
+- F1 (a show inside another popover's hide, through a parent's step out) is #307.
