@@ -623,3 +623,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-08 res-upstream: #295 = spec-allowed interop (draft comment for whatwg/html#9046 in upstream/295.md, human) + library bug (report from toggle only); #302 = WebKit 316027 already fixed upstream, nothing to report; #294 none.
 2026-12-08 User: #295 option 1 -> arch-295 (rules+plan). beta.16 after #295.
 2026-12-08 User: #295 non-button Trigger = plain dismiss (least special handling); filed #303. MERGED docs/295 195d6ace. dev-284 implementing #295. beta.16 after.
+2026-12-08 MERGED docs/295b 7e284921 (3.9.4 late adoption amended, click-after-light-dismiss rule, Popup-local forced commit + row). rev-295 reviewing dev/295; dev-284 adding row.
