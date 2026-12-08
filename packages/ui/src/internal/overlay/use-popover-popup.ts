@@ -336,7 +336,9 @@ export function usePopoverPopup(
       syncOpen(element);
       return;
     }
-    if (isPopoverOpen(element)) ctx.requestOpen(undefined, "platform");
+    // Also run by an `<Activity>` reveal. A popup still shown inside its own hide (an `<Activity>`
+    // hidden and revealed within that hide, #304) is closing, not opened natively.
+    if (isPopoverOpen(element) && !flags.awaitingClose()) ctx.requestOpen(undefined, "platform");
   });
   useLayoutEffect(() => {
     reconcileOnMount();
@@ -344,6 +346,12 @@ export function usePopoverPopup(
 
   // The library's hide of a step out (#258) and of a close with the enclosing layer (#259).
   const stepOutPopup = (element: HTMLElement): void => {
+    // A hide already under way (its closing `beforetoggle` was heard, its `toggle` has not come:
+    // a fact whose commit hid an `<Activity>` around the Popup, conventions 3.9.2.1) is left
+    // alone: the browser ends it, and its `toggle` (or the same-element replay, `flags.attach`'s
+    // `ended`) ends the wait. Ending the wait here would let a reveal committed inside that hide
+    // call `showPopover()` there, which throws (#304).
+    if (flags.awaitingClose()) return;
     // The hide is the library's (the echo marker: its `beforetoggle` tells nothing; heard by no
     // listener while an `<Activity>` has detached the ref, the marker is dropped by the next
     // show's `beforetoggle`), and it

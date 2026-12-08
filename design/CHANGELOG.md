@@ -23412,3 +23412,45 @@ Deviations from the plan, for the architect:
   caught by reverting to `true`).
 - jsdom row 7 checks focus on `<body>` at the event rather than on a field outside: rule 1 leaves
   focus outside the dialog alone, attached or not, so a field outside tells nothing.
+
+## 2026-12-08, #304: a step out leaves a hide under way alone (`dev/304`)
+
+**Amended: popover.md 2.5, nested-popups.md 3, conventions 3.9.2.1 (the same-element row of
+the table).** From `memo/reviewer/review-295.md` R1; upstream check in
+`memo/platform-researcher/upstream-303-304.md`.
+
+A Popover's `onOpenChange(false)` that hides an `<Activity>` around it and reveals it again in a
+microtask: both commits run inside the browser's hide (the microtask checkpoint after the closing
+`beforetoggle` listener; for a click outside in every engine, for Escape in Chromium and WebKit,
+not in Playwright's Firefox, whose key dispatch defers microtasks). The hide's step out
+(`stepOutPopup`, nested-popups.md 3) called `hidePopover()`, a nested hide that completes at once,
+and ended the wait of a hide it did not start. The reveal's apply effect then found the popup
+hidden and nothing awaited and called `showPopover()` inside the hide: `InvalidStateError` (HTML
+"show popover" step 2 since whatwg/html#12345, all three engines). Controlled and refused it threw
+in Chromium and Firefox; adopted it did not, only because the nested hide had already hidden the
+popup.
+
+Now, while `awaitingClose` is set, the step out does nothing (the browser ends the hide; its
+`toggle`, or the same-element replay of the #295 M1 entry, ends the wait), and the mount
+reconciliation, which an `<Activity>` reveal runs again, does not take the popup still shown
+inside its own hide for a native open (without that guard the adopted case re-opened the popup
+through `requestOpen`). Dialogs are unchanged.
+
+Rows: `fact-order.browser.test.tsx`, "onOpenChange that hides an Activity and reveals it in a
+microtask": a click outside and Escape, the fact refused (shown again after the `toggle`) and
+adopted (stays closed, opens again), no error, told once. Each guard alone is caught: without the
+step-out guard the refused rows throw; without the reconciliation guard the adopted rows re-open.
+Review nits (`memo/reviewer/review-304.md`, before the merge):
+- N1: the gate still counts a popup it left to the browser as stepped out (and returning):
+  `isSteppedOut` reads `true` until the hide's `toggle` or replay commits. Accepted and written
+  down (nested-popups.md 3, a comment in `layer-gate.ts`), no driver change.
+- N2: popover.md 2.5 says that when the boundary stays hidden the wait is held until the reveal's
+  same-element replay, instead of ending at the step out.
+- N3: popover.md 2.5 records the case left as is: a script `showPopover()` on the popup inside
+  the hidden boundary while that wait is held is not reported at the reveal, only at the next
+  `toggle`.
+- N4: row "onOpenChange that hides an Activity around the Popover, a click outside, the fact
+  refused" (stays hidden, then revealed): the reveal's commit does not show it, and the replay
+  shows it again. Fails without the step-out guard in Chromium and Firefox (shown in the reveal's
+  commit).
+- F1 (a show inside another popover's hide, through a parent's step out) is #307.

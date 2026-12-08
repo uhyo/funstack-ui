@@ -531,6 +531,121 @@ describe("the end of the hide at the toggle (#295, conventions 3.9.3, 3.9.4)", (
     expect(fact).toHaveBeenCalledTimes(1);
   });
 
+  // #304 review N4: the same, controlled and refused, dismissed by a click outside, whose
+  // microtasks run mid-hide in every engine (Playwright's Firefox defers them for Escape). The
+  // Activity hide's step out leaves the hide alone, so its wait is held while the Popover is
+  // hidden and ends at the reveal (the same-element replay); the refused fact is then shown again.
+  it("onOpenChange that hides an Activity around the Popover, a click outside, the fact refused: told once, shown again after the reveal (#304)", async () => {
+    const fact = vi.fn<Handler>();
+    let reveal: () => void = () => {};
+    function Hiding() {
+      const [visible, setVisible] = useState(true);
+      const [open, setOpen] = useState(false);
+      reveal = () => setVisible(true);
+      return (
+        <>
+          <div data-testid="outside" style={{ height: 40 }} />
+          <Activity mode={visible ? "visible" : "hidden"}>
+            <Popover.Root
+              open={open}
+              openChangeAction={setOpen}
+              onOpenChange={(next, details) => {
+                fact(next, details);
+                if (!next) setVisible(false);
+              }}
+            >
+              <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
+              <Popover.Popup data-testid="popup" aria-label="Filters">
+                content
+              </Popover.Popup>
+            </Popover.Root>
+          </Activity>
+        </>
+      );
+    }
+    render(<Hiding />);
+    await user.click(byId("trigger"));
+    await settle(() => expect(shown("popup")).toBe(true));
+    await clickOutside();
+    await settle(() => expect(byId("trigger")).not.toBeVisible());
+    await flushFor(50);
+    expect(shown("popup")).toBe(false);
+    act(() => reveal());
+    // The wait was held: the reveal's commit does not show it; the replay a timer task later
+    // ends the hide, and its commit shows the refused fact again.
+    expect(shown("popup")).toBe(false);
+    await settle(() => expect(byId("trigger")).toBeVisible());
+    await settle(() => expect(shown("popup")).toBe(true), 1000);
+    await quietPeriod(100, "a second fact");
+    expect(fact).toHaveBeenCalledTimes(1);
+    expect(fact.mock.calls[0]![0]).toBe(false);
+  });
+
+  // #304: the same, with the `<Activity>` revealed again in a microtask of the fact, so the hide
+  // and the reveal both commit inside the browser's hide (a click outside runs those microtasks
+  // mid-hide in every engine; Escape too, except in Playwright's Firefox, whose key dispatch
+  // defers them). The step out of the Activity hide must leave that hide alone: ending its wait
+  // let the reveal's apply effect call `showPopover()` inside it, an `InvalidStateError` (HTML
+  // "show popover" throws while any popover hide runs). Controlled and refused, the Popover is
+  // shown again after the `toggle`; adopted, it stays closed and opens again.
+  for (const gesture of ["a click outside", "Escape"] as const) {
+    for (const refused of [true, false]) {
+      it(`onOpenChange that hides an Activity and reveals it in a microtask, ${gesture}${refused ? ", the fact refused" : ""}: no error, told once (#304)`, async () => {
+        const errors: unknown[] = [];
+        const onError = (event: ErrorEvent) => {
+          errors.push(event.error);
+          event.preventDefault();
+        };
+        window.addEventListener("error", onError);
+        onCleanup(() => window.removeEventListener("error", onError));
+        const fact = vi.fn<Handler>();
+        function Flash() {
+          const [visible, setVisible] = useState(true);
+          const [open, setOpen] = useState(false);
+          return (
+            <>
+              <div data-testid="outside" style={{ height: 40 }} />
+              <Activity mode={visible ? "visible" : "hidden"}>
+                <Popover.Root
+                  open={open}
+                  openChangeAction={setOpen}
+                  onOpenChange={(next, details) => {
+                    fact(next, details);
+                    if (next) return;
+                    if (!refused) setOpen(false);
+                    setVisible(false);
+                    queueMicrotask(() => setVisible(true));
+                  }}
+                >
+                  <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
+                  <Popover.Popup data-testid="popup" aria-label="Filters">
+                    content
+                  </Popover.Popup>
+                </Popover.Root>
+              </Activity>
+            </>
+          );
+        }
+        render(<Flash />);
+        await user.click(byId("trigger"));
+        await settle(() => expect(shown("popup")).toBe(true));
+        if (gesture === "Escape") await user.keyboard("{Escape}");
+        else await clickOutside();
+        await settle(() => expect(fact).toHaveBeenCalledTimes(1));
+        await settle(() => expect(shown("popup")).toBe(refused), 1000);
+        await quietPeriod(150, "a second fact, a late show or hide, an error");
+        expect(errors).toEqual([]);
+        expect(fact).toHaveBeenCalledTimes(1);
+        expect(fact.mock.calls[0]![0]).toBe(false);
+        expect(shown("popup")).toBe(refused);
+        if (refused) return;
+        await user.click(byId("trigger"));
+        await settle(() => expect(shown("popup")).toBe(true));
+        expect(fact).toHaveBeenCalledTimes(1);
+      });
+    }
+  }
+
   for (const modal of [true, false]) {
     it(`a Popover inside a keepMounted lightDismiss ${modal ? "modal" : "non-modal"} Dialog, a click outside both: Popover, then Dialog; both open again`, async () => {
       const { order, handler } = closes();
