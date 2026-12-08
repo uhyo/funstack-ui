@@ -678,8 +678,8 @@ no event of a dialog's close that is both final and earlier than the `beforetogg
 popover around it. Its second fact also depends on the engine when the popover's content
 unmounts at the end of its hide (no `keepMounted`): Chromium fires the dialog's `close` before
 the popover's `toggle`, so the Dialog reports; Firefox and WebKit fire it after, when the
-Dialog has unmounted, so it does not (a removal, 3.9.2). A popover part inside a Dialog has no
-such case: its fact is told before any `close` can unmount it.
+Dialog has unmounted, so it does not (a removal, 3.9.2). Open as #303. A popover part inside a
+Dialog has no such case: its fact is told before any `close` can unmount it.
 
 ##### 3.9.16.2.2 No cascade
 

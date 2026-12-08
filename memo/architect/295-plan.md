@@ -168,7 +168,7 @@ except where noted.
 | 16 | the same | press on the Trigger, release outside | one fact, `"dismiss"` |
 | 17 | the same, touch (Chromium only, `touch`) | tap the Trigger | as row 15 |
 | 18 | focus moved by the handler: `onOpenChange` focuses a field outside | Escape | focus stays on that field |
-| 19 | (documents the open gap) non-modal `lightDismiss` Dialog in an uncontrolled Popover, no `keepMounted` | left click outside both | Popover first in every engine; the Dialog's fact: Chromium yes, Firefox and WebKit no. Branch on `server.browser` with a comment that names conventions 3.9.16.2.1 and the follow-up issue |
+| 19 | (documents the open gap) non-modal `lightDismiss` Dialog in an uncontrolled Popover, no `keepMounted` | left click outside both | Popover first in every engine; the Dialog's fact: Chromium yes, Firefox and WebKit no. Branch on `server.browser` with a comment that names conventions 3.9.16.2.1 and #303 |
 
 Rows 1 and 7 are the issue. Row 9 replaces the "may or may not report" case of the grouped
 Escape (#270): it must be deterministic now, remove any retry or tolerance there.
@@ -225,6 +225,6 @@ Escape (#270): it must be deterministic now, remove any retry or tolerance there
 
 - The Dialog's fact stays at `close`. A Dialog inside a popover part that one gesture closes
   with it is the remaining engine difference (row 19); the fix would be a report at detach for
-  a dialog whose close has begun, a separate decision.
+  a dialog whose close has begun, a separate decision (#303).
 - The `shown` mirror (`aria-expanded` on a non-button Trigger, the Combobox Input) stays at
   the `toggle`.

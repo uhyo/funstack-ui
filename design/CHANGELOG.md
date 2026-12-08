@@ -23196,7 +23196,7 @@ Not solved, and written down in 3.9.16.2.1: a Dialog inside a popover part, both
 gesture, reports outermost first (the Popover, then the Dialog), and the Dialog's fact is lost
 in Firefox and WebKit when the Popover's content unmounts at its `toggle`, which those engines
 fire before the dialog's `close`. That is the behaviour before this change in those engines;
-Chromium is unchanged too (both report). Raised with the product owner as a follow-up.
+Chromium is unchanged too (both report). Follow-up: #303.
 
 Rejected: replaying a pending close at detach (option 2 of the issue). It restores the lost
 fact but keeps Chromium's outermost-first order.
