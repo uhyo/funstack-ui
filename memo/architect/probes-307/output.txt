@@ -1,0 +1,76 @@
+# master d83c8622, Chromium + Firefox (Playwright), WebKit cannot start on this machine
+## probe-shows (before the prototype)
+PROBE chromium activity-307 act=false: {"errors":[],"facts":[false],"rootAlive":true,"b":null,"parent":false,"viewport":true,"toasts":"closed"}
+PROBE chromium activity-307 act=true: {"errors":[],"facts":[false],"rootAlive":true,"b":null,"parent":false,"viewport":true,"toasts":"closedclosed"}
+PROBE chromium dialog-modal act=false: {"errors":[],"facts":[false],"rootAlive":true,"b":true,"viewport":false,"toasts":""}
+PROBE chromium dialog-modal act=true: {"errors":[],"facts":[false],"rootAlive":true,"b":true,"viewport":false,"toasts":"closed"}
+PROBE chromium dialog-nonmodal act=false: {"errors":[],"facts":[false],"rootAlive":true,"b":true,"viewport":false,"toasts":""}
+PROBE chromium dialog-nonmodal act=true: {"errors":[],"facts":[false],"rootAlive":true,"b":true,"viewport":true,"toasts":"closed"}
+PROBE chromium library-free Escape: ["toggle@p:open","before@p","microtask p-open=true","manual:InvalidStateError","auto:InvalidStateError","showModal:ok","show:ok","hide-other:ok","raf","message","message-show-m:ok","timeout0","timeout-show-a:ok"]
+PROBE chromium library-free click: ["toggle@p:open","before@p","microtask p-open=true","manual:InvalidStateError","auto:InvalidStateError","showModal:ok","show:ok","hide-other:ok","raf","message","message-show-m:ok","timeout0","timeout-show-a:ok"]
+PROBE chromium popover-mount act=false: {"errors":["InvalidStateError: Failed to execute 'showPopover' on 'HTMLElement': Invalid to show a popover during another show operation"],"facts":[false],"rootAlive":false,"b":null}
+PROBE chromium popover-mount-controlled act=false: {"errors":["InvalidStateError: Failed to execute 'showPopover' on 'HTMLElement': Invalid to show a popover during another show operation"],"facts":[false],"rootAlive":false,"b":null}
+PROBE chromium toast act=false: {"errors":[],"facts":[false],"rootAlive":true,"b":null,"viewport":false,"toasts":"closed"}
+PROBE chromium toast act=true: {"errors":[],"facts":[false],"rootAlive":true,"b":null,"viewport":false,"toasts":"closedclosed"}
+PROBE firefox activity-307 act=false: {"errors":[],"facts":[false],"rootAlive":true,"b":null,"parent":false,"viewport":true,"toasts":"closed"}
+PROBE firefox activity-307 act=true: {"errors":[],"facts":[false],"rootAlive":true,"b":null,"parent":false,"viewport":true,"toasts":"closedclosed"}
+PROBE firefox dialog-modal act=false: {"errors":[],"facts":[false],"rootAlive":true,"b":true,"viewport":false,"toasts":""}
+PROBE firefox dialog-modal act=true: {"errors":[],"facts":[false],"rootAlive":true,"b":true,"viewport":false,"toasts":"closed"}
+PROBE firefox dialog-nonmodal act=false: {"errors":[],"facts":[false],"rootAlive":true,"b":true,"viewport":false,"toasts":""}
+PROBE firefox dialog-nonmodal act=true: {"errors":[],"facts":[false],"rootAlive":true,"b":true,"viewport":true,"toasts":"closed"}
+PROBE firefox library-free Escape: ["toggle@p:open","before@p","microtask p-open=false","manual:ok","auto:ok","showModal:ok","show:ok","hide-other:ok","raf","message","message-show-m:ok","timeout0","timeout-show-a:ok","toggle@p:closed"]
+PROBE firefox library-free click: ["toggle@p:open","before@p","microtask p-open=true","manual:InvalidStateError","auto:InvalidStateError","showModal:ok","show:ok","hide-other:ok","raf","message","message-show-m:ok","timeout0","timeout-show-a:ok"]
+PROBE firefox popover-mount act=false: {"errors":["InvalidStateError: HTMLElement.showPopover: Cannot show a popover during the show or hide of another popover."],"facts":[false],"rootAlive":false,"b":null}
+PROBE firefox popover-mount-controlled act=false: {"errors":["InvalidStateError: HTMLElement.showPopover: Cannot show a popover during the show or hide of another popover."],"facts":[false],"rootAlive":false,"b":null}
+PROBE firefox toast act=false: {"errors":[],"facts":[false],"rootAlive":true,"b":null,"viewport":false,"toasts":"closed"}
+PROBE firefox toast act=true: {"errors":[],"facts":[false],"rootAlive":true,"b":null,"viewport":false,"toasts":"closedclosed"}
+
+## probe-shows (with prototype.diff)
+PROBE chromium popover-mount act=false: {"errors":[],"facts":[false],"rootAlive":true,"b":true,"viewport":false,"toasts":""}
+PROBE chromium popover-mount act=true: {"errors":[],"facts":[false],"rootAlive":true,"b":true,"viewport":true,"toasts":"closed"}
+PROBE chromium popover-mount-controlled act=false: {"errors":[],"facts":[false],"rootAlive":true,"b":true,"viewport":false,"toasts":""}
+PROBE chromium popover-mount-controlled act=true: {"errors":[],"facts":[false],"rootAlive":true,"b":true,"viewport":true,"toasts":"closed"}
+PROBE firefox popover-mount act=false: {"errors":[],"facts":[false],"rootAlive":true,"b":true,"viewport":false,"toasts":""}
+PROBE firefox popover-mount act=true: {"errors":[],"facts":[false],"rootAlive":true,"b":true,"viewport":true,"toasts":"closed"}
+PROBE firefox popover-mount-controlled act=false: {"errors":[],"facts":[false],"rootAlive":true,"b":true,"viewport":false,"toasts":""}
+PROBE firefox popover-mount-controlled act=true: {"errors":[],"facts":[false],"rootAlive":true,"b":true,"viewport":true,"toasts":"closed"}
+PROBE chromium toast act=false: {"errors":[],"facts":[false],"rootAlive":true,"b":null,"viewport":true,"toasts":"closed"}
+PROBE chromium toast act=true: {"errors":[],"facts":[false],"rootAlive":true,"b":null,"viewport":true,"toasts":"closedclosed"}
+PROBE firefox toast act=false: {"errors":[],"facts":[false],"rootAlive":true,"b":null,"viewport":true,"toasts":"closed"}
+PROBE firefox toast act=true: {"errors":[],"facts":[false],"rootAlive":true,"b":null,"viewport":true,"toasts":"closedclosed"}
+
+## probe-dialog-in-hide (master)
+PROBE chromium dialog modal=consumer Escape: {"errors":[],"facts":[false],"log":["beforetoggle:open","toggle:open","beforetoggle:closed"],"aAfter":false,"aReopened":false,"expanded":null}
+PROBE chromium dialog modal=consumer click: {"errors":[],"facts":[false],"log":["beforetoggle:open","toggle:open","beforetoggle:closed"],"aAfter":false,"aReopened":false,"expanded":null}
+PROBE chromium dialog modal=false Escape: {"errors":[],"facts":[false],"log":["beforetoggle:open","toggle:open"],"dialogOpen":true,"aAfter":false,"aReopened":false,"expanded":null}
+PROBE chromium dialog modal=false click: {"errors":[],"facts":[false],"log":["beforetoggle:open","toggle:open"],"dialogOpen":true,"aAfter":false,"aReopened":false,"expanded":null}
+PROBE chromium dialog modal=true Escape: {"errors":[],"facts":[false],"log":["beforetoggle:open","toggle:open"],"dialogOpen":true,"aAfter":false,"aReopened":false,"expanded":null}
+PROBE chromium dialog modal=true click: {"errors":[],"facts":[false],"log":["beforetoggle:open","toggle:open"],"dialogOpen":true,"aAfter":false,"aReopened":false,"expanded":null}
+PROBE chromium tooltip: {"errors":[],"tipOnFocus":false,"aOpen":true,"active1":"inner","aAfter":false,"tipAfter":true,"active":"atrigger"}
+PROBE firefox dialog modal=consumer Escape: {"errors":[],"facts":[false],"log":["beforetoggle:open","toggle:open","beforetoggle:closed"],"aAfter":false,"aReopened":false,"expanded":null}
+PROBE firefox dialog modal=consumer click: {"errors":[],"facts":[false],"log":["beforetoggle:open","toggle:open","beforetoggle:closed"],"aAfter":false,"aReopened":false,"expanded":null}
+PROBE firefox dialog modal=false Escape: {"errors":[],"facts":[false],"log":["beforetoggle:open","toggle:open","beforetoggle:closed","toggle:closed","beforetoggle:open","toggle:open"],"dialogOpen":true,"aAfter":false,"aReopened":true,"expanded":null}
+PROBE firefox dialog modal=false click: {"errors":[],"facts":[false],"log":["beforetoggle:open","toggle:open"],"dialogOpen":true,"aAfter":false,"aReopened":false,"expanded":null}
+PROBE firefox dialog modal=true Escape: {"errors":[],"facts":[false],"log":["beforetoggle:open","toggle:open","beforetoggle:closed","toggle:closed","beforetoggle:open","toggle:open"],"dialogOpen":true,"aAfter":false,"aReopened":true,"expanded":null}
+PROBE firefox dialog modal=true click: {"errors":[],"facts":[false],"log":["beforetoggle:open","toggle:open"],"dialogOpen":true,"aAfter":false,"aReopened":false,"expanded":null}
+PROBE firefox tooltip: {"errors":[],"tipOnFocus":false,"aOpen":true,"active1":"inner","aAfter":false,"tipAfter":true,"active":"atrigger"}
+
+## probe-order
+PROBE chromium order Escape 1: raf,t1,msg,toggle:closed,t2
+PROBE chromium order Escape 2: raf,t1,msg,toggle:closed,t2
+PROBE chromium order Escape 3: raf,t1,msg,toggle:closed,t2
+PROBE chromium order click 1: raf,t1,msg,toggle:closed,t2
+PROBE chromium order click 2: raf,t1,msg,toggle:closed,t2
+PROBE chromium order click 3: raf,t1,msg,toggle:closed,t2
+PROBE chromium order script 1: t1,msg,toggle:closed,t2,raf
+PROBE chromium order script 2: t1,msg,toggle:closed,t2,raf
+PROBE chromium order script 3: msg,toggle:closed,raf,t1,t2
+PROBE firefox order Escape 1: raf,t1,msg,toggle:closed,t2
+PROBE firefox order Escape 2: raf,t1,msg,toggle:closed,t2
+PROBE firefox order Escape 3: raf,t1,msg,toggle:closed,t2
+PROBE firefox order click 1: t1,msg,toggle:closed,t2,raf
+PROBE firefox order click 2: t1,msg,toggle:closed,t2,raf
+PROBE firefox order click 3: t1,msg,toggle:closed,t2,raf
+PROBE firefox order script 1: raf,t1,msg,toggle:closed,t2
+PROBE firefox order script 2: raf,msg,toggle:closed,t1,t2
+PROBE firefox order script 3: raf,msg,toggle:closed,t1,t2

@@ -1,0 +1,104 @@
+import { act, render, screen } from "@testing-library/react";
+import { Activity, useState } from "react";
+import { describe, expect, it } from "vitest";
+import { centre, mouse } from "../__tests__/browser-commands.js";
+import { addStyle, onCleanup, quietPeriod, settle } from "../__tests__/browser-helpers.js";
+import { user } from "../__tests__/browser-user.js";
+import { Popover } from "../popover/index.js";
+
+const byId = (id: string) => screen.getByTestId(id);
+const shown = (id: string) => byId(id).matches(":popover-open");
+
+function trapErrors() {
+  const errors: unknown[] = [];
+  const onError = (event: ErrorEvent) => {
+    errors.push(event.error);
+    event.preventDefault();
+  };
+  window.addEventListener("error", onError);
+  onCleanup(() => window.removeEventListener("error", onError));
+  return errors;
+}
+
+async function clickOn(id: string) {
+  const { x, y } = centre(byId(id));
+  await act(async () => {
+    await mouse.click(x, y, "left");
+  });
+}
+
+describe("rev304b: child fact hides an Activity around the parent", () => {
+  for (const gesture of ["click", "Escape"] as const)
+    for (const childMode of ["uncontrolled", "adopted", "refused"] as const)
+      for (const activity of ["hide", "flash"] as const)
+        it(`${gesture}, child ${childMode}, outer activity ${activity}`, async () => {
+          addStyle(`[popover]{margin:0;padding:8px;border:1px solid} [data-testid=pad]{height:60px;width:200px}`);
+          const errors = trapErrors();
+          const childFacts: boolean[] = [];
+          const parentFacts: boolean[] = [];
+          function App() {
+            const [childOpen, setChildOpen] = useState(false);
+            const [visible, setVisible] = useState(true);
+            const controlled =
+              childMode === "uncontrolled" ? {} : { open: childOpen, openChangeAction: setChildOpen };
+            return (
+              <>
+                <button data-testid="reveal" onClick={() => setVisible(true)}>reveal</button>
+                <Activity mode={visible ? "visible" : "hidden"}>
+                  <Popover.Root onOpenChange={(o) => parentFacts.push(o)}>
+                    <Popover.Trigger data-testid="ptrigger">Parent</Popover.Trigger>
+                    <Popover.Popup data-testid="parent" aria-label="Parent">
+                      <div data-testid="pad">pad</div>
+                      <Popover.Root
+                        {...controlled}
+                        onOpenChange={(next) => {
+                          childFacts.push(next);
+                          if (next) return;
+                          if (childMode === "adopted") setChildOpen(false);
+                          setVisible(false);
+                          if (activity === "flash") queueMicrotask(() => setVisible(true));
+                        }}
+                      >
+                        <Popover.Trigger data-testid="ctrigger">Child</Popover.Trigger>
+                        <Popover.Popup data-testid="child" aria-label="Child">
+                          child
+                        </Popover.Popup>
+                      </Popover.Root>
+                    </Popover.Popup>
+                  </Popover.Root>
+                </Activity>
+              </>
+            );
+          }
+          render(<App />);
+          await user.click(byId("ptrigger"));
+          await settle(() => expect(shown("parent")).toBe(true));
+          await user.click(byId("ctrigger"));
+          await settle(() => expect(shown("child")).toBe(true));
+          if (gesture === "click") await clickOn("pad");
+          else await user.keyboard("{Escape}");
+          await settle(() => expect(childFacts.filter((f) => !f).length).toBe(1));
+          await quietPeriod(200, "");
+          if (activity === "hide") {
+            await user.click(byId("reveal"));
+          }
+          await quietPeriod(300, "");
+          expect(errors).toEqual([]);
+          expect(childFacts.filter((f) => !f).length).toBe(1);
+          // parent is uncontrolled & open: it returns after the boundary
+          await settle(() => expect(shown("parent")).toBe(true), 1000);
+          expect(parentFacts.filter((f) => !f).length).toBe(0);
+          if (childMode === "refused") {
+            await settle(() => expect(shown("child")).toBe(true), 1000);
+          } else {
+            expect(shown("child")).toBe(false);
+            await user.click(byId("ctrigger"));
+            await settle(() => expect(shown("child")).toBe(true), 1000);
+            expect(childFacts.filter((f) => !f).length).toBe(1);
+          }
+          // close child by Escape again, then parent works
+          await user.keyboard("{Escape}");
+          await quietPeriod(300, "");
+          expect(errors).toEqual([]);
+        });
+});
