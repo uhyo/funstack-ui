@@ -23281,6 +23281,10 @@ through other commits in every engine measured).
 
 **Amended: conventions 3.9.2.1 (a row of the table).** From `memo/reviewer/review-295.md` M1.
 
+A note on the entry "2026-12-08, #295 implemented (`dev/295`)" above: the entry it calls "the
+entry above" is "2026-12-08, #295: a popover part's fact is told at its closing `beforetoggle`
+(design)"; the entry on the three points from the implementation came between them in the rebase.
+
 An `<Activity>` that hides the Popup between its closing `beforetoggle` and its `toggle` detaches
 the listeners, and the `toggle` may reach nobody (Firefox and WebKit fire it while hidden; in
 Chromium a Dialog's `close` comes first, so a `keepMounted` Dialog's fact hides the Popover's
