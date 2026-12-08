@@ -192,7 +192,10 @@ export function DialogPage() {
                 <code>""</code> for Escape). Called synchronously in the browser's{" "}
                 <code>close</code> event, outside any transition, and not awaited: nothing is
                 pending and no view transition runs. A dismissal while a part's close is still
-                running is reported at once and supersedes that close. In controlled mode set state
+                running is reported at once and supersedes that close. When one press closes both
+                the dialog and the Popover, Menu or listbox it is rendered in,{" "}
+                <code>onOpenChange</code> is called after that popup&apos;s, in every browser, and
+                may be called after the Dialog unmounted with it. In controlled mode set state
                 directly here (<code>onOpenChange={"{setOpen}"}</code>), never in{" "}
                 <code>startTransition</code> or after an <code>await</code>; a parent that keeps{" "}
                 <code>open</code> gets the dialog shown again at once. May return a promise (a

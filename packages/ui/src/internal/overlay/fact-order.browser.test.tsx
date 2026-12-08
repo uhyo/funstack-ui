@@ -316,43 +316,8 @@ describe("the facts of one gesture: popover parts innermost first, then dialogs 
       ]);
     });
   }
-
-  // Not innermost first, and an engine difference (conventions 3.9.16.2.1, #303): the Popover's
-  // `beforetoggle` comes first; its content unmounts at its `toggle`, which Chromium fires after
-  // the dialog's `close` (the Dialog reports) and Firefox and WebKit before it (the Dialog is
-  // removed, which is no fact).
-  it("a non-modal lightDismiss Dialog inside a Popover, a click outside both: the Popover first; the Dialog's fact in Chromium only (#303)", async () => {
-    const { order, handler } = closes();
-    render(
-      <>
-        <div data-testid="outside" />
-        <Popover.Root defaultOpen onOpenChange={handler("Popover")}>
-          <Popover.Trigger>Tools</Popover.Trigger>
-          <Popover.Popup data-testid="outer" aria-label="Tools">
-            <Dialog.Root defaultOpen modal={false} onOpenChange={handler("Dialog")}>
-              <Dialog.Trigger>Notes</Dialog.Trigger>
-              <Dialog.Popup data-testid="dialog" aria-label="Notes" lightDismiss>
-                notes
-              </Dialog.Popup>
-            </Dialog.Root>
-          </Popover.Popup>
-        </Popover.Root>
-      </>,
-    );
-    await settle(() => expect(shown("dialog")).toBe(true));
-    await clickOutside();
-    await settle(() => expect(order.length).toBeGreaterThan(0));
-    await quietPeriod(150, "the Dialog's late fact");
-    expect(order[0]).toEqual(["Popover", "dismiss"]);
-    if (browserName === "chromium") {
-      expect(order).toEqual([
-        ["Popover", "dismiss"],
-        ["Dialog", "dismiss"],
-      ]);
-    } else {
-      expect(order).toEqual([["Popover", "dismiss"]]);
-    }
-  });
+  // A Dialog inside a Popover that one press closes with it (#303): every engine reports the
+  // Popover, then the Dialog; the rows are in dialog/dialog-close-kept.browser.test.tsx.
 });
 
 function ControlledPopover({ onOpenChange }: { onOpenChange: Handler }) {

@@ -164,7 +164,9 @@ const isDev = process.env.NODE_ENV !== "production";
  * The `close` events of dialog step outs (#258), tagged by `tagStepOutClose`'s listener on the
  * element (its `close()` queues exactly one, before any later close can). Tagging the event rather than
  * setting the `libraryClose` marker leaves nothing behind when no Popup listener hears it (an
- * `<Activity>` detached the ref and disconnected the listener before the event task ran).
+ * `<Activity>` detached the ref before the event task ran: a step out ends its own wait, so the
+ * Popup's `close` listener is not kept for it, conventions 3.9.2.1). A kept listener that a later
+ * close left on the element does hear it, and skips it by this tag.
  */
 const steppedOutCloses = new WeakSet<Event>();
 
@@ -393,8 +395,10 @@ export function useDialogPopup(
       // inside): the library's close, reported to nobody, open in state; the container's next
       // show opens it again. Not the `libraryClose` marker: the `close` event may come when no
       // listener hears it (the container's close releases its hold, the `<Activity>` hides the
-      // content and detaches this ref first), and a marker nobody consumes would make the next
-      // dismissal look like the library's own close. The event itself is tagged instead.
+      // content and detaches this ref first; the step out ends its own wait below, so the ref's
+      // cleanup does not keep the `close` listener for it), and a marker nobody consumes would
+      // make the next dismissal look like the library's own close. The event itself is tagged
+      // instead.
       tagStepOutClose(element);
       withCssTransitionCut(element, transition !== undefined, () => element.close());
       // The wait the close's `beforetoggle` began (synchronous, inside `close()`) is this step
@@ -407,8 +411,9 @@ export function useDialogPopup(
     show: openDialog,
     // JS-free mode: what a script would do; the Trigger's `data-open` follows the `toggle`. The
     // event log's `"dismiss"` (conventions 16.6) is written here: after a boundary hid the Popup,
-    // the ref's cleanup already removed the `close` listener (the guard drops the second one when
-    // it is still attached).
+    // the ref's cleanup already removed the `close` listener (it keeps it only while a close
+    // waits for its event, and this dialog is shown with no wait; the guard drops the second
+    // entry when it is still attached).
     jsFreeHide: (element) => {
       element.close();
       if (!element.open) logShownIfChanged(ctx.logShown, element, false, "dismiss");
@@ -491,18 +496,26 @@ export function useDialogPopup(
   };
 
   // The `close` listener's work, also replayed for an element that remounted before its `close`
-  // event (#159; `event` is `undefined` there: no event fired).
-  const handleClose = (element: HTMLDialogElement, event: Event | undefined): void => {
+  // event (#159; `event` is `undefined` there: no event fired). `attached`: the element is the
+  // Popup's (`false` when the listener outlived a detached ref or an unmount, conventions
+  // 3.9.2.1; the Popup's last render's `ctx` and handlers run, and on an unmounted Popup its
+  // state writes do nothing).
+  const handleClose = (
+    element: HTMLDialogElement,
+    event: Event | undefined,
+    attached: boolean,
+  ): void => {
     flags.endClose();
 
     // Focus return is the platform's; it leaves focus inside the hidden dialog only when the
     // opener is gone (design 6.2), and a rendering update before this task may already have moved
     // it to `<body>` (#272): the rule applies whenever the close began with focus inside, or when
     // focus is inside now (it entered after the record, from a later `beforetoggle` listener).
+    // Detached, what hid or removed the Popup decides where focus goes (as for a step out).
     const wasInside = focusWasInside.current;
     focusWasInside.current = false;
     const active = element.ownerDocument.activeElement;
-    if (wasInside || (active !== null && element.contains(active))) {
+    if (attached && (wasInside || (active !== null && element.contains(active)))) {
       returnFocusToTrigger(element, triggerRef.current);
     }
 
@@ -534,15 +547,24 @@ export function useDialogPopup(
     reportFact(ctx, flags, intent, event, false, element.returnValue);
   };
 
-  const onClose = (event: Event): void => {
-    const element = popupRef.current;
-    if (element === null || event.target !== element) return;
+  // `element`: the one the listener is on (`currentTarget`), not `popupRef`'s: a kept listener
+  // hears the event of an element whose ref was detached or whose Popup unmounted (conventions
+  // 3.9.2.1).
+  const onClose = (element: HTMLDialogElement, event: Event): void => {
+    if (event.target !== element) return;
     // The close of a step out (#258): the library's, reported to nobody, nothing to return
     // focus for (the container decides). It ends no wait: the step out ended its own at once,
     // and a library close begun since (a show and a close after the step out) still waits for
-    // its own event.
+    // its own event. Checked before a kept listener is removed: that later close's event comes
+    // after this one.
     if (steppedOutCloses.has(event)) return;
-    handleClose(element, event);
+    const attached = popupRef.current === element;
+    if (!attached) {
+      // The event a kept listener waited for: nothing more to hear on this element.
+      element.removeEventListener("close", closeListener);
+      if (kept.current === element) kept.current = null;
+    }
+    handleClose(element, event, attached);
   };
 
   // JS-free mode: the event log's open (conventions 16.6 item 3), read from the DOM. The close is
@@ -597,6 +619,18 @@ export function useDialogPopup(
     handleClose,
   });
 
+  // The `close` listener, one function for the life of the Popup: adding it again to an element
+  // that kept it is a no-op. Not in the ref's list below: it stays on the element from the closing
+  // `beforetoggle` until that close's event has come, through a detached ref and an unmount
+  // (conventions 3.9.2.1; #303: in Firefox and WebKit a popover part's `toggle` can hide or
+  // remove the Popup in between). `kept`: the element whose listener outlived its ref.
+  const [closeListener] = useState(
+    () =>
+      (event: Event): void =>
+        handlers.current.onClose(event.currentTarget as HTMLDialogElement, event),
+  );
+  const kept = useRef<HTMLDialogElement | null>(null);
+
   // Whether the Popup is mounted, for the #159 replay.
   const mounted = useMountedRef();
 
@@ -609,15 +643,29 @@ export function useDialogPopup(
       // lost fact is replayed a timer task later, unless the Popup unmounted meanwhile; also while
       // a Suspense boundary hides it (the fact happened before the hide).
       flags.attach(element, (lost) => {
-        if (mounted.current) handlers.current.handleClose(lost as HTMLDialogElement, undefined);
+        // The focus work only while the Popup's element is attached: a Suspense hide that
+        // detached the new one before this task leaves focus to what hid it (conventions 3.9.2.1).
+        if (mounted.current) {
+          handlers.current.handleClose(
+            lost as HTMLDialogElement,
+            undefined,
+            popupRef.current !== null,
+          );
+        }
       });
+      // A listener kept on another element (a remount mid-close): the replay above takes over, so
+      // that element's `close` must not report too.
+      if (kept.current !== null && kept.current !== element) {
+        kept.current.removeEventListener("close", closeListener);
+      }
+      kept.current = null;
+      element.addEventListener("close", closeListener);
       // The document, or the shadow root the dialog lives in (`submit` does not cross it).
       const root = element.getRootNode();
       const listeners: [EventTarget, string, EventListener][] = [
         [element, "command", (event) => handlers.current.onCommand(event)],
         // Bubble phase on the root node: after React's root listener (the consumer's `onSubmit`).
         [root, "submit", (event) => handlers.current.onSubmit(event)],
-        [element, "close", (event) => handlers.current.onClose(event)],
         [element, "beforetoggle", (event) => handlers.current.onBeforeToggle(event)],
         [element, "toggle", (event) => handlers.current.onToggle(event)],
       ];
@@ -630,12 +678,16 @@ export function useDialogPopup(
         for (const [target, type, listener] of listeners) {
           target.removeEventListener(type, listener);
         }
+        // A close waits for its event: the listener stays to hear it (a dismissal's fact, the
+        // end of the wait and of an echo's marker).
+        if (flags.awaitingClose()) kept.current = element;
+        else element.removeEventListener("close", closeListener);
         stopDisplayCheck?.();
         if (popupRef.current === element) popupRef.current = null;
         setDialog(null);
       };
     },
-    [checkElement, checkDisplay, popupRef, flags, handlers, mounted],
+    [checkElement, checkDisplay, popupRef, flags, handlers, mounted, closeListener],
   );
 
   // Escape on a non-modal dialog and light dismiss, where native `closedby` does not do them. An

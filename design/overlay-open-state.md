@@ -726,7 +726,9 @@ popover around it (3.9.2.1). Both facts are told in every engine. Chromium fires
 `close` before the popover's `toggle`; Firefox and WebKit fire it after, when the end of the
 popover's hide has already unmounted the Dialog or hidden it in an `<Activity>`
 (`keepMounted`). The Dialog's `close` is heard all the same (3.9.2.1), so the only difference
-is whether the Dialog is still mounted when its `onOpenChange` runs.
+is whether the Dialog is still mounted when its `onOpenChange` runs. Known exception: a right
+or middle click outside both closes only the Popover today; the Dialog steps out and comes back
+with it (#306).
 
 ##### 3.9.16.2.2 No cascade
 
