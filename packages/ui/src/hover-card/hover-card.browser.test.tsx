@@ -595,7 +595,7 @@ describe("HoverCard (browser)", () => {
       await expect.poll(isOpen).toBe(false);
     });
 
-    // Degraded, by a Chromium bug (#273): `disabled` must remove `interestfor` (design 2.3), and
+    // Degraded, by a Chromium bug (#273): `disabled` removes `interestfor` (design 2.3), and
     // removing it while the link has interest leaves the link unable to gain interest again. So
     // after `disabled` goes back to false the attribute is back but the pointer (the only input
     // driven here) opens nothing. When this row fails, Chromium fixed it: drop the row and #273's note.

@@ -158,9 +158,11 @@ A Chromium bug, not a platform behaviour: **`disabled` flipped to true and back 
 the trigger has interest leaves the trigger dead.** `disabled` removes `interestfor` (above), and
 Chromium (#273) leaves an element whose `interestfor` was removed while it had interest unable
 to gain interest again; the JS path stays off because `interestForElement` exists. The library
-does not work around it yet: keeping the attribute while disabled and cancelling the open in the
-popup's `beforetoggle` is a possible fix, tracked in #294 for Tooltip and HoverCard together
-(hover-card.md 2.3 has the same case). A row pins the degraded behaviour (#289). The other
+does not work around it, by decision (#294): the case is narrow (Chromium, the opt-in flag,
+`disabled` flipped back while the trigger has interest), and a young platform API's bug is
+expected to be fixed upstream. Keeping the attribute while disabled and cancelling the open in
+the popup's `beforetoggle` would work (reviewer probe, `memo/reviewer/review-289.md` F1);
+hover-card.md 2.3 has the same case. A row pins the degraded behaviour (#289). The other
 writes #273 punishes do not happen here: `interestfor` is a rendered prop, so React writes it
 only when its value changes, never on a re-attach of the same element (an inline consumer
 `ref`) or an `<Activity>` hide.

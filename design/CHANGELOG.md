@@ -23300,3 +23300,12 @@ Rows: `overlay-show.test.ts` (the flags), `fact-at-beforetoggle.test.tsx` (the t
 lost then late), `fact-order.browser.test.tsx` (an `onOpenChange` that hides an `<Activity>`; a
 Popover in a `keepMounted` `lightDismiss` Dialog, modal and non-modal, a click outside both, then
 both opened again).
+
+## 2026-12-08, #294 decided: no workaround for Chromium #273 on `disabled`
+
+**Amended: tooltip.md 2.1 (wording only).** The user's decision: keep the degraded behaviour
+documented and wait for the Chromium fix, since bugs in a young platform API are expected to be
+short-lived. Tooltip and HoverCard keep removing `interestfor` while `disabled`; the browser rows
+that pin the dead trigger stay, and are dropped when Chromium fixes #273. The considered
+workaround (keep the attribute, cancel the opening `beforetoggle` while disabled; reviewer probe
+in `memo/reviewer/review-289.md` F1) is recorded in tooltip.md 2.1 for a later revisit.

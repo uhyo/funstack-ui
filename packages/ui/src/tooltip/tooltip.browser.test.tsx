@@ -411,8 +411,8 @@ describe("Tooltip (browser)", () => {
       // and removing it while the trigger has interest leaves the trigger unable to gain interest
       // again. So after `disabled` goes back to false the attribute is back but the pointer (the
       // only input driven here) opens nothing, and the JS path stays off (`interestForElement`
-      // exists). The library does not work around it yet (#294). When this row fails, Chromium
-      // fixed it or #294 landed: drop or rewrite the row and #273's notes.
+      // exists). The library does not work around it, by decision (#294). When this row fails,
+      // Chromium fixed it: drop the row and #273's notes.
       it("disabled true then false while the trigger has interest: it gains no interest again (Chromium bug #273)", async () => {
         const flags = {
           trigger: { experimental_interestFor: true },

@@ -602,7 +602,8 @@ export function HoverCardPage() {
           Tracked in <a href="https://github.com/uhyo/funstack-ui/issues/273">#273</a>. The library
           writes the attribute only when it must (it is left alone across re-renders, a new{" "}
           <code>ref</code> and an <code>&lt;Activity&gt;</code> hiding the link), but{" "}
-          <code>disabled</code> has to remove it, so this case has no workaround.
+          <code>disabled</code> removes it, and the library does not work around this case: it waits
+          for the browser fix.
         </li>
       </ul>
 
