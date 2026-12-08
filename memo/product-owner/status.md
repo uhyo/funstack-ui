@@ -624,3 +624,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-08 User: #295 option 1 -> arch-295 (rules+plan). beta.16 after #295.
 2026-12-08 User: #295 non-button Trigger = plain dismiss (least special handling); filed #303. MERGED docs/295 195d6ace. dev-284 implementing #295. beta.16 after.
 2026-12-08 MERGED docs/295b 7e284921 (3.9.4 late adoption amended, click-after-light-dismiss rule, Popup-local forced commit + row). rev-295 reviewing dev/295; dev-284 adding row.
+2026-12-08 MERGED dev/295 (#295 closed). Filed #304 (R1 Chromium InvalidStateError, contrived); #303 comment (R2 Dialog close lost w/ keepMounted, Firefox). Next: beta.16 (user approved after #295).
