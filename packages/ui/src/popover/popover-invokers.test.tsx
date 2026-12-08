@@ -178,7 +178,7 @@ describe("Popover", () => {
       expect(action).toHaveBeenCalledTimes(5);
       expect(fact).toHaveBeenCalledTimes(1);
       expect(fact.mock.calls[0]![1].reason).toBe("dismiss");
-      expect(fact.mock.calls[0]![1].event!.type).toBe("toggle");
+      expect(fact.mock.calls[0]![1].event!.type).toBe("beforetoggle");
     });
 
     // #125 review F2
@@ -200,7 +200,7 @@ describe("Popover", () => {
       await flushTasks(2);
       expect(action).toHaveBeenCalledTimes(1);
       expect(fact.mock.calls[0]![1].reason).toBe("dismiss");
-      expect(fact.mock.calls[0]![1].event!.type).toBe("toggle");
+      expect(fact.mock.calls[0]![1].event!.type).toBe("beforetoggle");
     });
 
     it("a hide-popover command that does not close leaves no intent: a later dismissal is 'dismiss'", async () => {
@@ -222,7 +222,7 @@ describe("Popover", () => {
       const [next, details] = fact.mock.calls[0]!;
       expect(next).toBe(false);
       expect(details.reason).toBe("dismiss");
-      expect(details.event!.type).toBe("toggle");
+      expect(details.event!.type).toBe("beforetoggle");
     });
   });
 
@@ -392,7 +392,7 @@ describe("Popover", () => {
       expect(fact).toHaveBeenCalledTimes(1);
       expect(fact.mock.calls[0]![0]).toBe(false);
       expect(fact.mock.calls[0]![1].reason).toBe("dismiss");
-      expect(fact.mock.calls[0]![1].event!.type).toBe("toggle");
+      expect(fact.mock.calls[0]![1].event!.type).toBe("beforetoggle");
     });
 
     it("interest regained before the hide task runs keeps the popup shown", async () => {

@@ -139,7 +139,7 @@ interface DismissedPress<D> extends PressBase<D> {
    */
   readonly hiddenAtPressIfFocused?: boolean;
   /**
-   * `details.event.type` of the fact (default: the config's `dismissEvent`). A close the
+   * `details.event.type` of the fact (default: `factEvent` of the config's `dismissEvent`). A close the
    * library performs records its cause (conventions 3.9.6): Menu's focus-leave close reports the
    * `focusout` where the press moved focus.
    */
@@ -239,6 +239,14 @@ export function addExitStyle(
     ${boxes(openPseudo)} { opacity: 1;${instantEnter ? " transition-duration: 0s;" : ""} }
     ${instantEnter ? "" : `@starting-style { ${boxes(openPseudo)} { opacity: 0; } }`}
   `);
+}
+
+/**
+ * The `type` of the event a dismissal's `onOpenChange` carries (conventions 3.9.2.1): a dialog's
+ * `close`, a popover part's closing `beforetoggle` (its hide ends at the `toggle`).
+ */
+export function factEvent(dismissEvent: "close" | "toggle"): "close" | "beforetoggle" {
+  return dismissEvent === "toggle" ? "beforetoggle" : "close";
 }
 
 /**
@@ -517,7 +525,7 @@ export function describeOverlayInBrowser<D extends OverlayDetailsLike>(
       expect(next).toBe(false);
       expect(details.reason).toBe("dismiss");
       config.dismissDetails?.(details);
-      expect(details.event?.type).toBe(config.dismissEvent);
+      expect(details.event?.type).toBe(factEvent(config.dismissEvent));
       if (config.popoverTarget) await expectInvokerExpanded(trigger(), popup(), false);
     });
 
@@ -616,7 +624,7 @@ export function describeOverlayInBrowser<D extends OverlayDetailsLike>(
             expect(next).toBe(false);
             expect(details.reason).toBe("dismiss");
             expect(details.event?.type).toBe(
-              press.eventType?.({ pressFocused }) ?? config.dismissEvent,
+              press.eventType?.({ pressFocused }) ?? factEvent(config.dismissEvent),
             );
             expect(action).toHaveBeenCalledTimes(calls);
             expect(trigger()).not.toHaveAttribute("data-pending");

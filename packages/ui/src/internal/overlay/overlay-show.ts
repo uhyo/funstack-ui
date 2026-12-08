@@ -30,6 +30,18 @@ export interface PopupFlags {
   /** Reads and clears the echo marker. */
   readonly takeLibraryClose: () => boolean;
   /**
+   * A popover part's closing `beforetoggle` was heard (conventions 3.9.2.1): moves the echo
+   * marker into a record of this hide, for its `toggle`, and returns it (`true`: the library's own
+   * hide, nothing to tell). A later closing `beforetoggle` replaces the record.
+   */
+  readonly noteBefore: () => boolean;
+  /**
+   * Reads and clears the record `noteBefore` left: `undefined` when the `beforetoggle` of this
+   * hide was not heard (the `toggle` is then the fallback that tells the fact), else whether it
+   * was the library's own hide.
+   */
+  readonly takeBefore: () => { readonly echo: boolean } | undefined;
+  /**
    * `quietNextShow`: the next show moves no focus (no initial focus, `inert` for the call). Marked
    * by its three writers: a fact that hid the popup (the next show, while the fact is not
    * adopted, is the re-open of a dismissal a controlled parent refused, conventions 3.9.4, which
@@ -51,9 +63,10 @@ export interface PopupFlags {
    * element went away with its listeners and its queued `toggle` / `close` event never reaches the
    * Popup:
    * - a library close (echo set): nothing to report; the wait and the echo end here;
-   * - a fact: `replayLostFact(old element)` runs in a timer task (`setTimeout(0)`), not in the
+   * - a fact: `replayLostFact(old element, told)` runs in a timer task (`setTimeout(0)`), not in the
    *   lost event's own task: it can run later than that event would have, and an input task can
-   *   come first. It must do what the event's handler does (end the wait, report the fact). The
+   *   come first. It must do what the event's handler does (end the wait, report the fact unless
+   *   `told`: a popover part's `beforetoggle` was heard and told it, conventions 3.9.2.1). The
    *   wait stays set until then, so no apply shows the new element first. At most one replay is
    *   queued. The caller skips it once the Popup has unmounted, not when a Suspense hide only
    *   detached the ref.
@@ -63,13 +76,18 @@ export interface PopupFlags {
    * stay in an ancestor of the popup element to see it. The same element attached again (a new
    * merged ref, StrictMode) changes nothing: its event still comes.
    */
-  readonly attach: (element: Element, replayLostFact: (lost: Element) => void) => void;
+  readonly attach: (
+    element: Element,
+    replayLostFact: (lost: Element, told: boolean) => void,
+  ) => void;
 }
 
 /** A fresh set of flags, all clear. Keep one per Popup instance (`useState(createPopupFlags)`). */
 export function createPopupFlags(): PopupFlags {
   let awaitingClose = false;
   let libraryClose = false;
+  // The closing `beforetoggle` heard for the hide in progress (popover parts only).
+  let before: { readonly echo: boolean } | undefined;
   let quietNextShow = false;
   let attached: Element | null = null;
   // A lost fact's replay is queued: its wait stays set until it runs.
@@ -90,6 +108,17 @@ export function createPopupFlags(): PopupFlags {
       libraryClose = false;
       return echo;
     },
+    noteBefore: () => {
+      const echo = libraryClose;
+      libraryClose = false;
+      before = { echo };
+      return echo;
+    },
+    takeBefore: () => {
+      const heard = before;
+      before = undefined;
+      return heard;
+    },
     markQuiet: () => {
       quietNextShow = true;
     },
@@ -105,12 +134,14 @@ export function createPopupFlags(): PopupFlags {
       if (element === attached) return;
       const lost = attached;
       attached = element;
-      if (lost !== null && awaitingClose && !libraryClose) {
+      const heard = before;
+      before = undefined;
+      if (lost !== null && awaitingClose && !(heard?.echo ?? libraryClose)) {
         if (replaying) return;
         replaying = true;
         setTimeout(() => {
           replaying = false;
-          replayLostFact(lost);
+          replayLostFact(lost, heard !== undefined);
         }, 0);
         return;
       }

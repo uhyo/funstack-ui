@@ -13,8 +13,8 @@ export interface CauseRecorder {
 
 /**
  * Hides `popup` as a fact when it is shown (`:popover-open`): records `event` as the cause of
- * the close on `root` (`"dismiss"`, so the `toggle` reports `onOpenChange(false)` with that event
- * rather than the `ToggleEvent`; conventions 3.9.6), then `hideLayer` (the popups shown inside
+ * the close on `root` (`"dismiss"`, so the closing `beforetoggle`, inside the hide, reports
+ * `onOpenChange(false)` with that event rather than the `ToggleEvent`; conventions 3.9.6), then `hideLayer` (the popups shown inside
  * step out first). Without `root` nothing is recorded (JS-free mode, where no React state hears
  * the hide; or a close whose intent the caller recorded already). Returns whether it hid.
  */
@@ -39,7 +39,7 @@ export interface PendingOpenState {
 /**
  * Whether a popup that is not shown is still an open on its way, which a component's close rule
  * supersedes (a close request): intended open, and neither hidden by the browser with its
- * `toggle` still to come (that close is a fact the `toggle` reports; #276) nor stepped out with
+ * `toggle` still to come (that close is a fact its `beforetoggle` told; #276) nor stepped out with
  * what is around it (`nested-popups.md` 2.7). `hiddenBeforeToggle: false` skips the first of
  * those two checks, for a caller that never runs in that window (the lost-interest rule:
  * Chromium fires `loseinterest` inside the hide, while the popup still reads as shown).

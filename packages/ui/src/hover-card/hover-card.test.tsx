@@ -946,7 +946,7 @@ describe("Closing: every user close is a fact", () => {
     await hoverOpen();
     act(() => popup().hidePopover());
     await task();
-    expect(onOpenChange.mock.calls[0]?.[1].event?.type).toBe("toggle");
+    expect(onOpenChange.mock.calls[0]?.[1].event?.type).toBe("beforetoggle");
   });
 });
 

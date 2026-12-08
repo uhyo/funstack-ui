@@ -121,7 +121,7 @@ export function HoverCardPage() {
             "Script `hidePopover()`; with `experimental_hint`, the browser's light dismiss or another hint",
             "`onOpenChange(false)`",
             '`"dismiss"`',
-            "the `toggle` event",
+            "the closing `beforetoggle` event",
           ],
         ]}
       />
@@ -206,13 +206,14 @@ export function HoverCardPage() {
             description: (
               <>
                 Facts only: the card was closed (lost interest, Escape, a press outside). Always{" "}
-                <code>false</code>, with <code>reason: "dismiss"</code>. Called synchronously,
-                outside any transition, not awaited. In controlled mode set state directly here (
-                <code>onOpenChange={"{setOpen}"}</code>), never in <code>startTransition</code>. May
-                return a promise; a rejection or a throw goes to <code>reportError</code>. On a
-                controlled Root with no <code>openChangeAction</code>, hover and focus do not open
-                the card (a development warning says so): open it from your own state. Also when
-                what is around it hides (
+                <code>false</code>, with <code>reason: "dismiss"</code>. Called synchronously in the
+                closing <code>beforetoggle</code> event, while the card is still shown, outside any
+                transition, not awaited; do not call <code>flushSync</code> in it. In controlled
+                mode set state directly here (<code>onOpenChange={"{setOpen}"}</code>), never in{" "}
+                <code>startTransition</code>. May return a promise; a rejection or a throw goes to{" "}
+                <code>reportError</code>. On a controlled Root with no <code>openChangeAction</code>
+                , hover and focus do not open the card (a development warning says so): open it from
+                your own state. Also when what is around it hides (
                 <a href="#surroundings-hide">When what is around it hides</a>): for a container the
                 library closes, that call runs inside React&apos;s commit, where a{" "}
                 <code>flushSync</code> makes React warn.
@@ -510,7 +511,7 @@ export function HoverCardPage() {
       <BehaviourSection
         id="browser-owned-state"
         summary={
-          "The card is a `manual` popover the library shows and hides. Opening is library-owned (a request); every close the user causes is browser-shaped: the library hides the card at once and reports the fact from the `toggle` event. With `experimental_interestFor` in Chromium the browser decides when interest starts and ends; the rest is the same code."
+          "The card is a `manual` popover the library shows and hides. Opening is library-owned (a request); every close the user causes is browser-shaped: the library hides the card at once and reports the fact from its closing `beforetoggle` event, while the card is still shown. With `experimental_interestFor` in Chromium the browser decides when interest starts and ends; the rest is the same code."
         }
       >
         <Table

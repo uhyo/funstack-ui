@@ -41,11 +41,14 @@ describe("toggleFromTrigger", () => {
     expect(beforeOpen).not.toHaveBeenCalled();
   });
 
-  it("intended open but hidden before its toggle (#115): records an activate close intent only", () => {
-    const { ctx, calls } = fakeRoot(true, true);
-    const event = new MouseEvent("click");
-    toggleFromTrigger(ctx, event);
-    expect(calls).toEqual(["recordCloseIntent"]);
-    expect(ctx.recordCloseIntent).toHaveBeenCalledExactlyOnceWith({ reason: "activate", event });
-  });
+  // Conventions 3.9.2.2 (#295): the press was a plain light dismiss, told at its `beforetoggle`;
+  // the click does nothing, whatever is intended by then.
+  for (const intended of [true, false])
+    it(`hidden before its toggle, intended ${intended ? "open" : "closed"}: nothing at all`, () => {
+      const { ctx, calls } = fakeRoot(intended, true);
+      const beforeOpen = vi.fn();
+      toggleFromTrigger(ctx, new MouseEvent("click"), beforeOpen);
+      expect(calls).toEqual([]);
+      expect(beforeOpen).not.toHaveBeenCalled();
+    });
 });

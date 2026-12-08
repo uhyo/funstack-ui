@@ -74,7 +74,8 @@ export interface LayerGate {
  *   panel, a HoverCard, a Popover during an interest open; nested-popups.md 6).
  * - `"closes-with-layer"`: as `"closes"`, and it is a part of its layer (a submenu): when the
  *   library hides that layer as a close and the popup's listeners will hear the layer's own
- *   `hidePopover()`, it is left to that hide and its `toggle` reports it (nested-popups.md 5).
+ *   `hidePopover()`, it is left to that hide and its closing `beforetoggle` reports it
+ *   (nested-popups.md 5).
  */
 export type WhenHidden = "returns" | "closes" | "closes-with-layer";
 

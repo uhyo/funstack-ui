@@ -23,7 +23,6 @@ import {
   quietPeriod,
   settle,
 } from "../../__tests__/browser-helpers.js";
-import { browserName } from "../../__tests__/engine.js";
 import { Dialog } from "../../dialog/index.js";
 import { Menu } from "../../menu/index.js";
 import { Popover } from "../../popover/index.js";
@@ -179,9 +178,17 @@ async function hydrated(c: Case, activate: boolean) {
   leaveActEnvironment();
   const outerCalls: [boolean, string][] = [];
   const innerCalls: [boolean, string][] = [];
+  // Both Roots' reports, in the order they came.
+  const order: string[] = [];
   const app = c.render(
-    (open, details) => outerCalls.push([open, details.reason]),
-    (open, details) => innerCalls.push([open, details.reason]),
+    (open, details) => {
+      outerCalls.push([open, details.reason]);
+      order.push("outer");
+    },
+    (open, details) => {
+      innerCalls.push([open, details.reason]);
+      order.push("inner");
+    },
   );
   const iframe = await frame(renderToString(app));
   const doc = iframe.contentDocument!;
@@ -203,13 +210,13 @@ async function hydrated(c: Case, activate: boolean) {
   expect(recoverable).toEqual([]);
   expect(outerCalls).toEqual([]);
   expect(innerCalls).toEqual([]);
-  return { outer, inner, outerCalls, innerCalls };
+  return { outer, inner, outerCalls, innerCalls, order };
 }
 
 describe("nested popups open at hydration", () => {
   for (const c of CASES) {
     it(`${c.name}, no interaction before: one Escape closes both, as the platform does`, async () => {
-      const { outer, inner, outerCalls, innerCalls } = await hydrated(c, false);
+      const { outer, inner, outerCalls, innerCalls, order } = await hydrated(c, false);
       await escape();
       await settle(() => {
         expect(isShown(outer)).toBe(false);
@@ -219,18 +226,11 @@ describe("nested popups open at hydration", () => {
       expect(gone === null || !isShown(gone)).toBe(true);
       await quietPeriod(100, "a late report of the inner popup");
       await flushFor();
-      if (!c.dialog) {
-        // A popover container: the inner `toggle` comes first, while the inner is mounted.
-        expect(innerCalls).toEqual([[false, "dismiss"]]);
-      } else if (browserName === "firefox") {
-        expect(innerCalls).toEqual([[false, "dismiss"]]);
-      } else {
-        // Chromium usually fires the dialog's `close` before the inner `toggle`: the Dialog's
-        // close unmounts its content, and the inner popup is a removal, which is not reported
-        // (3.9.2). Under load the `toggle` came first in a full run (#270), and WebKit varies
-        // too: either order is a documented outcome (overlay-open-state.md 3.9.16).
-        expect([[], [[false, "dismiss"]]]).toContainEqual(innerCalls);
-      }
+      // The inner popup's fact is told at its closing `beforetoggle`, inside the Escape, before
+      // any `close` or `toggle` task (overlay-open-state.md 3.9.2.1, 3.9.16.2.1; #295): reported,
+      // and first, in every engine and with either container.
+      expect(innerCalls).toEqual([[false, "dismiss"]]);
+      expect(order).toEqual(["inner", "outer"]);
     });
 
     it(`${c.name}, a click before: one Escape closes one layer`, async () => {

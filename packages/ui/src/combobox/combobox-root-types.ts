@@ -159,7 +159,8 @@ export interface ComboboxRootBaseProps {
   /**
    * Facts only: the listbox was closed without the library closing it on request (Escape, focus
    * leaving the input, a click outside, Clear while open, a foreign invoker, script). Always
-   * `false`. Called synchronously, outside any Transition, and not awaited: nothing is pending.
+   * `false`. Called synchronously in the closing `beforetoggle` (the listbox still shown), outside
+   * any Transition, and not awaited: nothing is pending.
    * Controlled: set your state **directly** here (`onOpenChange={setOpen}`); a parent that keeps
    * `open={true}` gets the listbox re-opened. May return a promise; a rejection or a throw goes
    * to `reportError`.

@@ -280,7 +280,10 @@ export interface OverlayOpenStateConfig<D extends OverlayDetailsLike> {
    * `hidePopover()`). Called inside `act`.
    */
   readonly dismiss: (value?: string) => void;
-  /** The `type` of the event a dismissal's `onOpenChange` carries (`"close"`, `"toggle"`). */
+  /**
+   * The `type` of the event a dismissal's `onOpenChange` carries: `"close"` for a dialog,
+   * `"beforetoggle"` for a popover part (conventions 3.9.2.1).
+   */
   readonly dismissEvent: string;
   /**
    * The library-owned closes through a part, by a click (Dialog: the default content's Close part;
@@ -352,7 +355,7 @@ export function popoverLikeDriver<D extends OverlayDetailsLike>(): Omit<
     spyClose: spyHide,
     openArgs: () => [{ source: screen.getByTestId("trigger") }],
     dismiss: () => popup().hidePopover(),
-    dismissEvent: "toggle",
+    dismissEvent: "beforetoggle",
     detailsKeys: ["reason"],
     triggerToggles: true,
     popoverTarget: true,
@@ -1039,9 +1042,12 @@ export function describeOverlayOpenState<D extends OverlayDetailsLike>(
         });
         await flushTasks(2);
         // The documented mistake (conventions 3.9.4): `open={true}` in the event's own
-        // commit re-opens the popup; the late `false` then closes it as a controlled close.
-        expect(open).toHaveBeenCalledTimes(1);
-        expect(close).toHaveBeenCalledTimes(1);
+        // commit. A dialog is re-opened (its fact and the end of its hide are one event), and the
+        // late `false` then closes it as a controlled close. A popover part was told at its
+        // `beforetoggle`, a task before the end of its hide: a transition that commits in
+        // between leaves nothing to re-open (#295). Either way it ends closed.
+        expect(open.mock.calls.length).toBe(close.mock.calls.length);
+        if (!popup().hasAttribute("popover")) expect(open).toHaveBeenCalledTimes(1);
         expect(isOpen()).toBe(false);
         expect(committedText()).toBe("false");
       });
@@ -1700,10 +1706,11 @@ export function describeOverlayOpenState<D extends OverlayDetailsLike>(
         });
       });
 
-      // #115: light dismiss hid the popup at the press, its `toggle` is still queued, and the
-      // click lands on a non-button Trigger: no close request for a hidden popup, the fact is
-      // `"activate"` with the click.
-      it("a non-button Trigger pressed while open: the light dismiss is a fact, 'activate' with the click", async () => {
+      // Conventions 3.9.2.2 (#295): light dismiss hid the popup at the press, its `toggle` is still
+      // queued, and the click lands on a non-button Trigger. The press is the light dismiss it is:
+      // a `"dismiss"` fact told at the `beforetoggle`; the click does nothing (no close request
+      // for a hidden popup, no open either).
+      it("a non-button Trigger pressed while open: a plain light dismiss, 'dismiss' with the beforetoggle; the click does nothing", async () => {
         silenceErrors();
         const user = setupUser();
         const action = vi.fn<Action>();
@@ -1727,13 +1734,18 @@ export function describeOverlayOpenState<D extends OverlayDetailsLike>(
         expect(fact).toHaveBeenCalledTimes(1);
         const [next, details] = fact.mock.calls[0]!;
         expect(next).toBe(false);
-        expect(details.reason).toBe("activate");
-        expect(details.event!.type).toBe("click");
+        expect(details.reason).toBe("dismiss");
+        expect(details.event!.type).toBe("beforetoggle");
         expect(committedText()).toBe("false");
+        // No intent left behind by that click: the next dismissal is a plain one too.
         await user.click(trigger());
         await flushTasks(2);
         expect(isOpen()).toBe(true);
         expect(action.mock.calls.map(([n]) => n)).toEqual([true, true]);
+        await act(async () => popup().hidePopover());
+        await flushTasks(2);
+        expect(fact).toHaveBeenCalledTimes(2);
+        expect(fact.mock.calls[1]![1].reason).toBe("dismiss");
       });
     }
   });

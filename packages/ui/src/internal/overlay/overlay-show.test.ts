@@ -26,6 +26,48 @@ describe("createPopupFlags", () => {
     expect(flags.takeLibraryClose()).toBe(false);
   });
 
+  // #295, conventions 3.9.2.1: a popover part's closing `beforetoggle` takes the echo into a
+  // record of that hide, which its `toggle` reads.
+  it("noteBefore moves the echo into the hide's record; takeBefore reads it once", () => {
+    const flags = createPopupFlags();
+    expect(flags.takeBefore()).toBeUndefined();
+    flags.markLibraryClose();
+    expect(flags.noteBefore()).toBe(true);
+    expect(flags.takeLibraryClose()).toBe(false);
+    expect(flags.takeBefore()).toEqual({ echo: true });
+    expect(flags.takeBefore()).toBeUndefined();
+    expect(flags.noteBefore()).toBe(false);
+    expect(flags.takeBefore()).toEqual({ echo: false });
+  });
+
+  it("a remount after a heard fact's beforetoggle replays it as told; after an echo's, none (#159, #295)", () => {
+    vi.useFakeTimers();
+    try {
+      const replay = vi.fn();
+      const told = createPopupFlags();
+      const first = document.createElement("div");
+      told.attach(first, replay);
+      told.noteBefore();
+      told.beginClose();
+      told.attach(document.createElement("div"), replay);
+      expect(told.takeBefore()).toBeUndefined();
+      vi.runAllTimers();
+      expect(replay).toHaveBeenCalledExactlyOnceWith(first, true);
+      replay.mockClear();
+      const echo = createPopupFlags();
+      echo.attach(first, replay);
+      echo.markLibraryClose();
+      echo.noteBefore();
+      echo.beginClose();
+      echo.attach(document.createElement("div"), replay);
+      vi.runAllTimers();
+      expect(replay).not.toHaveBeenCalled();
+      expect(echo.awaitingClose()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("the refused fact is consumed by the next show, or cleared once adopted", () => {
     const flags = createPopupFlags();
     flags.markQuiet();
@@ -72,7 +114,8 @@ describe("createPopupFlags", () => {
       expect(replay).not.toHaveBeenCalled();
       vi.runAllTimers();
       expect(replay).toHaveBeenCalledTimes(1);
-      expect(replay).toHaveBeenCalledWith(first);
+      // No `beforetoggle` heard (`noteBefore`): the replay tells the fact.
+      expect(replay).toHaveBeenCalledWith(first, false);
       expect(flags.awaitingClose()).toBe(false);
     } finally {
       vi.useRealTimers();

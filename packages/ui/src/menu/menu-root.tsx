@@ -84,8 +84,9 @@ export interface MenuRootProps {
    * Facts only: the menu was closed without the library closing it on request (Escape, a click
    * outside, Tab or focus leaving the menu, a right-click outside, a scroll under a context
    * menu, the parent menu closing a submenu, a foreign invoker, script). Always `false`. Called
-   * synchronously in the platform's `toggle` event, outside any Transition, and not awaited:
-   * nothing is pending and no view transition runs.
+   * synchronously in the platform's closing `beforetoggle` event, while the menu is still shown,
+   * outside any Transition, and not awaited: nothing is pending and no view transition runs. A
+   * submenu reports before its menu. Do not call `flushSync` in it.
    *
    * Controlled: set your state **directly** here (`onOpenChange={setOpen}`), not in
    * `startTransition` and not after an `await`; a parent that keeps `open={true}` gets the menu

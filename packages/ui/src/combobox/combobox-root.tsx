@@ -924,6 +924,10 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
 
   const inputClick = (event: MouseEvent): void => {
     if (disabled || readOnly || !openOnClick) return;
+    // The click of a press that light-dismissed the listbox (a `<label>`'s, forwarded to the
+    // input): that press was the dismissal, told at its `beforetoggle` (conventions 3.9.2.1), and
+    // it opens nothing, as a non-button Trigger's (3.9.2.2).
+    if (popover.hiddenBeforeToggle()) return;
     popover.requestOpen(event, "activate");
   };
 

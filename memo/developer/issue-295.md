@@ -1,0 +1,16 @@
+# #295: popover part fact at closing beforetoggle (dev/295)
+
+- Design: overlay-open-state 3.9.2.1, 3.9.2.2, 3.9.3, 3.9.16.2.1; nested-popups.md; conventions 16.6.
+  Plan: memo/architect/295-plan.md.
+- Core: use-popover-popup.ts (closing beforetoggle tells the fact; toggle ends the hide with a
+  Popup-local forced commit), overlay-show.ts (noteBefore/takeBefore, replay told flag),
+  use-apply-open-state.ts (awaitingClose guard), use-popover-trigger.ts (hiddenBeforeToggle guard),
+  combobox-root.tsx (inputClick guard, not in design).
+- jsdom: the shim fires beforetoggle sync and toggle via setTimeout(0); an async act runs the
+  toggle, so "between beforetoggle and toggle" assertions need a sync act.
+- Mutation harness: scratchpad m295/mut.py. Mutation 5 (no forced commit) survives everywhere,
+  also the browser refused + CSS exit row: other commits re-show it anyway.
+- 3.9.4 startTransition late-adoption: popover parts may end closed with no re-open (the
+  transition can commit before toggle). Reported to lead; suite row asserts outcome only.
+- HoverCard #273 browser row: rerender commit lands outside act now -> expect.poll.
+- Gates: typecheck, lint, format:check, build, jsdom (8187), browser Chromium+Firefox (3592) green.

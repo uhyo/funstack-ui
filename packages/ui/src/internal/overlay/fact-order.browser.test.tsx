@@ -1,0 +1,573 @@
+// The order of the facts of one gesture (#295, overlay-open-state.md 3.9.2.1, 3.9.16.2.1), with
+// real input in Chromium, Firefox and WebKit: a popover part tells its fact at its closing
+// `beforetoggle`, synchronously inside the hide, so the popover parts one gesture closes report
+// innermost first and before any dialog, in every engine, with no engine branch. Plus the end of
+// the hide at the `toggle` (the CSS exit holds the content, a refused fact is shown again) and a
+// non-button Trigger pressed while open (3.9.2.2). One shared log per row: both `onOpenChange`
+// handlers, or an `EventLogProvider` for JS-free Roots. The grouped Escape (no user activation)
+// is in close-watcher-group.browser.test.tsx; a right-click in outside-press.browser.test.tsx.
+import { act, render, screen } from "@testing-library/react";
+import { useState } from "react";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { centre, mouse, touch } from "../../__tests__/browser-commands.js";
+import {
+  addStyle,
+  flushFor,
+  onCleanup,
+  quietPeriod,
+  settle,
+} from "../../__tests__/browser-helpers.js";
+import { user } from "../../__tests__/browser-user.js";
+import { browserName } from "../../__tests__/engine.js";
+import { addExitStyle, finishExit, watchExit } from "../../__tests__/overlay-browser-suite.js";
+import { Combobox } from "../../combobox/index.js";
+import { Dialog } from "../../dialog/index.js";
+import { EventLogProvider } from "../../event-log/index.js";
+import type { EventLogEntry } from "../../event-log/index.js";
+import { Menu } from "../../menu/index.js";
+import { MultiSelect } from "../../multi-select/index.js";
+import { Popover } from "../../popover/index.js";
+
+const byId = (id: string) => screen.getByTestId(id);
+const shown = (id: string) => {
+  const element = byId(id);
+  return element.hasAttribute("popover")
+    ? element.matches(":popover-open")
+    : (element as HTMLDialogElement).open;
+};
+
+/** A shared log of closes, `[component, reason]`, in the order they were told. */
+function closes() {
+  const order: [string, string][] = [];
+  const handler =
+    (name: string) =>
+    (open: boolean, details: { readonly reason: string }): void => {
+      if (!open) order.push([name, details.reason]);
+    };
+  return { order, handler };
+}
+
+beforeEach(() => {
+  const suppress = (event: MouseEvent) => event.preventDefault();
+  window.addEventListener("contextmenu", suppress);
+  onCleanup(() => window.removeEventListener("contextmenu", suppress));
+  const noAux = (event: MouseEvent) => {
+    if (event.button === 1) event.preventDefault();
+  };
+  window.addEventListener("mousedown", noAux);
+  window.addEventListener("auxclick", noAux);
+  onCleanup(() => {
+    window.removeEventListener("mousedown", noAux);
+    window.removeEventListener("auxclick", noAux);
+  });
+  addStyle(`
+    [data-testid="outside"] { position: fixed; left: 0; bottom: 0; width: 120px; height: 40px; }
+    [popover] { margin: 0; padding: 8px; border: 1px solid; }
+    dialog { margin: 80px auto auto; padding: 16px; }
+  `);
+});
+
+afterEach(async () => {
+  await mouse.releaseHeld();
+  await touch.releaseHeld();
+});
+
+async function clickOutside(button: "left" | "right" | "middle" = "left"): Promise<void> {
+  const { x, y } = centre(byId("outside"));
+  await act(async () => {
+    await mouse.click(x, y, button);
+  });
+}
+
+/** The inner popover parts of the Dialog stack rows, each with its own `onOpenChange`. */
+const insides: readonly (readonly [string, (onOpenChange: Handler) => ReactNode])[] = [
+  [
+    "Popover",
+    (onOpenChange) => (
+      <Popover.Root defaultOpen onOpenChange={onOpenChange}>
+        <Popover.Trigger>Filters</Popover.Trigger>
+        <Popover.Popup data-testid="inner" aria-label="Filters">
+          filters
+        </Popover.Popup>
+      </Popover.Root>
+    ),
+  ],
+  [
+    "Menu",
+    (onOpenChange) => (
+      <Menu.Root defaultOpen onOpenChange={onOpenChange}>
+        <Menu.Trigger>Actions</Menu.Trigger>
+        <Menu.Popup data-testid="inner">
+          <Menu.Item>Rename</Menu.Item>
+        </Menu.Popup>
+      </Menu.Root>
+    ),
+  ],
+  [
+    "Combobox",
+    (onOpenChange) => (
+      <Combobox.Root defaultOpen onOpenChange={onOpenChange}>
+        <Combobox.Label>Country</Combobox.Label>
+        <Combobox.Input />
+        <Combobox.Popup data-testid="inner">
+          <Combobox.List>
+            <Combobox.Option value="fr">France</Combobox.Option>
+          </Combobox.List>
+        </Combobox.Popup>
+      </Combobox.Root>
+    ),
+  ],
+  [
+    "MultiSelect",
+    (onOpenChange) => (
+      <MultiSelect.Root defaultOpen onOpenChange={onOpenChange}>
+        <MultiSelect.Label>Toppings</MultiSelect.Label>
+        <MultiSelect.Trigger>
+          <MultiSelect.Value placeholder="Choose" />
+        </MultiSelect.Trigger>
+        <MultiSelect.Popup data-testid="inner">
+          <MultiSelect.List>
+            <MultiSelect.Option value="ham">Ham</MultiSelect.Option>
+          </MultiSelect.List>
+        </MultiSelect.Popup>
+      </MultiSelect.Root>
+    ),
+  ],
+];
+
+type Handler = (open: boolean, details: { readonly reason: string }) => void;
+
+function DialogStack({
+  inside,
+  onDialog,
+  modal = true,
+  closedBy = false,
+}: {
+  inside: ReactNode;
+  onDialog: Handler;
+  modal?: boolean;
+  closedBy?: boolean;
+}) {
+  return (
+    <>
+      <div data-testid="outside" />
+      <Dialog.Root defaultOpen modal={modal} onOpenChange={onDialog}>
+        <Dialog.Trigger>Edit</Dialog.Trigger>
+        <Dialog.Popup
+          data-testid="dialog"
+          aria-label="Edit"
+          lightDismiss
+          experimental_closedBy={closedBy}
+        >
+          {inside}
+        </Dialog.Popup>
+      </Dialog.Root>
+    </>
+  );
+}
+
+describe("the facts of one gesture: popover parts innermost first, then dialogs (#295)", () => {
+  for (const [name, inner] of insides) {
+    it(`a ${name} inside a modal lightDismiss Dialog, a click outside both: ${name}, then Dialog`, async () => {
+      const { order, handler } = closes();
+      render(<DialogStack inside={inner(handler(name))} onDialog={handler("Dialog")} />);
+      await settle(() => expect(shown("inner")).toBe(true));
+      await clickOutside();
+      await settle(() => expect(order).toHaveLength(2));
+      expect(order).toEqual([
+        [name, "dismiss"],
+        ["Dialog", "dismiss"],
+      ]);
+    });
+  }
+
+  it("a controlled Popover inside a modal lightDismiss Dialog: Popover, then Dialog", async () => {
+    const { order, handler } = closes();
+    function Controlled() {
+      return (
+        <DialogStack
+          onDialog={handler("Dialog")}
+          inside={<ControlledPopover onOpenChange={handler("Popover")} />}
+        />
+      );
+    }
+    render(<Controlled />);
+    await settle(() => expect(shown("inner")).toBe(true));
+    await clickOutside();
+    await settle(() => expect(order).toHaveLength(2));
+    expect(order).toEqual([
+      ["Popover", "dismiss"],
+      ["Dialog", "dismiss"],
+    ]);
+  });
+
+  for (const closedBy of [false, true]) {
+    for (const modal of [true, false]) {
+      it(`a Popover inside a ${modal ? "modal" : "non-modal"} lightDismiss Dialog${closedBy ? " (experimental_closedBy)" : ""}, a click outside: Popover, then Dialog`, async () => {
+        const { order, handler } = closes();
+        render(
+          <DialogStack
+            modal={modal}
+            closedBy={closedBy}
+            onDialog={handler("Dialog")}
+            inside={insides[0]![1](handler("Popover"))}
+          />,
+        );
+        await settle(() => expect(shown("inner")).toBe(true));
+        await clickOutside();
+        await settle(() => expect(order).toHaveLength(2));
+        expect(order).toEqual([
+          ["Popover", "dismiss"],
+          ["Dialog", "dismiss"],
+        ]);
+      });
+    }
+  }
+
+  for (const button of ["right", "middle"] as const) {
+    it(`a Popover inside a non-modal Dialog, a ${button}-click outside both: Popover, then Dialog (#292)`, async () => {
+      const { order, handler } = closes();
+      render(
+        <DialogStack
+          modal={false}
+          onDialog={handler("Dialog")}
+          inside={insides[0]![1](handler("Popover"))}
+        />,
+      );
+      await settle(() => expect(shown("inner")).toBe(true));
+      await clickOutside(button);
+      await settle(() => expect(order).toHaveLength(2));
+      expect(order).toEqual([
+        ["Popover", "dismiss"],
+        ["Dialog", "dismiss"],
+      ]);
+    });
+  }
+
+  it("a Menu with an open submenu inside a Popover, a click outside all: submenu, Menu, Popover", async () => {
+    const { order, handler } = closes();
+    render(
+      <>
+        <div data-testid="outside" />
+        <Popover.Root defaultOpen onOpenChange={handler("Popover")}>
+          <Popover.Trigger>Tools</Popover.Trigger>
+          <Popover.Popup data-testid="outer" aria-label="Tools">
+            <Menu.Root defaultOpen onOpenChange={handler("Menu")}>
+              <Menu.Trigger>Actions</Menu.Trigger>
+              <Menu.Popup data-testid="menu">
+                <Menu.Item>Rename</Menu.Item>
+                <Menu.Root defaultOpen onOpenChange={handler("submenu")}>
+                  <Menu.SubmenuTrigger>Move to</Menu.SubmenuTrigger>
+                  <Menu.Popup data-testid="sub">
+                    <Menu.Item>Inbox</Menu.Item>
+                  </Menu.Popup>
+                </Menu.Root>
+              </Menu.Popup>
+            </Menu.Root>
+          </Popover.Popup>
+        </Popover.Root>
+      </>,
+    );
+    await settle(() => expect(shown("sub")).toBe(true));
+    await clickOutside();
+    await settle(() => expect(order).toHaveLength(3));
+    expect(order).toEqual([
+      ["submenu", "dismiss"],
+      ["Menu", "dismiss"],
+      ["Popover", "dismiss"],
+    ]);
+  });
+
+  // Conventions 16.6 item 3: JS-free mode logs a popover's close at its closing `beforetoggle`
+  // too, so the log has library mode's order.
+  for (const dialogMode of ["library", "JS-free"] as const) {
+    it(`a JS-free Popover inside a ${dialogMode} Dialog, under a provider, a click outside both: the Popover's close, then the Dialog's`, async () => {
+      const log = vi.fn<(entry: EventLogEntry) => void>();
+      const rootProps = dialogMode === "library" ? { defaultOpen: false } : {};
+      render(
+        <EventLogProvider onEvent={log}>
+          <div data-testid="outside" />
+          <Dialog.Root {...rootProps}>
+            <Dialog.Trigger data-testid="trigger">Edit</Dialog.Trigger>
+            <Dialog.Popup data-testid="dialog" aria-label="Edit" lightDismiss>
+              <Popover.Root>
+                <Popover.Trigger data-testid="inner-trigger">Filters</Popover.Trigger>
+                <Popover.Popup data-testid="inner" aria-label="Filters">
+                  filters
+                </Popover.Popup>
+              </Popover.Root>
+            </Dialog.Popup>
+          </Dialog.Root>
+        </EventLogProvider>,
+      );
+      await user.click(byId("trigger"));
+      await settle(() => expect(shown("dialog")).toBe(true));
+      await user.click(byId("inner-trigger"));
+      await settle(() => expect(shown("inner")).toBe(true));
+      log.mockClear();
+      await clickOutside();
+      await settle(() => expect(shown("dialog")).toBe(false));
+      await quietPeriod(100, "a late entry");
+      expect(log.mock.calls.map(([e]) => [e.component, e.kind, e.value, e.reason])).toEqual([
+        ["Popover", "fact", false, "dismiss"],
+        ["Dialog", "fact", false, "dismiss"],
+      ]);
+    });
+  }
+
+  // Not innermost first, and an engine difference (conventions 3.9.16.2.1, #303): the Popover's
+  // `beforetoggle` comes first; its content unmounts at its `toggle`, which Chromium fires after
+  // the dialog's `close` (the Dialog reports) and Firefox and WebKit before it (the Dialog is
+  // removed, which is no fact).
+  it("a non-modal lightDismiss Dialog inside a Popover, a click outside both: the Popover first; the Dialog's fact in Chromium only (#303)", async () => {
+    const { order, handler } = closes();
+    render(
+      <>
+        <div data-testid="outside" />
+        <Popover.Root defaultOpen onOpenChange={handler("Popover")}>
+          <Popover.Trigger>Tools</Popover.Trigger>
+          <Popover.Popup data-testid="outer" aria-label="Tools">
+            <Dialog.Root defaultOpen modal={false} onOpenChange={handler("Dialog")}>
+              <Dialog.Trigger>Notes</Dialog.Trigger>
+              <Dialog.Popup data-testid="dialog" aria-label="Notes" lightDismiss>
+                notes
+              </Dialog.Popup>
+            </Dialog.Root>
+          </Popover.Popup>
+        </Popover.Root>
+      </>,
+    );
+    await settle(() => expect(shown("dialog")).toBe(true));
+    await clickOutside();
+    await settle(() => expect(order.length).toBeGreaterThan(0));
+    await quietPeriod(150, "the Dialog's late fact");
+    expect(order[0]).toEqual(["Popover", "dismiss"]);
+    if (browserName === "chromium") {
+      expect(order).toEqual([
+        ["Popover", "dismiss"],
+        ["Dialog", "dismiss"],
+      ]);
+    } else {
+      expect(order).toEqual([["Popover", "dismiss"]]);
+    }
+  });
+});
+
+function ControlledPopover({ onOpenChange }: { onOpenChange: Handler }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <Popover.Root
+      open={open}
+      onOpenChange={(next, details) => {
+        setOpen(next);
+        onOpenChange(next, details);
+      }}
+    >
+      <Popover.Trigger>Filters</Popover.Trigger>
+      <Popover.Popup data-testid="inner" aria-label="Filters">
+        filters
+      </Popover.Popup>
+    </Popover.Root>
+  );
+}
+
+describe("the end of the hide at the toggle (#295, conventions 3.9.3, 3.9.4)", () => {
+  function Single({
+    onOpenChange,
+    transition,
+    refuse = false,
+  }: {
+    onOpenChange?: Handler;
+    transition?: boolean;
+    refuse?: boolean;
+  }) {
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <input data-testid="field" aria-label="Field" />
+        <Popover.Root
+          open={open}
+          openChangeAction={(next) => setOpen(next)}
+          onOpenChange={(next, details) => {
+            onOpenChange?.(next, details);
+            if (!refuse) setOpen(next);
+          }}
+        >
+          <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
+          <Popover.Popup
+            data-testid="popup"
+            aria-label="Filters"
+            className="held-exit"
+            transition={transition ? "none" : undefined}
+          >
+            <span data-testid="content">content</span>
+          </Popover.Popup>
+        </Popover.Root>
+      </>
+    );
+  }
+  const content = () => screen.queryByTestId("content");
+
+  for (const transition of [false, true]) {
+    it(`Escape with a CSS exit${transition ? " and transition" : ""}: told while shown and mounted; the content stays while the exit runs (none in Firefox)`, async () => {
+      addExitStyle("held-exit", "60s", { openPseudo: ":popover-open", instantEnter: true });
+      const atFact: [boolean, boolean][] = [];
+      render(
+        <Single
+          transition={transition}
+          onOpenChange={() =>
+            atFact.push([byId("popup").matches(":popover-open"), content() !== null])
+          }
+        />,
+      );
+      await user.click(byId("trigger"));
+      await settle(() => expect(shown("popup")).toBe(true));
+      const watched = watchExit(byId("popup"), "toggle");
+      // Whether the content left the popup before the exit ended (the fact's commit must not
+      // unmount it: the exit would animate an empty popup).
+      let removedEarly = false;
+      const observer = new MutationObserver((records) => {
+        for (const record of records) {
+          for (const node of record.removedNodes) {
+            if (node instanceof Element && node.matches("[data-testid=content]"))
+              removedEarly = true;
+          }
+        }
+      });
+      observer.observe(byId("popup"), { childList: true, subtree: true });
+      onCleanup(() => observer.disconnect());
+      await user.keyboard("{Escape}");
+      expect(atFact).toEqual([[true, true]]);
+      let animations: Animation[] = [];
+      await act(async () => {
+        animations = await watched;
+      });
+      if (browserName === "chromium") expect(animations.length).toBeGreaterThan(0);
+      if (animations.length > 0) {
+        expect(content()).not.toBeNull();
+        for (const record of observer.takeRecords()) {
+          for (const node of record.removedNodes) {
+            if (node instanceof Element && node.matches("[data-testid=content]"))
+              removedEarly = true;
+          }
+        }
+        expect(removedEarly).toBe(false);
+        await finishExit(animations);
+      }
+      await settle(() => expect(content()).toBeNull());
+    });
+  }
+
+  it("a controlled parent that refuses, with a CSS exit: told once, shown again at the end of the hide, focus not moved", async () => {
+    addExitStyle("held-exit", "60s", { openPseudo: ":popover-open", instantEnter: true });
+    const fact = vi.fn<Handler>();
+    render(<Single refuse onOpenChange={fact} />);
+    await user.click(byId("trigger"));
+    await settle(() => expect(shown("popup")).toBe(true));
+    await user.keyboard("{Escape}");
+    expect(fact).toHaveBeenCalledTimes(1);
+    // Shown again in the task of the `toggle`, not when the 60 s exit ends.
+    await settle(() => expect(shown("popup")).toBe(true), 1000);
+    expect(byId("trigger")).toHaveFocus();
+    expect(fact).toHaveBeenCalledTimes(1);
+    expect(content()).not.toBeNull();
+  });
+
+  it("onOpenChange that moves focus out of the popup keeps it there (the platform restores none)", async () => {
+    render(<Single onOpenChange={(open) => !open && byId("field").focus()} />);
+    await user.click(byId("trigger"));
+    await settle(() => expect(shown("popup")).toBe(true));
+    await user.keyboard("{Tab}");
+    await user.keyboard("{Escape}");
+    await settle(() => expect(shown("popup")).toBe(false));
+    await flushFor(50);
+    expect(byId("field")).toHaveFocus();
+  });
+});
+
+// Conventions 3.9.2.2: a non-button Trigger pressed while open is a plain light dismiss.
+describe("a non-button Trigger pressed while open (#295)", () => {
+  function LinkTrigger({
+    onOpenChange,
+    log,
+  }: {
+    onOpenChange: Handler;
+    log: (e: EventLogEntry) => void;
+  }) {
+    return (
+      <EventLogProvider onEvent={log}>
+        <div data-testid="outside" />
+        <Popover.Root onOpenChange={onOpenChange}>
+          <Popover.Trigger
+            data-testid="trigger"
+            render={
+              // Not draggable: a press released elsewhere is no link drag.
+              <a href="#x" draggable={false} onClick={(event) => event.preventDefault()} />
+            }
+          >
+            Filters
+          </Popover.Trigger>
+          <Popover.Popup data-testid="popup" aria-label="Filters" style={{ marginTop: 40 }}>
+            content
+          </Popover.Popup>
+        </Popover.Root>
+      </EventLogProvider>
+    );
+  }
+
+  async function setup() {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const fact = vi.fn<Handler>();
+    const log = vi.fn<(e: EventLogEntry) => void>();
+    render(<LinkTrigger onOpenChange={fact} log={log} />);
+    await user.click(byId("trigger"));
+    await settle(() => expect(shown("popup")).toBe(true));
+    log.mockClear();
+    return { fact, log };
+  }
+
+  async function expectOneDismiss(
+    fact: ReturnType<typeof vi.fn<Handler>>,
+    log: ReturnType<typeof vi.fn>,
+  ) {
+    await settle(() => expect(fact).toHaveBeenCalledTimes(1));
+    await quietPeriod(150, "a re-open by the click");
+    expect(shown("popup")).toBe(false);
+    expect(fact).toHaveBeenCalledTimes(1);
+    const details = fact.mock.calls[0]![1] as { reason: string; event?: Event };
+    expect(details.reason).toBe("dismiss");
+    expect(details.event?.type).toBe("beforetoggle");
+    expect(
+      log.mock.calls.map(([e]) => [(e as EventLogEntry).kind, (e as EventLogEntry).value]),
+    ).toEqual([["fact", false]]);
+  }
+
+  it("a click on the Trigger: one 'dismiss' fact with the beforetoggle, the popup stays closed, no request", async () => {
+    const { fact, log } = await setup();
+    await user.click(byId("trigger"));
+    await expectOneDismiss(fact, log);
+  });
+
+  it("a press on the Trigger released outside: one 'dismiss' fact", async () => {
+    const { fact, log } = await setup();
+    const from = centre(byId("trigger"));
+    const to = centre(byId("outside"));
+    await act(async () => {
+      await mouse.down(from.x, from.y);
+      await mouse.move(to.x, to.y);
+      await mouse.up(to.x, to.y);
+    });
+    await expectOneDismiss(fact, log);
+  });
+
+  it.runIf(browserName === "chromium")("a touch tap on the Trigger: as a click", async () => {
+    const { fact, log } = await setup();
+    const { x, y } = centre(byId("trigger"));
+    await act(async () => {
+      await touch.start(x, y);
+      await touch.end();
+    });
+    await expectOneDismiss(fact, log);
+  });
+});

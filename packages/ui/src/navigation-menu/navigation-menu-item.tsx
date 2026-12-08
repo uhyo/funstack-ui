@@ -69,8 +69,9 @@ export interface NavigationMenuItemProps extends Omit<
   openChangeAction?: ChangeAction<boolean, NavigationMenuOpenChangeDetails>;
   /**
    * Facts only: the panel was dismissed (Escape, a press outside, another panel opening, focus
-   * leaving the Item, script). Always `false`, called synchronously, outside any Transition, and
-   * not awaited. Controlled: set your state directly here (`onOpenChange={setOpen}`).
+   * leaving the Item, script). Always `false`, called synchronously in the closing
+   * `beforetoggle` (the panel still shown), outside any Transition, and not awaited. Controlled:
+   * set your state directly here (`onOpenChange={setOpen}`).
    */
   onOpenChange?: UrgentChangeHandler<boolean, NavigationMenuOpenChangeDetails>;
   /** Class name, or a function of the part's state that returns one. */
@@ -135,7 +136,7 @@ export function NavigationMenuItem({
         // A fact in library mode, named by this event; a DOM-level hide in JS-free mode.
         if (dismissShown(popup, isLibrary ? { recordCloseIntent } : undefined, event)) return;
         // Not a panel the browser just hid (an Escape whose focus return left the Item: its
-        // `toggle` reports it, #276), nor one that stepped out with a container that hid (that
+        // `beforetoggle` told it, #276), nor one that stepped out with a container that hid (that
         // hide's focus move is not the user leaving it, conventions 3.9.16).
         if (isLibrary && isOpenStillPending(popup, { intended, hiddenBeforeToggle })) {
           requestClose(event, "dismiss");

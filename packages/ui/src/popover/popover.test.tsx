@@ -834,7 +834,8 @@ describe("Popover", () => {
       expect(isOpen()).toBe(false);
     });
 
-    it("a non-button Trigger pressed while open: the light dismiss is a fact, 'activate' with the click", async () => {
+    // Conventions 3.9.2.2 (#295): the press is a plain light dismiss; its click does nothing.
+    it("a non-button Trigger pressed while open: a plain light dismiss ('dismiss', the beforetoggle); the click does nothing", async () => {
       silenceErrors();
       const user = setupUser();
       const action = vi.fn<ActionFn>();
@@ -861,8 +862,8 @@ describe("Popover", () => {
       expect(fact).toHaveBeenCalledTimes(1);
       const [next, details] = fact.mock.calls[0]!;
       expect(next).toBe(false);
-      expect(details.reason).toBe("activate");
-      expect(details.event!.type).toBe("click");
+      expect(details.reason).toBe("dismiss");
+      expect(details.event!.type).toBe("beforetoggle");
       expect(committedText()).toBe("false");
       // The next click opens again.
       await user.click(trigger());

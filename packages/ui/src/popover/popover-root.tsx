@@ -67,9 +67,12 @@ export interface PopoverRootProps {
   /**
    * Facts only: the popover was closed without the library closing it (Escape, a click outside,
    * a right- or middle-click outside, Android back, another top-layer element, script `hidePopover()`, a foreign invoker button,
-   * lost interest). Always `false`. Called synchronously in the platform's `toggle` event,
-   * outside any Transition, and not awaited: nothing is pending and no view transition runs; the
-   * popover is already hidden and its committed state is already `false` (uncontrolled).
+   * lost interest). Always `false`. Called synchronously in the platform's closing
+   * `beforetoggle` event, outside any Transition, and not awaited: nothing is pending and no view
+   * transition runs. The hide can no longer be stopped, but the popover is still shown (the
+   * platform has not restored focus yet), and the committed state becomes `false` in the commit
+   * that follows (uncontrolled). Nested popovers report innermost first, before any dialog closed
+   * by the same gesture. It may run inside a React commit: set state, do not call `flushSync`.
    *
    * Controlled: set your state **directly** here (`onOpenChange={setOpen}`), not in
    * `startTransition` and not after an `await`; a parent that keeps `open={true}` gets the

@@ -63,7 +63,8 @@ export interface HoverCardRootProps {
   openChangeAction?: ChangeAction<boolean, HoverCardOpenChangeDetails>;
   /**
    * Facts only: the card was closed (lost interest, Escape, a press outside). Always `false`.
-   * Called synchronously, outside any Transition, not awaited. A controlled Root adopts it
+   * Called synchronously in the closing `beforetoggle`, while the card is still shown, outside
+   * any Transition, not awaited. A controlled Root adopts it
    * directly (`onOpenChange={setOpen}`); a parent that keeps `open={true}` gets the card
    * re-shown. May return a promise; a rejection or a throw goes to `reportError`.
    */

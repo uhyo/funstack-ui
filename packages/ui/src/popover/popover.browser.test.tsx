@@ -440,7 +440,7 @@ describe("Popover (browser)", () => {
       await settle(() => expect(isOpen()).toBe(false));
       await settle(() => expect(fact).toHaveBeenCalledTimes(2));
       expect(fact.mock.calls[1]![1].reason).toBe("dismiss");
-      expect(fact.mock.calls[1]![1].event!.type).toBe("toggle");
+      expect(fact.mock.calls[1]![1].event!.type).toBe("beforetoggle");
       await user.click(trigger());
       await settle(() => expect(isOpen()).toBe(true));
       await user.click(screen.getByTestId("outside"));
@@ -448,7 +448,7 @@ describe("Popover (browser)", () => {
       await settle(() => expect(fact).toHaveBeenCalledTimes(3));
       expect(action).toHaveBeenCalledTimes(3);
       expect(fact.mock.calls[2]![1].reason).toBe("dismiss");
-      expect(fact.mock.calls[2]![1].event!.type).toBe("toggle");
+      expect(fact.mock.calls[2]![1].event!.type).toBe("beforetoggle");
     });
 
     // #125
@@ -513,7 +513,7 @@ describe("Popover (browser)", () => {
       await settle(() => expect(fact).toHaveBeenCalledTimes(1));
       expect(action).toHaveBeenCalledTimes(1);
       expect(fact.mock.calls[0]![1].reason).toBe("dismiss");
-      expect(fact.mock.calls[0]![1].event!.type).toBe("toggle");
+      expect(fact.mock.calls[0]![1].event!.type).toBe("beforetoggle");
     });
 
     // #125 review F1
@@ -900,7 +900,7 @@ describe("Popover (browser)", () => {
         const [next, details] = innerFact.mock.calls.at(-1)!;
         expect(next).toBe(false);
         expect(details.reason).toBe("dismiss");
-        expect(details.event?.type).toBe("toggle");
+        expect(details.event?.type).toBe("beforetoggle");
         await quietPeriod(50, "the outer popup must stay open");
         expect(isOpen()).toBe(true);
         expect(action).toHaveBeenCalledTimes(outerCalls);
@@ -1401,7 +1401,7 @@ describe("Popover (browser)", () => {
   // pending), no veto, no exit transition. The degraded shape is the same on every engine; the
   // `<button>` Trigger's awaited close is Menu's #110 rows and "a Trigger click while open" above.
   describe("non-button Trigger click while open", () => {
-    it("a link Trigger's press while open: light dismiss hides the popup before the click; one 'activate' fact naming the click", async () => {
+    it("a link Trigger's press while open: light dismiss hides the popup before the click; one 'dismiss' fact told at the beforetoggle, the click does nothing", async () => {
       silenceErrors();
       const action = vi.fn<ActionFn>();
       const fact = vi.fn<ActionFn>();
@@ -1445,17 +1445,18 @@ describe("Popover (browser)", () => {
         await mouse.up(x, y);
       });
       await flushFor();
-      // Hidden by the light dismiss before the click: a fact (popover.md 2.8), its
-      // cause named by the click; no request for an already hidden popup.
+      // Hidden by the light dismiss before the click: a plain light dismiss, told at its
+      // `beforetoggle` (conventions 3.9.2.2, #295); the click does nothing (no request for an
+      // already hidden popup, no re-open).
       expect(clicks).toEqual([false]);
       expect(isOpen()).toBe(false);
       await settle(() => expect(fact).toHaveBeenCalledTimes(1));
       expect(action).toHaveBeenCalledTimes(1);
       const [next, details] = fact.mock.calls[0]!;
       expect(next).toBe(false);
-      expect(details.reason).toBe("activate");
-      expect(details.event).toBeInstanceOf(MouseEvent);
-      expect(details.event!.type).toBe("click");
+      expect(details.reason).toBe("dismiss");
+      expect(details.event).toBeInstanceOf(ToggleEvent);
+      expect(details.event!.type).toBe("beforetoggle");
       expect(trigger()).not.toHaveAttribute("data-pending");
       await flushFor();
       expect(isOpen()).toBe(false);
@@ -1819,7 +1820,7 @@ describe("Popover (browser)", () => {
         await settle(() => expect(fact).toHaveBeenCalledTimes(1));
         expect(action).toHaveBeenCalledTimes(1);
         expect(fact.mock.calls[0]![1].reason).toBe("dismiss");
-        expect(fact.mock.calls[0]![1].event!.type).toBe("toggle");
+        expect(fact.mock.calls[0]![1].event!.type).toBe("beforetoggle");
         await user.hover(screen.getByTestId("outside"));
         await quietPeriod(200, "no second close report and no re-open");
         expect(isOpen()).toBe(false);

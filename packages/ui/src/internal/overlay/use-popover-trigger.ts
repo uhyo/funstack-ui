@@ -17,10 +17,12 @@ const isDev = process.env.NODE_ENV !== "production";
  * Menu.Trigger, Menu.SubmenuTrigger (through `usePopoverTrigger`) and Combobox.Trigger. It toggles
  * against what the user already intends (`intended()`, conventions 3.8 rule 1), not the DOM:
  *
- * - intended open, and the browser already hid the popup (a non-button Trigger, #115: light
- *   dismiss hid it at `pointerup`, before this click): the hide is a fact, reported by its pending
- *   `toggle`; the click only names its cause, an `"activate"` close intent;
- * - intended open otherwise: `requestClose(event, "activate")`;
+ * - the browser hid the popup and its `toggle` has not arrived (`hiddenBeforeToggle()`; a
+ *   non-button Trigger pressed while open: light dismiss hid it before the `pointerup`): nothing.
+ *   That press was the light dismiss it is, a `"dismiss"` fact told at its `beforetoggle`, and
+ *   `false` is intended by now, so the click would show the popup again (conventions 3.9.2.2).
+ *   Checked first, before `intended()`;
+ * - intended open: `requestClose(event, "activate")`;
  * - intended closed: `beforeOpen()`, then `requestOpen(event, "activate")`. First, because what
  *   it records (Menu's open cause) must be in place before anything can show the popup. Today the
  *   show waits for the apply effect, so the order is not observable.
@@ -33,11 +35,8 @@ export function toggleFromTrigger(
   event: Event,
   beforeOpen?: () => void,
 ): void {
+  if (ctx.hiddenBeforeToggle()) return;
   if (ctx.intended()) {
-    if (ctx.hiddenBeforeToggle()) {
-      ctx.recordCloseIntent({ reason: "activate", event });
-      return;
-    }
     ctx.requestClose(event, "activate");
   } else {
     beforeOpen?.();

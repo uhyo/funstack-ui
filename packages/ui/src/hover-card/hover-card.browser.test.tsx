@@ -610,7 +610,9 @@ describe("HoverCard (browser)", () => {
       rerender(<Harness root={{ ...root, disabled: true }} {...flags} />);
       await expect.poll(isOpen).toBe(false);
       rerender(<Harness root={root} {...flags} />);
-      expect(trigger()).toHaveAttribute("interestfor", popup().id);
+      // The browser project runs outside the act environment: the end of the hide (its `toggle`)
+      // schedules a render that this rerender joins, so its commit can land a task later (#295).
+      await expect.poll(() => trigger().getAttribute("interestfor")).toBe(popup().id);
       await userEvent.hover(after());
       await userEvent.hover(trigger());
       await quietPeriod(600, "a working link would open the card");

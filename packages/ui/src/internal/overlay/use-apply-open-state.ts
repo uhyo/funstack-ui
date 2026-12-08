@@ -62,7 +62,7 @@ export interface ApplyOpenStateOptions<Popup extends HTMLElement> {
    *   (nested-popups.md 6).
    * - `"closes-with-layer"`: as `"closes"`, except that a closing walk of a layer that is not
    *   closing directly leaves it, shown with its listeners attached, to the layer's own
-   *   `hidePopover()`, whose `toggle` reports it (nested-popups.md 5).
+   *   `hidePopover()`, whose closing `beforetoggle` reports it (nested-popups.md 5).
    *
    * Either way, one unmounted by the close of the layer around it is reported by its own
    * unmount check.
@@ -135,7 +135,7 @@ export function useApplyOpenState<Popup extends HTMLElement>(
   const { popupRef } = ctx;
   // "Closes with its layer" (#259): a closing walk of the enclosing layer closes a popup that is
   // part of it as a fact. Shown with its listeners attached, it is left to the enclosing layer's
-  // `hidePopover()`, which hides it with its own `toggle` (the fact, with that event); otherwise
+  // `hidePopover()`, which hides it with its own `beforetoggle` (the fact, with that event); otherwise
   // (an `<Activity>` detached them: the close commit hid the content first) the library hides it
   // with the echo marked and reports it here, once, unless a close of its own is on its way.
   // A direct close (#263: a step out turned into a close, a popup that is not part of its layer,
@@ -316,7 +316,10 @@ export function useApplyOpenState<Popup extends HTMLElement>(
             });
           }
         }
-      } else if (!ctx.deferred && shown) {
+      } else if (!ctx.deferred && shown && !flags.awaitingClose()) {
+        // (Not while a hide the library did not start is under way, conventions 3.9.3: the fact
+        // told at its `beforetoggle` commits in the middle of it, the popup still reads as shown,
+        // and a `hidePopover()` there would end the hide with no `toggle` at all.)
         // The library's own hide: the `toggle` / `close` listener recognises it by the echo
         // marker and reports nothing.
         ctx.recordCloseIntent(undefined);

@@ -462,15 +462,16 @@ describe("Popover", () => {
   });
 });
 
-// #159 (as Dialog's): the popover element remounts between a hide's `beforetoggle` and its queued
-// `toggle` (setting `transition` does, through the ViewTransition wrapper). The old element's
-// `toggle` reaches no listener. A library hide (the echo) has nothing to report: the wait and the
-// echo end with the old element. A fact is replayed a task later, where its `toggle` would have
-// run: reported to `onOpenChange` (no `event`: none fired), and the wait ends then.
+// #159: the popover element remounts between a hide's `beforetoggle` and its queued `toggle`
+// (setting `transition` does, through the ViewTransition wrapper). The old element's `toggle`
+// reaches no listener. A library hide (the echo) has nothing to report: the wait and the echo end
+// with the old element. A fact was told at its `beforetoggle` (conventions 3.9.2.1, #295); the
+// end of its hide is replayed a task later, where its `toggle` would have run, and the wait ends
+// then.
 describe("Popover: a remount during a hide (#159)", () => {
   const withTransition = { transition: { default: "none" } } as const;
 
-  it("a dismissal: reported a task later, the uncontrolled popup stays closed and opens again", async () => {
+  it("a dismissal: told at its beforetoggle, the hide ends a task later; the uncontrolled popup stays closed and opens again", async () => {
     const user = setupUser();
     const fact = vi.fn<ActionFn>();
     const { rerender } = render(<Harness mode="uncontrolled" fact={fact} />);
@@ -482,12 +483,14 @@ describe("Popover: a remount during a hide (#159)", () => {
     first.hidePopover();
     rerender(<Harness mode="uncontrolled" fact={fact} popup={withTransition} />);
     expect(popup()).not.toBe(first);
-    // Still waiting for the lost event: the new element is not shown, nothing reported yet.
+    // Told at the `beforetoggle`; still waiting for the lost event: the new element is not shown.
     expect(isOpen()).toBe(false);
-    expect(fact).not.toHaveBeenCalled();
-    await flushTasks(2);
     expect(fact).toHaveBeenCalledTimes(1);
-    expect(fact).toHaveBeenCalledWith(false, { reason: "dismiss" });
+    expect(fact.mock.calls[0]![1].reason).toBe("dismiss");
+    expect(fact.mock.calls[0]![1].event!.type).toBe("beforetoggle");
+    await flushTasks(2);
+    // The replay ends the hide and tells nothing again.
+    expect(fact).toHaveBeenCalledTimes(1);
     expect(committedText()).toBe("false");
     expect(isOpen()).toBe(false);
     expect(content()).toBeNull();
@@ -521,7 +524,7 @@ describe("Popover: a remount during a hide (#159)", () => {
     expect(content()).not.toBeNull();
   });
 
-  it("a dismissal, then the Popup unmounts before the replay: nothing is reported", async () => {
+  it("a dismissal, then the Popup unmounts before the replay: told once, at the beforetoggle", async () => {
     const user = setupUser();
     const fact = vi.fn<ActionFn>();
     const { rerender } = render(<Harness mode="uncontrolled" fact={fact} />);
@@ -530,7 +533,7 @@ describe("Popover: a remount during a hide (#159)", () => {
     rerender(<Harness mode="uncontrolled" fact={fact} popup={withTransition} />);
     rerender(<></>);
     await flushTasks(2);
-    expect(fact).not.toHaveBeenCalled();
+    expect(fact).toHaveBeenCalledTimes(1);
   });
 
   it("a dismissal, then a Suspense hide before the replay: still reported, not stuck after the reveal", async () => {

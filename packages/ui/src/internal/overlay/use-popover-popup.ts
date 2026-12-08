@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffectEvent, useLayoutEffect, useReducer, useRef, useState } from "react";
 import type { ReactNode, RefObject, ViewTransitionClass } from "react";
 import { useContentFocusProbe } from "./content-focus-probe.js";
 import { withCssTransitionCut } from "./css-transition-cut.js";
@@ -215,6 +215,10 @@ export function usePopoverPopup(
 
   // `held`: children stay mounted while the hide animates (design 4.4).
   const exit = useCloseHold(ctx.deferred, isLibrary, transition);
+  // The commit at the end of a fact's hide (conventions 3.9.3, 3.9.4): the fact was told at the
+  // `beforetoggle`, so the `toggle` may change no state of its own (a refused fact whose content
+  // is already held for its CSS exit), and the apply effect must run again to re-open it.
+  const [, commitHideEnd] = useReducer((n: number) => n + 1, 0);
 
   // Whether the content unmounted while holding focus since the popup was last shown.
   const contentProbe = useContentFocusProbe(popupRef);
@@ -296,6 +300,8 @@ export function usePopoverPopup(
     // notifies nothing. The show half runs under `showPopup`'s opening flag (conventions 3.5, the
     // move); the hide half needs none, only an opening `beforetoggle` reads it.
     reshowing.current = true;
+    // The hide half is the library's own: its `beforetoggle` tells nothing (conventions 3.9.2.1).
+    flags.markLibraryClose();
     try {
       // One cut around both halves (the show's own cut, nested, does nothing). The hide half is a
       // library hide of the layer: what is shown inside steps out first (a submenu closes), and
@@ -334,11 +340,9 @@ export function usePopoverPopup(
 
   // The library's hide of a step out (#258) and of a close with the enclosing layer (#259).
   const stepOutPopup = (element: HTMLElement): void => {
-    // The hide is the library's (the echo marker: its `toggle` reports nothing, also when it
-    // comes alone because the container waits; heard by no listener while an `<Activity>`
-    // has detached the ref, the marker is consumed by the `toggle` of the next show: the next
-    // `toggle` of a hidden popover is an open's. Only a show and a dismissal of the reattached
-    // popup coalesced into one `toggle`, in one task, would be read as this echo), and it
+    // The hide is the library's (the echo marker: its `beforetoggle` tells nothing; heard by no
+    // listener while an `<Activity>` has detached the ref, the marker is dropped by the next
+    // show's `beforetoggle`), and it
     // is not a close the apply effect must wait for: a show that follows right after the
     // container's coalesces with it, as in `reshow`. No focus return: the container's own
     // hide, or its show, decides where focus goes.
@@ -409,6 +413,9 @@ export function usePopoverPopup(
     if (element === null || event.target !== element) return;
     const toggle = event as ToggleEvent;
     if (toggle.newState === "open") {
+      // An echo marker left by a hide no listener heard (an `<Activity>` had detached them) is
+      // void: this is a show, and the next hide is not that one.
+      flags.takeLibraryClose();
       // Every open the library did not start itself is routed through the Root (design 2.2):
       // a foreign `show-popover` / `toggle-popover` invoker, a script `showPopover()`.
       if (isLibrary && !opening.current) {
@@ -437,25 +444,44 @@ export function usePopoverPopup(
       if (closedByPopoverTarget(toggle, element)) {
         ctx.recordCloseIntent({ reason: "activate", event }, { unlessRecorded: true });
       }
+      const echo = flags.noteBefore();
       flags.beginClose();
       exit.recordBaseline(element);
       const active = element.ownerDocument.activeElement;
       focusWasInside.current =
         (active !== null && element.contains(active)) || contentProbe.hadFocus();
       contentProbe.forget();
+      if (echo) return;
+      // The fact is told here (conventions 3.9.2.1, 3.9.3): the hide can no longer be stopped,
+      // and the closing `beforetoggle` events of one gesture fire innermost first in every
+      // engine. The popup is still shown; its `toggle` ends the hide a task later.
+      const intent = ctx.takeCloseIntent();
+      if (isLibrary) {
+        // The children stay mounted until the `toggle` reads the exit animations, also with
+        // `transition` (the fact's commit is no view transition).
+        exit.holdDuringRender();
+        interest.noteClosed();
+        reportFact(ctx, flags, intent, event, true);
+      } else {
+        // `false`, not the DOM: the popup still reads as shown (conventions 16.6 item 3).
+        logShownIfChanged(ctx.logShown, element, false, intent?.reason ?? "dismiss");
+      }
     }
   };
 
   // The work of a `toggle` that finds the popup hidden; also replayed for an element that remounted
-  // before its `toggle` (#159; `event` is `undefined` there: no event fired).
+  // before its `toggle` (#159; `event` is `undefined` there: no event fired). `told`: the
+  // `beforetoggle` of this hide was heard, and told the fact if it was one (conventions 3.9.2.1):
+  // only the end of the hide is left. Otherwise this is the fallback that tells it.
   const handleHidden = (
     element: HTMLElement,
     event: Event | undefined,
     echo: boolean,
     lostInterest: boolean,
+    told: boolean,
   ): OverlayCloseIntent | undefined => {
     // A fact ends an interest open; the library's own hide leaves it to the close commit (above).
-    if (!echo) interest.noteClosed();
+    if (!echo && !told) interest.noteClosed();
     // Focus return for what the platform leaves out (design 6.2): a nested popover restores
     // nothing, and an opener that is gone leaves focus inside the hidden popup. Not after a
     // lost-interest hide: the platform never focuses the invoker there, and focusing a Trigger
@@ -464,26 +490,33 @@ export function usePopoverPopup(
     focusWasInside.current = false;
     if (wasInside && !lostInterest) returnFocus(element);
 
-    const intent = ctx.takeCloseIntent();
+    const intent = told ? undefined : ctx.takeCloseIntent();
     if (isLibrary) {
       exit.afterClose(element, echo);
-      // Anything but the library's own hide is a fact: committed `false` now (urgent, this
-      // event's commit) and `onOpenChange(false)` (conventions 3.9.3).
-      // A recorded intent names its event, `undefined` included (HoverCard's close when it
-      // becomes disabled, hover-card.md 2.5); without one it is this `toggle`.
-      if (!echo) reportFact(ctx, flags, intent, event, true);
+      if (echo) return intent;
+      if (told) {
+        // The end of a fact's hide always commits: the apply effect re-opens a refused fact here
+        // (conventions 3.9.4).
+        commitHideEnd();
+      } else {
+        // Anything but the library's own hide is a fact: committed `false` now (urgent, this
+        // event's commit) and `onOpenChange(false)` (conventions 3.9.3).
+        // A recorded intent names its event, `undefined` included (HoverCard's close when it
+        // becomes disabled, hover-card.md 2.5); without one it is this `toggle`.
+        reportFact(ctx, flags, intent, event, true);
+      }
     }
     return intent;
   };
 
   // A fact whose element remounted before its `toggle` (#159), in a timer task: the work that
   // `toggle` would have done. The lost element is hidden; its shown mirror and `whileShown` listeners went at detach.
-  const replayLostHide = (element: HTMLElement): void => {
+  const replayLostHide = (element: HTMLElement, told: boolean): void => {
     flags.endClose();
     // Echo `false`: only facts are replayed. `lostInterest` `false`: the new element's `interest.attach()`
     // dropped the mark, as `takeLostInterest()` would read now; a lost-interest hide never has
     // focus inside (interest is lost once focus left), so no focus return follows from it.
-    handleHidden(element, undefined, false, false);
+    handleHidden(element, undefined, false, false, told);
   };
 
   // Whether the Popup is mounted, for the #159 replay.
@@ -493,9 +526,11 @@ export function usePopoverPopup(
     const element = popupRef.current;
     if (element === null || event.target !== element) return;
     flags.endClose();
+    // The record of this hide's `beforetoggle`, else (not heard: the fallback) the echo marker.
     // Consumed by every `toggle`, whatever it reports: a hide the engine coalesced with a show
     // must not mark a later dismissal as the library's.
-    const echo = flags.takeLibraryClose();
+    const before = flags.takeBefore();
+    const echo = before !== undefined ? before.echo : flags.takeLibraryClose();
     const lostInterest = interest.takeLostInterest();
     // JS-free mode writes the Trigger's `data-open`; library mode mirrors into the Root, which
     // non-button Triggers and the Combobox Input render as `aria-expanded`.
@@ -503,7 +538,7 @@ export function usePopoverPopup(
     else syncOpen(element);
 
     if (!isPopoverOpen(element)) {
-      const intent = handleHidden(element, event, echo, lostInterest);
+      const intent = handleHidden(element, event, echo, lostInterest, before !== undefined);
       // JS-free mode: the event log's close (conventions 16.6), an invoker's or a dismissal.
       if (!isLibrary) logShownIfChanged(ctx.logShown, element, false, intent?.reason ?? "dismiss");
     } else if (!isLibrary) {
@@ -581,8 +616,8 @@ export function usePopoverPopup(
       // A new element (a remount mid-hide): the old one's `toggle` never comes (#159). A lost
       // fact is replayed a timer task later, unless the Popup unmounted meanwhile; also while a
       // Suspense boundary hides it (the fact happened before the hide).
-      flags.attach(element, (lost) => {
-        if (mounted.current) handlers.current.replayLostHide(lost as HTMLElement);
+      flags.attach(element, (lost, told) => {
+        if (mounted.current) handlers.current.replayLostHide(lost as HTMLElement, told);
       });
       const listeners: [string, EventListener][] = [
         ["beforetoggle", (event) => handlers.current.onBeforeToggle(event)],

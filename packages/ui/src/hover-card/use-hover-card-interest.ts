@@ -177,7 +177,7 @@ function attachInterest(
       }
     } else if (isOpenStillPending(popup, root)) {
       // Nothing shown yet: the open is still pending, and this supersedes it. Not a card that
-      // was just hidden and whose `toggle` (the fact) has not arrived, nor one that stepped out
+      // was just hidden and whose `toggle` has not arrived (its fact was told), nor one that stepped out
       // with a container that hid (conventions 3.9.16).
       root.requestClose(event, "dismiss");
     }

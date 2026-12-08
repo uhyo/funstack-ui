@@ -114,7 +114,7 @@ export function createComboboxKeyDown({
     // IME: the key belongs to the composition (Enter commits it, arrows pick a candidate).
     if (isComposingKey(event)) return false;
     // What the user sees, not what is intended: right after Escape the platform has hidden the
-    // popup but its `toggle` (and the fact it reports) is still queued, and an open that
+    // popup but the commit of the fact may not have landed, and an open that
     // is still committing shows nothing yet. Enter must submit and arrows must open in both.
     const isOpen = isPopoverOpen(popover.popupRef.current);
     // Read-only (conventions 3.6.1 rules 3, 8; combobox.md 11.1): no open, no pick, no commit,

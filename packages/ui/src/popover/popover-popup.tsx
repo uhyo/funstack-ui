@@ -151,8 +151,9 @@ export interface PopoverPopupProps extends Omit<
  * popover closed (and the Trigger pending) until it is ready; `showPopover({ source: trigger })`
  * runs in the layout effect of the commit that mounted them, and a library-driven close runs
  * `hidePopover()` in the commit that ends it. Dismissals are the browser's facts: the native
- * `toggle` event makes committed state `false` urgently and calls `onOpenChange(false, { reason:
- * "dismiss" })`; no view transition runs for them.
+ * closing `beforetoggle` makes committed state `false` urgently and calls `onOpenChange(false, {
+ * reason: "dismiss" })`; no view transition runs for them. The children stay mounted until the
+ * `toggle` ends the hide (and while a CSS exit runs).
  *
  * Owned keys (conventions 1.2): `id`, `popover`, `open`, `aria-modal`, `aria-labelledby` and
  * `aria-describedby` (token-merged), and `data-side` / `data-align` unless `side` is `null`.

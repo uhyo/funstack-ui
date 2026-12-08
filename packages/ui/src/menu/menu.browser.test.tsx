@@ -237,7 +237,7 @@ describe("Menu (browser)", () => {
         hiddenAtPressIfFocused: true,
         // The focus-leave close names its `focusout` (B1, #270); a release's light dismiss
         // (where the press moved no focus) is the browser's, its `toggle`.
-        eventType: ({ pressFocused }) => (pressFocused ? "focusout" : "toggle"),
+        eventType: ({ pressFocused }) => (pressFocused ? "focusout" : "beforetoggle"),
         focusAtPress: "target",
         focusAfter: ({ pressFocused }) => (pressFocused ? item("outside") : trigger()),
       },
