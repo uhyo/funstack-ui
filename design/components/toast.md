@@ -383,6 +383,12 @@ included) has been dropped. The region's open state is **browser-owned in the co
 sense** (top layer), but the library drives it in both directions, so it is never notified and
 has no action: there is nothing a consumer could do with "the region opened".
 
+A toast added from a Popover's or a Menu's `onOpenChange(false)` commits inside that popover's
+hide, where the platform blocks every `showPopover()` (conventions 3.9.2.3). The region is then
+shown a timer task later (the Viewport commits again), also for the show half of a re-raise
+(4.2). No error is swallowed for it: the `try` around the region's calls is only for a render
+element without popover support.
+
 While hidden it is `display: none` (UA stylesheet), so an empty region captures no clicks and
 needs no `pointer-events` rule. While shown, it is a block in the top layer; the consumer
 positions it (`position: fixed; inset: auto 1rem 1rem auto`) and may make its padding

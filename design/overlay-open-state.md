@@ -172,6 +172,10 @@ What it means for a handler:
   `auto` popovers ("hide all popovers until") from a layout effect, and their `beforetoggle`
   fires inside that call. As for the closes of 3.9.16.5: set state directly, and do not call
   `flushSync`.
+- **It runs inside the hide, and so does the commit of the state it sets.** The platform lets
+  no popover be shown there. A library popover that this commit mounts open or brings back is
+  shown a task later instead (3.9.2.3). A handler's own `showPopover()` on another element
+  throws: call it from a task (`setTimeout`).
 
 Hides that fire no closing `beforetoggle`, or one the Popup does not hear:
 
@@ -211,6 +215,62 @@ dismissed the popup opens nothing. Besides a non-button Trigger that is a Combob
 listbox is dismissed at the release, and the browser then forwards the click to the input
 (`combobox.md` 5.1). A press on the input itself is not a dismissal (the pointer-capture lever
 of the traps below, item 3), and a `<button>` Trigger is spared by the platform.
+
+#### 3.9.2.3 A show the platform blocks is made a task later
+
+HTML refuses `showPopover()` while any popover of the document is being shown or hidden: the
+call throws `InvalidStateError` ("show popover" step 2, whatwg/html#12345; Chromium, Firefox
+and WebKit). Library code runs there. A fact is told at the closing `beforetoggle` (3.9.2.1),
+so `onOpenChange(false)` runs inside the browser's hide, and so does the commit React makes for
+the state the handler set: `beforetoggle` is a discrete event, the update is synchronous and is
+flushed in the microtask checkpoint after the listener, which is still inside the hide when the
+browser started it (Escape, light dismiss, an invoker). Every popover the library shows in that
+commit would throw from a layout effect:
+
+| Shown in a commit inside another popover's hide | Example |
+| --- | --- |
+| A popover part mounted open | `onOpenChange={(open) => { if (!open) setConfirm(true); }}` with `{confirm && <Popover.Root defaultOpen>…}` (or `open`) |
+| A popover part that comes back: a boundary around it revealed (`nested-popups.md` 3), its container shown | a nested Popover's `onOpenChange(false)` hides an `<Activity>` around its parent and reveals it in a microtask (#307) |
+| The toast region | `onOpenChange={(open) => { if (!open) toast({ title: "Closed" }); }}` |
+| A Tooltip on its JS path opened with no delay (another tooltip is showing) | the hide returns focus to a Trigger that has a Tooltip |
+
+A popover part that is already mounted and gets `open={true}` from the handler is not in the
+table: the Popup follows the deferred value (3.2), which commits in a later task.
+
+**The library never throws for it, and the show is not lost.** Every `showPopover()` of the
+library goes through `tryShowPopover` (in `internal/overlay`), which returns `false` for a
+blocked show: the call threw `InvalidStateError` on an element that is connected, has the
+`popover` attribute and is hidden. Anything else is thrown as before. The library keeps no
+record of running hides: only the browser knows them all (a popover that is not the library's,
+a script's `hidePopover()`), and the hide has no event at its end.
+
+What follows a blocked show:
+
+- **A popover part** (the apply effect's show, the show after the enclosing layer, a `rejoin`,
+  the show half of Menu's move): the Popup commits again a timer task later
+  (`setTimeout(…, 0)`: a task never runs inside a show or a hide), and the apply effect decides
+  again from the committed state, as after any commit. Closed meanwhile, nothing is shown.
+  Until then the popup is what it was: hidden, open in state, nothing told. What the blocked
+  call consumed is put back: `quietNextShow`, so a return or the re-open of a refused fact
+  still moves no focus. The show did not happen for the layer gate either: nothing queued on
+  the popup runs and nothing inside re-joins before the show that succeeds. One timer per
+  Popup; a commit of the Popup that comes first decides by itself.
+- **The toast region**: the Viewport commits again a timer task later and its layout effect
+  shows the region. The toasts' timers are not held for that task.
+- **Tooltip** (JS path): the show runs again from a zero-delay open timer, which a close
+  cancels like any pending open.
+
+Three blocked shows in a row of one Popup, with none that succeeded in between, are thrown:
+that is not a running hide but a `showPopover()` that always fails (a consumer's `beforetoggle`
+listener that changes the `popover` attribute), and a retry would loop.
+
+What a consumer sees: the popup appears a task after the hide that blocked it, usually before
+that hide's `toggle` (measured in Chromium and Firefox, `memo/architect/probes-307/`), and
+never in the commit of `onOpenChange(false)`. The hide's own focus return has run by then, so
+the initial focus of the popup shown is not undone by it.
+
+**A dialog is not blocked.** `showModal()` and `show()` return inside a popover's hide
+(measured in Chromium and Firefox), so the Dialog parts show in the commit, as before.
 
 ### 3.9.3 Uncontrolled: what a fact does
 
@@ -726,9 +786,9 @@ popover around it (3.9.2.1). Both facts are told in every engine. Chromium fires
 `close` before the popover's `toggle`; Firefox and WebKit fire it after, when the end of the
 popover's hide has already unmounted the Dialog or hidden it in an `<Activity>`
 (`keepMounted`). The Dialog's `close` is heard all the same (3.9.2.1), so the only difference
-is whether the Dialog is still mounted when its `onOpenChange` runs. Known exception: a right
-or middle click outside both closes only the Popover today; the Dialog steps out and comes back
-with it (#306).
+is whether the Dialog is still mounted when its `onOpenChange` runs. The same holds for a right
+or middle click outside both (3.9.17): the Dialog is dismissed before the Popover's hide could
+step it out, so it does not come back with the Popover (#306).
 
 ##### 3.9.16.2.2 No cascade
 
@@ -958,9 +1018,15 @@ implementation; each Popup installs it while shown (its `whileShown`).
 - **Dialog and Drawer with `lightDismiss`** close the same way (#292): Chromium's
   `closedby="any"` is click-based too, Firefox's (and WebKit's, where it has `closedby`) takes
   the right and middle buttons, the JS
-  baseline's `click` is primary-only. A `<dialog>` is not a popover, so it has its own listener
-  (`dialog/dialog-dismiss.ts`, `listenDialogOutsidePress`) with the `click`'s notion of outside
-  (a modal dialog's `::backdrop`; anything not in a non-modal one, the Trigger included), a
-  `requestClose()` with the press recorded as the cause, and window listeners in the bubble
-  phase, so the popups inside the dialog close first (`dialog.md` 7). AlertDialog has no light
-  dismiss.
+  baseline's `click` is primary-only. While open, the dialog joins the same registry
+  (`dialog/dialog-dismiss.ts`, `listenDialogOutsidePress`) with three things of its own, since a
+  `<dialog>` is not a popover: shown is `dialog.open`; outside is the `click`'s notion (a modal
+  dialog's `::backdrop`; anything not on the event's composed path of a non-modal one, the
+  Trigger and a popup shown from inside the dialog but rendered elsewhere included); the close
+  records the press as the cause and calls `requestClose()`.
+  So the innermost-first order covers dialogs and popover parts together, by nesting, not by
+  listener phase (#306): a popup inside the dialog closes first, and a non-modal Dialog inside a
+  Popover is dismissed, a fact named by the press, before the Popover's hide, which would step it
+  out with nothing recorded (3.9.16.5) and bring it back with the Popover. The facts come in the
+  order of 3.9.16.2.1: the Popover's inside the press, the Dialog's at its `close` (`dialog.md`
+  7). AlertDialog has no light dismiss.

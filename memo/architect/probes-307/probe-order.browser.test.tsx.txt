@@ -1,0 +1,37 @@
+import { describe, it } from "vitest";
+import { server } from "vitest/browser";
+import { mouse } from "../__tests__/browser-commands.js";
+import { onCleanup, sleep } from "../__tests__/browser-helpers.js";
+import { user } from "../__tests__/browser-user.js";
+
+const reports: string[] = [];
+describe("307 probes 3", () => {
+  for (const gesture of ["click", "Escape", "script"] as const)
+    for (const run of [1, 2, 3])
+      it(`order ${gesture} ${run}`, async () => {
+        const host = document.createElement("div");
+        host.innerHTML = `<div id=p popover style="inset:auto;top:10px;left:10px">P</div>`;
+        document.body.append(host);
+        onCleanup(() => host.remove());
+        const p = host.querySelector<HTMLElement>("#p")!;
+        const log: string[] = [];
+        p.addEventListener("toggle", (e) => log.push("toggle:" + (e as ToggleEvent).newState));
+        p.addEventListener("beforetoggle", (e) => {
+          if ((e as ToggleEvent).newState !== "closed") return;
+          setTimeout(() => { log.push("t1"); setTimeout(() => log.push("t2"), 0); }, 0);
+          requestAnimationFrame(() => log.push("raf"));
+          const ch = new MessageChannel();
+          ch.port1.onmessage = () => log.push("msg");
+          ch.port2.postMessage(0);
+        });
+        p.showPopover();
+        await sleep(100);
+        log.length = 0;
+        if (gesture === "click") await mouse.click(window.innerWidth - 20, window.innerHeight - 20, "left");
+        else if (gesture === "Escape") await user.keyboard("{Escape}");
+        else p.hidePopover();
+        await sleep(300);
+        reports.push(`PROBE ${server.browser} order ${gesture} ${run}: ${log.join(",")}`);
+      });
+  it("report", () => { throw new Error("\n" + reports.join("\n")); });
+});

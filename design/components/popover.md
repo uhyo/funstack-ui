@@ -353,6 +353,11 @@ nothing is in flight or when the rendered value is the latest intent (Dialog 2.5
     one through). `source` is the Trigger, or what the component supplies (Combobox: the
     input), and is passed only when it is connected;
   - when the Popup has `transition`, the call runs inside `withCssTransitionCut` (10.2);
+  - **a show the platform blocks** (a popover show or hide is running in the document: the
+    commit landed inside another popover's hide; conventions 3.9.2.3) does not throw. The show
+    reports it to the apply effect, which does nothing more in that run (the popup was not
+    shown: no flush of its gate's queue, no `rejoin`), `quietNextShow` is put back, and the
+    Popup commits again a timer task later, where this effect decides again;
   - **the re-show of a refused fact** (`quietNextShow`, conventions 3.9.4; also set for a return
     with no container being shown, 3.9.16.3): no initial focus
     target, and the popup is `inert` for the duration of the call (unless the consumer set

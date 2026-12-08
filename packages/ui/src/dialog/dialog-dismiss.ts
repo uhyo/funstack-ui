@@ -2,6 +2,7 @@
 // non-modal dialog and light dismiss (design/components/dialog.md 2.6). No "use client"
 // directive: DOM listeners only (conventions 7.1).
 import { consumeEscape, createEscapeRecord, isEscapeRequest } from "../internal/escape-key.js";
+import { listenOutsidePress } from "../internal/overlay/outside-press.js";
 import { isPopoverOpen } from "../internal/overlay/popover-open.js";
 
 /**
@@ -182,47 +183,45 @@ export function listenDialogDismiss(
  * buttons; Firefox's takes them at `pointerup`, after the press this closes at (where the
  * `contextmenu` follows the release, Windows, Firefox closes first and this finds it closed).
  *
- * Window listeners in the bubble phase, only while open (following the native `toggle`): after
- * the document listeners of the popups inside the dialog (`outside-press.ts`), so a popup the
- * same press is outside of records the press as its own cause before the dialog's close takes
- * it away (innermost first, conventions 3.9.17). The event is not prevented. Returns the cleanup.
+ * The dialog joins the registry of the popover parts' outside press (`outside-press.ts`) while
+ * open (following the native `toggle`), so one innermost-first order covers both (#306): a
+ * popup shown inside the dialog records the press as its own cause before the dialog's close,
+ * and a dialog inside a popover part is dismissed (a fact) before that popup's hide would step
+ * it out. The event is not prevented. Returns the cleanup.
  */
 export function listenDialogOutsidePress(
   dialog: HTMLDialogElement,
   { modal }: { readonly modal: boolean },
   dismiss: (event: Event) => void,
 ): () => void {
-  const win = dialog.ownerDocument.defaultView;
-  if (win === null) return () => {};
-  const onPress = (event: Event) => {
-    if (!dialog.open) return;
-    if (modal) {
-      // Nothing outside a modal dialog is hit (inert): a press on its ::backdrop targets it. The
-      // real target: at the window an event from a shadow tree is retargeted to its host.
-      const target = event.composedPath()[0] ?? event.target;
-      if (target !== dialog || !outsideBox(dialog, event)) return;
-    } else if (event.composedPath().includes(dialog)) {
-      // In the dialog, also through a shadow root inside it (`contains` stops at the boundary;
-      // for a closed root the path ends at its host, which is in the dialog too).
-      return;
-    }
-    dismiss(event);
-  };
-  const onPointerDown = (event: Event) => {
-    // The middle button; the right button closes at its `contextmenu`.
-    if ((event as PointerEvent).button === 1) onPress(event);
-  };
-
-  let attached = false;
+  let stop: (() => void) | undefined;
   const listen = (want: boolean) => {
-    if (want === attached) return;
-    attached = want;
+    if (want === (stop !== undefined)) return;
     if (want) {
-      win.addEventListener("contextmenu", onPress);
-      win.addEventListener("pointerdown", onPointerDown);
+      stop = listenOutsidePress(dialog, {
+        source: () => null,
+        // The Trigger counts as outside, as for the `click`.
+        sparesInvokers: false,
+        shown: () => dialog.open,
+        // Nothing outside a modal dialog is hit (inert): a press on its ::backdrop targets it.
+        // The real target: at the document an event from a shadow tree is retargeted to its host.
+        // A non-modal dialog: not on the event's composed path, the `click`'s notion (also through
+        // a shadow root inside it; for a closed root the path ends at its host, in the dialog). A
+        // popup shown from inside the dialog but rendered elsewhere is outside it, as for the
+        // `click` and native `closedby="any"`. The order still comes from the nesting.
+        outside: modal
+          ? (event) => {
+              const target = event.composedPath()[0] ?? event.target;
+              return target === dialog && outsideBox(dialog, event);
+            }
+          : (event) => !event.composedPath().includes(dialog),
+        dismiss: (event) => {
+          if (dialog.open) dismiss(event);
+        },
+      });
     } else {
-      win.removeEventListener("contextmenu", onPress);
-      win.removeEventListener("pointerdown", onPointerDown);
+      stop!();
+      stop = undefined;
     }
   };
   const sync = () => listen(dialog.open);

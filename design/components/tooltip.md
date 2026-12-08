@@ -196,7 +196,9 @@ omitted from the trigger's prop type and consumer `onPointerEnter` et al. pass t
 | document (while open, capture) | `pointerdown`                                     | hide now (covers outside click, click on the trigger, and click on the popup)                   |
 
 Open means `popup.showPopover({ source: trigger })`, which creates the same implicit anchor and
-nesting relationship as the declarative path. Close means `popup.hidePopover()`. The open flag is
+nesting relationship as the declarative path. A show the platform blocks (it ran inside another
+popover's hide: that hide returned focus to the trigger while another tooltip is showing, so
+there is no delay; conventions 3.9.2.3) runs again from a zero-delay open timer. Close means `popup.hidePopover()`. The open flag is
 set **immediately** after `showPopover()` / `hidePopover()` and every decision is additionally
 guarded by `popup.matches(":popover-open")`, not only by the asynchronous `toggle` event:
 `toggle` fires in a later task in Chromium, so a pointerdown in the same task as `showPopover()`

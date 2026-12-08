@@ -1,0 +1,104 @@
+import { render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { describe, expect, it } from "vitest";
+import { server } from "vitest/browser";
+import { mouse } from "../__tests__/browser-commands.js";
+import { addStyle, leaveActEnvironment, onCleanup, sleep } from "../__tests__/browser-helpers.js";
+import { user } from "../__tests__/browser-user.js";
+import { Dialog } from "../dialog/index.js";
+import { Popover } from "../popover/index.js";
+import { Tooltip } from "../tooltip/index.js";
+
+const byId = (id: string) => screen.getByTestId(id);
+const shown = (id: string) => byId(id).matches(":popover-open");
+const reports: string[] = [];
+const report = (name: string, data: unknown) =>
+  reports.push(`PROBE ${server.browser} ${name}: ${JSON.stringify(data)}`);
+function trapErrors() {
+  const errors: string[] = [];
+  const onError = (event: ErrorEvent) => {
+    errors.push(String(event.error?.name) + ": " + String(event.error?.message));
+    event.preventDefault();
+  };
+  window.addEventListener("error", onError);
+  onCleanup(() => window.removeEventListener("error", onError));
+  return errors;
+}
+const css = `[popover]{margin:0;padding:8px;border:1px solid} dialog{top:300px}`;
+const outside = async () => {
+  await mouse.click(window.innerWidth - 30, window.innerHeight - 30, "left");
+};
+
+describe("307 probes 2", () => {
+  for (const modal of [true, false, "consumer"] as const)
+    for (const gesture of ["click", "Escape"] as const)
+      it(`dialog modal=${modal} opened in popover hide, ${gesture}`, async () => {
+        addStyle(css);
+        const errors = trapErrors();
+        leaveActEnvironment();
+        const facts: boolean[] = [];
+        const log: string[] = [];
+        function App() {
+          const [showB, setShowB] = useState(false);
+          return (
+            <>
+              <Popover.Root onOpenChange={(o) => { facts.push(o); if (o) return; if (modal === "consumer") (document.getElementById("plain") as HTMLDialogElement).showModal(); else setShowB(true); }}>
+                <Popover.Trigger data-testid="atrigger">A</Popover.Trigger>
+                <Popover.Popup data-testid="a" aria-label="A" ref={(el: HTMLElement | null) => {
+                  if (!el) return;
+                  const l = (e: Event) => log.push(e.type + ":" + (e as ToggleEvent).newState);
+                  el.addEventListener("toggle", l); el.addEventListener("beforetoggle", l);
+                  return () => { el.removeEventListener("toggle", l); el.removeEventListener("beforetoggle", l); };
+                }}>a</Popover.Popup>
+              </Popover.Root>
+              <dialog id="plain"><button data-testid="plainclose" onClick={() => (document.getElementById("plain") as HTMLDialogElement).close()}>x</button></dialog>
+              {showB && (
+                <Dialog.Root defaultOpen modal={modal === true} onOpenChange={(o) => { if (!o) setShowB(false); }}>
+                  <Dialog.Popup data-testid="b" aria-label="B">b<Dialog.Close data-testid="bclose">x</Dialog.Close></Dialog.Popup>
+                </Dialog.Root>
+              )}
+            </>
+          );
+        }
+        render(<App />);
+        await user.click(byId("atrigger"));
+        await sleep(100);
+        expect(shown("a")).toBe(true);
+        if (gesture === "click") await outside(); else await user.keyboard("{Escape}");
+        await sleep(300);
+        const dialogOpen = (screen.queryByTestId("b") as HTMLDialogElement | null)?.open;
+        const aAfter = shown("a");
+        if (screen.queryByTestId("bclose")) await user.click(byId("bclose"));
+        if (modal === "consumer") await user.click(byId("plainclose"));
+        await sleep(300);
+        await user.click(byId("atrigger"));
+        await sleep(400);
+        report(`dialog modal=${modal} ${gesture}`, { errors, facts, log, dialogOpen, aAfter, aReopened: shown("a"), expanded: byId("atrigger").getAttribute("aria-expanded") });
+      });
+
+  it("tooltip on popover trigger, Escape returns focus", async () => {
+    addStyle(css);
+    const errors = trapErrors();
+    leaveActEnvironment();
+    render(
+      <Popover.Root>
+        <Tooltip.Root>
+          <Tooltip.Trigger render={<Popover.Trigger data-testid="atrigger" />}>A</Tooltip.Trigger>
+          <Tooltip.Popup data-testid="tip">tip</Tooltip.Popup>
+        </Tooltip.Root>
+        <Popover.Popup data-testid="a" aria-label="A"><button data-testid="inner">in</button></Popover.Popup>
+      </Popover.Root>,
+    );
+    await user.tab();
+    await sleep(100);
+    const tipOnFocus = shown("tip");
+    await user.keyboard("{Enter}");
+    await sleep(200);
+    const aOpen = shown("a");
+    const active1 = document.activeElement?.getAttribute("data-testid");
+    await user.keyboard("{Escape}");
+    await sleep(1200);
+    report("tooltip", { errors, tipOnFocus, aOpen, active1, aAfter: shown("a"), tipAfter: shown("tip"), active: document.activeElement?.getAttribute("data-testid") });
+  });
+  it("report", () => { throw new Error("\n" + reports.join("\n")); });
+});

@@ -1,0 +1,162 @@
+import { act, render, screen } from "@testing-library/react";
+import { Activity, useState } from "react";
+import { describe, expect, it } from "vitest";
+import { server } from "vitest/browser";
+import { mouse } from "../__tests__/browser-commands.js";
+import { addStyle, leaveActEnvironment, onCleanup, sleep } from "../__tests__/browser-helpers.js";
+import { user } from "../__tests__/browser-user.js";
+import { Dialog } from "../dialog/index.js";
+import { Popover } from "../popover/index.js";
+import { Toast, toast } from "../toast/index.js";
+
+const byId = (id: string) => screen.getByTestId(id);
+const shown = (id: string) => byId(id).matches(":popover-open");
+const reports: string[] = [];
+const report = (name: string, data: unknown) =>
+  reports.push(`PROBE ${server.browser} ${name}: ${JSON.stringify(data)}`);
+
+function trapErrors() {
+  const errors: string[] = [];
+  const onError = (event: ErrorEvent) => {
+    errors.push(String(event.error?.name) + ": " + String(event.error?.message));
+    event.preventDefault();
+  };
+  window.addEventListener("error", onError);
+  onCleanup(() => window.removeEventListener("error", onError));
+  return errors;
+}
+async function clickAt(x: number, y: number, inAct: boolean) {
+  if (inAct) await act(async () => { await mouse.click(x, y, "left"); });
+  else await mouse.click(x, y, "left");
+}
+const css = `[popover]{margin:0;padding:8px;border:1px solid;inset:auto;top:100px;left:100px} [data-testid=pad]{height:60px;width:200px} dialog{top:300px}`;
+
+describe("307 probes", () => {
+  for (const gesture of ["click", "Escape"] as const)
+  it(`library-free ${gesture}`, async () => {
+    addStyle(css);
+    const host = document.createElement("div");
+    host.innerHTML = `<div id=p popover>P</div><div id=m popover=manual>M</div><div id=a popover>A2</div><dialog id=dm>dm</dialog><dialog id=dn>dn</dialog>`;
+    document.body.append(host);
+    onCleanup(() => host.remove());
+    const q = (id: string) => host.querySelector<HTMLElement>("#" + id)!;
+    const log: string[] = [];
+    const attempt = (name: string, fn: () => void) => {
+      try { fn(); log.push(name + ":ok"); } catch (e) { log.push(name + ":" + (e as Error).name); }
+    };
+    q("p").addEventListener("toggle", (e) => log.push("toggle@p:" + (e as ToggleEvent).newState));
+    q("p").addEventListener("beforetoggle", (e) => {
+      if ((e as ToggleEvent).newState !== "closed") return;
+      log.push("before@p");
+      const ch = new MessageChannel();
+      ch.port1.onmessage = () => { log.push("message"); attempt("message-show-m", () => { q("m").hidePopover(); q("m").showPopover(); }); };
+      ch.port2.postMessage(0);
+      setTimeout(() => { log.push("timeout0"); attempt("timeout-show-a", () => q("a").showPopover()); }, 0);
+      requestAnimationFrame(() => log.push("raf"));
+      queueMicrotask(() => {
+        log.push("microtask p-open=" + q("p").matches(":popover-open"));
+        attempt("manual", () => q("m").showPopover());
+        attempt("auto", () => q("a").showPopover());
+        attempt("showModal", () => (q("dm") as HTMLDialogElement).showModal());
+        attempt("show", () => (q("dn") as HTMLDialogElement).show());
+        attempt("hide-other", () => q("m").hidePopover());
+      });
+    });
+    q("p").showPopover();
+    await sleep(50);
+    if (gesture === "click") await mouse.click(5, 5, "left"); else await user.keyboard("{Escape}");
+    await sleep(300);
+    report("library-free " + gesture, log);
+    (q("dm") as HTMLDialogElement).close();
+    (q("dn") as HTMLDialogElement).close();
+  });
+
+  for (const inAct of [false, true])
+    for (const kind of ["popover-mount", "popover-mount-controlled", "dialog-modal", "dialog-nonmodal", "toast", "activity-307"] as const)
+      it(`library ${kind} act=${inAct}`, async () => {
+        addStyle(css);
+        const errors = trapErrors();
+        if (!inAct) leaveActEnvironment();
+        const facts: boolean[] = [];
+        function App() {
+          const [showB, setShowB] = useState(false);
+          const [visible, setVisible] = useState(true);
+          const onA = (open: boolean) => {
+            facts.push(open);
+            if (open) return;
+            if (kind === "toast") toast({ title: "closed" });
+            else if (kind === "activity-307") { setVisible(false); queueMicrotask(() => setVisible(true)); }
+            else setShowB(true);
+          };
+          return (
+            <>
+              <Toast.Viewport data-testid="viewport">{({ toasts }) => toasts.map((t) => <Toast.Root key={t.id} toast={t}><Toast.Title /></Toast.Root>)}</Toast.Viewport>
+              {kind === "activity-307" ? (
+                <Activity mode={visible ? "visible" : "hidden"}>
+                  <Popover.Root>
+                    <Popover.Trigger data-testid="ptrigger">Parent</Popover.Trigger>
+                    <Popover.Popup data-testid="parent" aria-label="Parent">
+                      <div data-testid="pad">pad</div>
+                      <Popover.Root onOpenChange={onA}>
+                        <Popover.Trigger data-testid="atrigger">A</Popover.Trigger>
+                        <Popover.Popup data-testid="a" aria-label="A">a</Popover.Popup>
+                      </Popover.Root>
+                    </Popover.Popup>
+                  </Popover.Root>
+                </Activity>
+              ) : (
+                <Popover.Root onOpenChange={onA}>
+                  <Popover.Trigger data-testid="atrigger">A</Popover.Trigger>
+                  <Popover.Popup data-testid="a" aria-label="A">a</Popover.Popup>
+                </Popover.Root>
+              )}
+              {showB && kind === "popover-mount" && (
+                <Popover.Root defaultOpen>
+                  <Popover.Trigger>B</Popover.Trigger>
+                  <Popover.Popup data-testid="b" aria-label="B">b</Popover.Popup>
+                </Popover.Root>
+              )}
+              {showB && kind === "popover-mount-controlled" && (
+                <Popover.Root open openChangeAction={() => {}}>
+                  <Popover.Trigger>B</Popover.Trigger>
+                  <Popover.Popup data-testid="b" aria-label="B">b</Popover.Popup>
+                </Popover.Root>
+              )}
+              {showB && (kind === "dialog-modal" || kind === "dialog-nonmodal") && (
+                <Dialog.Root defaultOpen modal={kind === "dialog-modal"}>
+                  <Dialog.Popup data-testid="b" aria-label="B">b<button>x</button></Dialog.Popup>
+                </Dialog.Root>
+              )}
+            </>
+          );
+        }
+        render(<App />);
+        if (kind === "activity-307") {
+          await user.click(byId("ptrigger"));
+          await sleep(100);
+        }
+        await user.click(byId("atrigger"));
+        await sleep(100);
+        expect(shown("a")).toBe(true);
+        if (kind === "activity-307") {
+          const r = byId("pad").getBoundingClientRect();
+          const f = window.frameElement?.getBoundingClientRect();
+          await clickAt((f?.left ?? 0) + r.left + 5, (f?.top ?? 0) + r.top + 5, inAct);
+        } else {
+          const f = window.frameElement?.getBoundingClientRect();
+          await clickAt((f?.left ?? 0) + 400, (f?.top ?? 0) + 400, inAct);
+        }
+        await sleep(400);
+        const b = screen.queryByTestId("b");
+        report(`${kind} act=${inAct}`, {
+          errors,
+          facts,
+          rootAlive: screen.queryByTestId("atrigger") !== null,
+          b: b === null ? null : b.matches(":popover-open") || (b as HTMLDialogElement).open === true,
+          parent: kind === "activity-307" && screen.queryByTestId("parent") ? shown("parent") : undefined,
+          viewport: screen.queryByTestId("viewport")?.matches(":popover-open"),
+          toasts: screen.queryByTestId("viewport")?.textContent,
+        });
+      });
+  it("report", () => { throw new Error("\n" + reports.join("\n")); });
+});

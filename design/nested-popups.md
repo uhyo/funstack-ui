@@ -204,6 +204,12 @@ gate still counts it as stepped out (and returning, when committed open): `isSte
 shows it again or finds it closed. That is harmless: such a popup is no open still pending
 either (2.7), and the re-open of a refused fact is quiet anyway (8.2).
 
+Another popover's hide can be under way instead: a nested Popover's `onOpenChange(false)` that
+hides a boundary around its parent and reveals it in a microtask. The parent is not closing, so
+it steps out (a hide inside a hide is allowed), and the reveal's apply effect shows it inside
+the nested popup's hide, which the platform blocks. It comes back a task later, still without
+moving focus, and what is open inside it comes back with it (conventions 3.9.2.3, #307).
+
 ## 4. Panels are layers
 
 `Accordion.Panel`, `Collapsible.Panel` and a `Tabs.Panel` with `keepMounted="until-found"` hide

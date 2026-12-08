@@ -23455,6 +23455,105 @@ Review nits (`memo/reviewer/review-304.md`, before the merge):
   commit).
 - F1 (a show inside another popover's hide, through a parent's step out) is #307.
 
+## 2026-12-09, #306: a lightDismiss dialog joins the outside-press registry (`dev/306`)
+
+**Amended: conventions 3.9.17 (Dialog and Drawer with `lightDismiss`), 3.9.16.2.1 (the "press
+outside both" row: the #306 exception removed), dialog.md 7.** From `memo/reviewer/review-303.md`
+F1.
+
+A non-modal `lightDismiss` Dialog inside a Popover, a right or middle click outside both: only the
+Popover reported, and the Dialog, still open in state, came back when the Popover opened again
+(Chromium and Firefox measured; a left click closed both). The Popover's close
+(`outside-press.ts`, document listener) hid it through `hideLayer`, which stepped the dialog out
+in the same dispatch, before the Dialog's own listener (`listenDialogOutsidePress`, window,
+bubble) ran and found it closed. The order came from listener phase, right for a popup in a
+dialog and wrong for a dialog in a popup.
+
+Now `listenDialogOutsidePress` registers the dialog, while open, in the registry of
+`outside-press.ts` instead of listening on the window. An entry may bring its own `shown`
+(`dialog.open`), `outside` (the `click`'s notion, unchanged: a modal dialog's `::backdrop`; not
+on the event's composed path of a non-modal one, so the Trigger, and a popup shown from inside
+the dialog but rendered elsewhere, are outside, as for the `click` and native `closedby="any"`)
+and `dismiss`
+(record `{ reason: "dismiss", event }`, `requestClose()`). The innermost-first sort by nesting
+depth then orders dialogs and popover parts together: a Dialog in a Popover is dismissed before
+the Popover's hide (a fact named by the press, reported at its `close` through the #303 kept
+listener when the hide unmounts or hides it); a Popover in a Dialog keeps its order. The facts are
+told Popover first, then Dialog, as for a left click. Drawer (same code) is covered. Native
+`closedby` dialogs keep the listener as before.
+
+Other behaviour change, deliberate: the dialog's middle-button `pointerdown` close now runs in
+the document's capture phase (was the window's bubble phase) and its `contextmenu` close in the
+document's bubble phase (was the window's), as for popover parts; a `stopPropagation()` of the
+middle `pointerdown` inside the page no longer keeps the dialog open (one of the `contextmenu`
+still does). The nesting order reads only the DOM and the element each popup was shown with,
+never `outside`.
+
+Rows: `dialog/dialog-close-kept.browser.test.tsx` row 9 (was the pinned degraded behaviour) is
+now a matrix: right and middle click, Popover `keepMounted` on and off, the Dialog controlled
+above (and uncontrolled with `keepMounted`): both facts named by the press, Popover first, the
+Dialog not shown when the Popover reopens. Row 11 `experimental_closedBy`, row 12 a Drawer, row 13
+the Dialog opened after the Popover (it registers after it, so only the nesting sort gives the
+order), row 14 a Popover opened from a Trigger inside the Dialog and rendered outside it: a left,
+right or middle click in its popup closes the Dialog, as before (review-306 S1).
+`outside-press.test.tsx` (jsdom): a middle `pointerdown` stopped in the page still closes a
+non-modal dialog, a stopped `contextmenu` does not. The "Popover in a lightDismiss Dialog"
+right/middle rows of `fact-order` and `outside-press` keep their order. Mutations (Chromium; the
+first three also Firefox): the old window listener fails rows 9, 11, 12 and the jsdom
+`stopPropagation` row; no sort fails row 13 and the Menu-in-Popover row; the registry's notion of
+outside for a non-modal dialog fails row 14 (right, middle); a reversed sort fails rows 9, 11,
+12, 13; ignoring the entry's `dismiss`, `outside` or `shown` fails the #292 dialog rows and rows
+9 to 13.
+
+## 2026-12-09, #307: a popover show the platform blocks is made a task later (design)
+
+**Added: conventions 3.9.2.3. Amended: conventions 3.9.2.1 ("What it means for a handler"),
+popover.md 2.5 (Show), nested-popups.md 3, toast.md 4.1, tooltip.md (the JS path).** Plan,
+probes and a prototype: `memo/architect/307-plan.md`, `memo/architect/probes-307/`. From
+`memo/reviewer/review-304.md` F1.
+
+The issue as filed: a Popover nested in a Popover, an `<Activity>` around the parent, the
+child's `onOpenChange(false)` hides it and reveals it in a microtask. The parent steps out
+inside the child's hide and the reveal's apply effect calls `showPopover()` there:
+`InvalidStateError` (HTML "show popover" step 2, whatwg/html#12345).
+
+Probing showed the cause is not that path but any library `showPopover()` in a commit inside
+another popover's hide, and that ordinary code reaches it since #295 (a fact is told at the
+closing `beforetoggle`, and the state its handler sets commits in the microtask after the
+listener, inside the hide). Measured on master in Chromium and Firefox, a click outside, also
+outside `act`:
+
+- `onOpenChange(false)` that mounts a Popover open (`defaultOpen` or `open`): the error is
+  thrown from the layout effect and, with no error boundary, the root unmounts.
+- `onOpenChange(false)` that calls `toast()`: no error (the Viewport caught it) and the toast
+  never appeared: the region stayed hidden.
+- `showModal()` and `show()` are not blocked: the Dialog parts are unchanged.
+
+Decided: the library's `showPopover()` calls go through one helper that recognises the blocked
+call (the throw, on a connected hidden element with `popover`), and the show is made again a
+timer task later: for a popover part by a commit of the Popup, so the apply effect decides
+again; for the toast region by a commit of the Viewport; for Tooltip by a zero-delay open
+timer. `quietNextShow` is put back; the layer gate is not told the popup was shown. Three
+blocked shows in a row of one Popup are thrown.
+
+Rejected: a document-level record of running hides that defers library shows. It hears only
+the hides whose `beforetoggle` it listens to, a hide has no event at its end (a record cleared
+in the next task also defers a show right after a script's `hidePopover()`, which is allowed:
+Menu's move and the toast re-raise would need an exemption), and it does not cover a show
+inside another popover's show. The throw is the exact signal in every engine.
+
+Not part of this entry (found by the same probes, to be filed as its own issue): a dialog shown
+inside a popover's hide (`onOpenChange(false)` that mounts a Dialog open, or calls a plain
+`<dialog>`'s `showModal()`) hides the popover by a nested hide, the outer hide returns early
+and **no `toggle` is fired**: `awaitingClose` stays set and the Popover cannot be opened again
+(Chromium and Firefox). 3.9.2.1's "the `toggle` event follows a task later" does not hold
+there; that sentence is left as it is until that issue is designed.
+
+Prototype (`memo/architect/probes-307/prototype.diff`, without the counter), Chromium and
+Firefox: the reviewer's matrix B 24 of 24 (9 of the 12 flash rows threw before), the two
+mounted-open rows and the toast row pass, jsdom suites pass, and so do the browser files of
+`internal/overlay`, `popover`, `menu`, `toast` and `tooltip` (WebKit not run).
+
 ## 2026-12-09, #305: every opening starts at `returnValue === ""` (`dev/305`)
 
 **Amended: dialog.md 8.2 (new paragraph) and 2.7 (the fact's `returnValue`).** Issue from the

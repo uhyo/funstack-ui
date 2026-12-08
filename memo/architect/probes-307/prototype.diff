@@ -1,0 +1,176 @@
+diff --git a/packages/ui/src/internal/overlay/use-apply-open-state.ts b/packages/ui/src/internal/overlay/use-apply-open-state.ts
+index dcdda632..dc2217ac 100644
+--- a/packages/ui/src/internal/overlay/use-apply-open-state.ts
++++ b/packages/ui/src/internal/overlay/use-apply-open-state.ts
+@@ -43,7 +43,7 @@ export interface ApplyOpenStateOptions<Popup extends HTMLElement> {
+    */
+   readonly hiddenByLayerShow: boolean;
+   /** The library's own show: initial focus, the refused re-open, the platform call. */
+-  readonly show: (element: Popup) => void;
++  readonly show: (element: Popup) => boolean | void;
+   /**
+    * The library's own hide, after the echo was marked: the platform call (with its CSS
+    * transition cut), then the focus-return fallback for a close commit that unmounted the
+@@ -193,7 +193,7 @@ export function useApplyOpenState<Popup extends HTMLElement>(
+   const showNow = (element: Popup, quiet: boolean): void => {
+     gate.stepOutNested(true);
+     if (quiet) flags.markQuiet();
+-    show(element);
++    if (show(element) === false) return;
+     gate.shown();
+     gate.quietly(quiet, () => {
+       gate.flush();
+diff --git a/packages/ui/src/internal/overlay/use-popover-popup.ts b/packages/ui/src/internal/overlay/use-popover-popup.ts
+index 71a8ecad..bbfa81d2 100644
+--- a/packages/ui/src/internal/overlay/use-popover-popup.ts
++++ b/packages/ui/src/internal/overlay/use-popover-popup.ts
+@@ -20,6 +20,7 @@ import { useApplyOpenState } from "./use-apply-open-state.js";
+ import { hideLayer } from "./layer-gate.js";
+ import type { WhenHidden } from "./layer-gate.js";
+ import { isPopoverOpen } from "./popover-open.js";
++import { tryShowPopover } from "./popover-show.js";
+ import { paragraphBreakMessage } from "../paragraph-break.js";
+ import { useElementCheck } from "../use-element-check.js";
+ import { useClosedDisplayCheck } from "./closed-display-check.js";
+@@ -223,6 +224,9 @@ export function usePopoverPopup(
+   // refused fact on a popup hidden before the toggle of its show" in fact-order.browser.test.tsx
+   // fails without it (Chromium); other rows pass without it.
+   const [, commitHideEnd] = useReducer((n: number) => n + 1, 0);
++  const [, commitBlockedShow] = useReducer((n: number) => n + 1, 0);
++  const blockedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
++  const mounted = useMountedRef();
+ 
+   // Whether the content unmounted while holding focus since the popup was last shown.
+   const contentProbe = useContentFocusProbe(popupRef);
+@@ -261,12 +265,14 @@ export function usePopoverPopup(
+     return target === null ? null : { target, quiet: false };
+   };
+ 
+-  const showPopup = (element: HTMLElement): void => {
++  const showPopup = (element: HTMLElement): boolean => {
+     // A quiet show never moves focus (the re-open of a refused fact, #155, #156; a return,
+     // conventions 3.9.16.3; HoverCard's every show): no initial focus target, and the popup is
+     // `inert` for the call (showWithFocus), whether the focusing steps are the dialog focusing
+     // steps of a `<dialog>` (Popover's default) or a consumer's own `autofocus` in any popup.
+-    const quiet = flags.takeQuiet() || options.quietShow === true;
++    const tookQuiet = flags.takeQuiet();
++    const quiet = tookQuiet || options.quietShow === true;
++    let blocked = false;
+     const focus = quiet ? null : resolveFocusTarget(element);
+     // Otherwise the popover focusing steps honour `autofocus` (and run the dialog focusing steps
+     // for a <dialog>, in every engine). Never `.focus()` (6.1) except for the quiet target above.
+@@ -283,17 +289,28 @@ export function usePopoverPopup(
+               : (interest.interestSource() ?? triggerRef.current);
+           const used = source != null && source.isConnected ? source : null;
+           shownSource.current = used;
+-          withCssTransitionCut(element, hasTransition, () =>
+-            element.showPopover(used !== null ? { source: used } : undefined),
+-          );
++          withCssTransitionCut(element, hasTransition, () => {
++            blocked = !tryShowPopover(element, used !== null ? { source: used } : undefined);
++          });
+         } finally {
+           opening.current = false;
+         }
+       },
+     });
++    if (blocked) {
++      if (tookQuiet) flags.markQuiet();
++      if (blockedTimer.current === null) {
++        blockedTimer.current = setTimeout(() => {
++          blockedTimer.current = null;
++          if (mounted.current) commitBlockedShow();
++        }, 0);
++      }
++      return false;
++    }
+     if (focus?.quiet === true && isPopoverOpen(element) && element.contains(focus.target)) {
+       focus.target.focus({ focusVisible: false } as FocusOptions);
+     }
++    return true;
+   };
+ 
+   const reshow = (): boolean => {
+@@ -545,8 +562,6 @@ export function usePopoverPopup(
+     }
+   };
+ 
+-  // Whether the Popup is mounted, for the #159 replay.
+-  const mounted = useMountedRef();
+ 
+   const onToggle = (event: Event): void => {
+     const element = popupRef.current;
+diff --git a/packages/ui/src/toast/toast-viewport.tsx b/packages/ui/src/toast/toast-viewport.tsx
+index 137c710f..ffe47703 100644
+--- a/packages/ui/src/toast/toast-viewport.tsx
++++ b/packages/ui/src/toast/toast-viewport.tsx
+@@ -1,5 +1,5 @@
+ "use client";
+-import { use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
++import { use, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
+ import type { ComponentPropsWithRef, CSSProperties, FocusEvent, ReactNode } from "react";
+ import { createPortal } from "react-dom";
+ import { DialogContext } from "../dialog/dialog-context.js";
+@@ -8,6 +8,7 @@ import { callUrgentHandler } from "../internal/action/call-urgent-handler.js";
+ import { dataAttr } from "../internal/data-attr.js";
+ import { useClosedDisplayCheck } from "../internal/overlay/closed-display-check.js";
+ import { isPopoverOpen } from "../internal/overlay/popover-open.js";
++import { tryShowPopover } from "../internal/overlay/popover-show.js";
+ import type { ChangeReason, RenderProp, StateValue } from "../internal/types.js";
+ import { useDevAdvice, useDevWarning } from "../internal/use-dev-warning.js";
+ import { animationBaseline } from "../internal/overlay/use-exit-animation.js";
+@@ -171,6 +172,15 @@ export function ToastViewport({
+   /** Per closing toast: the animations already running before `data-ending` applied. */
+   const exitBaselines = useRef(new Map<string, ReadonlySet<Animation>>());
+   const addedSinceEffect = useRef(false);
++  const [, commitBlockedShow] = useReducer((n: number) => n + 1, 0);
++  const blockedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
++  const showRegion = (region: HTMLElement): void => {
++    if (tryShowPopover(region) || blockedTimer.current !== null) return;
++    blockedTimer.current = setTimeout(() => {
++      blockedTimer.current = null;
++      commitBlockedShow();
++    }, 0);
++  };
+   const mounted = useRef(false);
+ 
+   const latest = useLatest({ limit, duration, hotkey, announce });
+@@ -422,12 +432,12 @@ export function ToastViewport({
+       const open = isPopoverOpen(region);
+       try {
+         if (current.length > 0) {
+-          if (!open) region.showPopover();
++          if (!open) showRegion(region);
+           else if (addedSinceEffect.current) {
+             // Re-raise to the top of the top layer, above a menu or popover opened since
+             // (design 4.2). No style flush in between, so nothing is re-created.
+             region.hidePopover();
+-            region.showPopover();
++            showRegion(region);
+           }
+         } else if (open) {
+           region.hidePopover();
+diff --git a/packages/ui/src/tooltip/use-tooltip-interaction.ts b/packages/ui/src/tooltip/use-tooltip-interaction.ts
+index 82d57be5..e922ad48 100644
+--- a/packages/ui/src/tooltip/use-tooltip-interaction.ts
++++ b/packages/ui/src/tooltip/use-tooltip-interaction.ts
+@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent } from "react";
+ import { consumeEscape, createEscapeRecord, isEscapeRequest } from "../internal/escape-key.js";
+ import { isPopoverOpen } from "../internal/overlay/popover-open.js";
+ import { syncPresence } from "../internal/form/sync-presence.js";
++import { tryShowPopover } from "../internal/overlay/popover-show.js";
+ import { createDelayedPair } from "../internal/use-delayed-pair.js";
+ 
+ export interface TooltipInteractionOptions {
+@@ -114,7 +115,10 @@ function attachInteraction(
+   const clear = timers.cancel;
+   const show = () => {
+     if (isOpen(popup) || !popup.isConnected || !trigger.isConnected) return;
+-    popup.showPopover({ source: trigger });
++    if (!tryShowPopover(popup, { source: trigger })) {
++      timers.open(0, show);
++      return;
++    }
+     listenDocument(true);
+   };
+   const hide = () => {
