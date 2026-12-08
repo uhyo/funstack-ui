@@ -23309,3 +23309,59 @@ short-lived. Tooltip and HoverCard keep removing `interestfor` while `disabled`;
 that pin the dead trigger stay, and are dropped when Chromium fixes #273. The considered
 workaround (keep the attribute, cancel the opening `beforetoggle` while disabled; reviewer probe
 in `memo/reviewer/review-289.md` F1) is recorded in tooltip.md 2.1 for a later revisit.
+
+## 2026-12-08, #303: a dialog's `close` is always heard (design)
+
+**Amended: conventions 3.9.2 (what a removal is), 3.9.2.1 (the dialog's event, a new table),
+3.9.16.2.1 (the last row's text); dialog.md 2.3, 2.5.** Issue #303 and review-295 R2. Platform
+facts: `memo/platform-researcher/upstream-303-304.md` and the probe in
+`memo/architect/probes-303/` (Chromium 156, Firefox 157; WebKit not run).
+
+The problem. A non-modal `lightDismiss` Dialog inside a popover part, one press outside both.
+The popover's `toggle` and the dialog's `close` are tasks of different sources with no order in
+HTML (whatwg/html#9046): Chromium fires the `close` first, Firefox and WebKit the `toggle`. In
+those two the end of the Popover's hide comes between the dialog's closing `beforetoggle` and
+its `close`, and it removes the Dialog's listeners: without `keepMounted` the Dialog unmounts
+and its fact was lost (taken for a removal); with `keepMounted` the `<Activity>` hide detached
+the ref, the `close` reached nobody, `awaitingClose` stayed set and the Dialog could never be
+shown again. Neither engine is wrong; the Popup's listener handling was.
+
+The rule now: the `close` listener stays on the element from the closing `beforetoggle` until
+that event has come, through a detached ref and through an unmount. The event fires on a
+hidden and on a removed `<dialog>` (measured). So:
+
+- both facts are told in every engine, `Popover` then `Dialog`, with the `close` event and the
+  close's `returnValue`;
+- the wait always ends, for a dismissal and for the library's own `close()` (an echo whose
+  listener was detached left the `libraryClose` marker and the wait behind, the same stuck
+  Dialog);
+- a Dialog that unmounted between the two events still calls `onOpenChange(false)`: it was
+  dismissed before it was removed. 3.9.2 said that a removal is no fact; it now says what a
+  removal is (of a popup still shown);
+- heard while detached, the event moves no focus.
+
+Changed behaviour a consumer can see: in Firefox and WebKit a Dialog inside a popover part that
+the same press closes reports its dismissal (before: nothing), possibly after it unmounted; a
+controlled Dialog whose state lives above the popover part is therefore not shown again when the
+popover part opens again. Chromium is unchanged.
+
+Rejected: the fact at the dialog's closing `beforetoggle`, as #295 did for popover parts
+(the researcher's suggestion). The event is final, but the close is not done there (measured):
+`returnValue` is written after it, so a script `close(v)` would report the old value; a modal
+dialog is still modal, so a handler cannot focus anything outside it and the platform's focus
+return comes later, which breaks a handler that moves focus today; the microtask after the
+listener is inside the close in Chromium and after it in Firefox, a new engine difference for
+the fact's commit; and `details.event` would change for Dialog, AlertDialog and Drawer. A
+popover part has none of the first three. The entry "2026-12-08, #295: a popover part's fact is
+told at its closing `beforetoggle` (design)" gave `cancel` as one reason to stay at `close`; that
+one does not hold (`beforetoggle` comes after `cancel`), the reasons are the ones here.
+
+Rejected: a report at detach (the issue's first idea). It runs inside a commit, before the
+event, gives `details.event` `undefined` in two engines, and needs a guard against the `close`
+that still comes.
+
+Not changed: the #159 replay for a replaced element (a timer, `details.event` `undefined`),
+although the old element's `close` does fire: `PopupFlags.attach` is shared with the popover
+parts. A dialog removed while still shown reports nothing, as before.
+
+Plan for the implementation, with the test rows and the mutations: `memo/architect/303-plan.md`.

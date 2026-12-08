@@ -309,7 +309,8 @@ dispatches `false` with `createActionDetails(event, { reason, returnValue })`. T
 (2.5) performs the close once the dispatch has committed and nothing is in flight.
 
 **The fact path.** The Popup listens to the native `close` event (filtered to `event.target
-=== dialog`, as every native listener). The library's own `close()` (a settled part-initiated
+=== dialog`, as every native listener). The listener stays until the `close` of a close that
+has begun has come, also when the ref was detached or the Popup unmounted in between (2.5). The library's own `close()` (a settled part-initiated
 close, a controlled close, a refused pre-hydration open) is recognised **by its source**: the
 apply effect sets the `libraryClose` marker right before calling `close()`, and the `close`
 listener consumes it a task later and reports nothing. (Recognising the echo by `!intended()`
@@ -470,6 +471,18 @@ first. Nothing is replayed once the Popup has unmounted; a Popup a Suspense boun
 ref detached, still mounted) still gets the replay, as the fact happened before the hide. Refs attach in the layout phase, children
 first, so the attach runs before the Popup's own apply effect: that effect must stay in an
 ancestor of the `<dialog>`. The same element attached again (a new merged ref) changes nothing.
+
+**The `close` listener outlives the ref** (conventions 3.9.2.1, #303). While a close waits for its
+`close` event (`awaitingClose`: a dismissal or the library's own `close()`), the ref's cleanup
+leaves the `close` listener on the element, and the listener removes itself once it has heard
+that event with the ref no longer on the element. So an `<Activity>` that hides the Popup in the
+task between the two events, or an unmount there, loses neither the fact nor the end of the
+wait, and the `libraryClose` marker never outlives its close. The listener is one function per
+Popup instance, so the same element attached again adds no second one; a different element
+attached drops it from the old one (the replay above takes over). Heard while the ref is
+detached, the event does everything but the focus work of 6.2: what hid or removed the Popup
+decides where focus goes. A step out's event (tagged, #258) is skipped before anything is
+removed.
 
 The wait is also set by the library's own `close()`, so a re-open committed before that close's
 `close` event (a controlled parent that sets `open={false}` and then `open={true}` within one
