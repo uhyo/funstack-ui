@@ -4,9 +4,9 @@
 // hidden or removed `<dialog>`, as Chromium and Firefox do (measured), so a render between the
 // close and its event (an `<Activity>` that hides the Popup, an unmount) is one synchronous step.
 // The cross-engine rows (a popover part's `toggle` doing that hide or unmount) are in
-// internal/overlay/fact-order.browser.test.tsx.
+// dialog-close-kept.browser.test.tsx.
 import { act, render, screen } from "@testing-library/react";
-import { Activity, startTransition, useState } from "react";
+import { Activity, startTransition, Suspense, use, useState } from "react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { flushTasks, setupUser } from "../__tests__/helpers.js";
@@ -290,6 +290,61 @@ describe("the close listener outlives a detached ref (#303)", () => {
       if (hidden) act(() => controls.setVisible(false));
       await flushTasks(2);
       expect(onOpenChange).toHaveBeenCalledTimes(1);
+      expect(document.activeElement).toBe(hidden ? document.body : trigger());
+    });
+  }
+
+  // Review N3: the #159 replay runs the focus work only while the Popup's element is attached. A
+  // Suspense fallback hides the new element (its ref detached, the Popup still mounted, so the
+  // replay runs); an `<Activity>` hide would stop the Popup's passive effects and skip the replay.
+  for (const hidden of [true, false]) {
+    it(`row 6b: a remount mid-close, ${hidden ? "then a Suspense fallback before the replay: the replay moves no focus" : "(control) attached at the replay: focus returns to the Trigger"}`, async () => {
+      const user = setupUser();
+      const onOpenChange = vi.fn<OpenChange>();
+      const never = new Promise<never>(() => {});
+      function Suspend(): ReactNode {
+        return use(never);
+      }
+      let setTransition!: (on: boolean) => void;
+      let setSuspended!: (suspended: boolean) => void;
+      function Remounting() {
+        const [on, setOn] = useState(false);
+        const [suspended, setSus] = useState(false);
+        setTransition = setOn;
+        setSuspended = setSus;
+        return (
+          <Dialog.Root defaultOpen={false} modal={false} onOpenChange={onOpenChange}>
+            <Dialog.Trigger data-testid="trigger">Open</Dialog.Trigger>
+            <Suspense fallback={<span data-testid="fallback" />}>
+              {suspended && <Suspend />}
+              <Dialog.Popup
+                data-testid="popup"
+                aria-label="Notes"
+                transition={on ? { default: "none" } : undefined}
+              >
+                <button data-testid="inside">Inside</button>
+              </Dialog.Popup>
+            </Suspense>
+          </Dialog.Root>
+        );
+      }
+      render(<Remounting />);
+      await openWithTrigger(user);
+      const first = popup();
+      act(() => screen.getByTestId("inside").focus());
+      // One task: the close begins with focus inside, focus goes to `<body>`, the element remounts
+      // (its `close` is replayed a task later) and, in the row, a fallback hides the new one.
+      first.requestClose();
+      act(() => (document.activeElement as HTMLElement).blur());
+      act(() => setTransition(true));
+      expect(popup()).not.toBe(first);
+      if (hidden) {
+        act(() => setSuspended(true));
+        expect(screen.getByTestId("fallback")).toBeInTheDocument();
+      }
+      await flushTasks(3);
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+      expect(onOpenChange.mock.calls[0]![1].event).toBeUndefined();
       expect(document.activeElement).toBe(hidden ? document.body : trigger());
     });
   }

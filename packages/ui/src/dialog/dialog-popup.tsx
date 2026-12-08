@@ -643,8 +643,14 @@ export function useDialogPopup(
       // lost fact is replayed a timer task later, unless the Popup unmounted meanwhile; also while
       // a Suspense boundary hides it (the fact happened before the hide).
       flags.attach(element, (lost) => {
+        // The focus work only while the Popup's element is attached: a Suspense hide that
+        // detached the new one before this task leaves focus to what hid it (conventions 3.9.2.1).
         if (mounted.current) {
-          handlers.current.handleClose(lost as HTMLDialogElement, undefined, true);
+          handlers.current.handleClose(
+            lost as HTMLDialogElement,
+            undefined,
+            popupRef.current !== null,
+          );
         }
       });
       // A listener kept on another element (a remount mid-close): the replay above takes over, so

@@ -23368,6 +23368,9 @@ Plan for the implementation, with the test rows and the mutations: `memo/archite
 
 ## 2026-12-08, #303 implemented (`dev/303`)
 
+**Amended: conventions 3.9.16.2.1 (a pointer to #306 after the last table row).** Review:
+`memo/reviewer/review-303.md`.
+
 Implements "2026-12-08, #303: a dialog's `close` is always heard (design)"
 (`memo/architect/303-plan.md`). Notes in `memo/developer/issue-303.md`. Only
 `packages/ui/src/dialog/dialog-popup.tsx` changed in source.
@@ -23399,7 +23402,13 @@ Deviations from the plan, for the architect:
   Firefox, the Popover's right-click close steps the dialog out (`hideLayer`) inside the same
   `contextmenu` dispatch, before the Dialog's own `contextmenu` listener, which finds the dialog
   closed. No Dialog fact; the dialog is still open in state and comes back when the Popover
-  opens again (#258 step out). Not this issue's path; the row pins it.
+  opens again (#258 step out). Not this issue's path; the row pins it as a known exception to
+  3.9.16.2.1 ("a press outside both": both facts) and 3.9.17, tracked in #306 (a right or
+  middle click outside both closes only the Popover); 3.9.16.2.1 now points to #306.
 - Browser row 6 (a Dialog in a Menu's popup) is skipped: no such stack in the suite.
+- The #159 replay passes whether the Popup's element is attached (`popupRef.current !== null`)
+  instead of `true`, so a Suspense fallback that detached the new element before the replay
+  leaves focus alone, as for a kept listener heard while detached (review N3; jsdom row 6b,
+  caught by reverting to `true`).
 - jsdom row 7 checks focus on `<body>` at the event rather than on a field outside: rule 1 leaves
   focus outside the dialog alone, attached or not, so a field outside tells nothing.

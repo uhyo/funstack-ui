@@ -269,8 +269,10 @@ describe("a dialog's close is heard after its popover part hid or removed it (#3
   // steps the popups shown inside it out first (`hideLayer`), synchronously in the same
   // `contextmenu` dispatch, before the Dialog's own `contextmenu` listener runs, which then
   // finds the dialog closed. So the Dialog is stepped out (#258), not dismissed: no fact, still
-  // open in state, and it comes back when the Popover opens again. Not this issue's path (no
-  // close of the Dialog's own is waiting); pinned so a change shows.
+  // open in state, and it comes back when the Popover opens again. A known exception to
+  // conventions 3.9.16.2.1 ("a press outside both": both facts) and 3.9.17 (a `lightDismiss`
+  // Dialog closes on a right or middle click outside), tracked in #306. Not this issue's path
+  // (no close of the Dialog's own is waiting); pinned so the fix of #306 shows here.
   it("row 9: a right click outside both (#292), keepMounted Popover: the Popover's fact; the Dialog steps out and comes back with it", async () => {
     const { order, handler } = closes();
     render(
