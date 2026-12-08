@@ -23202,3 +23202,36 @@ Rejected: replaying a pending close at detach (option 2 of the issue). It restor
 fact but keeps Chromium's outermost-first order.
 
 Plan for the implementation: `memo/architect/295-plan.md`.
+
+## 2026-12-08, #295: three points from the implementation (`dev/295`, design)
+
+**Amended: conventions 3.9.2.2, 3.9.4; combobox.md 5.1 (the `openOnClick` row).** From the
+developer's notes (`memo/developer/issue-295.md`).
+
+1. **Late adoption (3.9.4, "The handler must write state directly").** The rule said a
+   `startTransition(() => setOpen(o))` in `onOpenChange` re-opens the popup and then closes it.
+   That still holds for a dialog. A popover part is told at its `beforetoggle` and re-opened at
+   its `toggle`, so a transition that commits between the two adopts the fact in time and
+   nothing is re-opened. Not a bug: the re-open is tied to the end of the hide, and an update
+   that lands before it is an adoption. The rule now says both outcomes and that which one
+   happens is a matter of timing. The advice is unchanged. The suite row asserts the outcome
+   (closed) and the re-open for dialogs only, which is what the rule promises.
+2. **A click that opens after a light dismiss (3.9.2.2).** The guard of the non-button Trigger
+   is the rule for every click that opens a popover part. The second case is a Combobox input
+   with `openOnClick` clicked through its `<label>` while the listbox is open: before #295 the
+   forwarded click found `true` still intended and did nothing; now `false` is intended at the
+   click, so without the guard the listbox opened again. Confirmed as implemented
+   (`hiddenBeforeToggle()` in the input's click).
+3. **The commit at the end of a popover part's hide (3.9.4).** It is a write of the Popup
+   (`use-popover-popup.ts`), not the Root's `epoch`: the `epoch` is bumped with the fact, which
+   for a popover part is before the hide has ended. The developer's mutation that removes the
+   write failed no row, because the `toggle` listener commits anyway in the common cases: the
+   `shown` mirror goes from `true` to `false`, or the hold is released. It is kept for the case
+   with neither: a refused fact on a popup that was hidden before the `toggle` of its show
+   arrived (the mirror never became `true`) while a CSS exit runs (the hold is not released).
+   There the re-open would wait for the end of the exit. Row to add (browser, engines with a
+   CSS exit): a controlled refusing Popover with a long exit transition; `flushSync` the open,
+   read the popup's box (so the exit can start), `hidePopover()` in the same task; expect
+   `:popover-open` again right after the `toggle` task, long before the exit ends. If that row
+   passes with the write removed, remove the write and report: the rule text then names the
+   mirror and the hold instead.

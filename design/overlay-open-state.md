@@ -180,6 +180,13 @@ by then, so the click would otherwise open the popup again. The Trigger recognis
 the popup being hidden while its `toggle` has not arrived (`hiddenBeforeToggle()`: the `shown`
 mirror is written at the `toggle`, which comes after the `click`).
 
+The same holds for **every click that opens a popover part**: the click of a press that light
+dismissed the popup opens nothing. Besides a non-button Trigger that is a Combobox input with
+`openOnClick` reached through its `<label>`: the press on the label is outside the popup, the
+listbox is dismissed at the release, and the browser then forwards the click to the input
+(`combobox.md` 5.1). A press on the input itself is not a dismissal (the pointer-capture lever
+of the traps below, item 3), and a `<button>` Trigger is spared by the platform.
+
 ### 3.9.3 Uncontrolled: what a fact does
 
 In the listener of the fact's event (3.9.2.1), in this order, in one batch:
@@ -225,8 +232,13 @@ disagree for longer than the hide: the commit that follows its end renders `open
 hidden popup, and the apply effect shows it again (`showPopover({ source })` / `showModal()` /
 `show()`).
 
-- The library forces that commit itself (an urgent internal write, the Root's `epoch`), so the
-  re-open does not depend on the parent re-rendering.
+- The library forces that commit itself, so the re-open does not depend on the parent
+  re-rendering. For a dialog it is the commit of the fact (an urgent internal write, the
+  Root's `epoch`). For a popover part the fact's commit comes too early (the hide has not
+  ended, 3.9.3), so the Popup makes an urgent write of its own in the `toggle` listener. Most
+  hides commit there anyway (the `shown` mirror changes, a hold is released); the write is for
+  the one that would not: a popup hidden before the `toggle` of its show arrived, with a CSS
+  exit running.
 - It happens in the task of the `toggle` / `close` event, when the hide has ended (3.9.3). A
   popover part's parent was told at the `beforetoggle`, a task earlier. The popup was hidden
   for about one task (a frame may paint).
@@ -255,10 +267,20 @@ dismissed is configured on the platform side (Dialog without `lightDismiss`,
 `experimental_closedBy="none"`), and the docs say "adopt a fact's `false`".
 
 **The handler must write state directly.** `onOpenChange={(o) => startTransition(() =>
-setOpen(o))}`, or a `setOpen` after an `await`, leaves `open={true}` in the event's own commit:
-the popup is re-opened and then closed again when the late update lands (with a view transition
-if `transition` is set). No warning can catch it (3.9.13), so the docs of every Root say it next
-to the prop.
+setOpen(o))}`, or a `setOpen` after an `await`, leaves `open={true}` in the event's own commit.
+The popup ends closed, but what happens until the late update lands is not the library's to
+promise:
+
+- **A dialog** is re-opened in that commit and closed again when the late update lands (with a
+  view transition if `transition` is set). Its fact and the end of its hide are one event.
+- **A popover part** is re-opened only if the late update has not landed by the `toggle`, the
+  end of its hide (3.9.3). A transition that React commits between the `beforetoggle` and the
+  `toggle` adopts the fact in time, and nothing is re-opened. One that is held longer (behind
+  another pending action, or after an `await`) is late: the popup comes back and goes again.
+- Until the late update lands, the Trigger keeps `data-open` over a hidden popup.
+
+So a `startTransition` there may work in one run and flash in the next. No warning can catch it
+(3.9.13), so the docs of every Root say it next to the prop.
 
 A controlled parent's own later updates are its own: if a request that was in flight when the
 fact arrived calls `setOpen(true)` after its `await`, the popup opens. The library does not

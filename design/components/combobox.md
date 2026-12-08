@@ -761,7 +761,7 @@ capture (5.4).
 | ArrowDown / ArrowUp while closed | `requestOpen`; after the open commit the first / last enabled option becomes active (ArrowDown with `autoHighlight`: the first is already active) | `"activate"` |
 | Alt+ArrowDown while closed | `requestOpen`; no option becomes active | `"activate"` |
 | Trigger click | toggle against `intended()` (3.3: the press is not a light dismiss, so nothing changed since the user looked); the input is focused | `"activate"` |
-| Pointer click in the input with `openOnClick` | `requestOpen` | `"activate"` |
+| Pointer click in the input with `openOnClick` | `requestOpen`. Not for the click of a press that light dismissed the listbox (a click on the input's `<label>` while open: the press is outside the popup, the listbox closes as a `"dismiss"` fact, and the click the browser forwards to the input opens nothing; conventions 3.9.2.2). A label click while closed opens | `"activate"` |
 | Focus arriving in the input | nothing (APG; `openOnClick` is the pointer-only variant) | |
 | Foreign `showPopover()` / invoker | cancelled at `beforetoggle`, routed through `requestOpen` (Popover 2.2) | `"activate"` |
 | Mount with the popup already open | `"platform"` (Popover 2.4; only script can cause it here) | `"platform"` |
