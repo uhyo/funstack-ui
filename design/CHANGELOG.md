@@ -23454,3 +23454,47 @@ Review nits (`memo/reviewer/review-304.md`, before the merge):
   shows it again. Fails without the step-out guard in Chromium and Firefox (shown in the reveal's
   commit).
 - F1 (a show inside another popover's hide, through a parent's step out) is #307.
+
+## 2026-12-09, #306: a lightDismiss dialog joins the outside-press registry (`dev/306`)
+
+**Amended: conventions 3.9.17 (Dialog and Drawer with `lightDismiss`), 3.9.16.2.1 (the "press
+outside both" row: the #306 exception removed), dialog.md 7.** From `memo/reviewer/review-303.md`
+F1.
+
+A non-modal `lightDismiss` Dialog inside a Popover, a right or middle click outside both: only the
+Popover reported, and the Dialog, still open in state, came back when the Popover opened again
+(Chromium and Firefox measured; a left click closed both). The Popover's close
+(`outside-press.ts`, document listener) hid it through `hideLayer`, which stepped the dialog out
+in the same dispatch, before the Dialog's own listener (`listenDialogOutsidePress`, window,
+bubble) ran and found it closed. The order came from listener phase, right for a popup in a
+dialog and wrong for a dialog in a popup.
+
+Now `listenDialogOutsidePress` registers the dialog, while open, in the registry of
+`outside-press.ts` instead of listening on the window. An entry may bring its own `shown`
+(`dialog.open`), `outside` (a modal dialog's `::backdrop` test; a non-modal one keeps the
+registry's notion, which spares no invokers here, so the Trigger stays outside) and `dismiss`
+(record `{ reason: "dismiss", event }`, `requestClose()`). The innermost-first sort by nesting
+depth then orders dialogs and popover parts together: a Dialog in a Popover is dismissed before
+the Popover's hide (a fact named by the press, reported at its `close` through the #303 kept
+listener when the hide unmounts or hides it); a Popover in a Dialog keeps its order. The facts are
+told Popover first, then Dialog, as for a left click. Drawer (same code) is covered. Native
+`closedby` dialogs keep the listener as before.
+
+Other behaviour changes, deliberate: the dialog's middle-button `pointerdown` close now runs in
+the document's capture phase (was the window's bubble phase) and its `contextmenu` close in the
+document's bubble phase (was the window's), as for popover parts; a `stopPropagation()` of the
+middle `pointerdown` inside the page no longer keeps the dialog open. A non-modal dialog's
+"inside" is now the registry's: in it in the flat tree, or in a popup nested in it through the
+element it was shown with (was: on the event's composed path; the same for every popup the
+library renders, which are DOM descendants of their Root).
+
+Rows: `dialog/dialog-close-kept.browser.test.tsx` row 9 (was the pinned degraded behaviour) is
+now a matrix: right and middle click, Popover `keepMounted` on and off, the Dialog controlled
+above (and uncontrolled with `keepMounted`): both facts named by the press, Popover first, the
+Dialog not shown when the Popover reopens. Row 11 `experimental_closedBy`, row 12 a Drawer, row 13
+the Dialog opened after the Popover (it registers after it, so only the nesting sort gives the
+order). The "Popover in a lightDismiss Dialog" right/middle rows of `fact-order` and
+`outside-press` keep their order. Mutations (Chromium; M1 and M2 also Firefox): the old window
+listener fails rows 9, 11, 12; no sort fails row 13 and the Menu-in-Popover row; a reversed sort
+fails rows 9, 11, 12, 13; ignoring the entry's `dismiss`, `outside` or `shown` fails the #292
+dialog rows and rows 9 to 13.

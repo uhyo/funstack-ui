@@ -1380,8 +1380,8 @@ Menu opened from inside the dialog renders inside its subtree and the top layer 
   while the dialog is open, `listenDialogOutsidePress` (`dialog/dialog-dismiss.ts`) closes it on
   a `contextmenu` (a right-click, Ctrl+click on macOS, the context-menu key) or a middle-button
   `pointerdown` outside it, the same outside as the `click` (the `::backdrop` of a modal dialog;
-  anywhere not in a non-modal one, its Trigger included; inside means on the event's composed
-  path, so content in a shadow root inside the dialog is inside). Press only: the `contextmenu`
+  anywhere not in a non-modal one, its Trigger included; inside means in the dialog in the flat
+  tree, so content in a shadow root inside the dialog is inside, or in a popup nested in it). Press only: the `contextmenu`
   fires at the press on Linux and macOS, so a drag has nothing to protect there; on Windows it
   fires at the release, on the element under it, so a right-button drag that starts inside a
   non-modal dialog and is released outside closes it (the `click` path does not; accepted, PO,
@@ -1392,10 +1392,14 @@ Menu opened from inside the dialog renders inside its subtree and the top layer 
   context menu opens. Where Firefox's native dismissal also takes the press, the library's close
   comes first (at the press) and Firefox's finds the dialog closed; where its `contextmenu`
   follows the release (Windows), Firefox closes first and the listener finds it closed: one
-  report either way. The listeners are on the window, bubble phase, only while the dialog is
-  open, so the document listeners of popups inside the dialog (`outside-press.ts`) run first and
-  each records the press as its own cause before the dialog closes (innermost first). AlertDialog
-  has no light dismiss, so none of this.
+  report either way. While the dialog is open it is an entry of the popover parts' registry
+  (`internal/overlay/outside-press.ts`, conventions 3.9.17: its document listeners, `contextmenu`
+  in the bubble phase, `pointerdown` in the capture phase), so one innermost-first order by
+  nesting covers both (#306): a popup inside the dialog records the press as its own cause before
+  the dialog closes, and a non-modal dialog inside a Popover (or another popover part) is
+  dismissed before that popup's hide would step it out; both are facts named by the press, told
+  Popover first, then the Dialog at its `close` (conventions 3.9.16.2.1). AlertDialog has no
+  light dismiss, so none of this.
 - With the flag on, feature detection is `"closedBy" in HTMLDialogElement.prototype` inside the
   effect that would attach the listeners (never during render; conventions 8). Safari 27.0 fails
   the check and keeps the JS. Graduation: when WebKit ships `closedby`, the flag is removed and
