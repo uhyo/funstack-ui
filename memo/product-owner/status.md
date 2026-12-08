@@ -630,3 +630,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-08 #303/#304 upstream research (d76850cf): neither is a browser flaw; both ours. Comments posted on both issues. Optional low-priority drafts in memo (crbug silent-return quirk, Playwright Firefox key microtask timing).
 2026-12-08 #303 design 5a289afa (fact stays at close; close listener outlives detach/unmount; dialog-popup.tsx only). Q1 kept default (no sync fact), Q2 -> #305 filed, Q3 left. dev-303 and dev-304 running in parallel (dialog vs internal/overlay).
 2026-12-09 #303 merged (83722a5a), closed; #306 filed (right/middle click outside both, pre-existing).
+2026-12-09 #304 merged (764fb8f3), closed; #307 filed (nested variant). Next: report to user; candidates #305, #306, #307, beta.17.
