@@ -74,10 +74,15 @@ deepest first. Which of two things that is follows the one test of conventions 3
 
 ### 2.1 The echo of a popover part's hide: the `libraryHide` marker
 
-A popover part's hide sets the `libraryHide` marker. Its `toggle` listener may not hear that
-hide (an `<Activity>` detached the ref first); the marker is then consumed by the `toggle` of
-its next show, since the next `toggle` of a hidden popover is an open's (only a show and a
-dismissal coalesced into one `toggle` in one task would be misread).
+A popover part's hide sets the `libraryHide` marker. The closing `beforetoggle` of that hide
+fires inside the library's `hidePopover()` call and consumes it: the hide is the library's and
+nothing is told (conventions 3.9.2.1). The `toggle` that follows ends the hide and reports
+nothing either.
+
+Its listeners may not hear that hide (an `<Activity>` detached the ref first). The marker is
+then dropped by the next event the Popup hears for the element: the opening `beforetoggle` of
+its next show, or, for the fallback of conventions 3.9.2.1, a `toggle` with no `beforetoggle`
+before it, which is then the echo.
 
 ### 2.2 The echo of a dialog's close: the tagged `close` event
 
@@ -100,11 +105,11 @@ Nothing is left behind when nobody hears it.
 
 Every hide the library makes of a layer steps out what is shown inside it first, for a popover
 container as for a dialog container. (Or closes it, for the popups of section 6. The one popup
-the walk leaves to the container's own hide is a submenu with its `toggle` listener attached,
+the walk leaves to the container's own hide is a submenu with its listeners attached,
 when its menu is hidden as a close: section 5.)
 
 - **A popover container**: its `hidePopover()` runs "hide all popovers until", which would hide
-  the `auto` popovers inside with their own `toggle` (a dismissal when their listeners hear it,
+  the `auto` popovers inside with their own events (a dismissal when their listeners hear them,
   nothing when the close commit already hid the content); stepped out first, there is nothing
   for it to hide but the submenus of section 5, which close with it. The platform still restores focus to the container's opener when focus was in
   a nested popup (the nested element is a descendant of the container).
@@ -160,10 +165,10 @@ second close.
 `isSteppedOut(element)` of `internal/overlay/layer-gate.ts` tells them apart: hidden by the walk
 or the boundary check, and since then neither shown nor found committed closed by a run of its
 apply effect (the same end as "returns" has, 4.1). The components ask
-`isOpenStillPending` of `internal/overlay/fact-hide.ts`, which also leaves out a popup the browser
-hid whose `toggle` has not arrived (that close is a fact its `toggle` reports; #276). The
-lost-interest request skips that second check: Chromium fires `loseinterest` inside the hide,
-while the popup still reads as shown, so it never runs in that window.
+`isOpenStillPending` of `internal/overlay/fact-hide.ts`. A popup the browser hid whose `toggle`
+has not arrived is not an open still pending either (#276): its fact was told at the
+`beforetoggle` and `false` is intended since, or, when a controlled parent refused it, the
+re-open waits for that `toggle` (conventions 3.9.4).
 
 ### 2.8 Removed with its layer
 
@@ -248,8 +253,9 @@ When the library hides the parent menu as a close (the apply effect's hide, a fa
 hide half of a move), the submenu is closed as a fact instead: committed `false`,
 `onOpenChange(false, { reason: "dismiss" })` once.
 
-- While its `toggle` listener is attached, the parent's own `hidePopover()` hides it and that
-  `toggle` reports it, with the `toggle` as `details.event`.
+- While its listeners are attached, the parent's own `hidePopover()` hides it and its closing
+  `beforetoggle` reports it, inside that call and before the parent's own `beforetoggle`
+  (conventions 3.9.2.1), with that event as `details.event`.
 - When the close commit already hid the content (`transition`: the ref is detached), the walk
   hides it with the echo marked and reports directly, `details.event` being `undefined` (no
   event is heard).
@@ -273,9 +279,9 @@ that closes, the boundary check, its own step out before its layer's show) close
 directly too, a Popover stepped out), then it is hidden with the echo marked and the fact
 reported at once (committed `false`, `onOpenChange(false, { reason: "dismiss" })`,
 `details.event` `undefined`), whether or not its listeners are attached: the hide around it is
-one its `toggle` cannot be left to (a dialog's `close()` and a panel hide no popover, a boundary
-has detached them), and its own close commit may unmount its submenus before their `toggle`
-task.
+one its own events cannot be left to (a dialog's `close()` and a panel hide no popover, a
+boundary has detached the listeners). The echo is marked, so the `beforetoggle` of that hide
+tells nothing: the close is reported once.
 
 A popup that is not a part of its layer (a top-level menu) is closed directly by its layer's
 closing walk too; a submenu reached by its own menu's closing walk keeps the rule of section 5.

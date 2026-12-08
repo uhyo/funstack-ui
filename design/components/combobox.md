@@ -901,11 +901,11 @@ value); focus leaving reverts the text (2.2).
 | Close | Owner | What happens | `reason` |
 | --- | --- | --- | --- |
 | Accepted option (in the pick's event, 5.2), Trigger click while open, controlled `open={false}` | library | `requestClose`; `hidePopover()` in the apply effect of the close commit; `<ViewTransition>` if set. The Trigger's press does not light-dismiss first (it is an invoker of the popup after hydration, 3.3): with an `openChangeAction` or a controlled `open` the listbox stays shown, input focused, Trigger `data-pending`, until `openChangeAction(false)` settles, and a refusing controlled parent keeps it shown (5.5); on the urgent path it hides in the event's deferred commit | `"activate"` (controlled: no dispatch) |
-| Escape while open | browser (the auto popover's close watcher) | hidden at once; focus stays in the input (research); `toggle` → the fact (`onOpenChange`). The library does **not** intercept this Escape: a second Escape reverts edited text (section 8), and the one after it, or the second with no edit, reaches an enclosing Dialog or Popover, which is the nesting behaviour a user expects | `"dismiss"` |
+| Escape while open | browser (the auto popover's close watcher) | the closing `beforetoggle` → the fact (`onOpenChange`, conventions 3.9.2.1); hidden at once; focus stays in the input (research). The library does **not** intercept this Escape: a second Escape reverts edited text (section 8), and the one after it, or the second with no edit, reaches an enclosing Dialog or Popover, which is the nesting behaviour a user expects | `"dismiss"` |
 | Light dismiss, another `auto` popover or modal dialog opening outside | browser | a fact; focus wherever the platform left it; text reverted on the `focusout` that preceded it, if any | `"dismiss"` |
 | Focus leaving the input to anything outside the popup (Tab, Shift+Tab, a click elsewhere, script), or leaving something inside the Popup (focusable content of the consumer's, a scroller of theirs that the engine made a Tab stop, 7.1) for anything outside the input and the popup | library-performed, browser-shaped | the Input's `focusout`, or the Popup's (native `focusin` / `focusout` listeners on the popup element, `usePopupFocusLeave`, #296), with `relatedTarget` outside the input and the popup → `popup.hidePopover()` at once (Menu 2.2: a listbox must not linger over a page whose focus moved on), then the text revert or the custom-value commit of 5.3; `toggle` → the fact. `relatedTarget === null` closes nothing synchronously. If a pointer is down (the blur came from a `mousedown`), the check runs one task after that press is released (`pointerup` or `pointercancel`); a `<label for>` (Combobox.Label, Field.Label) refocuses the input in the release's click, so a label press of any length keeps the text. Without a press (script blur) it runs a task later. In both cases, if `document.hasFocus()` and the active element is outside the input and the popup, the revert or custom commit runs; the light dismiss has already closed the listbox (a label press closes it too, the label being outside the popup); a window blur stays a no-op. Nothing runs while `disabled` | `"dismiss"` |
 | Clear click while open | browser (light dismiss: the button is outside the popup) | a fact; the listbox is not re-opened; the text is emptied and `null` dispatched as 3.3 | `"dismiss"` |
-| Foreign invoker click while open (a consumer `<button>` whose `popovertarget`, or `commandfor` with a popover `command`, names the popup) | browser | the Popup prevents the button's primary `mousedown` while shown, so the input keeps focus and the focus-leaving row above cannot pre-empt the click; the press is light-dismiss exempt (conventions 3.5); the click's native toggle (or `hide-popover`) hides the listbox; the text is untouched; notified from `toggle` with the `ToggleEvent` (the `CommandEvent` for `commandfor`) whose `source` is the button | `"activate"` |
+| Foreign invoker click while open (a consumer `<button>` whose `popovertarget`, or `commandfor` with a popover `command`, names the popup) | browser | the Popup prevents the button's primary `mousedown` while shown, so the input keeps focus and the focus-leaving row above cannot pre-empt the click; the press is light-dismiss exempt (conventions 3.5); the click's native toggle (or `hide-popover`) hides the listbox; the text is untouched; notified from the closing `beforetoggle` with the `ToggleEvent` (the `CommandEvent` for `commandfor`) whose `source` is the button | `"activate"` |
 | Alt+ArrowUp while open | library | the active option, if any, is accepted (APG optional behaviour); else `requestClose` | `"activate"` |
 | What is around it hides: the library hides a layer it is in (a Dialog, Drawer or Popover closing), a panel closes (Accordion, Collapsible, until-found Tabs), a boundary hides it (an `<Activity>`, a `keepMounted` Tabs panel switched away, a Suspense fallback shown again) | library (a fact) | the listbox never steps out: focus in the input holds it open (the focus-leaving row above), and the hide takes focus away (conventions 3.9.16.1, 3.9.16.5). Hidden and reported at once, committed `false`, not shown when what is around it comes back; a controlled parent that keeps `open={true}` refuses it and it is shown again with its surroundings, without moving focus. Only the open state: the text is reverted or committed by the `focusout` the browser delivers, if any | `"dismiss"` |
 
@@ -1277,9 +1277,9 @@ Per APG "Editable Combobox With List Autocomplete", manual selection. Handled in
 with `ctrlKey` / `metaKey` are ignored; `altKey` is read for the two Alt combinations only.
 
 Whether the listbox is open is judged against the popup's **`:popover-open`**, what the user
-sees, not against `intended()`: right after Escape the popup is already hidden but its `toggle`
-(the fact) is still queued, and Enter in that window must reach the form instead of being
-prevented (an Escape-then-Enter race found in the docs smoke). The corollary runs the other way
+sees, not against `intended()` or committed state: right after Escape the popup is already
+hidden, and Enter then must reach the form instead of being prevented, whether or not the
+commit of the fact has landed (an Escape-then-Enter race found in the docs smoke). The corollary runs the other way
 and is accepted: Enter during an open that has not committed yet submits a form while
 `aria-expanded="true"` is already shown.
 
@@ -1390,8 +1390,8 @@ optimistic value, `A` = active value, `P` = Root pending. Uncontrolled, `default
    controlled `open` or an `openChangeAction` is the open a transition held until `save`
    settles: the input shows `data-open` / `data-pending` (`aria-expanded="false"`) and no popup
    until then (React entanglement; Menu walkthrough 11; documented).
-7. **Escape, then Tab.** Escape → the close watcher hides the popup; focus stays in the input;
-   `toggle` → `onOpenChange(false, { reason: "dismiss" })`; `A=null`; `T` unchanged
+7. **Escape, then Tab.** Escape → the close watcher hides the popup, and its closing
+   `beforetoggle` → `onOpenChange(false, { reason: "dismiss" })`; focus stays in the input; `A=null`; `T` unchanged
    ("Jamaicax"). Tab → `focusout` with `relatedTarget` the next field → the popup is already
    hidden; without `allowCustomValue` the text reverts to the committed value's label
    ("Jamaica"); with it, `valueChangeAction("Jamaicax", { custom: true })` is dispatched with
@@ -1432,14 +1432,14 @@ optimistic value, `A` = active value, `P` = Root pending. Uncontrolled, `default
     `A=null`, `Empty` shows.
 14. **Clear while open.** The listbox is open; the user clicks Clear. `pointerdown` prevented
     (focus stays); the press is outside the popup, so the browser light-dismisses the listbox
-    (`toggle` → `onOpenChange(false, { reason: "dismiss" })`); `click` → `T=""`,
+    (its closing `beforetoggle` → `onOpenChange(false, { reason: "dismiss" })`); `click` → `T=""`,
     `valueChangeAction(null)`; the listbox is not re-opened (3.3). The Trigger, by contrast, is
     never light-dismissed by its own press (it is an invoker of the popup, 3.3): its click closes
     through `requestClose` and the listbox stays shown until the action settles (walkthrough 17).
 15. **Escape, then Enter at once (single-field search form, `allowCustomValue`).** Escape → the
-    close watcher hides the popup; the `toggle` (the fact) is queued. Enter before it runs:
-    the key handler sees `:popover-open` false (section 8), commits the text in `flushSync` and
-    lets the form submit with it. Judged against `intended()` it would have been prevented.
+    close watcher hides the popup and the fact is told; its `toggle` is queued. Enter before
+    it runs: the key handler sees `:popover-open` false (section 8), commits the text in
+    `flushSync` and lets the form submit with it.
 16. **A synchronously throwing `valueChangeAction`.** A plain function validates and throws.
     The wrapper's `catch` runs inside the `startTransition` callback; it yields (`await
     undefined`), then writes the rollback text (urgent, outside the transition: a controlled
@@ -1971,7 +1971,7 @@ In the Input, in addition to section 8 (and with its two changed rows):
 | Alt+ArrowUp | open | close; the active option is **not** accepted | yes |
 | Backspace | the text is `""`, at least one chip, not a key repeat | remove the **last** chip (`removed: [last]`, the `keydown` as `details.event`); the removal is announced (15.7) | no |
 | Inline-start arrow (ArrowLeft; ArrowRight when the input's computed `direction` is `rtl`) | caret at 0, no selection, at least one chip | DOM focus moves to the last chip | yes |
-| Enter | text not empty, an open requested but not committed yet (intended open, committed closed: a slow `openChangeAction`, the keystroke's own open still rendering) | nothing: the text is kept, the form does **not** submit (the user typed a search and is about to pick). After Escape the committed state is still open until the `toggle` fact runs, so Escape-then-Enter keeps the closed rows below (section 8) | yes |
+| Enter | text not empty, an open requested but not committed yet (intended open, committed closed: a slow `openChangeAction`, the keystroke's own open still rendering) | nothing: the text is kept, the form does **not** submit (the user typed a search and is about to pick). After Escape the commit of the fact may not have landed yet; Escape-then-Enter is judged by `:popover-open` and keeps the closed rows below (section 8) | yes |
 | Enter | closed, `allowCustomValue`, text not empty | add the text as a value (15.9); the form does **not** submit | yes |
 | Enter | closed, no `allowCustomValue`, text not empty | the text is cleared (`"dismiss"`, in `flushSync`), then the key's default runs: a form submits without the unmatched text (15.8) | no |
 

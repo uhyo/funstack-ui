@@ -681,7 +681,7 @@ exposes `reason` uses exactly these values and no synonyms:
 | --- | --- | --- |
 | `"activate"` | The user acted on a trigger part: click, Enter/Space, or focus in an automatic-activation mode; or showed interest in it (hover or keyboard focus held for a delay: an interest-opened popover, a HoverCard). | The native `MouseEvent`, `KeyboardEvent` or `FocusEvent` (`type` is `"focusin"` for React's `onFocus`); for interest, the `pointerenter` / `focus` event or the `beforetoggle` of the platform's interest show. For native checkbox and radio inputs it is always the `click` `PointerEvent`, including Space and radio arrow keys, because React's `onChange` for them is click-driven. |
 | `"platform"` | The browser changed the state: find-in-page or a text fragment (`beforematch`, `<details>` `toggle`), form reset, or interaction before hydration reconciled at mount. Never a user gesture. | The platform event, or `undefined` for mount reconciliation. |
-| `"dismiss"` | The user closed the component **without acting on one of its parts**: Escape, Android back, an assistive-technology dismiss gesture, light dismiss (outside click); also a close no user caused through this component: script calling `hidePopover()`, another top-layer element (an unrelated `auto` popover, a modal dialog) hiding the popover, focus leaving the component (Tab out of a menu), a right- or middle-click outside a menu, a popover or a navigation panel (the library's own immediate close, since click-based light dismiss ignores those buttons; 3.9.17), the pointer leaving a hover-opened submenu, lost interest (the pointer or focus leaving a HoverCard or an interest-opened popover), or a parent overlay closing (a submenu when its menu closes). A close through a part **that carries a decision** (`Dialog.Close`, a Form submit) is `"activate"`; `Toast.Close`, which only ever means "go away" (the same as Escape), is `"dismiss"`, so a toast's `onClose` can tell "acted on the content" (its Action part, `"activate"`) from everything else. | The platform's `close` or `toggle` event; the click or keydown for Toast. |
+| `"dismiss"` | The user closed the component **without acting on one of its parts**: Escape, Android back, an assistive-technology dismiss gesture, light dismiss (outside click); also a close no user caused through this component: script calling `hidePopover()`, another top-layer element (an unrelated `auto` popover, a modal dialog) hiding the popover, focus leaving the component (Tab out of a menu), a right- or middle-click outside a menu, a popover or a navigation panel (the library's own immediate close, since click-based light dismiss ignores those buttons; 3.9.17), the pointer leaving a hover-opened submenu, lost interest (the pointer or focus leaving a HoverCard or an interest-opened popover), or a parent overlay closing (a submenu when its menu closes). A close through a part **that carries a decision** (`Dialog.Close`, a Form submit) is `"activate"`; `Toast.Close`, which only ever means "go away" (the same as Escape), is `"dismiss"`, so a toast's `onClose` can tell "acted on the content" (its Action part, `"activate"`) from everything else. | The platform's `close` or closing `beforetoggle` event (3.9.2.1); the click or keydown for Toast. |
 | `"timeout"` | The library's own timer closed the component: no user gesture and no platform event. Toast's auto-dismiss is the only user; the Undo-window pattern (`design/components/toast.md` 9.3) relies on it being distinct from `"dismiss"`. | `undefined` |
 
 **Channel and `reason` are independent** (3.9.2).
@@ -2004,7 +2004,7 @@ can delay or roll it back. The boundary:
 | Examples | Toggle `pressed`, Tabs `value`, Accordion `value` in the JS variant, Collapsible `open` in library mode | Tooltip/Popover `open`, `<details open>` in the static (JS-free) mode of Accordion and Collapsible, `<dialog open>`; the Toast region (`popover="manual"`), which the library shows and hides in both directions, driven by the urgent queue, and never notifies: it has no `openChangeAction` because nothing a consumer could do with "the region opened" exists |
 | Who changes it | The library, inside its transition | The browser (top layer, light dismiss, `interestfor`, find-in-page) |
 | Optimistic source | `useOptimistic` | The DOM itself. An ARIA attribute on another element that must report it to assistive technology (`aria-expanded` on a non-button overlay Trigger render or the Combobox Input; a `<button>` Trigger renders none, its `popovertarget` exposes the state) renders an urgent `useState` mirror written from the platform event (`toggle`, reading `:popover-open`), never transition state |
-| `xChangeAction` | Can be awaited; the UI waits for it | Requests only (an overlay's opens and the closes its parts ask for). A change the browser performed is a **fact**, reported to the `on*` handler (`onOpenChange`) synchronously in the platform event (`toggle` / `close`), outside any transition, not awaited |
+| `xChangeAction` | Can be awaited; the UI waits for it | Requests only (an overlay's opens and the closes its parts ask for). A change the browser performed is a **fact**, reported to the `on*` handler (`onOpenChange`) synchronously in the platform event (a popover's closing `beforetoggle`, a dialog's `close`; 3.9.2.1), outside any transition, not awaited |
 | Controlled mode | React value is the source of truth | React value is re-applied to the DOM after every commit once nothing is in flight (`showPopover()` / `hidePopover()`, `showModal()` / `close()`); a parent that keeps `open={true}` after a fact gets the popup re-shown in the fact's own commit. It follows the browser, it does not gate it |
 | Pending | `data-pending` while the action runs | `data-pending` while a request runs; a fact never pends (the open/close itself is already done) |
 | Server Components | Only through Server Functions as actions | Uncontrolled form needs no behaviour JS; the part may still be a client module (section 7.3) |
@@ -4653,12 +4653,21 @@ HTML (the content is in it), the markup, `state.open` (`false`), the props types
    closing `ToggleEvent.source` of a popover (a `popovertarget` button; an `interestfor` source
    is a lost-interest hide, a dismissal). Escape, light dismiss and a script are not told
    apart: all are `"dismiss"`, as in library mode.
-3. **Read from the DOM, logged once per change.** The entry is emitted in the Popup's listener
-   of the platform event: a popover's `toggle`; a dialog's `toggle` for an open and its `close`
-   for a close (the events of 3.9.2). The listener reads `:popover-open` / `dialog.open`, not
-   `newState`, and emits only when that differs from the state last logged for this element
-   (closed, for a new element). So a hide and a show that the browser reports in one event
-   (both inside one task) log nothing, and no change is logged twice.
+3. **Logged once per change, at the event that tells it.** The entry is emitted in the Popup's
+   listener of the platform event, and only when the state it tells differs from the state
+   last logged for this element (closed, for a new element), so no change is logged twice.
+
+   | Change | Event | The state is read from |
+   | --- | --- | --- |
+   | A popover opens | `toggle` | `:popover-open` |
+   | A popover closes | the closing `beforetoggle`, as library mode's fact (3.9.2.1); a `toggle` that finds it hidden when that event was not heard | the event's `newState` (the popup is still in the top layer); `:popover-open` at the `toggle` |
+   | A dialog opens | `toggle` | `dialog.open` |
+   | A dialog closes | `close` | `dialog.open` |
+
+   An open is logged when it has happened: an opening `beforetoggle` can still be cancelled. A
+   close is logged where it can no longer be stopped. So a show and a hide inside one task log
+   nothing (the open was never logged, and the close finds the popup logged closed), while a
+   hide and a show inside one task log both, the close and then the open.
 4. **Nothing but the entry.** No `details` object is built, no callback is called, no React
    state is written, nothing re-renders. The event, its `source` and a dialog's `returnValue`
    are read to classify and are not in the entry (16.2 item 6).
@@ -4671,10 +4680,10 @@ HTML (the content is in it), the markup, `state.open` (`false`), the props types
    hydration leave no entry.
 6. **Nested popups.** Each Root logs its own popup's events only (the listeners ignore an event
    whose target is another element, as they do for `data-open`). Entries are in the order the
-   browser delivers the events, and the library reorders nothing: when the browser hides the
-   popovers inside a popover it hides, the inner one's close is logged first. A dialog's `close`
-   and a popover's `toggle` come from different task sources, so the order between a dialog's
-   close and the close of a popover the same gesture hid is the engine's. A JS-free popup that
+   browser delivers the events, and the library reorders nothing. The order of the closes of
+   one gesture is library mode's (3.9.16.2.1), in every engine: the popovers innermost first,
+   then the dialogs, so a popover in a dialog logs its close before the dialog's. An open is
+   logged at its `toggle`, a task after the show. A JS-free popup that
    the library hides with what is around it (3.9.16.6) is closed by that, so it logs a
    `"dismiss"` fact; a library-mode popup stepped out the same way logs nothing (3.9.2). A
    library-mode popup inside a JS-free one logs as it does anywhere.
@@ -4683,7 +4692,9 @@ HTML (the content is in it), the markup, `state.open` (`false`), the props types
    log, nothing depends on the provider (the node is read when the event arrives, so a provider
    that changes re-attaches nothing), and outside every provider the cost is the one check of
    16.4. An element that leaves the document while open logs no close (removal is no fact,
-   3.9.2), and an event that arrives after the cleanup is not heard.
+   3.9.2), and an event that arrives after the cleanup is not heard. The Trigger's `data-open`
+   is still written from the `toggle` (7.4): it reads the DOM, which changes after the closing
+   `beforetoggle`.
 
 Not offered: a request entry in JS-free mode (nothing was asked), an entry before hydration
 (replaying is guessing: the DOM keeps the state, not its history), and `onOpenChange` on a

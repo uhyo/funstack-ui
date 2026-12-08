@@ -77,8 +77,9 @@ on the event log (conventions 16): one entry where each of the two props is or w
 
 ### 3.9.2 What is a fact
 
-**A fact is the platform event (`toggle` with `newState: "closed"` on a popover, `close` on a
-dialog) of a hide that the library did not perform in its apply effect.** The library's own
+**A fact is the platform event (`beforetoggle` with `newState: "closed"` on a popover, `close`
+on a dialog) of a hide that the library did not perform in its apply effect.** Which event, and
+why, is 3.9.2.1. The library's own
 hide is recognised by a marker set in the apply effect, not by "`false` is already intended",
 so a dismissal during a pending part close is a fact and not mistaken for the echo. The set
 includes hides the library _triggers_ but cannot hold, because holding them would leave a popup
@@ -100,7 +101,7 @@ crossovers:
 
 | Channel | `reason` | Where |
 | --- | --- | --- |
-| `onOpenChange` | `"activate"` | A consumer's own invoker button (`popovertarget`, `commandfor` with a popover command) closes a popover, menu or listbox: the user acted on a button, the browser performed the hide. A non-button Trigger pressed while open (light dismiss hides the popup before the click; the click records the intent and the `toggle` reports it). A part's close on a controlled Root without `openChangeAction` (3.9.14). |
+| `onOpenChange` | `"activate"` | A consumer's own invoker button (`popovertarget`, `commandfor` with a popover command) closes a popover, menu or listbox: the user acted on a button, the browser performed the hide. A non-button Trigger pressed while open (light dismiss hides the popup at the release, before the click; the Trigger's `pointerdown` records the press as the cause, 3.9.2.2). A part's close on a controlled Root without `openChangeAction` (3.9.14). |
 | `openChangeAction` | `"dismiss"` | A close the library does hold although no part asked: the pointer leaving a hover-opened submenu, lost interest while an interest open is still pending (nothing is shown yet; the `false` supersedes the open), a HoverCard's Escape or press while its open is still pending. |
 
 `onOpenChange` is never called for a change the consumer made through the `open` prop, for the
@@ -108,20 +109,113 @@ library's own hide after a request, for the library's re-open of a refused fact,
 from the document, or for a step out: the library's hide of a popup because what is around it
 hid, and the show that brings it back (3.9.16). A step out changes no state.
 
+#### 3.9.2.1 When a fact is told
+
+A fact is told at the first event after which the hide cannot be stopped.
+
+- **A popover part** (Popover, Menu, Combobox, MultiSelect, HoverCard, a NavigationMenu panel):
+  the closing `beforetoggle`. It is not cancelable, and it fires synchronously inside the hide,
+  whoever started it: the browser (Escape, light dismiss, an invoker, another popover opening),
+  a script, or the library's own fact hide (3.9.2). When the hide algorithm returns, the popup
+  is hidden; no listener can keep it shown. The `toggle` event follows a task later and says
+  that the hide has ended (3.9.3).
+- **A dialog** (Dialog, AlertDialog, Drawer): `close`, as before. Its synchronous events do not
+  fit: `cancel` can still be prevented, and at the dialog's `beforetoggle` the `returnValue` of
+  this close is not written yet.
+
+Why not `toggle`, where the fact was told before (#295): HTML gives `beforetoggle` an order and
+`toggle` none.
+
+- The closing `beforetoggle` events of one gesture fire innermost first, in every engine: "hide
+  all popovers until" hides the popovers inside a popover before it, and light dismiss runs the
+  popovers before the dialogs. So **the popover parts that one gesture closes report innermost
+  first, and all of them before any dialog that the same gesture closes**, in Chromium, Firefox
+  and WebKit alike.
+- `toggle` is a task on the DOM manipulation task source and a dialog's `close` a task on the
+  user interaction task source. HTML defines no order between the two. Chromium fires the
+  `close` first, Firefox and WebKit the `toggle`
+  (`memo/platform-researcher/upstream-295-302.md`). A fact told at `toggle` came after the
+  fact of the dialog around it in Chromium, or not at all when that dialog's fact had unmounted
+  the content.
+
+What it means for a handler:
+
+- **The popup is still in the top layer when `onOpenChange` runs**: `:popover-open` matches,
+  and the platform has not restored focus yet. A handler that reads the DOM reads the state
+  before the hide. A handler that moves focus out of the popup keeps it: the platform restores
+  focus only from inside the popup.
+- **It may run inside a React commit.** The library's show of one popover hides the other
+  `auto` popovers ("hide all popovers until") from a layout effect, and their `beforetoggle`
+  fires inside that call. As for the closes of 3.9.16.5: set state directly, and do not call
+  `flushSync`.
+
+Hides that fire no closing `beforetoggle`, or one the Popup does not hear:
+
+| Hide | Events | The fact |
+| --- | --- | --- |
+| The element is removed from the document while shown | none | none: a removal is not a fact (3.9.2) |
+| The second pass of "hide all popovers until", after a `beforetoggle` listener changed the popover stack (HTML hides the rest with events off) | none | none: the Root still holds `open`, and the next commit of the Popup shows the popup again. Not reachable without a consumer's own `beforetoggle` listener that shows or hides popovers |
+| The Popup's listeners were detached at the `beforetoggle` and attached again by the `toggle` (the ref was moved in the commit that hid it) | `toggle` only | told at the `toggle`, with that event (the fallback) |
+| The popup element was replaced between the two events (a remount) | `beforetoggle` only | told at the `beforetoggle`. The `toggle`'s work is replayed for the old element (`popover.md` 2.5) |
+| An `<Activity>` or Suspense boundary detached the listeners before the hide | none heard | the library's own step out or direct close (3.9.16), which reports where it hides |
+
+**Never twice.** Each hide is told once: the `toggle` reports only a hide whose `beforetoggle`
+the Popup did not hear.
+
+#### 3.9.2.2 A non-button Trigger pressed while open
+
+Light dismiss spares a `<button>` that names the popover and nothing else (the light-dismiss
+traps below, item 2), so a press on a Trigger rendered as another element hides the popup. The
+hide runs before the `pointerup` is dispatched to the page (measured in Chromium and Firefox,
+`memo/architect/probes-295/`), so nothing the page hears at the release comes before the fact.
+The Trigger therefore records the cause at the press:
+
+- A primary `pointerdown` on a non-button Trigger whose popup is shown records an `"activate"`
+  close intent with that event. It lasts until the same pointer's `pointerup` or
+  `pointercancel` has been dispatched.
+- A closing `beforetoggle` in that window takes it: `onOpenChange(false, { reason: "activate"
+  })`, `details.event` the `pointerdown`.
+- The `click` of that press then does nothing. It does not open the popup again, although
+  `false` is now intended.
+
+A press that began on the Trigger and was released elsewhere outside the popup is light
+dismissed as well, and is reported the same way: the user pressed the Trigger. Escape pressed
+while the button is held is reported as `"activate"` too. The window is one press long.
+
 ### 3.9.3 Uncontrolled: what a fact does
 
-In the platform event's listener, in this order, in one batch:
+In the listener of the fact's event (3.9.2.1), in this order, in one batch:
 
-1. Bookkeeping: clear the awaited-close state, consume the close intent, read the exit
-   animations and set `held` if there is a CSS exit (`popover.md` 4.4).
+1. Bookkeeping: consume the close intent, and keep the Popup's children mounted (`held`) until
+   the hide has ended.
 2. Supersede the requests in flight (3.9.5).
 3. Write committed `open = false` with a plain `setState`: **urgent**.
 4. Call `onOpenChange(false, details)` synchronously.
 
-One urgent commit follows. In it the Trigger loses `data-open`, the Popup's children unmount
-(or stay for the CSS exit while `held`), and nothing is pending. No transition is started, so no
-view transition runs and no `fsui-<component>-close` type is added. An unrelated async action
-pending elsewhere in the app delays none of this.
+One urgent commit follows. In it the Trigger loses `data-open` and nothing is pending. No
+transition is started, so no view transition runs and no `fsui-<component>-close` type is
+added. An unrelated async action pending elsewhere in the app delays none of this.
+
+**The end of the hide.** For a dialog it is the same event, `close`: the listener also reads
+the exit animations, and the children unmount in the fact's commit, or stay for the CSS exit
+(`popover.md` 4.4). For a popover part it is the `toggle`, a task after the `beforetoggle`. Its
+listener does what needs the popup hidden:
+
+- reads the exit animations: the children unmount in the commit of that task, or stay until the
+  CSS exit ends;
+- writes the `shown` mirror (3.5) and stops the listeners that live while the popup is shown;
+- returns focus where the platform left it inside the hidden popup (`popover.md` 6.2);
+- lets the apply effect act again. It always commits, so a refused fact is re-opened then
+  (3.9.4).
+
+**Between the two events the library leaves the popup alone.** A browser's hide gives the page
+a microtask checkpoint right after the `beforetoggle` listener, so the fact's commit can run
+while the popup is still in the top layer, in the middle of the hide. The apply effect neither
+hides nor shows a popup whose hide has begun and whose `toggle` has not arrived (`awaitingClose`,
+`popover.md` 2.5). A `hidePopover()` there would end the hide with no `toggle` at all (measured
+in Chromium and Firefox, `memo/architect/probes-295/`). What is still shown inside the popup
+steps out when a commit finds the popup hidden (`nested-popups.md` 2.5), the commit of the
+`toggle` at the latest.
 
 ### 3.9.4 Controlled: what a fact does, and the re-open
 
@@ -129,13 +223,15 @@ Steps 1, 2 and 4 are the same; step 3 is the parent's. `setOpen(false)` inside t
 urgent update, batched with the library's bookkeeping into the same commit.
 
 **A parent that keeps `open={true}` gets the popup re-opened.** The prop and the DOM never
-disagree: the commit that follows the event renders `open={true}` over a hidden popup, and the
-apply effect shows it again (`showPopover({ source })` / `showModal()` / `show()`).
+disagree for longer than the hide: the commit that follows its end renders `open={true}` over a
+hidden popup, and the apply effect shows it again (`showPopover({ source })` / `showModal()` /
+`show()`).
 
 - The library forces that commit itself (an urgent internal write, the Root's `epoch`), so the
   re-open does not depend on the parent re-rendering.
-- It happens in the task of the `toggle` / `close` event: the popup was hidden for about one
-  task (a frame may paint).
+- It happens in the task of the `toggle` / `close` event, when the hide has ended (3.9.3). A
+  popover part's parent was told at the `beforetoggle`, a task earlier. The popup was hidden
+  for about one task (a frame may paint).
 - It is a fresh show: a new open generation, the CSS enter (`@starting-style`) runs; a CSS exit
   still running is reversed by the browser. The children were never unmounted (committed never
   left `true`), so their state is kept.
@@ -213,17 +309,27 @@ watcher, light dismiss, a script, and a popup the browser closed together with t
 library hid: a submenu hidden by the platform's cascade under its menu is a browser hide, so its
 Root reports its own `ToggleEvent`, while the menu's Root carries the recorded cause.
 
+That `ToggleEvent` is the closing `beforetoggle` (3.9.2.1): `type` is `"beforetoggle"`,
+`newState` is `"closed"`, `source` is the invoker if one closed the popup, and it is not
+cancelable. It is the `toggle` event only for the fallback of 3.9.2.1. Read `newState` and
+`source`, not `type`.
+
+The handler may be called inside a React commit and while the popup is still in the top layer
+(3.9.2.1).
+
 ### 3.9.7 What each surface shows after a dismissal
 
-Uncontrolled, or controlled with an adopting parent. "Fact commit" is the urgent commit of the
-`toggle` / `close` task.
+Uncontrolled, or controlled with an adopting parent. "Fact commit" is the urgent commit that
+follows the fact's event (3.9.2.1): the closing `beforetoggle` of a popover part, the `close` of
+a dialog.
 
 | Surface | Reads | After a dismissal |
 | --- | --- | --- |
 | Popup visibility, `:popover-open` / `:open` | DOM | hidden at once by the browser |
 | Exposed expanded state: the browser's own on a `popovertarget` Trigger; `aria-expanded` on a non-button Trigger and on `Combobox.Input` (the urgent `shown` mirror, 3.5) | DOM / `shown` | `false` in the `toggle` task |
 | Trigger `data-open`, `state.open` on Root / Trigger (Menu: `ContextTrigger` and `SubmenuTrigger` too; Combobox: Input and Trigger) | optimistic | removed in the fact commit |
-| Committed `open`: Popup `state.open`, children mounted | committed | `false` in the fact commit; children unmount then, or after the CSS exit (`held`) |
+| Committed `open`: Popup `state.open` | committed | `false` in the fact commit |
+| Popup children mounted | committed, `held` | unmount when the hide has ended (a popover part: the `toggle` task; a dialog: the fact commit), or after the CSS exit |
 | Trigger `data-pending`, Root `state.pending` | Root transition | absent (except for a superseded request still running, 3.9.5) |
 | View transition | transition commit | none, no type |
 
@@ -341,9 +447,12 @@ Combobox pick, a routed foreign close command) on a Root with `open` set and no
    the popup itself, in the event, **without** the library-hide marker: `hidePopover()`, or
    `close(returnValue)` on a `<dialog>` (not `requestClose()`: no `cancel` veto, as for any
    part close).
-2. The platform event that follows is therefore a fact (3.9.2) and takes the whole path of
+2. The platform event of that hide is therefore a fact (3.9.2) and takes the whole path of
    3.9.4: `onOpenChange(false, { reason: "activate", event, returnValue })`, synchronous and
-   urgent; the parent adopts in that commit, or keeps `open={true}` and gets the re-open.
+   urgent; the parent adopts in that commit, or keeps `open={true}` and gets the re-open. For a
+   popover part the event is the closing `beforetoggle`, so the handler runs inside the
+   `hidePopover()` call, in the part's own event; for a dialog it is the `close`, a task
+   later.
 3. Nothing is dispatched: no transition, no optimistic value, no `data-pending` on the Root,
    the Trigger or the part (conventions 4.3), no view transition and no `fsui-<c>-close` type
    (3.9.8, a fact: the CSS exit animates it). An async action pending elsewhere delays nothing.
@@ -539,8 +648,8 @@ instead, reported, and is not back afterwards.
 | Cause | The platform, left alone | The library | `N` afterwards |
 | --- | --- | --- | --- |
 | **The library hides the container**: its apply effect after a request or a controlled `open={false}` (a Close part, the Trigger by keyboard, an item's activation), and every hide the library performs as a fact of the container (3.9.2: focus leaving, lost interest, Tab-out, a Drawer swipe, 3.9.14) | `P.hidePopover()` first hides every `auto` popover inside `P`, innermost first, each with its own `beforetoggle` and `toggle` (HTML "hide all popovers until"; they are hidden before `P`'s `beforetoggle` fires, so there is nothing to cancel). `D.close()` hides nothing inside | Steps out every popup shown inside, deepest first, **before** its own hide (for a dialog's fact closes, which go through `requestClose()`: in the commit that adopts the fact). The container's own change is reported as it always was; nothing for `N` | Open. Back at the container's next show |
-| **Escape** | The close watcher of the topmost popup only: `N`. Except when the two were shown before the user's first interaction with the page (open at load or hydration, or shown by a script or timer): HTML puts a close watcher established without a user activation in the last close-watcher group, so `N` and the container share one group, and one Escape (or back gesture) closes both, last shown first. The library leaves that rule alone | `N`: a fact, `"dismiss"`. The container is untouched; the next Escape is its own. Grouped: each popup the platform hid is its own fact, as for a press outside the stack, except that a popup removed before its event arrives is not reported (a removal, 3.9.2): when a dialog container's `close` comes before `N`'s `toggle`, the container's close unmounts `N`. Which comes first is the engine's scheduling: Chromium usually fires the `close` first but not always (seen under load, #270), Firefox the `toggle`; so `N` may or may not report | Closed (grouped: closed, or removed with the container) |
-| **A press outside the whole stack** | Light dismiss hides every `auto` popover of the stack, innermost first, and closes a dialog with `closedby="any"`; a `manual` popover or a dialog inside is left alone | Every popup the platform hid: its own fact, `"dismiss"`. What it left shown steps out when the container's fact is adopted | Hidden by the platform: closed. Stepped out: open |
+| **Escape** | The close watcher of the topmost popup only: `N`. Except when the two were shown before the user's first interaction with the page (open at load or hydration, or shown by a script or timer): HTML puts a close watcher established without a user activation in the last close-watcher group, so `N` and the container share one group, and one Escape (or back gesture) closes both, last shown first. The library leaves that rule alone | `N`: a fact, `"dismiss"`. The container is untouched; the next Escape is its own. Grouped: each popup the platform hid is its own fact, as for a press outside the stack, in the order of 3.9.16.2.1 | Closed (grouped: closed, or removed with the container) |
+| **A press outside the whole stack** | Light dismiss hides every `auto` popover of the stack, innermost first, and closes a dialog with `closedby="any"`; a `manual` popover or a dialog inside is left alone | Every popup the platform hid: its own fact, `"dismiss"`, in the order of 3.9.16.2.1. What it left shown steps out when the container's fact is adopted | Hidden by the platform: closed. Stepped out: open |
 | **A press inside the container but outside `N`**, the container's Close part and Trigger included | Light dismiss of `N` only | `N`: a fact, `"dismiss"`. If the press activates a Close part or the Trigger, the container's request follows and finds nothing shown inside | Closed |
 | **Another `auto` popover or a modal dialog opens outside the stack**, or a script or a consumer's invoker button hides the container | The same hide-all for popovers; a script `D.close()` hides nothing inside | As the press outside the stack | As the press outside the stack |
 | **A panel closes** (a Trigger, a controlled value, another Accordion item opening) or **a boundary hides** (a tab switched away, a fallback shown again) | Nothing: the popup stays in the top layer, not rendered | Steps out every popup shown inside | Open. Back when the panel opens or the boundary shows its content again |
@@ -550,6 +659,32 @@ at the next open) and by pointer (`N` is closed) is the user's own press: it lan
 `N`, and the platform dismissed `N` for it before the click. The library reports what the
 platform did to each popup and adds nothing of its own.
 
+##### 3.9.16.2.1 The order of the facts of one gesture
+
+When one gesture closes several popups (a press outside the stack, a grouped Escape, another
+popover or a modal dialog opening), each Root reports its own fact, and the order is the same
+in every engine (3.9.2.1):
+
+1. the popover parts, innermost first, synchronously inside the gesture;
+2. then the dialogs, each at its `close` event, a task later.
+
+| Stack closed by one gesture | Order of the facts |
+| --- | --- |
+| A Popover, Menu, Combobox, MultiSelect, HoverCard or NavigationMenu panel inside a Dialog | the popover part, then the Dialog |
+| A popover part inside a popover part (a Menu in a Popover, a submenu in its menu) | the inner one, then the outer one |
+| A Dialog inside a Dialog | the inner one, then the outer one (their `close` events are tasks of one source, queued in that order) |
+| A Dialog inside a popover part (a non-modal `lightDismiss` Dialog in a Popover, a press outside both) | the Popover, then the Dialog: outermost first. See below |
+
+The last row is the one stack that is not innermost first, and it cannot be: the platform has
+no event of a dialog's close that is both final and earlier than the `beforetoggle` of the
+popover around it. Its second fact also depends on the engine when the popover's content
+unmounts at the end of its hide (no `keepMounted`): Chromium fires the dialog's `close` before
+the popover's `toggle`, so the Dialog reports; Firefox and WebKit fire it after, when the
+Dialog has unmounted, so it does not (a removal, 3.9.2). A popover part inside a Dialog has no
+such case: its fact is told before any `close` can unmount it.
+
+##### 3.9.16.2.2 No cascade
+
 **No hide the library makes is left to the platform's cascade.** Every `hidePopover()` or
 `close()` the library calls on a layer first walks the popups shown inside it, stepping out or
 closing each by the test of 3.9.16.1, so "hide all popovers until" finds nothing to hide
@@ -558,10 +693,11 @@ same: with the platform's order a Popover container would report its nested popo
 dismissed (when their listeners hear the `toggle`) or drop them silently (when the close
 commit already hid the content), while a Dialog container keeps them.
 
-One exception, which changes nothing but `details.event`: a submenu shown with its `toggle` listener attached,
+One exception, which changes nothing but `details.event`: a submenu shown with its listeners attached,
 when the library hides its own menu as a close. It closes with its menu in every case
 (3.9.16.4), so the walk leaves it to the menu's `hidePopover()`: the cascade hides it and its
-own `toggle` reports the close, with that event as `details.event` (`nested-popups.md` 5). The
+own closing `beforetoggle` reports the close, inside that call and before the menu's own
+`beforetoggle`, with that event as `details.event` (`nested-popups.md` 5). The
 popups inside the submenu are walked first all the same, each stepped out or closed by the
 test; a submenu of the submenu is left to the cascade in turn.
 
@@ -593,7 +729,7 @@ focus is kept still is `nested-popups.md` 8.
 Its menu is the layer around it, and it is a menu:
 when its menu closes, for any cause, it closes, each open submenu with
 `onOpenChange(false, { reason: "dismiss" })` (`menu.md` 2.4, 7), and always: whether the
-submenu's `toggle` is heard or the close commit already hid the content (`nested-popups.md` 5
+submenu's `beforetoggle` is heard or the close commit already hid the content (`nested-popups.md` 5
 has the two cases). A menu opens at its first level.
 
 #### 3.9.16.5 Closing instead
@@ -695,7 +831,7 @@ engine. Three traps, and the rule for each (the helpers are `internal/overlay/in
    after hydration, 7.4, because a pre-hydration activation would open an empty, mis-anchored
    popup). The exemption exists for `<button>`s only, so a Trigger rendered as
    another element through `render` keeps a browser-shaped close in library mode (a fact with
-   reason `"activate"`, nothing awaited, no veto, no exit transition); the guarantee is stated
+   reason `"activate"`, nothing awaited, no veto, no exit transition; 3.9.2.2); the guarantee is stated
    for a `<button>` Trigger and the non-button development warning says so (popover.md 2.7).
 3. **A part that is not a `<button>` and must survive its own press** (Combobox's Input) has
    one lever, **pointer capture**: light dismiss compares the popover under the press with the
@@ -761,6 +897,9 @@ implementation; each Popup installs it while shown (its `whileShown`).
   so the library's close is the one that is reported. Where the `contextmenu` follows the release (Windows),
   Firefox's light dismiss hides the popup first and reports its `ToggleEvent`; the
   `contextmenu` then finds nothing shown. Either way one report, `"dismiss"`.
+- **Before the Dialog around them.** Each of these closes is told inside its `hidePopover()`
+  call (3.9.2.1), so a Popover in a `lightDismiss` Dialog that the same right-click closes
+  reports before the Dialog's `close`, in every engine.
 - **JS-free mode**: the same hide, a DOM-level `hidePopover()` that no React state hears (as
   NavigationMenu's focus-leaving close), once the Popup has hydrated. Before hydration the
   engine's own light dismiss decides.

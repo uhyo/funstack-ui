@@ -731,7 +731,7 @@ Tab, left-click light dismiss, another auto popover, controlled `open={false}`).
 
 | Close | Owner | What happens | `reason` |
 | --- | --- | --- | --- |
-| `contextmenu` outside the menu tree, not handled by this Root's ContextTrigger | library-initiated, browser-shaped | the shared document `contextmenu` listener of conventions 3.9.17, which Popover and NavigationMenu use too (bubble phase, so the region's handler ran first and could mark the event as a move) calls `rootPopup.hidePopover()` at once; a fact: every Root's `onOpenChange` is called from its `toggle`, the root Root's with the `contextmenu` as `details.event` (the recorded cause, conventions 3.9.6) | `"dismiss"` |
+| `contextmenu` outside the menu tree, not handled by this Root's ContextTrigger | library-initiated, browser-shaped | the shared document `contextmenu` listener of conventions 3.9.17, which Popover and NavigationMenu use too (bubble phase, so the region's handler ran first and could mark the event as a move) calls `rootPopup.hidePopover()` at once; a fact: every Root's `onOpenChange` is called from its closing `beforetoggle`, the root Root's with the `contextmenu` as `details.event` (the recorded cause, conventions 3.9.6) | `"dismiss"` |
 | middle-button `pointerdown` outside the menu tree | same | same listener family (`pointerdown`, `button === 1`); `details.event` the `pointerdown` | `"dismiss"` |
 | `contextmenu` inside the popup tree | nothing | the Popup's owned `onContextMenu` calls `preventDefault()`; it never reaches a region as a move (the Popup is a sibling of the region) | |
 | `contextmenu` inside this Root's ContextTrigger | nothing | a move (4.3) | |
@@ -753,7 +753,7 @@ measured from the root Popup, which contains every submenu as a DOM descendant).
 **These closes are facts.** A right- or middle-click outside, a scroll of the document or an
 ancestor, and a captured-pointer release outside after the drag delay are hides the library
 performs at once and cannot hold: they are reported to `onOpenChange(false, { reason:
-"dismiss" })` from the `toggle`, not to `openChangeAction`; nothing pends and no view
+"dismiss" })` inside the hide (its closing `beforetoggle`), not to `openChangeAction`; nothing pends and no view
 transition runs for them (menu.md 2.4, conventions 3.9). An item's activation stays a request
 on the root Root; a move (4.3) is neither.
 

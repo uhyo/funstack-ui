@@ -23137,3 +23137,67 @@ names `reportRefusal`).** Item 1 (the message tied to `data-unsaved`) is the ent
   `keepDraft(m)` inside a Field. The mutations the review listed now fail, as do dropping either
   `connected` check.
 - Item 5: the NumberField page says the adopt-every-step parent shows no message.
+
+## 2026-12-08, #295: a popover part's fact is told at its closing `beforetoggle` (design)
+
+**Amended: conventions 3.9.2 (new 3.9.2.1, 3.9.2.2), 3.9.3, 3.9.4, 3.9.6, 3.9.7, 3.9.14,
+3.9.16.2 (new 3.9.16.2.1; "No cascade" is now 3.9.16.2.2), 3.9.17, the 2.2 `"dismiss"` row, 3.5's
+table, 16.6 items 3, 6 and 7; nested-popups.md 2.1, 2.3, 2.7, 5, 6.2; popover.md 2.3, 2.5, 2.7,
+2.8, 4.4; the fact rows of menu.md, combobox.md, hover-card.md, navigation-menu.md, menubar.md,
+context-menu.md; dialog.md 2.7.** User decision of 2026-12-08 (option 1 of the issue).
+
+The problem. One press outside a `lightDismiss` Dialog with an open Popover inside closes both.
+The library told a popover part's fact at `toggle` and a dialog's at `close`. HTML queues
+`toggle` on the DOM manipulation task source and `close` on the user interaction task source,
+and defines no order between them. Chromium fires `close` first, Firefox and WebKit `toggle`
+(`memo/platform-researcher/upstream-295-302.md`). In Chromium the Dialog's fact unmounted the
+content before the Popover's `toggle`, so the Popover's fact was lost; with the Popover kept
+mounted it came after the Dialog's. Dogfood run 11 (F12) saw the same for a Menu.
+
+The rule. A fact is told at the first event after which the hide cannot be stopped: the closing
+`beforetoggle` for a popover part, `close` for a dialog (unchanged). `beforetoggle` is
+synchronous and not cancelable for a hide, and HTML orders it: the popovers inside a popover
+first, and all popovers before the dialogs of the same light dismiss. So the popover parts of
+one gesture report innermost first and before any dialog, in every engine (3.9.16.2.1).
+
+What moved with it, and what did not:
+
+- Everything of 3.9.3 moved to the `beforetoggle`: the close intent, the supersede, committed
+  `false`, `onOpenChange`. The `toggle` keeps what needs the popup hidden: the read of the exit
+  animations, the `shown` mirror, the focus-return fallback, and the re-open of a refused fact.
+- The children stay mounted from the fact to the `toggle` (`held`), with or without
+  `transition`. They unmount in the same task as before.
+- The apply effect leaves a popup alone between the two events. Measured
+  (`memo/architect/probes-295/output.txt`, Chromium and Firefox): after a browser's hide the
+  microtask that follows the `beforetoggle` listener still finds `:popover-open`, and a
+  `hidePopover()` there ends the hide with no `toggle`.
+- `details.event` of a browser hide is the `beforetoggle` `ToggleEvent` (same `newState` and
+  `source`; `type` differs).
+- A dialog's fact stays at `close`: `cancel` can be prevented, and at the dialog's
+  `beforetoggle` its `returnValue` is not written yet.
+- JS-free mode logs a popover's close at the closing `beforetoggle` too (16.6 item 3), so the
+  log has library mode's order, and a JS-free Popover inside a library Dialog no longer loses
+  its close entry in Chromium. An open is still logged at `toggle`. A hide and a show inside
+  one task now log a close and an open (before: nothing).
+
+Changed behaviour a consumer can see:
+
+- `onOpenChange` of a popover part runs while the popup is still `:popover-open`, before the
+  platform restores focus, and it can run inside a React commit (a library show that hides
+  another `auto` popover).
+- A non-button Trigger pressed while open (3.9.2.2): still `"activate"`, but `details.event` is
+  the Trigger's `pointerdown`, not the `click`. Light dismiss runs before the `pointerup`
+  reaches the page (measured, same probe), so the click cannot name the cause any more. A press
+  begun on the Trigger and released elsewhere outside the popup is `"activate"` as well
+  (before: `"dismiss"`).
+
+Not solved, and written down in 3.9.16.2.1: a Dialog inside a popover part, both closed by one
+gesture, reports outermost first (the Popover, then the Dialog), and the Dialog's fact is lost
+in Firefox and WebKit when the Popover's content unmounts at its `toggle`, which those engines
+fire before the dialog's `close`. That is the behaviour before this change in those engines;
+Chromium is unchanged too (both report). Raised with the product owner as a follow-up.
+
+Rejected: replaying a pending close at detach (option 2 of the issue). It restores the lost
+fact but keeps Chromium's outermost-first order.
+
+Plan for the implementation: `memo/architect/295-plan.md`.

@@ -565,8 +565,10 @@ open's commit. One that is open when it mounts with the outer content (`defaultO
 
 ### 2.7 Requests and facts: which cause goes where
 
-The rule is conventions 3.9, with `close` in place of `toggle` and `showModal()` / `show()` for
-the re-open. `DialogOpenChangeDetails` carries `reason` and `returnValue` on both channels: for
+The rule is conventions 3.9, with `close` as the event of the fact and of the end of the hide
+(conventions 3.9.2.1; a popover part has two events, a dialog one) and `showModal()` / `show()` for
+the re-open. A popover part inside the dialog that the same gesture closes reports before it,
+in every engine (conventions 3.9.16.2.1). `DialogOpenChangeDetails` carries `reason` and `returnValue` on both channels: for
 a fact, `returnValue` is `dialog.returnValue` as the browser left it (`""` for Escape).
 
 | Cause | Channel | `next` | `reason` | `returnValue` |

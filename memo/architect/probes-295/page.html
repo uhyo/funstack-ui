@@ -1,0 +1,51 @@
+<!doctype html>
+<style>
+  body { margin: 0; min-height: 100vh; }
+  dialog { inset: 0; margin: auto; width: 300px; height: 200px; }
+  [popover] { margin: 0; inset: auto; top: 10px; right: 10px; width: 350px; height: 250px; }
+  #trig { position: fixed; left: 10px; bottom: 60px; width: 80px; height: 30px; background: #ccc; }
+  #dd { position: absolute; inset: auto; top: 20px; left: 20px; width: 100px; height: 60px; margin: 0; }
+</style>
+<div id="trig">trigger</div>
+<div id="host"></div>
+<script>
+  const q = new URLSearchParams(location.search);
+  const mode = q.get("mode");
+  window.log = [];
+  const host = document.getElementById("host");
+  const at = (e) => `${e.type}@${e.currentTarget.id ?? "doc"}${e.newState ? ":" + e.newState : ""}`;
+  for (const t of ["pointerdown", "pointerup", "click"]) {
+    document.addEventListener(t, (e) => log.push(e.type + "(capture)"), true);
+    document.addEventListener(t, (e) => log.push(e.type + "(bubble)"));
+  }
+  if (mode === "lightdismiss") {
+    host.innerHTML = `<div id="p" popover="auto">Popover</div>`;
+    const p = document.getElementById("p");
+    p.addEventListener("beforetoggle", (e) => {
+      log.push(at(e) + " open=" + p.matches(":popover-open"));
+      queueMicrotask(() => log.push("microtask open=" + p.matches(":popover-open")));
+    });
+    p.addEventListener("toggle", (e) => log.push(at(e)));
+    p.showPopover();
+  } else if (mode === "nestedhide") {
+    host.innerHTML = `<div id="p" popover="auto">Popover</div>`;
+    const p = document.getElementById("p");
+    let n = 0;
+    p.addEventListener("beforetoggle", (e) => {
+      log.push(at(e) + " open=" + p.matches(":popover-open"));
+      if (e.newState === "closed" && n++ === 0) queueMicrotask(() => {
+        log.push("microtask: hidePopover()");
+        try { p.hidePopover(); log.push("returned open=" + p.matches(":popover-open")); } catch (err) { log.push("threw " + err.name); }
+      });
+    });
+    p.addEventListener("toggle", (e) => log.push(at(e) + " old=" + e.oldState));
+    p.showPopover();
+  } else if (mode === "dialoginpopover") {
+    host.innerHTML = `<div id="p" popover="auto">Popover<dialog id="dd" closedby="any">Dialog</dialog></div>`;
+    const p = document.getElementById("p"), dd = document.getElementById("dd");
+    for (const t of ["beforetoggle", "toggle"]) p.addEventListener(t, (e) => { if (e.target === p) log.push(at(e)); });
+    for (const t of ["cancel", "close", "beforetoggle", "toggle"]) dd.addEventListener(t, (e) => log.push(at(e)));
+    p.showPopover();
+    dd.show();
+  }
+</script>

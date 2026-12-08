@@ -146,9 +146,9 @@ event)`:
 2. **Close every other menu of the bar**: one that is shown is hidden with `hidePopover()` at
    once; one whose open is still pending gets `requestClose(event, "dismiss")`, which supersedes
    the open so that menu never appears (the HoverCard rule for an open that lost its reason).
-   A menu that step 1 has just hidden is skipped: its popup is already hidden and its `toggle`
-   (the fact) is still queued, so it would otherwise count as intended open and receive a
-   request for a close that has happened. Each closed menu hears exactly one channel.
+   A menu that step 1 has just hidden is skipped: its popup is already hidden and its fact
+   has been told (at its closing `beforetoggle`, conventions 3.9.2.1), so it must not receive
+   a request for a close that has happened. Each closed menu hears exactly one channel.
 3. **Request the target's open**: `requestOpen(event, "activate")` with the open cause `focus`
    (`"first"`: the first item is focused when the menu shows; `"none"`: focus stays on the
    Trigger). Skipped when the target is disabled: the Trigger is focused and nothing opens,

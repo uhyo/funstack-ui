@@ -219,7 +219,7 @@ What the timers do when they fire:
   `disabled`, when the Trigger is disconnected, or when `true` is already intended.
 - **Close timer**, and "close now": a **dismissal** with the event that caused it.
   - The card is shown: the library records a `"dismiss"` close intent and calls
-    `hidePopover()`. The `toggle` reports the fact (2.5). This is the immediate, browser-shaped
+    `hidePopover()`. Its closing `beforetoggle` reports the fact, inside that call (2.5, conventions 3.9.2.1). This is the immediate, browser-shaped
     hide of conventions 3.9.2, the one Menu's Tab-out and Popover's lost-interest hide use.
   - The open is still pending (dispatched, nothing shown): `requestClose(event, "dismiss")`,
     a request that supersedes the open, so the card never appears.
@@ -322,7 +322,7 @@ requests, `onOpenChange` hears facts and is only ever called with `false`.
 | A press outside the Popup while shown, the Trigger included | **`onOpenChange`** | `false` | `"dismiss"` | the `pointerdown` |
 | `disabled` became true while shown | **`onOpenChange`** | `false` | `"dismiss"` | `undefined` |
 | What is around it hides: the library hides a layer it is in (a Dialog, Drawer or Popover closing), a panel closes (Accordion, Collapsible, until-found Tabs), a boundary hides it (an `<Activity>`, a `keepMounted` Tabs panel switched away, a Suspense fallback shown again) while shown | **`onOpenChange`** | `false` | `"dismiss"` | `undefined`. The card never steps out: interest holds it open, and nothing hidden has the pointer or focus (conventions 3.9.16.1, 3.9.16.5). At once, without `closeDelay`; not shown when what is around it comes back. A controlled parent that keeps `open` refuses it: the card is shown again with its surroundings, and on the flagged path it is still the interest open, so the next loss of interest closes it (`nested-popups.md` 6.4; in Chromium after the pointer comes back to the link, whose interest ended inside the hide) |
-| Script `hidePopover()`; with `hint`: native light dismiss, another hint or an unrelated `auto` popover opening | **`onOpenChange`** | `false` | `"dismiss"` | the `toggle` `ToggleEvent` |
+| Script `hidePopover()`; with `hint`: native light dismiss, another hint or an unrelated `auto` popover opening | **`onOpenChange`** | `false` | `"dismiss"` | the closing `beforetoggle` `ToggleEvent` |
 | Controlled `open` changed by the parent; the re-open of a refused fact; removal from the document | none | | | |
 
 Every close has the reason `"dismiss"`: no part of a HoverCard carries a decision to close. A
@@ -878,7 +878,7 @@ has not mounted. `open` + `onOpenChange` alone is a card the parent opens itself
 
 - **Root state**: `usePopoverRoot` with `component: "hover-card"`, as Menu and Combobox use it.
 - **Popup**: `usePopoverPopup` unchanged in its rules: the apply effect, the `beforetoggle`
-  interception of foreign and interest opens, close intents, the fact report from `toggle`,
+  interception of foreign and interest opens, close intents, the fact report from the closing `beforetoggle`,
   `held`, the focus-return fallback, `renderContent`, the lost-interest rows
   (`use-interest-dismiss.ts`). The popover type is the part's attribute; the hook does not
   read it. HoverCard passes the hook's opt-in options: `quietShow` (every show is a no-focus

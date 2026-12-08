@@ -200,9 +200,9 @@ link.
 **Focus leaving the Item.** The `li` listens to `focusout`. When `relatedTarget` is an element
 outside the Item, a shown Popup is hidden at once with `hidePopover()`; in library mode an open
 that is still pending is superseded with `requestClose(event, "dismiss")`. A panel the browser
-has just hidden (Escape, light dismiss) whose `toggle` has not arrived is not an open still
+has just hidden (Escape, light dismiss) is not an open still
 pending, nor is one that stepped out with what is around it: an Escape whose focus return leaves
-the Item is reported once, by that `toggle` (`hiddenBeforeToggle()`, as Menubar's switch). A null
+the Item is reported once, by the closing `beforetoggle` of the Escape (conventions 3.9.2.1), as for Menubar's switch. A null
 `relatedTarget` (window blur, a removed element) closes nothing. This is Menu's Tab rule
 (menu.md 2.2) on a different container. Without it, a keyboard user who tabs past the last link
 of a panel leaves it open over the page, and the next focused element may sit under it.
@@ -213,7 +213,7 @@ It runs in both modes: in JS-free mode it is a DOM-level `hidePopover()` that no
 hears about, like the `data-open` write (conventions 7.4).
 
 In library mode the fact's `details.event` is the `focusout` `FocusEvent` that caused the hide
-(its `relatedTarget` says where focus went), not the `toggle`, as HoverCard reports the event
+(its `relatedTarget` says where focus went), not the `ToggleEvent`, as HoverCard reports the event
 that began a library-initiated dismissal (hover-card.md 2.5).
 
 **A press on a foreign invoker is not a focus-out.** A consumer's own button outside the Item

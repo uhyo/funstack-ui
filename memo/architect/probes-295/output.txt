@@ -1,0 +1,86 @@
+chromium lightdismiss outside 
+   pointerdown(capture)
+   pointerdown(bubble)
+   beforetoggle@p:closed open=true
+   microtask open=true
+   pointerup(capture)
+   pointerup(bubble)
+   click(capture)
+   click(bubble)
+   toggle@p:closed
+chromium lightdismiss trigger 
+   pointerdown(capture)
+   pointerdown(bubble)
+   beforetoggle@p:closed open=true
+   microtask open=true
+   pointerup(capture)
+   pointerup(bubble)
+   click(capture)
+   click(bubble)
+   toggle@p:closed
+chromium nestedhide outside 
+   pointerdown(capture)
+   pointerdown(bubble)
+   beforetoggle@p:closed open=true
+   microtask: hidePopover()
+   returned open=false
+   pointerup(capture)
+   pointerup(bubble)
+   click(capture)
+   click(bubble)
+chromium dialoginpopover outside 
+   pointerdown(capture)
+   pointerdown(bubble)
+   beforetoggle@p:closed
+   cancel@dd
+   beforetoggle@dd:closed
+   pointerup(capture)
+   pointerup(bubble)
+   click(capture)
+   click(bubble)
+   close@dd
+   toggle@p:closed
+   toggle@dd:closed
+firefox lightdismiss outside 
+   pointerdown(capture)
+   pointerdown(bubble)
+   beforetoggle@p:closed open=true
+   microtask open=true
+   pointerup(capture)
+   pointerup(bubble)
+   click(capture)
+   click(bubble)
+   toggle@p:closed
+firefox lightdismiss trigger 
+   pointerdown(capture)
+   pointerdown(bubble)
+   beforetoggle@p:closed open=true
+   microtask open=true
+   pointerup(capture)
+   pointerup(bubble)
+   click(capture)
+   click(bubble)
+   toggle@p:closed
+firefox nestedhide outside 
+   pointerdown(capture)
+   pointerdown(bubble)
+   beforetoggle@p:closed open=true
+   microtask: hidePopover()
+   returned open=false
+   pointerup(capture)
+   pointerup(bubble)
+   click(capture)
+   click(bubble)
+firefox dialoginpopover outside 
+   pointerdown(capture)
+   pointerdown(bubble)
+   beforetoggle@p:closed
+   cancel@dd
+   beforetoggle@dd:closed
+   pointerup(capture)
+   pointerup(bubble)
+   click(capture)
+   click(bubble)
+   toggle@p:closed
+   toggle@dd:closed
+   close@dd
