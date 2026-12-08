@@ -394,6 +394,16 @@ always commits (the Popup's own urgent write), and that run of the apply effect 
 refused fact is shown again (conventions 3.9.4), what is still shown inside steps out
 (`nested-popups.md` 2.5).
 
+The same holds for the Popup's other library calls while `awaitingClose` is set (#304): **a step
+out leaves the hide alone** (no `hidePopover()`, the wait is not ended), and **the mount
+reconciliation (2.4) does not read a popup still shown inside its own hide as an open**. Both are
+reached when the fact's commit hides an `<Activity>` around the Popup and a later commit inside
+the same hide reveals it (a consumer's `onOpenChange` that reveals in a microtask): a step out
+that ended the wait let the reveal's apply effect call `showPopover()` there, and HTML's "show
+popover" throws `InvalidStateError` while any popover hide runs (whatwg/html#12345, all three
+engines); the reconciliation would have requested an open. The browser's hide ends by itself,
+and its `toggle` (or the same-element replay, conventions 3.9.2.1) ends the wait.
+
 **A fact keeps the children mounted until its `toggle`** (`held`, 4.4), with or without
 `transition`: the exit animations can be read only once the popup is hidden, and the content
 must not unmount in the middle of the hide (the platform restores focus from inside it). As Dialog's, the flag and the `libraryHide`

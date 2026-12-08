@@ -196,6 +196,10 @@ open closes instead, section 6) and, when it is committed open, remembers that i
 listeners are detached by then; the echo rules of 2.1 and 2.2 cover that. When the effects
 reconnect, the apply effect runs and shows it again (8.2).
 
+A popover part whose own hide is under way (its closing `beforetoggle` heard, its `toggle` not
+yet: the boundary was hidden by the commit of that hide's fact) does not step out: the browser
+ends that hide, and the Popup is not shown again from inside it (`popover.md` 2.5, #304).
+
 ## 4. Panels are layers
 
 `Accordion.Panel`, `Collapsible.Panel` and a `Tabs.Panel` with `keepMounted="until-found"` hide
