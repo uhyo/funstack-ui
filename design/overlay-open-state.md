@@ -726,9 +726,9 @@ popover around it (3.9.2.1). Both facts are told in every engine. Chromium fires
 `close` before the popover's `toggle`; Firefox and WebKit fire it after, when the end of the
 popover's hide has already unmounted the Dialog or hidden it in an `<Activity>`
 (`keepMounted`). The Dialog's `close` is heard all the same (3.9.2.1), so the only difference
-is whether the Dialog is still mounted when its `onOpenChange` runs. Known exception: a right
-or middle click outside both closes only the Popover today; the Dialog steps out and comes back
-with it (#306).
+is whether the Dialog is still mounted when its `onOpenChange` runs. The same holds for a right
+or middle click outside both (3.9.17): the Dialog is dismissed before the Popover's hide could
+step it out, so it does not come back with the Popover (#306).
 
 ##### 3.9.16.2.2 No cascade
 
@@ -958,9 +958,15 @@ implementation; each Popup installs it while shown (its `whileShown`).
 - **Dialog and Drawer with `lightDismiss`** close the same way (#292): Chromium's
   `closedby="any"` is click-based too, Firefox's (and WebKit's, where it has `closedby`) takes
   the right and middle buttons, the JS
-  baseline's `click` is primary-only. A `<dialog>` is not a popover, so it has its own listener
-  (`dialog/dialog-dismiss.ts`, `listenDialogOutsidePress`) with the `click`'s notion of outside
-  (a modal dialog's `::backdrop`; anything not in a non-modal one, the Trigger included), a
-  `requestClose()` with the press recorded as the cause, and window listeners in the bubble
-  phase, so the popups inside the dialog close first (`dialog.md` 7). AlertDialog has no light
-  dismiss.
+  baseline's `click` is primary-only. While open, the dialog joins the same registry
+  (`dialog/dialog-dismiss.ts`, `listenDialogOutsidePress`) with three things of its own, since a
+  `<dialog>` is not a popover: shown is `dialog.open`; outside is the `click`'s notion (a modal
+  dialog's `::backdrop`; anything not on the event's composed path of a non-modal one, the
+  Trigger and a popup shown from inside the dialog but rendered elsewhere included); the close
+  records the press as the cause and calls `requestClose()`.
+  So the innermost-first order covers dialogs and popover parts together, by nesting, not by
+  listener phase (#306): a popup inside the dialog closes first, and a non-modal Dialog inside a
+  Popover is dismissed, a fact named by the press, before the Popover's hide, which would step it
+  out with nothing recorded (3.9.16.5) and bring it back with the Popover. The facts come in the
+  order of 3.9.16.2.1: the Popover's inside the press, the Dialog's at its `close` (`dialog.md`
+  7). AlertDialog has no light dismiss.
