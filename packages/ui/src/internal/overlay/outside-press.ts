@@ -31,7 +31,9 @@ export interface OutsidePressPopup {
   readonly shown?: (() => boolean) | undefined;
   /**
    * Whether the press is outside the popup, in place of the default notion (not in it, nor in a
-   * popup nested in it, nor, with `sparesInvokers`, on an invoker): a modal dialog's `::backdrop`.
+   * popup nested in it, nor, with `sparesInvokers`, on an invoker): a dialog's, the `click`'s
+   * notion (a modal dialog's `::backdrop`, a non-modal one's composed path). The nesting order
+   * does not read it.
    */
   readonly outside?: ((event: Event) => boolean) | undefined;
   /**

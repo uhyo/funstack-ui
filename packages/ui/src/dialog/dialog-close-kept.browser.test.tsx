@@ -11,6 +11,7 @@
 // dialog-close-kept.test.tsx.
 import { act, render, screen } from "@testing-library/react";
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { centre, mouse, touch } from "../__tests__/browser-commands.js";
 import { addStyle, onCleanup, quietPeriod, settle } from "../__tests__/browser-helpers.js";
@@ -330,36 +331,6 @@ describe("a dialog's close is heard after its popover part hid or removed it (#3
     ]);
   });
 
-  // The Dialog joins the registry after the Popover here: the order comes from the nesting, not
-  // from the order of registration.
-  it("row 13: the Dialog opened by its Trigger in the open Popover, a right click outside both: both facts (#306)", async () => {
-    const { order, handler } = closes();
-    function Harness() {
-      const [open, setOpen] = useState(false);
-      return (
-        <Stack
-          onPopover={handler("Popover")}
-          onDialog={handler("Dialog")}
-          dialogOpen={{ open, setOpen }}
-        />
-      );
-    }
-    render(<Harness />);
-    await settle(() => expect(shown("popover")).toBe(true));
-    await user.click(byId("dialog-trigger"));
-    await settle(() => expect(shown("dialog")).toBe(true));
-    await clickOutside("right");
-    await settleCloses(order, 2);
-    expect(order).toEqual([
-      ["Popover", "dismiss", "contextmenu"],
-      ["Dialog", "dismiss", "contextmenu"],
-    ]);
-    await user.click(byId("popover-trigger"));
-    await settle(() => expect(shown("popover")).toBe(true));
-    await quietPeriod(150, "the Dialog shown again");
-    expect(shown("dialog")).toBe(false);
-  });
-
   it("row 12: a non-modal Drawer in a keepMounted Popover, a right click outside both: both facts; the Drawer does not come back (#306)", async () => {
     const { order, handler } = closes();
     render(
@@ -390,6 +361,71 @@ describe("a dialog's close is heard after its popover part hid or removed it (#3
     await quietPeriod(150, "the Drawer shown again");
     expect(shown("dialog")).toBe(false);
   });
+
+  // The Dialog joins the registry after the Popover here: the order comes from the nesting, not
+  // from the order of registration.
+  it("row 13: the Dialog opened by its Trigger in the open Popover, a right click outside both: both facts (#306)", async () => {
+    const { order, handler } = closes();
+    function Harness() {
+      const [open, setOpen] = useState(false);
+      return (
+        <Stack
+          onPopover={handler("Popover")}
+          onDialog={handler("Dialog")}
+          dialogOpen={{ open, setOpen }}
+        />
+      );
+    }
+    render(<Harness />);
+    await settle(() => expect(shown("popover")).toBe(true));
+    await user.click(byId("dialog-trigger"));
+    await settle(() => expect(shown("dialog")).toBe(true));
+    await clickOutside("right");
+    await settleCloses(order, 2);
+    expect(order).toEqual([
+      ["Popover", "dismiss", "contextmenu"],
+      ["Dialog", "dismiss", "contextmenu"],
+    ]);
+    await user.click(byId("popover-trigger"));
+    await settle(() => expect(shown("popover")).toBe(true));
+    await quietPeriod(150, "the Dialog shown again");
+    expect(shown("dialog")).toBe(false);
+  });
+
+  // A Popover whose Trigger is in a non-modal Dialog and whose Popup is rendered outside it: a
+  // press in the Popover's popup is outside the Dialog for every button, as for the `click` and
+  // native `closedby="any"` (the composed path, not the nesting of the Popover; review-306 S1).
+  for (const button of ["left", "right", "middle"] as const) {
+    const type = { left: "close", right: "contextmenu", middle: "pointerdown" }[button];
+    it(`row 14: a Popover opened from inside the Dialog, rendered outside it, a ${button} click in its popup: the Dialog closes, named by the ${type}`, async () => {
+      const { order, handler } = closes();
+      render(
+        <Dialog.Root defaultOpen modal={false} onOpenChange={handler("Dialog")}>
+          <Dialog.Popup data-testid="dialog" aria-label="Notes" lightDismiss>
+            <Popover.Root defaultOpen onOpenChange={handler("Popover")}>
+              <Popover.Trigger>Tools</Popover.Trigger>
+              {createPortal(
+                <Popover.Popup data-testid="popover" aria-label="Tools">
+                  <span data-testid="in-popover">tools</span>
+                </Popover.Popup>,
+                document.body,
+              )}
+            </Popover.Root>
+          </Dialog.Popup>
+        </Dialog.Root>,
+      );
+      await settle(() => expect(shown("dialog")).toBe(true));
+      await settle(() => expect(shown("popover")).toBe(true));
+      const { x, y } = centre(byId("in-popover"));
+      await act(async () => {
+        await mouse.click(x, y, button);
+      });
+      await settle(() => expect(order.filter(([name]) => name === "Dialog")).toHaveLength(1));
+      await quietPeriod(150, "a late or second fact");
+      expect(order.filter(([name]) => name === "Dialog")).toEqual([["Dialog", "dismiss", type]]);
+      expect(shown("dialog")).toBe(false);
+    });
+  }
 
   // Real touch in Chromium only. Chromium fires the dialog's `close` before the popover's
   // `toggle`, so this row does not reach the kept listener; it pins that a tap reports both.

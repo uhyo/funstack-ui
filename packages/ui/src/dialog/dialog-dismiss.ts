@@ -187,9 +187,7 @@ export function listenDialogDismiss(
  * open (following the native `toggle`), so one innermost-first order covers both (#306): a
  * popup shown inside the dialog records the press as its own cause before the dialog's close,
  * and a dialog inside a popover part is dismissed (a fact) before that popup's hide would step
- * it out. Not in a non-modal dialog is the registry's notion (in it in the flat tree, so content
- * in a shadow root inside it is inside, or in a popup nested in it). The event is not
- * prevented. Returns the cleanup.
+ * it out. The event is not prevented. Returns the cleanup.
  */
 export function listenDialogOutsidePress(
   dialog: HTMLDialogElement,
@@ -207,12 +205,16 @@ export function listenDialogOutsidePress(
         shown: () => dialog.open,
         // Nothing outside a modal dialog is hit (inert): a press on its ::backdrop targets it.
         // The real target: at the document an event from a shadow tree is retargeted to its host.
+        // A non-modal dialog: not on the event's composed path, the `click`'s notion (also through
+        // a shadow root inside it; for a closed root the path ends at its host, in the dialog). A
+        // popup shown from inside the dialog but rendered elsewhere is outside it, as for the
+        // `click` and native `closedby="any"`. The order still comes from the nesting.
         outside: modal
           ? (event) => {
               const target = event.composedPath()[0] ?? event.target;
               return target === dialog && outsideBox(dialog, event);
             }
-          : undefined,
+          : (event) => !event.composedPath().includes(dialog),
         dismiss: (event) => {
           if (dialog.open) dismiss(event);
         },

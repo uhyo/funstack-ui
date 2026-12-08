@@ -961,8 +961,9 @@ implementation; each Popup installs it while shown (its `whileShown`).
   baseline's `click` is primary-only. While open, the dialog joins the same registry
   (`dialog/dialog-dismiss.ts`, `listenDialogOutsidePress`) with three things of its own, since a
   `<dialog>` is not a popover: shown is `dialog.open`; outside is the `click`'s notion (a modal
-  dialog's `::backdrop`; for a non-modal one the registry's, which leaves the Trigger outside, as
-  it spares no invokers); the close records the press as the cause and calls `requestClose()`.
+  dialog's `::backdrop`; anything not on the event's composed path of a non-modal one, the
+  Trigger and a popup shown from inside the dialog but rendered elsewhere included); the close
+  records the press as the cause and calls `requestClose()`.
   So the innermost-first order covers dialogs and popover parts together, by nesting, not by
   listener phase (#306): a popup inside the dialog closes first, and a non-modal Dialog inside a
   Popover is dismissed, a fact named by the press, before the Popover's hide, which would step it

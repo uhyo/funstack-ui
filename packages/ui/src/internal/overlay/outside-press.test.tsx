@@ -792,6 +792,40 @@ describe("Dialog lightDismiss: a right- or middle-click outside closes it (#292)
     },
   );
 
+  // The document listeners, as for popover parts (#306): the middle `pointerdown` is heard in the
+  // capture phase, before a handler in the page could stop it; the `contextmenu` in the bubble
+  // phase, after a region's own handler, which can stop it.
+  it("non-modal: a middle pointerdown stopped inside the page still closes it; a stopped contextmenu does not", async () => {
+    const user = setupUser();
+    const fact = vi.fn<DialogFact>();
+    render(
+      <>
+        <button type="button" data-testid="outside">
+          Outside
+        </button>
+        <DialogHarness
+          mode="uncontrolled"
+          fact={fact}
+          modal={false}
+          popup={{ lightDismiss: true }}
+        />
+      </>,
+    );
+    const stop = (event: Event) => event.stopPropagation();
+    byId("outside").addEventListener("pointerdown", stop);
+    byId("outside").addEventListener("contextmenu", stop);
+    await openDialog(user);
+    press("outside", contextMenu());
+    await flushTasks(2);
+    expect((byId("popup") as HTMLDialogElement).open).toBe(true);
+    expect(fact).not.toHaveBeenCalled();
+    const event = press("outside", middleDown());
+    expect((byId("popup") as HTMLDialogElement).open).toBe(false);
+    await flushTasks(2);
+    expect(fact).toHaveBeenCalledTimes(1);
+    expect(fact.mock.calls[0]![1].event).toBe(event);
+  });
+
   it("a right-click after the close does nothing (the document listeners left with it)", async () => {
     const user = setupUser();
     const fact = vi.fn<DialogFact>();
@@ -813,8 +847,8 @@ describe("Dialog lightDismiss: a right- or middle-click outside closes it (#292)
     expect(fact).not.toHaveBeenCalled();
   });
 
-  // Innermost first: the Dialog listens on the window (bubble), after the document listener of
-  // the popups inside it, so the Popover records the press before the dialog's close.
+  // Innermost first: the Dialog is in the same registry, ordered by nesting (#306), so the
+  // Popover records the press before the dialog's close.
   it("a Popover inside a non-modal Dialog: a right-click outside closes the Popover first, each named by it", async () => {
     const user = setupUser();
     const outer = vi.fn<DialogFact>();

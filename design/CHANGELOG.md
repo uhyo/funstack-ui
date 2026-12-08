@@ -23471,8 +23471,10 @@ dialog and wrong for a dialog in a popup.
 
 Now `listenDialogOutsidePress` registers the dialog, while open, in the registry of
 `outside-press.ts` instead of listening on the window. An entry may bring its own `shown`
-(`dialog.open`), `outside` (a modal dialog's `::backdrop` test; a non-modal one keeps the
-registry's notion, which spares no invokers here, so the Trigger stays outside) and `dismiss`
+(`dialog.open`), `outside` (the `click`'s notion, unchanged: a modal dialog's `::backdrop`; not
+on the event's composed path of a non-modal one, so the Trigger, and a popup shown from inside
+the dialog but rendered elsewhere, are outside, as for the `click` and native `closedby="any"`)
+and `dismiss`
 (record `{ reason: "dismiss", event }`, `requestClose()`). The innermost-first sort by nesting
 depth then orders dialogs and popover parts together: a Dialog in a Popover is dismissed before
 the Popover's hide (a fact named by the press, reported at its `close` through the #303 kept
@@ -23480,21 +23482,25 @@ listener when the hide unmounts or hides it); a Popover in a Dialog keeps its or
 told Popover first, then Dialog, as for a left click. Drawer (same code) is covered. Native
 `closedby` dialogs keep the listener as before.
 
-Other behaviour changes, deliberate: the dialog's middle-button `pointerdown` close now runs in
+Other behaviour change, deliberate: the dialog's middle-button `pointerdown` close now runs in
 the document's capture phase (was the window's bubble phase) and its `contextmenu` close in the
 document's bubble phase (was the window's), as for popover parts; a `stopPropagation()` of the
-middle `pointerdown` inside the page no longer keeps the dialog open. A non-modal dialog's
-"inside" is now the registry's: in it in the flat tree, or in a popup nested in it through the
-element it was shown with (was: on the event's composed path; the same for every popup the
-library renders, which are DOM descendants of their Root).
+middle `pointerdown` inside the page no longer keeps the dialog open (one of the `contextmenu`
+still does). The nesting order reads only the DOM and the element each popup was shown with,
+never `outside`.
 
 Rows: `dialog/dialog-close-kept.browser.test.tsx` row 9 (was the pinned degraded behaviour) is
 now a matrix: right and middle click, Popover `keepMounted` on and off, the Dialog controlled
 above (and uncontrolled with `keepMounted`): both facts named by the press, Popover first, the
 Dialog not shown when the Popover reopens. Row 11 `experimental_closedBy`, row 12 a Drawer, row 13
 the Dialog opened after the Popover (it registers after it, so only the nesting sort gives the
-order). The "Popover in a lightDismiss Dialog" right/middle rows of `fact-order` and
-`outside-press` keep their order. Mutations (Chromium; M1 and M2 also Firefox): the old window
-listener fails rows 9, 11, 12; no sort fails row 13 and the Menu-in-Popover row; a reversed sort
-fails rows 9, 11, 12, 13; ignoring the entry's `dismiss`, `outside` or `shown` fails the #292
-dialog rows and rows 9 to 13.
+order), row 14 a Popover opened from a Trigger inside the Dialog and rendered outside it: a left,
+right or middle click in its popup closes the Dialog, as before (review-306 S1).
+`outside-press.test.tsx` (jsdom): a middle `pointerdown` stopped in the page still closes a
+non-modal dialog, a stopped `contextmenu` does not. The "Popover in a lightDismiss Dialog"
+right/middle rows of `fact-order` and `outside-press` keep their order. Mutations (Chromium; the
+first three also Firefox): the old window listener fails rows 9, 11, 12 and the jsdom
+`stopPropagation` row; no sort fails row 13 and the Menu-in-Popover row; the registry's notion of
+outside for a non-modal dialog fails row 14 (right, middle); a reversed sort fails rows 9, 11,
+12, 13; ignoring the entry's `dismiss`, `outside` or `shown` fails the #292 dialog rows and rows
+9 to 13.

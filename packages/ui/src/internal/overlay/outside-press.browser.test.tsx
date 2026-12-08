@@ -477,9 +477,10 @@ describe("Dialog and Drawer lightDismiss (#292)", () => {
   }
 
   // The Popover closes first (innermost first: the Dialog is in the same registry, #306) and
-  // records the press. The reverse stack, a Dialog in a Popover, is in
-  // dialog/dialog-close-kept.browser.test.tsx (rows 9 to 13). Its fact is told at its closing `beforetoggle`, synchronously inside that
+  // records the press. Its fact is told at its closing `beforetoggle`, synchronously inside that
   // hide (conventions 3.9.2.1, #295), so it reports before the Dialog's `close` in every engine.
+  // The reverse stack, a Dialog in a Popover, is in dialog/dialog-close-kept.browser.test.tsx
+  // (rows 9 to 14).
   it("a Popover inside a non-modal Dialog: a right-click outside both closes both; the Dialog is named by the contextmenu", async () => {
     const outer = vi.fn<Fact>();
     const inner = vi.fn<Fact>();
