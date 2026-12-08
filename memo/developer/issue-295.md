@@ -8,9 +8,14 @@
   combobox-root.tsx (inputClick guard, not in design).
 - jsdom: the shim fires beforetoggle sync and toggle via setTimeout(0); an async act runs the
   toggle, so "between beforetoggle and toggle" assertions need a sync act.
-- Mutation harness: scratchpad m295/mut.py. Mutation 5 (no forced commit) survives everywhere,
+- Mutation harness: scratchpad m295/mut.py. Mutation 5 (no forced commit) survived the first rows,
   also the browser refused + CSS exit row: other commits re-show it anyway.
 - 3.9.4 startTransition late-adoption: popover parts may end closed with no re-open (the
   transition can commit before toggle). Reported to lead; suite row asserts outcome only.
 - HoverCard #273 browser row: rerender commit lands outside act now -> expect.poll.
 - Gates: typecheck, lint, format:check, build, jsdom (8187), browser Chromium+Firefox (3592) green.
+- After the architect's 3.9.4 amendment: row "a refused fact on a popup hidden before the toggle
+  of its show" (show, box read, hidePopover in the microtask after the opening beforetoggle,
+  60 s exit). Catches mutation 5 in Chromium; Firefox has no popover exit, passes either way.
+  The Popup write stays. flushSync(setOpen(true)) alone does not show synchronously (the content
+  renders deferred), hence the beforetoggle + microtask.

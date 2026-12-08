@@ -9,6 +9,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import type { ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { centre, mouse, touch } from "../../__tests__/browser-commands.js";
 import {
@@ -472,6 +473,56 @@ describe("the end of the hide at the toggle (#295, conventions 3.9.3, 3.9.4)", (
     expect(byId("trigger")).toHaveFocus();
     expect(fact).toHaveBeenCalledTimes(1);
     expect(content()).not.toBeNull();
+  });
+
+  // Conventions 3.9.4, the Popup's own write at the end of the hide: hidden before the `toggle`
+  // of its show (the `shown` mirror never became `true`, so the `toggle` changes no state) while
+  // a CSS exit runs (the hold is not released). Without that write the re-show would wait for
+  // the end of the exit. Firefox runs no exit: there the hold ends at once.
+  it("a refused fact on a popup hidden before the toggle of its show, with a CSS exit: shown again right after the toggle", async () => {
+    addExitStyle("held-exit", "60s", { openPseudo: ":popover-open", instantEnter: true });
+    const fact = vi.fn<Handler>();
+    let setOpen: (open: boolean) => void = () => {};
+    function Refusing() {
+      const [open, set] = useState(false);
+      setOpen = set;
+      return (
+        <Popover.Root open={open} onOpenChange={fact}>
+          <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
+          <Popover.Popup data-testid="popup" aria-label="Filters" className="held-exit">
+            <span data-testid="content">content</span>
+          </Popover.Popup>
+        </Popover.Root>
+      );
+    }
+    render(<Refusing />);
+    const popup = byId("popup");
+    let toggles = 0;
+    popup.addEventListener("toggle", () => toggles++);
+    // One task: the show (in the commit of the open, which may follow the urgent one: the
+    // content renders deferred), a style and layout read (the shown style is the exit's start),
+    // then the hide, in the microtask after the show, before its `toggle` task.
+    let hiddenEarly = false;
+    popup.addEventListener(
+      "beforetoggle",
+      (event) => {
+        if ((event as ToggleEvent).newState !== "open") return;
+        queueMicrotask(() => {
+          popup.getBoundingClientRect();
+          popup.hidePopover();
+          hiddenEarly = toggles === 0;
+        });
+      },
+      { once: true },
+    );
+    flushSync(() => setOpen(true));
+    await settle(() => expect(fact).toHaveBeenCalledTimes(1), 1000);
+    expect(hiddenEarly).toBe(true);
+    await settle(() => expect(toggles).toBeGreaterThan(0), 1000);
+    // Right after the `toggle` task, long before the 60 s exit ends.
+    await settle(() => expect(shown("popup")).toBe(true), 500);
+    expect(fact).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("content")).not.toBeNull();
   });
 
   it("onOpenChange that moves focus out of the popup keeps it there (the platform restores none)", async () => {
