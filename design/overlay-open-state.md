@@ -107,7 +107,9 @@ crossovers:
 `onOpenChange` is never called for a change the consumer made through the `open` prop, for the
 library's own hide after a request, for the library's re-open of a refused fact, for removal
 from the document, or for a step out: the library's hide of a popup because what is around it
-hid, and the show that brings it back (3.9.16). A step out changes no state.
+hid, and the show that brings it back (3.9.16). A step out changes no state. A removal is
+the removal of a popup that is still shown. A dialog that was dismissed and removed before its
+`close` event came is a dismissal, and is reported (3.9.2.1).
 
 #### 3.9.2.1 When a fact is told
 
@@ -119,9 +121,31 @@ A fact is told at the first event after which the hide cannot be stopped.
   a script, or the library's own fact hide (3.9.2). When the hide algorithm returns, the popup
   is hidden; no listener can keep it shown. The `toggle` event follows a task later and says
   that the hide has ended (3.9.3).
-- **A dialog** (Dialog, AlertDialog, Drawer): `close`, as before. Its synchronous events do not
-  fit: `cancel` can still be prevented, and at the dialog's `beforetoggle` the `returnValue` of
-  this close is not written yet.
+- **A dialog** (Dialog, AlertDialog, Drawer): `close`. Its closing `beforetoggle` is final too
+  (it comes after `cancel` and is not cancelable), but the close is not done there, and what is
+  left is what a handler needs (measured in Chromium and Firefox,
+  `memo/architect/probes-303/`): the `returnValue` of this close is not written yet; a modal
+  dialog is still modal, so nothing outside it can be focused and the platform's focus return
+  has not run; and the microtask after the listener, where the fact's commit would run, is
+  inside the close in Chromium and after it in Firefox. At `close` all of it is done, in every
+  engine.
+
+**A dialog's `close` is always heard.** The event comes a task after the close, and a commit
+can land in between. So the Popup's `close` listener stays on the element from the closing
+`beforetoggle` until that event has come, whatever happens to the Popup meanwhile (the event
+fires on a hidden and on a removed `<dialog>`: measured in Chromium and Firefox, and pinned
+by browser rows in all three engines):
+
+| Between the closing `beforetoggle` and `close` | At `close` |
+| --- | --- |
+| Nothing | the fact (3.9.3), or the end of the library's own close |
+| An `<Activity>` or Suspense boundary hid the Popup and detached its ref (a `keepMounted` popover part around the Dialog ended its hide first: Firefox and WebKit fire the popover's `toggle` before the dialog's `close`) | the same. The wait ends, so the Dialog can be shown again. The Dialog moves no focus: what hid it decides |
+| The same, and the ref was attached again | the same, once |
+| The Popup unmounted (a popover part around the Dialog, without `keepMounted`, ended its hide first) | the fact is told: `onOpenChange(false)` and the event log, from the last render's props. The dialog was dismissed before it was removed, so this is not a removal (3.9.2). State writes go nowhere |
+| The `<dialog>` element was replaced (a remount) | the old element's listener is dropped; the fact is replayed for it in a timer task (`dialog.md` 2.5) |
+
+A step out's `close` is not waited for (the step out ends its own wait at once), so nothing is
+kept for it.
 
 Why not `toggle`, where the fact was told before (#295): HTML gives `beforetoggle` an order and
 `toggle` none.
@@ -697,12 +721,14 @@ in every engine (3.9.2.1):
 | A Dialog inside a popover part (a non-modal `lightDismiss` Dialog in a Popover, a press outside both) | the Popover, then the Dialog: outermost first. See below |
 
 The last row is the one stack that is not innermost first, and it cannot be: the platform has
-no event of a dialog's close that is both final and earlier than the `beforetoggle` of the
-popover around it. Its second fact also depends on the engine when the popover's content
-unmounts at the end of its hide (no `keepMounted`): Chromium fires the dialog's `close` before
-the popover's `toggle`, so the Dialog reports; Firefox and WebKit fire it after, when the
-Dialog has unmounted, so it does not (a removal, 3.9.2). Open as #303. A popover part inside a
-Dialog has no such case: its fact is told before any `close` can unmount it.
+no event of a dialog's close that is both complete and earlier than the `beforetoggle` of the
+popover around it (3.9.2.1). Both facts are told in every engine. Chromium fires the dialog's
+`close` before the popover's `toggle`; Firefox and WebKit fire it after, when the end of the
+popover's hide has already unmounted the Dialog or hidden it in an `<Activity>`
+(`keepMounted`). The Dialog's `close` is heard all the same (3.9.2.1), so the only difference
+is whether the Dialog is still mounted when its `onOpenChange` runs. Known exception: a right
+or middle click outside both closes only the Popover today; the Dialog steps out and comes back
+with it (#306).
 
 ##### 3.9.16.2.2 No cascade
 

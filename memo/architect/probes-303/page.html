@@ -1,0 +1,87 @@
+<!doctype html>
+<style>
+  body { margin: 0; min-height: 100vh; }
+  dialog { margin: auto; width: 300px; height: 200px; }
+  [popover] { margin: 0; inset: auto; top: 10px; right: 10px; width: 350px; height: 250px; }
+  #dd { position: absolute; inset: auto; top: 20px; left: 20px; width: 100px; height: 60px; margin: 0; }
+  #x { position: fixed; left: 10px; bottom: 10px; }
+</style>
+<button id="opener">opener</button>
+<input id="x" />
+<div id="host"></div>
+<script>
+  const q = new URLSearchParams(location.search);
+  const mode = q.get("mode");
+  window.log = [];
+  const host = document.getElementById("host");
+  const at = (e) => `${e.type}@${e.currentTarget.id}${e.newState ? ":" + e.newState : ""}`;
+  const act = () => document.activeElement?.id || document.activeElement?.tagName;
+  document.addEventListener("click", () => log.push("click"), true);
+  if (mode.startsWith("removed")) {
+    // removed-js / removed-native / hidden-js: the popover's toggle removes (or hides) the dialog
+    const native = mode.endsWith("native");
+    host.innerHTML = `<div id="p" popover="auto"><div id="c">Popover<dialog id="dd" ${native ? 'closedby="any"' : ""}>Dialog</dialog></div></div>`;
+    const p = document.getElementById("p"), dd = document.getElementById("dd"), c = document.getElementById("c");
+    p.addEventListener("beforetoggle", (e) => { if (e.target === p) log.push(at(e)); });
+    p.addEventListener("toggle", (e) => {
+      if (e.target !== p || e.newState !== "closed") return;
+      log.push(at(e) + " dd.open=" + dd.open);
+      if (mode.startsWith("removed-hidden")) c.style.display = "none"; else c.remove();
+      log.push("content " + (mode.startsWith("removed-hidden") ? "hidden" : "removed") + " connected=" + dd.isConnected);
+    });
+    for (const t of ["cancel", "close", "beforetoggle", "toggle"]) dd.addEventListener(t, (e) => log.push(at(e) + " connected=" + dd.isConnected));
+    if (!native) document.addEventListener("click", (e) => { if (!dd.contains(e.target) && dd.open) dd.requestClose(); }, true);
+    p.showPopover();
+    dd.show();
+  } else if (mode === "sync-removed" || mode === "sync-hidden") {
+    // the dialog is removed (or its container hidden) in the task of its close, before `close`
+    host.innerHTML = `<div id="c"><dialog id="dd">Dialog</dialog></div>`;
+    const dd = document.getElementById("dd"), c = document.getElementById("c");
+    for (const t of ["cancel", "close", "beforetoggle", "toggle"]) dd.addEventListener(t, (e) => log.push(at(e) + " connected=" + dd.isConnected));
+    document.addEventListener("click", () => {
+      dd.requestClose();
+      if (mode === "sync-removed") c.remove(); else c.style.display = "none";
+      log.push("done connected=" + dd.isConnected);
+    });
+    dd.show();
+  } else if (mode === "state" || mode === "state-script") {
+    // what a listener sees at the closing beforetoggle of a modal dialog, and focus afterwards
+    host.innerHTML = `<dialog id="d" closedby="any"><button id="in">in</button></dialog>`;
+    const d = document.getElementById("d");
+    d.returnValue = "old";
+    d.addEventListener("beforetoggle", (e) => {
+      if (e.newState !== "closed") return;
+      log.push(`${at(e)} open=${d.open} modal=${d.matches(":modal")} returnValue=${d.returnValue} active=${act()}`);
+      document.getElementById("x").focus();
+      log.push("listener focused x: active=" + act());
+      queueMicrotask(() => log.push(`microtask open=${d.open} returnValue=${d.returnValue} active=${act()}`));
+    });
+    document.addEventListener("focusin", (e) => log.push(`focusin ${e.target.id} d.open=${d.open}`), true);
+    d.addEventListener("toggle", (e) => log.push(`${at(e)} active=${act()}`));
+    d.addEventListener("close", (e) => log.push(`${at(e)} returnValue=${d.returnValue} active=${act()}`));
+    document.getElementById("opener").focus();
+    d.showModal();
+    log.push("shown active=" + act());
+    window.scriptClose = () => { d.close("new"); log.push("close() returned returnValue=" + d.returnValue + " active=" + act()); };
+  } else if (mode === "replace") {
+    // the listener's microtask shows another modal dialog (a confirm) in the middle of the close
+    host.innerHTML = `<dialog id="d" closedby="any"><button id="in">in</button></dialog><dialog id="b"><button id="bin">b</button></dialog>`;
+    const d = document.getElementById("d"), b = document.getElementById("b");
+    d.addEventListener("beforetoggle", (e) => {
+      if (e.newState !== "closed") return;
+      log.push(at(e));
+      queueMicrotask(() => {
+        try { b.showModal(); log.push(`microtask b.showModal() ok d.open=${d.open} active=${act()}`); } catch (err) { log.push("threw " + err.name + " " + err.message); }
+      });
+    });
+    d.addEventListener("close", (e) => log.push(`${at(e)} b.open=${b.open} active=${act()}`));
+    document.getElementById("opener").focus();
+    d.showModal();
+  } else if (mode === "stale") {
+    host.innerHTML = `<dialog id="d" closedby="any"><button id="in">in</button></dialog>`;
+    const d = document.getElementById("d");
+    d.addEventListener("close", (e) => log.push(`${at(e)} returnValue=${JSON.stringify(d.returnValue)}`));
+    d.showModal(); d.close("ok"); d.showModal();
+    log.push("reopened returnValue=" + JSON.stringify(d.returnValue));
+  }
+</script>

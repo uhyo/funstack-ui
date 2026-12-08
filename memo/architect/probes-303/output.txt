@@ -1,0 +1,147 @@
+chromium 156.0.8078.4
+chromium removed-js 
+   beforetoggle@p:closed
+   click
+   cancel@dd connected=true
+   beforetoggle@dd:closed connected=true
+   close@dd connected=true
+   toggle@p:closed dd.open=false
+   content removed connected=false
+   toggle@dd:closed connected=false
+chromium removed-native 
+   beforetoggle@p:closed
+   cancel@dd connected=true
+   beforetoggle@dd:closed connected=true
+   click
+   close@dd connected=true
+   toggle@p:closed dd.open=false
+   content removed connected=false
+   toggle@dd:closed connected=false
+chromium removed-hidden-js 
+   beforetoggle@p:closed
+   click
+   cancel@dd connected=true
+   beforetoggle@dd:closed connected=true
+   close@dd connected=true
+   toggle@p:closed dd.open=false
+   content hidden connected=true
+   toggle@dd:closed connected=true
+chromium removed-hidden-native 
+   beforetoggle@p:closed
+   cancel@dd connected=true
+   beforetoggle@dd:closed connected=true
+   click
+   close@dd connected=true
+   toggle@p:closed dd.open=false
+   content hidden connected=true
+   toggle@dd:closed connected=true
+chromium sync-removed 
+   click
+   cancel@dd connected=true
+   beforetoggle@dd:closed connected=true
+   done connected=false
+   close@dd connected=false
+   toggle@dd:closed connected=false
+chromium sync-hidden 
+   click
+   cancel@dd connected=true
+   beforetoggle@dd:closed connected=true
+   done connected=true
+   close@dd connected=true
+   toggle@dd:closed connected=true
+chromium state 
+   focusin d d.open=true
+   beforetoggle@d:closed open=true modal=true returnValue=old active=d
+   listener focused x: active=d
+   microtask open=true returnValue=old active=d
+   focusin opener d.open=false
+   close@d returnValue=old active=opener
+   toggle@d:closed active=opener
+chromium state-script 
+   beforetoggle@d:closed open=true modal=true returnValue=old active=in
+   listener focused x: active=in
+   focusin opener d.open=false
+   close() returned returnValue=new active=opener
+   microtask open=false returnValue=new active=opener
+   close@d returnValue=new active=opener
+   toggle@d:closed active=opener
+chromium replace 
+   beforetoggle@d:closed
+   microtask b.showModal() ok d.open=true active=bin
+   close@d b.open=true active=bin
+chromium stale 
+   close@d returnValue="ok"
+firefox 157.0
+firefox removed-js 
+   beforetoggle@p:closed
+   click
+   cancel@dd connected=true
+   beforetoggle@dd:closed connected=true
+   toggle@p:closed dd.open=false
+   content removed connected=false
+   toggle@dd:closed connected=false
+   close@dd connected=false
+firefox removed-native 
+   beforetoggle@p:closed
+   cancel@dd connected=true
+   beforetoggle@dd:closed connected=true
+   click
+   toggle@p:closed dd.open=false
+   content removed connected=false
+   toggle@dd:closed connected=false
+   close@dd connected=false
+firefox removed-hidden-js 
+   beforetoggle@p:closed
+   click
+   cancel@dd connected=true
+   beforetoggle@dd:closed connected=true
+   toggle@p:closed dd.open=false
+   content hidden connected=true
+   toggle@dd:closed connected=true
+   close@dd connected=true
+firefox removed-hidden-native 
+   beforetoggle@p:closed
+   cancel@dd connected=true
+   beforetoggle@dd:closed connected=true
+   click
+   toggle@p:closed dd.open=false
+   content hidden connected=true
+   toggle@dd:closed connected=true
+   close@dd connected=true
+firefox sync-removed 
+   click
+   cancel@dd connected=true
+   beforetoggle@dd:closed connected=true
+   done connected=false
+   toggle@dd:closed connected=false
+   close@dd connected=false
+firefox sync-hidden 
+   click
+   cancel@dd connected=true
+   beforetoggle@dd:closed connected=true
+   done connected=true
+   toggle@dd:closed connected=true
+   close@dd connected=true
+firefox state 
+   focusin d d.open=true
+   beforetoggle@d:closed open=true modal=true returnValue=old active=d
+   listener focused x: active=d
+   focusin opener d.open=false
+   microtask open=false returnValue=old active=opener
+   toggle@d:closed active=opener
+   close@d returnValue=old active=opener
+firefox state-script 
+   beforetoggle@d:closed open=true modal=true returnValue=old active=in
+   listener focused x: active=in
+   focusin opener d.open=false
+   close() returned returnValue=new active=opener
+   microtask open=false returnValue=new active=opener
+   toggle@d:closed active=opener
+   close@d returnValue=new active=opener
+firefox replace 
+   beforetoggle@d:closed
+   microtask b.showModal() ok d.open=false active=bin
+   close@d b.open=true active=bin
+firefox stale 
+   close@d returnValue="ok"
+webkit unavailable Error: browserType.launch: 
