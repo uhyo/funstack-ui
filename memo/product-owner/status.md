@@ -634,3 +634,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-09 User: work on the issues before beta.17. Started dev-305 (returnValue reset), dev-306 (lightDismiss dialogs join outside-press registry), arch-307 (design; may recommend not fixing).
 2026-12-09 #306 merged (4a1ac99d+), closed. Remaining behaviour change: dialog outside-press listeners at document (middle capture), stopPropagation no longer keeps dialog open.
 2026-12-09 #307 design e9110a08 (widened: tryShowPopover + retry a task later); retitled; dev-307 started. #308 filed (Popover stuck after a dialog shown inside its hide); arch-307 planning it. Kept onOpenChange(false) inside the hide (#295).
+2026-12-09 #305 merged, closed (burst case accepted limitation).
