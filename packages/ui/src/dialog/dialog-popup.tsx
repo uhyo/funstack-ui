@@ -371,6 +371,9 @@ export function useDialogPopup(
   const reconcileOnMount = useEffectEvent(() => {
     const element = popupRef.current;
     if (element === null || !element.open) return;
+    // An opening starts at `""` (#305): the pre-hydration show ran before the `beforetoggle`
+    // listener below could reset a value a pre-hydration close left.
+    element.returnValue = "";
     ctx.requestOpen(undefined, "platform");
   });
   useLayoutEffect(() => {
@@ -531,6 +534,11 @@ export function useDialogPopup(
     // The library's own `close()` is no fact.
     exit.afterClose(element, echo);
 
+    // This close's value, then the reset its wait put off (#305): a show since its `beforetoggle`
+    // left `returnValue` for this read.
+    const returnValue = element.returnValue;
+    if (element.open) element.returnValue = "";
+
     if (echo) {
       // A re-open committed while this event was outstanding (`open={false}`, then `true` within
       // a task): the apply effect skipped its show for the wait and nothing else re-renders the
@@ -544,7 +552,7 @@ export function useDialogPopup(
     // A fact, also while a part's close is in flight: it supersedes that request (committed
     // `false` now) and `onOpenChange(false)` is called (conventions 3.9.5, dialog.md 2.7). An
     // intent recorded without an event falls back to this `close` (`recordedEventWins: false`).
-    reportFact(ctx, flags, intent, event, false, element.returnValue);
+    reportFact(ctx, flags, intent, event, false, returnValue);
   };
 
   // `element`: the one the listener is on (`currentTarget`), not `popupRef`'s: a kept listener
@@ -603,6 +611,12 @@ export function useDialogPopup(
     if (newState === "open") {
       ctx.nextOpenGeneration();
       contentProbe.forget();
+      // Every opening starts at `returnValue === ""` (#305, design 8.2): the browser keeps the
+      // value of the last `close(v)` across a show, and a later dismissal (which writes none)
+      // would report it again. Not while a close still waits for its `close` event: that event's
+      // fact reads its value first, and `handleClose` resets it then. JS-free mode leaves it to
+      // the browser (no library report reads it).
+      if (isLibrary && !flags.awaitingClose()) element.returnValue = "";
     }
   };
 

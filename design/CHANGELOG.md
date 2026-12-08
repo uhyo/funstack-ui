@@ -23454,3 +23454,35 @@ Review nits (`memo/reviewer/review-304.md`, before the merge):
   shows it again. Fails without the step-out guard in Chromium and Firefox (shown in the reveal's
   commit).
 - F1 (a show inside another popover's hide, through a parent's step out) is #307.
+
+## 2026-12-09, #305: every opening starts at `returnValue === ""` (`dev/305`)
+
+**Amended: dialog.md 8.2 (new paragraph) and 2.7 (the fact's `returnValue`).** Issue from the
+#303 design (arch-303, `memo/architect/303-plan.md` open question 2); decided by the product
+owner's task brief.
+
+HTML writes `returnValue` only in "close the dialog" (with a non-null result: `close(v)`,
+`requestClose(v)` through its stored request close return value, a `method="dialog"` submit);
+`show()` and `showModal()` leave it alone. Confirmed in Chromium, Firefox and WebKit (row "the
+platform: showModal() keeps the last close's returnValue"). So after `Dialog.Close value="ok"`,
+a reopen and an Escape or light dismiss reported `details.returnValue === "ok"`, against the
+`""` that 2.7, 8.2 and the docs promise. Dialog, AlertDialog and Drawer all had it
+(`useDialogPopup`).
+
+Library mode now resets it in the opening `beforetoggle` (one place for every show: the apply
+effect's, a refused fact's re-show, a container's re-show after a step out, a foreign one) and at
+mount reconciliation (a pre-hydration show, which no listener saw). Not while a close still waits
+for its `close` event: a show inside that wait would erase the value that event's fact reads
+(`dialog.close("x"); dialog.showModal()` in one task); the `close` listener reads the value, then
+resets it when the dialog is open again. JS-free mode is left to the browser: no library report
+reads `returnValue` there, and the consumer reading it directly gets platform behaviour. A show
+that another `beforetoggle` listener cancels still resets it (accepted: that dialog is closed and
+its last close already reported).
+
+Rows: `dialog-return-value.test.tsx` (jsdom: modal close request uncontrolled and controlled,
+non-modal Escape, light dismiss, a refused fact with a value, the show inside a close's wait, a
+pre-hydration close then show, JS-free left alone, AlertDialog, Drawer) and
+`dialog.browser.test.tsx` "returnValue after a reopen" (the platform check, real Escape and
+backdrop click). Without the fix every row but the JS-free one fails; without the deferred reset
+in the `close` listener the wait row fails; without the reconciliation reset the hydration row
+fails.

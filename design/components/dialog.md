@@ -582,7 +582,8 @@ The rule is conventions 3.9, with `close` as the event of the fact and of the en
 (conventions 3.9.2.1; a popover part has two events, a dialog one) and `showModal()` / `show()` for
 the re-open. A popover part inside the dialog that the same gesture closes reports before it,
 in every engine (conventions 3.9.16.2.1). `DialogOpenChangeDetails` carries `reason` and `returnValue` on both channels: for
-a fact, `returnValue` is `dialog.returnValue` as the browser left it (`""` for Escape).
+a fact, `returnValue` is `dialog.returnValue` as the browser left it (`""` for Escape: the
+opening reset it, 8.2).
 
 | Cause | Channel | `next` | `reason` | `returnValue` |
 | --- | --- | --- | --- | --- |
@@ -1548,6 +1549,16 @@ library surfaces it as `details.returnValue` (on the request and on the fact) an
   }}
 >
 ```
+
+The browser keeps `returnValue` across a show (HTML's `show()` / `showModal()` do not touch it;
+the same in Chromium, Firefox and WebKit), so in library mode every opening starts at `""`: the
+Popup sets `returnValue = ""` in the opening `beforetoggle` (every show: the library's, the
+re-show of a refused fact or a step out, a foreign one) and at mount reconciliation (a show
+before hydration). While an earlier close still waits for its `close` event (a show inside that
+wait), the reset waits too: the `close` listener reads that close's value first, then resets it
+if the dialog is open again. JS-free mode leaves `returnValue` to the browser (nothing of the
+library reads it). Without the reset, a dismissal after a close with a value would report that
+value again (#305).
 
 ---
 

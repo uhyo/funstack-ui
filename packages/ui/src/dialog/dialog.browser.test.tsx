@@ -828,6 +828,44 @@ describe("Dialog (browser)", () => {
     });
   });
 
+  // #305: the platform keeps `returnValue` across a show (HTML writes it only on a close with a
+  // value), in every engine; the library resets it when it opens, so a later dismissal reports
+  // `""` (design 8.2).
+  describe("returnValue after a reopen", () => {
+    it("the platform: showModal() keeps the last close's returnValue", () => {
+      const dialog = document.createElement("dialog");
+      document.body.append(dialog);
+      try {
+        dialog.showModal();
+        dialog.close("ok");
+        dialog.showModal();
+        expect(dialog.returnValue).toBe("ok");
+        dialog.close();
+        expect(dialog.returnValue).toBe("ok");
+      } finally {
+        dialog.remove();
+      }
+    });
+
+    it.each([
+      ["Escape", () => user.keyboard("{Escape}")],
+      ["light dismiss", () => user.click(popup(), { position: { x: -20, y: -20 }, force: true })],
+    ] as const)("Close value, reopen, %s: the fact reports ''", async (_, dismiss) => {
+      const fact = vi.fn<ActionFn>();
+      render(<Library fact={fact} popup={{ lightDismiss: true }} />);
+      await openWithTrigger();
+      await user.click(screen.getByTestId("close"));
+      await settle(() => expect(popup().open).toBe(false));
+      expect(popup().returnValue).toBe("cancel");
+      await openWithTrigger();
+      expect(popup().returnValue).toBe("");
+      await dismiss();
+      await settle(() => expect(fact).toHaveBeenCalledTimes(1));
+      expect(fact.mock.calls[0]![1]).toMatchObject({ reason: "dismiss", returnValue: "" });
+      expect(popup().returnValue).toBe("");
+    });
+  });
+
   describe("nested confirm", () => {
     /** Design 12.5 as reworked: no action awaits user input. */
     function Editor({ discard }: { discard: () => Promise<void> }) {
