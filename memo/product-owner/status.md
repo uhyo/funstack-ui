@@ -631,3 +631,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-08 #303 design 5a289afa (fact stays at close; close listener outlives detach/unmount; dialog-popup.tsx only). Q1 kept default (no sync fact), Q2 -> #305 filed, Q3 left. dev-303 and dev-304 running in parallel (dialog vs internal/overlay).
 2026-12-09 #303 merged (83722a5a), closed; #306 filed (right/middle click outside both, pre-existing).
 2026-12-09 #304 merged (764fb8f3), closed; #307 filed (nested variant). Next: report to user; candidates #305, #306, #307, beta.17.
+2026-12-09 User: work on the issues before beta.17. Started dev-305 (returnValue reset), dev-306 (lightDismiss dialogs join outside-press registry), arch-307 (design; may recommend not fixing).
