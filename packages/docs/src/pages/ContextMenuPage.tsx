@@ -532,7 +532,7 @@ export function ContextMenuPage() {
       <BehaviourSection
         id="browser-owned-state"
         summary={
-          'As in Menu: light dismiss and Escape are the browser\'s; a dismissal is a fact, reported to `onOpenChange` with `reason: "dismiss"`. So are the closes the library performs at once and cannot hold: a right- or middle-click outside, a scroll under a menu placed at a point, a release outside after a long press. For those, `details.event` is the event that caused the close (the `contextmenu`, `pointerdown`, `scroll` or `pointerup`), not the `toggle`.'
+          'As in Menu: light dismiss and Escape are the browser\'s; a dismissal is a fact, reported to `onOpenChange` with `reason: "dismiss"`. So are the closes the library performs at once and cannot hold: a right- or middle-click outside, a scroll under a menu placed at a point, a release outside after a long press. For those, `details.event` is the event that caused the close (the `contextmenu`, `pointerdown`, `scroll` or `pointerup`), not the closing `beforetoggle`.'
         }
       />
 

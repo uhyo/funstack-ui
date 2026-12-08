@@ -24,6 +24,8 @@ import {
   setupUser,
   silenceErrors,
 } from "../__tests__/helpers.js";
+import { EventLogProvider } from "../event-log/index.js";
+import type { EventLogEntry } from "../event-log/index.js";
 import { Menu } from "../menu/index.js";
 import type { MenuOpenChangeDetails, MenuRootProps } from "../menu/index.js";
 import { Menubar } from "./index.js";
@@ -372,6 +374,27 @@ describe("Menubar", () => {
       // The browser already hid File (its blur rule) when the switch closed the other menus: the
       // fact only, no superseding request (menubar.tsx `closeMenu`).
       expect(fileAction).toHaveBeenCalledTimes(1);
+    });
+
+    // #295: the old menu's fact is told inside its hide (the closing `beforetoggle`), so it is
+    // logged before the target's open request (menubar.md 2.2 steps 2 and 3).
+    it("the event log of a switch: the old menu's fact, then the target's request", async () => {
+      const log = vi.fn<(entry: EventLogEntry) => void>();
+      render(
+        <EventLogProvider onEvent={log}>
+          <Bar />
+        </EventLogProvider>,
+      );
+      const user = setupUser();
+      await openFile(user);
+      log.mockClear();
+      await user.keyboard("{ArrowRight}");
+      await flushTasks(2);
+      expect(isOpen("edit-popup")).toBe(true);
+      expect(log.mock.calls.map(([entry]) => [entry.kind, entry.value, entry.reason])).toEqual([
+        ["fact", false, "dismiss"],
+        ["request", true, "activate"],
+      ]);
     });
 
     it("ArrowLeft in a top-level menu opens the previous menu; both wrap", async () => {

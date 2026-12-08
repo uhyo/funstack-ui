@@ -19,3 +19,9 @@
   60 s exit). Catches mutation 5 in Chromium; Firefox has no popover exit, passes either way.
   The Popup write stays. flushSync(setOpen(true)) alone does not show synchronously (the content
   renders deferred), hence the beforetoggle + microtask.
+- Review M1 (rev-295): an Activity hiding the Popup between beforetoggle and toggle lost the
+  toggle; same-element attach returned early and awaitingClose stuck. Fix: PopupFlags.attach's
+  `ended` path (timer, hide counter, `takeReplayed` guard for a late toggle) + `endLostHide` in
+  use-popover-popup.ts. Dialogs untouched (one `close` event; could they lose it the same way?
+  not checked). Mutations 12 (no same-element path) and 13 (no late-toggle guard) caught.
+- m4 Menubar switch log row in menubar.test.tsx; fails with the fact moved back to toggle.

@@ -59,7 +59,8 @@ describe("a popover part's fact at its closing beforetoggle (#295)", () => {
     };
     document.addEventListener("beforetoggle", swallow, true);
     try {
-      await act(async () => popup().hidePopover());
+      // A sync act: an async one may already run the shim's `toggle` (a timer task).
+      act(() => popup().hidePopover());
     } finally {
       document.removeEventListener("beforetoggle", swallow, true);
     }
@@ -195,5 +196,69 @@ describe("a popover part's fact at its closing beforetoggle (#295)", () => {
     await flushTasks(2);
     expect(fact).toHaveBeenCalledTimes(1);
     expect(fact.mock.calls[0]![1].reason).toBe("dismiss");
+  });
+
+  // #295 review M1: the fact's commit hides an `<Activity>` around the Popup before its `toggle`;
+  // the same element attached again ends the hide (told), once, also when a late `toggle` comes.
+  describe("onOpenChange that hides an Activity around the Popup, before the toggle", () => {
+    function Hiding({ fact, reveal }: { fact: ActionFn; reveal: { current: () => void } }) {
+      const [visible, setVisible] = useState(true);
+      reveal.current = () => setVisible(true);
+      return (
+        <Activity mode={visible ? "visible" : "hidden"}>
+          <Popover.Root
+            onOpenChange={(open, details) => {
+              fact(open, details);
+              if (!open) setVisible(false);
+            }}
+          >
+            <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
+            <Popover.Popup data-testid="popup" aria-label="Filters">
+              <span data-testid="content">content</span>
+            </Popover.Popup>
+          </Popover.Root>
+        </Activity>
+      );
+    }
+
+    for (const late of [false, true]) {
+      it(`the toggle reaches nobody${late ? ", then comes late" : ""}: told once, the hide ends, it opens again`, async () => {
+        const user = setupUser();
+        const fact = vi.fn<ActionFn>();
+        const reveal = { current: () => {} };
+        render(<Hiding fact={fact} reveal={reveal} />);
+        await openThroughTrigger(user);
+        const element = popup();
+        // The hide's `toggle` is lost, as in an engine that fires it while the listeners are
+        // detached.
+        const swallow = (event: Event) => {
+          if (event.target === element) event.stopImmediatePropagation();
+        };
+        document.addEventListener("toggle", swallow, true);
+        try {
+          act(() => element.hidePopover());
+          expect(fact).toHaveBeenCalledTimes(1);
+          await flushTasks(2);
+        } finally {
+          document.removeEventListener("toggle", swallow, true);
+        }
+        // The reveal attaches the same element; the hide ends a task later.
+        act(() => reveal.current());
+        await flushTasks(2);
+        if (late) {
+          const toggle = new Event("toggle");
+          Object.assign(toggle, { oldState: "open", newState: "closed" });
+          act(() => element.dispatchEvent(toggle));
+          await flushTasks(2);
+        }
+        expect(fact).toHaveBeenCalledTimes(1);
+        expect(trigger()).not.toHaveAttribute("data-open");
+        await user.click(trigger());
+        await flushTasks(2);
+        expect(isOpen()).toBe(true);
+        expect(content()).not.toBeNull();
+        expect(fact).toHaveBeenCalledTimes(1);
+      });
+    }
   });
 });

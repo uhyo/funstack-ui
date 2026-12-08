@@ -7,7 +7,7 @@
 // handlers, or an `EventLogProvider` for JS-free Roots. The grouped Escape (no user activation)
 // is in close-watcher-group.browser.test.tsx; a right-click in outside-press.browser.test.tsx.
 import { act, render, screen } from "@testing-library/react";
-import { useState } from "react";
+import { Activity, useState } from "react";
 import type { ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -524,6 +524,83 @@ describe("the end of the hide at the toggle (#295, conventions 3.9.3, 3.9.4)", (
     expect(fact).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId("content")).not.toBeNull();
   });
+
+  // Conventions 3.9.2.1, the same element attached again mid-hide (#295 review M1): the fact's
+  // commit hides the Popup's `<Activity>` between the closing `beforetoggle` and the `toggle`, so
+  // the `toggle` may reach no listener (Firefox, WebKit). The hide still ends, once, and the
+  // Popover opens again after the reveal.
+  it("onOpenChange that hides an Activity around the Popover: told once, and it opens again after the reveal", async () => {
+    const fact = vi.fn<Handler>();
+    let reveal: () => void = () => {};
+    function Hiding() {
+      const [visible, setVisible] = useState(true);
+      reveal = () => setVisible(true);
+      return (
+        <Activity mode={visible ? "visible" : "hidden"}>
+          <Popover.Root
+            onOpenChange={(open, details) => {
+              fact(open, details);
+              if (!open) setVisible(false);
+            }}
+          >
+            <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
+            <Popover.Popup data-testid="popup" aria-label="Filters">
+              content
+            </Popover.Popup>
+          </Popover.Root>
+        </Activity>
+      );
+    }
+    render(<Hiding />);
+    await user.click(byId("trigger"));
+    await settle(() => expect(shown("popup")).toBe(true));
+    await user.keyboard("{Escape}");
+    await settle(() => expect(byId("trigger")).not.toBeVisible());
+    await flushFor(50);
+    act(() => reveal());
+    await settle(() => expect(byId("trigger")).toBeVisible());
+    await flushFor(50);
+    expect(fact).toHaveBeenCalledTimes(1);
+    await user.click(byId("trigger"));
+    await settle(() => expect(shown("popup")).toBe(true));
+    expect(fact).toHaveBeenCalledTimes(1);
+  });
+
+  for (const modal of [true, false]) {
+    it(`a Popover inside a keepMounted lightDismiss ${modal ? "modal" : "non-modal"} Dialog, a click outside both: Popover, then Dialog; both open again`, async () => {
+      const { order, handler } = closes();
+      render(
+        <>
+          <div data-testid="outside" />
+          <Dialog.Root defaultOpen modal={modal} onOpenChange={handler("Dialog")}>
+            <Dialog.Trigger data-testid="dialog-trigger">Edit</Dialog.Trigger>
+            <Dialog.Popup data-testid="dialog" aria-label="Edit" lightDismiss keepMounted>
+              <Popover.Root defaultOpen onOpenChange={handler("Popover")}>
+                <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
+                <Popover.Popup data-testid="inner" aria-label="Filters">
+                  content
+                </Popover.Popup>
+              </Popover.Root>
+            </Dialog.Popup>
+          </Dialog.Root>
+        </>,
+      );
+      await settle(() => expect(shown("inner")).toBe(true));
+      await clickOutside();
+      await settle(() => expect(order).toHaveLength(2));
+      expect(order).toEqual([
+        ["Popover", "dismiss"],
+        ["Dialog", "dismiss"],
+      ]);
+      await settle(() => expect(shown("dialog")).toBe(false));
+      await flushFor(50);
+      await user.click(byId("dialog-trigger"));
+      await settle(() => expect(shown("dialog")).toBe(true));
+      await user.click(byId("trigger"));
+      await settle(() => expect(shown("inner")).toBe(true));
+      expect(order).toHaveLength(2);
+    });
+  }
 
   it("onOpenChange that moves focus out of the popup keeps it there (the platform restores none)", async () => {
     render(<Single onOpenChange={(open) => !open && byId("field").focus()} />);

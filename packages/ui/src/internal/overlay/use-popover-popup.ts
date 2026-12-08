@@ -216,8 +216,12 @@ export function usePopoverPopup(
   // `held`: children stay mounted while the hide animates (design 4.4).
   const exit = useCloseHold(ctx.deferred, isLibrary, transition);
   // The commit at the end of a fact's hide (conventions 3.9.3, 3.9.4): the fact was told at the
-  // `beforetoggle`, so the `toggle` may change no state of its own (a refused fact whose content
-  // is already held for its CSS exit), and the apply effect must run again to re-open it.
+  // `beforetoggle`, and the apply effect must run again to re-open a refused one. Normally the
+  // `toggle`'s `setShown(false)` (the mirror goes from `true` to `false`) or the release of the
+  // hold provides that commit; this write is for the case with neither: a show and a dismissal in
+  // one task (the mirror never became `true`) while a CSS exit holds the content. The row "a
+  // refused fact on a popup hidden before the toggle of its show" in fact-order.browser.test.tsx
+  // fails without it (Chromium); other rows pass without it.
   const [, commitHideEnd] = useReducer((n: number) => n + 1, 0);
 
   // Whether the content unmounted while holding focus since the popup was last shown.
@@ -519,6 +523,20 @@ export function usePopoverPopup(
     handleHidden(element, undefined, false, false, told);
   };
 
+  // The same element attached again while its hide waited for a `toggle` that reached nobody
+  // (an `<Activity>` hid the Popup between the closing `beforetoggle` and the `toggle`;
+  // conventions 3.9.2.1): the work of that `toggle`, in a timer task. `flags` already ended the
+  // wait and consumed the record of the `beforetoggle` (`told`, `echo`).
+  const endLostHide = (element: HTMLElement, told: boolean, echo: boolean): void => {
+    if (isLibrary) setShown(false);
+    else syncOpen(element);
+    stopListeningWhileShown();
+    const intent = handleHidden(element, undefined, echo, interest.takeLostInterest(), told);
+    if (!isLibrary && !echo) {
+      logShownIfChanged(ctx.logShown, element, false, intent?.reason ?? "dismiss");
+    }
+  };
+
   // Whether the Popup is mounted, for the #159 replay.
   const mounted = useMountedRef();
 
@@ -530,6 +548,8 @@ export function usePopoverPopup(
     // Consumed by every `toggle`, whatever it reports: a hide the engine coalesced with a show
     // must not mark a later dismissal as the library's.
     const before = flags.takeBefore();
+    // A hide the same-element replay already ended (`endLostHide`): its late `toggle` only mirrors.
+    const replayed = flags.takeReplayed() && before === undefined;
     const echo = before !== undefined ? before.echo : flags.takeLibraryClose();
     const lostInterest = interest.takeLostInterest();
     // JS-free mode writes the Trigger's `data-open`; library mode mirrors into the Root, which
@@ -537,7 +557,9 @@ export function usePopoverPopup(
     if (isLibrary) setShown(isPopoverOpen(element));
     else syncOpen(element);
 
-    if (!isPopoverOpen(element)) {
+    if (replayed && !isPopoverOpen(element)) {
+      // Nothing left to end or tell.
+    } else if (!isPopoverOpen(element)) {
       const intent = handleHidden(element, event, echo, lostInterest, before !== undefined);
       // JS-free mode: the event log's close (conventions 16.6), an invoker's or a dismissal.
       if (!isLibrary) logShownIfChanged(ctx.logShown, element, false, intent?.reason ?? "dismiss");
@@ -582,6 +604,7 @@ export function usePopoverPopup(
     onCommand,
     logAtAttach,
     replayLostHide,
+    endLostHide,
     onInterest: interest.onInterest,
     onLoseInterest: interest.onLoseInterest,
   });
@@ -616,9 +639,19 @@ export function usePopoverPopup(
       // A new element (a remount mid-hide): the old one's `toggle` never comes (#159). A lost
       // fact is replayed a timer task later, unless the Popup unmounted meanwhile; also while a
       // Suspense boundary hides it (the fact happened before the hide).
-      flags.attach(element, (lost, told) => {
-        if (mounted.current) handlers.current.replayLostHide(lost as HTMLElement, told);
-      });
+      flags.attach(
+        element,
+        (lost, told) => {
+          if (mounted.current) handlers.current.replayLostHide(lost as HTMLElement, told);
+        },
+        // The same element back mid-hide, its listeners detached in between (#295 review M1).
+        {
+          hidden: () => !isPopoverOpen(element),
+          end: (same, told, echo) => {
+            if (mounted.current) handlers.current.endLostHide(same as HTMLElement, told, echo);
+          },
+        },
+      );
       const listeners: [string, EventListener][] = [
         ["beforetoggle", (event) => handlers.current.onBeforeToggle(event)],
         ["toggle", (event) => handlers.current.onToggle(event)],

@@ -42,6 +42,13 @@ export interface PopupFlags {
    */
   readonly takeBefore: () => { readonly echo: boolean } | undefined;
   /**
+   * Reads and clears the mark a same-element replay (`attach`, `ended`) leaves when it ended a
+   * hide whose `toggle` had not come: a `toggle` that does arrive later, finding the popup
+   * hidden, belongs to that hide and must not tell its fact again. Cleared by the next
+   * `beginClose` too.
+   */
+  readonly takeReplayed: () => boolean;
+  /**
    * `quietNextShow`: the next show moves no focus (no initial focus, `inert` for the call). Marked
    * by its three writers: a fact that hid the popup (the next show, while the fact is not
    * adopted, is the re-open of a dismissal a controlled parent refused, conventions 3.9.4, which
@@ -74,11 +81,22 @@ export interface PopupFlags {
    * Called at the ref's attach. Refs attach in the layout phase, children first, so this runs
    * before the Popup's own layout effects (the element is its descendant): the apply effect must
    * stay in an ancestor of the popup element to see it. The same element attached again (a new
-   * merged ref, StrictMode) changes nothing: its event still comes.
+   * merged ref, StrictMode) changes nothing while its event can still come.
+   *
+   * `ended` (popover parts, conventions 3.9.2.1): the same element attached again while a hide
+   * waits for its `toggle` and the popup is hidden (`hidden()`). The listeners were detached in
+   * between (an `<Activity>` hid the Popup between the closing `beforetoggle` and its `toggle`),
+   * so that `toggle` may have reached nobody. A timer task later, if the hide still waits (no
+   * `toggle` came and no other hide began), `ended(told, echo)` ends it as the `toggle` would
+   * have, and marks it replayed (`takeReplayed`).
    */
   readonly attach: (
     element: Element,
     replayLostFact: (lost: Element, told: boolean) => void,
+    ended?: {
+      readonly hidden: () => boolean;
+      readonly end: (element: Element, told: boolean, echo: boolean) => void;
+    },
   ) => void;
 }
 
@@ -92,10 +110,15 @@ export function createPopupFlags(): PopupFlags {
   let attached: Element | null = null;
   // A lost fact's replay is queued: its wait stays set until it runs.
   let replaying = false;
+  // The hide in progress, counted by `beginClose`, and whether a same-element replay ended it.
+  let hide = 0;
+  let replayed = false;
   return {
     awaitingClose: () => awaitingClose,
     beginClose: () => {
       awaitingClose = true;
+      hide++;
+      replayed = false;
     },
     endClose: () => {
       awaitingClose = false;
@@ -119,6 +142,11 @@ export function createPopupFlags(): PopupFlags {
       before = undefined;
       return heard;
     },
+    takeReplayed: () => {
+      const was = replayed;
+      replayed = false;
+      return was;
+    },
     markQuiet: () => {
       quietNextShow = true;
     },
@@ -130,8 +158,23 @@ export function createPopupFlags(): PopupFlags {
       quietNextShow = false;
       return quiet;
     },
-    attach: (element, replayLostFact) => {
-      if (element === attached) return;
+    attach: (element, replayLostFact, ended) => {
+      if (element === attached) {
+        if (ended === undefined || !awaitingClose || replaying || !ended.hidden()) return;
+        const waiting = hide;
+        setTimeout(() => {
+          // The `toggle` came after all (it ended the wait), or another hide began.
+          if (!awaitingClose || hide !== waiting || attached !== element) return;
+          const heard = before;
+          before = undefined;
+          const echo = heard?.echo ?? libraryClose;
+          libraryClose = false;
+          awaitingClose = false;
+          replayed = true;
+          ended.end(element, heard !== undefined, echo);
+        }, 0);
+        return;
+      }
       const lost = attached;
       attached = element;
       const heard = before;

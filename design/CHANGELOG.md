@@ -23276,3 +23276,23 @@ non-button Trigger by click, press-release outside and touch). Mutations caught:
 the Activity marker drop, the JS-free close at `beforetoggle`, the Trigger click guard, the
 fallback. Not caught by any row: dropping the forced commit (the refused re-show still happens
 through other commits in every engine measured).
+
+## 2026-12-08, #295 review M1: the same element attached again mid-hide (`dev/295`)
+
+**Amended: conventions 3.9.2.1 (a row of the table).** From `memo/reviewer/review-295.md` M1.
+
+An `<Activity>` that hides the Popup between its closing `beforetoggle` and its `toggle` detaches
+the listeners, and the `toggle` may reach nobody (Firefox and WebKit fire it while hidden; in
+Chromium a Dialog's `close` comes first, so a `keepMounted` Dialog's fact hides the Popover's
+content before its `toggle`, which was broken before #295 too). The reveal attaches the same
+element, for which `attach()` did nothing: the hide waited for ever and the Popup never showed
+again. Now that attach, with the hide still waiting and the popup hidden, ends it a timer task
+later (the `toggle`'s work: the mirror, focus return, the exit, the end commit; the fact only
+when no `beforetoggle` told it), unless the `toggle` came first or another hide began. A `toggle`
+that comes after that replay finds it marked (`takeReplayed`) and tells nothing again. Dialogs
+are unchanged (their `close` is not split in two events).
+
+Rows: `overlay-show.test.ts` (the flags), `fact-at-beforetoggle.test.tsx` (the toggle lost, and
+lost then late), `fact-order.browser.test.tsx` (an `onOpenChange` that hides an `<Activity>`; a
+Popover in a `keepMounted` `lightDismiss` Dialog, modal and non-modal, a click outside both, then
+both opened again).
