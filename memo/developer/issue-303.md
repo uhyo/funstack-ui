@@ -35,3 +35,10 @@ Plan: `memo/architect/303-plan.md`. Only `packages/ui/src/dialog/dialog-popup.ts
 - Row 10 (touch, Chromium): both facts, Popover then Dialog with the `close` event.
 - Row 6 (Menu with a Dialog in its popup): skipped, as the plan allows.
 - Old code in Firefox: rows 1, 2, 3, 4, 5, 7, 8 fail; Chromium passes them (close before toggle).
+
+## Row locations
+
+The plan put the browser rows in `internal/overlay/fact-order.browser.test.tsx`. They are in
+`dialog/dialog-close-kept.browser.test.tsx` instead (lead's decision, to stay out of
+`internal/overlay` while #304 works there); only the old #303 row was deleted from fact-order.
+The CHANGELOG entry "2026-12-08, #303 implemented" records the move.
