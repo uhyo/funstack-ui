@@ -534,8 +534,8 @@ export function useDialogPopup(
     // The library's own `close()` is no fact.
     exit.afterClose(element, echo);
 
-    // This close's value, then the reset its wait put off (#305): a show since its `beforetoggle`
-    // left `returnValue` for this read.
+    // If the dialog was shown again while this close waited for its event, that show did not
+    // reset `returnValue` (#305). Read this close's value first, then reset it for the new opening.
     const returnValue = element.returnValue;
     if (element.open) element.returnValue = "";
 

@@ -1566,6 +1566,14 @@ if the dialog is open again. JS-free mode leaves `returnValue` to the browser (n
 library reads it). Without the reset, a dismissal after a close with a value would report that
 value again (#305).
 
+Accepted limitation: several closes and shows of one dialog in one task (script calls) share one
+`returnValue`, and each `close` event reads it only when it runs. In `close("a"); showModal();
+close("b"); showModal()` with a controlled parent that refuses both facts, the first fact reports
+`"b"` (the platform overwrote `"a"`), and the second reports `""`, not `"b"`: the first event's
+reset (the dialog is open again) erases the value before the second event reads it. And in
+`close("a"); showModal(); close()`, the second fact reports `"a"`, not `""`. A fix would need a
+queue of values taken at each opening inside a wait; it is not worth it for script bursts.
+
 ---
 
 ## 9. Keyboard and ARIA

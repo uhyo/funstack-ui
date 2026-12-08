@@ -23585,3 +23585,10 @@ pre-hydration close then show, JS-free left alone, AlertDialog, Drawer) and
 backdrop click). Without the fix every row but the JS-free one fails; without the deferred reset
 in the `close` listener the wait row fails; without the reconciliation reset the hydration row
 fails.
+
+Review (`memo/reviewer/review-305.md`, before the merge): F1, several closes and shows in one task
+(`close("a"); showModal(); close("b"); showModal()`, both facts refused, gives `"b"` then `""`
+where `"b"` then `"b"` was reported before the fix, the second close's value erased by the first
+event's deferred reset; `close("a"); showModal(); close()` still gives `"a"` twice), is written in
+dialog.md 8.2 as an accepted limitation rather than fixed with a queue of values per opening
+(product owner). N1: the `handleClose` comment reworded.
