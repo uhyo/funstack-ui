@@ -934,7 +934,9 @@ describe("a show blocked by a popover's hide is made a task later (#307)", () =>
     expect(errors).toEqual([]);
     expect(screen.queryByTestId("confirm")).toBeNull();
     // Only blocked calls (one per commit inside the hide): the retry found the Popup unmounted.
-    expect(show.mock.results.map((result) => result.type)).not.toContain("return");
+    const results = show.mock.results.map((result) => result.type);
+    expect(results).toContain("throw");
+    expect(results).not.toContain("return");
     await user.click(byId("trigger"));
     await settle(() => expect(shown("popup")).toBe(true));
   });

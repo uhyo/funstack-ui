@@ -3397,4 +3397,62 @@ describe("Toast", () => {
       expect(error).toHaveBeenCalledWith(expect.stringContaining("rendered inside a Dialog"));
     });
   });
+
+  // Conventions 3.9.2.3 (#307): a region show HTML blocks (a popover's show or hide is running;
+  // stood in for by a `showPopover` that throws `InvalidStateError` for the region) is made by a
+  // commit of the Viewport a timer task later; blocked in every task, the third blocked retry is
+  // thrown past the Viewport's own `catch`, to an error boundary. The real sequence is in
+  // toast.browser.test.tsx.
+  describe("a region show the platform blocks (#307)", () => {
+    function blockRegion(times: number) {
+      const original = HTMLElement.prototype.showPopover;
+      const counts = { blocked: 0, shown: 0 };
+      vi.spyOn(HTMLElement.prototype, "showPopover").mockImplementation(function (
+        this: HTMLElement,
+        options?: Parameters<HTMLElement["showPopover"]>[0],
+      ) {
+        if (this.dataset.testid === "viewport" && counts.blocked < times) {
+          counts.blocked++;
+          throw new DOMException("A popover is being shown or hidden.", "InvalidStateError");
+        }
+        original.call(this, options);
+        if (this.dataset.testid === "viewport") counts.shown++;
+      });
+      return counts;
+    }
+
+    async function flushUntil(done: () => boolean, rounds = 100): Promise<void> {
+      for (let i = 0; i < rounds && !done(); i++) await flushTasks(1);
+    }
+
+    it("blocked once: the region is shown a task later", async () => {
+      render(<Harness manager={manager} />);
+      const counts = blockRegion(1);
+      await call(() => manager({ title: "Saved", duration: null }));
+      await flushUntil(() => isPopoverOpen(region()));
+      expect(counts.blocked).toBe(1);
+      expect(counts.shown).toBe(1);
+      expect(isPopoverOpen(region())).toBe(true);
+    });
+
+    it("blocked in every task: the third blocked retry reaches an error boundary (no loop)", async () => {
+      silenceErrors();
+      const caught = vi.fn<(error: unknown) => void>();
+      render(
+        <ErrorCatcher onError={caught}>
+          <Harness manager={manager} />
+        </ErrorCatcher>,
+      );
+      const counts = blockRegion(Infinity);
+      await call(() => manager({ title: "Saved", duration: null }));
+      await flushUntil(() => caught.mock.calls.length > 0);
+      expect(caught).toHaveBeenCalledTimes(1);
+      expect((caught.mock.calls[0]![0] as DOMException).name).toBe("InvalidStateError");
+      const blocked = counts.blocked;
+      expect(blocked).toBeGreaterThanOrEqual(3);
+      await flushTasks(5);
+      expect(counts.blocked).toBe(blocked);
+      expect(counts.shown).toBe(0);
+    });
+  });
 });

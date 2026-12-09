@@ -34,3 +34,24 @@ conventions 3.9.2.3; changelog "2026-12-09, #307 implemented".
 - R2 controlled: the mounted Popover must adopt its facts (`open` + `onOpenChange`), or the
   re-open of the dismissed one and the refused re-show of the other hide each other forever.
 - Mutation runner: scratch script that replaces one string, runs vitest, restores.
+
+## Review-307 (memo/reviewer/review-307.md)
+
+- B1: fixed in the second commit (flush until the condition, bound 100 rounds); verified with
+  the reviewer's 3 ms busy-wait in the test's `showPopover` wrapper: passes.
+- S1: jsdom rows for the Viewport's limit (error boundary; fails without the `catch` rethrow) and
+  the Tooltip's (thrown from the timer; fake timers rethrow it from `advanceTimersByTime`).
+- S2: R3 now also requires a `"throw"` result. N1: `isBlockedShow` JSDoc lists the
+  indistinguishable causes (fullscreen, not fully active, `popover` changed by `beforetoggle`).
+- N2 (not fixed, theoretical): the row is reset only by a show that returns or a commit that
+  no longer wants the popup. A retry commit that decides not to show while still open (queued
+  on a hidden enclosing layer, `awaitingClose`) keeps the count, so "three in a row" can span
+  unrelated hides. Needs three separate blocking hides with no success in between.
+- N3: R4's focus check is "`first` not focused" (Firefox: the child's focus return legitimately
+  lands on the child Trigger inside the parent).
+- N4 (not documented in tooltip.md: one task, invisible): `showSoon` with another tooltip open
+  and the show blocked hides the other at once, so neither is shown for one task.
+- F1 (follow-up, record only): Menu `reshow` with a blocked show half leaves the menu hidden; the
+  retry commit shows it as a new open (generation bump, initial focus) and the Menu effect does
+  not re-run `capturePointer` (`shownKey` already holds the new key). Reachable only with a
+  context-menu move committed inside a hide; not shown to be reachable.

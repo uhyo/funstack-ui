@@ -8,9 +8,13 @@ export const BLOCKED_SHOW_LIMIT = 3;
  * Whether `error`, thrown by `element.showPopover()`, is HTML refusing the show because a
  * popover of the document is being shown or hidden ("show popover" step 2): an
  * `InvalidStateError` on an element that is connected, has the `popover` attribute, is hidden
- * and is not an open `<dialog>` (the other causes of that error). Also true for the error a
- * `BlockedShowRetry` threw at `BLOCKED_SHOW_LIMIT`, so that a caller's own `catch` can let it
- * through.
+ * and is not an open `<dialog>` (excluding a disconnected element, an open popover and an open
+ * dialog, the causes a retry cannot change). The other causes of that error are classified as
+ * blocked too, since the error does not tell them apart: an element in fullscreen, a document
+ * that is not fully active, and a `beforetoggle` listener that changed the `popover` attribute.
+ * Those are retried, and the `BLOCKED_SHOW_LIMIT`th retry in a row throws (conventions 3.9.2.3).
+ * Also true for the error a `BlockedShowRetry` threw at that limit, so that a caller's own
+ * `catch` can let it through.
  */
 export function isBlockedShow(element: HTMLElement, error: unknown): boolean {
   return (

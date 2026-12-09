@@ -790,6 +790,31 @@ describe("Hover", () => {
       expect(isPopoverOpen(popup())).toBe(true);
     });
 
+    it("blocked in every task: the third blocked retry is thrown from its timer (no loop)", () => {
+      setupTimers();
+      render(<Harness />);
+      showSpy.mockImplementation(() => {
+        throw new DOMException("A popover is being shown or hidden.", "InvalidStateError");
+      });
+      pointer("pointerenter", trigger());
+      advance(250);
+      expect(showSpy).toHaveBeenCalledTimes(1);
+      advance(1);
+      expect(showSpy).toHaveBeenCalledTimes(2);
+      // In a browser this is a `window` `error` (a timer callback); fake timers rethrow it here.
+      let thrown: unknown;
+      try {
+        advance(1);
+      } catch (error) {
+        thrown = error;
+      }
+      expect((thrown as DOMException).name).toBe("InvalidStateError");
+      expect(showSpy).toHaveBeenCalledTimes(3);
+      advance(1000);
+      expect(showSpy).toHaveBeenCalledTimes(3);
+      expect(isPopoverOpen(popup())).toBe(false);
+    });
+
     it("a pointerdown on the trigger before the retry cancels it", () => {
       setupTimers();
       render(<Harness />);
