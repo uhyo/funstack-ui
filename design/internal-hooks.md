@@ -432,6 +432,7 @@ packages/ui/src/internal/
     content-focus-probe.tsx # useContentFocusProbe (popover.md 6.2)
     use-exit-animation.ts # held content while an exit animates (popover.md 4.4)
     popover-open.ts       # isPopoverOpen(element); directive-free
+    popover-show.ts       # tryShowPopover(element, options, streak): every library `showPopover()`, `false` for a show the platform blocked (a popover's show or hide is running), the third blocked show in a row thrown; isBlockedShow (conventions 3.9.2.3); directive-free
     closed-display-check.ts # useClosedDisplayCheck(part): the dev check of a closed popup an author `display` shows, at attach and after each close, after the element's own exit animations; a callback ref (conventions 9.5, #284)
     open-layer.ts         # containsOpenLayer(container, event): a layer open inside that takes Escape first, the stand-down snapshot of conventions 15 rule 4 (HoverCard, Toast); reads the event's path; directive-free
     invokers.ts           # eventSource, closedByPopoverTarget, isPopoverInvoker, isInterestInvoker, listenInvokerPresses (popover.md 2.3, menu.md 2.2); directive-free

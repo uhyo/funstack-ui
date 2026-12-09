@@ -23636,3 +23636,60 @@ Prototype (`memo/architect/probes-308/prototype.diff`), Chromium and Firefox: 32
 rows usable again (28 stuck on master); jsdom suites pass; the Chromium browser suite passes
 but for the #304 row above, and so do the Firefox browser files of `internal/overlay`,
 `popover`, `menu` and `dialog`. WebKit not run.
+
+## 2026-12-09, #307 implemented (`dev/307`)
+
+**Amended: conventions 3.9.2.3 (the limit counts tasks, not calls; it applies to the Viewport
+and a Tooltip too; the retry commit is not made once the Popup unmounted).** Implementation
+notes: `memo/developer/issue-307.md`.
+
+`internal/overlay/popover-show.ts` (new): `tryShowPopover(element, options, retry)`,
+`isBlockedShow` (the classification: `InvalidStateError` on a connected, hidden element with
+`popover` that is not an open `<dialog>`) and `createBlockedShowRetry(retry, schedule)`, which
+arms one retry at a time and throws the block that would arm the third retry in a row. All three
+library call sites use it: `use-popover-popup.ts` `showPopup` (puts `quietNextShow` back,
+returns `false`; the retry is a reducer commit, guarded by `useMountedRef`; a commit with
+committed `false` resets the row), `use-apply-open-state.ts` `showNow` (returns after a
+`false`: no `gate.shown()`, no flush, no `rejoinNested`), `toast-viewport.tsx` (both shows; a
+blocked show thrown at the limit passes the Viewport's own `catch`) and
+`use-tooltip-interaction.ts` (the retry is `timers.open(0, …)`; a new open resets the row).
+
+Deviation from the plan's counter ("count blocked shows in a row"): a hide blocks every commit
+made inside it, and a Popover mounted open makes two blocked calls in one task (Chromium and
+Firefox, the "mounts it and unmounts it in a microtask" row), so a per-call count could throw at
+the first blocked retry. The count is per armed retry (per task); the rule text says so now.
+
+Rows. Browser (`fact-order.browser.test.tsx`, "a show blocked by a popover's hide is made a task
+later (#307)"): R1 and R2 (a Popover's `onOpenChange(false)` mounts a Popover with
+`defaultOpen` / a controlled one with `open`; a click outside, Escape, and a click outside run
+outside `act`), R3 (mounted and unmounted again in a microtask: no successful show, no error),
+R4 (#307 as filed, child uncontrolled / adopted / refused; the parent's first focusable is not
+focused by its return), R5 (R4 with a non-modal Dialog open inside the parent: every `show()` of
+the Dialog runs with the parent shown), R6 (a Menu's `onOpenChange(false)` mounts a Popover
+open). `toast.browser.test.tsx`: T1, T2 (`toast()` from `onOpenChange(false)`, with and without
+a toast already shown). jsdom: `popover-show.test.ts` (R7, and the retry's counting),
+`blocked-show.test.tsx` (R8: blocked in 1 and 2 tasks ends shown by one show, blocked in every
+task throws the third retry to the error boundary and stops; R9: the refused re-open blocked once
+is still quiet), `tooltip.test.tsx` (shown after a zero-delay timer; a pointerdown on the
+trigger before it cancels it).
+
+Mutations (Chromium and Firefox for the browser rows):
+
+| Mutation | Fails |
+| --- | --- |
+| `tryShowPopover` rethrows everything | R1 to R6, T1, T2 (Firefox: not the Escape variants, as expected) |
+| `showNow` ignores the `false` | R5 only |
+| `quietNextShow` not put back | R9 only |
+| both of the two above | R4 (the focus assertion) and R5 |
+| no retry commit (Popup) | R1, R2, R4, R5, R6; jsdom R8, R9 |
+| no retry commit (Viewport) | T1, T2 |
+| retry not guarded by `mounted` | nothing: React drops a dispatch to an unmounted component silently; the guard stays |
+| no limit | R8 (the throw row) and the counting unit row |
+| Viewport shows with a bare `showPopover()` | T1, T2 |
+| Tooltip without the retry timer | the Tooltip "shown after a zero-delay timer" row |
+
+R4's focus assertion is held by two mechanisms, not one: the retry's show is quiet through
+`gate.returning()` (still set, since the blocked show did not call `gate.shown()`) **and**
+through the `quietNextShow` put back by the blocked call (the first `showNow` marked it). Either
+alone keeps the return quiet, so the plan's "`showNow` ignores the `false`" mutation does not
+fail R4's focus assertion by itself; it does with the `quietNextShow` mutation added.
