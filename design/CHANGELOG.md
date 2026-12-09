@@ -23693,3 +23693,51 @@ R4's focus assertion is held by two mechanisms, not one: the retry's show is qui
 through the `quietNextShow` put back by the blocked call (the first `showNow` marked it). Either
 alone keeps the return quiet, so the plan's "`showNow` ignores the `false`" mutation does not
 fail R4's focus assertion by itself; it does with the `quietNextShow` mutation added.
+
+## 2026-12-09, #308 implemented (`dev/308`)
+
+Implementation of the "#308 (design)" entry: parts A and B as decided. No rule changed.
+Implementation notes: `memo/developer/issue-308.md`.
+
+**A.** `PopupFlags.watchClose({ hidden, end })` (`internal/overlay/overlay-show.ts`), called by
+`use-popover-popup.ts` at every closing `beforetoggle` right after `beginClose()`, in library and
+JS-free mode: two nested `setTimeout(…, 0)`, then, when the same hide still waits, the attached
+element is the same, no remount replay is queued and the popup is hidden, the `toggle`'s work
+(`endLostHide`) with `takeReplayed` set. `attach`'s `ended` argument and its same-element timer
+are removed (the same element attached again now returns at once); their unit rows moved to
+`watchClose`. No M1 row needed the old replay in Chromium or Firefox (full suites); WebKit on
+branch CI.
+
+**B.** `internal/overlay/running-hides.ts` (new): `noteClosing` (closing `beforetoggle`),
+`noteOpening` (opening `beforetoggle`, before the routing), `popoverHideRunning()`.
+`dialog-popup.tsx` `openDialog` returns `false` while it is `true`, before `quietNextShow` is
+taken, and arms one timer that commits the Popup again (`decideAgain`, skipped once unmounted);
+the apply effect's `showNow` stops at the `false` (#307).
+
+The #304 row "onOpenChange that hides an Activity around the Popover, a click outside, the fact
+refused" is turned round: the refused Popover is shown in the reveal's commit, with the active
+element unchanged.
+
+Rows (`fact-order.browser.test.tsx`, "a hide that gets no toggle still ends (#308)", a click
+outside in each): R1 to R3 (Popover `showModal()`, Popover `show()`, Menu `showModal()` on a
+plain `<dialog>`: opens again, `data-open` gone in between), R4 (a nested Popover's handler hides
+the parent's popup: the child opens again with the parent), R5 (a library Dialog mounted open,
+modal and not, click outside and Escape: one closed `toggle` on the popup, the Dialog shown,
+focus on the Trigger after Escape and on `<body>` after a click outside once the Dialog closes,
+the Popover opens again), R6 (R5 refused, modal and not: both shown, the fact count stable over
+a quiet period, at most two facts), R7 (the Dialog inside an `<Activity>` hidden in a microtask:
+not shown, no error), R9 (JS-free, a `beforetoggle` listener calls `showModal()`: `data-open`
+gone, opens again). jsdom: `overlay-show.test.ts` (`watchClose`: ended after two timers, not
+after one; nothing after a `toggle`, a new hide, a replaced element, a shown popup, or with no
+element attached; the same element attached again ends once), `running-hides.test.ts`.
+
+Mutations (Chromium and Firefox):
+
+| Mutation | Fails |
+| --- | --- |
+| the check not armed | R1 to R4, R9, the turned #304 row; and in Firefox the two Escape "reveals it in a microtask" #304 rows (the removed same-element replay used to end them) |
+| one timer instead of two | nothing, as expected: the count only prefers the real `toggle`; it is not a guarantee, and no row pins it |
+| the check ignores `hidden()` | the jsdom row only; no browser row of `internal/overlay`, `popover`, `menu` (the context-menu move included) or `context-menu` |
+| `popoverHideRunning()` always `false` | R5 (Firefox: not the Escape variants, the key artefact) |
+| no `noteOpening` | R6 (the Dialog never shows), and with it R7 and R9 of the same run |
+| the Dialog's retry timer missing | R5, R6 |
