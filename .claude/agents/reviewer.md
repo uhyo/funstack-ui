@@ -37,3 +37,7 @@ your own worktree: `git worktree add <scratchpad>/review-<n> origin/<branch>`, t
 ## External communication
 
 Never file issues, PRs, or comments on external repositories or services (e.g. facebook/react, browser bug trackers) — that is a human task. Record what should be reported in a GitHub issue in this repo instead.
+
+## Waiting on long commands
+
+Never wait with a loop like `while pgrep -f "<pattern>"; do sleep N; done`: `pgrep -f` matches the loop's own shell command line, so the loop never ends (this hung agents for hours twice). Run a long test suite in the foreground with a timeout, or start it with `run_in_background` and wait for its completion notice. Give any wait loop a bound.
