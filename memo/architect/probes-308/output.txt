@@ -1,0 +1,113 @@
+# master 264078b0-era, Chromium + Firefox (Playwright); WebKit cannot start on this machine
+## platform (library-free), and library rows on master
+PROBE chromium library-free ancestor-hide: ["beforetoggle:closed","after-call p-open=false"]
+PROBE chromium library-free show: ["beforetoggle:closed","after-call p-open=false"]
+PROBE chromium library-free showModal: ["beforetoggle:closed","after-call p-open=false"]
+PROBE firefox library-free ancestor-hide: ["beforetoggle:closed","after-call p-open=false"]
+PROBE firefox library-free show: ["beforetoggle:closed","after-call p-open=false"]
+PROBE firefox library-free showModal: ["beforetoggle:closed","after-call p-open=false"]
+PROBE chromium menu refused modal=false Escape: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":false}
+PROBE chromium menu refused modal=false click: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":false}
+PROBE chromium menu refused modal=true Escape: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":false}
+PROBE chromium menu refused modal=true click: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":false}
+PROBE chromium menu uncontrolled modal=false Escape: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":false}
+PROBE chromium menu uncontrolled modal=false click: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":false}
+PROBE chromium menu uncontrolled modal=true Escape: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":false}
+PROBE chromium menu uncontrolled modal=true click: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":false}
+PROBE chromium popover refused modal=false Escape: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":false}
+PROBE chromium popover refused modal=false click: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":false}
+PROBE chromium popover refused modal=true Escape: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":false}
+PROBE chromium popover refused modal=true click: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":false}
+PROBE chromium popover uncontrolled modal=false Escape: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":false}
+PROBE chromium popover uncontrolled modal=false click: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":false}
+PROBE chromium popover uncontrolled modal=true Escape: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":false}
+PROBE chromium popover uncontrolled modal=true click: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":false}
+PROBE firefox menu refused modal=false Escape: {"errors":[],"facts":[false,false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":true,"active":"bclose"},"afterClose":{"a":true,"active":"atrigger"},"reopened":"n/a"}
+PROBE firefox menu refused modal=false click: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":false}
+PROBE firefox menu refused modal=true Escape: {"errors":[],"facts":[false,false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":true,"active":"bclose"},"afterClose":{"a":true,"active":"atrigger"},"reopened":"n/a"}
+PROBE firefox menu refused modal=true click: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":false}
+PROBE firefox menu uncontrolled modal=false Escape: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"atrigger"},"reopened":true}
+PROBE firefox menu uncontrolled modal=false click: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":false}
+PROBE firefox menu uncontrolled modal=true Escape: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"atrigger"},"reopened":true}
+PROBE firefox menu uncontrolled modal=true click: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":false}
+PROBE firefox popover refused modal=false Escape: {"errors":[],"facts":[false,false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":true,"active":"bclose"},"afterClose":{"a":true,"active":"atrigger"},"reopened":"n/a"}
+PROBE firefox popover refused modal=false click: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":false}
+PROBE firefox popover refused modal=true Escape: {"errors":[],"facts":[false,false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":true,"active":"bclose"},"afterClose":{"a":true,"active":"atrigger"},"reopened":"n/a"}
+PROBE firefox popover refused modal=true click: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":false}
+PROBE firefox popover uncontrolled modal=false Escape: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"atrigger"},"reopened":true}
+PROBE firefox popover uncontrolled modal=false click: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":false}
+PROBE firefox popover uncontrolled modal=true Escape: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"atrigger"},"reopened":true}
+PROBE firefox popover uncontrolled modal=true click: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":false}
+
+## library rows with prototype.diff (A + B)
+PROBE chromium menu refused modal=false Escape: {"errors":[],"facts":[false,false,false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":true,"active":"bclose"},"afterClose":{"a":true,"active":"atrigger"},"reopened":"n/a"}
+PROBE chromium menu refused modal=false click: {"errors":[],"facts":[false,false,false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":true,"active":"bclose"},"afterClose":{"a":true,"active":"BODY"},"reopened":"n/a"}
+PROBE chromium menu refused modal=true Escape: {"errors":[],"facts":[false,false,false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":true,"active":"bclose"},"afterClose":{"a":true,"active":"atrigger"},"reopened":"n/a"}
+PROBE chromium menu refused modal=true click: {"errors":[],"facts":[false,false,false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":true,"active":"bclose"},"afterClose":{"a":true,"active":"BODY"},"reopened":"n/a"}
+PROBE chromium menu uncontrolled modal=false Escape: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"atrigger"},"reopened":true}
+PROBE chromium menu uncontrolled modal=false click: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":true}
+PROBE chromium menu uncontrolled modal=true Escape: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"atrigger"},"reopened":true}
+PROBE chromium menu uncontrolled modal=true click: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":true}
+PROBE chromium popover refused modal=false Escape: {"errors":[],"facts":[false,false,false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":true,"active":"bclose"},"afterClose":{"a":true,"active":"atrigger"},"reopened":"n/a"}
+PROBE chromium popover refused modal=false click: {"errors":[],"facts":[false,false,false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":true,"active":"bclose"},"afterClose":{"a":true,"active":"BODY"},"reopened":"n/a"}
+PROBE chromium popover refused modal=true Escape: {"errors":[],"facts":[false,false,false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":true,"active":"bclose"},"afterClose":{"a":true,"active":"atrigger"},"reopened":"n/a"}
+PROBE chromium popover refused modal=true click: {"errors":[],"facts":[false,false,false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":true,"active":"bclose"},"afterClose":{"a":true,"active":"BODY"},"reopened":"n/a"}
+PROBE chromium popover uncontrolled modal=false Escape: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"atrigger"},"reopened":true}
+PROBE chromium popover uncontrolled modal=false click: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":true}
+PROBE chromium popover uncontrolled modal=true Escape: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"atrigger"},"reopened":true}
+PROBE chromium popover uncontrolled modal=true click: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":true}
+PROBE firefox menu refused modal=false Escape: {"errors":[],"facts":[false,false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":true,"active":"bclose"},"afterClose":{"a":true,"active":"atrigger"},"reopened":"n/a"}
+PROBE firefox menu refused modal=false click: {"errors":[],"facts":[false,false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":true,"active":"bclose"},"afterClose":{"a":true,"active":"BODY"},"reopened":"n/a"}
+PROBE firefox menu refused modal=true Escape: {"errors":[],"facts":[false,false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":true,"active":"bclose"},"afterClose":{"a":true,"active":"atrigger"},"reopened":"n/a"}
+PROBE firefox menu refused modal=true click: {"errors":[],"facts":[false,false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":true,"active":"bclose"},"afterClose":{"a":true,"active":"BODY"},"reopened":"n/a"}
+PROBE firefox menu uncontrolled modal=false Escape: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"atrigger"},"reopened":true}
+PROBE firefox menu uncontrolled modal=false click: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":true}
+PROBE firefox menu uncontrolled modal=true Escape: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"atrigger"},"reopened":true}
+PROBE firefox menu uncontrolled modal=true click: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":true}
+PROBE firefox popover refused modal=false Escape: {"errors":[],"facts":[false,false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":true,"active":"bclose"},"afterClose":{"a":true,"active":"atrigger"},"reopened":"n/a"}
+PROBE firefox popover refused modal=false click: {"errors":[],"facts":[false,false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":true,"active":"bclose"},"afterClose":{"a":true,"active":"BODY"},"reopened":"n/a"}
+PROBE firefox popover refused modal=true Escape: {"errors":[],"facts":[false,false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":true,"active":"bclose"},"afterClose":{"a":true,"active":"atrigger"},"reopened":"n/a"}
+PROBE firefox popover refused modal=true click: {"errors":[],"facts":[false,false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":true,"active":"bclose"},"afterClose":{"a":true,"active":"BODY"},"reopened":"n/a"}
+PROBE firefox popover uncontrolled modal=false Escape: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"atrigger"},"reopened":true}
+PROBE firefox popover uncontrolled modal=false click: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":true}
+PROBE firefox popover uncontrolled modal=true Escape: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"atrigger"},"reopened":true}
+PROBE firefox popover uncontrolled modal=true click: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":true}
+
+## library rows with A only (no Dialog hold)
+PROBE chromium menu refused modal=false Escape: {"errors":[],"facts":[false,false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":true,"active":"bclose"},"afterClose":{"a":true,"active":"inner"},"reopened":"n/a"}
+PROBE chromium menu refused modal=false click: {"errors":[],"facts":[false,false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":true,"active":"bclose"},"afterClose":{"a":true,"active":"BODY"},"reopened":"n/a"}
+PROBE chromium menu refused modal=true Escape: {"errors":[],"facts":[false,false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":true,"active":"bclose"},"afterClose":{"a":true,"active":"inner"},"reopened":"n/a"}
+PROBE chromium menu refused modal=true click: {"errors":[],"facts":[false,false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":true,"active":"bclose"},"afterClose":{"a":true,"active":"BODY"},"reopened":"n/a"}
+PROBE chromium menu uncontrolled modal=false Escape: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":true}
+PROBE chromium menu uncontrolled modal=false click: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":true}
+PROBE chromium menu uncontrolled modal=true Escape: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":true}
+PROBE chromium menu uncontrolled modal=true click: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":true}
+PROBE chromium popover refused modal=false Escape: {"errors":[],"facts":[false,false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":true,"active":"bclose"},"afterClose":{"a":true,"active":"inner"},"reopened":"n/a"}
+PROBE chromium popover refused modal=false click: {"errors":[],"facts":[false,false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":true,"active":"bclose"},"afterClose":{"a":true,"active":"BODY"},"reopened":"n/a"}
+PROBE chromium popover refused modal=true Escape: {"errors":[],"facts":[false,false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":true,"active":"bclose"},"afterClose":{"a":true,"active":"inner"},"reopened":"n/a"}
+PROBE chromium popover refused modal=true click: {"errors":[],"facts":[false,false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":true,"active":"bclose"},"afterClose":{"a":true,"active":"BODY"},"reopened":"n/a"}
+PROBE chromium popover uncontrolled modal=false Escape: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":true}
+PROBE chromium popover uncontrolled modal=false click: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":true}
+PROBE chromium popover uncontrolled modal=true Escape: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":true}
+PROBE chromium popover uncontrolled modal=true click: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":true}
+PROBE firefox menu refused modal=false Escape: {"errors":[],"facts":[false,false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":true,"active":"bclose"},"afterClose":{"a":true,"active":"atrigger"},"reopened":"n/a"}
+PROBE firefox menu refused modal=false click: {"errors":[],"facts":[false,false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":true,"active":"bclose"},"afterClose":{"a":true,"active":"BODY"},"reopened":"n/a"}
+PROBE firefox menu refused modal=true Escape: {"errors":[],"facts":[false,false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":true,"active":"bclose"},"afterClose":{"a":true,"active":"atrigger"},"reopened":"n/a"}
+PROBE firefox menu refused modal=true click: {"errors":[],"facts":[false,false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":true,"active":"bclose"},"afterClose":{"a":true,"active":"BODY"},"reopened":"n/a"}
+PROBE firefox menu uncontrolled modal=false Escape: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"atrigger"},"reopened":true}
+PROBE firefox menu uncontrolled modal=false click: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":true}
+PROBE firefox menu uncontrolled modal=true Escape: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"atrigger"},"reopened":true}
+PROBE firefox menu uncontrolled modal=true click: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":true}
+PROBE firefox popover refused modal=false Escape: {"errors":[],"facts":[false,false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":true,"active":"bclose"},"afterClose":{"a":true,"active":"atrigger"},"reopened":"n/a"}
+PROBE firefox popover refused modal=false click: {"errors":[],"facts":[false,false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":true,"active":"bclose"},"afterClose":{"a":true,"active":"BODY"},"reopened":"n/a"}
+PROBE firefox popover refused modal=true Escape: {"errors":[],"facts":[false,false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":true,"active":"bclose"},"afterClose":{"a":true,"active":"atrigger"},"reopened":"n/a"}
+PROBE firefox popover refused modal=true click: {"errors":[],"facts":[false,false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":true,"active":"bclose"},"afterClose":{"a":true,"active":"BODY"},"reopened":"n/a"}
+PROBE firefox popover uncontrolled modal=false Escape: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"atrigger"},"reopened":true}
+PROBE firefox popover uncontrolled modal=false click: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":true}
+PROBE firefox popover uncontrolled modal=true Escape: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"atrigger"},"reopened":true}
+PROBE firefox popover uncontrolled modal=true click: {"errors":[],"facts":[false],"focusOpen":"inner","mid":{"dialogOpen":true,"a":false,"active":"bclose"},"afterClose":{"a":false,"active":"BODY"},"reopened":true}
+
+## js-free: master, then prototype
+PROBE chromium js-free: {"open1":[true,true],"after":[false,true],"again":[true,true]}
+PROBE chromium js-free: {"open1":[true,true],"after":[false,false],"again":[true,true]}
+PROBE firefox js-free: {"open1":[true,true],"after":[false,false],"again":[true,true]}

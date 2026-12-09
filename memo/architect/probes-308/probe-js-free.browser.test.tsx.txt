@@ -1,0 +1,42 @@
+import { render, screen } from "@testing-library/react";
+import { describe, it } from "vitest";
+import { server } from "vitest/browser";
+import { mouse } from "../__tests__/browser-commands.js";
+import { addStyle, leaveActEnvironment, sleep } from "../__tests__/browser-helpers.js";
+import { user } from "../__tests__/browser-user.js";
+import { Popover } from "../popover/index.js";
+
+const byId = (id: string) => screen.getByTestId(id);
+const reports: string[] = [];
+describe("308 js-free", () => {
+  it("js-free consumer showModal", async () => {
+    addStyle(`[popover]{margin:0;inset:auto;top:40px;left:10px} dialog{top:200px}`);
+    leaveActEnvironment();
+    render(
+      <>
+        <dialog id="plain"><button data-testid="plainclose" onClick={() => (document.getElementById("plain") as HTMLDialogElement).close()}>x</button></dialog>
+        <Popover.Root>
+          <Popover.Trigger data-testid="t">A</Popover.Trigger>
+          <Popover.Popup data-testid="a" aria-label="A" ref={(el: HTMLElement | null) => {
+            if (!el) return;
+            const l = (e: Event) => { if ((e as ToggleEvent).newState === "closed") (document.getElementById("plain") as HTMLDialogElement).showModal(); };
+            el.addEventListener("beforetoggle", l);
+            return () => el.removeEventListener("beforetoggle", l);
+          }}>a</Popover.Popup>
+        </Popover.Root>
+      </>,
+    );
+    await user.click(byId("t"));
+    await sleep(100);
+    const open1 = [byId("a").matches(":popover-open"), byId("t").hasAttribute("data-open")];
+    await mouse.click(window.innerWidth - 30, window.innerHeight - 30, "left");
+    await sleep(300);
+    const after = [byId("a").matches(":popover-open"), byId("t").hasAttribute("data-open")];
+    await user.click(byId("plainclose"));
+    await user.click(byId("t"));
+    await sleep(200);
+    const again = [byId("a").matches(":popover-open"), byId("t").hasAttribute("data-open")];
+    reports.push(`PROBE ${server.browser} js-free: ${JSON.stringify({ open1, after, again })}`);
+  });
+  it("report", () => { throw new Error("\n" + reports.join("\n")); });
+});

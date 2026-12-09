@@ -1,0 +1,145 @@
+diff --git a/packages/ui/src/dialog/dialog-popup.tsx b/packages/ui/src/dialog/dialog-popup.tsx
+index 5b4110df..32e99f6a 100644
+--- a/packages/ui/src/dialog/dialog-popup.tsx
++++ b/packages/ui/src/dialog/dialog-popup.tsx
+@@ -1,4 +1,5 @@
+ "use client";
++import { popoverHideRunning } from "../internal/overlay/running-hides.js";
+ import {
+   useCallback,
+   useEffect,
+@@ -340,7 +341,15 @@ export function useDialogPopup(
+   const checkDisplay = useClosedDisplayCheck(part);
+   // --- Opening -----------------------------------------------------------------------------
+ 
+-  const openDialog = (element: HTMLDialogElement): void => {
++  const blockedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
++  const openDialog = (element: HTMLDialogElement): boolean => {
++    if (popoverHideRunning()) {
++      blockedTimer.current ??= setTimeout(() => {
++        blockedTimer.current = null;
++        decideAgain();
++      }, 0);
++      return false;
++    }
+     // A refused re-open of a non-modal dialog never moves focus (#156): no initial focus target,
+     // and the dialog is `inert` for the duration of `show()`, so the dialog focusing steps focus
+     // nothing (a consumer's own `inert` is left alone). A modal dialog must hold focus: its
+@@ -364,6 +373,7 @@ export function useDialogPopup(
+           else element.show();
+         }),
+     });
++    return true;
+   };
+ 
+   // Mount reconciliation (design 2.4): a click before hydration opened the dialog natively.
+diff --git a/packages/ui/src/internal/overlay/overlay-show.ts b/packages/ui/src/internal/overlay/overlay-show.ts
+index a42d44dd..a39a4519 100644
+--- a/packages/ui/src/internal/overlay/overlay-show.ts
++++ b/packages/ui/src/internal/overlay/overlay-show.ts
+@@ -90,6 +90,10 @@ export interface PopupFlags {
+    * `toggle` came and no other hide began), `ended(told, echo)` ends it as the `toggle` would
+    * have, and marks it replayed (`takeReplayed`).
+    */
++  readonly watchClose: (ended: {
++    readonly hidden: () => boolean;
++    readonly end: (element: Element, told: boolean, echo: boolean) => void;
++  }) => void;
+   readonly attach: (
+     element: Element,
+     replayLostFact: (lost: Element, told: boolean) => void,
+@@ -158,6 +162,24 @@ export function createPopupFlags(): PopupFlags {
+       quietNextShow = false;
+       return quiet;
+     },
++    watchClose: (ended) => {
++      const waiting = hide;
++      const element = attached;
++      if (element === null) return;
++      setTimeout(() => {
++        setTimeout(() => {
++          if (!awaitingClose || hide !== waiting || attached !== element || replaying) return;
++          if (!ended.hidden()) return;
++          const heard = before;
++          before = undefined;
++          const echo = heard?.echo ?? libraryClose;
++          libraryClose = false;
++          awaitingClose = false;
++          replayed = true;
++          ended.end(element, heard !== undefined, echo);
++        }, 0);
++      }, 0);
++    },
+     attach: (element, replayLostFact, ended) => {
+       if (element === attached) {
+         if (ended === undefined || !awaitingClose || replaying || !ended.hidden()) return;
+diff --git a/packages/ui/src/internal/overlay/use-apply-open-state.ts b/packages/ui/src/internal/overlay/use-apply-open-state.ts
+index dcdda632..dc2217ac 100644
+--- a/packages/ui/src/internal/overlay/use-apply-open-state.ts
++++ b/packages/ui/src/internal/overlay/use-apply-open-state.ts
+@@ -43,7 +43,7 @@ export interface ApplyOpenStateOptions<Popup extends HTMLElement> {
+    */
+   readonly hiddenByLayerShow: boolean;
+   /** The library's own show: initial focus, the refused re-open, the platform call. */
+-  readonly show: (element: Popup) => void;
++  readonly show: (element: Popup) => boolean | void;
+   /**
+    * The library's own hide, after the echo was marked: the platform call (with its CSS
+    * transition cut), then the focus-return fallback for a close commit that unmounted the
+@@ -193,7 +193,7 @@ export function useApplyOpenState<Popup extends HTMLElement>(
+   const showNow = (element: Popup, quiet: boolean): void => {
+     gate.stepOutNested(true);
+     if (quiet) flags.markQuiet();
+-    show(element);
++    if (show(element) === false) return;
+     gate.shown();
+     gate.quietly(quiet, () => {
+       gate.flush();
+diff --git a/packages/ui/src/internal/overlay/use-popover-popup.ts b/packages/ui/src/internal/overlay/use-popover-popup.ts
+index 71a8ecad..4b88ba9f 100644
+--- a/packages/ui/src/internal/overlay/use-popover-popup.ts
++++ b/packages/ui/src/internal/overlay/use-popover-popup.ts
+@@ -20,6 +20,7 @@ import { useApplyOpenState } from "./use-apply-open-state.js";
+ import { hideLayer } from "./layer-gate.js";
+ import type { WhenHidden } from "./layer-gate.js";
+ import { isPopoverOpen } from "./popover-open.js";
++import { noteClosing, noteOpening } from "./running-hides.js";
+ import { paragraphBreakMessage } from "../paragraph-break.js";
+ import { useElementCheck } from "../use-element-check.js";
+ import { useClosedDisplayCheck } from "./closed-display-check.js";
+@@ -428,6 +429,7 @@ export function usePopoverPopup(
+       // An echo marker left by a hide no listener heard (an `<Activity>` had detached them) is
+       // void: this is a show, and the next hide is not that one.
+       flags.takeLibraryClose();
++      noteOpening(element);
+       // Every open the library did not start itself is routed through the Root (design 2.2):
+       // a foreign `show-popover` / `toggle-popover` invoker, a script `showPopover()`.
+       if (isLibrary && !opening.current) {
+@@ -458,6 +460,13 @@ export function usePopoverPopup(
+       }
+       const echo = flags.noteBefore();
+       flags.beginClose();
++      noteClosing(element);
++      flags.watchClose({
++        hidden: () => !isPopoverOpen(element),
++        end: (same, told, wasEcho) => {
++          if (mounted.current) handlers.current.endLostHide(same as HTMLElement, told, wasEcho);
++        },
++      });
+       exit.recordBaseline(element);
+       const active = element.ownerDocument.activeElement;
+       focusWasInside.current =
+@@ -652,13 +661,6 @@ export function usePopoverPopup(
+         (lost, told) => {
+           if (mounted.current) handlers.current.replayLostHide(lost as HTMLElement, told);
+         },
+-        // The same element back mid-hide, its listeners detached in between (#295 review M1).
+-        {
+-          hidden: () => !isPopoverOpen(element),
+-          end: (same, told, echo) => {
+-            if (mounted.current) handlers.current.endLostHide(same as HTMLElement, told, echo);
+-          },
+-        },
+       );
+       const listeners: [string, EventListener][] = [
+         ["beforetoggle", (event) => handlers.current.onBeforeToggle(event)],

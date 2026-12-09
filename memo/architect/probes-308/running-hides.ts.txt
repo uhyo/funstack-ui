@@ -1,0 +1,26 @@
+import { isPopoverOpen } from "./popover-open.js";
+
+// The popover parts whose closing `beforetoggle` was heard and that may still be inside that hide.
+const closing = new Set<Element>();
+
+/** A popover part heard its closing `beforetoggle`. */
+export function noteClosing(element: Element): void {
+  closing.add(element);
+}
+
+/**
+ * Whether a library popover part is inside its hide: its closing `beforetoggle` was heard and it
+ * is still shown (the platform hides it before the hide algorithm returns).
+ */
+export function popoverHideRunning(): boolean {
+  for (const element of closing) {
+    if (element.isConnected && isPopoverOpen(element)) return true;
+    closing.delete(element);
+  }
+  return false;
+}
+
+/** The popover part is being shown: its last hide is over. */
+export function noteOpening(element: Element): void {
+  closing.delete(element);
+}

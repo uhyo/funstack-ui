@@ -200,7 +200,7 @@ A popover part whose own hide is under way (its closing `beforetoggle` heard, it
 yet: the boundary was hidden by the commit of that hide's fact) does not step out: the browser
 ends that hide, and the Popup is not shown again from inside it (`popover.md` 2.5, #304). The
 gate still counts it as stepped out (and returning, when committed open): `isSteppedOut` reads
-`true` until the `toggle` of that hide, or the same-element replay, commits and the apply effect
+`true` until the `toggle` of that hide, or its end without one (conventions 3.9.2.1), commits and the apply effect
 shows it again or finds it closed. That is harmless: such a popup is no open still pending
 either (2.7), and the re-open of a refused fact is quiet anyway (8.2).
 

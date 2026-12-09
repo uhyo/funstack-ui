@@ -412,7 +412,10 @@ the dialog at once):
   refused fact on a non-modal dialog: no `autofocus`, `inert` for the call (conventions 3.9.4);
   the `quietNextShow` flag is cleared by any commit with committed `false`. Inside an enclosing
   library Popup that is not shown yet, the show waits for it and runs right after its show
-  (`nested-popups.md` 1). The Popup gives its own content a layer gate
+  (`nested-popups.md` 1). While a library popover part is inside its hide (the commit landed
+  there: an `onOpenChange(false)` that mounts the Dialog open), the show is not made: it would
+  end that hide without its `toggle` and its focus return; the Popup commits again a timer
+  task later and this effect decides again (conventions 3.9.2.3). The Popup gives its own content a layer gate
   in turn: a popover part open in content that mounts with the dialog (a Combobox with
   `defaultOpen`, or a controlled `open` set in the same update as the dialog's) is shown right
   after `showModal()` / `show()`, which would otherwise hide it ("hide all popovers until") and

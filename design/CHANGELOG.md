@@ -23592,3 +23592,47 @@ where `"b"` then `"b"` was reported before the fix, the second close's value era
 event's deferred reset; `close("a"); showModal(); close()` still gives `"a"` twice), is written in
 dialog.md 8.2 as an accepted limitation rather than fixed with a queue of values per opening
 (product owner). N1: the `handleClose` comment reworded.
+
+## 2026-12-09, #308: a popover hide that gets no `toggle` still ends (design)
+
+**Amended: conventions 3.9.2.1 (the first bullet, two rows of the table of hides, new paragraph
+"A hide that ends without a `toggle`"), 3.9.2.3 (a library Dialog waits for a library popover's
+hide), popover.md 2.5, dialog.md 2.5, nested-popups.md 3.** Plan, probes and a prototype:
+`memo/architect/308-plan.md`, `memo/architect/probes-308/`. Found by the #307 probes.
+
+Measured, library-free, Chromium and Firefox: inside a popover's closing `beforetoggle`,
+`showModal()`, `show()` or `hidePopover()` on a popover around it hides the popover at once;
+the hide the browser was running then returns early and queues no `toggle`. Since #295
+`onOpenChange(false)` runs there, so a handler that mounts a Dialog open, or calls a plain
+`<dialog>`'s `showModal()`, left `awaitingClose` set for good: the Popover (Menu, and every
+popover part) could not be opened again; in JS-free mode the Trigger kept `data-open`.
+
+Decided:
+
+- Every closing `beforetoggle` a popover part hears arms the end of its hide: two timer tasks
+  later, when that hide still waits and the popup is hidden, the Popup does the `toggle`'s work.
+  This is the same-element replay of the #295 M1 entry, armed at the `beforetoggle` instead of
+  at a re-attach, and it replaces it. A `toggle` that comes later only mirrors, as before.
+- A Dialog, AlertDialog or Drawer Popup does not show while a library popover part is inside
+  its hide (closing `beforetoggle` heard, still `:popover-open`); it commits again a timer task
+  later, by the blocked-show protocol of #307. Without it the dialog showed inside the hide and
+  closing it left focus on `<body>`; with it the hide ends normally and focus returns to the
+  Trigger after Escape. A consumer's own `<dialog>` is not held: 3.9.2.1 says what happens and
+  how to avoid it.
+
+Changed by it, from the #304 entry: when the boundary the fact's commit hid stays hidden, the
+wait is no longer held until the reveal. It ends two tasks after the `beforetoggle`, the
+reveal's commit shows a committed-open Popover at once, no focus is returned to the Trigger at
+the reveal, and the case N3 of that entry (a script show inside the hidden boundary) is
+reported by the reveal's reconciliation. The #304 row that asserted "not shown in the reveal's
+commit" is to be turned round.
+
+Rejected: a longer delay (the check and the `toggle` do the same work, whichever is second
+finds it done); deferring nothing and documenting it (a Popover stuck for good); holding the
+Dialog by a document-level record of hides (not needed: the library's own popover parts are
+known exactly, and the first point covers everything else).
+
+Prototype (`memo/architect/probes-308/prototype.diff`), Chromium and Firefox: 32 of 32 library
+rows usable again (28 stuck on master); jsdom suites pass; the Chromium browser suite passes
+but for the #304 row above, and so do the Firefox browser files of `internal/overlay`,
+`popover`, `menu` and `dialog`. WebKit not run.

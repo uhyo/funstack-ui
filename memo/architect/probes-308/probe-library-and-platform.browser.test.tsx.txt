@@ -1,0 +1,108 @@
+import { render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { describe, it } from "vitest";
+import { server } from "vitest/browser";
+import { mouse } from "../__tests__/browser-commands.js";
+import { addStyle, leaveActEnvironment, onCleanup, sleep } from "../__tests__/browser-helpers.js";
+import { user } from "../__tests__/browser-user.js";
+import { Dialog } from "../dialog/index.js";
+import { Menu } from "../menu/index.js";
+import { Popover } from "../popover/index.js";
+
+const byId = (id: string) => screen.getByTestId(id);
+const shown = (id: string) => byId(id).matches(":popover-open");
+const reports: string[] = [];
+const report = (name: string, data: unknown) =>
+  reports.push(`PROBE ${server.browser} ${name}: ${JSON.stringify(data)}`);
+function trapErrors() {
+  const errors: string[] = [];
+  const onError = (event: ErrorEvent) => { errors.push(String(event.error?.name) + ": " + String(event.error?.message)); event.preventDefault(); };
+  window.addEventListener("error", onError);
+  onCleanup(() => window.removeEventListener("error", onError));
+  return errors;
+}
+const css = `[popover]{margin:0;padding:8px;border:1px solid;inset:auto;top:40px;left:10px} dialog{top:200px}`;
+const outside = () => mouse.click(window.innerWidth - 30, window.innerHeight - 30, "left");
+const active = () => document.activeElement?.getAttribute("data-testid") ?? document.activeElement?.tagName;
+
+describe("308 probes", () => {
+  for (const variant of ["showModal", "show", "ancestor-hide"] as const)
+    it(`library-free ${variant}`, async () => {
+      addStyle(css);
+      const host = document.createElement("div");
+      host.innerHTML = `<div id=anc popover style="width:300px;height:100px">anc<div id=p popover style="top:60px;left:200px">P</div></div><dialog id=d>d</dialog>`;
+      document.body.append(host);
+      onCleanup(() => host.remove());
+      const q = (id: string) => host.querySelector<HTMLElement>("#" + id)!;
+      const log: string[] = [];
+      for (const t of ["beforetoggle", "toggle"]) q("p").addEventListener(t, (e) => { if (e.target === q("p")) log.push(`${t}:${(e as ToggleEvent).newState}`); });
+      q("p").addEventListener("beforetoggle", (e) => {
+        if ((e as ToggleEvent).newState !== "closed" || e.target !== q("p") || log.some((l) => l.startsWith("after-call"))) return;
+        if (variant === "showModal") (q("d") as HTMLDialogElement).showModal();
+        else if (variant === "show") (q("d") as HTMLDialogElement).show();
+        else q("anc").hidePopover();
+        log.push("after-call p-open=" + q("p").matches(":popover-open"));
+      });
+      q("anc").showPopover();
+      q("p").showPopover();
+      await sleep(80);
+      log.length = 0;
+      const r = q("anc").getBoundingClientRect();
+      await mouse.click(r.left + 3, r.top + 3, "left");
+      await sleep(300);
+      report("library-free " + variant, log);
+      (q("d") as HTMLDialogElement).close();
+    });
+
+  for (const kind of ["popover", "menu"] as const)
+    for (const mode of ["uncontrolled", "refused"] as const)
+      for (const modal of [true, false])
+        for (const gesture of ["click", "Escape"] as const)
+          it(`${kind} ${mode} modal=${modal} ${gesture}`, async () => {
+            addStyle(css);
+            const errors = trapErrors();
+            leaveActEnvironment();
+            const facts: boolean[] = [];
+            function App() {
+              const [showB, setShowB] = useState(false);
+              const [open, setOpen] = useState(false);
+              const on = (o: boolean) => { facts.push(o); if (!o) setShowB(true); };
+              const ctl = mode === "refused" ? { open, openChangeAction: (o: boolean) => { if (o) setOpen(true); } } : {};
+              const dialog = showB && (
+                <Dialog.Root defaultOpen modal={modal} onOpenChange={(o) => { if (!o) setShowB(false); }}>
+                  <Dialog.Popup data-testid="b" aria-label="B">b<Dialog.Close data-testid="bclose">x</Dialog.Close></Dialog.Popup>
+                </Dialog.Root>
+              );
+              return (
+                <>
+                  {kind === "popover" ? (
+                    <Popover.Root {...ctl} onOpenChange={on}>
+                      <Popover.Trigger data-testid="atrigger">A</Popover.Trigger>
+                      <Popover.Popup data-testid="a" aria-label="A"><button data-testid="inner">in</button></Popover.Popup>
+                    </Popover.Root>
+                  ) : (
+                    <Menu.Root {...ctl} onOpenChange={on}>
+                      <Menu.Trigger data-testid="atrigger">A</Menu.Trigger>
+                      <Menu.Popup data-testid="a" aria-label="A"><Menu.Item data-testid="inner">in</Menu.Item></Menu.Popup>
+                    </Menu.Root>
+                  )}
+                  {dialog}
+                </>
+              );
+            }
+            render(<App />);
+            await user.click(byId("atrigger"));
+            await sleep(150);
+            const focusOpen = active();
+            if (gesture === "click") await outside(); else await user.keyboard("{Escape}");
+            await sleep(400);
+            const mid = { dialogOpen: (screen.queryByTestId("b") as HTMLDialogElement | null)?.open, a: shown("a"), active: active() };
+            if (screen.queryByTestId("bclose")) await user.click(byId("bclose"));
+            await sleep(400);
+            const afterClose = { a: shown("a"), active: active() };
+            let reopened: boolean | string = "n/a";
+            if (!shown("a")) { await user.click(byId("atrigger")); await sleep(400); reopened = shown("a"); }
+            report(`${kind} ${mode} modal=${modal} ${gesture}`, { errors, facts, focusOpen, mid, afterClose, reopened });
+          });
+  it("report", () => { throw new Error("\n" + reports.join("\n")); });
+});

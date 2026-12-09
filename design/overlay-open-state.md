@@ -120,7 +120,9 @@ A fact is told at the first event after which the hide cannot be stopped.
   whoever started it: the browser (Escape, light dismiss, an invoker, another popover opening),
   a script, or the library's own fact hide (3.9.2). When the hide algorithm returns, the popup
   is hidden; no listener can keep it shown. The `toggle` event follows a task later and says
-  that the hide has ended (3.9.3).
+  that the hide has ended (3.9.3). Not always: a popup hidden again inside its own hide gets
+  no `toggle`, and the library ends that hide by itself ("A hide that ends without a
+  `toggle`", below).
 - **A dialog** (Dialog, AlertDialog, Drawer): `close`. Its closing `beforetoggle` is final too
   (it comes after `cancel` and is not cancelable), but the close is not done there, and what is
   left is what a handler needs (measured in Chromium and Firefox,
@@ -185,11 +187,42 @@ Hides that fire no closing `beforetoggle`, or one the Popup does not hear:
 | The second pass of "hide all popovers until", after a `beforetoggle` listener changed the popover stack (HTML hides the rest with events off) | none | none: the Root still holds `open`, and the next commit of the Popup shows the popup again. Not reachable without a consumer's own `beforetoggle` listener that shows or hides popovers |
 | The Popup's listeners were detached at the `beforetoggle` and attached again by the `toggle` (the ref was moved in the commit that hid it) | `toggle` only | told at the `toggle`, with that event (the fallback) |
 | The popup element was replaced between the two events (a remount) | `beforetoggle` only | told at the `beforetoggle`. The `toggle`'s work is replayed for the old element (`popover.md` 2.5) |
-| The listeners were detached after the `beforetoggle` and the same element attached again (the fact's commit hid an `<Activity>` around the Popup, by the consumer's `onOpenChange` or a Dialog's fact that hides its `keepMounted` content), so the `toggle` may have reached nobody | `beforetoggle`; the `toggle` heard or not | told at the `beforetoggle`. At the attach, with the hide still waiting and the popup hidden, the `toggle`'s work runs a timer task later unless the `toggle` came first (it ends the wait) or another hide began; a `toggle` that comes after that only mirrors the state, nothing is told again (`PopupFlags.attach` in `packages/ui/src/internal/overlay/overlay-show.ts`). The step out of that `<Activity>` hide leaves the hide alone, and a reveal inside the hide neither shows the popup nor reads it as opened (`popover.md` 2.5, #304) |
+| The listeners were detached after the `beforetoggle` (the fact's commit hid an `<Activity>` around the Popup, by the consumer's `onOpenChange` or a Dialog's fact that hides its `keepMounted` content), so the `toggle` may have reached nobody | `beforetoggle`; the `toggle` heard or not | told at the `beforetoggle`. The hide is ended as one without a `toggle` (below), whether or not the boundary has been revealed by then. The step out of that `<Activity>` hide leaves the hide alone, and a reveal inside the hide neither shows the popup nor reads it as opened (`popover.md` 2.5, #304) |
+| The popup was hidden again inside its own hide, after the `beforetoggle`: a dialog was shown (`showModal()` and `show()` run "hide all popovers until"), or `hidePopover()` was called on a popover around it. The hide the browser was running finds the popup hidden and returns | `beforetoggle` only: no second `beforetoggle`, and no `toggle` is queued (measured in Chromium and Firefox, `memo/architect/probes-308/`) | told at the `beforetoggle`. The hide is ended as one without a `toggle` (below) |
 | An `<Activity>` or Suspense boundary detached the listeners before the hide | none heard | the library's own step out or direct close (3.9.16), which reports where it hides |
 
 **Never twice.** Each hide is told once: the `toggle` reports only a hide whose `beforetoggle`
 the Popup did not hear.
+
+**A hide that ends without a `toggle`.** The wait a closing `beforetoggle` begins
+(`awaitingClose`) must end, or the popup can never be shown again. So every closing
+`beforetoggle` a popover part hears arms a check: two timer tasks later (`setTimeout(…, 0)`
+inside one: the first usually runs before the `toggle`, the second after it, measured in
+Chromium and Firefox), when that same hide still waits, the element is the same and the popup
+is hidden, the library does the work of the `toggle` itself: the wait ends, the `shown` mirror
+and the listeners that live while shown are dropped, the exit hold is released, focus is
+returned by the rule of `popover.md` 6.2 (only from `<body>` or from inside the hidden popup:
+never out of a dialog that opened meanwhile), and the commit at the end of a fact's hide is
+made (3.9.4: a refused fact is shown again). Nothing is told: the fact was told at the
+`beforetoggle`. A `toggle` that does come after that, finding the popup hidden, only mirrors
+the state. A `toggle` that came first, a step out (which ends its own wait) or a new hide
+leaves the check nothing to do. The popup element replaced is the remount row above, with its
+own replay.
+
+The order of the two timers and the `toggle` is not guaranteed by HTML. It does not have to be:
+the check and the `toggle` do the same work, and whichever comes second finds it done.
+
+What reaches it from ordinary code is a dialog opened by a handler:
+
+```tsx
+<Popover.Root onOpenChange={(open) => { if (!open) dialogRef.current?.showModal(); }}>
+```
+
+The dialog shows inside the hide and takes focus; the Popover is closed and opens again later.
+When that dialog closes, the platform returns focus to what was focused when it opened, which
+was inside the popover: focus ends on `<body>`. A handler that wants the Trigger focused opens
+its dialog from a task (`setTimeout`), after the hide has returned focus. The library's own
+Dialog does that by itself (3.9.2.3).
 
 #### 3.9.2.2 A non-button Trigger pressed while open
 
@@ -269,8 +302,33 @@ that hide's `toggle` (measured in Chromium and Firefox, `memo/architect/probes-3
 never in the commit of `onOpenChange(false)`. The hide's own focus return has run by then, so
 the initial focus of the popup shown is not undone by it.
 
-**A dialog is not blocked.** `showModal()` and `show()` return inside a popover's hide
-(measured in Chromium and Firefox), so the Dialog parts show in the commit, as before.
+**A dialog is not blocked by the platform, and the library holds its own.** `showModal()` and
+`show()` return inside a popover's hide (measured in Chromium and Firefox), but they hide that
+popover again ("hide all popovers until"): its hide ends with no `toggle` and without its focus
+return (3.9.2.1), so the dialog would remember an element inside the hidden popover and its
+close would leave focus on `<body>`. So a Dialog, AlertDialog or Drawer Popup does not call
+`showModal()` / `show()` while a library popover part is inside its hide; it commits again a
+timer task later and its apply effect decides again, as a blocked popover part does. The usual
+code that reaches it:
+
+```tsx
+<Popover.Root onOpenChange={(open) => { if (!open) setConfirm(true); }}>…</Popover.Root>
+{confirm && <Dialog.Root defaultOpen>…</Dialog.Root>}
+```
+
+The popover's hide then ends as any other (its `toggle`, focus back on the Trigger after
+Escape), the dialog opens a task later, and closing it returns focus to the Trigger.
+
+"Inside its hide" is known exactly for the library's own popover parts, without a record that
+has to be cleared: the Popup heard its closing `beforetoggle` and the popup still matches
+`:popover-open` (the platform hides it before the hide algorithm returns; it is forgotten once
+found hidden, and at its next opening `beforetoggle`). A popover that is not the library's is
+not known, and a `<dialog>` the consumer shows is the consumer's call: both end as 3.9.2.1
+says.
+
+A Popover that refuses the dismissal (`open` stays `true`) while its handler opens a dialog is
+shown again at the end of its hide, and the dialog's show a task later may dismiss it once more
+(a second fact, refused again): which comes first is the engine's task order. Neither repeats.
 
 ### 3.9.3 Uncontrolled: what a fact does
 
