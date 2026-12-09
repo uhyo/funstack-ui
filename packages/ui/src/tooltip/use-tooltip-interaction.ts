@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent } from "react";
 import { consumeEscape, createEscapeRecord, isEscapeRequest } from "../internal/escape-key.js";
 import { isPopoverOpen } from "../internal/overlay/popover-open.js";
 import { syncPresence } from "../internal/form/sync-presence.js";
+import { createBlockedShowRetry, tryShowPopover } from "../internal/overlay/popover-show.js";
 import { createDelayedPair } from "../internal/use-delayed-pair.js";
 
 export interface TooltipInteractionOptions {
@@ -112,9 +113,16 @@ function attachInteraction(
   // One pending open or close at a time (the timer helper shared with Menu's hover intent).
   const timers = createDelayedPair();
   const clear = timers.cancel;
+  // A show blocked by a popover's show or hide that is running (conventions 3.9.2.3): again from
+  // a zero-delay open timer, which a close cancels like any pending open; the third blocked
+  // retry in a row is thrown.
+  const blocked = createBlockedShowRetry(
+    () => show(),
+    (callback) => timers.open(0, callback),
+  );
   const show = () => {
     if (isOpen(popup) || !popup.isConnected || !trigger.isConnected) return;
-    popup.showPopover({ source: trigger });
+    if (!tryShowPopover(popup, { source: trigger }, blocked)) return;
     listenDocument(true);
   };
   const hide = () => {
@@ -139,6 +147,8 @@ function attachInteraction(
   // With `hint` here too that already happened and the guard skips the call. The other Root
   // sees its `toggle` and detaches; its pending close timer finds it closed.
   const showSoon = () => {
+    // A new open: the blocked shows of an earlier one do not count.
+    blocked.reset();
     const other = isOpen(popup) ? null : otherOpenTooltip(doc, popup);
     if (other === null) {
       showLater();

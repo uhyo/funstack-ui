@@ -766,6 +766,44 @@ describe("Hover", () => {
     expect(showSpy).not.toHaveBeenCalled();
   });
 
+  // Conventions 3.9.2.3 (#307): a show HTML blocks (a popover's show or hide is running; stood
+  // in for by a `showPopover` that throws `InvalidStateError` once) runs again from a zero-delay
+  // open timer, which a pointerdown on the trigger cancels like any pending open.
+  describe("a show the platform blocks (#307)", () => {
+    function blockOnce() {
+      showSpy.mockImplementationOnce(() => {
+        throw new DOMException("A popover is being shown or hidden.", "InvalidStateError");
+      });
+    }
+
+    it("is shown after a zero-delay timer, with no error", () => {
+      setupTimers();
+      render(<Harness />);
+      blockOnce();
+      pointer("pointerenter", trigger());
+      advance(250);
+      expect(showSpy).toHaveBeenCalledTimes(1);
+      expect(isPopoverOpen(popup())).toBe(false);
+      advance(1);
+      expect(showSpy).toHaveBeenCalledTimes(2);
+      expect(showSpy).toHaveBeenLastCalledWith({ source: trigger() });
+      expect(isPopoverOpen(popup())).toBe(true);
+    });
+
+    it("a pointerdown on the trigger before the retry cancels it", () => {
+      setupTimers();
+      render(<Harness />);
+      blockOnce();
+      pointer("pointerenter", trigger());
+      advance(250);
+      expect(showSpy).toHaveBeenCalledTimes(1);
+      pointer("pointerdown", trigger());
+      advance(1000);
+      expect(showSpy).toHaveBeenCalledTimes(1);
+      expect(isPopoverOpen(popup())).toBe(false);
+    });
+  });
+
   it("any pointerdown closes immediately: outside, on the popup, on the trigger", async () => {
     const user = setupTimers();
     render(<Harness />);

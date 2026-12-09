@@ -15,9 +15,11 @@ import { centre, mouse, touch } from "../../__tests__/browser-commands.js";
 import {
   addStyle,
   flushFor,
+  leaveActEnvironment,
   onCleanup,
   quietPeriod,
   settle,
+  sleep,
 } from "../../__tests__/browser-helpers.js";
 import { user } from "../../__tests__/browser-user.js";
 import { browserName } from "../../__tests__/engine.js";
@@ -778,4 +780,317 @@ describe("a non-button Trigger pressed while open (#295)", () => {
     });
     await expectOneDismiss(fact, log);
   });
+});
+
+// Conventions 3.9.2.3 (#307): `onOpenChange(false)` runs inside the browser's hide, and so does
+// the commit of the state it sets (a click outside runs those microtasks mid-hide in every engine;
+// Escape too, except in Playwright's Firefox, whose key dispatch defers them, so the Escape
+// variant pins nothing there). A `showPopover()` the library makes in that commit is blocked by
+// HTML (`InvalidStateError`): it is made a task later instead, with no error. The mounted-open
+// rows also run outside `act`, the production timing.
+describe("a show blocked by a popover's hide is made a task later (#307)", () => {
+  function trapErrors(): unknown[] {
+    const errors: unknown[] = [];
+    const onError = (event: ErrorEvent) => {
+      errors.push(event.error);
+      event.preventDefault();
+    };
+    window.addEventListener("error", onError);
+    onCleanup(() => window.removeEventListener("error", onError));
+    return errors;
+  }
+
+  type Gesture = "a click outside" | "Escape" | "a click outside, outside act";
+  const gestures: readonly Gesture[] = [
+    "a click outside",
+    "Escape",
+    "a click outside, outside act",
+  ];
+
+  async function dismiss(gesture: Gesture, target = "outside"): Promise<void> {
+    if (gesture === "Escape") {
+      await user.keyboard("{Escape}");
+      return;
+    }
+    const { x, y } = centre(byId(target));
+    if (gesture === "a click outside") {
+      await act(async () => {
+        await mouse.click(x, y, "left");
+      });
+    } else {
+      // Outside act: React flushes the fact's commit in the microtask checkpoint, inside the hide.
+      const restore = leaveActEnvironment();
+      try {
+        await mouse.click(x, y, "left");
+        await sleep(100);
+      } finally {
+        restore();
+      }
+    }
+  }
+
+  // R1, R2, R6: a popover part mounted open by the commit of a fact told inside a hide.
+  const mountedOpen = [
+    ["a Popover with defaultOpen", "uncontrolled"],
+    ["a controlled Popover with open", "controlled"],
+  ] as const;
+  for (const [what, mode] of mountedOpen) {
+    for (const gesture of gestures) {
+      it(`a Popover's onOpenChange(false) mounts ${what}, ${gesture}: shown a task later, no error`, async () => {
+        const errors = trapErrors();
+        const fact = vi.fn<Handler>();
+        function App() {
+          const [confirm, setConfirm] = useState(false);
+          const [confirmOpen, setConfirmOpen] = useState(false);
+          const confirmProps =
+            mode === "controlled"
+              ? { open: confirmOpen, onOpenChange: setConfirmOpen }
+              : { defaultOpen: true };
+          return (
+            <>
+              <div data-testid="outside" />
+              <Popover.Root
+                onOpenChange={(open, details) => {
+                  fact(open, details);
+                  if (open) return;
+                  setConfirm(true);
+                  setConfirmOpen(true);
+                }}
+              >
+                <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
+                <Popover.Popup data-testid="popup" aria-label="Filters">
+                  content
+                </Popover.Popup>
+              </Popover.Root>
+              {confirm && (
+                <Popover.Root {...confirmProps}>
+                  <Popover.Trigger data-testid="confirm-trigger">Confirm</Popover.Trigger>
+                  <Popover.Popup data-testid="confirm" aria-label="Confirm">
+                    <button type="button">OK</button>
+                  </Popover.Popup>
+                </Popover.Root>
+              )}
+            </>
+          );
+        }
+        render(<App />);
+        await user.click(byId("trigger"));
+        await settle(() => expect(shown("popup")).toBe(true));
+        await dismiss(gesture);
+        await settle(() => expect(shown("confirm")).toBe(true), 1000);
+        await quietPeriod(100, "an error, a late hide");
+        expect(errors).toEqual([]);
+        expect(screen.queryByTestId("trigger")).not.toBeNull();
+        expect(shown("popup")).toBe(false);
+        expect(shown("confirm")).toBe(true);
+        expect(fact).toHaveBeenCalledTimes(1);
+        expect(fact.mock.calls[0]![0]).toBe(false);
+        // The dismissed one opens again (its show hides the other, an auto popover).
+        await user.click(byId("trigger"));
+        await settle(() => expect(shown("popup")).toBe(true));
+        expect(errors).toEqual([]);
+      });
+    }
+  }
+
+  it("a Popover's onOpenChange(false) mounts a Popover open and unmounts it in a microtask: nothing shown, no error", async () => {
+    const errors = trapErrors();
+    const show = vi.spyOn(HTMLElement.prototype, "showPopover");
+    function App() {
+      const [confirm, setConfirm] = useState(false);
+      return (
+        <>
+          <div data-testid="outside" />
+          <Popover.Root
+            onOpenChange={(open) => {
+              if (open) return;
+              setConfirm(true);
+              queueMicrotask(() => setConfirm(false));
+            }}
+          >
+            <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
+            <Popover.Popup data-testid="popup" aria-label="Filters">
+              content
+            </Popover.Popup>
+          </Popover.Root>
+          {confirm && (
+            <Popover.Root defaultOpen>
+              <Popover.Trigger>Confirm</Popover.Trigger>
+              <Popover.Popup data-testid="confirm" aria-label="Confirm">
+                confirm
+              </Popover.Popup>
+            </Popover.Root>
+          )}
+        </>
+      );
+    }
+    render(<App />);
+    await user.click(byId("trigger"));
+    await settle(() => expect(shown("popup")).toBe(true));
+    show.mockClear();
+    await dismiss("a click outside");
+    await settle(() => expect(shown("popup")).toBe(false));
+    await quietPeriod(150, "the retry of the unmounted Popup, an error");
+    expect(errors).toEqual([]);
+    expect(screen.queryByTestId("confirm")).toBeNull();
+    // Only blocked calls (one per commit inside the hide): the retry found the Popup unmounted.
+    expect(show.mock.results.map((result) => result.type)).not.toContain("return");
+    await user.click(byId("trigger"));
+    await settle(() => expect(shown("popup")).toBe(true));
+  });
+
+  it("a Menu's onOpenChange(false) mounts a Popover open, a click outside: shown a task later, no error", async () => {
+    const errors = trapErrors();
+    const fact = vi.fn<Handler>();
+    function App() {
+      const [confirm, setConfirm] = useState(false);
+      return (
+        <>
+          <div data-testid="outside" />
+          <Menu.Root
+            onOpenChange={(open, details) => {
+              fact(open, details);
+              if (!open) setConfirm(true);
+            }}
+          >
+            <Menu.Trigger data-testid="trigger">Actions</Menu.Trigger>
+            <Menu.Popup data-testid="popup">
+              <Menu.Item>Rename</Menu.Item>
+            </Menu.Popup>
+          </Menu.Root>
+          {confirm && (
+            <Popover.Root defaultOpen>
+              <Popover.Trigger>Confirm</Popover.Trigger>
+              <Popover.Popup data-testid="confirm" aria-label="Confirm">
+                <button type="button">OK</button>
+              </Popover.Popup>
+            </Popover.Root>
+          )}
+        </>
+      );
+    }
+    render(<App />);
+    await user.click(byId("trigger"));
+    await settle(() => expect(shown("popup")).toBe(true));
+    await dismiss("a click outside");
+    await settle(() => expect(shown("confirm")).toBe(true), 1000);
+    await quietPeriod(100, "an error, a late hide");
+    expect(errors).toEqual([]);
+    expect(shown("popup")).toBe(false);
+    expect(fact).toHaveBeenCalledTimes(1);
+    await user.click(byId("trigger"));
+    await settle(() => expect(shown("popup")).toBe(true));
+    expect(errors).toEqual([]);
+  });
+
+  // R4, R5: #307 as filed. A nested Popover's fact hides an `<Activity>` around its parent and
+  // reveals it in a microtask: the parent's return is blocked by the child's hide, and comes a
+  // task later, quietly (it is still returning: the blocked show did not end that for the layer
+  // gate), and what waits on the parent (a Dialog inside) is shown only with it.
+  for (const withDialog of [false, true]) {
+    for (const child of ["uncontrolled", "adopted", "refused"] as const) {
+      it(`#307: a nested Popover's fact hides an Activity around its parent and reveals it in a microtask, child ${child}${withDialog ? ", a non-modal Dialog open inside the parent" : ""}: no error, the parent returns quietly`, async () => {
+        const errors = trapErrors();
+        const childFacts = vi.fn<Handler>();
+        const parentFacts = vi.fn<Handler>();
+        const dialogFacts = vi.fn<Handler>();
+        // Every `show()` of the Dialog, with whether the parent was shown then.
+        const dialogShows: boolean[] = [];
+        const dialogShow = HTMLDialogElement.prototype.show;
+        vi.spyOn(HTMLDialogElement.prototype, "show").mockImplementation(function (
+          this: HTMLDialogElement,
+        ) {
+          if (this.dataset.testid === "dialog") {
+            dialogShows.push(screen.getByTestId("parent").matches(":popover-open"));
+          }
+          dialogShow.call(this);
+        });
+        function App() {
+          const [childOpen, setChildOpen] = useState(false);
+          const [visible, setVisible] = useState(true);
+          const controlled =
+            child === "uncontrolled" ? {} : { open: childOpen, openChangeAction: setChildOpen };
+          return (
+            <Activity mode={visible ? "visible" : "hidden"}>
+              <Popover.Root onOpenChange={parentFacts}>
+                <Popover.Trigger data-testid="parent-trigger">Parent</Popover.Trigger>
+                <Popover.Popup data-testid="parent" aria-label="Parent">
+                  <button type="button" data-testid="first">
+                    First
+                  </button>
+                  <div data-testid="pad" style={{ height: 60, width: 200 }}>
+                    pad
+                  </div>
+                  <Popover.Root
+                    {...controlled}
+                    onOpenChange={(next, details) => {
+                      childFacts(next, details);
+                      if (next) return;
+                      if (child === "adopted") setChildOpen(false);
+                      setVisible(false);
+                      queueMicrotask(() => setVisible(true));
+                    }}
+                  >
+                    <Popover.Trigger data-testid="child-trigger">Child</Popover.Trigger>
+                    <Popover.Popup data-testid="child" aria-label="Child">
+                      <button type="button">In child</button>
+                    </Popover.Popup>
+                  </Popover.Root>
+                  {withDialog && (
+                    <Dialog.Root defaultOpen modal={false} onOpenChange={dialogFacts}>
+                      <Dialog.Popup
+                        data-testid="dialog"
+                        aria-label="Note"
+                        style={{ margin: "200px 0 0 300px" }}
+                      >
+                        <button type="button">In dialog</button>
+                      </Dialog.Popup>
+                    </Dialog.Root>
+                  )}
+                </Popover.Popup>
+              </Popover.Root>
+            </Activity>
+          );
+        }
+        render(<App />);
+        await user.click(byId("parent-trigger"));
+        await settle(() => expect(shown("parent")).toBe(true));
+        if (withDialog) await settle(() => expect(shown("dialog")).toBe(true));
+        await user.click(byId("child-trigger"));
+        await settle(() => expect(shown("child")).toBe(true));
+        dialogShows.length = 0;
+        // Where the press on the pad leaves focus: it is not moved by the parent's return.
+        await dismiss("a click outside", "pad");
+        await settle(() => expect(childFacts).toHaveBeenCalledTimes(1));
+        await settle(() => expect(shown("parent")).toBe(true), 1000);
+        if (withDialog) await settle(() => expect(shown("dialog")).toBe(true), 1000);
+        if (child === "refused") await settle(() => expect(shown("child")).toBe(true), 1000);
+        await quietPeriod(150, "an error, a second fact, a late show or hide");
+        expect(errors).toEqual([]);
+        expect(childFacts).toHaveBeenCalledTimes(1);
+        expect(childFacts.mock.calls[0]![0]).toBe(false);
+        expect(parentFacts).not.toHaveBeenCalled();
+        expect(dialogFacts).not.toHaveBeenCalled();
+        expect(shown("parent")).toBe(true);
+        // A quiet return: the parent's initial focus target was not focused (the child's hide
+        // returns focus to its Trigger, inside the parent; the child's re-open, refused, is quiet).
+        expect(byId("first")).not.toHaveFocus();
+        if (withDialog) {
+          expect(shown("dialog")).toBe(true);
+          // The Dialog came back with the parent, never while the parent was hidden.
+          expect(dialogShows.length).toBeGreaterThan(0);
+          expect(dialogShows.every((parentShown) => parentShown)).toBe(true);
+        }
+        if (child === "refused") {
+          expect(shown("child")).toBe(true);
+          return;
+        }
+        expect(shown("child")).toBe(false);
+        await user.click(byId("child-trigger"));
+        await settle(() => expect(shown("child")).toBe(true));
+        expect(childFacts).toHaveBeenCalledTimes(1);
+        expect(errors).toEqual([]);
+      });
+    }
+  }
 });

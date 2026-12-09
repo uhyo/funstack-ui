@@ -1,5 +1,14 @@
 "use client";
-import { use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  use,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import type { ComponentPropsWithRef, CSSProperties, FocusEvent, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { DialogContext } from "../dialog/dialog-context.js";
@@ -8,6 +17,11 @@ import { callUrgentHandler } from "../internal/action/call-urgent-handler.js";
 import { dataAttr } from "../internal/data-attr.js";
 import { useClosedDisplayCheck } from "../internal/overlay/closed-display-check.js";
 import { isPopoverOpen } from "../internal/overlay/popover-open.js";
+import {
+  createBlockedShowRetry,
+  isBlockedShow,
+  tryShowPopover,
+} from "../internal/overlay/popover-show.js";
 import type { ChangeReason, RenderProp, StateValue } from "../internal/types.js";
 import { useDevAdvice, useDevWarning } from "../internal/use-dev-warning.js";
 import { animationBaseline } from "../internal/overlay/use-exit-animation.js";
@@ -172,6 +186,11 @@ export function ToastViewport({
   const exitBaselines = useRef(new Map<string, ReadonlySet<Animation>>());
   const addedSinceEffect = useRef(false);
   const mounted = useRef(false);
+  // A show of the region the platform blocked (conventions 3.9.2.3: a popover's show or hide is
+  // running, e.g. `toast()` from a Popover's `onOpenChange(false)`): the Viewport commits again
+  // a timer task later and the layout effect below shows the region then (`blockedShow`, below
+  // `handlers`). One timer; the third blocked retry in a row is thrown.
+  const [, commitBlockedShow] = useReducer((n: number) => n + 1, 0);
 
   const latest = useLatest({ limit, duration, hotkey, announce });
 
@@ -326,7 +345,14 @@ export function ToastViewport({
     setActionPending,
     queueAnnouncement,
     syncTimers,
+    // Not once the Viewport unmounted.
+    retryBlockedShow: () => {
+      if (mounted.current) commitBlockedShow();
+    },
   });
+  const [blockedShow] = useState(() =>
+    createBlockedShowRetry(() => handlers.current.retryBlockedShow()),
+  );
 
   const context = useMemo<ToastViewportContextValue>(
     () => ({
@@ -422,17 +448,20 @@ export function ToastViewport({
       const open = isPopoverOpen(region);
       try {
         if (current.length > 0) {
-          if (!open) region.showPopover();
+          if (!open) tryShowPopover(region, undefined, blockedShow);
           else if (addedSinceEffect.current) {
             // Re-raise to the top of the top layer, above a menu or popover opened since
             // (design 4.2). No style flush in between, so nothing is re-created.
             region.hidePopover();
-            region.showPopover();
+            tryShowPopover(region, undefined, blockedShow);
           }
-        } else if (open) {
-          region.hidePopover();
+        } else {
+          blockedShow.reset();
+          if (open) region.hidePopover();
         }
-      } catch {
+      } catch (error) {
+        // A blocked show that `tryShowPopover` threw is the third in a row (3.9.2.3): thrown.
+        if (isBlockedShow(region, error)) throw error;
         // A render element without popover support; nothing to show.
       }
     }

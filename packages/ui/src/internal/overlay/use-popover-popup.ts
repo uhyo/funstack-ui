@@ -20,6 +20,7 @@ import { useApplyOpenState } from "./use-apply-open-state.js";
 import { hideLayer } from "./layer-gate.js";
 import type { WhenHidden } from "./layer-gate.js";
 import { isPopoverOpen } from "./popover-open.js";
+import { createBlockedShowRetry, tryShowPopover } from "./popover-show.js";
 import { paragraphBreakMessage } from "../paragraph-break.js";
 import { useElementCheck } from "../use-element-check.js";
 import { useClosedDisplayCheck } from "./closed-display-check.js";
@@ -223,6 +224,17 @@ export function usePopoverPopup(
   // refused fact on a popup hidden before the toggle of its show" in fact-order.browser.test.tsx
   // fails without it (Chromium); other rows pass without it.
   const [, commitHideEnd] = useReducer((n: number) => n + 1, 0);
+  // Whether the Popup is mounted, for the #159 replay and the blocked show's commit.
+  const mounted = useMountedRef();
+  // A show the platform blocked (conventions 3.9.2.3: another popover's show or hide is running)
+  // is made by a commit of the Popup a timer task later, which the apply effect decides from
+  // what is committed then. One timer per Popup; the third blocked retry in a row is thrown.
+  const [, commitBlockedShow] = useReducer((n: number) => n + 1, 0);
+  const [blockedShow] = useState(() =>
+    createBlockedShowRetry(() => {
+      if (mounted.current) commitBlockedShow();
+    }),
+  );
 
   // Whether the content unmounted while holding focus since the popup was last shown.
   const contentProbe = useContentFocusProbe(popupRef);
@@ -261,12 +273,15 @@ export function usePopoverPopup(
     return target === null ? null : { target, quiet: false };
   };
 
-  const showPopup = (element: HTMLElement): void => {
+  // `false`: the platform blocked the show (conventions 3.9.2.3).
+  const showPopup = (element: HTMLElement): boolean => {
     // A quiet show never moves focus (the re-open of a refused fact, #155, #156; a return,
     // conventions 3.9.16.3; HoverCard's every show): no initial focus target, and the popup is
     // `inert` for the call (showWithFocus), whether the focusing steps are the dialog focusing
     // steps of a `<dialog>` (Popover's default) or a consumer's own `autofocus` in any popup.
-    const quiet = flags.takeQuiet() || options.quietShow === true;
+    const tookQuiet = flags.takeQuiet();
+    const quiet = tookQuiet || options.quietShow === true;
+    let blocked = false;
     const focus = quiet ? null : resolveFocusTarget(element);
     // Otherwise the popover focusing steps honour `autofocus` (and run the dialog focusing steps
     // for a <dialog>, in every engine). Never `.focus()` (6.1) except for the quiet target above.
@@ -283,17 +298,28 @@ export function usePopoverPopup(
               : (interest.interestSource() ?? triggerRef.current);
           const used = source != null && source.isConnected ? source : null;
           shownSource.current = used;
-          withCssTransitionCut(element, hasTransition, () =>
-            element.showPopover(used !== null ? { source: used } : undefined),
-          );
+          withCssTransitionCut(element, hasTransition, () => {
+            blocked = !tryShowPopover(
+              element,
+              used !== null ? { source: used } : undefined,
+              blockedShow,
+            );
+          });
         } finally {
           opening.current = false;
         }
       },
     });
+    if (blocked) {
+      // The show did not happen: what it consumed is put back, so that the show that succeeds
+      // is quiet the same way (a return, the re-open of a refused fact).
+      if (tookQuiet) flags.markQuiet();
+      return false;
+    }
     if (focus?.quiet === true && isPopoverOpen(element) && element.contains(focus.target)) {
       focus.target.focus({ focusVisible: false } as FocusOptions);
     }
+    return true;
   };
 
   const reshow = (): boolean => {
@@ -415,6 +441,8 @@ export function usePopoverPopup(
   useLayoutEffect(() => {
     if (committedOpen.current && !ctx.deferred) interest.noteClosed();
     committedOpen.current = ctx.deferred;
+    // A commit that no longer wants the popup shown ends a row of blocked shows (3.9.2.3).
+    if (!ctx.deferred) blockedShow.reset();
   });
 
   // --- Native listeners (conventions 7.4; filtered on target: React 19.3.1 emulates bubbling
@@ -544,9 +572,6 @@ export function usePopoverPopup(
       logShownIfChanged(ctx.logShown, element, false, intent?.reason ?? "dismiss");
     }
   };
-
-  // Whether the Popup is mounted, for the #159 replay.
-  const mounted = useMountedRef();
 
   const onToggle = (event: Event): void => {
     const element = popupRef.current;

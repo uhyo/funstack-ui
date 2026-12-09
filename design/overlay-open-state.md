@@ -254,15 +254,19 @@ What follows a blocked show:
   call consumed is put back: `quietNextShow`, so a return or the re-open of a refused fact
   still moves no focus. The show did not happen for the layer gate either: nothing queued on
   the popup runs and nothing inside re-joins before the show that succeeds. One timer per
-  Popup; a commit of the Popup that comes first decides by itself.
+  Popup; a commit of the Popup that comes first decides by itself. The timer's commit is not
+  made once the Popup unmounted.
 - **The toast region**: the Viewport commits again a timer task later and its layout effect
   shows the region. The toasts' timers are not held for that task.
 - **Tooltip** (JS path): the show runs again from a zero-delay open timer, which a close
   cancels like any pending open.
 
-Three blocked shows in a row of one Popup, with none that succeeded in between, are thrown:
-that is not a running hide but a `showPopover()` that always fails (a consumer's `beforetoggle`
-listener that changes the `popover` attribute), and a retry would loop.
+A blocked show in three tasks in a row of one Popup (or of the Viewport, or of one Tooltip),
+with none that succeeded in between, is thrown: that is not a running hide but a
+`showPopover()` that always fails (a consumer's `beforetoggle` listener that changes the
+`popover` attribute), and a retry would loop. Counted per task, not per call: a hide blocks
+every commit made inside it, and one gesture's commits can show the same Popup more than once
+(a Popup mounted open makes two blocked calls in Chromium and Firefox).
 
 What a consumer sees: the popup appears a task after the hide that blocked it, usually before
 that hide's `toggle` (measured in Chromium and Firefox, `memo/architect/probes-307/`), and

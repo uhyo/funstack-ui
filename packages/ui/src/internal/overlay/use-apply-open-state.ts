@@ -42,8 +42,12 @@ export interface ApplyOpenStateOptions<Popup extends HTMLElement> {
    * for the popover parts, `false` for a dialog.
    */
   readonly hiddenByLayerShow: boolean;
-  /** The library's own show: initial focus, the refused re-open, the platform call. */
-  readonly show: (element: Popup) => void;
+  /**
+   * The library's own show: initial focus, the refused re-open, the platform call. `false`: the
+   * platform blocked the show (conventions 3.9.2.3); the driver commits the Popup again a task
+   * later, and nothing waiting for this show runs.
+   */
+  readonly show: (element: Popup) => boolean | void;
   /**
    * The library's own hide, after the echo was marked: the platform call (with its CSS
    * transition cut), then the focus-return fallback for a close commit that unmounted the
@@ -193,7 +197,10 @@ export function useApplyOpenState<Popup extends HTMLElement>(
   const showNow = (element: Popup, quiet: boolean): void => {
     gate.stepOutNested(true);
     if (quiet) flags.markQuiet();
-    show(element);
+    // A blocked show (3.9.2.3) did not happen for the layer gate either: nothing queued on the
+    // popup runs and nothing inside re-joins before the show that succeeds. The popups stepped
+    // out above are returning, and come back with that show.
+    if (show(element) === false) return;
     gate.shown();
     gate.quietly(quiet, () => {
       gate.flush();

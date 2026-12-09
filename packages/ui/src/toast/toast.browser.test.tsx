@@ -13,17 +13,19 @@
 //   `hidePopover(); showPopover()`. Verified in Chromium and Firefox; WebKit on CI.
 // - Prefers-reduced-motion cannot be emulated from inside the page; the "no animation" row uses a
 //   stylesheet without transitions instead (the same code path: no animations, dropped at once).
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { centre, mouse } from "../__tests__/browser-commands.js";
 import { user } from "../__tests__/browser-user.js";
 import { supportsAriaNotify } from "../__tests__/engine.js";
 import { Dialog } from "../dialog/index.js";
 import { Menu } from "../menu/index.js";
+import { Popover } from "../popover/index.js";
 import { createToastManager, Toast } from "./index.js";
 import type { ToastItem, ToastManager, ToastViewportState } from "./index.js";
-import { addStyle, flushFor, sleep, settle } from "../__tests__/browser-helpers.js";
+import { addStyle, flushFor, onCleanup, sleep, settle } from "../__tests__/browser-helpers.js";
 
 async function call<T>(fn: () => T): Promise<T> {
   let result!: T;
@@ -388,5 +390,70 @@ describe("Toast (browser)", () => {
       await user.keyboard("{Escape}");
       await settle(() => expect(outside).toHaveFocus());
     });
+  });
+
+  // Conventions 3.9.2.3 (#307): `toast()` from a Popover's `onOpenChange(false)` is added inside
+  // the Popover's hide, where HTML blocks the region's `showPopover()`; the Viewport commits again
+  // a task later and shows the region then. A click outside runs the fact mid-hide in every
+  // engine.
+  describe("added inside a popover's hide (#307)", () => {
+    function trapErrors(): unknown[] {
+      const errors: unknown[] = [];
+      const onError = (event: ErrorEvent) => {
+        errors.push(event.error);
+        event.preventDefault();
+      };
+      window.addEventListener("error", onError);
+      onCleanup(() => window.removeEventListener("error", onError));
+      return errors;
+    }
+
+    for (const already of [false, true]) {
+      it(`toast() from a Popover's onOpenChange(false), a click outside${already ? ", a toast already shown (the re-raise)" : ""}: the region is shown, no error`, async () => {
+        addStyle(PLAIN_CSS);
+        const errors = trapErrors();
+        render(
+          <Viewport
+            before={
+              <Popover.Root
+                onOpenChange={(open) => {
+                  if (!open) manager({ title: "Closed", duration: null });
+                }}
+              >
+                <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
+                <Popover.Popup
+                  data-testid="popup"
+                  aria-label="Filters"
+                  style={{ inset: "80px auto auto 16px", margin: 0 }}
+                >
+                  content
+                </Popover.Popup>
+              </Popover.Root>
+            }
+          />,
+        );
+        const first = already
+          ? await call(() => manager({ title: "First", duration: null }))
+          : null;
+        if (first !== null) expect(isOpen(region())).toBe(true);
+        await user.click(screen.getByTestId("trigger"));
+        await settle(() => expect(isOpen(screen.getByTestId("popup"))).toBe(true));
+        const { x, y } = centre(screen.getByTestId("outside"));
+        await act(async () => {
+          await mouse.click(x, y, "left");
+        });
+        await settle(() => expect(region()).toHaveTextContent("Closed"));
+        await settle(() => expect(isOpen(region())).toBe(true), 1000);
+        await flushFor(50);
+        expect(errors).toEqual([]);
+        expect(isOpen(screen.getByTestId("popup"))).toBe(false);
+        expect(isOpen(region())).toBe(true);
+        const toasts = within(region()).getAllByText(/^(Closed|First)$/);
+        expect(toasts.map((element) => element.textContent)).toEqual(
+          already ? ["First", "Closed"] : ["Closed"],
+        );
+        for (const element of toasts) expect(element).toBeVisible();
+      });
+    }
   });
 });
