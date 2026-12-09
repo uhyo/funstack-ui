@@ -635,3 +635,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-09 #306 merged (4a1ac99d+), closed. Remaining behaviour change: dialog outside-press listeners at document (middle capture), stopPropagation no longer keeps dialog open.
 2026-12-09 #307 design e9110a08 (widened: tryShowPopover + retry a task later); retitled; dev-307 started. #308 filed (Popover stuck after a dialog shown inside its hide); arch-307 planning it. Kept onOpenChange(false) inside the hide (#295).
 2026-12-09 #305 merged, closed (burst case accepted limitation).
+2026-12-09 #308 plan 88578016; user: keep part B. Implement after #307 (dev-307). #307 in review (rev-307), CI 48298146038.
