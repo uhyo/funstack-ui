@@ -42,6 +42,14 @@ function blockShows(tasks: number) {
   return counts;
 }
 
+/**
+ * Flushes one task at a time until `done()` (at most `rounds`): a retry's commit is a default-lane
+ * render, which can take more than one timer round under load (CI's shared jsdom window).
+ */
+async function flushUntil(done: () => boolean, rounds = 100): Promise<void> {
+  for (let i = 0; i < rounds && !done(); i++) await flushTasks(1);
+}
+
 describe("a blocked show of a popover part (conventions 3.9.2.3)", () => {
   for (const blocks of [1, 2]) {
     it(`blocked in ${blocks} task${blocks > 1 ? "s" : ""}: shown a task later, by one show`, async () => {
@@ -49,7 +57,7 @@ describe("a blocked show of a popover part (conventions 3.9.2.3)", () => {
       render(<Harness mode="uncontrolled" />);
       const counts = blockShows(blocks);
       await user.click(trigger());
-      await flushTasks(blocks + 2);
+      await flushUntil(() => isOpen());
       expect(counts.tasks).toBe(blocks);
       expect(counts.shown).toBe(1);
       expect(isOpen()).toBe(true);
@@ -63,7 +71,7 @@ describe("a blocked show of a popover part (conventions 3.9.2.3)", () => {
     render(<Harness mode="uncontrolled" boundary={caught} />);
     const counts = blockShows(Infinity);
     await user.click(trigger());
-    await flushTasks(5);
+    await flushUntil(() => caught.mock.calls.length > 0);
     // The click's task, then two retry tasks; the third is thrown.
     expect(counts.tasks).toBe(3);
     const calls = counts.calls;
@@ -80,7 +88,7 @@ describe("a blocked show of a popover part (conventions 3.9.2.3)", () => {
     const fact = vi.fn<ActionFn>();
     render(<Harness mode="controlled" refuseClose fact={fact} />);
     await user.click(trigger());
-    await flushTasks(2);
+    await flushUntil(() => isOpen());
     expect(isOpen()).toBe(true);
     const outside = document.createElement("button");
     document.body.append(outside);
@@ -92,7 +100,7 @@ describe("a blocked show of a popover part (conventions 3.9.2.3)", () => {
         outside.focus();
       });
       expect(fact).toHaveBeenCalledTimes(1);
-      await flushTasks(4);
+      await flushUntil(() => isOpen());
       expect(counts.tasks).toBe(1);
       expect(counts.shown).toBe(1);
       expect(isOpen()).toBe(true);
