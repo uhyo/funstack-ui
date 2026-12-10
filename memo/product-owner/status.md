@@ -637,3 +637,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-09 #305 merged, closed (burst case accepted limitation).
 2026-12-09 #308 plan 88578016; user: keep part B. Implement after #307 (dev-307). #307 in review (rev-307), CI 48298146038.
 2026-12-09 #307 merged (16f328b8), closed. dev-307 started #308 (A+B).
+2026-12-10 #308 stalled ~23h: dev/308 86a21eb3 pushed, CI 48321557099 failed WebKit only (refused dismissal + Dialog mounted open row); previous developer unreachable. Spawned dev-308 to take over from the worktree.
