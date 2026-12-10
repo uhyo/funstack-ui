@@ -23741,3 +23741,27 @@ Mutations (Chromium and Firefox):
 | `popoverHideRunning()` always `false` | R5 (Firefox: not the Escape variants, the key artefact) |
 | no `noteOpening` | R6 (the Dialog never shows), and with it R7 and R9 of the same run |
 | the Dialog's retry timer missing | R5, R6 |
+
+## 2026-12-10, #308: WebKit hides popovers on a dialog show with no events (`dev/308`)
+
+Branch CI failed R6 in WebKit (the non-modal variant; the modal one passed in that run). Traced
+on a temporary diagnostics branch (CI run 48565412807): in WebKit a dialog's `show()` and
+`showModal()` hide an open popover with **no `beforetoggle` and no `toggle`** (WebKit's
+`HTMLDialogElement` passes `FireEvents::No` to `hidePopoversForTopLayerElement`; HTML's "hide
+popovers until" there fires them, and Chromium and Firefox do). In R6 the refused Popover is shown
+again when its hide ends and the Dialog's held show runs in a timer task, in no defined order. In
+all three engines the traced runs showed the Popover first; Chromium and Firefox then hide it with
+events (refused again, shown again), WebKit hides it silently and the Popover stays open in state
+and hidden. When the Dialog's show comes first, both stay shown (the modal run of the failing CI).
+Not a #308 regression: any open popover part is hidden that way in WebKit when a dialog is shown.
+
+Rule: 3.9.2.1 (`overlay-open-state.md`), "Hides that fire no closing `beforetoggle`", gets a row
+for it: no events, no fact, the Root keeps `open`. No workaround is decided (a library Dialog
+could hide the other open popover parts itself, with events, before its show: for the
+architect).
+
+Test: feature check `dialogShowFiresPopoverEvents` (`src/__tests__/engine.ts`, a runtime probe).
+R6 asserts both shown only where it is true; everywhere: the Dialog shown, the Trigger still
+`data-open` and `aria-expanded="true"`, the fact count stable over a quiet period, at most two
+facts, no error. The old comment "Firefox does not dismiss it a second time" was wrong (Firefox
+did in the traces): the second fact depends on the task order, not the engine.

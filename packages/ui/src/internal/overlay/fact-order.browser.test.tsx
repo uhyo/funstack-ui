@@ -22,7 +22,7 @@ import {
   sleep,
 } from "../../__tests__/browser-helpers.js";
 import { user } from "../../__tests__/browser-user.js";
-import { browserName } from "../../__tests__/engine.js";
+import { browserName, dialogShowFiresPopoverEvents } from "../../__tests__/engine.js";
 import { addExitStyle, finishExit, watchExit } from "../../__tests__/overlay-browser-suite.js";
 import { Combobox } from "../../combobox/index.js";
 import { Dialog } from "../../dialog/index.js";
@@ -1287,7 +1287,7 @@ describe("a hide that gets no toggle still ends (#308)", () => {
 
   // R6: the same with the Popover refusing the dismissal.
   for (const modal of [true, false]) {
-    it(`a controlled Popover refuses the dismissal and mounts a ${modal ? "modal" : "non-modal"} Dialog open, a click outside: no error, no loop, both shown`, async () => {
+    it(`a controlled Popover refuses the dismissal and mounts a ${modal ? "modal" : "non-modal"} Dialog open, a click outside: no error, no loop, both shown (WebKit: the Popover may be hidden with no event)`, async () => {
       const errors = trapErrors();
       const fact = vi.fn<Handler>();
       function App() {
@@ -1325,16 +1325,24 @@ describe("a hide that gets no toggle still ends (#308)", () => {
       await user.click(byId("trigger"));
       await settle(() => expect(shown("popup")).toBe(true));
       await dismiss("a click outside");
+      // The refused Popover is shown again when its hide ends, and the Dialog's held show runs
+      // in a timer task: which comes first is not ordered. A Dialog shown after the Popover hides
+      // it ("hide all popovers until"): refused again, and shown again. In WebKit that hide fires
+      // no event (`dialogShowFiresPopoverEvents`, conventions 3.9.2.1), so the library is not
+      // told and the Popover stays hidden, still open in state; which one a run gets depends on
+      // the order of the two tasks.
       await settle(() => {
         expect(shown("dialog")).toBe(true);
-        expect(shown("popup")).toBe(true);
+        if (dialogShowFiresPopoverEvents) expect(shown("popup")).toBe(true);
       }, 2000);
       const facts = fact.mock.calls.length;
       await quietPeriod(200, "a loop of facts, shows and hides");
       expect(shown("dialog")).toBe(true);
-      expect(shown("popup")).toBe(true);
+      if (dialogShowFiresPopoverEvents) expect(shown("popup")).toBe(true);
+      expect(byId("trigger")).toHaveAttribute("data-open");
+      expect(byId("trigger")).toHaveAttribute("aria-expanded", "true");
       expect(fact.mock.calls.length).toBe(facts);
-      // Chromium dismisses the refused Popover once more by the Dialog's show; Firefox does not.
+      // A second fact where the Dialog's show hid the shown-again Popover with events.
       expect(fact.mock.calls.filter(([next]) => !next).length).toBeLessThanOrEqual(2);
       expect(errors).toEqual([]);
     });
