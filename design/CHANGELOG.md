@@ -23762,6 +23762,6 @@ architect).
 
 Test: feature check `dialogShowFiresPopoverEvents` (`src/__tests__/engine.ts`, a runtime probe).
 R6 asserts both shown only where it is true; everywhere: the Dialog shown, the Trigger still
-`data-open` and `aria-expanded="true"`, the fact count stable over a quiet period, at most two
+`data-open`, the fact count stable over a quiet period, at most two
 facts, no error. The old comment "Firefox does not dismiss it a second time" was wrong (Firefox
 did in the traces): the second fact depends on the task order, not the engine.

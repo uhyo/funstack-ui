@@ -28,7 +28,7 @@ Branch `dev/308`, worktree `../funstack-ui-dev308`. Plan `memo/architect/308-pla
   Chromium as the old comment said).
 - The order of the Popover's re-show and the Dialog's held show is not defined (the first CI run
   had WebKit modal pass), so R6 asserts "popup shown" only where `dialogShowFiresPopoverEvents`,
-  and everywhere the Trigger's `data-open` / `aria-expanded`, the stable fact count, <= 2 facts.
+  and everywhere the Trigger's `data-open`, the stable fact count, <= 2 facts.
   The previous uncommitted draft asserted "hidden" in WebKit for both variants: would have been
   flaky.
 - Not a #308 bug, and the library cannot hear it. Possible workaround (architect): a library
