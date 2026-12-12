@@ -50,8 +50,11 @@ interface Entry extends OutsidePressPopup {
 /** The shown popups listening, per document, in the order they were shown. */
 const registries = new WeakMap<Document, Entry[]>();
 
-/** The parent in the flat tree: the slot an element is assigned to, a shadow root's host. */
-function parentOf(node: Node): Node | null {
+/**
+ * The parent in the flat tree: the slot an element is assigned to, a shadow root's host. Also
+ * the ancestry of a library dialog's walk (`dialog-show-hides.ts`).
+ */
+export function flatTreeParent(node: Node): Node | null {
   const slot = (node as Element | Text).assignedSlot;
   if (slot != null) return slot;
   const parent = node.parentNode;
@@ -65,7 +68,7 @@ function parentOf(node: Node): Node | null {
  */
 function isWithin(node: Node | null, entry: Entry, entries: readonly Entry[], depth = 0): boolean {
   if (depth > entries.length) return false;
-  for (let current = node; current !== null; current = parentOf(current)) {
+  for (let current = node; current !== null; current = flatTreeParent(current)) {
     if (current === entry.popup) return true;
     if (!(current instanceof Element)) continue;
     if (

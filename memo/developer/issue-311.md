@@ -44,3 +44,15 @@ R6 in `fact-order.browser.test.tsx` lost its engine branch.
 | hide made with the library marker | H1/H2, H6, H7 (nothing told) |
 
 H10 and H6's hide only discriminate the "no hide" mutation in WebKit (CI).
+
+## Review fixes
+
+- Walk in the flat tree (`flatTreeParent`, now exported from `outside-press.ts`); shadow-root row
+  (fails with `parentElement`). Design 3.9.2.4 amended + changelog entry.
+- `openDialog`: a dialog a handler opened during the hide takes `quietNextShow` (not tested: no
+  realistic path opens it there).
+- Rows: AlertDialog and Drawer (fail with no hide, Chromium/Firefox), HoverCard
+  `experimental_hint` (fails with no hide where `hint` exists), H10 records `dialog.open` at
+  the closing `beforetoggle` (fails with no hide in Chromium/Firefox now).
+- Docs: "a dialog opening" in the dismiss lists of Combobox, MultiSelect, Menu, NavigationMenu,
+  HoverCard (hint); Dialog page's manual-popup wording.

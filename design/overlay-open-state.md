@@ -377,7 +377,10 @@ hide, which follows inside `showModal()` / `show()`, finds none of them shown.
   library knows. A part is around the dialog when its popup element contains the dialog
   element, or contains the popup element or the `source` of a part that is around the dialog
   (the element it was shown with: its Trigger, or the element named in `ShownPopup.source`;
-  the platform nests a popover in the one that holds its `source`). So a Dialog rendered in a
+  the platform nests a popover in the one that holds its `source`). "Contains" is in the flat
+  tree, as the platform's walk: a shadow root's host and the slot an element is assigned to are
+  its parents, so a Dialog rendered into a shadow root inside a Popover's content is inside that
+  Popover. So a Dialog rendered in a
   Popover's content hides neither that Popover nor the Menu whose item opened it, and does
   hide a Combobox listbox open next to it in the same Popover. A Dialog whose Popup is
   rendered outside a Popover hides that Popover even when its Trigger is inside: the platform

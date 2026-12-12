@@ -23926,3 +23926,19 @@ by `dialog/dialog-popup.tsx` and `dialog/dialog-trigger.tsx`; the rows are in
   the click, in every engine.
 - `openDialog` reads the dialog again after the hide: removed by a part's handler, the show is
   not made and nothing waits for it (`false`); opened meanwhile, it counts as shown.
+
+## 2026-12-12, #311: the walk is in the flat tree (`dev/311`, review)
+
+Conventions 3.9.2.4, "Around the dialog": "contains" is in the flat tree (a shadow root's host and
+an assigned slot are parents), as the platform's "topmost popover ancestor" walk. The first
+implementation went up through `parentElement`, which stops at a shadow root: a Dialog rendered
+into a shadow root inside an open Popover's content hid that Popover, one part too many, against
+the rule's "its only error is hiding too few". `dialog-show-hides.ts` now uses `flatTreeParent`
+of `outside-press.ts` (its walk already did). New row: a Dialog portaled into a shadow root in a
+Popover's content leaves the Popover shown and told nothing (fails with `parentElement`).
+
+Also from the review: `openDialog` takes `quietNextShow` when a part's handler opened the dialog
+during the hide (that counts as the show, which takes the flag as every show does). New rows:
+H1 for AlertDialog and Drawer, a HoverCard with `experimental_hint` as a hidden part (shown and
+untold where `hint` reads `manual`), and H10 records `dialog.open` at the Popover's closing
+`beforetoggle`, so it catches a missing hide in every engine.

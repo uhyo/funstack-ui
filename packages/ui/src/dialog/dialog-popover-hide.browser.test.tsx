@@ -12,8 +12,10 @@ import { createPortal } from "react-dom";
 import { beforeEach, describe, expect, it } from "vitest";
 import { addStyle, onCleanup, quietPeriod, settle, sleep } from "../__tests__/browser-helpers.js";
 import { user } from "../__tests__/browser-user.js";
-import { dialogShowFiresPopoverEvents } from "../__tests__/engine.js";
+import { dialogShowFiresPopoverEvents, supportsPopoverHint } from "../__tests__/engine.js";
+import { AlertDialog } from "../alert-dialog/index.js";
 import { Combobox } from "../combobox/index.js";
+import { Drawer } from "../drawer/index.js";
 import { HoverCard } from "../hover-card/index.js";
 import { Menu } from "../menu/index.js";
 import { NavigationMenu } from "../navigation-menu/index.js";
@@ -540,6 +542,15 @@ it("H10: a JS-free non-modal Dialog's Trigger pressed while a JS-free Popover is
   await user.click(byId("trigger"));
   await settle(() => expect(shown("popup")).toBe(true));
   expect(byId("trigger")).toHaveAttribute("data-open");
+  // Whether the dialog was open at the Popover's closing `beforetoggle`: the library's hide runs
+  // before `show()` (every engine); the platform's own, inside it (Chromium, Firefox).
+  const dialogOpenAtHide: boolean[] = [];
+  const onBeforeToggle = (event: Event) => {
+    if ((event as ToggleEvent).newState === "closed") dialogOpenAtHide.push(dialogOpen());
+  };
+  const popup = byId("popup");
+  popup.addEventListener("beforetoggle", onBeforeToggle);
+  onCleanup(() => popup.removeEventListener("beforetoggle", onBeforeToggle));
   // By keyboard: a pointer press outside would light-dismiss the Popover first.
   act(() => byId("dialog-trigger").focus());
   expect(shown("popup")).toBe(true);
@@ -547,4 +558,149 @@ it("H10: a JS-free non-modal Dialog's Trigger pressed while a JS-free Popover is
   await settle(() => expect(dialogOpen()).toBe(true));
   expect(shown("popup")).toBe(false);
   await settle(() => expect(byId("trigger")).not.toHaveAttribute("data-open"));
+  expect(dialogOpenAtHide).toEqual([false]);
+});
+
+describe("the other library dialogs (H1 for AlertDialog and Drawer)", () => {
+  const dialogs: readonly {
+    readonly name: string;
+    readonly render: (open: boolean, setOpen: (open: boolean) => void) => ReactNode;
+  }[] = [
+    {
+      name: "AlertDialog",
+      render: (open, setOpen) => (
+        <AlertDialog.Root open={open} openChangeAction={setOpen} onOpenChange={setOpen}>
+          <AlertDialog.Popup data-testid="dialog">
+            <AlertDialog.Title>Discard?</AlertDialog.Title>
+            <AlertDialog.Description>The draft is lost.</AlertDialog.Description>
+            <AlertDialog.Cancel data-testid="dialog-close">Cancel</AlertDialog.Cancel>
+          </AlertDialog.Popup>
+        </AlertDialog.Root>
+      ),
+    },
+    {
+      name: "Drawer",
+      render: (open, setOpen) => (
+        <Drawer.Root open={open} openChangeAction={setOpen} onOpenChange={setOpen}>
+          <Drawer.Popup data-testid="dialog">
+            <Drawer.Title>Filters</Drawer.Title>
+            <Drawer.Close data-testid="dialog-close">Done</Drawer.Close>
+          </Drawer.Popup>
+        </Drawer.Root>
+      ),
+    },
+  ];
+  for (const dialog of dialogs) {
+    it(`${dialog.name} opened from outside: an open Popover told once before it is open, hidden, its Trigger follows`, async () => {
+      const { told, handler } = tellLog();
+      function App() {
+        const [open, setOpen] = useState(false);
+        openDialogLater = () => setTimeout(() => setOpen(true), 0);
+        return (
+          <>
+            <Popover.Root onOpenChange={handler("Popover")}>
+              <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
+              <Popover.Popup data-testid="popup" aria-label="Filters">
+                filters
+              </Popover.Popup>
+            </Popover.Root>
+            {dialog.render(open, setOpen)}
+          </>
+        );
+      }
+      render(<App />);
+      await user.click(byId("trigger"));
+      await settle(() => expect(shown("popup")).toBe(true));
+      told.length = 0;
+      await openFromTimer();
+      await settle(() => expect(byId("trigger")).not.toHaveAttribute("data-open"));
+      expect(shown("popup")).toBe(false);
+      await quietPeriod(100, "a second fact");
+      expect(told).toHaveLength(1);
+      expect(told[0]).toMatchObject({ open: false, reason: "dismiss", dialogOpen: false });
+      expect(isClosingBeforeToggle(told[0]?.event)).toBe(true);
+    });
+  }
+});
+
+it("a HoverCard with experimental_hint open, a Dialog opened: hidden and told first where `hint` exists, left shown where it reads `manual`", async () => {
+  const { told, handler } = tellLog();
+  function App() {
+    const timer = useTimerDialog();
+    openDialogLater = timer.open;
+    return (
+      <>
+        <HoverCard.Root defaultOpen onOpenChange={handler("HoverCard")}>
+          <HoverCard.Trigger data-testid="trigger" href="#profile">
+            Profile
+          </HoverCard.Trigger>
+          <HoverCard.Popup data-testid="card" experimental_hint>
+            Card
+          </HoverCard.Popup>
+        </HoverCard.Root>
+        {timer.dialog(true)}
+      </>
+    );
+  }
+  render(<App />);
+  await settle(() => expect(shown("card")).toBe(true));
+  told.length = 0;
+  await openFromTimer();
+  await quietPeriod(100, "a second fact");
+  if (supportsPopoverHint) {
+    expect(shown("card")).toBe(false);
+    expect(
+      told.map(({ name, open, reason, dialogOpen }) => [name, open, reason, dialogOpen]),
+    ).toEqual([["HoverCard", false, "dismiss", false]]);
+  } else {
+    // Safari 27.0: `hint` is `manual`, which a dialog never hides.
+    expect(shown("card")).toBe(true);
+    expect(told).toEqual([]);
+  }
+});
+
+/** A host whose open shadow root renders `children` (a portal into the shadow tree). */
+function ShadowHost({ children }: { readonly children: ReactNode }) {
+  const [root, setRoot] = useState<ShadowRoot | null>(null);
+  return (
+    <div
+      data-testid="host"
+      ref={(element) => {
+        if (element !== null && root === null) {
+          setRoot(element.shadowRoot ?? element.attachShadow({ mode: "open" }));
+        }
+      }}
+    >
+      {root !== null && createPortal(children, root)}
+    </div>
+  );
+}
+
+it("a Dialog rendered into a shadow root inside a Popover's content, opened: the Popover is around it (flat tree), stays shown, told nothing", async () => {
+  const { told, handler } = tellLog();
+  render(
+    <Popover.Root onOpenChange={handler("Popover")}>
+      <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
+      <Popover.Popup data-testid="popup" aria-label="Filters">
+        <Dialog.Root defaultOpen={false}>
+          <Dialog.Trigger data-testid="dialog-trigger">Details</Dialog.Trigger>
+          <ShadowHost>
+            <Dialog.Popup aria-label="Details">
+              <Dialog.Close>OK</Dialog.Close>
+            </Dialog.Popup>
+          </ShadowHost>
+        </Dialog.Root>
+      </Popover.Popup>
+    </Popover.Root>,
+  );
+  await user.click(byId("trigger"));
+  await settle(() => expect(shown("popup")).toBe(true));
+  const shadowDialog = () => byId("host").shadowRoot?.querySelector("dialog")?.open ?? false;
+  told.length = 0;
+  await user.click(byId("dialog-trigger"));
+  await settle(() => expect(shadowDialog()).toBe(true));
+  await quietPeriod(100, "a hide of the Popover");
+  expect(shown("popup")).toBe(true);
+  expect(byId("trigger")).toHaveAttribute("data-open");
+  expect(told).toEqual([]);
 });

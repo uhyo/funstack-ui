@@ -364,10 +364,14 @@ export function useDialogPopup(
     // none (conventions 3.9.2.4, #311). The parts' handlers run inside this call; when it returns
     // they are hidden, so no hide of theirs holds the show.
     hidePopoversForDialogShow(element);
-    // A handler removed the dialog (nothing to show; its replacement decides in its own effect)
-    // or opened it itself.
+    // A handler removed the dialog (nothing to show; its replacement decides in its own effect,
+    // and `quietNextShow` stays for it, as for a held show) or opened it itself: that counts as
+    // this show, which takes the flag as every show does.
     if (!element.isConnected) return false;
-    if (element.open) return true;
+    if (element.open) {
+      flags.takeQuiet();
+      return true;
+    }
     // A refused re-open of a non-modal dialog never moves focus (#156): no initial focus target,
     // and the dialog is `inert` for the duration of `show()`, so the dialog focusing steps focus
     // nothing (a consumer's own `inert` is left alone). A modal dialog must hold focus: its
