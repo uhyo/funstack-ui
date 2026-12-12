@@ -48,3 +48,5 @@ Never file issues, PRs, or comments on external repositories or services (e.g. f
 ## Waiting on long commands
 
 Never wait with a loop like `while pgrep -f "<pattern>"; do sleep N; done`: `pgrep -f` matches the loop's own shell command line, so the loop never ends (this hung agents for hours twice). Run a long test suite in the foreground with a timeout, or start it with `run_in_background` and wait for its completion notice. Give any wait loop a bound.
+
+Do not end your turn to wait for a background command or CI run: notices can be lost and agents have stalled for days that way. Run long commands in the foreground with a timeout (split suites by directory if needed) and poll CI in the foreground with a bounded loop.
