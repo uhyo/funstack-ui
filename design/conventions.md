@@ -17,6 +17,7 @@ keep their numbers, and this document keeps each heading as a stub that names th
 | 3.4, 3.8, and the index of `internal/` that 9.1 points to | `design/internal-hooks.md` |
 | 10 | `design/testing.md` |
 | 12, 13 | `design/placement.md` |
+| 17 | `design/collection.md` |
 
 One part has section numbers of its own: `design/nested-popups.md`, the mechanism behind 3.9.16
 (the layer gate: what a popup inside a popup, a panel or a boundary does when that shows and
@@ -2533,7 +2534,8 @@ helpers in `internal/arrow-keys.ts`.
 4. **`loop`.** Every such component takes `loop?: boolean`, default `true`: at an end the
    arrow wraps to the other end; with `loop={false}` it stops. The prop is on the Root
    (`Tabs.Root`, `Accordion.Root`, `Toolbar.Root`, `ToggleGroup.Root`, `Menu.Root`; `Menubar`),
-   as it is for a listbox's virtual focus (`Combobox.Root`, `MultiSelect.Root`).
+   as it is for a listbox's virtual focus (`Combobox.Root`, `MultiSelect.Root`). A collection
+   (section 17) has the prop on its Root too, with default `false` (17.7).
 5. **Focus moves with the focus ring.** The handler focuses through `focusWithRing`, so a
    keyboard move shows `:focus-visible` in every engine.
 6. **`orientation`** is a prop only where the component has two (Tabs, Toolbar, ToggleGroup).
@@ -3307,6 +3309,7 @@ Every component has a row:
 | Select | `fsui-select` (no kind) |
 | Combobox | `fsui-combobox`, `fsui-combobox-open`, `fsui-combobox-close` (Root open state); `fsui-combobox-select` (every value dispatch; with `multiple` only when `details.added` is non-empty) and, with `multiple`, `fsui-combobox-deselect` (when `details.removed` is non-empty) |
 | MultiSelect | `fsui-multi-select`, `fsui-multi-select-open`, `fsui-multi-select-close` (Root open state); `fsui-multi-select-select` (a value dispatch whose `details.added` is non-empty), `fsui-multi-select-deselect` (`details.removed` non-empty; a reset may carry both) |
+| Listbox | `fsui-listbox`; `fsui-listbox-select` (a value dispatch that selects: every single-mode dispatch, and with `multiple` one whose `details.added` is non-empty), `fsui-listbox-deselect` (`multiple`: `details.removed` non-empty; a range or a reset may carry both) |
 | Slider | `fsui-slider`, `fsui-slider-change` (each step), `fsui-slider-commit` (each gesture's commit) |
 | NumberField | `fsui-number-field`, `fsui-number-field-change` (each step), `fsui-number-field-commit` (each gesture's commit) |
 | TextField | `fsui-text-field`, `fsui-text-field-commit` (each `valueCommitAction` run) |
@@ -3786,11 +3789,11 @@ packages/ui/src/
   `number-field/use-step-button.ts`). A pure module (no hook, no DOM write) carries no directive
   and says so in its header comment (7.1); a model worth testing on its own gets a colocated
   unit test (`toast-queue.test.ts`, `slider-arithmetic.test.ts`).
-- `internal/` is flat except for three subfolders, layered flat ← `action/` ← `form/` and
-  `overlay/`: a flat module imports from no subfolder, `action/` imports only flat modules, and
-  `form/` and `overlay/` import `action/` and flat modules but not each other (a helper goes in a
-  subfolder only if it is about that subject; `scripts/check-internal-layers.mjs` enforces the
-  direction).
+- `internal/` is flat except for four subfolders, layered flat ← `action/` ← `form/`,
+  `overlay/` and `collection/`: a flat module imports from no subfolder, `action/` imports only
+  flat modules, and `form/`, `overlay/` and `collection/` import `action/` and flat modules but
+  not each other (a helper goes in a subfolder only if it is about that subject;
+  `scripts/check-internal-layers.mjs` enforces the direction). `collection/` is section 17.10.
 
 ### 9.2 Exports
 
@@ -3948,6 +3951,8 @@ nor removes it.
 | `CheckboxGroup.Root`, `MultiSelect.Root` | `readonly V[]` | `V[]` | `details.added` / `removed`, `state.value`, MultiSelect's `state.activeValue` |
 | `Combobox.Root` | `V \| null` | `V \| null` (Clear) | `state.value`, `state.activeValue` |
 | `Combobox.Root multiple` | `readonly V[]` | `V[]` | `details.added` / `removed`, `state.value` |
+| `Listbox.Root` | `V \| null` | `V \| null` (a form reset to no default) | `state.value` |
+| `Listbox.Root multiple` | `readonly V[]` | `V[]` | `details.added` / `removed`, `state.value` |
 
 A `null` in the consumer's own type is not part of `V`: `value={state}` with `state: Visibility
 | null` infers `V = Visibility`. Not generic: `Slider` (generic over its shape already),
@@ -4699,6 +4704,17 @@ HTML (the content is in it), the markup, `state.open` (`false`), the props types
 Not offered: a request entry in JS-free mode (nothing was asked), an entry before hydration
 (replaying is guessing: the DOM keeps the state, not its history), and `onOpenChange` on a
 JS-free Root (3.9.11: a Root with it is in library mode).
+
+## 17. Collections
+
+Moved to `design/collection.md`, same numbers (17.1 what a collection is, 17.2 items, 17.3 the
+registry, 17.4 the active item, 17.5 a focused item that goes away, 17.6 selection, 17.7 keys,
+17.8 async and large collections, 17.9 server rendering, 17.10 layering). In one line: a
+collection's items are JSX parts that register with their Root; an inline collection moves real
+DOM focus between them (one Tab stop, the container), a collection in a popup keeps
+`aria-activedescendant`; a selection change is a `valueChangeAction` request, and with
+`multiple` a pick toggles and Shift and Ctrl+A extend. The base is internal; there is no public
+Collection API.
 
 ## Resolved questions (2026-10-15)
 

@@ -1,0 +1,223 @@
+# @funstack/ui conventions: collections
+
+Part of the API conventions: section 17 of `design/conventions.md`, which keeps the heading as a
+stub. Same status and rank as that document (accepted and binding; `docs/vision.md` wins over
+it, it wins over a component design), and the same rule for history (`design/CHANGELOG.md`).
+
+Inputs: `docs/research/collection-base.md` (#319), the user's scope decisions of 2026-12-12
+(`design/CHANGELOG.md`), `design/components/combobox.md` and `multi-select.md` (the listbox code
+that exists), prior art (React Aria collections, Base UI, Ariakit composite).
+
+A section number that is not a heading of this document is a section of `design/conventions.md`.
+
+## 17. Collections
+
+### 17.1 What a collection is
+
+A **collection** is a component whose items are parts with a `value`, where the library moves
+focus (or an active mark) between the items and, in most of them, holds a selection.
+
+| Component | Focus strategy (17.4) | Selection (17.6) | Shape |
+| --- | --- | --- | --- |
+| `Listbox` | real focus | single or multiple | list |
+| `Tree` (designed after Listbox) | real focus | none, single or multiple; plus `expanded` | tree |
+| `Grid` (second wave) | real focus | rows | rows and cells |
+| `TagGroup` (designed after Listbox) | none: each remove button is a Tab stop | none in v1 | list; uses 17.5 only |
+| `Combobox`, `MultiSelect` | virtual (`aria-activedescendant`) | as designed | list in a popup |
+
+Not collections, and not changed: Menu, Menubar, Tabs, Accordion, Toolbar, ToggleGroup (items
+read from the DOM at the key press, 3.10), Select and RadioGroup (native).
+
+The base is **internal**: hooks in `internal/collection/`. There is no public Collection
+component, no `items` prop and no render-per-item function. A collection's public API is
+compound parts with JSX children, as everywhere else (section 1).
+
+### 17.2 Items
+
+1. **An item is a part with a `value`**: a string, unique within its Root (dev error for a
+   duplicate that is mounted at the same time). The item's `id` is derived from the Root's
+   `useId` and the value (`optionId`), so it is the same on the server and the client and
+   across result sets.
+2. **Items are children.** The consumer renders them, from data it owns, behind its own
+   `<Suspense>` if they load (section 6). The library never holds the list of items as data.
+3. **Only mounted items exist.** A value in the selection whose item is not mounted stays in
+   the selection; the library never prunes a value because its item went away.
+4. **An item's text** is its `label` prop, else the trimmed `textContent` of its element at the
+   moment of use. Typeahead and built-in announcements read it. `textContent`, not `innerText`:
+   it does not force layout and reads content that `content-visibility` skips.
+5. **Hierarchy comes from context, not from the DOM.** An item that can have child items (a
+   Tree item, a Grid row) provides its value to its descendants; an item reads its parent and
+   its depth from that context during render. So `aria-level` is in the server HTML, and the
+   registry knows each item's parent without a DOM read.
+
+### 17.3 The registry
+
+Each item registers `value → { element, label, disabled, parent }` with its Root in a **layout
+effect** and unregisters in its cleanup.
+
+1. **Order is document order**, computed when it is needed (a key press, a range, select-all),
+   never during render. The implementation may keep the last sorted list and check it in one
+   linear pass before trusting it: a keyed reorder moves elements without any registration
+   changing.
+2. **Render never reads the registry.** Everything the server HTML needs comes from props and
+   context: roles, ids, `aria-selected`, `aria-level`, `tabindex`. The one thing render may read
+   is a **count** kept in state (how many items, how many `Status` parts), for `Empty` and
+   `aria-busy`.
+3. **Registration is safe in any commit.** Items appear and disappear with Suspense, with a
+   transition that changes the data, with an optimistic removal and its rollback, and inside an
+   `<Activity>` that hides (React runs the layout cleanups, so hidden items are not items).
+   None of these moves focus, except as 17.5 says.
+4. **The navigation sequence** is the registered items in document order, minus the items
+   under a collapsed ancestor (Tree; decided from `parent` and the expanded set, not from
+   layout). An `aria-disabled` item is in the sequence (3.10 rule 3).
+5. **Shapes.** Navigation is a pure function `(sequence, current, key) → target`, one per shape:
+   list (17.7), tree (list plus "to parent" and "to first child"), grid (row and column). Only
+   the list function exists until Tree and Grid are designed; the registry entry already carries
+   what they need (`parent`).
+
+### 17.4 The active item: two strategies
+
+Every collection has at most one **active item**: the one the keys act from. It is **urgent**
+library state (2.6): it never waits for an action and is never rolled back.
+
+**Real focus** (inline collections: Listbox, Tree, Grid). The active item is the item that has
+DOM focus. No `aria-activedescendant`, no `data-active`: the item matches `:focus` and
+`:focus-visible`.
+
+1. **Rendered `tabindex`.** Every item renders `tabindex="-1"`. The container (the element
+   with the composite role: `listbox`, `tree`, `grid`) renders `tabindex="0"`. Both are
+   constants for React, so the server HTML has one Tab stop and a move of the active item
+   re-renders nothing.
+2. **The container hands focus on.** When the container itself receives focus (Tab, a label's
+   click, a script), the library focuses the **entry item**. While focus is inside the
+   container, the library writes `tabindex="-1"` on the container through the DOM, so Shift+Tab
+   from an item leaves the collection; when focus leaves, it writes `0` back.
+3. **The entry item** is, in order: the item that last had focus, if it is still in the
+   sequence; the selected item (single), or the first selected item in document order
+   (multiple); the first enabled item; the first item.
+4. **No item yet** (empty, or loading): focus stays on the container. If an item registers while
+   the container itself holds focus, the library focuses the entry item in that commit. This is
+   the only case in which a registration moves focus.
+5. **Focus and scrolling.** A keyboard move calls `focus({ preventScroll: true, focusVisible:
+   true })` and then `scrollIntoView({ block: "nearest", inline: "nearest" })` on the item: the
+   smallest scroll of the collection's scroller, and of the page only when the item would
+   otherwise be outside the viewport (a focused item must be visible, WCAG 2.4.11; `scroll-padding`
+   is honoured). The hand-over of rule 2 scrolls only when the container matches
+   `:focus-visible` (it was reached by the keyboard), and passes that on as `focusVisible`; a
+   press on the container's padding moves focus without scrolling.
+6. **A pointer does not move the active item by hovering.** A press on an item focuses it (the
+   browser's default for `tabindex="-1"`).
+7. **`focusout` is not "left".** Chromium fires `focusout` then `focusin` when React moves the
+   focused item in a keyed reorder. The base does nothing on `focusout` that cannot be undone by
+   the `focusin` that follows: it only rewrites the container's `tabindex` (rule 2). It keeps
+   the range anchor and the last-focused memory. A component that wants "focus left the
+   collection" defers the decision past the event, as `useDeferredLeave` does.
+
+**Virtual focus** (Combobox, MultiSelect). DOM focus stays on the input or the trigger; the
+active item is state, `aria-activedescendant` points at it, items show `data-active`. The rules
+are `design/components/combobox.md` 6.5 and 7.1 and `multi-select.md` B.8, unchanged. The two
+strategies share the registry, the item text, the navigation functions and the selection.
+
+Trade-off, stated: with real focus `state.active` does not exist on an item, because exposing it
+would re-render items on every arrow key. Styling uses `:focus-visible`.
+
+### 17.5 When the focused item goes away
+
+An item that holds focus (or contains it: a tag's remove button) can be removed by the consumer's
+data, by an optimistic removal, or by a parent collapsing. Every engine then drops focus to
+`<body>`.
+
+1. **The library moves focus in the commit that removes the item**, before the browser paints:
+   to the next item in the sequence, else the previous one, else the container (or the
+   component's fallback: TagGroup names its own). `preventScroll` is not set; the ring follows
+   the removed element's `:focus-visible`.
+2. **Several items removed in one commit**: the destination is the nearest item that survives.
+3. **An item that comes back does not take focus** (a rolled-back removal), except through 17.4
+   rule 4 when focus is waiting on the container.
+4. **A collapsing parent** (Tree): focus inside the collapsing subtree moves to the parent item,
+   not to the next one.
+
+### 17.6 Selection
+
+1. **Modes.** None, single, or multiple. `multiple` is a Root prop, fixed at mount, and selects
+   the value type: `V | null` (single) or `readonly V[]` (multiple), as `Combobox.Root`
+   (9.4.1).
+2. **A selection change is a request**: `valueChangeAction(next, details)` in the Root's
+   transition, optimistic, awaited, rolled back on rejection (2.3, 3.2). Multiple selection is
+   `useMultipleSelection` unchanged: a patch reducer, `details.added` / `details.removed`,
+   stacked changes re-base, every resolved change replays in dispatch order (combobox.md 15.4).
+   Persist the diff, not `next`.
+3. **Order of a multiple value: pick order.** A new value is appended; a range or select-all
+   appends in document order. Every comparison the library makes is set equality.
+4. **What a pick does.** Single: a click, Space or Enter on an item selects it; picking the
+   selected item does nothing. Multiple: a click, Space or Enter **toggles** the item. There is
+   no "click replaces the selection" mode.
+5. **Range gestures (multiple only).** The **anchor** is the item of the last plain toggle;
+   the **base** is the selection right after that toggle. With no anchor yet, the anchor is the
+   item that has focus when the gesture starts and the base is the current selection.
+
+   | Gesture | Result |
+   | --- | --- |
+   | Shift+arrow (and Shift+Home / End / PageUp / PageDown) | focus moves; selection = base ∪ the enabled items from the anchor to the focused item |
+   | Shift+click, Shift+Space | the same, to the clicked or focused item; focus moves to it |
+   | Ctrl+A (Meta+A on Apple platforms) | every enabled item in the sequence is selected; if they all are already, all of them are deselected |
+
+   Moving back towards the anchor shrinks the range: items that left the range and are not in
+   the base are removed. The anchor and the base do not change during range gestures. Each
+   gesture is **one** dispatch with one `added` / `removed` diff; a gesture that changes
+   nothing dispatches nothing. A Shift+press does not start a text selection (its default is
+   prevented and the library focuses the item).
+6. **Disabled items** are never toggled and never join a range or select-all. A selected
+   disabled item stays selected.
+7. **Pending.** An item shows `data-pending` while the value action is pending and its
+   optimistic selection differs from its committed one. Nothing is disabled while pending (3.6).
+8. **Selection does not follow focus.** Moving the active item never dispatches.
+
+### 17.7 Keys
+
+Section 3.10 rules 1, 2, 3 and 5 apply as written. In addition:
+
+- **PageDown / PageUp** move ten items, clamped.
+- **Typeahead** (`typeahead.ts`): a 500 ms buffer matched case-insensitively as a prefix
+  against each item's text, from the item after the active one, wrapping. It moves the active
+  item and selects nothing. Space is a character only while the buffer is live.
+- **`loop`** is a Root prop, default `false` for a collection (a list box does not wrap).
+- **Ctrl+A / Meta+A** is the one modified key a collection takes (an exception to 3.10 rule
+  2), and only with multiple selection.
+- **Escape is not handled**: it reaches an enclosing Dialog or Popover.
+
+### 17.8 Async, transitions, large collections
+
+- **Loading.** A `Status` part inside the container is the consumer's Suspense fallback and
+  marks the collection as loading: `aria-busy="true"`, `Empty` stays hidden, the entry item
+  waits (17.4 rule 4). `Empty` renders its children only when no item is mounted and nothing is
+  loading.
+- **No library `<ViewTransition>` per item**, and no `transition` prop on items. A consumer who
+  wants reorders or removals animated wraps its own keyed `<ViewTransition>` around each item;
+  the value dispatch carries the component's transition types (5.3).
+- **Default for long collections: every item in the DOM.** Find-in-page, the accessibility
+  tree, typeahead, ranges and select-all then work over real elements, and no `aria-setsize` is
+  needed. The docs give the CSS recipe (`content-visibility: auto` with `contain-intrinsic-size:
+  auto <size>` on the items); the library ships no CSS for it (section 12).
+- **A selection change must not re-render every item's content.** Items subscribe to their own
+  selected state; the budget is checked at 3,000 items when a collection is implemented.
+- **JS windowing is not part of the base.** It needs the order, the text and the set size from
+  a data model instead of the DOM, and a public way to give that model; it is a separate
+  decision (its own issue). The navigation functions of 17.3 rule 5 take a sequence, not the
+  registry, so that a later data-backed sequence can replace it.
+- **Drag and drop is not part of the base** (its own issue). Reordering will also be an action
+  reachable without dragging (WCAG 2.5.7).
+
+### 17.9 Server rendering and before hydration
+
+The server HTML of an inline collection is complete: roles, ids, `aria-selected`, levels, one
+Tab stop (the container), hidden inputs. Before hydration the container takes focus and nothing
+else happens: no key moves, no click selects, and a form posts the server-rendered value. There
+is no JS-free mode for a collection.
+
+### 17.10 Layering
+
+`internal/collection/` is a fourth subfolder of `internal/` (9.1). It imports `action/` and
+flat modules; it does not import `form/` or `overlay/`, and they do not import it. A component
+that needs both (Combobox: a collection in a popup, with hidden inputs) composes them in its own
+folder.

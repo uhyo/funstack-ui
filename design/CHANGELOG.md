@@ -23978,3 +23978,121 @@ during the hide (that counts as the show, which takes the flag as every show doe
 H1 for AlertDialog and Drawer, a HoverCard with `experimental_hint` as a hidden part (shown and
 untold where `hint` reads `manual`), and H10 records `dialog.open` at the Popover's closing
 `beforetoggle`, so it catches a missing hide in every engine.
+
+## 2026-12-12, #319: the collection base and Listbox (design)
+
+Decided by the user on 2026-12-12, on the scope proposal `memo/architect/319-scope.md` and the
+research `docs/research/collection-base.md`:
+
+1. No public Collection API. The base is internal hooks; components take JSX children.
+2. Wave 1 is Listbox, then TagGroup, then Tree. Grid is the next wave, on a native `<table>`,
+   with `role="grid"` only in its interactive mode.
+3. Of the existing components only Combobox and MultiSelect move onto the generalised registry.
+4. With multiple selection a click or Space toggles; Shift+arrow, Shift+click and Ctrl+A extend.
+   No "click replaces" mode in v1.
+5. Names: Listbox, TagGroup, Tree, Grid.
+
+**New.** `design/collection.md` (conventions 17, with a stub in `design/conventions.md`) and
+`design/components/listbox.md` (status: proposed). **Amended.** conventions: the table of parts
+(17), 3.10 rule 4 (a collection's `loop` defaults to `false`), 5.3 (the Listbox types), 9.1
+(`collection/` is the fourth subfolder of `internal/`), 9.4.1 (the Listbox rows).
+
+**Decisions the architect made, and why.**
+
+- *Real focus without React state.* Items render a constant `tabindex="-1"` and the container
+  a constant `tabindex="0"`; the library writes only the container's `tabindex` through the
+  DOM while focus is inside. An arrow key therefore re-renders nothing, the server HTML has one
+  Tab stop, and a scrolling list is a Tab stop without the #296 problem. Cost: no
+  `state.active` / `data-active` on an inline item. The alternative, React-rendered roving
+  `tabIndex` as in Tabs, re-renders on every move and cannot name the first item on the server.
+- *Entry item: the last focused one first.* The APG says "the selected option"; that loses the
+  user's place in a long multiple list after Tab and back. Memory first, then the APG's rule.
+- *Scrolling differs from the research's recommendation.* Research 8.2 recommends scrolling
+  only the collection's own scroller by hand, because `scrollIntoView` also scrolls the page.
+  The design keeps `scrollIntoView({ block: "nearest" })`: with real focus an item that is
+  outside the viewport must come into view (WCAG 2.4.11), "nearest" scrolls the page only in
+  that case, it honours `scroll-padding` (sticky headers), and Combobox and MultiSelect already
+  call it. Hand-written scrolling of one scroller would leave a list that does not scroll
+  itself with a focused item off screen.
+- *Disabled options are reachable* in the inline Listbox (3.10 rule 3) and skipped in Combobox
+  and MultiSelect (virtual focus). Recorded as a deliberate difference (listbox.md 5).
+- *Pick order* for a multiple value, as Combobox `multiple` and MultiSelect, not document order
+  as CheckboxGroup: one selection hook for the family, and no DOM read per commit. A native
+  `<select multiple>` posts in document order; a consumer who needs that sorts on the server.
+- *Range selection is additive over a base* (17.6 rule 5): the user's decision 4 gives a toggle
+  model, so a range cannot replace the selection; the base is what makes shrinking a range
+  well defined.
+- *No `content-visibility` CSS shipped*: conventions 12 (no visual CSS). It is a docs recipe.
+
+**Outlines of what follows** (each gets its own design document after Listbox lands; the API
+sketches are in `memo/architect/319-scope.md`):
+
+- *TagGroup.* v1 is the research's non-selectable shape: `<ul>` of tags, each with a real
+  remove `<button>`, no composite keyboard model. From the base it uses 17.5 (focus repair in
+  the removing commit) and `announce` for the removal. `removeAction(value, details)`; the tag
+  is hidden optimistically and comes back on rejection. This replaces the "arrows between tags"
+  of the scope sketch. The selectable shape is an ARIA grid and waits for Grid's navigation.
+  `Combobox.Chips` keeps its own keys.
+- *Tree.* `role="tree"`, real focus, nesting in JSX (17.2 rule 5), `expanded` /
+  `expandedChangeAction` beside the selection, 17.5 rule 4 on collapse, the tree navigation
+  function of 17.3 rule 5. Collapsed children are unmounted by default.
+- *Grid.* `<table>` always; plain semantics with sort buttons in the read-only mode,
+  `role="grid"` with cell navigation and row selection in the interactive mode.
+
+**Implementation plan.**
+
+1. *The base and Listbox.* New folder `internal/collection/`; add the `collection` layer to
+   `scripts/check-internal-layers.mjs` (imports `flat`, `action`, `collection`). New there:
+   the item registry (generalising `use-option-registry.ts`: adds `parent`, keeps `optionId`,
+   `optionLabel`, the counts), the real-focus hook (container hand-over, DOM-written container
+   `tabindex`, entry item, scroll, removal repair), the list navigation function, the range
+   anchor on top of `action/use-multiple-selection.ts`. `typeahead.ts`, `arrow-keys.ts`,
+   `dom-order.ts` and `action/use-multiple-selection.ts` stay where they are. New folder
+   `listbox/`, the `@funstack/ui/listbox` entry, docs page, playground example. One line per new
+   file in `design/internal-hooks.md` in the same commit.
+2. *Migration of Combobox and MultiSelect* (separate step, after Listbox is reviewed; no
+   behaviour change, the existing suites are the test): `use-option-registry.ts`,
+   `use-listbox-option.ts`, `use-active-option.ts` and `use-label-cache.ts` move into
+   `internal/collection/`, the two registries become one, `use-active-option.ts` becomes the
+   virtual strategy of 17.4 beside the real-focus hook, and both strategies call the same
+   navigation function (today `combobox-keyboard.ts` and `multi-select-keyboard.ts` each have
+   their own). `use-listbox-popup.ts` and `use-deferred-leave.ts` stay flat (they are about the
+   popup). If the step grows past a mechanical move, stop and report.
+3. TagGroup, then Tree: design, then implementation.
+
+**Test plan (Listbox).**
+
+jsdom:
+- Server HTML: roles, ids, `aria-selected`, `tabindex` (List 0, options -1), hidden inputs,
+  `aria-multiselectable`, `aria-orientation`; hydration without a mismatch.
+- Single: a pick dispatches once; picking the selected option dispatches nothing; optimistic
+  `aria-selected`, `data-pending` on the option and the List; rejection rolls back; controlled
+  parent that does not adopt; `details.reject()`.
+- Multiple: toggle on and off with `added` / `removed`; two stacked toggles, the first rejects;
+  pick order of `next`.
+- Range: Shift+ArrowDown x3 then Shift+ArrowUp x1 (shrinks, base kept); Shift+click across a
+  disabled option (skipped); Shift+Space; a range that changes nothing dispatches nothing;
+  the anchor after a plain toggle; the anchor's option unmounted.
+- Ctrl+A and Meta+A: all enabled selected in document order; all selected → all deselected;
+  not handled in single mode.
+- Keys: arrows, Home, End, PageDown / PageUp clamp, `loop`, horizontal and `rtl`, a modifier
+  key is left alone, a consumer's `preventDefault()` on an option, disabled option reached.
+- Typeahead: prefix, repeated letter cycles, Space inside a live buffer, `label` over text.
+- Focus: List focus hands on to the entry option (memory, selected, first selected, first
+  enabled, first); List `tabindex` -1 while focus is inside and 0 after; empty List keeps focus
+  and hands on when options register; an option registering while focus is elsewhere moves
+  nothing.
+- Removal: focused option removed → next, else previous, else List; several removed at once;
+  rollback of an optimistic removal does not take focus.
+- Loading: `Status` → `aria-busy`, `Empty` hidden; `Empty` shown with no options.
+- Form: `name` single and multiple, empty selection, reset in both modes (uncontrolled and
+  controlled), `required` (validity element, computed `required`), inside a Field (label,
+  description, error, defaults from the Field), `disabled` (not submitted, keys move, nothing
+  dispatches), `readOnly`.
+- Transition types: `fsui-listbox`, `-select`, `-deselect`.
+- Types: `V` inference in both modes; `multiple` narrows `value` and the action.
+- Dev warnings: duplicate value, Option outside a List, no accessible name, `multiple` changed.
+
+Browser (three engines): the items of listbox.md 10 that are not human tasks, plus Tab order
+with a scrolling List (the #296 rows adapted), Shift+press starts no text selection, a keyed
+reorder of the focused option keeps focus and state, and the axe run.

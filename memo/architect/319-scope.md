@@ -1,6 +1,11 @@
 # #319 collection base: survey and scope proposal
 
-Status: proposal for the user's approval. Not a design. Written before the platform research
+Status: **approved by the user on 2026-12-12** (all five recommendations of section 4). The design is
+`design/collection.md` (conventions 17) and `design/components/listbox.md`; decisions, the
+implementation plan and the test plan are in `design/CHANGELOG.md` ("2026-12-12, #319"). One change
+since: TagGroup v1 is a plain list with remove buttons (research 5), without arrow keys between tags.
+
+Original text: proposal for the user's approval. Not a design. Written before the platform research
 (`docs/research/collection-base.md`) landed; the points that depend on it are marked **(research)**.
 
 ## 1. What exists today
