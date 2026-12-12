@@ -189,29 +189,20 @@ let backwardTabStuck: Promise<boolean> | undefined;
  * `memo/developer/issue-302-repro.html`). A press on the button's padding, or focus by keyboard or
  * script, is not affected. `true` where the bug is present: Shift+Tab after such a press leaves
  * focus on the button. `false` where it is fixed, and where a press focuses no button (Safari on
- * macOS). Measured once, on first use, with a real press and a real Shift+Tab on temporary buttons
- * at the viewport's top-left; call it before rendering. Residue as `pressFocusesButtons`.
+ * macOS). Measured once, on first use, with a real click and a real Shift+Tab on temporary buttons at
+ * the end of the body; call it before rendering. Residue: the pointer is left where the click was,
+ * with transient user activation.
  */
 export function backwardTabStuckAfterContentPress(): Promise<boolean> {
   backwardTabStuck ??= (async () => {
     const host = document.createElement("div");
-    host.style.cssText = "position: fixed; top: 0; left: 0; z-index: 2147483647; display: flex";
     host.innerHTML =
-      '<button type="button">before</button><button type="button" style="padding: 4px"><span>probe</span></button>';
+      '<button type="button">before</button><button type="button" style="padding: 12px"><span>probe</span></button>';
     document.body.append(host);
     const [before, button] = host.querySelectorAll("button");
-    const span = host.querySelector("span")!;
     try {
-      const rect = span.getBoundingClientRect();
-      const x = Math.round(rect.left + rect.width / 2);
-      const y = Math.round(rect.top + rect.height / 2);
-      if (document.elementFromPoint(x, y) !== span) {
-        throw new Error(
-          "backwardTabStuckAfterContentPress: the probe's span is not under the press",
-        );
-      }
-      await mouse.down(x, y);
-      await mouse.up(x, y);
+      // A Playwright click on the span's centre: the press hits the text inside the button.
+      await userEvent.click(host.querySelector("span")!);
       if (document.activeElement !== button) return false;
       await userEvent.tab({ shift: true });
       if (document.activeElement !== button && document.activeElement !== before) {
