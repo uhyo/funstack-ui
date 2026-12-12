@@ -200,15 +200,36 @@ export function backwardTabStuckAfterContentPress(): Promise<boolean> {
       '<button type="button">before</button><button type="button" style="padding: 12px"><span>probe</span></button>';
     document.body.append(host);
     const [before, button] = host.querySelectorAll("button");
+    const until = async (done: () => boolean, ms: number) => {
+      for (const end = performance.now() + ms; !done() && performance.now() < end;) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+    };
     try {
-      // A Playwright click on the span's centre: the press hits the text inside the button.
+      // A Playwright click on the span's centre: the press hits the text inside the button. The
+      // engine may handle the input after the command returns: wait for the focus, and give a
+      // Shift+Tab time to move it.
       await userEvent.click(host.querySelector("span")!);
-      if (document.activeElement !== button) return false;
-      await userEvent.tab({ shift: true });
-      if (document.activeElement !== button && document.activeElement !== before) {
+      await until(() => document.activeElement === button, 1000);
+      const focused = document.activeElement === button;
+      let after = "-";
+      if (focused) {
+        await userEvent.tab({ shift: true });
+        await until(() => document.activeElement !== button, 200);
+        after =
+          document.activeElement === before
+            ? "before"
+            : document.activeElement === button
+              ? "button"
+              : String(document.activeElement?.tagName);
+      }
+      // TEMP (#302 diagnosis)
+      if (server.browser === "webkit") throw new Error(`TEMP302 focused=${focused} after=${after}`);
+      if (!focused) return false;
+      if (after !== "button" && after !== "before") {
         throw new Error("backwardTabStuckAfterContentPress: Shift+Tab went somewhere unexpected");
       }
-      return document.activeElement === button;
+      return after === "button";
     } finally {
       host.remove();
     }
