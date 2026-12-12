@@ -197,7 +197,7 @@ export function backwardTabStuckAfterContentPress(): Promise<boolean> {
   backwardTabStuck ??= (async () => {
     const host = document.createElement("div");
     host.innerHTML =
-      '<button type="button">before</button><button type="button" style="padding: 12px"><span>probe</span></button>';
+      '<button type="button">before</button><button type="button" style="padding: 12px"><span>probe</span></button><button type="button">after</button>';
     document.body.append(host);
     const [before, button] = host.querySelectorAll("button");
     const until = async (done: () => boolean, ms: number) => {
@@ -223,8 +223,6 @@ export function backwardTabStuckAfterContentPress(): Promise<boolean> {
               ? "button"
               : String(document.activeElement?.tagName);
       }
-      // TEMP (#302 diagnosis)
-      if (server.browser === "webkit") throw new Error(`TEMP302 focused=${focused} after=${after}`);
       if (!focused) return false;
       if (after !== "button" && after !== "before") {
         throw new Error("backwardTabStuckAfterContentPress: Shift+Tab went somewhere unexpected");
