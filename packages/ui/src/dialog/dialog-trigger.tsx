@@ -4,6 +4,7 @@ import type { ComponentPropsWithRef, CSSProperties, MouseEvent, ReactNode } from
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { registerTrigger } from "../internal/overlay/trigger-ref.js";
+import { hidePopoversForDialogShow } from "../internal/overlay/dialog-show-hides.js";
 import { useToolbarContext } from "../internal/toolbar-context.js";
 import { useElementCheck } from "../internal/use-element-check.js";
 import { availability, disabledButton, rendersButton, useRender } from "../internal/use-render.js";
@@ -210,7 +211,10 @@ export function useDialogTrigger(
     const wasOpen = event.detail > 0 && pressedOpen.current;
     pressedOpen.current = false;
     const dialog = popupRef.current;
-    if (dialog !== null && !dialog.open && !wasOpen && dialog.isConnected) dialog.show();
+    if (dialog === null || dialog.open || wasOpen || !dialog.isConnected) return;
+    // What `show()` would hide, hidden first with events (conventions 3.9.2.4, #311).
+    hidePopoversForDialogShow(dialog);
+    if (!dialog.open && dialog.isConnected) dialog.show();
   };
 
   const libraryProps: ComponentPropsWithRef<"button"> & DataAttributes = {

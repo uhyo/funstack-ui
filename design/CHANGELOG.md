@@ -23911,3 +23911,18 @@ the walk ignores `source` (H5); the walk ignores DOM containment (H4); a foreign
 not stop the walk (H8: the consumer's popover is hidden); `manual` parts not excluded (H11); the
 hide made with the library's marker (H1: nothing told).
 
+
+## 2026-12-12, #311: implementation notes (`dev/311`)
+
+Conventions 3.9.2.4 implemented in `packages/ui/src/internal/overlay/dialog-show-hides.ts`, called
+by `dialog/dialog-popup.tsx` and `dialog/dialog-trigger.tsx`; the rows are in
+`dialog/dialog-popover-hide.browser.test.tsx`. Against the test plan of the entry above:
+
+- H8 also has a library Popover around the consumer's popover. Without it, the mutation "a
+  foreign popover does not stop the walk" is seen in WebKit only (in Chromium and Firefox the
+  platform hides the same part, with the same events); with it, the mutated walk keeps nothing
+  and hides that Popover, and the consumer's popover with it, in every engine.
+- H10 presses the Dialog Trigger by keyboard: a pointer press light-dismisses the Popover before
+  the click, in every engine.
+- `openDialog` reads the dialog again after the hide: removed by a part's handler, the show is
+  not made and nothing waits for it (`false`); opened meanwhile, it counts as shown.
