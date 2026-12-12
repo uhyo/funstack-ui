@@ -23832,3 +23832,82 @@ Tooltip scroll row asserts the flip below in every engine; the Popover scroll ro
 above. Both fail on Chromium 156. The CI WebKit log of the previous build already reported a
 re-choice. The frame reads of `use-resolved-placement.ts` stay (the engines apply a scroll's
 option a frame late, §3.3).
+
+## 2026-12-12, #311: a library dialog hides the popover parts before its show (`dev/311`)
+
+WebKit's `show()` / `showModal()` hide the open `auto` popovers with neither `beforetoggle` nor
+`toggle` (`hidePopoversForTopLayerElement(…, FireEvents::No)`; HTML, Chromium and Firefox fire
+both), so a library popover part that was open when a dialog was shown stayed open in state
+(conventions 3.9.2.1, "2026-12-10, #308: WebKit hides popovers on a dialog show with no
+events"). Decided here; not implemented yet.
+
+**New rule, conventions 3.9.2.4.** Every `showModal()` / `show()` the library calls (the Dialog,
+AlertDialog and Drawer Popup in library mode, and the JS-free non-modal Trigger's `show()`) is
+preceded by a plain `hidePopover()` on each library popover part that is shown as `auto` or
+`hint` and is not around the dialog. In every engine, with no feature check. "Around" is the
+platform's "topmost popover ancestor" walk made from what the library knows: a part whose popup
+element contains the dialog, or contains the popup element or the `source` of a part that is
+around it. A shown `auto` / `hint` popover that is not a library part, met on that walk, stops it
+and the library hides nothing.
+
+**Amended.** 3.9.2.1: the table row of WebKit's silent hide now covers only a dialog the library
+does not show (a consumer's `<dialog>`, a JS-free modal Dialog's `show-modal` command), and no
+longer says "no workaround"; the list of who starts a hide and "It may run inside a React commit"
+name the Dialog's show. 3.9.2.3: a held show hides nothing yet; the refused Popover and the
+Dialog end both shown in every engine. 3.9.16.2: the row "another popover or a dialog opens
+outside the stack" names the library's hide. 3.9.16.2.2: that hide is not a hide of a layer by its
+owner, so it cascades as the platform's. `dialog.md` 2.1 (the JS-free modal gap), 2.5 (the apply
+effect), 2.6 (the JS-free non-modal `show()`), 6.2 (focus returns to the part's Trigger).
+
+**Why this and not the alternatives.**
+
+- _Engine-gated._ The check (`dialogShowFiresPopoverEvents`) shows a popover and a dialog in the
+  document. In a test page that is free; in a consumer's page it hides the popovers open there.
+  A user-agent test is not a feature check. Running the hide everywhere costs a walk over the
+  shown parts per dialog show, and the platform's own hide then finds nothing.
+- _Reconcile after the show_ (compare `:popover-open` before and after, report what vanished).
+  The fact would be told after the hide, with no event to carry, the popup out of the top layer
+  and focus already lost: everything 3.9.2.1 promises a handler would hold in two engines only.
+- _A net for a consumer's `<dialog>`_ (a document-wide observer of `open` on dialogs, or a check
+  at the part's next commit). There is no event to hang it on, and a production-wide observer
+  for one engine's bug is out of proportion. What the library does there is unchanged and
+  written down: open in state, hidden, shown again at the Popup's next commit.
+- _The show order of the parts instead of the walk._ A list of parts in the order their opening
+  `beforetoggle` was heard is the popover stack only while every show is heard; a part shown
+  while an `<Activity>` had its listeners detached takes a wrong place, and the error is one
+  part hidden too many (the dialog's own surroundings). The walk reads the DOM and the `source`
+  each part already records, and its only error is hiding too few, which the platform then
+  hides as before.
+
+**Behaviour changes, Chromium and Firefox included** (plain DOM, `memo/architect/probes-311/`):
+the part's `onOpenChange(false)` runs before the dialog is open instead of inside its show; a
+dialog opened while focus is inside a part that it hides returns focus, at its close, to the
+element focused before the part opened (before: `<body>`). WebKit: the part is told (before:
+never), so `data-open`, `aria-expanded` and the state follow.
+
+**Test plan** (browser rows, all three engines, no branch on the engine unless said;
+`dialog/dialog-popover-hide.browser.test.tsx` or next to R6 in `fact-order.browser.test.tsx`):
+
+| Row | Asserts |
+| --- | --- |
+| H1 a Popover open, a library Dialog opened from outside it (state set from a timer), modal and not | the Popover told once (`false`, `"dismiss"`, `details.event` a `beforetoggle`), before the Dialog is `open` (read in the handler); popup hidden; Trigger without `data-open`; one press on the Trigger opens the Popover again after the Dialog closed |
+| H2 the same for Menu, Combobox (listbox open), a NavigationMenu panel | told once, hidden, the Trigger state follows |
+| H3 focus inside the Popover when the Dialog opens; then `Dialog.Close` | the active element is the Popover's Trigger |
+| H4 a Dialog rendered inside a Popover's content, opened by its Trigger there | the Popover stays shown and is told nothing |
+| H5 Popover B whose Trigger is inside Popover A's popup and whose Popup is rendered outside it (nested by `source` only), and a Dialog inside B's content, opened | neither A nor B is hidden or told |
+| H6 a Popover holding a Combobox with its listbox open and a Dialog next to it, the Dialog opened | the listbox told once and hidden; the Popover untouched |
+| H7 a Menu with an open submenu, a Dialog opened from outside | the submenu told before the menu, each once |
+| H8 a consumer's own `auto` popover around a library Dialog, and a library Popover open inside that popover next to the Dialog | where `dialogShowFiresPopoverEvents`: the Popover told once (by the platform's hide). Elsewhere: not told, hidden, `data-open` kept. The consumer's popover stays shown in every engine |
+| H9 a consumer's `<dialog>` `showModal()` over an open library Popover | where `dialogShowFiresPopoverEvents`: told once. Elsewhere: not told, hidden, `data-open` kept (the gap, pinned so that the row turns when WebKit fires the events) |
+| H10 a JS-free non-modal Dialog's Trigger pressed while a JS-free Popover is open elsewhere | the Popover's Trigger loses `data-open` in every engine |
+| H11 a default HoverCard (`manual`) and a toast shown, a Dialog opened | both stay shown, nothing told |
+| R6 (existing, #308) | the `dialogShowFiresPopoverEvents` branches go: the Popover is shown after settling in every engine |
+
+jsdom has no Popover API: the walk is unit-tested with stubbed `:popover-open` only if the
+existing overlay unit tests already do that; otherwise the browser rows hold it.
+
+Mutations: no hide before the show (H1 to H3, H6, H7, H10 fail in WebKit; H3 in every engine);
+the walk ignores `source` (H5); the walk ignores DOM containment (H4); a foreign popover does
+not stop the walk (H8: the consumer's popover is hidden); `manual` parts not excluded (H11); the
+hide made with the library's marker (H1: nothing told).
+

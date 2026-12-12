@@ -118,7 +118,7 @@ A fact is told at the first event after which the hide cannot be stopped.
 - **A popover part** (Popover, Menu, Combobox, MultiSelect, HoverCard, a NavigationMenu panel):
   the closing `beforetoggle`. It is not cancelable, and it fires synchronously inside the hide,
   whoever started it: the browser (Escape, light dismiss, an invoker, another popover opening),
-  a script, or the library's own fact hide (3.9.2). When the hide algorithm returns, the popup
+  a script, the library's own fact hide (3.9.2), or a library Dialog's show (3.9.2.4). When the hide algorithm returns, the popup
   is hidden; no listener can keep it shown. The `toggle` event follows a task later and says
   that the hide has ended (3.9.3). Not always: a popup hidden again inside its own hide gets
   no `toggle`, and the library ends that hide by itself ("A hide that ends without a
@@ -172,7 +172,8 @@ What it means for a handler:
   focus only from inside the popup.
 - **It may run inside a React commit.** The library's show of one popover hides the other
   `auto` popovers ("hide all popovers until") from a layout effect, and their `beforetoggle`
-  fires inside that call. As for the closes of 3.9.16.5: set state directly, and do not call
+  fires inside that call. A library Dialog's show hides them from its layout effect too, right
+  before `showModal()` / `show()` (3.9.2.4): the dialog is not open yet when the handler runs. As for the closes of 3.9.16.5: set state directly, and do not call
   `flushSync`.
 - **It runs inside the hide, and so does the commit of the state it sets.** The platform lets
   no popover be shown there. A library popover that this commit mounts open or brings back is
@@ -189,7 +190,7 @@ Hides that fire no closing `beforetoggle`, or one the Popup does not hear:
 | The popup element was replaced between the two events (a remount) | `beforetoggle` only | told at the `beforetoggle`. The `toggle`'s work is replayed for the old element (`popover.md` 2.5) |
 | The listeners were detached after the `beforetoggle` (the fact's commit hid an `<Activity>` around the Popup, by the consumer's `onOpenChange` or a Dialog's fact that hides its `keepMounted` content), so the `toggle` may have reached nobody | `beforetoggle`; the `toggle` heard or not | told at the `beforetoggle`. The hide is ended as one without a `toggle` (below), whether or not the boundary has been revealed by then. The step out of that `<Activity>` hide leaves the hide alone, and a reveal inside the hide neither shows the popup nor reads it as opened (`popover.md` 2.5, #304) |
 | The popup was hidden again inside its own hide, after the `beforetoggle`: a dialog was shown (`showModal()` and `show()` run "hide all popovers until"), or `hidePopover()` was called on a popover around it. The hide the browser was running finds the popup hidden and returns | `beforetoggle` only: no second `beforetoggle`, and no `toggle` is queued (measured in Chromium and Firefox, `memo/architect/probes-308/`) | told at the `beforetoggle`. The hide is ended as one without a `toggle` (below) |
-| A dialog is shown while the popup is shown, in WebKit: its `show()` and `showModal()` run "hide all popovers until" with events off (`hidePopoversForTopLayerElement(…, FireEvents::No)`), against HTML, which fires them. Chromium and Firefox fire both | none | none: the library is not told. The Root still holds `open` with the popup hidden. A platform gap with no workaround yet (`memo/developer/cross-engine.md`) |
+| A dialog the library does not show is shown while the popup is shown, in WebKit: a consumer's own `<dialog>`, or a JS-free Dialog opened by the browser's `show-modal` command. WebKit's `show()` and `showModal()` run "hide all popovers until" with events off (`hidePopoversForTopLayerElement(…, FireEvents::No)`), against HTML, which fires them. Chromium and Firefox fire both | none | none: the library is not told. The Root still holds `open` with the popup hidden, and the Popup's next commit shows it again. The library's own Dialog does not reach this row: it hides the popover parts itself, with events, before its show (3.9.2.4). A consumer does the same for a `<dialog>` of their own: `hidePopover()` on what is open, or a library Dialog |
 | An `<Activity>` or Suspense boundary detached the listeners before the hide | none heard | the library's own step out or direct close (3.9.16), which reports where it hides |
 
 **Never twice.** Each hide is told once: the `toggle` reports only a hide whose `beforetoggle`
@@ -313,7 +314,8 @@ popover again ("hide all popovers until"): its hide ends with no `toggle` and wi
 return (3.9.2.1), so the dialog would remember an element inside the hidden popover and its
 close would leave focus on `<body>`. So a Dialog, AlertDialog or Drawer Popup does not call
 `showModal()` / `show()` while a library popover part is inside its hide; it commits again a
-timer task later and its apply effect decides again, as a blocked popover part does. The usual
+timer task later and its apply effect decides again, as a blocked popover part does. A show that is held
+hides nothing yet: the popover parts are hidden by the show that is made (3.9.2.4). The usual
 code that reaches it:
 
 ```tsx
@@ -337,7 +339,79 @@ says.
 
 A Popover that refuses the dismissal (`open` stays `true`) while its handler opens a dialog is
 shown again at the end of its hide, and the dialog's show a task later may dismiss it once more
-(a second fact, refused again): which comes first is the engine's task order. Neither repeats.
+(a second fact, refused again): which comes first is the engine's task order. Neither repeats,
+and it ends with both shown in every engine (3.9.2.4).
+
+#### 3.9.2.4 A library dialog hides the popover parts before its show
+
+HTML has a dialog's `showModal()` and `show()` hide the `auto` and `hint` popovers that are not
+around the dialog ("hide all popovers until", with `beforetoggle` and `toggle`). WebKit hides
+them with no event (3.9.2.1, #311), so a Menu, a listbox or a Popover that was open when a
+Dialog opened stayed open in state: `data-open` on its Trigger, and the next press on the
+Trigger closed what was not shown.
+
+**Every `showModal()` and `show()` the library calls is preceded by the library's own
+`hidePopover()` on each library popover part that the call would hide.** The events fire in
+every engine, each part reports its dismissal as it does in Chromium and Firefox (a fact,
+`"dismiss"`, its closing `beforetoggle` as `details.event`; 3.9.16.2), and the platform's own
+hide, which follows inside `showModal()` / `show()`, finds none of them shown.
+
+- **In every engine, with no feature check.** A check at runtime would have to show a popover
+  and a dialog in the consumer's document, which hides the popovers that are open there. The
+  one path is also the one the tests run in all three engines. In Chromium and Firefox it
+  changes the order of the events and the focus return, below; nothing else.
+- **Which calls.** A Dialog, AlertDialog or Drawer Popup's show in library mode (the apply
+  effect's, a re-open of a refused fact, the show after the enclosing layer, a `rejoin`), and
+  the `show()` the Trigger of a JS-free non-modal Dialog calls. Not a show that is held
+  (3.9.2.3) or waits for its layer: the parts are hidden right before the call that is made.
+  Not the browser's `show-modal` command of a JS-free Dialog and not a consumer's `<dialog>`:
+  the library does not run those (the table of 3.9.2.1).
+- **Which parts.** The parts shown as `popover="auto"` or `"hint"` through the shared popup
+  hook (Popover, Menu and its submenus, ContextMenu, the Combobox and MultiSelect listboxes, a
+  NavigationMenu panel, a HoverCard with `experimental_hint`), in either mode,
+  that are shown and **not around the dialog**. A `manual` popover is never hidden by a
+  dialog: the default HoverCard and Tooltip, the toast region. A Tooltip with
+  `experimental_hint` is left to the platform: it holds no open state that a consumer sees,
+  and it closes with the pointer or focus that opened it.
+- **Around the dialog** is the platform's "topmost popover ancestor" walk, from what the
+  library knows. A part is around the dialog when its popup element contains the dialog
+  element, or contains the popup element or the `source` of a part that is around the dialog
+  (the element it was shown with: its Trigger, or the element named in `ShownPopup.source`;
+  the platform nests a popover in the one that holds its `source`). So a Dialog rendered in a
+  Popover's content hides neither that Popover nor the Menu whose item opened it, and does
+  hide a Combobox listbox open next to it in the same Popover. A Dialog whose Popup is
+  rendered outside a Popover hides that Popover even when its Trigger is inside: the platform
+  nests a dialog by where its element is, not by an invoker.
+- **A popover that is not the library's stops the walk.** When the walk meets a shown `auto`
+  or `hint` popover that is not a library part (a consumer's own popover around the dialog),
+  the library hides nothing and leaves the hide to the platform: it cannot know what that
+  popover is nested in, and hiding one part too many would hide the dialog's own surroundings.
+  In WebKit that case is the gap of 3.9.2.1.
+- **It is the platform's hide, done by hand**: a plain `hidePopover()`, with no library marker
+  and no walk of what is inside the part (3.9.16.2.2 does not apply). The call hides the
+  popovers nested in that part first, each with its own events, so the parts report innermost
+  first (3.9.16.2.1) whatever order the library calls them in; a part found hidden by an
+  earlier call is skipped. What the platform leaves shown inside a hidden part (a `manual`
+  popup, a dialog) steps out when that part's fact is adopted, as after a press outside.
+- **A refused dismissal** (a controlled Root whose `open` stays `true`) is shown again at the
+  end of its hide, as after any refused fact (3.9.4): over the dialog, and inert while a
+  modal dialog is open. The same as in Chromium and Firefox before this rule.
+
+What differs from the platform's own hide, in every engine:
+
+| | The platform's hide inside `showModal()` / `show()` | The library's, before it |
+| --- | --- | --- |
+| When `onOpenChange(false)` of the part runs | after the dialog's opening `beforetoggle`, with the dialog open and in the top layer | before it; the dialog is still closed |
+| Focus that was inside the part | not returned. The dialog remembers the element inside the hidden part, and its close leaves focus on `<body>` | returned by `hidePopover()` to the element focused before the part opened (its Trigger, usually), then the dialog takes focus and remembers that element: its close returns focus there. Also before a show that moves no focus itself (the re-open of a refused non-modal Dialog, 3.9.4): focus inside a part that is being hidden cannot stay |
+| The part's `toggle` | a task later | a task later, the same |
+
+Measured on plain DOM in Chromium and Firefox (`memo/architect/probes-311/`); WebKit by the
+browser rows in CI.
+
+A consumer's cancelable opening `beforetoggle` listener on the Dialog Popup that calls
+`preventDefault()` keeps the dialog closed after the parts were hidden. The library does not
+undo that: a dialog whose open is cancelled by a listener is outside what the Root's state
+describes already.
 
 ### 3.9.3 Uncontrolled: what a fact does
 
@@ -823,7 +897,7 @@ instead, reported, and is not back afterwards.
 | **Escape** | The close watcher of the topmost popup only: `N`. Except when the two were shown before the user's first interaction with the page (open at load or hydration, or shown by a script or timer): HTML puts a close watcher established without a user activation in the last close-watcher group, so `N` and the container share one group, and one Escape (or back gesture) closes both, last shown first. The library leaves that rule alone | `N`: a fact, `"dismiss"`. The container is untouched; the next Escape is its own. Grouped: each popup the platform hid is its own fact, as for a press outside the stack, in the order of 3.9.16.2.1 | Closed (grouped: closed, or removed with the container) |
 | **A press outside the whole stack** | Light dismiss hides every `auto` popover of the stack, innermost first, and closes a dialog with `closedby="any"`; a `manual` popover or a dialog inside is left alone | Every popup the platform hid: its own fact, `"dismiss"`, in the order of 3.9.16.2.1. What it left shown steps out when the container's fact is adopted | Hidden by the platform: closed. Stepped out: open |
 | **A press inside the container but outside `N`**, the container's Close part and Trigger included | Light dismiss of `N` only | `N`: a fact, `"dismiss"`. If the press activates a Close part or the Trigger, the container's request follows and finds nothing shown inside | Closed |
-| **Another `auto` popover or a modal dialog opens outside the stack**, or a script or a consumer's invoker button hides the container | The same hide-all for popovers; a script `D.close()` hides nothing inside | As the press outside the stack | As the press outside the stack |
+| **Another `auto` popover or a dialog opens outside the stack**, or a script or a consumer's invoker button hides the container | The same hide-all for popovers (for a library Dialog's show, made by the library right before it, 3.9.2.4); a script `D.close()` hides nothing inside | As the press outside the stack | As the press outside the stack |
 | **A panel closes** (a Trigger, a controlled value, another Accordion item opening) or **a boundary hides** (a tab switched away, a fallback shown again) | Nothing: the popup stays in the top layer, not rendered | Steps out every popup shown inside | Open. Back when the panel opens or the boundary shows its content again |
 
 So the difference between closing a container with its Close part by keyboard (`N` comes back
@@ -874,6 +948,11 @@ own closing `beforetoggle` reports the close, inside that call and before the me
 `beforetoggle`, with that event as `details.event` (`nested-popups.md` 5). The
 popups inside the submenu are walked first all the same, each stepped out or closed by the
 test; a submenu of the submenu is left to the cascade in turn.
+
+A library Dialog's hide of the popover parts before its show (3.9.2.4) is not a hide of a layer
+by its owner: it is the platform's hide of another popup's stack, made by the library because
+WebKit makes it silently, and it cascades as the platform's does (the table of 3.9.16.2, "a
+dialog opens outside the stack").
 
 #### 3.9.16.3 Coming back
 
