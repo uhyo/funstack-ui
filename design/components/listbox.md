@@ -1,6 +1,6 @@
 # Listbox
 
-Status: **proposed** (#319), not implemented. The first component on the collection base;
+Status: **accepted** (#319; decided by the user on 2026-12-12 and 2026-12-13), not implemented yet. The first component on the collection base;
 `design/collection.md` (conventions 17) holds the rules it shares with the collections that
 follow, and this document does not repeat them.
 

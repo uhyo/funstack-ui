@@ -24096,3 +24096,17 @@ jsdom:
 Browser (three engines): the items of listbox.md 10 that are not human tasks, plus Tab order
 with a scrolling List (the #296 rows adapted), Shift+press starts no text selection, a keyed
 reorder of the focused option keeps focus and state, and the axe run.
+
+## 2026-12-13, #319: Listbox accepted
+
+Decided by the user on 2026-12-13, on the four questions of the design ("2026-12-12, #319: the
+collection base and Listbox (design)"). All four recommendations stand, so no rule changes;
+`design/components/listbox.md` goes from proposed to accepted.
+
+1. In a single-select Listbox, picking the selected option does nothing; the user cannot clear
+   the selection (listbox.md 4, conventions 17.6 rule 4). A prop may add it later.
+2. The arrow keys reach disabled options in the inline Listbox; Combobox and MultiSelect keep
+   skipping them. The difference is accepted (listbox.md 5).
+3. A multiple value is in pick order (conventions 17.6 rule 3).
+4. TagGroup v1 is a plain `<ul>` with a remove button per tag and no arrow keys between tags;
+   the selectable shape waits for Grid. To be written in TagGroup's own design document.
