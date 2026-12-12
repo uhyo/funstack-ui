@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>DevTools shows valuemin/valuemax 0 for a number input without min/max</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 2rem auto; }
+  label { display: block; margin: .5rem 0; }
+  #log { background: #f4f4f4; padding: .5rem 1rem; white-space: pre-wrap; font: 13px monospace; }
+</style>
+
+<h1>DevTools Accessibility pane shows "valuemin 0, valuemax 0" for a spin button that has no range</h1>
+<p>None of the first two controls has a minimum or a maximum. DevTools still lists
+<b>Min value: 0</b> and <b>Max value: 0</b> for them, which looks like a range of 0 to 0.</p>
+
+<ol>
+  <li>Open DevTools, Elements panel, and select input A.</li>
+  <li>Open the <b>Accessibility</b> tab. Under "Computed Properties" look at the min/max value rows.</li>
+  <li>Do the same for B (an ARIA spin button without <code>aria-valuemin</code>/<code>aria-valuemax</code>)
+      and C (a number input <em>with</em> <code>min="1" max="10"</code>).</li>
+  <li>Optional: open <code>chrome://accessibility</code>, find this tab, click "Show accessibility tree".
+      Input A has no <code>minValueForRange</code>/<code>maxValueForRange</code> there, which is correct.</li>
+</ol>
+
+<label>A. <code>&lt;input type=number value=5&gt;</code>: <input id="a" type="number" value="5"></label>
+<label>B. <code>&lt;div role=spinbutton aria-valuenow=5&gt;</code>:
+  <span id="b" role="spinbutton" tabindex="0" aria-valuenow="5" aria-label="B">5</span></label>
+<label>C. <code>&lt;input type=number min=1 max=10 value=5&gt;</code>: <input id="c" type="number" min="1" max="10" value="5"></label>
+
+<p><b>Expected:</b> A and B show no min/max rows (or show them as empty), as in <code>chrome://accessibility</code>.
+   C shows 1 and 10.<br>
+   <b>Actual (Chromium):</b> A and B show 0 and 0. C shows 1 and 10.</p>
+<p>No automatic PASS/FAIL: page JavaScript cannot read DevTools.</p>
+<div id="log"></div>
+<script>
+  document.getElementById("log").textContent = "navigator.userAgent: " + navigator.userAgent;
+</script>
+</html>

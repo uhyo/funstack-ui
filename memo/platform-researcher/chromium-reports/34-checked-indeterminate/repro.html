@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>:checked on a checked + indeterminate checkbox</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 2rem auto; }
+  #log { background: #f4f4f4; padding: .5rem 1rem; white-space: pre-wrap; font: 13px monospace; }
+  label { padding: .25rem .5rem; }
+  label:has(:checked) { outline: 3px solid green; }
+  .pass { color: green; font-weight: bold; } .fail { color: #b00; font-weight: bold; }
+</style>
+
+<h1><code>:checked</code> does not match a checkbox that is checked and indeterminate</h1>
+<p>The checkbox below has <code>checked = true</code> and <code>indeterminate = true</code>.
+The test runs on load; a green outline means <code>:checked</code> matched.</p>
+<ol>
+  <li>Open this file. Read the result line.</li>
+  <li>Optional: click "Toggle indeterminate" and watch the outline (it only appears in Chromium when
+      indeterminate is off, although <code>checked</code> stays true).</li>
+</ol>
+
+<p><label><input id="cb" type="checkbox" checked> Select all</label>
+   <button id="toggle">Toggle indeterminate</button></p>
+
+<p id="result"></p>
+<div id="log"></div>
+
+<script>
+  const cb = document.getElementById("cb");
+  const log = (s) => { document.getElementById("log").textContent += s + "\n"; };
+  const report = () => log(`checked=${cb.checked} indeterminate=${cb.indeterminate}  ` +
+    `:checked=${cb.matches(":checked")} :indeterminate=${cb.matches(":indeterminate")}`);
+  log("navigator.userAgent: " + navigator.userAgent);
+  cb.indeterminate = true;
+  report();
+  const ok = cb.matches(":checked") && cb.matches(":indeterminate");
+  const r = document.getElementById("result");
+  r.innerHTML = `<b>Expected</b> (HTML spec, WPT checked-indeterminate.window.js): :checked = true and :indeterminate = true.<br>` +
+    `<b>Actual:</b> :checked = ${cb.matches(":checked")}, :indeterminate = ${cb.matches(":indeterminate")} ` +
+    `<span class="${ok ? "pass" : "fail"}">${ok ? "PASS" : "FAIL"}</span>`;
+  document.getElementById("toggle").onclick = () => { cb.indeterminate = !cb.indeterminate; report(); };
+</script>
+</html>

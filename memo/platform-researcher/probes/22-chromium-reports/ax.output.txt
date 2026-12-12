@@ -1,0 +1,20 @@
+UA: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36
+44 popover (auto) open             dialog "Popover dialog" {"focusable":true,"modal":true}
+   :modal = false
+44 popover=manual open             dialog "Popover dialog" {"focusable":true,"modal":true}
+44 show()                          dialog "Popover dialog" {"focusable":true,"modal":false}
+44 showModal()                     dialog "Popover dialog" {"focusable":true,"modal":true}
+44 popover + aria-modal=false      dialog "Popover dialog" {"focusable":true,"modal":false}
+70 spinbuttons                     spinbutton "A. <input type=number value=5>:" {"invalid":"false","focusable":true,"editable":"plaintext","settable":true,"required":false,"valuemin":0,"valuemax":0,"valuetext":"5"}
+70 spinbuttons                     spinbutton "B" {"focusable":true,"settable":true,"required":false,"valuemin":0,"valuemax":0,"valuetext":""}
+70 spinbuttons                     spinbutton "C. <input type=number min=1 max=10 value=5>:" {"invalid":"false","focusable":true,"editable":"plaintext","settable":true,"required":false,"valuemin":1,"valuemax":10,"valuetext":"5"}
+UA: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.8195.7 Safari/537.36
+44 popover (auto) open             dialog "Popover dialog" {"focusable":true,"modal":true}
+   :modal = false
+44 popover=manual open             dialog "Popover dialog" {"focusable":true,"modal":true}
+44 show()                          dialog "Popover dialog" {"focusable":true,"modal":false}
+44 showModal()                     dialog "Popover dialog" {"focusable":true,"modal":true}
+44 popover + aria-modal=false      dialog "Popover dialog" {"focusable":true,"modal":false}
+70 spinbuttons                     spinbutton "A. <input type=number value=5>:" {"invalid":"false","focusable":true,"editable":"plaintext","settable":true,"required":false,"valuemin":0,"valuemax":0,"valuetext":"5"}
+70 spinbuttons                     spinbutton "B" {"focusable":true,"settable":true,"required":false,"valuemin":0,"valuemax":0,"valuetext":""}
+70 spinbuttons                     spinbutton "C. <input type=number min=1 max=10 value=5>:" {"invalid":"false","focusable":true,"editable":"plaintext","settable":true,"required":false,"valuemin":1,"valuemax":10,"valuetext":"5"}

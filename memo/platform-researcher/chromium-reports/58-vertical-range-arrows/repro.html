@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Vertical range input: which way do Left/Right arrows go?</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; }
+  #log { background: #f4f4f4; padding: .5rem 1rem; white-space: pre-wrap; font: 13px monospace; }
+  .row { display: flex; gap: 3rem; align-items: start; }
+  .row figure { margin: 0; text-align: center; }
+  input[type=range] { height: 160px; }
+  .btt { writing-mode: vertical-lr; direction: rtl; } /* bottom (min) to top (max) */
+  .ttb { writing-mode: vertical-lr; direction: ltr; } /* top (min) to bottom (max) */
+  .pass { color: green; font-weight: bold; } .fail { color: #b00; font-weight: bold; }
+</style>
+
+<h1>Vertical <code>&lt;input type=range&gt;</code>: ArrowLeft / ArrowRight direction</h1>
+<p>Both sliders go from 0 to 100 and start at 50. The left one has its maximum at the top
+(<code>writing-mode: vertical-lr; direction: rtl</code>), the usual "volume" slider.</p>
+<ol>
+  <li>Click the thumb of slider A (or Tab to it), then press <b>ArrowRight</b> once.</li>
+  <li>Press <b>ArrowUp</b> once.</li>
+  <li>Optional: do the same on slider B.</li>
+</ol>
+
+<div class="row">
+  <figure><input id="a" class="btt" type="range" min="0" max="100" value="50" aria-label="A bottom-to-top">
+    <figcaption>A: bottom to top</figcaption></figure>
+  <figure><input id="b" class="ttb" type="range" min="0" max="100" value="50" aria-label="B top-to-bottom">
+    <figcaption>B: top to bottom</figcaption></figure>
+</div>
+
+<p><b>Expected</b> (WAI-ARIA APG slider: "Right Arrow: Increase the value", "Up Arrow: Increase the value"):
+   ArrowRight and ArrowUp both increase slider A.<br>
+   <b>Actual:</b> <span id="result">press ArrowRight on slider A</span></p>
+<div id="log"></div>
+
+<script>
+  const log = (s) => { document.getElementById("log").textContent += s + "\n"; };
+  log("navigator.userAgent: " + navigator.userAgent);
+  for (const el of document.querySelectorAll("input[type=range]")) {
+    el.addEventListener("keydown", (e) => {
+      const before = Number(el.value);
+      requestAnimationFrame(() => setTimeout(() => {
+        const d = Number(el.value) - before;
+        log(`${el.id}: ${e.key.padEnd(10)} ${before} -> ${el.value} (${d > 0 ? "increased" : d < 0 ? "decreased" : "unchanged"})`);
+        if (el.id === "a" && e.key === "ArrowRight") {
+          const r = document.getElementById("result");
+          r.innerHTML = `ArrowRight ${d > 0 ? "increased" : d < 0 ? "decreased" : "did not change"} slider A ` +
+            `<span class="${d > 0 ? "pass" : "fail"}">${d > 0 ? "PASS" : "FAIL"}</span>`;
+        }
+      }));
+    });
+  }
+</script>
+</html>

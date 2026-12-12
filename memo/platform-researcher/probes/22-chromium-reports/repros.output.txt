@@ -1,0 +1,39 @@
+## chromium 156.0.8078.4
+34: Expected (HTML spec, WPT checked-indeterminate.window.js): :checked = true and :indeterminate = true. | Actual: :checked = false, :indeterminate = true FAIL
+58 result: ArrowRight increased slider A PASS
+   a: ArrowRight 50 -> 51 (increased)
+   a: ArrowLeft  50 -> 49 (decreased)
+   a: ArrowUp    50 -> 51 (increased)
+   a: ArrowDown  50 -> 49 (decreased)
+   b: ArrowRight 50 -> 51 (increased)
+   b: ArrowLeft  50 -> 49 (decreased)
+   b: ArrowUp    50 -> 49 (decreased)
+   b: ArrowDown  50 -> 51 (increased)
+   
+44 log: popover open. :popover-open=true  :modal=false  -> the page says NOT modal; now check the Accessibility pane | 
+## chromium 160.0.8195.7
+34: Expected (HTML spec, WPT checked-indeterminate.window.js): :checked = true and :indeterminate = true. | Actual: :checked = false, :indeterminate = true FAIL
+58 result: ArrowRight increased slider A PASS
+   a: ArrowRight 50 -> 51 (increased)
+   a: ArrowLeft  50 -> 49 (decreased)
+   a: ArrowUp    50 -> 51 (increased)
+   a: ArrowDown  50 -> 49 (decreased)
+   b: ArrowRight 50 -> 51 (increased)
+   b: ArrowLeft  50 -> 49 (decreased)
+   b: ArrowUp    50 -> 49 (decreased)
+   b: ArrowDown  50 -> 51 (increased)
+   
+44 log: popover open. :popover-open=true  :modal=false  -> the page says NOT modal; now check the Accessibility pane | 
+## firefox 157.0
+34: Expected (HTML spec, WPT checked-indeterminate.window.js): :checked = true and :indeterminate = true. | Actual: :checked = true, :indeterminate = true PASS
+58 result: ArrowRight decreased slider A FAIL
+   a: ArrowRight 50 -> 49 (decreased)
+   a: ArrowLeft  50 -> 51 (increased)
+   a: ArrowUp    50 -> 51 (increased)
+   a: ArrowDown  50 -> 49 (decreased)
+   b: ArrowRight 50 -> 51 (increased)
+   b: ArrowLeft  50 -> 49 (decreased)
+   b: ArrowUp    50 -> 51 (increased)
+   b: ArrowDown  50 -> 49 (decreased)
+   
+44 log: popover open. :popover-open=true  :modal=false  -> the page says NOT modal; now check the Accessibility pane | 

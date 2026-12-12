@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>number input drops a typed comma</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 2rem auto; }
+  #log { background: #f4f4f4; padding: .5rem 1rem; white-space: pre-wrap; font: 13px monospace; }
+  .pass { color: green; font-weight: bold; } .fail { color: #b00; font-weight: bold; }
+</style>
+
+<h1><code>&lt;input type=number&gt;</code> drops a typed comma, so "1,5" becomes 15</h1>
+<p>Run this with Chrome's UI language set to English (United States). In a German or French UI
+Chrome treats the comma as a decimal separator and you get 1.5.</p>
+<ol>
+  <li>Click into the field and type <b>1,5</b> (one, comma, five).</li>
+  <li>Look at what the field shows, then read the line under it.</li>
+</ol>
+
+<p><input id="n" type="number" step="any" aria-label="Amount"></p>
+
+<p><b>Expected</b> (what a user who meant "one and a half" needs): either the comma stays visible and
+   the field is invalid (<code>validity.badInput</code>, as in Firefox), or it is read as 1.5.<br>
+   <b>Actual:</b> <span id="result">type 1,5</span></p>
+<div id="log"></div>
+
+<script>
+  const n = document.getElementById("n");
+  const log = (s) => { document.getElementById("log").textContent += s + "\n"; };
+  log("navigator.userAgent: " + navigator.userAgent);
+  log("navigator.language: " + navigator.language);
+  let typed = "";
+  n.addEventListener("beforeinput", (e) => { if (e.data) typed += e.data; });
+  n.addEventListener("input", () => {
+    log(`typed so far ${JSON.stringify(typed)} -> value=${JSON.stringify(n.value)} badInput=${n.validity.badInput}`);
+    if (typed.endsWith(",5") || typed === "1,5") {
+      const bad = n.value === "15" && !n.validity.badInput;
+      document.getElementById("result").innerHTML =
+        `value = ${JSON.stringify(n.value)}, badInput = ${n.validity.badInput} ` +
+        `<span class="${bad ? "fail" : "pass"}">${bad ? "FAIL (comma dropped, number is 15)" : "PASS"}</span>`;
+    }
+  });
+  n.addEventListener("focus", () => { if (!n.value) typed = ""; });
+</script>
+</html>

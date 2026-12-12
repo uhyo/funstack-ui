@@ -1,0 +1,20 @@
+const pw = require(process.argv[2]);
+(async () => {
+  const browser = await pw.chromium.launch({ channel: "chromium", args: ["--force-renderer-accessibility"] });
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await page.goto("file:///home/uhyo/repos/funstack-ui/memo/platform-researcher/chromium-reports/70-number-ax-range/repro.html");
+  const acc = await ctx.newPage();
+  await acc.goto("chrome://accessibility");
+  await acc.waitForTimeout(1500);
+  const btns = await acc.locator("button").allTextContents();
+  console.log(btns.slice(0, 40));
+  const rows = acc.locator("xpath=//*[contains(text(),'DevTools shows valuemin')]/ancestor::*[.//button][1]");
+  console.log("row:", (await rows.innerText()).slice(0,200));
+  await rows.locator("button", { hasText: /Show accessibility tree/i }).first().click();
+  await acc.waitForTimeout(1500);
+  const txt = await acc.locator("body").innerText();
+  const lines0 = txt.split("\n").filter((l) => /^\+*id#?=\S+ spinButton/.test(l));
+  const lines=lines0.filter(l=>!/native-ui-delay/.test(l));console.log(lines.join("\n").slice(0, 3000));
+  await browser.close();
+})().catch((e) => { console.error(e.message); process.exit(1); });

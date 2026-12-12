@@ -26,8 +26,9 @@ Findings that change the API design:
    inside `focusgroup="toolbar"`, the arrow keys stay in the input. Tab moves to the next toolbar
    item, not out of the toolbar, and Shift+Tab to the previous one. The JS path should do the same,
    or the two paths disagree.
-3. **A native `<input type=number>` silently corrupts localised input.** With an `en-US` browser UI,
-   Chromium turns a typed `1,5` into `15` and `1.234,5` into `1.2345`, with `badInput` false.
+3. **A native `<input type=number>` corrupts localised input.** With an `en-US` browser UI,
+   Chromium drops the typed comma (the field shows `15`, so the change is visible but easy to
+   miss) and `1.234,5` becomes `1.2345`, with `badInput` false.
    Chromium localises from the **browser UI language** (`--lang`). Firefox localises from the
    element's **`lang`** and marks `1,5` as `badInput` under `lang="en"`. The page cannot make
    Chromium accept its locale's separator.
@@ -175,7 +176,7 @@ experimental flag** (`experimental_focusgroup`, as on Tabs and Menu.Popup), JS e
 | **Wheel over the focused input** | **changes the value** (`input`, no `change`), page does not scroll | **ignores it**, page scrolls |
 | Wheel over an unfocused input / elsewhere | page scrolls | page scrolls |
 | Typing letters | rejected at input time (value `""`, **not** `badInput`) | accepted, `badInput: true` |
-| `1,5` with `en` | **`15`, valid** | `badInput` |
+| `1,5` with `en` | **`15`, valid** (the comma keystroke is filtered out; the field shows `15`) | `badInput` (field shows `1,5`) |
 | `1,5` with `de` | `1.5` only with the browser UI in German (`--lang=de-DE`); page `lang` and `navigator.language` override have no effect | `1.5` when the element's `lang` is `de`, regardless of UI locale |
 | `1.234,5` | `1.2345` in every UI locale tried | `badInput` |
 | Full-width `１２` | 12 (`NumberInputFullWidthChars` stable) | 12 |
@@ -183,7 +184,7 @@ experimental flag** (`experimental_focusgroup`, as on Tabs and Menu.Popup), JS e
 | Display of 1234.5 | `1234,5` under German UI; never grouped | (follows `lang`) |
 | `setSelectionRange()` / `selectionStart` | **throws `InvalidStateError`** / `null` | same |
 | Validation messages | "Value must be less than or equal to 10." | "Please select a value that is no more than 10." |
-| AX (Chromium) | `spinbutton`; with no `min`/`max` it exposes **`valuemin 0`, `valuemax 0`** | – |
+| AX (Chromium) | `spinbutton`; with no `min`/`max` the real tree has no min/max (correct). DevTools/CDP **display** `valuemin 0`, `valuemax 0` (corrected 2026-12-12, `probes/22-chromium-reports`) | – |
 | Spinner styling | `::-webkit-inner-spin-button` | no pseudo-element; `appearance: textfield` hides it |
 | WebKit (BCD, Bugzilla) | allows letters (value `""`); **VoiceOver: `AXTextField`, no adjustable trait** (314879) | |
 
@@ -408,11 +409,15 @@ roles** a div gets, so the div loses no platform semantics.
 
 ## Issues worth reporting (human task)
 
-- **Chromium:** a native `<input type=number>` with no `min`/`max` exposes `valuemin 0` /
-  `valuemax 0` in the AX tree, a meaningless range.
-- **Chromium:** in an `en-US` UI, `1,5` typed into `<input type=number>` silently becomes `15`
-  instead of `badInput`; Firefox flags it. A possible interop issue on locale source (UI
-  language vs `lang`).
+- ~~**Chromium:** a native `<input type=number>` with no `min`/`max` exposes `valuemin 0` /
+  `valuemax 0` in the AX tree.~~ Corrected 2026-12-12: only DevTools/CDP show 0/0; the tree
+  sent to assistive technology has no min/max. At most a minor DevTools display bug
+  (`memo/platform-researcher/chromium-reports/70-number-ax-range/`).
+- **Chromium:** in an `en-US` UI, `1,5` typed into `<input type=number>` becomes `15`: Chromium
+  filters the comma keystroke out (the field shows `15`), where Firefox keeps it and flags
+  `badInput`. Deliberate input filtering the spec allows; not worth a bug report
+  (`memo/platform-researcher/chromium-reports/70-number-comma/`). A possible interop issue on
+  locale source (UI language vs `lang`).
 - **Firefox:** no CSS transition on `::-moz-progress-bar` size changes, where Chromium animates
   `::-webkit-progress-value`.
 
