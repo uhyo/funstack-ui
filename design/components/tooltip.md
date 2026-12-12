@@ -686,9 +686,8 @@ requested values are rendered. The mechanism is the shared hook of conventions 1
 shown is a resize delivered after layout and before paint, so the first frame is right), the
 `toggle` event, and `scroll` (document, capture, passive) plus `resize` (window) while shown,
 each read at once and again in the next two animation frames (both engines apply
-scroll-dependent anchoring a frame after the event, the timing being unspecified; Chromium 156
-additionally keeps an overflowing option for a top-layer popover after the first frames, bug
-#92; conventions 13.2); a plain `useState` written only when the pair changed. A tooltip with a
+scroll-dependent anchoring a frame after the event, the timing being unspecified; conventions
+13.2); a plain `useState` written only when the pair changed. A tooltip with a
 **physical** `side` that opens where it was asked to costs **no render** (4.1's "no React work
 per hover" holds); a flipped one, and every open of a tooltip with `side="inline-start"` /
 `"inline-end"` (the physical `data-side` never equals the logical request), costs one render on

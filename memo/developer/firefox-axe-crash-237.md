@@ -196,3 +196,7 @@ is not principled.
 > 20261125050218) does not crash. Playwright 1.65 reads this property in its utility world for
 > every accessible-name lookup (`getByRole` with a name), so any Playwright + axe-core suite on
 > Firefox hits it.
+
+## 2026-12-12: un-pinned (#316)
+
+Playwright 1.66.0 (Firefox 162.0, build 1586): full Firefox suite green, guard rows pass.

@@ -4,6 +4,9 @@ Engines: Playwright 1.64.1 = Chromium 156.0.8078.4, Firefox 157.0, WebKit 27.2 (
 not the same thing as Safari 27.0). Vision targets latest stable (Firefox 158 per the research
 doc); Playwright's Firefox lags one release.
 
+Since 2026-12-12 (#316): Playwright 1.66.0 = Chromium 160.0.8195.19, Firefox 162.0, WebKit
+build 2405. Version numbers quoted below are from when each note was written.
+
 Local runs: Chromium and Firefox, 9 consecutive full runs green (57 passed, 3 skipped across
 both). WebKit could not be launched on this machine (host libraries, see `browser-mode.md`), so
 the WebKit column below is reasoning plus CI, not a local run.

@@ -1275,11 +1275,10 @@ describe("Popover (browser)", () => {
     });
 
     it("after a scroll that leaves no room below, data-side is the side the popup is on", async () => {
-      // As Tooltip's row: both engines apply a scroll's option one frame after the event, and
-      // Chromium 156 may keep an overflowing option of a top-layer popover (#92); the attribute must
-      // match the geometry either way. Not pinned on `topLayerAnchorReChoosesOnScroll`: here, with
-      // the scroll soon after the show, Chromium re-chose in every run (locally and on CI) although
-      // the probe reports that it does not, so the probe does not predict this row.
+      // As Tooltip's row: every engine re-chooses the overflowing option (Chromium since 159, #92;
+      // before, a popover with the UA's default `inset: 0` kept it, which is why this popup keeps
+      // that default) and applies it one frame after the event; the attribute must match the
+      // geometry.
       render(
         <div
           data-testid="scroller"
@@ -1302,7 +1301,7 @@ describe("Popover (browser)", () => {
             </Popover.Trigger>
             <Popover.Popup
               data-testid="popup"
-              style={{ inset: "auto", margin: 0, padding: 0, border: 0, width: 160, height: 120 }}
+              style={{ margin: 0, padding: 0, border: 0, width: 160, height: 120 }}
             >
               <Popover.Title>Filters</Popover.Title>
             </Popover.Popup>
@@ -1325,12 +1324,8 @@ describe("Popover (browser)", () => {
         .poll(() => near(trigger().getBoundingClientRect().bottom, innerHeight))
         .toBe(true);
       expect(isOpen()).toBe(true);
-      const afterScroll = placedOn();
-      expect(["top", "bottom"]).toContain(afterScroll);
-      await actPoll(side, afterScroll);
-      console.info(
-        `[popover resolved side after scroll] the engine placed the popup on ${afterScroll}`,
-      );
+      expect(placedOn()).toBe("top");
+      await actPoll(side, "top");
       // Escape, back to the middle, open again: below.
       await user.keyboard("{Escape}");
       await actPoll(() => isOpen(), false);

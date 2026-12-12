@@ -1,8 +1,7 @@
 "use client";
-import { useLayoutEffect, useMemo } from "react";
+import { useLayoutEffect } from "react";
 import type { ComponentPropsWithRef, CSSProperties } from "react";
 import type { RenderProp, StateValue } from "../internal/types.js";
-import { useFormReset } from "../internal/form/use-form-reset.js";
 import { useRender } from "../internal/use-render.js";
 import { rootStateAttributes, useSelectContext } from "./select-context.js";
 import { useSelectPartRef } from "./select-dom.js";
@@ -61,8 +60,8 @@ function refresh(select: HTMLSelectElement): void {
  * Also keeps it fresh: the platform re-clones only on selection changes, so when React changes
  * the selected option's content (a label, a state function, a Suspense boundary resolving inside
  * it), a `MutationObserver` re-assigns `select.value = select.value`, which re-clones without
- * events and without touching the selection or an open picker (6.3). The same refresh follows a
- * form reset, which Chromium does not re-clone for. Not installed where
+ * events and without touching the selection or an open picker (6.3). A form reset needs no
+ * refresh: the reset algorithm re-clones itself (Chromium 158+). Not installed where
  * `HTMLSelectedContentElement` is undefined (Firefox today, jsdom): nothing is cloned there.
  *
  * Owned keys: `dangerouslySetInnerHTML`, `suppressHydrationWarning`, `children`, `data-pending`,
@@ -106,25 +105,6 @@ export function SelectValue({ className, style, render, ...rest }: SelectValuePr
       observer.disconnect();
     };
   }, [node]);
-
-  // A form reset changes the selection without re-cloning (Chromium 156: `form.reset()` leaves
-  // the old option's content in <selectedcontent>; memo/developer/select.md). `useFormReset`
-  // listens on the select's form owner itself (so neither `stopPropagation()` on the form nor a
-  // shadow root hides the event), follows a changed owner or `form` attribute, and calls back
-  // after the reset algorithm has changed the selection, unless the reset was cancelled
-  // (conventions 3.8 rules 5, 7). React's own reset after a form action is a `form.reset()` too.
-  const selectRef = useMemo(
-    () => ({
-      get current(): HTMLSelectElement | null {
-        return node.current?.closest("select") ?? null;
-      },
-    }),
-    [node],
-  );
-  useFormReset(selectRef, () => {
-    const select = selectRef.current;
-    if (select !== null && supportsSelectedContent()) refresh(select);
-  });
 
   const state: SelectRootState = {
     value: ctx.optimistic,

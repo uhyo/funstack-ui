@@ -110,3 +110,8 @@ updated by the architect in 79b7393 to match.
   through as a prop, not owned). Option `state.disabled` = Root || Group || own.
 - L7: `internal/use-controllable-action.test.tsx` (first unit file for the hook).
 - L8: design-only. L9 skipped.
+
+## 2026-12-12, #316: deviation 1 withdrawn
+
+Chromium 158+ re-clones on reset (fixed upstream, commit 772c80d437). `Select.Value`'s reset
+listener is removed; see `memo/developer/issue-316.md`.

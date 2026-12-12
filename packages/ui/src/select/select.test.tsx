@@ -1351,75 +1351,18 @@ describe("Select", () => {
       }
     });
 
-    it("refreshes after a form reset (Chromium does not re-clone for one), not after a cancelled one", async () => {
+    it("a form reset writes no refresh: the reset algorithm re-clones itself (#52)", async () => {
       vi.stubGlobal("HTMLSelectedContentElement", class {});
       try {
         render(<Harness mode="uncontrolled" inForm />);
         const user = setupUser();
         await user.selectOptions(sel(), "c");
         const writes = spyValueWrites();
-        const cancel = (e: Event) => e.preventDefault();
-        form().addEventListener("reset", cancel);
         await act(async () => {
           form().reset();
         });
         await flushMicrotasks();
         expect(writes).toEqual([]);
-        form().removeEventListener("reset", cancel);
-        await act(async () => {
-          form().reset();
-        });
-        await flushMicrotasks();
-        expect(writes[0]).toBe("a");
-        expect(sel().value).toBe("a");
-      } finally {
-        vi.unstubAllGlobals();
-      }
-    });
-
-    it("the reset refresh listens on the form owner: unaffected by stopPropagation, follows the form attribute", async () => {
-      vi.stubGlobal("HTMLSelectedContentElement", class {});
-      try {
-        const { rerender } = render(
-          <>
-            <form id="f1" data-testid="f1" />
-            <form id="f2" data-testid="f2" />
-            <Harness mode="uncontrolled" form="f1" />
-          </>,
-        );
-        const f1 = screen.getByTestId("f1") as HTMLFormElement;
-        const f2 = screen.getByTestId("f2") as HTMLFormElement;
-        const user = setupUser();
-        await user.selectOptions(sel(), "c");
-        const writes = spyValueWrites();
-        f1.addEventListener("reset", (e) => e.stopPropagation());
-        await act(async () => {
-          f1.reset();
-        });
-        await flushMicrotasks();
-        expect(writes[0]).toBe("a");
-        expect(sel().value).toBe("a");
-
-        rerender(
-          <>
-            <form id="f1" data-testid="f1" />
-            <form id="f2" data-testid="f2" />
-            <Harness mode="uncontrolled" form="f2" />
-          </>,
-        );
-        await user.selectOptions(sel(), "b");
-        writes.length = 0;
-        await act(async () => {
-          f1.reset();
-        });
-        await flushMicrotasks();
-        expect(writes).toEqual([]);
-        expect(sel().value).toBe("b");
-        await act(async () => {
-          f2.reset();
-        });
-        await flushMicrotasks();
-        expect(writes[0]).toBe("a");
         expect(sel().value).toBe("a");
       } finally {
         vi.unstubAllGlobals();

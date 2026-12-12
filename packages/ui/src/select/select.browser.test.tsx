@@ -435,6 +435,32 @@ describe("Select (browser)", () => {
     if (supportsSelectedContent) expect(content().textContent).toBe("Apple");
   });
 
+  it("React's automatic reset after a form action: content shows the reset target (#52)", async () => {
+    // The engine re-clones <selectedcontent> in the reset algorithm itself (Chromium 158+;
+    // Chromium 156 left the picked option's content there); the library adds no refresh.
+    const action = vi.fn<ActionFn>();
+    const submitted = vi.fn<(data: FormData) => void>();
+    render(
+      <form data-testid="form" action={(data) => submitted(data)}>
+        <Fruits action={action} defaultValue="a" name="fruit" />
+        <button type="submit">Send</button>
+      </form>,
+    );
+    await selectOption(sel(), "c");
+    if (supportsSelectedContent) expect(content().textContent).toBe("Cherry");
+    await act(async () => {
+      (screen.getByTestId("form") as HTMLFormElement).requestSubmit();
+    });
+    await flushFor();
+    expect(submitted.mock.calls.map(([data]) => data.get("fruit"))).toEqual(["c"]);
+    expect(sel().value).toBe("a");
+    if (supportsSelectedContent) expect(content().textContent).toBe("Apple");
+    expect(action.mock.calls.map(([n, d]) => [n, d.reason, d.event?.type])).toEqual([
+      ["c", "activate", "change"],
+      ["a", "platform", "reset"],
+    ]);
+  });
+
   it("validity: required with the placeholder is :user-invalid after a blocked submit, valid after a pick", async () => {
     const onSubmit = vi.fn((e: SubmitEvent) => e.preventDefault());
     render(

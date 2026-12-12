@@ -43,3 +43,9 @@ Chromium is 160+:
    lost-interest close on the flagged path depends on it (`use-interest-dismiss.ts`).
 4. Run `hover-card.browser.test.tsx` "experimental_interestFor (Chromium)" rows; update
    hover-card.md 2.3 / 2.4 and the CHANGELOG if anything moved.
+
+## 2026-12-12: re-probed on Chromium 160.0.8195.19 (#316)
+
+Rule behaviour unchanged (interest-rules output identical; B2 still re-grants interest, keep the
+flag). AX changed: rich card role `tooltip`, `<button>` invoker `expanded=true`. Default delay
+~250 ms. Details in `memo/developer/issue-316.md`.

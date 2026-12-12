@@ -13,7 +13,6 @@ import {
   pressFocusesButtons,
   supportsInterestFor,
   supportsPopoverHint,
-  topLayerAnchorReChoosesOnScroll,
 } from "../__tests__/engine.js";
 import {
   actPoll,
@@ -683,13 +682,11 @@ describe("Tooltip (browser)", () => {
     });
 
     it("after a scroll that leaves no room above, data-side is the side the popup is on", async () => {
-      // Engines differ on whether a scroll re-chooses the option: Firefox 157 flips the popup below
-      // the trigger; Chromium 156 keeps the overflowing option of a top-layer popover (a bug,
-      // css-anchor-position-1 §6.5; Chromium, #92), so its popup stays above, scroll-compensated off
-      // the top edge. Both apply a scroll's option only in the frame after the event (§3.3 leaves
-      // the timing open). Either way the attribute must report where the popup is: that is the
-      // library's assertion, read from the geometry. The engine outcome is pinned on the probe.
-      const reChooses = await topLayerAnchorReChoosesOnScroll();
+      // Every engine re-chooses the option when a scroll makes it overflow (css-anchor-position-1
+      // §6.5; Chromium before 159 kept it for a top-layer popover with the default `inset: 0`, #92),
+      // so the popup flips below the trigger. Engines apply a scroll's option only in the frame
+      // after the event (§3.3 leaves the timing open); the attribute must report where the popup
+      // is, read from the geometry.
       render(
         <div
           data-testid="scroller"
@@ -722,9 +719,7 @@ describe("Tooltip (browser)", () => {
       await scrollTo(200);
       expect(isOpen()).toBe(true);
       const afterScroll = placedOn();
-      // Chromium (#92): kept above. Flip this branch to "bottom" (and drop the probe) once #92 is
-      // fixed; the probe makes this row fail that day.
-      expect(afterScroll).toBe(reChooses ? "bottom" : "top");
+      expect(afterScroll).toBe("bottom");
       await actPoll(side, afterScroll);
       // Back down: an engine keeps the last successful option while it still fits (spec); the
       // attribute follows whatever is applied.
