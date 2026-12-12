@@ -426,6 +426,19 @@ with "the Trigger" for "the input", except the rows below.
   Trigger is a button and names it.
 - **The Trigger focuses itself in its click handler.** WebKit does not focus a button on a
   mouse press, and everything after the open (keys, the leave rule) assumes focus is there.
+- **Known engine limitation, not worked around: Shift+Tab after a press on the Trigger's
+  content in WebKit (#302).** WebKit bug 316027 (fixed in WebKit trunk 327454@main): where a
+  press focuses a button, a press on its content (the `Value` text) leaves the sequential focus
+  navigation starting point inside the button, and the next Shift+Tab finds the button itself
+  and moves nothing (no focus events). The listbox, open or closed, then stays as it is, as
+  focus has not left. It is every button's bug, not the Trigger's: a plain `<button>` with no
+  popover has it (repro `memo/developer/issue-302-repro.html`). A press on the padding, focus
+  by Tab or by script, and Tab forward are not affected. The library does not work around it:
+  the only resets of the starting point are a focus change (a blur and re-focus of the Trigger,
+  which the leave rule would read as focus leaving) or a prevented `mousedown` with a scripted
+  `focus()`, which covers only the press that opens (the press that closes sets the starting
+  point before `mousedown` is dispatched, with focus already on the Trigger) and drops
+  Firefox's `:active` on the press.
 - **A press in the Popup does not move focus**: `pointerdown` and `mousedown` are prevented on
   the Popup (combobox.md 3.4, 7.1).
 - **Suspense on open** is the consumer's layout choice (conventions 6): with the boundary

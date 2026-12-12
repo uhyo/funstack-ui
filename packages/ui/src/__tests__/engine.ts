@@ -1,7 +1,7 @@
 // Engine facts for `*.browser.test.tsx` files, which run on Chromium, Firefox and WebKit (see
 // memo/developer/cross-engine.md). Prefer the feature checks: Playwright's WebKit build tracks
 // WebKit trunk and can be ahead of the shipping Safari, so "webkit" does not mean "Safari 27.0".
-import { server } from "vitest/browser";
+import { server, userEvent } from "vitest/browser";
 import { mouse } from "./browser-commands.js";
 
 /** The Playwright engine running this file: "chromium", "firefox" or "webkit". */
@@ -177,4 +177,50 @@ export function pressFocusesButtons(): Promise<boolean> {
     }
   })();
   return buttonFocusOnPress;
+}
+
+let backwardTabStuck: Promise<boolean> | undefined;
+
+/**
+ * WebKit bug 316027 (fixed in WebKit trunk 327454@main, 2026-11-20; not in Playwright's WebKit
+ * build 2405): a mouse press on the content of a button (its text, a `<span>` in it) that also
+ * focuses the button leaves the sequential focus navigation starting point inside the button, and
+ * the next Shift+Tab finds the button itself and moves nothing (#302,
+ * `memo/developer/issue-302-repro.html`). A press on the button's padding, or focus by keyboard or
+ * script, is not affected. `true` where the bug is present: Shift+Tab after such a press leaves
+ * focus on the button. `false` where it is fixed, and where a press focuses no button (Safari on
+ * macOS). Measured once, on first use, with a real press and a real Shift+Tab on temporary buttons
+ * at the viewport's top-left; call it before rendering. Residue as `pressFocusesButtons`.
+ */
+export function backwardTabStuckAfterContentPress(): Promise<boolean> {
+  backwardTabStuck ??= (async () => {
+    const host = document.createElement("div");
+    host.style.cssText = "position: fixed; top: 0; left: 0; z-index: 2147483647; display: flex";
+    host.innerHTML =
+      '<button type="button">before</button><button type="button" style="padding: 4px"><span>probe</span></button>';
+    document.body.append(host);
+    const [before, button] = host.querySelectorAll("button");
+    const span = host.querySelector("span")!;
+    try {
+      const rect = span.getBoundingClientRect();
+      const x = Math.round(rect.left + rect.width / 2);
+      const y = Math.round(rect.top + rect.height / 2);
+      if (document.elementFromPoint(x, y) !== span) {
+        throw new Error(
+          "backwardTabStuckAfterContentPress: the probe's span is not under the press",
+        );
+      }
+      await mouse.down(x, y);
+      await mouse.up(x, y);
+      if (document.activeElement !== button) return false;
+      await userEvent.tab({ shift: true });
+      if (document.activeElement !== button && document.activeElement !== before) {
+        throw new Error("backwardTabStuckAfterContentPress: Shift+Tab went somewhere unexpected");
+      }
+      return document.activeElement === button;
+    } finally {
+      host.remove();
+    }
+  })();
+  return backwardTabStuck;
 }

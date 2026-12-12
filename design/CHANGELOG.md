@@ -23832,3 +23832,30 @@ Tooltip scroll row asserts the flip below in every engine; the Popover scroll ro
 above. Both fail on Chromium 156. The CI WebKit log of the previous build already reported a
 re-choice. The frame reads of `use-resolved-placement.ts` stay (the engines apply a scroll's
 option a frame late, §3.3).
+
+## 2026-12-12, #302: WebKit Shift+Tab after a press on a button's content (`dev/302`)
+
+Decided by the developer under the team lead's brief for #302 (fix if feasible, else document);
+not yet reviewed by the product owner.
+
+**Amended rule, multi-select.md B.4**: a new bullet records the limitation and why the library
+does not work around it.
+
+Cause, probed on CI (WebKit build 2405, Playwright 1.66): WebKit bug 316027, fixed in WebKit
+trunk 327454@main (2026-11-20). A press on a button's text or `<span>` focuses the button, then
+`EventHandler::handleMousePressEvent` sets the focus navigation starting point to the hit node;
+`Document::focusNavigationStartingNode` returns it because it is inside the focused element; the
+backward search from it finds the button itself, which `FocusController` took for a wrap-around.
+#296 had read it as "an open MultiSelect": its probes opened the MultiSelect by a click and the
+closed and plain-popover cases by `focus()`. Probe results in WebKit: a plain button with no
+popover, pressed on its text or span, is stuck; pressed on its padding, or blurred and focused
+again, or with `mousedown` prevented and `focus()` called, it is not; the MultiSelect opened by a
+press on the `Value` is stuck, and stays stuck after Escape closes it; pressed on its padding or
+focused by script and opened by ArrowDown, Shift+Tab goes back and closes the listbox. Chromium
+and Firefox move back in every case.
+
+Rows: `listbox-tab-stop.browser.test.tsx` branches the press row on the new feature check
+`backwardTabStuckAfterContentPress()` (`src/__tests__/engine.ts`, a real press on a temporary
+button's span and a real Shift+Tab) instead of the engine name, so it asserts the close once
+Playwright's WebKit has the fix; a new row per component opens from the keyboard and asserts
+Shift+Tab back plus the close in every engine. Repro: `memo/developer/issue-302-repro.html`.
