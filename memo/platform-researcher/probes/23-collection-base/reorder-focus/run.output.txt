@@ -1,0 +1,12 @@
+### chromium 156.0.8078.4 moveBefore in Element.prototype: true
+focus C, move 2->1: order=ACBDE active=C focusout=0
+focus C, move 2->3: order=ABDCE active=C focusout=1
+focus A, move 0->4: order=BCDEA active=A focusout=1
+focus E, move 4->0: order=EABCD active=E focusout=0
+focus B, move 3->1: order=ADBCE active=B focusout=1
+### firefox 157.0 moveBefore in Element.prototype: true
+focus C, move 2->1: order=ACBDE active=C focusout=0
+focus C, move 2->3: order=ABDCE active=C focusout=0
+focus A, move 0->4: order=BCDEA active=A focusout=0
+focus E, move 4->0: order=EABCD active=E focusout=0
+focus B, move 3->1: order=ADBCE active=B focusout=0

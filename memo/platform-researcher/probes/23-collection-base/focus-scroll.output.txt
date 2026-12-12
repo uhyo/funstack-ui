@@ -1,0 +1,42 @@
+
+### chromium 156.0.8078.4
+o30.focus()                                                    page=400 list=835
+o30.focus({preventScroll:true})                                page=400 list=0
+o30.scrollIntoView({block:'nearest'})                          page=461 list=770
+o30.scrollIntoView({block:'nearest',container:'nearest'})      page=400 list=770
+focus({preventScroll}) + scrollIntoView(nearest, container)    page=400 list=770
+scrollIntoView returns: [object Promise] | scrollIntoViewIfNeeded: function
+click o2: o2 fv=false
+ArrowDown (script focus in keydown): o3 fv=true
+click o2: o2 fv=false
+script o5.focus() after click: o5 fv=false
+o6.focus({focusVisible:true}): o6 fv=true
+o7.focus({focusVisible:false}): o7 fv=false
+
+### firefox 157.0
+o30.focus()                                                    page=400 list=835
+o30.focus({preventScroll:true})                                page=400 list=0
+o30.scrollIntoView({block:'nearest'})                          page=461 list=770
+o30.scrollIntoView({block:'nearest',container:'nearest'})      page=461 list=770
+focus({preventScroll}) + scrollIntoView(nearest, container)    page=461 list=770
+scrollIntoView returns: undefined | scrollIntoViewIfNeeded: undefined
+click o2: o2 fv=false
+ArrowDown (script focus in keydown): o3 fv=true
+click o2:  fv=false
+script o5.focus() after click: o5 fv=true
+o6.focus({focusVisible:true}): o6 fv=true
+o7.focus({focusVisible:false}): o7 fv=false
+
+### chrome-159 159.0.8154.59
+o30.focus()                                                    page=400 list=835
+o30.focus({preventScroll:true})                                page=400 list=0
+o30.scrollIntoView({block:'nearest'})                          page=461 list=770
+o30.scrollIntoView({block:'nearest',container:'nearest'})      page=400 list=770
+focus({preventScroll}) + scrollIntoView(nearest, container)    page=400 list=770
+scrollIntoView returns: [object Promise] | scrollIntoViewIfNeeded: function
+click o2: o2 fv=false
+ArrowDown (script focus in keydown): o3 fv=true
+click o2: o2 fv=false
+script o5.focus() after click: o5 fv=false
+o6.focus({focusVisible:true}): o6 fv=true
+o7.focus({focusVisible:false}): o7 fv=false

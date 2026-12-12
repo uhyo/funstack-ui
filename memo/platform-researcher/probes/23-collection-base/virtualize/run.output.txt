@@ -1,0 +1,33 @@
+
+### chromium 156.0.8078.4
+plain   {"mount":88,"painted":464,"nodes":40013,"update":21,"jump":31,"h":320048,"lastVisible":"9999","find":true,"afterFind":"7777@scrollTop=0","axRows":"10001 (row 7777 in AX: true)"}
+        mount=94 painted=473 update=18 jump=31
+        mount=100 painted=496 update=22 jump=31
+cv      {"mount":94,"painted":294,"nodes":40013,"update":18,"jump":37,"h":320048,"lastVisible":"9999","find":true,"afterFind":"7777@scrollTop=0","axRows":"10001 (row 7777 in AX: true)"}
+        mount=97 painted=296 update=22 jump=46
+        mount=91 painted=261 update=25 jump=42
+window  {"mount":6,"painted":27,"nodes":85,"update":30,"jump":32,"h":320048,"lastVisible":"9999","find":false,"afterFind":"-@scrollTop=0","axRows":"19 (row 7777 in AX: false)"}
+        mount=6 painted=13 update=27 jump=31
+        mount=6 painted=12 update=26 jump=32
+
+### firefox 157.0
+plain   {"mount":183,"painted":564,"nodes":40013,"update":18,"jump":29,"h":320051,"lastVisible":"9999","find":true,"afterFind":"7777@scrollTop=248731","axRows":"n/a"}
+        mount=171 painted=526 update=23 jump=30
+        mount=181 painted=525 update=29 jump=30
+cv      {"mount":172,"painted":552,"nodes":40013,"update":21,"jump":30,"h":320051,"lastVisible":"9999","find":true,"afterFind":"7777@scrollTop=248731","axRows":"n/a"}
+        mount=151 painted=547 update=24 jump=30
+        mount=167 painted=573 update=17 jump=30
+window  {"mount":5,"painted":11,"nodes":85,"update":23,"jump":30,"h":320051,"lastVisible":"9999","find":false,"afterFind":"-@scrollTop=0","axRows":"n/a"}
+        mount=5 painted=36 update=25 jump=30
+        mount=5 painted=32 update=13 jump=30
+
+### chrome-159 159.0.8154.59
+plain   {"mount":93,"painted":467,"nodes":40013,"update":23,"jump":31,"h":320048,"lastVisible":"9999","find":true,"afterFind":"7777@scrollTop=0","axRows":"10001 (row 7777 in AX: true)"}
+        mount=86 painted=470 update=12 jump=32
+        mount=95 painted=483 update=11 jump=31
+cv      {"mount":95,"painted":284,"nodes":40013,"update":25,"jump":36,"h":320048,"lastVisible":"9999","find":true,"afterFind":"7777@scrollTop=0","axRows":"10001 (row 7777 in AX: true)"}
+        mount=86 painted=264 update=17 jump=35
+        mount=84 painted=258 update=16 jump=36
+window  {"mount":7,"painted":27,"nodes":85,"update":15,"jump":31,"h":320048,"lastVisible":"9999","find":false,"afterFind":"-@scrollTop=0","axRows":"19 (row 7777 in AX: false)"}
+        mount=6 painted=11 update=28 jump=32
+        mount=6 painted=27 update=15 jump=31

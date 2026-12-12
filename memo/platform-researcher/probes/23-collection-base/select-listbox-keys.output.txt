@@ -1,0 +1,172 @@
+
+### chromium 156.0.8078.4
+[base=false single plain] 
+  Tab:sel=- focus=SELECT fv=true
+  ArrowDown:sel=apple focus=SELECT fv=true
+  ArrowDown:sel=banana focus=SELECT fv=true
+  Space:sel=banana focus=SELECT fv=true
+  ArrowDown:sel=blueberry focus=SELECT fv=true
+  Shift+ArrowDown:sel=cherry focus=SELECT fv=true
+  Home:sel=apple focus=SELECT fv=true
+  c:sel=apple focus=SELECT fv=true
+  End:sel=grape focus=SELECT fv=true
+  type-bl:sel=apple focus=SELECT fv=true
+  mouse: click0 sel=apple focus=SELECT fv=true | click2 sel=blueberry focus=SELECT fv=true | shift-click4 sel=date focus=SELECT fv=true | ctrl-click0 sel=apple focus=SELECT fv=true
+[base=false multiple plain] 
+  Tab:sel=- focus=SELECT fv=true
+  ArrowDown:sel=apple focus=SELECT fv=true
+  ArrowDown:sel=banana focus=SELECT fv=true
+  Space:sel=banana focus=SELECT fv=true
+  ArrowDown:sel=blueberry focus=SELECT fv=true
+  Shift+ArrowDown:sel=blueberry,cherry focus=SELECT fv=true
+  Home:sel=apple focus=SELECT fv=true
+  c:sel=apple focus=SELECT fv=true
+  End:sel=grape focus=SELECT fv=true
+  type-bl:sel=apple focus=SELECT fv=true
+  mouse: click0 sel=apple focus=SELECT fv=true | click2 sel=blueberry focus=SELECT fv=true | shift-click4 sel=blueberry,cherry,date focus=SELECT fv=true | ctrl-click0 sel=apple,blueberry,cherry,date focus=SELECT fv=true
+[base=true single plain] 
+  Tab:sel=- focus=SELECT fv=true
+  ArrowDown:sel=- focus=SELECT fv=true
+  ArrowDown:sel=- focus=SELECT fv=true
+  Space:sel=- focus=SELECT fv=true
+  ArrowDown:sel=- focus=SELECT fv=true
+  Shift+ArrowDown:sel=- focus=SELECT fv=true
+  Home:sel=- focus=SELECT fv=true
+  c:sel=- focus=SELECT fv=true
+  End:sel=- focus=SELECT fv=true
+  type-bl:sel=- focus=SELECT fv=true
+  mouse: click0 sel=apple focus=OPTION:apple fv=false | click2 sel=blueberry focus=OPTION:blueberry fv=false | shift-click4 sel=date focus=OPTION:date fv=false | ctrl-click0 sel=apple focus=OPTION:apple fv=false
+[base=true single rich] 
+  Tab:sel=- focus=SELECT fv=true
+  ArrowDown:sel=- focus=SELECT fv=true
+  ArrowDown:sel=- focus=SELECT fv=true
+  Space:sel=- focus=SELECT fv=true
+  ArrowDown:sel=- focus=SELECT fv=true
+  Shift+ArrowDown:sel=- focus=SELECT fv=true
+  Home:sel=- focus=SELECT fv=true
+  c:sel=- focus=SELECT fv=true
+  End:sel=- focus=SELECT fv=true
+  type-bl:sel=- focus=SELECT fv=true
+  mouse: click0 sel=apple focus=OPTION:apple fv=false | click2 sel=blueberry focus=OPTION:blueberry fv=false | shift-click4 sel=date focus=OPTION:date fv=false | ctrl-click0 sel=apple focus=OPTION:apple fv=false
+[base=true single button] 
+  Tab:sel=- focus=SELECT fv=true
+  ArrowDown:sel=- focus=SELECT fv=true
+  ArrowDown:sel=- focus=SELECT fv=true
+  Space:sel=- focus=SELECT fv=true
+  ArrowDown:sel=- focus=SELECT fv=true
+  Shift+ArrowDown:sel=- focus=SELECT fv=true
+  Home:sel=- focus=SELECT fv=true
+  c:sel=- focus=SELECT fv=true
+  End:sel=- focus=SELECT fv=true
+  type-bl:sel=- focus=SELECT fv=true
+  mouse: click0 sel=apple focus=OPTION:apple fv=false | click2 sel=blueberry focus=OPTION:blueberry fv=false | shift-click4 sel=date focus=OPTION:date fv=false | ctrl-click0 sel=apple focus=OPTION:apple fv=false
+[base=true multiple plain] 
+  Tab:sel=- focus=SELECT fv=true
+  ArrowDown:sel=- focus=SELECT fv=true
+  ArrowDown:sel=- focus=SELECT fv=true
+  Space:sel=- focus=SELECT fv=true
+  ArrowDown:sel=- focus=SELECT fv=true
+  Shift+ArrowDown:sel=- focus=SELECT fv=true
+  Home:sel=- focus=SELECT fv=true
+  c:sel=- focus=SELECT fv=true
+  End:sel=- focus=SELECT fv=true
+  type-bl:sel=- focus=SELECT fv=true
+  mouse: click0 sel=apple focus=OPTION:apple fv=false | click2 sel=apple,blueberry focus=OPTION:blueberry fv=false | shift-click4 sel=apple,blueberry,date focus=OPTION:date fv=false | ctrl-click0 sel=blueberry,date focus=OPTION:apple fv=false
+[base=true multiple rich] 
+  Tab:sel=- focus=SELECT fv=true
+  ArrowDown:sel=- focus=SELECT fv=true
+  ArrowDown:sel=- focus=SELECT fv=true
+  Space:sel=- focus=SELECT fv=true
+  ArrowDown:sel=- focus=SELECT fv=true
+  Shift+ArrowDown:sel=- focus=SELECT fv=true
+  Home:sel=- focus=SELECT fv=true
+  c:sel=- focus=SELECT fv=true
+  End:sel=- focus=SELECT fv=true
+  type-bl:sel=- focus=SELECT fv=true
+  mouse: click0 sel=apple focus=OPTION:apple fv=false | click2 sel=apple,blueberry focus=OPTION:blueberry fv=false | shift-click4 sel=apple,blueberry,date focus=OPTION:date fv=false | ctrl-click0 sel=blueberry,date focus=OPTION:apple fv=false
+[base=true multiple button] 
+  Tab:sel=- focus=SELECT fv=true
+  ArrowDown:sel=- focus=SELECT fv=true
+  ArrowDown:sel=- focus=SELECT fv=true
+  Space:sel=- focus=SELECT fv=true
+  ArrowDown:sel=- focus=SELECT fv=true
+  Shift+ArrowDown:sel=- focus=SELECT fv=true
+  Home:sel=- focus=SELECT fv=true
+  c:sel=- focus=SELECT fv=true
+  End:sel=- focus=SELECT fv=true
+  type-bl:sel=- focus=SELECT fv=true
+  mouse: click0 sel=apple focus=OPTION:apple fv=false | click2 sel=apple,blueberry focus=OPTION:blueberry fv=false | shift-click4 sel=apple,blueberry,date focus=OPTION:date fv=false | ctrl-click0 sel=blueberry,date focus=OPTION:apple fv=false
+
+### firefox 157.0
+[base=false single plain] 
+  Tab:sel=- focus=SELECT fv=true
+  ArrowDown:sel=apple focus=SELECT fv=true
+  ArrowDown:sel=banana focus=SELECT fv=true
+  Space:sel=banana focus=SELECT fv=true
+  ArrowDown:sel=blueberry focus=SELECT fv=true
+  Shift+ArrowDown:sel=cherry focus=SELECT fv=true
+  Home:sel=apple focus=SELECT fv=true
+  c:sel=cherry focus=SELECT fv=true
+  End:sel=grape focus=SELECT fv=true
+  type-bl:sel=blueberry focus=SELECT fv=true
+  mouse: click0 sel=apple focus=SELECT fv=true | click2 sel=blueberry focus=SELECT fv=true | shift-click4 sel=date focus=SELECT fv=true | ctrl-click0 sel=apple focus=SELECT fv=true
+[base=false single rich] 
+  Tab:sel=- focus=SELECT fv=true
+  ArrowDown:sel=apple focus=SELECT fv=true
+  ArrowDown:sel=banana focus=SELECT fv=true
+  Space:sel=banana focus=SELECT fv=true
+  ArrowDown:sel=blueberry focus=SELECT fv=true
+  Shift+ArrowDown:sel=cherry focus=SELECT fv=true
+  Home:sel=apple focus=SELECT fv=true
+  c:sel=apple focus=SELECT fv=true
+  End:sel=grape focus=SELECT fv=true
+  type-bl:sel=apple focus=SELECT fv=true
+  mouse: click0 sel=apple focus=SELECT fv=true | click2 sel=blueberry focus=SELECT fv=true | shift-click4 sel=date focus=SELECT fv=true | ctrl-click0 sel=apple focus=SELECT fv=true
+[base=false single button] 
+  Tab:sel=- focus=SELECT fv=true
+  ArrowDown:sel=apple focus=SELECT fv=true
+  ArrowDown:sel=banana focus=SELECT fv=true
+  Space:sel=banana focus=SELECT fv=true
+  ArrowDown:sel=blueberry focus=SELECT fv=true
+  Shift+ArrowDown:sel=cherry focus=SELECT fv=true
+  Home:sel=apple focus=SELECT fv=true
+  c:sel=cherry focus=SELECT fv=true
+  End:sel=grape focus=SELECT fv=true
+  type-bl:sel=blueberry focus=SELECT fv=true
+  mouse: click0 sel=apple focus=SELECT fv=true | click2 sel=blueberry focus=SELECT fv=true | shift-click4 sel=date focus=SELECT fv=true | ctrl-click0 sel=apple focus=SELECT fv=true
+[base=false multiple plain] 
+  Tab:sel=- focus=SELECT fv=true
+  ArrowDown:sel=apple focus=SELECT fv=true
+  ArrowDown:sel=banana focus=SELECT fv=true
+  Space:sel=banana focus=SELECT fv=true
+  ArrowDown:sel=blueberry focus=SELECT fv=true
+  Shift+ArrowDown:sel=blueberry,cherry focus=SELECT fv=true
+  Home:sel=apple focus=SELECT fv=true
+  c:sel=cherry focus=SELECT fv=true
+  End:sel=grape focus=SELECT fv=true
+  type-bl:sel=blueberry focus=SELECT fv=true
+  mouse: click0 sel=apple focus=SELECT fv=true | click2 sel=blueberry focus=SELECT fv=true | shift-click4 sel=blueberry,cherry,date focus=SELECT fv=true | ctrl-click0 sel=apple,blueberry,cherry,date focus=SELECT fv=true
+[base=false multiple rich] 
+  Tab:sel=- focus=SELECT fv=true
+  ArrowDown:sel=apple focus=SELECT fv=true
+  ArrowDown:sel=banana focus=SELECT fv=true
+  Space:sel=banana focus=SELECT fv=true
+  ArrowDown:sel=blueberry focus=SELECT fv=true
+  Shift+ArrowDown:sel=blueberry,cherry focus=SELECT fv=true
+  Home:sel=apple focus=SELECT fv=true
+  c:sel=apple focus=SELECT fv=true
+  End:sel=grape focus=SELECT fv=true
+  type-bl:sel=apple focus=SELECT fv=true
+  mouse: click0 sel=apple focus=SELECT fv=true | click2 sel=blueberry focus=SELECT fv=true | shift-click4 sel=blueberry,cherry,date focus=SELECT fv=true | ctrl-click0 sel=apple,blueberry,cherry,date focus=SELECT fv=true
+[base=false multiple button] 
+  Tab:sel=- focus=SELECT fv=true
+  ArrowDown:sel=apple focus=SELECT fv=true
+  ArrowDown:sel=banana focus=SELECT fv=true
+  Space:sel=banana focus=SELECT fv=true
+  ArrowDown:sel=blueberry focus=SELECT fv=true
+  Shift+ArrowDown:sel=blueberry,cherry focus=SELECT fv=true
+  Home:sel=apple focus=SELECT fv=true
+  c:sel=cherry focus=SELECT fv=true
+  End:sel=grape focus=SELECT fv=true
+  type-bl:sel=blueberry focus=SELECT fv=true
+  mouse: click0 sel=apple focus=SELECT fv=true | click2 sel=blueberry focus=SELECT fv=true | shift-click4 sel=blueberry,cherry,date focus=SELECT fv=true | ctrl-click0 sel=apple,blueberry,cherry,date focus=SELECT fv=true

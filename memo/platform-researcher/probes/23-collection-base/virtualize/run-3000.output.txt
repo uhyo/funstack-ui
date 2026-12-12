@@ -1,0 +1,22 @@
+
+### chromium 156.0.8078.4
+plain   {"mount":54,"painted":167,"nodes":12013,"update":15,"jump":32,"h":96048,"lastVisible":"2999","find":false,"afterFind":"-@scrollTop=0","axRows":"3001 (row 7777 in AX: false)"}
+        mount=42 painted=140 update=21 jump=31
+        mount=40 painted=134 update=21 jump=31
+cv      {"mount":46,"painted":100,"nodes":12013,"update":18,"jump":31,"h":96048,"lastVisible":"2999","find":false,"afterFind":"-@scrollTop=0","axRows":"3001 (row 7777 in AX: false)"}
+        mount=45 painted=109 update=24 jump=31
+        mount=46 painted=98 update=22 jump=31
+window  {"mount":6,"painted":16,"nodes":85,"update":32,"jump":32,"h":96048,"lastVisible":"2999","find":false,"afterFind":"-@scrollTop=0","axRows":"19 (row 7777 in AX: false)"}
+        mount=7 painted=20 update=31 jump=30
+        mount=6 painted=13 update=26 jump=32
+
+### firefox 157.0
+plain   {"mount":68,"painted":208,"nodes":12013,"update":25,"jump":30,"h":96051,"lastVisible":"2999","find":false,"afterFind":"-@scrollTop=0","axRows":"n/a"}
+        mount=55 painted=183 update=24 jump=31
+        mount=67 painted=215 update=18 jump=30
+cv      {"mount":67,"painted":192,"nodes":12013,"update":23,"jump":31,"h":96051,"lastVisible":"2999","find":false,"afterFind":"-@scrollTop=0","axRows":"n/a"}
+        mount=57 painted=179 update=28 jump=29
+        mount=63 painted=181 update=13 jump=31
+window  {"mount":4,"painted":33,"nodes":85,"update":15,"jump":30,"h":96051,"lastVisible":"2999","find":false,"afterFind":"-@scrollTop=0","axRows":"n/a"}
+        mount=5 painted=39 update=19 jump=31
+        mount=5 painted=38 update=29 jump=31

@@ -1,0 +1,27 @@
+
+### playwright-chromium 156.0.8078.4
+focusGroup in prototype: true lb.focusGroup = {"0":"listbox"}
+AX: listbox"Fruit"
+listbox keys: Tab->apple, ArrowDown->banana, ArrowDown->blueberry, ArrowDown->date, Tab->after, Shift+Tab->date, ArrowUp->blueberry, End->fig, Home->apple, f->apple, PageDown->apple, ArrowRight->apple, ArrowDown->banana, ArrowDown->blueberry
+after removing focused item: activeElement = BODY focusreset events: none
+Tab after removal -> after
+grid AX: grid"People" | row"Ann 31" | row"Bob 42" | row"Cy 27" | row"Name Age" | gridcell"Ann" | gridcell"31" | gridcell"Bob" | gridcell"42" | gridcell"Cy" | gridcell"27" | columnheader"Name" | columnheader"Age"
+grid keys: Tab->h1, ArrowRight->h1, ArrowDown->h1, ArrowDown->h1, ArrowLeft->h1, ArrowUp->h1, ArrowUp->h1, ArrowUp->h1, End->h1, Home->h1, Control+End->h1, Control+Home->h1, PageDown->h1
+
+### chrome-for-testing 159.0.8154.59
+focusGroup in prototype: true lb.focusGroup = {"0":"listbox"}
+AX: listbox"Fruit"
+listbox keys: Tab->apple, ArrowDown->banana, ArrowDown->blueberry, ArrowDown->date, Tab->after, Shift+Tab->date, ArrowUp->blueberry, End->fig, Home->apple, f->apple, PageDown->apple, ArrowRight->apple, ArrowDown->banana, ArrowDown->blueberry
+after removing focused item: activeElement = BODY focusreset events: none
+Tab after removal -> after
+grid AX: grid"People" | row"Ann 31" | row"Bob 42" | row"Cy 27" | row"Name Age" | gridcell"Ann" | gridcell"31" | gridcell"Bob" | gridcell"42" | gridcell"Cy" | gridcell"27" | columnheader"Name" | columnheader"Age"
+grid keys: Tab->h1, ArrowRight->h1, ArrowDown->h1, ArrowDown->h1, ArrowLeft->h1, ArrowUp->h1, ArrowUp->h1, ArrowUp->h1, End->h1, Home->h1, Control+End->h1, Control+Home->h1, PageDown->h1
+
+### chrome-for-testing +FocusgroupV2 159.0.8154.59
+focusGroup in prototype: true lb.focusGroup = {"0":"listbox"}
+AX: listbox"Fruit"
+listbox keys: Tab->apple, ArrowDown->banana, ArrowDown->blueberry, ArrowDown->date, Tab->after, Shift+Tab->date, ArrowUp->blueberry, End->fig, Home->apple, f->apple, PageDown->apple, ArrowRight->apple, ArrowDown->banana, ArrowDown->blueberry
+after removing focused item: activeElement = BODY focusreset events: none
+Tab after removal -> after
+grid AX: grid"People" | row"Ann 31" | row"Bob 42" | row"Cy 27" | row"Name Age" | gridcell"Ann" | gridcell"31" | gridcell"Bob" | gridcell"42" | gridcell"Cy" | gridcell"27" | columnheader"Name" | columnheader"Age"
+grid keys: Tab->h1, ArrowRight->h2, ArrowDown->a2, ArrowDown->b2, ArrowLeft->b1, ArrowUp->a1, ArrowUp->h1, ArrowUp->h1, End->h1, Home->h1, Control+End->h1, Control+Home->h1, PageDown->h1

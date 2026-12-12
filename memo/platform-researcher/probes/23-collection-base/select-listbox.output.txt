@@ -1,0 +1,100 @@
+
+### chromium 156.0.8078.4
+[base=false multiple] appearance: auto innerButtonsInDOM: 8 optionText: "*Apple desc 0x" height: 83
+[base=false multiple] Tab in {"sel":"-","focus":"SELECT","fv":true,"form":"-","log":""}
+[base=false multiple] ArrowDown        {"sel":"apple","focus":"SELECT","fv":true,"form":"apple","log":"input change"}
+[base=false multiple] ArrowDown        {"sel":"banana","focus":"SELECT","fv":true,"form":"banana","log":"input change"}
+[base=false multiple] Space            {"sel":"banana","focus":"SELECT","fv":true,"form":"banana","log":""}
+[base=false multiple] Shift+ArrowDown  {"sel":"banana,blueberry","focus":"SELECT","fv":true,"form":"banana,blueberry","log":"input change"}
+[base=false multiple] Control+Space    {"sel":"banana","focus":"SELECT","fv":true,"form":"banana","log":"input change"}
+[base=false multiple] End              {"sel":"grape","focus":"SELECT","fv":true,"form":"grape","log":"input change"}
+[base=false multiple] Home             {"sel":"apple","focus":"SELECT","fv":true,"form":"apple","log":"input change"}
+[base=false multiple] c                {"sel":"apple","focus":"SELECT","fv":true,"form":"apple","log":""}
+[base=false multiple] Control+a        {"sel":"apple,banana,blueberry,cherry,date,fig,grape","focus":"SELECT","fv":true,"form":"apple,banana,blueberry,cherry,date,fig,grape","log":"input change"}
+[base=false multiple] Enter            {"sel":"apple,banana,blueberry,cherry,date,fig,grape","focus":"SELECT","fv":true,"form":"apple,banana,blueberry,cherry,date,fig,grape","log":"submit"}
+[base=false multiple] type 'bl'        {"sel":"apple","focus":"SELECT","fv":true,"form":"apple","log":"input change"}
+[base=false multiple] click Apple      {"sel":"apple","focus":"SELECT","fv":true,"form":"apple","log":""}
+[base=false multiple] click Blueberry  {"sel":"blueberry","focus":"SELECT","fv":true,"form":"blueberry","log":"input change"}
+[base=false multiple] shift-click Date {"sel":"blueberry","focus":"BODY","fv":false,"form":"blueberry","log":""}
+[base=false multiple] ctrl-click Apple {"sel":"apple,blueberry","focus":"SELECT","fv":true,"form":"apple,blueberry","log":"input change"}
+[base=false multiple] inner <button> has no box
+[base=false multiple] AX button "before" invalid="false" focusable=true children: 1
+[base=false multiple] AX listbox "" invalid="false" focusable=true focused=true multiselectable=true orientation="vertical" required=false activedescendant=undefined children: 1
+[base=false multiple] AX StaticText "before"  children: 1
+[base=false multiple] AX option "*Apple desc 0x" focusable=true selected=true children: 0
+[base=false multiple] AX option "*Banana desc 1x" focusable=true selected=false children: 0
+[base=false multiple] AX option "*Blueberry desc 2x" focusable=true selected=true children: 0
+[base=false multiple] AX option "*Cherry desc 3x" focusable=true selected=false children: 0
+[base=false multiple] AX option "*Date desc 4x" focusable=true selected=false children: 0
+[base=true multiple] appearance: base-select innerButtonsInDOM: 8 optionText: "*Apple desc 0x" height: 98
+[base=true multiple] Tab in {"sel":"-","focus":"SELECT","fv":true,"form":"-","log":""}
+[base=true multiple] ArrowDown        {"sel":"-","focus":"SELECT","fv":true,"form":"-","log":""}
+[base=true multiple] ArrowDown        {"sel":"-","focus":"SELECT","fv":true,"form":"-","log":""}
+[base=true multiple] Space            {"sel":"-","focus":"SELECT","fv":true,"form":"-","log":""}
+[base=true multiple] Shift+ArrowDown  {"sel":"-","focus":"SELECT","fv":true,"form":"-","log":""}
+[base=true multiple] Control+Space    {"sel":"-","focus":"SELECT","fv":true,"form":"-","log":""}
+[base=true multiple] End              {"sel":"-","focus":"SELECT","fv":true,"form":"-","log":""}
+[base=true multiple] Home             {"sel":"-","focus":"SELECT","fv":true,"form":"-","log":""}
+[base=true multiple] c                {"sel":"-","focus":"SELECT","fv":true,"form":"-","log":""}
+[base=true multiple] Control+a        {"sel":"apple,banana,blueberry,cherry,date,fig,grape","focus":"SELECT","fv":true,"form":"apple,banana,blueberry,cherry,date,fig,grape","log":"input change"}
+[base=true multiple] Enter            {"sel":"apple,banana,blueberry,cherry,date,fig,grape","focus":"SELECT","fv":true,"form":"apple,banana,blueberry,cherry,date,fig,grape","log":""}
+[base=true multiple] type 'bl'        {"sel":"apple,banana,blueberry,cherry,date,fig,grape","focus":"SELECT","fv":true,"form":"apple,banana,blueberry,cherry,date,fig,grape","log":""}
+[base=true multiple] click Apple      {"sel":"banana,blueberry,cherry,date,fig,grape","focus":"OPTION:apple","fv":false,"form":"banana,blueberry,cherry,date,fig,grape","log":"input change"}
+[base=true multiple] click Blueberry  {"sel":"banana,cherry,date,fig,grape","focus":"OPTION:blueberry","fv":false,"form":"banana,cherry,date,fig,grape","log":"input change"}
+[base=true multiple] shift-click Date {"sel":"banana,cherry,date,fig,grape","focus":"BODY","fv":false,"form":"banana,cherry,date,fig,grape","log":""}
+[base=true multiple] ctrl-click Apple {"sel":"apple,banana,cherry,date,fig,grape","focus":"OPTION:apple","fv":false,"form":"apple,banana,cherry,date,fig,grape","log":"input change"}
+[base=true multiple] click inner <button>: clicks 1 {"sel":"banana,cherry,date,fig,grape","focus":"BUTTON.inner","fv":false,"form":"banana,cherry,date,fig,grape","log":"input change"}
+[base=true multiple] AX button "before" invalid="false" focusable=true children: 1
+[base=true multiple] AX listbox "" invalid="false" focusable=true multiselectable=true orientation="vertical" required=false activedescendant=undefined children: 1
+[base=true multiple] AX StaticText "before"  children: 1
+[base=true multiple] AX option "*Apple desc 0x" focusable=true selected=false children: 0
+[base=true multiple] AX option "*Banana desc 1x" focusable=true selected=true children: 0
+[base=true multiple] AX option "*Blueberry desc 2x" focusable=true selected=false children: 0
+[base=true multiple] AX option "*Cherry desc 3x" focusable=true selected=true children: 0
+[base=true multiple] AX option "*Date desc 4x" focusable=true selected=true children: 0
+[base=true size=6] appearance: base-select innerButtonsInDOM: 8 optionText: "*Apple desc 0x" height: 146
+[base=true size=6] Tab in {"sel":"-","focus":"SELECT","fv":true,"form":"-","log":""}
+[base=true size=6] ArrowDown        {"sel":"-","focus":"SELECT","fv":true,"form":"-","log":""}
+[base=true size=6] ArrowDown        {"sel":"-","focus":"SELECT","fv":true,"form":"-","log":""}
+[base=true size=6] Space            {"sel":"-","focus":"SELECT","fv":true,"form":"-","log":""}
+[base=true size=6] Shift+ArrowDown  {"sel":"-","focus":"SELECT","fv":true,"form":"-","log":""}
+[base=true size=6] Control+Space    {"sel":"-","focus":"SELECT","fv":true,"form":"-","log":""}
+[base=true size=6] End              {"sel":"-","focus":"SELECT","fv":true,"form":"-","log":""}
+[base=true size=6] Home             {"sel":"-","focus":"SELECT","fv":true,"form":"-","log":""}
+[base=true size=6] c                {"sel":"-","focus":"SELECT","fv":true,"form":"-","log":""}
+[base=true size=6] Control+a        {"sel":"-","focus":"SELECT","fv":true,"form":"-","log":""}
+[base=true size=6] Enter            {"sel":"-","focus":"SELECT","fv":true,"form":"-","log":""}
+[base=true size=6] type 'bl'        {"sel":"-","focus":"SELECT","fv":true,"form":"-","log":""}
+[base=true size=6] click Apple      {"sel":"apple","focus":"OPTION:apple","fv":false,"form":"apple","log":"input change"}
+[base=true size=6] click Blueberry  {"sel":"blueberry","focus":"OPTION:blueberry","fv":false,"form":"blueberry","log":"input change"}
+[base=true size=6] shift-click Date {"sel":"date","focus":"OPTION:date","fv":false,"form":"date","log":"input change"}
+[base=true size=6] ctrl-click Apple {"sel":"apple","focus":"OPTION:apple","fv":false,"form":"apple","log":"input change"}
+[base=true size=6] click inner <button>: clicks 1 {"sel":"-","focus":"BUTTON.inner","fv":false,"form":"-","log":"input change"}
+[base=true size=6] AX button "before" invalid="false" focusable=true children: 1
+[base=true size=6] AX listbox "" invalid="false" focusable=true multiselectable=false orientation="vertical" required=false children: 1
+[base=true size=6] AX StaticText "before"  children: 1
+[base=true size=6] AX option "*Apple desc 0x" focusable=true selected=false children: 0
+[base=true size=6] AX option "*Banana desc 1x" focusable=true selected=false children: 0
+[base=true size=6] AX option "*Blueberry desc 2x" focusable=true selected=false children: 0
+[base=true size=6] AX option "*Cherry desc 3x" focusable=true selected=false children: 0
+[base=true size=6] AX option "*Date desc 4x" focusable=true selected=false children: 0
+
+### firefox 157.0
+[base=false multiple] appearance: auto innerButtonsInDOM: 8 optionText: "*Apple desc 0x" height: 114
+[base=false multiple] Tab in {"sel":"-","focus":"SELECT","fv":true,"form":"-","log":""}
+[base=false multiple] ArrowDown        {"sel":"apple","focus":"SELECT","fv":true,"form":"apple","log":"input change"}
+[base=false multiple] ArrowDown        {"sel":"banana","focus":"SELECT","fv":true,"form":"banana","log":"input change"}
+[base=false multiple] Space            {"sel":"banana","focus":"SELECT","fv":true,"form":"banana","log":""}
+[base=false multiple] Shift+ArrowDown  {"sel":"banana,blueberry","focus":"SELECT","fv":true,"form":"banana,blueberry","log":"input change"}
+[base=false multiple] Control+Space    {"sel":"banana","focus":"SELECT","fv":true,"form":"banana","log":"input change"}
+[base=false multiple] End              {"sel":"grape","focus":"SELECT","fv":true,"form":"grape","log":"input change"}
+[base=false multiple] Home             {"sel":"apple","focus":"SELECT","fv":true,"form":"apple","log":"input change"}
+[base=false multiple] c                {"sel":"apple","focus":"SELECT","fv":true,"form":"apple","log":""}
+[base=false multiple] Control+a        {"sel":"apple,banana,blueberry,cherry,date,fig,grape","focus":"SELECT","fv":true,"form":"apple,banana,blueberry,cherry,date,fig,grape","log":"input change"}
+[base=false multiple] Enter            {"sel":"apple","focus":"SELECT","fv":true,"form":"apple","log":"input change"}
+[base=false multiple] type 'bl'        {"sel":"apple","focus":"SELECT","fv":true,"form":"apple","log":""}
+[base=false multiple] click Apple      {"sel":"apple","focus":"SELECT","fv":true,"form":"apple","log":""}
+[base=false multiple] click Blueberry  {"sel":"blueberry","focus":"SELECT","fv":true,"form":"blueberry","log":"input change"}
+[base=false multiple] shift-click Date {"sel":"blueberry","focus":"BODY","fv":false,"form":"blueberry","log":""}
+[base=false multiple] ctrl-click Apple {"sel":"apple,blueberry","focus":"SELECT","fv":false,"form":"apple,blueberry","log":"input change"}
+[base=false multiple] click inner <button>: clicks 1 {"sel":"apple","focus":"BUTTON.inner","fv":false,"form":"apple","log":"input change"}

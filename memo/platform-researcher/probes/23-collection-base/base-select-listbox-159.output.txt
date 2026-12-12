@@ -1,0 +1,180 @@
+
+### playwright-chromium 156.0.8078.4
+[size=5 preselect=false]
+  Tab: sel=- focus=OPTION:apple fv=true
+  ArrowDown: sel=- focus=OPTION:banana fv=true
+  ArrowDown: sel=- focus=OPTION:blueberry fv=true
+  Space: sel=blueberry focus=OPTION:blueberry fv=true
+  ArrowDown: sel=blueberry focus=OPTION:cherry fv=true
+  Shift+ArrowDown: sel=blueberry focus=OPTION:cherry fv=true
+  End: sel=blueberry focus=OPTION:date fv=true
+  Home: sel=blueberry focus=OPTION:apple fv=true
+  Control+a: sel=blueberry focus=OPTION:apple fv=true
+  b: sel=blueberry focus=OPTION:banana fv=true
+  Tab: sel=blueberry focus=BUTTON#after fv=true
+  Shift+Tab: sel=blueberry focus=OPTION:blueberry fv=true
+  click Apple: sel=apple focus=OPTION:apple fv=false
+  ArrowDown: sel=apple focus=OPTION:banana fv=true
+  ArrowDown: sel=apple focus=OPTION:blueberry fv=true
+  Space: sel=blueberry focus=OPTION:blueberry fv=true
+  Shift+ArrowDown: sel=blueberry focus=OPTION:blueberry fv=true
+  c: sel=blueberry focus=OPTION:blueberry fv=true
+  Tab: sel=blueberry focus=BUTTON#after fv=true
+  Shift+Tab: sel=blueberry focus=OPTION:blueberry fv=true
+  AX focused: RootWebArea "" focusable=true focused=true url="about:blank"
+[size=5 preselect=true]
+  Tab: sel=blueberry focus=OPTION:blueberry fv=true
+  ArrowDown: sel=blueberry focus=OPTION:cherry fv=true
+  ArrowDown: sel=blueberry focus=OPTION:date fv=true
+  Space: sel=date focus=OPTION:date fv=true
+  ArrowDown: sel=date focus=OPTION:date fv=true
+  Shift+ArrowDown: sel=date focus=OPTION:date fv=true
+  End: sel=date focus=OPTION:date fv=true
+  Home: sel=date focus=OPTION:apple fv=true
+  Control+a: sel=date focus=OPTION:apple fv=true
+  b: sel=date focus=OPTION:banana fv=true
+  Tab: sel=date focus=BUTTON#after fv=true
+  Shift+Tab: sel=date focus=OPTION:date fv=true
+  click Apple: sel=apple focus=OPTION:apple fv=false
+  ArrowDown: sel=apple focus=OPTION:banana fv=true
+  ArrowDown: sel=apple focus=OPTION:blueberry fv=true
+  Space: sel=blueberry focus=OPTION:blueberry fv=true
+  Shift+ArrowDown: sel=blueberry focus=OPTION:blueberry fv=true
+  c: sel=blueberry focus=OPTION:blueberry fv=true
+  Tab: sel=blueberry focus=BUTTON#after fv=true
+  Shift+Tab: sel=blueberry focus=OPTION:blueberry fv=true
+  AX focused: RootWebArea "" focusable=true focused=true url="about:blank"
+[multiple preselect=false]
+  Tab: sel=- focus=SELECT#s fv=true
+  ArrowDown: sel=- focus=SELECT#s fv=true
+  ArrowDown: sel=- focus=SELECT#s fv=true
+  Space: sel=- focus=SELECT#s fv=true
+  ArrowDown: sel=- focus=SELECT#s fv=true
+  Shift+ArrowDown: sel=- focus=SELECT#s fv=true
+  End: sel=- focus=SELECT#s fv=true
+  Home: sel=- focus=SELECT#s fv=true
+  Control+a: sel=apple,banana,blueberry,cherry,date focus=SELECT#s fv=true
+  b: sel=apple,banana,blueberry,cherry,date focus=SELECT#s fv=true
+  Tab: sel=apple,banana,blueberry,cherry,date focus=OPTION:apple fv=true
+  Shift+Tab: sel=apple,banana,blueberry,cherry,date focus=SELECT#s fv=true
+  click Apple: sel=banana,blueberry,cherry,date focus=OPTION:apple fv=false
+  ArrowDown: sel=banana,blueberry,cherry,date focus=OPTION:banana fv=true
+  ArrowDown: sel=banana,blueberry,cherry,date focus=OPTION:blueberry fv=true
+  Space: sel=banana,cherry,date focus=OPTION:blueberry fv=true
+  Shift+ArrowDown: sel=banana,cherry,date focus=OPTION:blueberry fv=true
+  c: sel=banana,cherry,date focus=OPTION:cherry fv=true
+  Tab: sel=banana,cherry,date focus=BUTTON#after fv=true
+  Shift+Tab: sel=banana,cherry,date focus=OPTION:banana fv=true
+  AX focused: RootWebArea "" focusable=true focused=true url="about:blank"
+[multiple preselect=true]
+  Tab: sel=blueberry focus=SELECT#s fv=true
+  ArrowDown: sel=blueberry focus=SELECT#s fv=true
+  ArrowDown: sel=blueberry focus=SELECT#s fv=true
+  Space: sel=blueberry focus=SELECT#s fv=true
+  ArrowDown: sel=blueberry focus=SELECT#s fv=true
+  Shift+ArrowDown: sel=blueberry focus=SELECT#s fv=true
+  End: sel=blueberry focus=SELECT#s fv=true
+  Home: sel=blueberry focus=SELECT#s fv=true
+  Control+a: sel=apple,banana,blueberry,cherry,date focus=SELECT#s fv=true
+  b: sel=apple,banana,blueberry,cherry,date focus=SELECT#s fv=true
+  Tab: sel=apple,banana,blueberry,cherry,date focus=OPTION:apple fv=true
+  Shift+Tab: sel=apple,banana,blueberry,cherry,date focus=SELECT#s fv=true
+  click Apple: sel=banana,blueberry,cherry,date focus=OPTION:apple fv=false
+  ArrowDown: sel=banana,blueberry,cherry,date focus=OPTION:banana fv=true
+  ArrowDown: sel=banana,blueberry,cherry,date focus=OPTION:blueberry fv=true
+  Space: sel=banana,cherry,date focus=OPTION:blueberry fv=true
+  Shift+ArrowDown: sel=banana,cherry,date focus=OPTION:blueberry fv=true
+  c: sel=banana,cherry,date focus=OPTION:cherry fv=true
+  Tab: sel=banana,cherry,date focus=BUTTON#after fv=true
+  Shift+Tab: sel=banana,cherry,date focus=OPTION:banana fv=true
+  AX focused: RootWebArea "" focusable=true focused=true url="about:blank"
+
+### chrome-for-testing 159.0.8154.59
+[size=5 preselect=false]
+  Tab: sel=- focus=OPTION:apple fv=true
+  ArrowDown: sel=- focus=OPTION:banana fv=true
+  ArrowDown: sel=- focus=OPTION:blueberry fv=true
+  Space: sel=blueberry focus=OPTION:blueberry fv=true
+  ArrowDown: sel=blueberry focus=OPTION:cherry fv=true
+  Shift+ArrowDown: sel=blueberry focus=OPTION:cherry fv=true
+  End: sel=blueberry focus=OPTION:date fv=true
+  Home: sel=blueberry focus=OPTION:apple fv=true
+  Control+a: sel=blueberry focus=OPTION:apple fv=true
+  b: sel=blueberry focus=OPTION:banana fv=true
+  Tab: sel=blueberry focus=BUTTON#after fv=true
+  Shift+Tab: sel=blueberry focus=OPTION:blueberry fv=true
+  click Apple: sel=apple focus=OPTION:apple fv=false
+  ArrowDown: sel=apple focus=OPTION:banana fv=true
+  ArrowDown: sel=apple focus=OPTION:blueberry fv=true
+  Space: sel=blueberry focus=OPTION:blueberry fv=true
+  Shift+ArrowDown: sel=blueberry focus=OPTION:blueberry fv=true
+  c: sel=blueberry focus=OPTION:blueberry fv=true
+  Tab: sel=blueberry focus=BUTTON#after fv=true
+  Shift+Tab: sel=blueberry focus=OPTION:blueberry fv=true
+  AX focused: RootWebArea "" focusable=true focused=true url="about:blank"
+[size=5 preselect=true]
+  Tab: sel=blueberry focus=OPTION:blueberry fv=true
+  ArrowDown: sel=blueberry focus=OPTION:cherry fv=true
+  ArrowDown: sel=blueberry focus=OPTION:date fv=true
+  Space: sel=date focus=OPTION:date fv=true
+  ArrowDown: sel=date focus=OPTION:date fv=true
+  Shift+ArrowDown: sel=date focus=OPTION:date fv=true
+  End: sel=date focus=OPTION:date fv=true
+  Home: sel=date focus=OPTION:apple fv=true
+  Control+a: sel=date focus=OPTION:apple fv=true
+  b: sel=date focus=OPTION:banana fv=true
+  Tab: sel=date focus=BUTTON#after fv=true
+  Shift+Tab: sel=date focus=OPTION:date fv=true
+  click Apple: sel=apple focus=OPTION:apple fv=false
+  ArrowDown: sel=apple focus=OPTION:banana fv=true
+  ArrowDown: sel=apple focus=OPTION:blueberry fv=true
+  Space: sel=blueberry focus=OPTION:blueberry fv=true
+  Shift+ArrowDown: sel=blueberry focus=OPTION:blueberry fv=true
+  c: sel=blueberry focus=OPTION:blueberry fv=true
+  Tab: sel=blueberry focus=BUTTON#after fv=true
+  Shift+Tab: sel=blueberry focus=OPTION:blueberry fv=true
+  AX focused: RootWebArea "" focusable=true focused=true url="about:blank"
+[multiple preselect=false]
+  Tab: sel=- focus=SELECT#s fv=true
+  ArrowDown: sel=- focus=SELECT#s fv=true
+  ArrowDown: sel=- focus=SELECT#s fv=true
+  Space: sel=- focus=SELECT#s fv=true
+  ArrowDown: sel=- focus=SELECT#s fv=true
+  Shift+ArrowDown: sel=- focus=SELECT#s fv=true
+  End: sel=- focus=SELECT#s fv=true
+  Home: sel=- focus=SELECT#s fv=true
+  Control+a: sel=apple,banana,blueberry,cherry,date focus=SELECT#s fv=true
+  b: sel=apple,banana,blueberry,cherry,date focus=SELECT#s fv=true
+  Tab: sel=apple,banana,blueberry,cherry,date focus=OPTION:apple fv=true
+  Shift+Tab: sel=apple,banana,blueberry,cherry,date focus=SELECT#s fv=true
+  click Apple: sel=banana,blueberry,cherry,date focus=OPTION:apple fv=false
+  ArrowDown: sel=banana,blueberry,cherry,date focus=OPTION:banana fv=true
+  ArrowDown: sel=banana,blueberry,cherry,date focus=OPTION:blueberry fv=true
+  Space: sel=banana,cherry,date focus=OPTION:blueberry fv=true
+  Shift+ArrowDown: sel=banana,cherry,date focus=OPTION:blueberry fv=true
+  c: sel=banana,cherry,date focus=OPTION:cherry fv=true
+  Tab: sel=banana,cherry,date focus=BUTTON#after fv=true
+  Shift+Tab: sel=banana,cherry,date focus=OPTION:banana fv=true
+  AX focused: RootWebArea "" focusable=true focused=true url="about:blank"
+[multiple preselect=true]
+  Tab: sel=blueberry focus=SELECT#s fv=true
+  ArrowDown: sel=blueberry focus=SELECT#s fv=true
+  ArrowDown: sel=blueberry focus=SELECT#s fv=true
+  Space: sel=blueberry focus=SELECT#s fv=true
+  ArrowDown: sel=blueberry focus=SELECT#s fv=true
+  Shift+ArrowDown: sel=blueberry focus=SELECT#s fv=true
+  End: sel=blueberry focus=SELECT#s fv=true
+  Home: sel=blueberry focus=SELECT#s fv=true
+  Control+a: sel=apple,banana,blueberry,cherry,date focus=SELECT#s fv=true
+  b: sel=apple,banana,blueberry,cherry,date focus=SELECT#s fv=true
+  Tab: sel=apple,banana,blueberry,cherry,date focus=OPTION:apple fv=true
+  Shift+Tab: sel=apple,banana,blueberry,cherry,date focus=SELECT#s fv=true
+  click Apple: sel=banana,blueberry,cherry,date focus=OPTION:apple fv=false
+  ArrowDown: sel=banana,blueberry,cherry,date focus=OPTION:banana fv=true
+  ArrowDown: sel=banana,blueberry,cherry,date focus=OPTION:blueberry fv=true
+  Space: sel=banana,cherry,date focus=OPTION:blueberry fv=true
+  Shift+ArrowDown: sel=banana,cherry,date focus=OPTION:blueberry fv=true
+  c: sel=banana,cherry,date focus=OPTION:cherry fv=true
+  Tab: sel=banana,cherry,date focus=BUTTON#after fv=true
+  Shift+Tab: sel=banana,cherry,date focus=OPTION:banana fv=true
+  AX focused: RootWebArea "" focusable=true focused=true url="about:blank"
