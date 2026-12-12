@@ -202,7 +202,10 @@ export function useRealFocus({ registry, isSelected }: RealFocusOptions): RealFo
     listenerRef.current = listener;
   });
 
-  // The repair of 17.5 (see `unregistering`), else rule 4 (see `registered`).
+  // The repair of 17.5 (see `unregistering`), else rule 4 (see `registered`). Only this effect
+  // clears `repair`: if the Root is hidden by `<Activity>` in the same sync pass, it runs on
+  // reveal, and the container's hand-over stays suppressed until then (focus is not in a hidden
+  // subtree meanwhile, so nothing is lost).
   useLayoutEffect(() => {
     const pending = repair.current;
     repair.current = null;

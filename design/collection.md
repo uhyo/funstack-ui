@@ -222,10 +222,15 @@ else happens: no key moves, no click selects, and a form posts the server-render
 is no JS-free mode for a collection.
 
 Items register in layout effects, so the server render and the hydrating one count none. Until
-the registry's first commit the container is **busy** (`aria-busy="true"`) and **not empty**
+the registry has **settled** the container is **busy** (`aria-busy="true"`) and **not empty**
 (no `data-empty`, no `Empty`): the server cannot tell a list of items from an empty one, and a
-server-rendered Suspense fallback is then announced as loading. The first commit settles both
-before paint.
+server-rendered Suspense fallback is then announced as loading. The registry settles at its
+first commit, unless the container then holds server content that has not registered: an item
+element (`role="option"`, `treeitem`, ...) or a `Status` row (`role="none"`) with no `Status`
+registered, outside an `<Activity>`-hidden subtree. That is a Suspense boundary inside the
+container that selective hydration has not reached yet (its server options, or its server
+fallback in a streamed boundary still pending). It settles once a commit's registrations, or a
+change of the container's subtree, leave no such content. Both checks run before paint.
 
 ### 17.10 Layering
 

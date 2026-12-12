@@ -474,7 +474,7 @@ export function ListboxPage() {
       <BehaviourSection
         id="before-hydration"
         summary={
-          "The server HTML has the listbox, its options and the hidden inputs, so a form posts the server value. The options are not interactive before hydration: no key or click handling. Until hydration the List is `aria-busy` and never `data-empty`, and `Empty` does not render: the server cannot know which options will mount."
+          "The server HTML has the listbox, its options and the hidden inputs, so a form posts the server value. The options are not interactive before hydration: no key or click handling. Until hydration, and while a Suspense boundary inside the List still holds server HTML that has not hydrated, the List is `aria-busy` and never `data-empty`, and `Empty` does not render: the server cannot know which options will mount."
         }
       />
 

@@ -50,6 +50,8 @@ export interface ListboxContextValue {
   readonly registerStatus: () => () => void;
   /** Registers a mounted `Listbox.Label`. */
   readonly registerLabel: () => () => void;
+  /** The List's ref: server content not registered yet keeps the List busy (collection.md 17.9). */
+  readonly observeServerContent: (container: HTMLElement) => () => void;
   /** Registers a mounted `Listbox.Empty`. */
   readonly registerEmpty: () => () => void;
   /** The List's `keydown` (listbox.md 5). */

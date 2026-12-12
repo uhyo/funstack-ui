@@ -122,12 +122,18 @@ export function ListboxList({ className, style, children, render, ...rest }: Lis
     { resolveIds: true },
   );
   const { attachContainer } = focus;
+  const { observeServerContent } = ctx;
   const ref = useCallback(
     (element: HTMLElement) => {
       checkName?.(element);
-      return attachContainer(element);
+      const detach = attachContainer(element);
+      const unobserve = observeServerContent(element);
+      return () => {
+        unobserve();
+        detach();
+      };
     },
-    [attachContainer, checkName],
+    [attachContainer, checkName, observeServerContent],
   );
   const mergedRef = useMergedRefs<HTMLElement>(ref, field.ref);
 

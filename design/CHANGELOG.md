@@ -24226,3 +24226,29 @@ the committed selection, and one ArrowDown keydown):
 
 The development-build figures of the previous entry (Firefox about 700 ms locally, 239 ms in
 CI) are React's development overhead.
+
+## 2026-12-13, #319: a Suspense boundary inside the List under selective hydration (`dev/319`)
+
+**Amended.** `design/collection.md` 17.9. "Busy and not empty until the first commit" left a
+gap: React hydrates the shell first, so after the shell's commit a Suspense boundary inside the
+List could still hold server options (or a server `Status` fallback) that had not registered.
+The List then dropped `aria-busy`, rendered `data-empty` and showed `Empty` next to visible
+server options for at least one painted frame (Chromium and Firefox, review). The rule is now
+"until the registry has settled": at the container's first attach the registry looks for
+`role="option"` elements without a registration, and `role="none"` rows while no `Status` is
+registered, outside `<Activity>`-hidden subtrees (an inline `display: none`). While any are
+found it stays unsettled; it checks again after each commit whose counts change (one scan per
+commit) and after each change of the container's subtree (a `MutationObserver`, connected only
+while server content is pending: a boundary may also be rendered on the client and replace its
+server HTML without a registration).
+
+Rows (`listbox.test.tsx`): server options in a boundary that hydrates later, and a server
+`Status` in one, both busy, never `data-empty`, no `Empty` in any commit (both fail without the
+change); a `Status` fallback from a server render that could not wait. A streamed row
+(`listbox-ssr-stream.test.tsx`, isolated): the shell with the boundary pending. In jsdom the
+Root's first update after hydration reaches the dehydrated boundary and React renders it on the
+client, so that row passes either way; it guards against an idle or empty commit.
+
+Also: the repair state of 17.5 is cleared only by the Root's tick effect; a Root hidden by
+`<Activity>` in the same pass keeps the hand-over suppressed until it is revealed (a code
+comment, no change).

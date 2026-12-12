@@ -11,4 +11,5 @@ export const isolatedTestFiles = [
   "src/**/*-transition-types.test.tsx",
   "src/csp/csp.test.tsx",
   "src/internal/render-lazy-ssr.test.tsx",
+  "src/listbox/listbox-ssr-stream.test.tsx",
 ];

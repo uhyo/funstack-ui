@@ -8,11 +8,16 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { Suspense, startTransition, useOptimistic, useState } from "react";
 import type { ReactNode } from "react";
+import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
+import { onCleanup } from "../__tests__/cleanups.js";
 import { describe, expect, it, vi } from "vitest";
 import { listboxMultipleDriver, listboxSingleDriver } from "../__tests__/drivers/listbox.js";
 import {
+  Gate,
   createSuspender,
+  fulfilledPromise,
+  hydrationGate,
   deferred,
   ErrorCatcher,
   expectNotPending,
@@ -233,6 +238,137 @@ describe("Listbox (jsdom)", () => {
       expect(list()).toHaveAttribute("data-empty", "");
       expect(list()).not.toHaveAttribute("aria-busy");
       expect(screen.getByTestId("empty")).toHaveTextContent("Nothing");
+    });
+
+    describe("selective hydration of a Suspense boundary in the List (17.9)", () => {
+      function Late({ gate }: { gate: Promise<void> }): ReactNode {
+        return (
+          <Listbox.Root>
+            <Listbox.List aria-label="Fruits">
+              <Suspense fallback={<Listbox.Status>Loading</Listbox.Status>}>
+                <Gate promise={gate}>
+                  <Fruits />
+                </Gate>
+              </Suspense>
+            </Listbox.List>
+            <Listbox.Empty data-testid="empty">Nothing</Listbox.Empty>
+          </Listbox.Root>
+        );
+      }
+
+      /** Every state the List showed: one entry per attribute change or Empty insertion. */
+      function recordStates(host: Element) {
+        const seen: string[] = [];
+        const record = () => {
+          const box = host.querySelector('[role="listbox"]');
+          if (box === null) return;
+          seen.push(
+            [
+              box.getAttribute("aria-busy") === "true" ? "busy" : "idle",
+              box.hasAttribute("data-empty") ? "empty" : "-",
+              host.textContent?.includes("Nothing") === true ? "Empty" : "-",
+            ].join(" "),
+          );
+        };
+        const mo = new MutationObserver(record);
+        mo.observe(host, { attributes: true, childList: true, subtree: true });
+        return {
+          seen,
+          stop: () => {
+            mo.takeRecords();
+            mo.disconnect();
+          },
+          record,
+        };
+      }
+
+      it("server options in a boundary that hydrates later: busy and not empty until it does", async () => {
+        const g = hydrationGate();
+        const { container } = await hydrateFromServer(<Late gate={fulfilledPromise()} />, {
+          client: <Late gate={g.promise} />,
+          inAct: true,
+        });
+        const states = recordStates(container);
+        // The shell committed; the boundary still holds the server options.
+        await flushTasks(2);
+        states.record();
+        expect(list()).toHaveAttribute("aria-busy", "true");
+        expect(list()).not.toHaveAttribute("data-empty");
+        expect(screen.queryByTestId("empty")).toBeNull();
+        await act(async () => g.open());
+        await flushTasks(2);
+        states.record();
+        states.stop();
+        expect(list()).not.toHaveAttribute("aria-busy");
+        expect(list()).not.toHaveAttribute("data-empty");
+        expect(screen.queryByTestId("empty")).toBeNull();
+        expect(states.seen.filter((x) => x.includes("empty") || x.includes("Empty"))).toEqual([]);
+        expect(opt("apple")).toBeInTheDocument();
+      });
+
+      it("a server-rendered Status inside a boundary that hydrates later keeps the List busy", async () => {
+        function LateStatus({ gate }: { gate: Promise<void> }): ReactNode {
+          return (
+            <Listbox.Root>
+              <Listbox.List aria-label="Fruits">
+                <Suspense fallback={null}>
+                  <Gate promise={gate}>
+                    <Listbox.Status>Loading</Listbox.Status>
+                  </Gate>
+                </Suspense>
+              </Listbox.List>
+              <Listbox.Empty data-testid="empty">Nothing</Listbox.Empty>
+            </Listbox.Root>
+          );
+        }
+        const g = hydrationGate();
+        await hydrateFromServer(<LateStatus gate={fulfilledPromise()} />, {
+          client: <LateStatus gate={g.promise} />,
+          inAct: true,
+        });
+        await flushTasks(2);
+        expect(list()).toHaveAttribute("aria-busy", "true");
+        expect(list()).not.toHaveAttribute("data-empty");
+        expect(screen.queryByTestId("empty")).toBeNull();
+        await act(async () => g.open());
+        await flushTasks(2);
+        // Hydrated: the Status registered, still loading.
+        expect(list()).toHaveAttribute("aria-busy", "true");
+      });
+
+      it("a server Status fallback in a pending boundary: busy and no Empty until the options arrive", async () => {
+        const g = hydrationGate();
+        const silence = vi.spyOn(console, "error").mockImplementation(() => {});
+        const container = document.createElement("div");
+        container.innerHTML = renderToString(<Late gate={g.promise} />);
+        silence.mockRestore();
+        expect(container.querySelector('[role="none"]')?.textContent).toBe("Loading");
+        document.body.append(container);
+        const states = recordStates(container);
+        // renderToString cannot wait: the boundary is rendered on the client (a recoverable
+        // error), and suspends there again until the gate opens.
+        let root!: ReturnType<typeof hydrateRoot>;
+        await act(async () => {
+          root = hydrateRoot(container, <Late gate={g.promise} />, {
+            onRecoverableError: () => {},
+          });
+        });
+        onCleanup(() => {
+          act(() => root.unmount());
+          container.remove();
+        });
+        await flushTasks(2);
+        states.record();
+        expect(list()).toHaveAttribute("aria-busy", "true");
+        expect(screen.queryByTestId("empty")).toBeNull();
+        await act(async () => g.open());
+        await flushTasks(2);
+        states.record();
+        states.stop();
+        expect(list()).not.toHaveAttribute("aria-busy");
+        expect(opt("apple")).toBeInTheDocument();
+        expect(states.seen.filter((x) => x.includes("empty") || x.includes("Empty"))).toEqual([]);
+      });
     });
 
     it("hydrates without an error, and the keys work after hydration", async () => {

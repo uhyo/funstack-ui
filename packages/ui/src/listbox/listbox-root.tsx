@@ -334,12 +334,13 @@ export function ListboxRoot(publicProps: ListboxRootProps) {
   const { present: hasLabel, register: registerLabel } = usePartPresence();
   // While it renders, the Empty after the List describes the List (listbox.md 6).
   const { present: hasEmpty, register: registerEmpty } = usePartPresence();
-  // A Status inside the List is a Suspense fallback: the options are loading (17.8). Before the
-  // first commit (the server HTML, the hydrating render) the counts are not known: the List is
+  // A Status inside the List is a Suspense fallback: the options are loading (17.8). Until the
+  // registry has settled (the server HTML, the hydrating render, and a Suspense boundary in the
+  // List whose server HTML has not hydrated yet) the counts are not known: the List is
   // busy and not empty (17.9), so a server-rendered fallback is busy and no Empty shows under
   // server-rendered options.
-  const loading = !registry.committed || registry.statusCount > 0;
-  const empty = registry.committed && registry.itemCount === 0 && registry.statusCount === 0;
+  const loading = !registry.settled || registry.statusCount > 0;
+  const empty = registry.settled && registry.itemCount === 0 && registry.statusCount === 0;
 
   // --- Form: hidden inputs, reset (listbox.md 7) ---------------------------------------------
 
@@ -499,6 +500,7 @@ export function ListboxRoot(publicProps: ListboxRootProps) {
     registerStatus: registry.registerStatus,
     registerLabel,
     registerEmpty,
+    observeServerContent: registry.observeServerContent,
     keyDown,
     optionEvents,
   };

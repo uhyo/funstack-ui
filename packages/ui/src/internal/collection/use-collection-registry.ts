@@ -58,10 +58,16 @@ export interface CollectionRegistry {
   /** How many items are mounted, as of this render (`Empty`, `data-empty`). */
   readonly itemCount: number;
   /**
-   * The registrations of the first commit are in: `false` on the server and in the hydrating
-   * render, when the counts below are 0 whatever is mounted (17.9).
+   * The counts below describe what is mounted (17.9): `false` on the server, in the hydrating
+   * render, and after it while server-rendered items or a server-rendered `Status` are in the
+   * container without a registration (a Suspense boundary inside it not hydrated yet).
    */
-  readonly committed: boolean;
+  readonly settled: boolean;
+  /**
+   * Call from the container's ref callback: looks for server content that has not registered
+   * (17.9) and keeps `settled` false until it has, or has left the DOM. Returns the cleanup.
+   */
+  readonly observeServerContent: (container: HTMLElement) => () => void;
   /** How many `Status` parts are mounted inside the container, as of this render (loading). */
   readonly statusCount: number;
   /** The same count, current before the re-render a registration scheduled (effects only). */
@@ -159,9 +165,80 @@ export function useCollectionRegistry(
     setCommitted(true);
   }, []);
 
+  // Selective hydration: the shell commits while a Suspense boundary inside the container still
+  // holds server HTML (options, or a Status fallback) that has not registered. Until it does, or
+  // leaves the DOM, the counts say nothing (17.9).
+  const [serverPending, setServerPending] = useState(false);
+  const committedAttach = useRef(false);
+  const pendingContainer = useRef<HTMLElement | null>(null);
+  const scanServerContent = useCallback((): boolean => {
+    const container = pendingContainer.current;
+    if (container === null || !container.isConnected) return false;
+    const registered = new Set<Element>();
+    for (const entry of items.values()) registered.add(entry.element);
+    for (const option of container.querySelectorAll('[role="option"]')) {
+      if (!registered.has(option) && !hiddenWithin(option, container)) return true;
+    }
+    // A Status fallback in server HTML is a `role="none"` row with no registration.
+    if (statusCountRef.current === 0) {
+      for (const row of container.querySelectorAll('[role="none"]')) {
+        if (!hiddenWithin(row, container)) return true;
+      }
+    }
+    return false;
+  }, [items, statusCountRef]);
+  const observer = useRef<MutationObserver | null>(null);
+  const settle = useCallback(() => {
+    if (pendingContainer.current === null) return;
+    const pending = scanServerContent();
+    setServerPending(pending);
+    if (!pending) {
+      observer.current?.disconnect();
+      observer.current = null;
+      pendingContainer.current = null;
+    }
+  }, [scanServerContent]);
+  const observeServerContent = useCallback(
+    (container: HTMLElement) => {
+      if (!committedAttach.current) {
+        // The container's first attach, in the first commit's layout phase (hydration or a
+        // client mount); the items of that commit registered before it (children first).
+        committedAttach.current = true;
+        pendingContainer.current = container;
+        if (!scanServerContent()) {
+          pendingContainer.current = null;
+          return () => {};
+        }
+        // The re-render this schedules runs before paint, together with `committed`'s.
+        setServerPending(true);
+      } else if (pendingContainer.current === null) {
+        return () => {};
+      } else {
+        // A new ref callback (or a new element) while server content is pending.
+        pendingContainer.current = container;
+      }
+      // Server content can also leave without a registration (a boundary rendered on the
+      // client): checked again after each change of the container's subtree.
+      const mo = new MutationObserver(settle);
+      mo.observe(container, { childList: true, subtree: true });
+      observer.current?.disconnect();
+      observer.current = mo;
+      return () => {
+        mo.disconnect();
+        if (observer.current === mo) observer.current = null;
+      };
+    },
+    [scanServerContent, settle],
+  );
+  // Registrations arrive in a commit: check again once it is over (one scan per commit).
+  useLayoutEffect(() => {
+    if (serverPending) settle();
+  }, [itemCount, statusCount, serverPending, settle]);
+
   return {
     items,
-    committed,
+    settled: committed && !serverPending,
+    observeServerContent,
     itemCount,
     statusCount,
     statusCountRef,
@@ -191,4 +268,19 @@ function stillSorted(
  */
 export function itemText(item: Pick<CollectionItem, "element" | "label">): string {
   return item.label ?? (item.element.textContent ?? "").trim();
+}
+
+/**
+ * Inside an element that `<Activity mode="hidden">` hides (an inline `display: none`) between
+ * `element` and `container`: unregistered on purpose, not server content.
+ */
+function hiddenWithin(element: Element, container: Element): boolean {
+  for (
+    let node: Element | null = element;
+    node !== null && node !== container;
+    node = node.parentElement
+  ) {
+    if (node instanceof HTMLElement && node.style.display === "none") return true;
+  }
+  return false;
 }
