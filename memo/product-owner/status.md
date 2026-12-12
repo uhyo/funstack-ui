@@ -643,3 +643,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-12 #308 merged (3ea2c5c2), closed. Master since beta.16: #294 docs, #303-#308. Ask user about beta.17.
 2026-12-12 0.1.0-beta.17 RELEASED (latest=beta=beta.17; publish+deploy green). Contains #303-#308, #294 docs.
 2026-12-12 Chromium reports reworked: 12 reports in memo/product-owner/chromium-reports (README). File: #273, #312-#315. Closed fixed-upstream #190, #92, #52. #316 Playwright 1.66 bump. Comments on #34, #44, #51, #58, #70.
+2026-12-12 #316 merged (18ccea94), closed: Playwright 1.66 (Cr160/Fx162), dropped #52 Select reset workaround and #92 inset:auto branch, Dependabot ignore removed. #178 closed (re-probed, no code change; Cr160 maps rich card to role tooltip + aria-expanded). Unreleased on master.
