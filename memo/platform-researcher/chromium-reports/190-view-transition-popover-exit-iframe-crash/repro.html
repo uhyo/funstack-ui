@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Crash: startViewTransition() during a popover exit transition, in an iframe</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; margin: 24px; max-width: 760px; }
+  iframe { width: 320px; height: 100px; border: 1px solid #888; }
+  #result { font-weight: bold; padding: 6px 8px; }
+  .pass { background: #dfd; color: #060; }
+  #log { font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; background: #f6f6f6; padding: 8px; min-height: 5em; }
+</style>
+</head>
+<body>
+<h1>Crash: startViewTransition() during a popover exit transition, in an iframe</h1>
+<p>Inside an iframe, calling <code>document.startViewTransition()</code> while a popover runs a
+<code>display</code>/<code>overlay</code> <code>allow-discrete</code> exit transition crashes the tab.
+Affected: Chrome 159.0.8143.0 to 159.0.8154.33 and 160 before 160.0.8170.0. Fixed in Chrome 159
+Stable (159.0.8154.59) and in 160+. Any running opacity transition does it, the popover is not needed.</p>
+<ol>
+  <li>Click <b>Run</b>.</li>
+  <li>The iframe opens its popover, waits two frames, calls <code>hidePopover()</code> (the fade-out
+    starts) and then <code>document.startViewTransition(() =&gt; {})</code>.</li>
+</ol>
+<p><button id="run">Run</button></p>
+<div id="result">Expected: the result line turns green. Actual (affected Chrome): the tab crashes ("Aw, Snap!").</div>
+<div id="log"></div>
+<p><iframe id="frame" title="test frame"></iframe></p>
+
+<script>
+const FRAME = `<!doctype html>
+<style>
+  #p { opacity: 0; transition: opacity 400ms, display 400ms allow-discrete, overlay 400ms allow-discrete; }
+  #p:popover-open { opacity: 1; transition-duration: 0s; }
+</style>
+<div id="p" popover="auto">popover</div>
+<script>
+  const say = (m) => parent.postMessage(m, "*");
+  const frame = () => new Promise((r) => requestAnimationFrame(r));
+  (async () => {
+    p.showPopover();
+    await frame(); await frame();
+    say("hidePopover(): exit transition starts");
+    p.hidePopover();
+    say("startViewTransition()");
+    const vt = document.startViewTransition(() => {});
+    await vt.ready.catch((e) => say("ready rejected: " + e.name));
+    say("view transition ready");
+    await vt.finished.catch(() => {});
+    say("DONE");
+  })();
+<\/script>`;
+
+const logEl = document.getElementById("log");
+const log = (m) => { logEl.textContent += m + "\n"; console.log(m); };
+log(navigator.userAgent);
+
+addEventListener("message", (e) => {
+  log("[iframe] " + e.data);
+  if (e.data === "DONE") {
+    const r = document.getElementById("result");
+    r.textContent = "PASS: no crash. The view transition finished.";
+    r.className = "pass";
+    document.title = "PASS";
+  }
+});
+
+function run() {
+  log("running...");
+  document.getElementById("frame").srcdoc = FRAME;
+}
+document.getElementById("run").onclick = run;
+if (location.hash === "#auto") run();
+</script>
+</body>
+</html>

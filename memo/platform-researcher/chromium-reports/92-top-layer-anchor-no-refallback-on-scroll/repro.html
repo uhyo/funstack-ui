@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Anchored popover keeps an off-screen position after scrolling</title>
+<style>
+  body { margin: 0; font: 15px/1.5 system-ui, sans-serif; }
+  #scroller { position: fixed; top: 0; left: 0; width: 400px; height: 300px; overflow: auto;
+              border-right: 1px solid #999; border-bottom: 1px solid #999; }
+  #anchor { display: block; width: 100px; height: 30px; margin: 0 0 0 20px; }
+  .tip { margin: 0; padding: 0; border: 0; width: 60px; height: 20px; background: green; color: white;
+         font-size: 12px; position-area: top; position-try-fallbacks: flip-block; }
+  /* The control: the same box, not in the top layer. */
+  #plain { position: fixed; position-anchor: --a; background: blue; }
+  #panel { position: fixed; left: 420px; top: 0; right: 0; padding: 0 12px; }
+  #result { font-weight: bold; padding: 6px 8px; }
+  .pass { background: #dfd; color: #060; }
+  .fail { background: #fdd; color: #900; }
+  #log { font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; background: #f6f6f6; padding: 8px; }
+</style>
+</head>
+<body>
+<div id="scroller">
+  <div style="height: 200px"></div>
+  <button id="anchor" style="anchor-name: --a">anchor</button>
+  <div id="tip" class="tip" popover="manual">popover</div>
+  <div id="plain" class="tip" hidden>control</div>
+  <div style="height: 1000px"></div>
+</div>
+<div id="panel">
+  <h1 style="font-size: 20px">Anchored popover keeps an off-screen position after scrolling</h1>
+  <p>A popover anchored with <code>position-area: top; position-try-fallbacks: flip-block</code>
+  should flip below its anchor when a scroll pushes it off the top of the viewport. In Chrome it
+  stays above, off screen. A non-popover anchored element (blue) flips correctly.</p>
+  <ol>
+    <li>Click <b>Run</b>. The green popover opens above the button.</li>
+    <li>After 300 ms the page scrolls the box so the button is at the very top.</li>
+    <li>After 500 ms more, the page checks where the popover went.</li>
+  </ol>
+  <p><button id="run">Run</button></p>
+  <div id="result">Expected: the popover flips below the button (green, below "anchor").</div>
+  <div id="log"></div>
+</div>
+<script>
+const logEl = document.getElementById("log");
+const log = (m) => { logEl.textContent += m + "\n"; };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+log(navigator.userAgent);
+if (!CSS.supports("position-area: top")) log("This browser does not support CSS anchor positioning.");
+
+async function run() {
+  document.getElementById("run").disabled = true;
+  const tip = document.getElementById("tip");
+  const plain = document.getElementById("plain");
+  const anchor = document.getElementById("anchor");
+  const scroller = document.getElementById("scroller");
+  plain.hidden = false;
+  tip.showPopover({ source: anchor });
+  log("showPopover({ source: anchor })");
+  log(`  before scroll: popover position-area = ${getComputedStyle(tip).positionArea}, top = ${tip.getBoundingClientRect().top}`);
+  await wait(300);
+  scroller.scrollTop = 200;
+  log("scrolled: anchor top = " + anchor.getBoundingClientRect().top);
+  await wait(500);
+  const t = tip.getBoundingClientRect();
+  const p = plain.getBoundingClientRect();
+  log(`  popover (top layer):  position-area = ${getComputedStyle(tip).positionArea}, top = ${t.top}`);
+  log(`  control (not top layer): position-area = ${getComputedStyle(plain).positionArea}, top = ${p.top}`);
+  const r = document.getElementById("result");
+  if (t.bottom > 0) {
+    r.textContent = "PASS: the popover flipped below the button.";
+    r.className = "pass";
+  } else {
+    r.textContent = `FAIL: Expected: the popover flips below the button (position-area: bottom). ` +
+      `Actual: it stays above, off screen (top = ${t.top}).` +
+      (p.bottom > 0 ? " The non-popover control did flip." : "");
+    r.className = "fail";
+  }
+  document.title = r.className.toUpperCase();
+}
+document.getElementById("run").onclick = run;
+</script>
+</body>
+</html>

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>interestfor: writing the attribute while the link has interest</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; margin: 24px; max-width: 760px; }
+  #stage { margin: 16px 0; padding: 24px; border: 1px dashed #999; min-height: 40px; }
+  #link { interest-delay: 0s; font-size: 18px; padding: 4px 8px; }
+  #tip { margin: 0; padding: 6px 10px; border: 1px solid #333; background: #ffd; }
+  #result { font-weight: bold; padding: 6px 8px; }
+  .pass { background: #dfd; color: #060; }
+  .fail { background: #fdd; color: #900; }
+  #log { font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; background: #f6f6f6; padding: 8px; min-height: 6em; }
+</style>
+</head>
+<body>
+<h1>interestfor: writing the attribute while the link has interest</h1>
+<p>If a link's <code>interestfor</code> attribute is removed and added back while the link has
+interest, the link can never gain interest again.</p>
+
+<p><b>Pick a test</b> (each one starts with a fresh link and popover):
+  <button id="test1">Test 1: remove, then re-add <code>interestfor</code></button>
+  <button id="test2">Test 2: set <code>interestfor</code> to the same value</button>
+</p>
+<ol>
+  <li>Move the mouse onto the link. The popover opens (<code>interest</code> event).</li>
+  <li>Keep the mouse still. After 0.5 s the page writes the attribute (see the log).</li>
+  <li>Move the mouse off the link, into an empty area, and wait one second.</li>
+  <li>Move the mouse onto the link again and wait one second.</li>
+</ol>
+
+<div id="stage"></div>
+<div id="result">Result: pick a test above.</div>
+<div id="log"></div>
+
+<script>
+const supported = "interestForElement" in HTMLButtonElement.prototype;
+const logEl = document.getElementById("log");
+const resultEl = document.getElementById("result");
+const t0 = performance.now();
+function log(msg) {
+  logEl.textContent += `${String(Math.round(performance.now() - t0)).padStart(6)} ms  ${msg}\n`;
+}
+function result(ok, text) {
+  resultEl.textContent = text;
+  resultEl.className = ok === null ? "" : ok ? "pass" : "fail";
+}
+
+log(navigator.userAgent);
+if (!supported) {
+  result(null, "Result: this browser does not support interestfor; run this page in Chrome.");
+}
+
+let mode = null;
+function start(newMode) {
+  if (!supported) return;
+  mode = newMode;
+  logEl.textContent = "";
+  log(`--- ${mode === 1 ? "Test 1: remove + re-add" : "Test 2: same-value write"} ---`);
+  const stage = document.getElementById("stage");
+  stage.innerHTML =
+    '<a href="#" id="link" interestfor="tip">Hover me</a>' +
+    '<div id="tip" popover="manual">Popover</div>';
+  const link = document.getElementById("link");
+  const tip = document.getElementById("tip");
+  link.addEventListener("click", (e) => e.preventDefault());
+
+  let written = false;
+  let interestAfterWrite = false;
+  let loseAfterWrite = false;
+  result(null, "Result: step 1, hover the link.");
+
+  tip.addEventListener("interest", () => {
+    log("interest fired");
+    if (written) { interestAfterWrite = true; }
+    if (written) return;
+    setTimeout(() => {
+      written = true;
+      if (mode === 1) {
+        link.removeAttribute("interestfor");
+        link.setAttribute("interestfor", "tip");
+        log('wrote: removeAttribute("interestfor"); setAttribute("interestfor", "tip")');
+      } else {
+        link.setAttribute("interestfor", "tip");
+        log('wrote: setAttribute("interestfor", "tip")  (same value)');
+      }
+      log(`  link :interest-source = ${link.matches(":interest-source")}, popover open = ${tip.matches(":popover-open")}`);
+      if (mode === 2) {
+        if (link.matches(":interest-source")) {
+          result(true, "PASS: the link kept its interest after a same-value write. Continue with step 3.");
+        } else {
+          result(false, "FAIL: a same-value write ended the link's interest (:interest-source is false, no loseinterest event). " +
+            "Expected: nothing changes, because the value did not change.");
+        }
+      } else {
+        result(null, "Result: now do step 3 and step 4.");
+      }
+    }, 500);
+  });
+  tip.addEventListener("loseinterest", () => {
+    log("loseinterest fired");
+    if (written) loseAfterWrite = true;
+  });
+  tip.addEventListener("toggle", (e) => log(`popover toggle: ${e.newState}`));
+
+  link.addEventListener("pointerleave", () => {
+    if (!written) return;
+    log("pointer left the link");
+    if (mode === 2) {
+      setTimeout(() => {
+        log(`  1 s later: loseinterest after write = ${loseAfterWrite}, popover open = ${tip.matches(":popover-open")}`);
+      }, 1000);
+    }
+  });
+  link.addEventListener("pointerenter", () => {
+    if (!written) return;
+    log("pointer entered the link again");
+    setTimeout(() => {
+      log(`  1 s later: interest after write = ${interestAfterWrite}, link :interest-source = ${link.matches(":interest-source")}`);
+      if (mode !== 1) return;
+      if (interestAfterWrite || link.matches(":interest-source")) {
+        result(true, "PASS: the link gained interest again after the attribute was re-added.");
+      } else {
+        result(false, "FAIL: Expected: hovering the link again fires interest. " +
+          "Actual: no interest event, :interest-source stays false; the link never gains interest again.");
+      }
+    }, 1000);
+  });
+}
+
+document.getElementById("test1").onclick = () => start(1);
+document.getElementById("test2").onclick = () => start(2);
+</script>
+</body>
+</html>

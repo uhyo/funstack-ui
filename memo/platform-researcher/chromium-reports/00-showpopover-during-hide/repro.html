@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>showPopover() on an open popover during a popover hide does not throw</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; margin: 24px; max-width: 800px; }
+  [popover] { margin: 0; }
+  .row { padding: 4px 8px; margin: 4px 0; font-weight: bold; }
+  .pass { background: #dfd; color: #060; }
+  .fail { background: #fdd; color: #900; }
+  #log { font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; background: #f6f6f6; padding: 8px; }
+</style>
+</head>
+<body>
+<h1>showPopover() on an open popover during a popover hide does not throw</h1>
+<p>While a popover is being hidden (inside its <code>beforetoggle</code> event), the spec says any
+<code>showPopover()</code> call must throw <code>InvalidStateError</code>. Chrome throws for a closed
+popover but returns silently for one that is still open.</p>
+<ol>
+  <li>Click <b>Run</b>. Each test opens popover P (and Q where needed) and calls
+    <code>showPopover()</code> from inside a <code>beforetoggle</code> listener.</li>
+  <li>Each result line shows whether the call threw, and turns green when the browser does what
+    the spec says.</li>
+</ol>
+<p><button id="run">Run</button></p>
+<div id="results"></div>
+<div id="log"></div>
+<div id="p" popover="manual">popover P</div>
+<div id="q" popover="manual">popover Q</div>
+
+<script>
+const logEl = document.getElementById("log");
+const log = (m) => { logEl.textContent += m + "\n"; };
+log(navigator.userAgent);
+
+function attempt(el) {
+  try {
+    el.showPopover();
+    return "returned without an exception";
+  } catch (e) {
+    return `threw ${e.name}: "${e.message}"`;
+  }
+}
+function row(ok, text) {
+  const div = document.createElement("div");
+  div.className = "row " + (ok ? "pass" : "fail");
+  div.textContent = (ok ? "PASS: " : "FAIL: ") + text;
+  document.getElementById("results").append(div);
+}
+function reset() {
+  for (const el of [p, q]) if (el.matches(":popover-open")) el.hidePopover();
+}
+
+function test(name, setup, trigger, target, listenOn, state) {
+  reset();
+  setup();
+  let outcome = "listener did not run";
+  const listener = (e) => {
+    if (e.newState !== state) return;
+    listenOn.removeEventListener("beforetoggle", listener);
+    log(`[${name}] inside ${listenOn.id.toUpperCase()}'s beforetoggle (${e.newState}); ` +
+        `${target.id.toUpperCase()} is ${target.matches(":popover-open") ? "open" : "closed"}; calling ${target.id.toUpperCase()}.showPopover()`);
+    outcome = attempt(target);
+    log(`[${name}]   ${outcome}`);
+  };
+  listenOn.addEventListener("beforetoggle", listener);
+  trigger();
+  const ok = outcome.startsWith("threw InvalidStateError");
+  row(ok, `${name}: Expected: InvalidStateError. Actual: ${outcome}.`);
+  reset();
+}
+
+document.getElementById("run").onclick = () => {
+  document.getElementById("results").textContent = "";
+  // 1. The popover being hidden calls showPopover() on itself (it is still open at this point).
+  test("Test 1 (P hides, P.showPopover() on the still-open P)",
+    () => p.showPopover(), () => p.hidePopover(), p, p, "closed");
+  // 2. Another popover that is already open.
+  test("Test 2 (P hides, Q.showPopover() on the already-open Q)",
+    () => { p.showPopover(); q.showPopover(); }, () => p.hidePopover(), q, p, "closed");
+  // 3. Control: a closed popover. Chrome throws here, as the spec says.
+  test("Test 3, control (P hides, Q.showPopover() on the closed Q)",
+    () => p.showPopover(), () => p.hidePopover(), q, p, "closed");
+  document.title = document.querySelector(".fail") ? "FAIL" : "PASS";
+};
+</script>
+</body>
+</html>
