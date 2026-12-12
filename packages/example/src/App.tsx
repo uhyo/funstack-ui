@@ -18,6 +18,7 @@ import { CheckboxGroupDemo } from "./checkbox-group-demo.js";
 import { SelectDemo } from "./select-demo.js";
 import { ComboboxDemo } from "./combobox-demo.js";
 import { MultiSelectDemo } from "./multi-select-demo.js";
+import { ListboxDemo } from "./listbox-demo.js";
 import { Notifications, ToastDemo } from "./toast-demo.js";
 import { SliderDemo } from "./slider-demo.js";
 import { FieldFormDemo } from "./field-form-demo.js";
@@ -61,6 +62,7 @@ export function App() {
       <SelectDemo />
       <ComboboxDemo />
       <MultiSelectDemo />
+      <ListboxDemo />
       <SliderDemo />
       <NumberFieldDemo />
       <OTPFieldDemo />
