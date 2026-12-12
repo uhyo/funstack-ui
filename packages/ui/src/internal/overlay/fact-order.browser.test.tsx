@@ -1339,7 +1339,6 @@ describe("a hide that gets no toggle still ends (#308)", () => {
       await quietPeriod(200, "a loop of facts, shows and hides");
       expect(shown("dialog")).toBe(true);
       if (dialogShowFiresPopoverEvents) expect(shown("popup")).toBe(true);
-      expect(byId("trigger")).toHaveAttribute("data-open");
       expect(fact.mock.calls.length).toBe(facts);
       // A second fact where the Dialog's show hid the shown-again Popover with events.
       expect(fact.mock.calls.filter(([next]) => !next).length).toBeLessThanOrEqual(2);

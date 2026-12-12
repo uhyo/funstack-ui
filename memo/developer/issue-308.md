@@ -54,3 +54,15 @@ Draft WebKit bug: "`<dialog>` show()/showModal() hide open popovers without firi
 beforetoggle/toggle". Repro: `<div id=p popover>` + `<dialog id=d>`, listeners for
 `beforetoggle`/`toggle` on `p`, `p.showPopover(); d.show();`. Expected (spec, Chrome,
 Firefox): `beforetoggle closed`, then `toggle closed`. Actual: no events, `p` hidden.
+
+## review-308 fixes (2026-12-10)
+
+- S1: `running-hides.ts` records are now dropped a timer task after the closing `beforetoggle`
+  (token per record). Design 3.9.2.3 "Inside its hide" amended. No retry limit added to the
+  Dialog wait: each wait now needs a fresh closing `beforetoggle` of a still-shown part. jsdom
+  rows + mutations (no drop timer: 3 rows fail; untokened drop: 1 row).
+- "no noteOpening" mutation re-checked: 0 browser rows fail now (bounded record; only an
+  extra 0 ms Dialog wait). Recorded in the changelog entry.
+- N1 correction entry, N2 R6 `data-open` dropped (the first attempt removed it from the
+  uncontrolled row at ~1187 instead; restored there), N3 `mounted` comment, N4 wraps.
+- The repo issue drafted above was filed by the lead as #311.

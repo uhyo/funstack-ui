@@ -376,8 +376,8 @@ export function usePopoverPopup(
     // A hide already under way (its closing `beforetoggle` was heard, its `toggle` has not come:
     // a fact whose commit hid an `<Activity>` around the Popup, conventions 3.9.2.1) is left
     // alone: the browser ends it, and its `toggle` (or the end-of-hide check armed at its
-    // `beforetoggle`, `flags.watchClose`) ends the wait. Ending the wait here would let a reveal committed inside that hide
-    // call `showPopover()` there, which throws (#304).
+    // `beforetoggle`, `flags.watchClose`) ends the wait. Ending the wait here would let a reveal
+    // committed inside that hide call `showPopover()` there, which throws (#304).
     if (flags.awaitingClose()) return;
     // The hide is the library's (the echo marker: its `beforetoggle` tells nothing; heard by no
     // listener while an `<Activity>` has detached the ref, the marker is dropped by the next
@@ -498,6 +498,9 @@ export function usePopoverPopup(
       flags.watchClose({
         hidden: () => !isPopoverOpen(element),
         end: (same, told, wasEcho) => {
+          // `mounted` is false after an unmount, and also while an `<Activity>` hides the Popup
+          // (`useMountedRef` is a passive effect): `flags` has ended the wait all the same, and
+          // the reveal's apply effect shows a refused popup again or finds it closed (#308).
           if (mounted.current) handlers.current.endLostHide(same as HTMLElement, told, wasEcho);
         },
       });

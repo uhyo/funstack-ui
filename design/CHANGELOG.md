@@ -23765,3 +23765,41 @@ R6 asserts both shown only where it is true; everywhere: the Dialog shown, the T
 `data-open`, the fact count stable over a quiet period, at most two
 facts, no error. The old comment "Firefox does not dismiss it a second time" was wrong (Firefox
 did in the traces): the second fact depends on the task order, not the engine.
+
+## 2026-12-10, #308: review-308 fixes (`dev/308`)
+
+Review: `memo/reviewer/review-308.md`.
+
+**S1, amended rule (3.9.2.3, "Inside its hide").** `internal/overlay/running-hides.ts` kept every
+popover part noted at a closing `beforetoggle` until its next opening `beforetoggle` or a Dialog's
+check found it hidden or disconnected: an unmounted part stayed referenced, and a part shown
+again with no opening `beforetoggle` heard kept `popoverHideRunning()` true, so every library
+Dialog re-armed its 0 ms wait for as long as the part stayed shown. Each record is now dropped a
+timer task after its `beforetoggle` (the hide runs inside that task), with a per-record token so
+that an earlier hide's timer leaves a later hide's record. The Dialog's wait is not given a
+retry limit: each wait now needs a new closing `beforetoggle` of a part still shown, so a wait
+with no end needs a hide in every task, which loops by itself anyway. jsdom rows
+(`running-hides.test.ts`): dropped a timer task later while still shown; an earlier hide's timer
+leaves the later record; a part removed while recorded is not counted once connected and shown
+again. Mutations: no drop timer fails the three; an untokened drop fails the second. The "no
+`noteOpening`" mutation of "2026-12-09, #308 implemented" now fails no row of
+`fact-order.browser.test.tsx` (Chromium, 56 passed): with the record dropped a timer task later,
+the call only spares a Dialog shown in the same task as a hide and a re-show one extra 0 ms wait,
+so only the jsdom row "noteOpening forgets it" holds it.
+
+**N1, correction to "2026-12-09, #308 implemented".** Its mutation table understates "the check
+not armed". In Chromium (reviewer's run) it fails 15 rows of `fact-order.browser.test.tsx`: R1 to
+R4, R9, the turned #304 row, the #295 row "onOpenChange that hides an Activity around the
+Popover: told once, and it opens again after the reveal", the two "Popover inside a keepMounted
+lightDismiss (non-)modal Dialog" rows, and the six #307 "reveals it in a microtask" rows. These
+were held by the removed same-element replay and are now held by `watchClose`.
+
+**N2.** R6's Trigger `data-open` assertion (added in "WebKit hides popovers on a dialog show
+with no events") is removed: the Root is controlled with an `open` that never goes `false`, so it
+could not fail. R6's assertions in every engine are the Dialog shown, the fact count stable over
+the quiet period, at most two facts, no error; the Popover shown where
+`dialogShowFiresPopoverEvents`.
+
+**N3, N4.** A comment on the `mounted` guard of the end-of-hide check (`use-popover-popup.ts`:
+false while an `<Activity>` hides the Popup as well as after an unmount; the reveal's apply effect
+covers it), and two comment lines wrapped.

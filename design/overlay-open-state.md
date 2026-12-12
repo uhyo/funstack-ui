@@ -324,11 +324,15 @@ code that reaches it:
 The popover's hide then ends as any other (its `toggle`, focus back on the Trigger after
 Escape), the dialog opens a task later, and closing it returns focus to the Trigger.
 
-"Inside its hide" is known exactly for the library's own popover parts, without a record that
-has to be cleared: the Popup heard its closing `beforetoggle` and the popup still matches
-`:popover-open` (the platform hides it before the hide algorithm returns; it is forgotten once
-found hidden, and at its next opening `beforetoggle`). A popover that is not the library's is
-not known, and a `<dialog>` the consumer shows is the consumer's call: both end as 3.9.2.1
+"Inside its hide" is known exactly for the library's own popover parts: the Popup heard its
+closing `beforetoggle`, no timer task has run since, and the popup still matches
+`:popover-open`. The hide runs inside the task of that `beforetoggle` (the platform hides the
+popup before the hide algorithm returns), so the record is dropped a timer task later at the
+latest, and earlier once the popup is found hidden or disconnected, or at its next opening
+`beforetoggle`. So an unmounted part is not kept, and a part shown again with no opening
+`beforetoggle` heard (an `<Activity>` had detached its listeners) does not keep a Dialog
+waiting: each wait of a Dialog needs a new hide. A popover that is not the library's is not
+known, and a `<dialog>` the consumer shows is the consumer's call: both end as 3.9.2.1
 says.
 
 A Popover that refuses the dismissal (`open` stays `true`) while its handler opens a dialog is
