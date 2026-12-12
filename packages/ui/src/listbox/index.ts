@@ -11,7 +11,7 @@ import { ListboxRoot } from "./listbox-root.js";
  * An inline listbox (WAI-ARIA APG Listbox) that is always visible in the page: `Root` (no DOM,
  * or hidden inputs with `name`) > `Label`, `List` (`div[role=listbox][tabindex=0]`, the one Tab
  * stop) > `Option` (`div[role=option][tabindex=-1]`, real focus), `Group` > `GroupLabel`;
- * `Status` (a Suspense fallback) and `Empty` inside the List. Single selection by default, or
+ * `Status` (a Suspense fallback) inside the List, `Empty` after it. Single selection by default, or
  * `multiple` with toggles and Shift / Ctrl+A ranges; every change is a transition with an
  * optimistic selection and `data-pending` on the option.
  *
