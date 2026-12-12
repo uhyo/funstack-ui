@@ -25,3 +25,11 @@ Worktree /home/uhyo/repos/funstack-ui-319, branch dev/319 (push branch only, not
 - repair off: 4 fail; anchor not set by toggle: 1 fail (after adding the "anchor is last
   toggle" row); entry ignores memory: 1 fail; entry ignores selected: 5 fail; no tabindex -1:
   1 fail.
+
+## Later (2026-12-13)
+- Empty moved after the List (axe aria-required-children on a non-busy List); dev warning inside.
+- Option split into a context subscriber + memo view (17.8). 3,000 options, dev React, toggle:
+  local Chromium ~40-60 ms, Firefox ~700-800 ms (bare 3,000-consumer context change ~350 ms
+  in Firefox dev); CI run 48998464141: chromium 36 ms, firefox 239 ms, webkit 34 ms; arrow 2-4 ms.
+- Suspense in jsdom: render inside `await act(async () => ...)`; a sync act schedules no retry.
+- CI 48998464141 green on all engines at 3cb0e265.
