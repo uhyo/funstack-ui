@@ -434,10 +434,11 @@ packages/ui/src/internal/
     popover-open.ts       # isPopoverOpen(element); directive-free
     popover-show.ts       # tryShowPopover(element, options, streak): every library `showPopover()`, `false` for a show the platform blocked (a popover's show or hide is running), the third blocked show in a row thrown; isBlockedShow (conventions 3.9.2.3); directive-free
     running-hides.ts      # noteClosing, noteOpening, popoverHideRunning: the library popover parts inside their hide, for which a library Dialog holds its show (conventions 3.9.2.3); directive-free
+    dialog-show-hides.ts  # registerPopoverPart (called by use-popover-popup.ts with `ShownPopup.source`), hidePopoversForDialogShow: the plain `hidePopover()` of the library popover parts a library dialog's `showModal()` / `show()` would hide, made right before it (dialog-popup.tsx, the JS-free non-modal dialog-trigger.tsx; conventions 3.9.2.4, #311); directive-free
     closed-display-check.ts # useClosedDisplayCheck(part): the dev check of a closed popup an author `display` shows, at attach and after each close, after the element's own exit animations; a callback ref (conventions 9.5, #284)
     open-layer.ts         # containsOpenLayer(container, event): a layer open inside that takes Escape first, the stand-down snapshot of conventions 15 rule 4 (HoverCard, Toast); reads the event's path; directive-free
     invokers.ts           # eventSource, closedByPopoverTarget, isPopoverInvoker, isInterestInvoker, listenInvokerPresses (popover.md 2.3, menu.md 2.2); directive-free
-    outside-press.ts      # listenOutsidePress: the right- and middle-click outside close of Menu, Popover and NavigationMenu, one document listener pair, innermost first (conventions 3.9.17); directive-free
+    outside-press.ts      # listenOutsidePress: the right- and middle-click outside close of Menu, Popover and NavigationMenu, one document listener pair, innermost first (conventions 3.9.17); flatTreeParent, the flat-tree parent its walk and dialog-show-hides.ts share; directive-free
     focus-visible.ts      # QuietFocusTarget, supportsFocusVisibleOption, resetFocusVisibleOption (popover.md 6.1); directive-free
     anchor-position.ts    # positionArea, parsePositionArea, POSITION_TRY_FALLBACKS (section 13); the placement recipes areaRecipe, FLIP, FLIP_INLINE, placementRecipes (placement.md 12.1); directive-free
     use-resolved-placement.ts # useResolvedPlacement, useAnchoredPlacement (13.2)

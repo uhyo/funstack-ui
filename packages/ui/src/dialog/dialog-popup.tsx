@@ -43,6 +43,7 @@ import { paragraphBreakMessage } from "../internal/paragraph-break.js";
 import { useElementCheck } from "../internal/use-element-check.js";
 import { useClosedDisplayCheck } from "../internal/overlay/closed-display-check.js";
 import { popoverHideRunning } from "../internal/overlay/running-hides.js";
+import { hidePopoversForDialogShow } from "../internal/overlay/dialog-show-hides.js";
 import { useLatest } from "../internal/use-latest.js";
 import { useModalRegistration } from "../internal/overlay/use-modal-registration.js";
 import { useShownNameWarning } from "../internal/use-name-warning.js";
@@ -358,6 +359,18 @@ export function useDialogPopup(
         if (mounted.current) decideAgain();
       }, 0);
       return false;
+    }
+    // What `showModal()` / `show()` would hide, hidden first with events: WebKit's own hide fires
+    // none (conventions 3.9.2.4, #311). The parts' handlers run inside this call; when it returns
+    // they are hidden, so no hide of theirs holds the show.
+    hidePopoversForDialogShow(element);
+    // A handler removed the dialog (nothing to show; its replacement decides in its own effect,
+    // and `quietNextShow` stays for it, as for a held show) or opened it itself: that counts as
+    // this show, which takes the flag as every show does.
+    if (!element.isConnected) return false;
+    if (element.open) {
+      flags.takeQuiet();
+      return true;
     }
     // A refused re-open of a non-modal dialog never moves focus (#156): no initial focus target,
     // and the dialog is `inert` for the duration of `show()`, so the dialog focusing steps focus

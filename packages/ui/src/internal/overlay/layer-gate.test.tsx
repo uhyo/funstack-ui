@@ -725,6 +725,10 @@ describe("no library-mode hidePopover() on a layer outside the helper (#259)", (
       calls: 3,
       why: "the apply effect's own hide and the step out (the walk ran before both), JS-free mode",
     },
+    "internal/overlay/dialog-show-hides.ts": {
+      calls: 1,
+      why: "a library dialog's show hides other stacks: the platform's hide by hand, not a layer hidden by its owner (conventions 3.9.2.4, 3.9.16.2.2)",
+    },
     "popover/popover-close.tsx": { calls: 1, why: "JS-free mode (no layer)" },
     "navigation-menu/navigation-menu-link.tsx": { calls: 1, why: "JS-free mode (no layer)" },
     "tooltip/use-tooltip-interaction.ts": { calls: 3, why: "a Tooltip is not a layer" },

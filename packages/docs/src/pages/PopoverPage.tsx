@@ -342,15 +342,16 @@ export function PopoverPage() {
                 Facts only: the popover was closed without the library closing it. Always{" "}
                 <code>false</code>. <code>details.reason</code>: <code>"dismiss"</code> (Escape, a
                 click outside, a right- or middle-click outside (<code>details.event</code> is its{" "}
-                <code>contextmenu</code> or <code>pointerdown</code>), another popover or modal
-                dialog, a parent popover closing, script <code>hidePopover()</code>, lost interest
-                on an <code>interestfor</code> button) or <code>"activate"</code> (a foreign
-                invoker). A Trigger rendered as another element, pressed while open, is a light
-                dismiss like any press outside: <code>"dismiss"</code>. Called synchronously in the
-                browser&apos;s closing <code>beforetoggle</code> event, while the popover is still
-                shown (the browser has not restored focus yet), outside any transition, and not
-                awaited: nothing is pending and no view transition runs. Do not call{" "}
-                <code>flushSync</code> in it. In controlled mode set state directly here (
+                <code>contextmenu</code> or <code>pointerdown</code>), another popover or a dialog
+                opening (a library Dialog closes it before it opens, in every browser), a parent
+                popover closing, script <code>hidePopover()</code>, lost interest on an{" "}
+                <code>interestfor</code> button) or <code>"activate"</code> (a foreign invoker). A
+                Trigger rendered as another element, pressed while open, is a light dismiss like any
+                press outside: <code>"dismiss"</code>. Called synchronously in the browser&apos;s
+                closing <code>beforetoggle</code> event, while the popover is still shown (the
+                browser has not restored focus yet), outside any transition, and not awaited:
+                nothing is pending and no view transition runs. Do not call <code>flushSync</code>{" "}
+                in it. In controlled mode set state directly here (
                 <code>onOpenChange={"{setOpen}"}</code>), never in <code>startTransition</code> or
                 after an <code>await</code>; a parent that keeps <code>open</code> gets the popover
                 shown again at once. May return a promise (a Server Function); a rejection or a

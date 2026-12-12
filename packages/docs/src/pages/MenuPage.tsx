@@ -281,9 +281,10 @@ export function MenuPage() {
               <>
                 Facts only: the menu was closed without the library closing it on request. Always{" "}
                 <code>false</code>. <code>details.reason</code>: <code>"dismiss"</code> (Escape, a
-                click outside, Tab or focus leaving the menu, a right- or middle-click outside, the
-                parent menu closing a submenu, what is around the menu hiding, a scroll or a release
-                outside under a <a href="/components/context-menu">context menu</a>, script) or{" "}
+                click outside, Tab or focus leaving the menu, a right- or middle-click outside,
+                another popover or a dialog opening, the parent menu closing a submenu, what is
+                around the menu hiding, a scroll or a release outside under a{" "}
+                <a href="/components/context-menu">context menu</a>, script) or{" "}
                 <code>"activate"</code> (a{" "}
                 <a href="/concepts/browser-owned-state#foreign-invoker">foreign invoker</a>, whose
                 press does not move focus out of the menu). A Trigger rendered as another element,

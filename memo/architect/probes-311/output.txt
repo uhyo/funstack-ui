@@ -1,0 +1,169 @@
+
+## chromium prehide=false modal=true
+active before show: i
+d:beforetoggle:open:dOpen=false
+p:beforetoggle:closed:dOpen=true
+p open after show: false
+d:toggle:open:dOpen=true
+p:toggle:closed:dOpen=true
+d:beforetoggle:closed:dOpen=true
+d:toggle:closed:dOpen=false
+active after close: BODY
+a:beforetoggle:open:dOpen=false
+b:beforetoggle:open:dOpen=false
+a:toggle:open:dOpen=false
+b:toggle:open:dOpen=false
+-- inner.show() with a > b open
+inner:beforetoggle:open:dOpen=false
+b:beforetoggle:closed:dOpen=false
+a open: true, b open: false
+inner:toggle:open:dOpen=false
+b:toggle:closed:dOpen=false
+
+## chromium prehide=false modal=false
+active before show: i
+d:beforetoggle:open:dOpen=false
+p:beforetoggle:closed:dOpen=true
+p open after show: false
+d:toggle:open:dOpen=true
+p:toggle:closed:dOpen=true
+d:beforetoggle:closed:dOpen=true
+d:toggle:closed:dOpen=false
+active after close: BODY
+a:beforetoggle:open:dOpen=false
+b:beforetoggle:open:dOpen=false
+a:toggle:open:dOpen=false
+b:toggle:open:dOpen=false
+-- inner.show() with a > b open
+inner:beforetoggle:open:dOpen=false
+b:beforetoggle:closed:dOpen=false
+a open: true, b open: false
+inner:toggle:open:dOpen=false
+b:toggle:closed:dOpen=false
+
+## chromium prehide=true modal=true
+p:beforetoggle:closed:dOpen=false
+active before show: t
+d:beforetoggle:open:dOpen=false
+p open after show: false
+p:toggle:closed:dOpen=true
+d:toggle:open:dOpen=true
+d:beforetoggle:closed:dOpen=true
+d:toggle:closed:dOpen=false
+active after close: t
+a:beforetoggle:open:dOpen=false
+b:beforetoggle:open:dOpen=false
+a:toggle:open:dOpen=false
+b:toggle:open:dOpen=false
+-- inner.show() with a > b open
+inner:beforetoggle:open:dOpen=false
+b:beforetoggle:closed:dOpen=false
+a open: true, b open: false
+inner:toggle:open:dOpen=false
+b:toggle:closed:dOpen=false
+
+## chromium prehide=true modal=false
+p:beforetoggle:closed:dOpen=false
+active before show: t
+d:beforetoggle:open:dOpen=false
+p open after show: false
+p:toggle:closed:dOpen=true
+d:toggle:open:dOpen=true
+d:beforetoggle:closed:dOpen=true
+d:toggle:closed:dOpen=false
+active after close: t
+a:beforetoggle:open:dOpen=false
+b:beforetoggle:open:dOpen=false
+a:toggle:open:dOpen=false
+b:toggle:open:dOpen=false
+-- inner.show() with a > b open
+inner:beforetoggle:open:dOpen=false
+b:beforetoggle:closed:dOpen=false
+a open: true, b open: false
+inner:toggle:open:dOpen=false
+b:toggle:closed:dOpen=false
+
+## firefox prehide=false modal=true
+active before show: i
+d:beforetoggle:open:dOpen=false
+p:beforetoggle:closed:dOpen=true
+p open after show: false
+d:toggle:open:dOpen=true
+p:toggle:closed:dOpen=true
+d:beforetoggle:closed:dOpen=true
+d:toggle:closed:dOpen=false
+active after close: BODY
+a:beforetoggle:open:dOpen=false
+b:beforetoggle:open:dOpen=false
+a:toggle:open:dOpen=false
+b:toggle:open:dOpen=false
+-- inner.show() with a > b open
+inner:beforetoggle:open:dOpen=false
+b:beforetoggle:closed:dOpen=false
+a open: true, b open: false
+inner:toggle:open:dOpen=false
+b:toggle:closed:dOpen=false
+
+## firefox prehide=false modal=false
+active before show: i
+d:beforetoggle:open:dOpen=false
+p:beforetoggle:closed:dOpen=true
+p open after show: false
+d:toggle:open:dOpen=true
+p:toggle:closed:dOpen=true
+d:beforetoggle:closed:dOpen=true
+d:toggle:closed:dOpen=false
+active after close: BODY
+a:beforetoggle:open:dOpen=false
+b:beforetoggle:open:dOpen=false
+a:toggle:open:dOpen=false
+b:toggle:open:dOpen=false
+-- inner.show() with a > b open
+inner:beforetoggle:open:dOpen=false
+b:beforetoggle:closed:dOpen=false
+a open: true, b open: false
+inner:toggle:open:dOpen=false
+b:toggle:closed:dOpen=false
+
+## firefox prehide=true modal=true
+p:beforetoggle:closed:dOpen=false
+active before show: t
+d:beforetoggle:open:dOpen=false
+p open after show: false
+p:toggle:closed:dOpen=true
+d:toggle:open:dOpen=true
+d:beforetoggle:closed:dOpen=true
+d:toggle:closed:dOpen=false
+active after close: t
+a:beforetoggle:open:dOpen=false
+b:beforetoggle:open:dOpen=false
+a:toggle:open:dOpen=false
+b:toggle:open:dOpen=false
+-- inner.show() with a > b open
+inner:beforetoggle:open:dOpen=false
+b:beforetoggle:closed:dOpen=false
+a open: true, b open: false
+inner:toggle:open:dOpen=false
+b:toggle:closed:dOpen=false
+
+## firefox prehide=true modal=false
+p:beforetoggle:closed:dOpen=false
+active before show: t
+d:beforetoggle:open:dOpen=false
+p open after show: false
+p:toggle:closed:dOpen=true
+d:toggle:open:dOpen=true
+d:beforetoggle:closed:dOpen=true
+d:toggle:closed:dOpen=false
+active after close: t
+a:beforetoggle:open:dOpen=false
+b:beforetoggle:open:dOpen=false
+a:toggle:open:dOpen=false
+b:toggle:open:dOpen=false
+-- inner.show() with a > b open
+inner:beforetoggle:open:dOpen=false
+b:beforetoggle:closed:dOpen=false
+a open: true, b open: false
+inner:toggle:open:dOpen=false
+b:toggle:closed:dOpen=false
+webkit cannot start

@@ -184,6 +184,11 @@ development warnings. None of them changes React state.
 What this mode cannot do: load content on open (everything is in the HTML), show pending state,
 or start closed-by-default non-modal dialogs without JS. Those are library mode.
 
+One engine gap comes with the browser running the show: WebKit's `showModal()` hides the open
+`auto` popovers without their events, so a library Popover, Menu or listbox that is open when
+a JS-free modal Dialog opens is hidden and keeps its open state (conventions 3.9.2.1, #311). A
+library-mode Dialog hides them itself, with events (conventions 3.9.2.4).
+
 ### 2.2 Library mode: open is library-owned
 
 Any of `open`, `defaultOpen`, `openChangeAction` on Root turns the Dialog into a FUNSTACK state
@@ -415,7 +420,11 @@ the dialog at once):
   (`nested-popups.md` 1). While a library popover part is inside its hide (the commit landed
   there: an `onOpenChange(false)` that mounts the Dialog open), the show is not made: it would
   end that hide without its `toggle` and its focus return; the Popup commits again a timer
-  task later and this effect decides again (conventions 3.9.2.3). The Popup gives its own content a layer gate
+  task later and this effect decides again (conventions 3.9.2.3). Right before the call that
+  is made, the Popup calls `hidePopover()` on every library popover part that is shown and not
+  around the dialog: what `showModal()` / `show()` would hide, with the events WebKit leaves
+  out, so each of those parts reports its dismissal in every engine (conventions 3.9.2.4,
+  #311). The Popup gives its own content a layer gate
   in turn: a popover part open in content that mounts with the dialog (a Combobox with
   `defaultOpen`, or a controlled `open` set in the same update as the dialog's) is shown right
   after `showModal()` / `show()`, which would otherwise hide it ("hide all popovers until") and
@@ -513,7 +522,8 @@ dialogs; a non-modal `defaultOpen` therefore opens after hydration, not in the s
 returns to the opener only if it was inside the dialog. Invoker Commands have no `show` command,
 so the Trigger renders no `command` attributes in non-modal mode and attaches a click handler in
 **both** modes: in JS-free mode it calls `dialog.show()` directly (browser-owned, no React
-state; the Tooltip model), in library mode it dispatches. A non-modal dialog is therefore never
+state; the Tooltip model), after the hide of the library popover parts that every library show
+of a dialog makes first (conventions 3.9.2.4); in library mode it dispatches. A non-modal dialog is therefore never
 JS-free; the markup is still complete and the content is in the HTML.
 
 A non-modal dialog's part-initiated closes are library-owned exactly as a modal one's (2.3): the
@@ -1288,7 +1298,11 @@ landing on "Delete".
 
 On close the platform focuses the element that was focused when the dialog opened (for non-modal
 dialogs, only if focus was inside). Verified for a `showModal()` deferred past the intercepted
-command. The library covers two platform gaps:
+command. A Dialog opened while focus is inside a library popover part that its show hides (a
+timer or a server event opens it over an open Popover) returns focus to that part's Trigger: the
+library hides the part before the show, the hide returns focus to the Trigger, and that is the
+element the dialog remembers (conventions 3.9.2.4). Left to the platform, the dialog would
+remember an element inside the hidden popover and its close would leave focus on `<body>`. The library covers two platform gaps:
 
 1. **The opener is gone.** The platform leaves focus inside the closed dialog (the opener was
    removed while the dialog was open, research "Focus return"), and a rendering update that runs

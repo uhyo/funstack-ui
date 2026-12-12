@@ -300,10 +300,16 @@ step 10, "show a modal dialog" step 19) runs "hide popovers until" with fireEven
 
 - The library never hears that hide: a popover part open when any dialog is shown stays open in
   state (`data-open`, `aria-expanded`) and hidden. Design: conventions 3.9.2.1 table row.
-- Feature check: `dialogShowFiresPopoverEvents` in `src/__tests__/engine.ts`; #308 R6 asserts
-  the popup shown only where it is true.
-- R6's outcome in WebKit is order-dependent (Popover's re-show vs the Dialog's held show, two
-  tasks in no defined order): the first CI run had the modal variant pass and the non-modal one
-  fail, the diagnostics run had both hide the Popover. Do not pin "hidden" there.
+- Since #311 (2026-12-12) a library Dialog hides the library popover parts itself, with
+  `hidePopover()`, right before every `showModal()` / `show()` it calls, in every engine
+  (`internal/overlay/dialog-show-hides.ts`, conventions 3.9.2.4). WebKit's silent hide then
+  finds nothing shown. Rows: `dialog/dialog-popover-hide.browser.test.tsx` (H1 to H11); R6 lost
+  its engine branch.
+- What is still left to WebKit's silent hide: a consumer's own `<dialog>`, the JS-free modal
+  Dialog's `show-modal` command, and a library part above a consumer's own `auto` popover around
+  the dialog (the walk stops there). `dialogShowFiresPopoverEvents` in `src/__tests__/engine.ts`
+  stays for H8 and H9, which pin that gap.
+- Before #311, R6's outcome in WebKit was order-dependent (Popover's re-show vs the Dialog's held
+  show); with the pre-hide both end shown.
 - Worth an upstream WebKit report (human task); a repo issue draft is in
   `memo/developer/issue-308.md`. No WebKit bug found for it (287055 and 252297 are related only).
