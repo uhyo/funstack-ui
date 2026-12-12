@@ -309,6 +309,31 @@ export type {
 export { Combobox } from "./combobox/index.js";
 
 export { MultiSelect } from "./multi-select/index.js";
+
+export { Listbox } from "./listbox/index.js";
+export type {
+  ListboxRootProps,
+  ListboxRootSingleProps,
+  ListboxRootMultipleProps,
+  ListboxRootCommonProps,
+  ListboxRootState,
+  ListboxValueChangeDetails,
+  ListboxMultipleValueChangeDetails,
+  ListboxLabelProps,
+  ListboxLabelState,
+  ListboxListProps,
+  ListboxListState,
+  ListboxOptionProps,
+  ListboxOptionState,
+  ListboxGroupProps,
+  ListboxGroupState,
+  ListboxGroupLabelProps,
+  ListboxGroupLabelState,
+  ListboxEmptyProps,
+  ListboxEmptyState,
+  ListboxStatusProps,
+  ListboxStatusState,
+} from "./listbox/index.js";
 export type {
   MultiSelectRootProps,
   MultiSelectRootState,

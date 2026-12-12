@@ -1,0 +1,503 @@
+"use client";
+import { use, useId, useMemo, useRef } from "react";
+import type { ReactNode, RefObject } from "react";
+import { createActionDetails } from "../internal/action/action-details.js";
+import {
+  intendedValue,
+  useControllableAction,
+} from "../internal/action/use-controllable-action.js";
+import { useMultipleSelection } from "../internal/action/use-multiple-selection.js";
+import { anchorAt, rangeGesture, selectAllPatch } from "../internal/collection/range-selection.js";
+import type { RangeAnchor } from "../internal/collection/range-selection.js";
+import { useCollectionRegistry } from "../internal/collection/use-collection-registry.js";
+import { useRealFocus } from "../internal/collection/use-real-focus.js";
+import { FieldContext } from "../internal/form/field-context.js";
+import { HiddenValues } from "../internal/form/hidden-values.js";
+import { resolveFieldDefaults, useFieldValueChange } from "../internal/form/use-field-control.js";
+import { useFormReset, useResetTarget } from "../internal/form/use-form-reset.js";
+import { useNextValidity } from "../internal/form/use-next-validity.js";
+import { setEntries } from "../internal/form/validity.js";
+import { createTypeaheadBuffer } from "../internal/typeahead.js";
+import type {
+  ActionDetails,
+  ChangeAction,
+  ChangeReason,
+  InferredValue,
+  Orientation,
+  StateValue,
+} from "../internal/types.js";
+import { useLatest } from "../internal/use-latest.js";
+import { useMountFixed } from "../internal/use-mount-fixed.js";
+import { usePartPresence } from "../internal/use-part-presence.js";
+import { resolveStateValue } from "../internal/use-render.js";
+import { applyPatch, toSet } from "../internal/value-set.js";
+import type { SetPatch } from "../internal/value-set.js";
+import { ListboxContext } from "./listbox-context.js";
+import type { ListboxContextValue } from "./listbox-context.js";
+import { createListboxKeyDown } from "./listbox-keyboard.js";
+
+const isDev = process.env.NODE_ENV !== "production";
+
+/** Details passed as the second argument of `Listbox.Root`'s `valueChangeAction`. */
+export interface ListboxValueChangeDetails extends ActionDetails {
+  /**
+   * The control would be valid holding this value: `required` ("a value is selected") and,
+   * inside a Field, `validate` for the next selection. Information only: the change is
+   * dispatched either way (conventions 2.2).
+   */
+  readonly valid: boolean;
+  /**
+   * `"activate"`: a pick, a range gesture or select-all (`details.event` is the `keydown` or
+   * `click`).
+   * `"platform"`: a form reset (`details.event` is the `reset` event).
+   */
+  readonly reason: ChangeReason;
+}
+
+/** Details passed as the second argument of `Listbox.Root multiple`'s `valueChangeAction`. */
+export interface ListboxMultipleValueChangeDetails<
+  V extends string = string,
+> extends ListboxValueChangeDetails {
+  /** Values this dispatch added: one for a toggle, in document order for a range or select-all. */
+  readonly added: readonly V[];
+  /** Values this dispatch removed, in value order. */
+  readonly removed: readonly V[];
+}
+
+/** State of `Listbox.Root`, passed to the function form of `children`. */
+export interface ListboxRootState<Value> {
+  /** Optimistic selection. Content rendered from it must not suspend. */
+  readonly value: Value;
+  /** A `valueChangeAction` dispatched through this Root is in flight. */
+  readonly pending: boolean;
+  /** The `disabled` prop, or the enclosing Field's. */
+  readonly disabled: boolean;
+  /** The `readOnly` prop, or the enclosing Field's. */
+  readonly readOnly: boolean;
+}
+
+/** The props of `Listbox.Root` in both modes. */
+export interface ListboxRootCommonProps {
+  /**
+   * The arrow keys follow it; rendered as `aria-orientation` and `data-orientation` on the List.
+   *
+   * @defaultValue `"vertical"`
+   */
+  orientation?: Orientation;
+  /**
+   * Wrap from the last option to the first and back with the arrow keys.
+   *
+   * @defaultValue `false`
+   */
+  loop?: boolean;
+  /**
+   * Form participation: hidden inputs with this name, one per selected value (single: one input,
+   * nothing posted while the value is `null`).
+   */
+  name?: string;
+  /** The `form` attribute of the hidden inputs and of the validity element. */
+  form?: string;
+  /**
+   * A value must be selected for the form to submit: a visually hidden validity element after
+   * the List is `required` while the optimistic selection is empty, and the List carries
+   * `aria-required`.
+   *
+   * @defaultValue `false`
+   */
+  required?: boolean;
+  /**
+   * Nothing dispatches; the options stay reachable with the keys (the List keeps its Tab stop)
+   * and the hidden inputs are disabled, so the value is not submitted.
+   *
+   * @defaultValue `false`
+   */
+  disabled?: boolean;
+  /**
+   * Nothing dispatches; focus and the move keys work and the value is still submitted
+   * (conventions 3.6.1).
+   *
+   * @defaultValue `false`
+   */
+  readOnly?: boolean;
+}
+
+/**
+ * Props of `Listbox.Root` with a single selection (the default): `value` is `string | null`.
+ *
+ * @see https://ui.funstack.work/components/listbox
+ */
+export interface ListboxRootSingleProps<V extends string = string> extends ListboxRootCommonProps {
+  /**
+   * `true` switches to multiple selection (see `ListboxRootMultipleProps`). Fixed at mount.
+   *
+   * @defaultValue `false`
+   */
+  multiple?: false;
+  /** Controlled selection. `null`: nothing selected. `undefined`: uncontrolled. */
+  value?: V | null;
+  /**
+   * Initial selection in uncontrolled mode; also the form-reset target (the latest value).
+   *
+   * @defaultValue `null`
+   */
+  defaultValue?: V | null;
+  /**
+   * Runs inside the Root's transition when the user picks an option that is not selected, or
+   * the form resets. Awaited; a rejection rolls the selection back. May be a Server Function.
+   */
+  valueChangeAction?: ChangeAction<InferredValue<V> | null, ListboxValueChangeDetails>;
+  /** The parts, or a function of the Root's state. */
+  children?: StateValue<ReactNode, ListboxRootState<InferredValue<V> | null>>;
+}
+
+/**
+ * Props of `Listbox.Root multiple`: the selection is a list of values in pick order. A click,
+ * Space or Enter toggles an option; Shift+arrow, Shift+click, Shift+Space and Ctrl+A / Meta+A
+ * extend.
+ *
+ * @see https://ui.funstack.work/components/listbox
+ */
+export interface ListboxRootMultipleProps<
+  V extends string = string,
+> extends ListboxRootCommonProps {
+  /** The selection is a list of values. Fixed at mount. */
+  multiple: true;
+  /** Controlled selection. `[]`: nothing selected. `undefined`: uncontrolled. Duplicates are ignored. */
+  value?: readonly V[];
+  /**
+   * Initial selection in uncontrolled mode; also the form-reset target (the latest value).
+   *
+   * @defaultValue `[]`
+   */
+  defaultValue?: readonly V[];
+  /**
+   * Runs inside the Root's transition for every change of the selection. `next` is the whole
+   * intended selection as a fresh array; `details.added` / `details.removed` say what this
+   * dispatch changed. Awaited; a rejection rolls this change back and nothing else. May be a
+   * Server Function. Persist the diff, not `next`: `next` can contain an earlier change that
+   * fails later.
+   */
+  valueChangeAction?: ChangeAction<
+    InferredValue<V>[],
+    ListboxMultipleValueChangeDetails<InferredValue<V>>
+  >;
+  /** The parts, or a function of the Root's state. */
+  children?: StateValue<ReactNode, ListboxRootState<readonly InferredValue<V>[]>>;
+}
+
+/**
+ * Props of `Listbox.Root`, discriminated on `multiple`.
+ *
+ * @see https://ui.funstack.work/components/listbox
+ */
+export type ListboxRootProps<V extends string = string> =
+  | ListboxRootSingleProps<V>
+  | ListboxRootMultipleProps<V>;
+
+/** Both modes' props as the implementation reads them. */
+type InternalProps = ListboxRootCommonProps & {
+  multiple?: boolean;
+  value?: string | null | readonly string[];
+  defaultValue?: string | null | readonly string[];
+  valueChangeAction?: (next: never, details: never) => unknown;
+  children?: StateValue<ReactNode, ListboxRootState<never>>;
+};
+
+/** The focused element of the event's document. */
+function activeElementOf(event: Event): Element | null {
+  const target = event.target;
+  return target instanceof Node ? (target.ownerDocument?.activeElement ?? null) : null;
+}
+
+const SINGLE_TYPES = ["fsui-listbox", "fsui-listbox-select"] as const;
+const NO_VALUES: readonly string[] = [];
+
+/**
+ * Owns an inline listbox (design/components/listbox.md, design/collection.md): the selection (a
+ * transition with `useOptimistic`; with `multiple` a set in pick order under the shared
+ * set-valued rules), the item registry, the real-focus strategy (the focused option is the
+ * active one; nothing about it is React state), the range anchor and the form-reset listener.
+ * Renders no DOM, except the hidden inputs when `name` is given.
+ *
+ * @see https://ui.funstack.work/components/listbox
+ */
+export function ListboxRoot<V extends {} = string>(
+  props: ListboxRootMultipleProps<V & string>,
+): ReactNode;
+export function ListboxRoot<V extends {} = string>(
+  props: ListboxRootSingleProps<V & string>,
+): ReactNode;
+export function ListboxRoot<V extends string = string>(props: ListboxRootProps<V>): ReactNode;
+export function ListboxRoot(publicProps: ListboxRootProps) {
+  const props = publicProps as InternalProps;
+  const { orientation = "vertical", loop = false, form, children } = props;
+  const multiple = useMountFixed(
+    props.multiple === true,
+    isDev &&
+      "Listbox.Root: `multiple` changed after mount. It selects the value type and is read once; " +
+        "render a new Root (a different `key`) to switch modes.",
+  );
+
+  // Inside a Field.Root (listbox.md 7): `name`, `disabled`, `required` and `readOnly` default
+  // from the Field; the List is the Field's control.
+  const field = use(FieldContext);
+  const { name, disabled, required, readOnly } = resolveFieldDefaults(field, {
+    name: props.name,
+    disabled: props.disabled ?? false,
+    required: props.required ?? false,
+    readOnly: props.readOnly ?? false,
+  });
+
+  const id = useId();
+  const ids = useMemo(
+    () => ({ label: `${id}-label`, list: `${id}-list`, optionPrefix: `${id}-option-` }),
+    [id],
+  );
+
+  const hiddenRef = useRef<HTMLInputElement | null>(null);
+  const validityRef = useRef<HTMLSelectElement | null>(null);
+
+  // --- Selection (collection.md 17.6) --------------------------------------------------------
+
+  // `details.valid` (field-form.md 7.5): the same predicate as the validity element's `required`
+  // (listbox-list.tsx); the patch is what the hidden inputs will submit.
+  const nextValidity = useNextValidity();
+  const validOf = (next: readonly string[]): boolean =>
+    nextValidity(
+      !(required && !readOnly && !disabled && next.length === 0),
+      setEntries(name, next, disabled),
+    );
+
+  const singleValue = multiple ? undefined : (props.value as string | null | undefined);
+  const singleDefault = multiple ? undefined : (props.defaultValue as string | null | undefined);
+  const single = useControllableAction<string | null, ListboxValueChangeDetails>({
+    controlled: singleValue,
+    defaultValue: singleDefault,
+    initialValue: null,
+    action: multiple
+      ? undefined
+      : (props.valueChangeAction as ChangeAction<string | null, ListboxValueChangeDetails>),
+    transitionTypes: () => SINGLE_TYPES,
+    warn: { component: "Listbox.Root", prop: "value" },
+  });
+
+  const multi = useMultipleSelection<Record<never, never>>({
+    component: "listbox",
+    part: "Listbox.Root",
+    enabled: multiple,
+    value: multiple ? (props.value as readonly string[] | undefined) : undefined,
+    defaultValue: multiple ? (props.defaultValue as readonly string[] | undefined) : undefined,
+    valueChangeAction: multiple
+      ? (props.valueChangeAction as Parameters<typeof useMultipleSelection>[0]["valueChangeAction"])
+      : undefined,
+    resetFields: {},
+    validOf: (next) => validOf([...next]),
+  });
+
+  const singleList = useMemo(
+    () => (single.optimistic === null ? NO_VALUES : [single.optimistic]),
+    [single.optimistic],
+  );
+  const values = multiple ? multi.values : singleList;
+  const pending = multiple ? multi.pending : single.pending;
+
+  const isSelected = (v: string): boolean =>
+    multiple ? multi.optimistic.has(v) : single.optimistic === v;
+  const isPending = (v: string): boolean =>
+    multiple
+      ? multi.pending && multi.optimistic.has(v) !== multi.committed.has(v)
+      : single.pending && (single.optimistic === v) !== (single.committed === v);
+  // The entry item (17.4 rule 3) reads the selection when focus arrives.
+  const isSelectedRef = useLatest(isSelected);
+
+  /** The next change of the optimistic selection comes from the user (a dispatch). */
+  const userEdit = useRef(false);
+  // Inside a Field: React writes the hidden inputs with no `input` / `change` event, so the
+  // Field is told after the commit (a user's pick dismisses a shown server error like typing).
+  useFieldValueChange(values, () => {
+    const edit = userEdit.current;
+    userEdit.current = false;
+    return edit;
+  });
+
+  // --- Registry and focus (collection.md 17.3, 17.4, 17.5) -----------------------------------
+
+  const registry = useCollectionRegistry("Listbox.Option", "Listbox");
+  const focus = useRealFocus({ registry, isSelected: isSelectedRef });
+  // The List names the Label only while one is mounted, assumed so until the first commit (the
+  // server HTML carries the reference; conventions 1.1.1).
+  const { present: hasLabel, register: registerLabel } = usePartPresence();
+  // A Status inside the List is a Suspense fallback: the options are loading (17.8).
+  const loading = registry.statusCount > 0;
+  const empty = registry.itemCount === 0 && !loading;
+
+  // --- Form: hidden inputs, reset (listbox.md 7) ---------------------------------------------
+
+  // Reset targets (conventions 3.8 rule 6): uncontrolled, the latest `defaultValue`; controlled,
+  // the mount-time `value`.
+  const resetTarget = useResetTarget(props.value, props.defaultValue);
+  const formElement = useMemo<RefObject<Element | null>>(
+    () => ({
+      get current() {
+        // With neither `name` nor `required` the List is the element: its form owner is the
+        // nearest form ancestor (`useFormOwnerEvent`).
+        return hiddenRef.current ?? validityRef.current ?? focus.containerRef.current;
+      },
+      set current(_ignored) {},
+    }),
+    [focus.containerRef],
+  );
+  useFormReset(formElement, (event) => {
+    if (multiple) {
+      multi.reset(toSet((resetTarget as readonly string[] | undefined) ?? []), event);
+      return;
+    }
+    const target = (resetTarget as string | null | undefined) ?? null;
+    const from = intendedValue(single.latestInFlight, single.optimistic);
+    if (target === from && single.latestInFlight() === null) return;
+    single.dispatch(
+      target,
+      createActionDetails(event, {
+        reason: "platform" as const,
+        valid: validOf(target === null ? [] : [target]),
+      }),
+    );
+  });
+
+  // --- Picks and ranges (listbox.md 4, collection.md 17.6) -----------------------------------
+
+  /** The range anchor and base (17.6 rule 5). Urgent, never rendered. */
+  const anchor = useRef<RangeAnchor | null>(null);
+  /** The option that had focus when a Shift+press started, for its click. */
+  const pressFocus = useRef<string | null>(null);
+  const editable = !disabled && !readOnly;
+
+  const changeMultiple = (patch: SetPatch, event: Event): boolean => {
+    const dispatched = multi.change(patch, { reason: "activate" }, event);
+    if (dispatched) userEdit.current = true;
+    return dispatched;
+  };
+
+  /** A plain pick of an enabled option (17.6 rule 4). */
+  const pick = (value: string, event: Event): void => {
+    if (!editable) return;
+    const entry = registry.items.get(value);
+    if (entry === undefined || entry.disabled) return;
+    if (!multiple) {
+      // Picking the selected option does nothing: a single selection is not cleared (decided, #319).
+      if (single.optimistic === value) return;
+      userEdit.current = true;
+      single.dispatch(
+        value,
+        createActionDetails(event, { reason: "activate" as const, valid: validOf([value]) }),
+      );
+      return;
+    }
+    const patch: SetPatch = multi.optimistic.has(value)
+      ? { added: [], removed: [value] }
+      : { added: [value], removed: [] };
+    changeMultiple(patch, event);
+    anchor.current = anchorAt(value, applyPatch(multi.optimistic, patch));
+  };
+
+  /** A range gesture to `target` (17.6 rule 5); `focused` is the item that had focus. */
+  const range = (target: string, focused: string | null, event: Event): void => {
+    if (!multiple || !editable) return;
+    const result = rangeGesture(
+      registry.ordered(),
+      anchor.current,
+      focused,
+      target,
+      multi.optimistic,
+    );
+    if (result === null) return;
+    anchor.current = result.anchor;
+    changeMultiple(result.patch, event);
+  };
+
+  const selectAll = (event: Event): void => {
+    if (!multiple || !editable) return;
+    changeMultiple(selectAllPatch(registry.ordered(), multi.optimistic), event);
+  };
+
+  const typeahead = useRef(createTypeaheadBuffer());
+  // The factory only builds the `keydown` handler: the refs it reads are read when a key is
+  // pressed, never during render.
+  // oxlint-disable-next-line react/refs
+  const keyDown = createListboxKeyDown({
+    multiple,
+    orientation,
+    loop,
+    registry,
+    focus,
+    typeahead,
+    pick,
+    range,
+    selectAll,
+  });
+
+  const context: ListboxContextValue = {
+    ids,
+    multiple,
+    orientation,
+    values,
+    isSelected,
+    isPending,
+    pending,
+    empty,
+    loading,
+    hasLabel,
+    disabled,
+    readOnly,
+    required,
+    form,
+    validityRef,
+    focus,
+    registerOption: registry.registerItem,
+    registerStatus: registry.registerStatus,
+    registerLabel,
+    keyDown,
+    optionClick: (value, event) => {
+      if (event.shiftKey && multiple) {
+        // The item that had focus when the gesture started (17.6 rule 5): the press moved focus.
+        const focused = pressFocus.current ?? focus.itemOf(activeElementOf(event))?.value ?? null;
+        pressFocus.current = null;
+        range(value, focused, event);
+        return;
+      }
+      pressFocus.current = null;
+      pick(value, event);
+    },
+    optionMouseDown: (value, event) => {
+      pressFocus.current = null;
+      if (!event.shiftKey || !multiple || event.button !== 0) return;
+      pressFocus.current = focus.itemOf(activeElementOf(event))?.value ?? null;
+      // No text selection from the anchor to here; focus moves as a plain press would move it.
+      event.preventDefault();
+      registry.items.get(value)?.element.focus({ preventScroll: true });
+    },
+  };
+
+  const state: ListboxRootState<string | null | readonly string[]> = {
+    value: multiple ? multi.values : single.optimistic,
+    pending,
+    disabled,
+    readOnly,
+  };
+
+  return (
+    <ListboxContext value={context}>
+      {/* A disabled Listbox is not submitted (conventions 3.6, listbox.md 7). */}
+      <HiddenValues
+        name={name}
+        form={form}
+        values={values}
+        inputRef={hiddenRef}
+        disabled={disabled}
+      />
+      {resolveStateValue(children as StateValue<ReactNode, typeof state>, state)}
+    </ListboxContext>
+  );
+}
+
+ListboxRoot.displayName = "ListboxRoot";

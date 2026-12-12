@@ -1,0 +1,229 @@
+"use client";
+import { useCallback, useInsertionEffect, useLayoutEffect, useRef, useState } from "react";
+import type { RefObject } from "react";
+import type {
+  CollectionItem,
+  CollectionRegistry,
+  CollectionRegistryListener,
+} from "./use-collection-registry.js";
+
+/** Focus with or without the ring; `focusVisible` is ignored where it is not supported. */
+function focusElement(element: HTMLElement, options: FocusOptions & { focusVisible?: boolean }) {
+  element.focus(options as FocusOptions);
+}
+
+/** `:focus-visible`, `false` where the engine (jsdom) cannot match it. */
+function matchesFocusVisible(element: Element): boolean {
+  try {
+    return element.matches(":focus-visible");
+  } catch {
+    return false;
+  }
+}
+
+/** The smallest scroll that shows `element` (17.4 rule 5); a no-op where it is missing (jsdom). */
+function scrollToItem(element: HTMLElement): void {
+  if (typeof element.scrollIntoView === "function") {
+    element.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+}
+
+export interface RealFocusOptions {
+  readonly registry: CollectionRegistry;
+  /**
+   * Whether `value` is selected (optimistic), for the entry item (17.4 rule 3). Read when focus
+   * arrives, never during render.
+   */
+  readonly isSelected: RefObject<(value: string) => boolean>;
+}
+
+export interface RealFocus {
+  /** The container (`listbox`, `tree`, `grid`) while it is mounted. */
+  readonly containerRef: RefObject<HTMLElement | null>;
+  /**
+   * Call from the container's ref callback: attaches the `focusin` / `focusout` listeners of
+   * 17.4 rule 2 and returns their removal. Native listeners, because the repair of 17.5 moves
+   * focus inside React's commit, where React dispatches no events.
+   */
+  readonly attachContainer: (element: HTMLElement) => () => void;
+  /** The registered item whose element is or contains `target`, or `null`. */
+  readonly itemOf: (target: EventTarget | null) => CollectionItem | null;
+  /** A keyboard move (17.4 rule 5): focus with the ring, without the engine's scroll, then the smallest scroll. */
+  readonly focusItem: (item: CollectionItem) => void;
+}
+
+/**
+ * The real-focus strategy of an inline collection (design/collection.md 17.4, 17.5): the active
+ * item is the item that has DOM focus, and nothing about it is React state.
+ *
+ * - Items render a constant `tabindex="-1"` and the container `tabindex="0"`; while focus is on
+ *   an item the container's `tabindex` is written to `-1` through the DOM, and back to `0` when
+ *   focus leaves, so Shift+Tab from an item leaves the collection (rule 2).
+ * - Focus arriving on the container itself is handed to the entry item: the last-focused item if
+ *   it is still registered, else the first selected item in document order, else the first
+ *   enabled item, else the first (rule 3). It scrolls, and shows the ring, only when the
+ *   container matched `:focus-visible`.
+ * - With no item, focus stays on the container; an item registering while the container holds
+ *   focus hands it on in that commit (rule 4), through a state tick whose layout effect runs
+ *   once every item of the commit is registered.
+ * - An item that holds focus and unregisters moves focus, in its own cleanup and so before the
+ *   element leaves the DOM, to the next registered item, else the previous one, else the
+ *   container (17.5). Several items removed in one commit chain: each cleanup moves focus on from
+ *   its own item, so focus ends on the nearest survivor.
+ * - `focusout` only rewrites the container's `tabindex` (rule 7): the last-focused memory stays.
+ */
+export function useRealFocus({ registry, isSelected }: RealFocusOptions): RealFocus {
+  const containerRef = useRef<HTMLElement | null>(null);
+  /** The value of the item that last had focus (17.4 rule 3). */
+  const lastFocused = useRef<string | null>(null);
+  /** The value being unregistered while the repair runs: not a destination. */
+  const removing = useRef<string | null>(null);
+  /** The element the last repair moved focus away from (a new value on the same element). */
+  const movedFrom = useRef<HTMLElement | null>(null);
+  const [handOverTick, setHandOverTick] = useState(0);
+
+  const { ordered, items } = registry;
+
+  const itemOf = useCallback(
+    (target: EventTarget | null): CollectionItem | null => {
+      if (!(target instanceof Element)) return null;
+      for (const item of ordered()) {
+        if (item.element === target || item.element.contains(target)) return item;
+      }
+      return null;
+    },
+    [ordered],
+  );
+
+  const entryItem = useCallback((): CollectionItem | null => {
+    const sequence = ordered().filter((item) => item.value !== removing.current);
+    if (sequence.length === 0) return null;
+    const last = lastFocused.current;
+    const remembered = last === null ? undefined : sequence.find((item) => item.value === last);
+    if (remembered !== undefined) return remembered;
+    const selected = isSelected.current;
+    return (
+      sequence.find((item) => selected(item.value)) ??
+      sequence.find((item) => !item.disabled) ??
+      sequence[0]!
+    );
+  }, [ordered, isSelected]);
+
+  /** Focus on the container goes on to the entry item (17.4 rules 2 to 4). */
+  const handOver = useCallback(
+    (container: HTMLElement): void => {
+      const entry = entryItem();
+      if (entry === null) return;
+      const visible = matchesFocusVisible(container);
+      focusElement(entry.element, { preventScroll: true, focusVisible: visible });
+      if (visible) scrollToItem(entry.element);
+    },
+    [entryItem],
+  );
+
+  const attachContainer = useCallback(
+    (element: HTMLElement) => {
+      containerRef.current = element;
+      const onFocusIn = (event: FocusEvent) => {
+        if (event.target === element) {
+          element.setAttribute("tabindex", "0");
+          handOver(element);
+          return;
+        }
+        element.setAttribute("tabindex", "-1");
+        const item = itemOf(event.target);
+        if (item !== null) lastFocused.current = item.value;
+      };
+      const onFocusOut = (event: FocusEvent) => {
+        const next = event.relatedTarget;
+        if (next instanceof Node && element.contains(next)) return;
+        element.setAttribute("tabindex", "0");
+      };
+      element.addEventListener("focusin", onFocusIn);
+      element.addEventListener("focusout", onFocusOut);
+      // The container may hold focus at attach: it took it before hydration (17.9), and the
+      // items registered in this commit before the ref attached (children's layout work runs
+      // first), so the hand-over of rule 4 happens here.
+      const active = element.ownerDocument.activeElement;
+      if (active === element) handOver(element);
+      else if (active !== null && element.contains(active)) {
+        element.setAttribute("tabindex", "-1");
+      }
+      return () => {
+        element.removeEventListener("focusin", onFocusIn);
+        element.removeEventListener("focusout", onFocusOut);
+        if (containerRef.current === element) containerRef.current = null;
+      };
+    },
+    [handOver, itemOf],
+  );
+
+  const listener: CollectionRegistryListener = {
+    registered(item) {
+      const container = containerRef.current;
+      if (container === null) return;
+      const doc = container.ownerDocument;
+      // A new value on the element the repair just left: focus goes back (17.5 is about items
+      // that go away, not about a value prop that changed).
+      if (movedFrom.current === item.element) {
+        movedFrom.current = null;
+        focusElement(item.element, { preventScroll: true });
+        return;
+      }
+      // Rule 4: focus waiting on the container goes to the entry item once every item of this
+      // commit is registered (the layout effect of the tick below).
+      if (doc.activeElement === container) setHandOverTick((tick) => tick + 1);
+    },
+    unregistering(item) {
+      const container = containerRef.current;
+      // The container is unmounting too (its ref was detached first): nothing to repair.
+      if (container === null || !container.isConnected) return;
+      const doc = item.element.ownerDocument;
+      const active = doc.activeElement;
+      if (active === null || !item.element.contains(active)) return;
+      const visible = matchesFocusVisible(active);
+      const sequence = ordered();
+      const index = sequence.findIndex((other) => other.value === item.value);
+      const alive = (other: CollectionItem) =>
+        other.value !== item.value && other.element.isConnected && items.has(other.value);
+      let destination: HTMLElement | null = null;
+      for (let i = index + 1; i < sequence.length && destination === null; i++) {
+        if (alive(sequence[i]!)) destination = sequence[i]!.element;
+      }
+      for (let i = index - 1; i >= 0 && destination === null; i--) {
+        if (alive(sequence[i]!)) destination = sequence[i]!.element;
+      }
+      movedFrom.current = item.element;
+      removing.current = item.value;
+      try {
+        // No `preventScroll` (17.5 rule 1): the ring follows the removed element's.
+        focusElement(destination ?? container, { focusVisible: visible });
+      } finally {
+        removing.current = null;
+      }
+    },
+  };
+  // Read by the registry's callbacks in the items' layout effects, which run before this
+  // component's own: an insertion effect runs before every layout effect of the commit.
+  const listenerRef = registry.listener;
+  useInsertionEffect(() => {
+    listenerRef.current = listener;
+  });
+
+  // Rule 4 (see `registered`). Also forgets the element of the last repair: a commit is over.
+  useLayoutEffect(() => {
+    movedFrom.current = null;
+    if (handOverTick === 0) return;
+    const container = containerRef.current;
+    if (container !== null && container.ownerDocument.activeElement === container) {
+      handOver(container);
+    }
+  }, [handOverTick, handOver]);
+
+  const focusItem = useCallback((item: CollectionItem) => {
+    focusElement(item.element, { preventScroll: true, focusVisible: true });
+    scrollToItem(item.element);
+  }, []);
+
+  return { containerRef, attachContainer, itemOf, focusItem };
+}

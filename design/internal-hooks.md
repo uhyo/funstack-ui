@@ -335,7 +335,7 @@ Rules, which component docs cite instead of restating:
 ## The files of `internal/` (conventions 9.1)
 
 One line per file of `packages/ui/src/internal/` (not exported): the flat helpers first, then
-the three subfolders `action/`, `form/` and `overlay/` (the layering rule is in conventions
+the four subfolders `action/`, `form/`, `overlay/` and `collection/` (the layering rule is in conventions
 9.1). A new shared helper gets a line here in the commit that adds it. "section N" in a comment
 is a section of `design/conventions.md` or of this document.
 
@@ -447,4 +447,9 @@ packages/ui/src/internal/
     use-interest-dismiss.ts # the lost-interest hide of an interest-opened popup (popover.md 2.9); `beforeHide` runs right before it; `interestSource()`, the `source` of an interest open's show
     use-interest-for-attribute.ts # useInterestForAttribute: the library's `interestfor` written through a part's ref after hydration, with #274's rules (HoverCard.Trigger's flag, Popover.experimental_InterestTrigger)
     modal-registry.ts, use-modal-registration.ts # the stack of open modal dialogs (section 3.5); the registry is directive-free
+  collection/             # the collection base (collection.md 17, 17.10); imports action/ and flat modules
+    use-collection-registry.ts # useCollectionRegistry: value -> { element, label, disabled, parent } from the items' layout effects, the item and Status counts, ordered() (document order, the last sort checked in one pass), itemText (17.2 rule 4, 17.3)
+    use-real-focus.ts     # useRealFocus: the real-focus strategy of an inline collection: the container's DOM-written tabindex, the hand-over to the entry item, the hand-over when items register under a focused container, the focus repair in a removed item's cleanup (17.4, 17.5)
+    list-navigation.ts    # navigateList, listMoveOf, PAGE_SIZE: the list shape's navigation function over a sequence (17.3 rule 5, 17.7); directive-free
+    range-selection.ts    # rangeGesture, anchorAt, selectAllPatch: the range anchor, its base and the patch of a range or select-all (17.6 rules 5, 6); directive-free
 ```

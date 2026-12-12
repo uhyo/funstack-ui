@@ -24,7 +24,9 @@ interface Subscription {
  *   commit's mutation phase, between an effect's cleanup and its next run, so a subscription that
  *   followed every commit would miss it.
  * - `handler` always sees the latest committed render's values (`useEffectEvent`).
- * - `ref.current` may be any element: one without a `form` property has no owner.
+ * - `ref.current` may be any element: one without a `form` property (a Listbox's List, which
+ *   is a Field's control and the reset target of a Listbox without `name` and `required`) has
+ *   its nearest `<form>` ancestor as its owner.
  */
 export function useFormOwnerEvent(
   ref: RefObject<Element | null>,
@@ -39,8 +41,13 @@ export function useFormOwnerEvent(
   // No deps on purpose: follows the form owner after every commit (a changed `form` attribute, the
   // element moved to another form), but re-subscribes only when the owner actually changed.
   useLayoutEffect(() => {
-    const element = ref.current as Partial<FormAssociatedElement> | null;
-    const form = element?.form ?? null;
+    const element = ref.current;
+    const form =
+      element === null
+        ? null
+        : "form" in element
+          ? ((element as FormAssociatedElement).form ?? null)
+          : element.closest("form");
     const current = subscription.current;
     if (current !== null && current.form === form) return;
     if (current !== null) current.form.removeEventListener(type, current.listener);

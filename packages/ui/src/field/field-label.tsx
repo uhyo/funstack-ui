@@ -37,7 +37,8 @@ export interface FieldLabelProps extends Omit<
  *
  * A `<label for>` on a `<button>` forwards a click to it. For a button control (MultiSelect's
  * Trigger, multi-select.md B.10) the click is cancelled and the button is focused instead, as a
- * label focuses a `<select>` without opening it.
+ * label focuses a `<select>` without opening it. A Listbox's List has no `for` (it is not
+ * labelable): the click focuses it (listbox.md 7).
  *
  * Owned keys (conventions 1.5), omitted from the props type: `id`, `htmlFor`, `onClick` (a
  * `render` element's own handler runs first; the label checks `defaultPrevented`). Also owned:
@@ -45,6 +46,14 @@ export interface FieldLabelProps extends Omit<
  *
  * @see https://ui.funstack.work/components/field
  */
+/**
+ * A registered control that is neither labelable nor a group `<fieldset>` and is focusable: the
+ * container of a collection (`role="listbox"`).
+ */
+function isCompositeControl(control: HTMLElement): boolean {
+  return !(control instanceof HTMLFieldSetElement) && control.getAttribute("role") === "listbox";
+}
+
 export function FieldLabel({ className, style, children, render, ...rest }: FieldLabelProps) {
   const ctx = useFieldContext("Field.Label");
   const { registerLabel } = ctx;
@@ -70,9 +79,15 @@ export function FieldLabel({ className, style, children, render, ...rest }: Fiel
       htmlFor: ctx.labelable ? ctx.ids.control : undefined,
       onClick: (event: MouseEvent<HTMLLabelElement>) => {
         const control = ctx.controlElement();
-        if (!(control instanceof HTMLButtonElement) || event.defaultPrevented) return;
-        event.preventDefault();
-        if (!control.disabled) control.focus();
+        if (control === null || event.defaultPrevented) return;
+        if (control instanceof HTMLButtonElement) {
+          event.preventDefault();
+          if (!control.disabled) control.focus();
+          return;
+        }
+        // A collection's container (Listbox.List, design/collection.md 17.4): not labelable, so
+        // the label has no `for`; its click focuses the container, which hands focus on.
+        if (isCompositeControl(control)) control.focus();
       },
       ...fieldDataAttributes(ctx.state),
     },

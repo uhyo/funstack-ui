@@ -24110,3 +24110,44 @@ collection base and Listbox (design)"). All four recommendations stand, so no ru
 3. A multiple value is in pick order (conventions 17.6 rule 3).
 4. TagGroup v1 is a plain `<ul>` with a remove button per tag and no arrow keys between tags;
    the selectable shape waits for Grid. To be written in TagGroup's own design document.
+
+## 2026-12-13, #319: the collection base and Listbox, implementation notes (`dev/319`)
+
+Step 1 of the #319 plan: `internal/collection/` and `Listbox` (`@funstack/ui/listbox`).
+
+**Amended.** `design/components/listbox.md` 3: `ListboxValueChangeDetails` (single mode) is not
+generic. Its `V` named nothing (single mode has no list of values to type), and the unused
+parameter failed lint; `ListboxMultipleValueChangeDetails<V>` extends it, as
+`ComboboxMultipleValueChangeDetails<V>` extends Combobox's non-generic details.
+
+**Implementation notes** (no rule changed):
+
+- *Native focus listeners.* The container's `focusin` / `focusout` (17.4 rules 2 and 7) are
+  `addEventListener` calls from the List's ref, not React props: the repair of 17.5 moves focus
+  inside React's commit, where react-dom dispatches no events to its handlers, so a React
+  `onFocus` would miss the container `tabindex` write and the last-focused memory.
+- *The repair runs in the removed item's own layout cleanup*, which React calls before it
+  removes the element, so focus moves from a still-connected element and no `focusout` towards
+  `<body>` is dispatched (jsdom row; the browser rows check it per engine). Several items removed
+  in one commit chain: each cleanup moves focus on from its own item. The container's ref is
+  detached before its items' cleanups when the whole List goes, so an unmounting Listbox repairs
+  nothing.
+- *Items register once per element and value.* `label` and `disabled` are written into the
+  registry entry in place, so a changed prop of the focused option is not a removal. A new
+  `value` on the same element re-registers; the repair then gives focus back to that element.
+- *Rule 4's hand-over* is a state tick set from the registering item's layout effect while the
+  container holds focus; its layout effect runs once every item of the commit has registered
+  (the sync re-render React flushes before paint). At attach the container's ref hands over
+  directly (focus taken before hydration).
+- *A List outside a form-associated element.* `useFormOwnerEvent` takes the nearest `<form>`
+  ancestor as the owner of an element without a `form` property: the List is the Field's
+  control and, without `name` and `required`, the Listbox's own reset target.
+  `focusTargetOf` returns a `role="listbox"` control itself, and `Field.Label`'s click focuses
+  it (it has no `for`), per listbox.md 7.
+- *Root `disabled` makes every Option unavailable* for the click sweep of conventions 3.6.2
+  (the Option still takes focus); the render sweep has a `Listbox.Option` row with all three
+  sources.
+- Test note: a Suspense boundary whose fallback was committed does not reveal its content in
+  this jsdom setup after the promise settles (also with a plain `<Suspense>`), so the jsdom rows
+  for loading swap the `Status` and the options through props; the browser file has the real
+  boundary.

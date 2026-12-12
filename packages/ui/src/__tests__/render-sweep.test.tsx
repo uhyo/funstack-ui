@@ -27,6 +27,7 @@ import { Field } from "../field/index.js";
 import { Form } from "../form/index.js";
 import { HoverCard } from "../hover-card/index.js";
 import { Menu } from "../menu/index.js";
+import { Listbox } from "../listbox/index.js";
 import { Menubar } from "../menubar/index.js";
 import { Meter } from "../meter/index.js";
 import { MultiSelect } from "../multi-select/index.js";
@@ -141,6 +142,13 @@ const RENDER_PARTS: Record<RenderPart, true> = {
   "MultiSelect.GroupLabel": true,
   "MultiSelect.Empty": true,
   "MultiSelect.Status": true,
+  "Listbox.Label": true,
+  "Listbox.List": true,
+  "Listbox.Option": true,
+  "Listbox.Group": true,
+  "Listbox.GroupLabel": true,
+  "Listbox.Empty": true,
+  "Listbox.Status": true,
   "NavigationMenu.Root": true,
   "NavigationMenu.List": true,
   "NavigationMenu.Item": true,
@@ -640,6 +648,35 @@ const TREES: readonly SweepTree[] = [
           <MultiSelect.Empty render={r("MultiSelect.Empty", "div")}>No tags</MultiSelect.Empty>
         </MultiSelect.Popup>
       </MultiSelect.Root>
+    ),
+  },
+  {
+    name: "Listbox (with options)",
+    ui: (r) => (
+      <Listbox.Root>
+        <Listbox.Label render={r("Listbox.Label", "div")}>Tags</Listbox.Label>
+        <Listbox.List render={r("Listbox.List", "div")}>
+          <Listbox.Status render={r("Listbox.Status", "div")} />
+          <Listbox.Option value="a" render={r("Listbox.Option", "div")}>
+            A
+          </Listbox.Option>
+          <Listbox.Group render={r("Listbox.Group", "div")}>
+            <Listbox.GroupLabel render={r("Listbox.GroupLabel", "div")}>Group</Listbox.GroupLabel>
+            <Listbox.Option value="b">B</Listbox.Option>
+          </Listbox.Group>
+        </Listbox.List>
+      </Listbox.Root>
+    ),
+  },
+  {
+    name: "Listbox (empty)",
+    ui: (r) => (
+      <Listbox.Root>
+        <Listbox.Label>Tags</Listbox.Label>
+        <Listbox.List>
+          <Listbox.Empty render={r("Listbox.Empty", "div")}>No tags</Listbox.Empty>
+        </Listbox.List>
+      </Listbox.Root>
     ),
   },
   {
@@ -1297,6 +1334,21 @@ const UNAVAILABLE_ROWS: readonly UnavailableRow[] = [
     ),
   },
   {
+    part: "Listbox.Option",
+    tag: "div",
+    sources: ALL,
+    ui: (a) => (
+      <Listbox.Root disabled={a.owner} valueChangeAction={a.action}>
+        <Listbox.Label>Tags</Listbox.Label>
+        <Listbox.List>
+          <Listbox.Option value="a" disabled={a.disabled} render={a.render} {...a.pass}>
+            A
+          </Listbox.Option>
+        </Listbox.List>
+      </Listbox.Root>
+    ),
+  },
+  {
     part: "MultiSelect.Option",
     tag: "div",
     sources: OWN,
@@ -1385,6 +1437,8 @@ const UNAVAILABLE_PARTS: Record<DisabledPart, "row" | { readonly exempt: string 
   "MultiSelect.Root": { exempt: "owner: the MultiSelect.Trigger rows" },
   "MultiSelect.Trigger": "row",
   "MultiSelect.Option": "row",
+  "Listbox.Root": { exempt: "owner: the Listbox.Option rows (Root disabled)" },
+  "Listbox.Option": "row",
   "NavigationMenu.Trigger": "row",
   "NumberField.Root": { exempt: "owner: the Increment and Decrement rows" },
   "NumberField.Increment": "row",

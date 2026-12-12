@@ -100,7 +100,7 @@ element. No part renders a `<ViewTransition>` (17.8).
 ## 3. Props and types
 
 ```ts
-export interface ListboxValueChangeDetails<V extends string = string> extends ActionDetails {
+export interface ListboxValueChangeDetails extends ActionDetails {
   /** The control would be valid holding this value (conventions 2.2, field-form.md 7.5). */
   readonly valid: boolean;
   /**
@@ -111,7 +111,7 @@ export interface ListboxValueChangeDetails<V extends string = string> extends Ac
 }
 /** With `multiple`. */
 export interface ListboxMultipleValueChangeDetails<V extends string = string>
-  extends ListboxValueChangeDetails<V> {
+  extends ListboxValueChangeDetails {
   /** Values this dispatch added: one for a toggle, in document order for a range or select-all. */
   readonly added: readonly V[];
   /** Values this dispatch removed, in value order. */
@@ -143,7 +143,7 @@ export type ListboxRootProps<V extends string = string> = ListboxRootCommonProps
         value?: V | null;
         /** Default `null`. Also the form-reset target (latest value). */
         defaultValue?: V | null;
-        valueChangeAction?: ChangeAction<InferredValue<V> | null, ListboxValueChangeDetails<InferredValue<V>>>;
+        valueChangeAction?: ChangeAction<InferredValue<V> | null, ListboxValueChangeDetails>;
         children?: StateValue<ReactNode, ListboxRootState<InferredValue<V> | null>>;
       }
     | {
