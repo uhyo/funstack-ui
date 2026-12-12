@@ -103,10 +103,9 @@ export function useResolvedPlacement<Side extends AnchorSide>(
       // that layout), sees the old option even after a forced layout. The timing is unspecified
       // (css-anchor-position-1 §3.3 issue), so read again in the next two frames; a scroll that
       // arrives while that is pending restarts it at the end, so the last scroll is always followed.
-      // Separately, Chromium 156 keeps an overflowing option for a top-layer popover once the first
-      // frames after the show have passed (a bug, §6.5; upstream item #92): then no frame reads a
-      // new option, and `data-side` correctly keeps reporting the applied one. Do not drop the
-      // frame reads "because Chromium does not re-choose": when it does, it lags like Firefox.
+      // Should an engine keep an overflowing option (Chromium before 159 did for a top-layer
+      // popover with a non-auto block inset, #92), no frame reads a new option and `data-side`
+      // keeps reporting the applied one, which is still the truth.
       let frame = 0;
       let again = false;
       const cancelFrames = () => {

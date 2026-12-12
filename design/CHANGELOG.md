@@ -23803,3 +23803,32 @@ the quiet period, at most two facts, no error; the Popover shown where
 **N3, N4.** A comment on the `mounted` guard of the end-of-hide check (`use-popover-popup.ts`:
 false while an `<Activity>` hides the Popup as well as after an unmount; the reveal's apply effect
 covers it), and two comment lines wrapped.
+
+## 2026-12-12, #316: Playwright 1.66 (Chromium 160), fixed-bug workarounds dropped (`dev/316`)
+
+`playwright` `~1.64.1` -> `~1.66.0` (Chromium 160.0.8195.19, Firefox 162.0, WebKit build 2405).
+The pin's reasons are gone: the iframe view-transition crash (#190) is fixed in Chrome 159, and
+the Firefox two-world `ariaLabelledByElements` crash under axe (#237) does not occur in
+Firefox 162 (the guard rows in `aria-reflection-axe.browser.test.tsx` pass). The Dependabot
+`ignore` for `1.65.x` is removed.
+
+**Amended rule, select.md 6.3 ("No refresh after a form reset") and 9.7 step 2 (#52).**
+`Select.Value` no longer listens to `reset` to re-run `select.value = select.value`: the reset
+algorithm re-clones `<selectedcontent>` itself in Chromium 158+ (probed on plain DOM: Chromium
+156.0.8078.4 leaves "Cherry" after a reset to the `defaultSelected` "Banana", 159.0.8154.6 and
+160.0.8195.19 show "Banana"). The mutation observer refresh (6.3) is unchanged. internal-hooks.md
+3.8 no longer lists `Select.Value` among `useFormReset`'s users. Rows: the jsdom pair "refreshes
+after a form reset" / "listens on the form owner" is replaced by "a form reset writes no
+refresh" (no `value` write after `form.reset()`); new browser row "React's automatic reset after
+a form action: content shows the reset target", next to the existing `form.reset()` row. Both
+browser rows fail on Chromium 156 without the old listener (run with its headless shell).
+
+**Amended rule, placement.md 13.2, testing.md placement row, tooltip.md (#92).** Chromium 159+
+re-chooses an anchored top-layer popover's option after a scroll makes it overflow (the bug
+needed a non-auto block inset, such as the UA's `inset: 0`; `inset: auto` hid it). The
+`topLayerAnchorReChoosesOnScroll` probe (`engine.ts`) and its environment row are removed; the
+Tooltip scroll row asserts the flip below in every engine; the Popover scroll row drops its
+`inset: auto` (which was the workaround, and is why that row always flipped) and asserts the flip
+above. Both fail on Chromium 156. The CI WebKit log of the previous build already reported a
+re-choice. The frame reads of `use-resolved-placement.ts` stay (the engines apply a scroll's
+option a frame late, §3.3).

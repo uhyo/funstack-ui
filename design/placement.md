@@ -447,9 +447,10 @@ mechanism; the rules are:
   scroll-dependent anchoring one frame after the `scroll` event and the timing is unspecified
   (css-anchor-position-1 §3.3), so the frame reads are the mechanism, not an engine special
   case.
-- **`data-side` reports what is applied; the library never forces a re-choice.** Chromium keeps
-  the option chosen at show for a top-layer popover although it now overflows (non-conformant,
-  §6.5; the human upstream task is **#92**, cited from the scroll rows).
+- **`data-side` reports what is applied; the library never forces a re-choice.** Every engine
+  re-chooses an option that a scroll made overflow (§6.5; Chromium before 159 kept it for a
+  top-layer popover with a non-auto block inset, such as the UA's `inset: 0`, #92); should one
+  keep it, the attribute still reports the applied side.
 - **Write.** `useSyncLaneState` in the part (`internal/use-sync-lane-state.ts`), never
   `flushSync` (conventions 5.5, #227): React renders an external store's change in the sync
   lane, scheduled in a microtask, so a write from the observer or an event path commits right

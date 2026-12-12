@@ -203,7 +203,7 @@ export function SelectPage() {
           "`children` (none: the browser fills the element), the hydration-related props of that content, and the Root state's `data-pending`, `data-disabled`, `data-readonly`, `data-invalid`."
         }
         note={
-          "The browser copies the selected option's content in on every selection change, and the parser does so before hydration (the element is rendered so that hydration accepts that content). The library keeps the copy fresh: when the selected option's content changes through React (a translated label, a count, the option's own function children, a Suspense boundary resolving inside it) or a form reset changes the selection, it asks the browser to copy again. The copy is a snapshot: style it as `selectedcontent .icon`, not `option:checked .icon`."
+          "The browser copies the selected option's content in on every selection change, and the parser does so before hydration (the element is rendered so that hydration accepts that content). The library keeps the copy fresh: when the selected option's content changes through React (a translated label, a count, the option's own function children, a Suspense boundary resolving inside it), it asks the browser to copy again. A form reset needs nothing: the browser copies the restored option itself. The copy is a snapshot: style it as `selectedcontent .icon`, not `option:checked .icon`."
         }
       />
 

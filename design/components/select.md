@@ -601,16 +601,12 @@ Justification against "cheap and safe":
   the option and any memoised subtree. (c) Re-insert `<selectedcontent>`: moves a React-owned
   node. The observer covers every case with one mechanism.
 
-**Refresh after a form reset.** The spec's select
-reset algorithm ends with "update a select's descendant selectedcontent elements"
-unconditionally, but Chromium 156 re-clones only when no option carries `selected` /
-`defaultSelected`; when the reset restores a `defaultSelected` option, which is the library's
-normal case (both modes mirror the reset target), the value moves and the button stays on the
-old option. Recorded as a Chromium bug for a human to report in #52. `Select.Value` therefore
-also listens to `reset` on **`select.form`** (re-read per commit, as `useFormReset`; not on
-`ownerDocument` with a target filter, which a consumer's `stopPropagation()` or a shadow root
-would defeat) and, in a microtask after the reset, runs the same
-`select.value = select.value` refresh.
+**No refresh after a form reset.** The spec's select reset algorithm ends with "update a
+select's descendant selectedcontent elements" unconditionally, and the engines do so (Chromium
+158+, which fixed #52: before, a reset to a `defaultSelected` option left the old option's
+content; WebKit's `HTMLSelectElement::reset()` ends with the same update). The library adds no
+`reset` listener to `Select.Value`; the browser rows assert the content after `form.reset()`
+and after React's automatic reset in every engine with `<selectedcontent>`.
 
 What is not covered, documented: the clone is a snapshot, so CSS inside `<selectedcontent>` must
 target the clone (`selectedcontent .icon`), not `option:checked .icon`; and event handlers on
@@ -776,12 +772,11 @@ Uncontrolled, `defaultValue=""`, placeholder first, inside `<form action={order}
    `useFormStatus().pending` is true, the Select's own `P` is false; `FormData` has
    `fruit=banana` from the DOM.
 2. Success: React calls `form.reset()` during commit. The browser restores selectedness from
-   `defaultSelected` (the library's mirror: the placeholder); `<selectedcontent>` should
-   re-clone the placeholder, and in Chromium 156 does not for a `defaultSelected` option (#52),
-   so `Select.Value`'s own `reset` listener refreshes it in a microtask (6.3). The Root's
-   `reset` listener schedules a microtask; by then the Root's layout
-   effect has already re-applied `O="banana"` to the DOM, so the microtask reads the reset target
-   from `defaultSelected` (6.1), not from `select.value` (conventions 3.8 rule 5).
+   `defaultSelected` (the library's mirror: the placeholder) and re-clones it into
+   `<selectedcontent>` (6.3). The Root's `reset` listener schedules a microtask; by then the
+   Root's layout effect has already re-applied `O="banana"` to the DOM, so the microtask reads
+   the reset target from `defaultSelected` (6.1), not from `select.value` (conventions 3.8
+   rule 5).
 3. Microtask: reset target `""`, base `"banana"`, the option `""` exists: dispatch `("", { reason:
    "platform", event: resetEvent })`. `O=""`; the sync render selects the placeholder; the button
    shows it. Uncontrolled: `C=""`.
