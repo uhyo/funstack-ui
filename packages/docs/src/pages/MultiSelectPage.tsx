@@ -135,7 +135,7 @@ export function MultiSelectPage() {
         Opening is a request: <code>openChangeAction(true)</code>, awaited, with the Trigger{" "}
         <code>data-pending</code> while it runs. A click on the Trigger while open, and Alt+ArrowUp,
         close the same way. Escape, a click outside, focus leaving the Trigger and another popover
-        opening are facts, reported to <code>onOpenChange(false)</code> with{" "}
+        or a dialog opening are facts, reported to <code>onOpenChange(false)</code> with{" "}
         <code>reason: "dismiss"</code>. A pick never closes the listbox.
       </p>
 
@@ -212,7 +212,7 @@ export function MultiSelectPage() {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, MultiSelectOpenChangeDetails>",
             description:
-              'Facts only: the listbox was closed without the library closing it on request. Always `false`. `details.reason`: `"dismiss"` (Escape, a click outside, focus leaving the Trigger, another popover opening, script) or `"activate"` (a [foreign invoker](/concepts/browser-owned-state#foreign-invoker): a `popovertarget` / `commandfor` button of yours that toggles the listbox). Called synchronously in the browser\'s closing `beforetoggle` event, while the listbox is still shown, outside any transition, and not awaited; do not call `flushSync` in it. In controlled mode set state directly here (`onOpenChange={setOpen}`). May return a promise; a rejection or a throw goes to `reportError`. On a controlled Root with no `openChangeAction`, also a part\'s close (the Trigger while open): the library performs it at once and calls this with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)). Also when what is around it hides ([When what is around it hides](#surroundings-hide)): for a container the library closes, that call runs inside React\'s commit, where a `flushSync` makes React warn.',
+              'Facts only: the listbox was closed without the library closing it on request. Always `false`. `details.reason`: `"dismiss"` (Escape, a click outside, focus leaving the Trigger, another popover or a dialog opening, script) or `"activate"` (a [foreign invoker](/concepts/browser-owned-state#foreign-invoker): a `popovertarget` / `commandfor` button of yours that toggles the listbox). Called synchronously in the browser\'s closing `beforetoggle` event, while the listbox is still shown, outside any transition, and not awaited; do not call `flushSync` in it. In controlled mode set state directly here (`onOpenChange={setOpen}`). May return a promise; a rejection or a throw goes to `reportError`. On a controlled Root with no `openChangeAction`, also a part\'s close (the Trigger while open): the library performs it at once and calls this with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)). Also when what is around it hides ([When what is around it hides](#surroundings-hide)): for a container the library closes, that call runs inside React\'s commit, where a `flushSync` makes React warn.',
           },
           {
             name: "loop",
@@ -610,7 +610,7 @@ export function MultiSelectPage() {
       <BehaviourSection
         id="browser-owned-state"
         summary={
-          'The listbox is a popover: Escape, a click outside and another popover opening are the browser\'s. Focus leaving the Trigger is closed by the library at once, which it cannot hold either. Either way it is a fact: `onOpenChange(false)` with `reason: "dismiss"`, nothing pending. A form reset is reported as a `"platform"` value change.'
+          'The listbox is a popover: Escape, a click outside and another popover or a dialog opening are the browser\'s. Focus leaving the Trigger is closed by the library at once, which it cannot hold either. Either way it is a fact: `onOpenChange(false)` with `reason: "dismiss"`, nothing pending. A form reset is reported as a `"platform"` value change.'
         }
       />
 

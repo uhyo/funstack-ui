@@ -623,9 +623,10 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
           hides popovers without telling anyone, so the library hides them itself). If focus was
           inside that popup, it goes back to the popup&apos;s Trigger, and the dialog returns focus
           there when it closes. A popup the dialog is rendered in stays open, and so does a manual
-          one (a HoverCard, the toast region). A <code>&lt;dialog&gt;</code> of your own does not
-          get this in Safari: call <code>hidePopover()</code> on what is open first, or use a
-          library Dialog.
+          one (a HoverCard without <code>experimental_hint</code>, a Tooltip, the toast region); a
+          HoverCard with <code>experimental_hint</code> closes like a Popover. A{" "}
+          <code>&lt;dialog&gt;</code> of your own does not get this in Safari: call{" "}
+          <code>hidePopover()</code> on what is open first, or use a library Dialog.
         </li>
         <li>
           For long or destructive dialogs, focus a static element so the title is heard first:{" "}

@@ -205,7 +205,8 @@ export function HoverCardPage() {
             type: "UrgentChangeHandler<boolean, HoverCardOpenChangeDetails>",
             description: (
               <>
-                Facts only: the card was closed (lost interest, Escape, a press outside). Always{" "}
+                Facts only: the card was closed (lost interest, Escape, a press outside; with{" "}
+                <code>experimental_hint</code>, also another popover or a dialog opening). Always{" "}
                 <code>false</code>, with <code>reason: "dismiss"</code>. Called synchronously in the
                 closing <code>beforetoggle</code> event, while the card is still shown, outside any
                 transition, not awaited; do not call <code>flushSync</code> in it. In controlled
