@@ -649,3 +649,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-12 0.1.0-beta.18 RELEASED (latest=beta=beta.18; publish+deploy green; registry took ~5 min to show it). Contains #311, #302 (doc), #316/#52/#92. Human upstream reports pending: Chromium #273 #312-#315, WebKit #317 #318. Next candidate: #162 plan.
 2026-12-12 #162 closed: all P1/P2 sub-issues were already done (#163-#172). Asked user about P3 direction.
 2026-12-12 #319 collection base: research 0ba6047d, scope 1ef79a02; user approved all 5 recommendations. arch-319 writing base + Listbox design.
+2026-12-13 #319 design decisions approved (no clear on re-pick, arrows reach disabled, pick order, TagGroup v1 plain list). CLAUDE.md now lists collection.md and nested-popups.md (user OK). Next: dev-319 base + Listbox.
