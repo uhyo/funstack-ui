@@ -93,17 +93,20 @@ function Multi({
   disabled = [],
   only,
   loop,
+  unnamed = false,
 }: {
   action?: MultiAction;
   defaultValue?: readonly string[];
   disabled?: readonly string[];
   only?: readonly string[];
   loop?: boolean;
+  /** No `name`: no hidden inputs, the List is the reset target. */
+  unnamed?: boolean;
 }): ReactNode {
   return (
     <Listbox.Root
       multiple
-      name="f"
+      {...(!unnamed && { name: "f" })}
       defaultValue={defaultValue}
       {...(action !== undefined && { valueChangeAction: action })}
       {...(loop !== undefined && { loop })}
@@ -167,6 +170,69 @@ describe("Listbox (jsdom)", () => {
       const inputs = [...host.querySelectorAll<HTMLInputElement>('input[type="hidden"]')];
       expect(inputs).toHaveLength(1);
       expect(inputs[0]!.name).toBe("");
+    });
+
+    it("server HTML with options: busy until hydrated, never empty, no Empty under the options", async () => {
+      const ui = (
+        <Listbox.Root>
+          <Listbox.List aria-label="Fruits">
+            <Fruits />
+          </Listbox.List>
+          <Listbox.Empty data-testid="empty">Nothing</Listbox.Empty>
+        </Listbox.Root>
+      );
+      const host = document.createElement("div");
+      host.innerHTML = renderToString(ui);
+      const box = host.querySelector('[role="listbox"]')!;
+      expect(box.getAttribute("aria-busy")).toBe("true");
+      expect(box.hasAttribute("data-empty")).toBe(false);
+      expect(host.textContent).not.toContain("Nothing");
+      const errors = vi.spyOn(console, "error");
+      await hydrateFromServer(ui);
+      expect(errors).not.toHaveBeenCalled();
+      expect(list()).not.toHaveAttribute("aria-busy");
+      expect(list()).not.toHaveAttribute("data-empty");
+      expect(screen.queryByTestId("empty")).toBeNull();
+    });
+
+    it("server HTML of a Suspense fallback: the Status row in a busy List, no Empty", () => {
+      const suspender = createSuspender();
+      const host = document.createElement("div");
+      const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+      host.innerHTML = renderToString(
+        <Listbox.Root>
+          <Listbox.List aria-label="Fruits">
+            <Suspense fallback={<Listbox.Status>Loading</Listbox.Status>}>
+              <suspender.Suspender value="never" />
+              <Fruits />
+            </Suspense>
+          </Listbox.List>
+          <Listbox.Empty>Nothing</Listbox.Empty>
+        </Listbox.Root>,
+      );
+      errors.mockRestore();
+      const box = host.querySelector('[role="listbox"]')!;
+      expect(box.getAttribute("aria-busy")).toBe("true");
+      expect(box.hasAttribute("data-empty")).toBe(false);
+      expect(box.querySelector('[role="none"]')?.textContent).toBe("Loading");
+      expect(host.textContent).not.toContain("Nothing");
+    });
+
+    it("server HTML of a List with no options: not empty until hydrated, then Empty shows", async () => {
+      const ui = (
+        <Listbox.Root>
+          <Listbox.List aria-label="Fruits" />
+          <Listbox.Empty data-testid="empty">Nothing</Listbox.Empty>
+        </Listbox.Root>
+      );
+      const host = document.createElement("div");
+      host.innerHTML = renderToString(ui);
+      expect(host.querySelector('[role="listbox"]')!.hasAttribute("data-empty")).toBe(false);
+      expect(host.textContent).not.toContain("Nothing");
+      await hydrateFromServer(ui);
+      expect(list()).toHaveAttribute("data-empty", "");
+      expect(list()).not.toHaveAttribute("aria-busy");
+      expect(screen.getByTestId("empty")).toHaveTextContent("Nothing");
     });
 
     it("hydrates without an error, and the keys work after hydration", async () => {
@@ -849,6 +915,74 @@ describe("Listbox (jsdom)", () => {
       expect(active()).toBe(opt("apple"));
     });
 
+    function Many({ ids }: { ids: readonly string[] }): ReactNode {
+      return (
+        <Listbox.Root multiple>
+          <Listbox.List aria-label="Many">
+            {ids.map((id) => (
+              <Listbox.Option key={id} value={id} data-testid={`opt-${id}`}>
+                {id}
+              </Listbox.Option>
+            ))}
+          </Listbox.List>
+        </Listbox.Root>
+      );
+    }
+    const range = (prefix: string, from: number, to: number) =>
+      Array.from({ length: to - from }, (_, i) => `${prefix}${from + i}`);
+
+    it("removing the focused option and the 400 after it moves focus once, to the survivor before them", () => {
+      const { rerender } = render(<Many ids={range("o", 0, 500)} />);
+      focusOption("o99");
+      const ins: EventTarget[] = [];
+      const onIn = (e: FocusEvent) => ins.push(e.target!);
+      document.addEventListener("focusin", onIn);
+      try {
+        rerender(<Many ids={range("o", 0, 99)} />);
+      } finally {
+        document.removeEventListener("focusin", onIn);
+      }
+      expect(active()).toBe(opt("o98"));
+      expect(ins).toEqual([list(), opt("o98")]);
+    });
+
+    it("a keyed replacement of 400 options with focus on the first: one move, then the entry option", () => {
+      const { rerender } = render(<Many ids={range("a", 0, 400)} />);
+      focusOption("a0");
+      const ins: EventTarget[] = [];
+      const onIn = (e: FocusEvent) => ins.push(e.target!);
+      document.addEventListener("focusin", onIn);
+      try {
+        rerender(<Many ids={range("b", 0, 400)} />);
+      } finally {
+        document.removeEventListener("focusin", onIn);
+      }
+      expect(active()).toBe(opt("b0"));
+      expect(ins).toEqual([list(), opt("b0")]);
+    });
+
+    it("a new value on the focused element keeps focus there", () => {
+      function Renamed({ value }: { value: string }): ReactNode {
+        return (
+          <Listbox.Root>
+            <Listbox.List aria-label="Fruits">
+              <Listbox.Option key="same" value={value} data-testid="renamed">
+                Same element
+              </Listbox.Option>
+              <Listbox.Option value="other">Other</Listbox.Option>
+            </Listbox.List>
+          </Listbox.Root>
+        );
+      }
+      const { rerender } = render(<Renamed value="x" />);
+      act(() => screen.getByTestId("renamed").focus());
+      const element = screen.getByTestId("renamed");
+      rerender(<Renamed value="y" />);
+      expect(screen.getByTestId("renamed")).toBe(element);
+      expect(element.id).toContain("-option-y");
+      expect(active()).toBe(element);
+    });
+
     it("no focusout towards <body> is dispatched by the removal", () => {
       const { rerender } = render(<Removable items={ALL} />);
       focusOption("cherry");
@@ -860,7 +994,8 @@ describe("Listbox (jsdom)", () => {
       } finally {
         document.removeEventListener("focusout", onOut);
       }
-      expect(outs).toEqual([opt("date")]);
+      // Through the List (focus leaves the option before it leaves the DOM), then to date.
+      expect(outs).toEqual([list(), opt("date")]);
     });
 
     it("a changed label or disabled of the focused option is not a removal", () => {
@@ -950,7 +1085,84 @@ describe("Listbox (jsdom)", () => {
     });
   });
 
+  describe("Empty, onFocus, Shift+press", () => {
+    it("while Empty renders, the List is described by it (token-merged)", async () => {
+      function Toggle({ items }: { items: readonly string[] }): ReactNode {
+        return (
+          <Listbox.Root>
+            <Listbox.List aria-label="Fruits" aria-describedby="mine">
+              <Fruits only={items} />
+            </Listbox.List>
+            <Listbox.Empty data-testid="empty">Nothing</Listbox.Empty>
+            <p id="mine">Mine</p>
+          </Listbox.Root>
+        );
+      }
+      const { rerender } = render(<Toggle items={[]} />);
+      const empty = screen.getByTestId("empty");
+      expect(list().getAttribute("aria-describedby")!.split(" ").sort()).toEqual(
+        ["mine", empty.id].sort(),
+      );
+      rerender(<Toggle items={["apple"]} />);
+      expect(list()).toHaveAttribute("aria-describedby", "mine");
+    });
+
+    it("the List's onFocus is the consumer's and runs on the hand-over", async () => {
+      const onFocus = vi.fn();
+      const user = setupUser();
+      render(
+        <Listbox.Root>
+          <Listbox.List aria-label="Fruits" onFocus={onFocus}>
+            <Fruits />
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+      await user.tab();
+      expect(active()).toBe(opt("apple"));
+      expect(onFocus).toHaveBeenCalled();
+    });
+
+    it("single mode: a Shift+press starts no text selection (mousedown cancelled)", () => {
+      render(
+        <Listbox.Root>
+          <Listbox.List aria-label="Fruits">
+            <Fruits />
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+      const event = new MouseEvent("mousedown", {
+        bubbles: true,
+        cancelable: true,
+        shiftKey: true,
+        button: 0,
+      });
+      act(() => {
+        opt("cherry").dispatchEvent(event);
+      });
+      expect(event.defaultPrevented).toBe(true);
+      expect(active()).toBe(opt("cherry"));
+    });
+  });
+
   describe("forms (listbox.md 7)", () => {
+    it("without name and required, the reset target is the List itself: its form's reset dispatches", async () => {
+      const action = vi.fn<MultiAction>();
+      const user = setupUser();
+      render(
+        <form data-testid="form">
+          <Multi action={action} defaultValue={["banana"]} unnamed />
+        </form>,
+      );
+      expect(document.querySelectorAll('input[type="hidden"]')).toHaveLength(0);
+      await user.click(opt("cherry"));
+      action.mockClear();
+      await act(async () => (screen.getByTestId("form") as HTMLFormElement).reset());
+      expect(action).toHaveBeenCalledTimes(1);
+      expect(action.mock.calls[0]![0]).toEqual(["banana"]);
+      expect(action.mock.calls[0]![1].reason).toBe("platform");
+      expect(selected()).toEqual(["banana"]);
+    });
+
     it("multiple: one hidden input per value in value order; a nameless one while empty", async () => {
       const user = setupUser();
       render(<Multi />);
@@ -1196,6 +1408,45 @@ describe("Listbox (jsdom)", () => {
       expect(list()).toHaveAttribute("aria-invalid", "true");
       expect(list()).toHaveAttribute("data-invalid", "");
       expect(active()).toBe(opt("apple"));
+    });
+
+    it("the form's edits and reset reach the Field through the List (its nearest <form>)", async () => {
+      const validate = vi.fn((_value: unknown, formData: FormData) =>
+        formData.get("note") === "bad" ? "The note says bad." : null,
+      );
+      const user = setupUser();
+      render(
+        <form data-testid="form" onSubmit={(e) => e.preventDefault()}>
+          <Field.Root name="fruits" required validate={validate}>
+            <Field.Label>Fruits</Field.Label>
+            <Listbox.Root multiple defaultValue={["apple"]}>
+              <Listbox.List>
+                <Fruits />
+              </Listbox.List>
+            </Listbox.Root>
+            <Field.Error data-testid="error" />
+          </Field.Root>
+          <input name="note" aria-label="Note" />
+        </form>,
+      );
+      const form = screen.getByTestId("form") as HTMLFormElement;
+      await user.type(screen.getByLabelText("Note"), "bad");
+      await act(async () => form.requestSubmit());
+      await flushTasks(2);
+      expect(screen.getByTestId("error")).toHaveTextContent("The note says bad.");
+      // An edit elsewhere in the form re-runs the rule over the form data.
+      await user.type(screen.getByLabelText("Note"), "!");
+      await flushTasks(2);
+      expect(screen.queryByTestId("error")).toBeNull();
+      await user.clear(screen.getByLabelText("Note"));
+      await user.type(screen.getByLabelText("Note"), "bad");
+      await act(async () => form.requestSubmit());
+      await flushTasks(2);
+      expect(screen.getByTestId("error")).toBeInTheDocument();
+      // The reset hides the shown error (the note is empty again).
+      await act(async () => form.reset());
+      await flushTasks(2);
+      expect(screen.queryByTestId("error")).toBeNull();
     });
 
     it("disabled and readOnly default from the Field", () => {

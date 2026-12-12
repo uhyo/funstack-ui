@@ -24174,3 +24174,55 @@ siblings"). An `Empty` rendered inside the List gets a development warning.
 - *Correction of the test note in the previous entry.* The Suspense boundary did reveal in
   jsdom: the rows rendered inside a synchronous `act`, where React schedules no retry. The
   loading rows now render in an awaited `act` and use a real boundary.
+
+## 2026-12-13, #319: review rework of the collection base and Listbox (`dev/319`)
+
+**Amended.**
+
+- `design/collection.md` 17.9: until the registry's first commit (the server HTML and the
+  hydrating render, where layout-effect registrations count nothing) a collection is busy and
+  not empty. Before, the server HTML of a Listbox with options rendered `data-empty` and the
+  `Empty` text under them, and a server-rendered Suspense fallback had no `aria-busy`. The
+  first commit settles both before paint.
+- `design/collection.md` 17.5 rules 1 and 2: the repair goes through the container. In the
+  removing commit focus moves from the item to the container (still before the element leaves
+  the DOM) and the order of that moment is kept; the sync re-render the removal schedules moves
+  focus once to the nearest survivor. Before, each removed item's cleanup focused the next
+  item, which a keyed replacement of 2,000 options with focus on the first turned into 2,001
+  `focusin` events and a re-sort per step (2 to 5.6 s). The registry now also keeps its sorted
+  list across deletions (a deletion cannot reorder the others). A consumer listening on an
+  ancestor sees `focusout` to the container, then to the destination; never to `<body>`.
+- `design/components/listbox.md` 1, 3, 6: `onFocus` / `onBlur` on the List are the consumer's
+  (the library's focus listeners are native). `Empty` owns `id`, and while it renders the List's
+  `aria-describedby` names it (token-merged), so a screen-reader user who tabs into an empty
+  List hears the text. `Status` rendered outside the List is `role="status"`, a plain hint that
+  marks nothing (as `Combobox.Status` outside its List); recorded rather than dropped.
+- `design/components/listbox.md` 10: the 3,000-option bullet states what holds (below).
+
+**Implementation notes.**
+
+- *react-dom restores focus after the mutation phase* to the element that had it before the
+  commit when that element is still connected. An Option whose `value` changed on the same
+  element therefore keeps focus without the library's help; the earlier `movedFrom` branch
+  was unreachable and is gone. The jsdom row stays.
+- *`useFormOwnerEvent`* (the closest `<form>` for an element without a `form` property) also
+  reaches the multi-thumb Slider's `role="group"` root when it is a Field's control
+  (`slider-root.tsx`): the Field's owner listeners (reset, submit, edits elsewhere in the form)
+  now run for it as for a labelable control, so a form reset hides the Field's shown error. A
+  Slider row covers it (it failed before the change).
+- A Shift+press on an option starts no text selection in single mode too (`mousedown`
+  cancelled, focus moved as a plain press would).
+- Without `name` and `required` the Listbox follows the reset of the List's nearest ancestor
+  `<form>`; its `form` prop has no effect then (docs).
+
+**Measured: 3,000 options, production React** (esbuild bundle with
+`NODE_ENV=production`, Playwright headless, local Linux; median of 6, time from `click()` to
+the committed selection, and one ArrowDown keydown):
+
+| Engine | Toggle | Arrow key |
+| --- | --- | --- |
+| Chromium | 4.1 to 4.9 ms | 1.2 to 2.2 ms |
+| Firefox | 9 to 14 ms | 3 ms |
+
+The development-build figures of the previous entry (Firefox about 700 ms locally, 239 ms in
+CI) are React's development overhead.

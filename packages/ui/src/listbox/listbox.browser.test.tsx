@@ -184,7 +184,8 @@ describe("Listbox (browser)", () => {
       expect(active()).toBe(opt("Banana"));
       await new Promise((r) => requestAnimationFrame(r));
       expect(active()).toBe(opt("Banana"));
-      expect(outs).toEqual([opt("Banana")]);
+      // Through the List (focus leaves the option before it leaves the DOM), then to Banana.
+      expect(outs).toEqual([list(), opt("Banana")]);
       expect(list().getAttribute("tabindex")).toBe("-1");
     });
   });

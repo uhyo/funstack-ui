@@ -1600,6 +1600,35 @@ describe("Slider", () => {
       expect(thumbInput(0).validationMessage).toBe("Narrow the range to 50 or less.");
     });
 
+    it("a range slider's group is the Field's control: the form's reset hides a shown error (#319)", async () => {
+      const validate = vi.fn((_value: unknown, formData: FormData) => {
+        const [lo, hi] = formData.getAll("price").map(Number);
+        return hi! - lo! > 50 ? "Narrow the range to 50 or less." : null;
+      });
+      render(
+        <form data-testid="form">
+          <Field.Root name="price" validate={validate}>
+            <Field.Label>Price</Field.Label>
+            <Slider.Root data-testid="root" defaultValue={[10, 90]}>
+              <FieldThumbs count={2} />
+            </Slider.Root>
+            <Field.Error data-testid="error" />
+          </Field.Root>
+        </form>,
+      );
+      await flushMicrotasks();
+      const form = screen.getByTestId("form") as HTMLFormElement;
+      await act(async () => form.requestSubmit());
+      await flushMicrotasks();
+      expect(screen.getByTestId("error")).toHaveTextContent("Narrow the range to 50 or less.");
+      // The reset reaches the Field through the group's form owner (its nearest <form>): the
+      // shown error goes, as it does for a labelable control.
+      await act(async () => form.reset());
+      await flushMicrotasks();
+      expect(screen.queryByTestId("error")).toBeNull();
+      expect(thumbInput(0).validationMessage).toBe("Narrow the range to 50 or less.");
+    });
+
     it("a vertical slider's ArrowRight (normalised, no native events) re-runs validate", async () => {
       const validate = vi.fn((value: unknown) => (Number(value) > 40 ? "Too loud" : null));
       render(

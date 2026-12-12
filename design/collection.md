@@ -127,11 +127,17 @@ An item that holds focus (or contains it: a tag's remove button) can be removed 
 data, by an optimistic removal, or by a parent collapsing. Every engine then drops focus to
 `<body>`.
 
-1. **The library moves focus in the commit that removes the item**, before the browser paints:
-   to the next item in the sequence, else the previous one, else the container (or the
-   component's fallback: TagGroup names its own). `preventScroll` is not set; the ring follows
-   the removed element's `:focus-visible`.
-2. **Several items removed in one commit**: the destination is the nearest item that survives.
+1. **The library moves focus before the browser paints**: to the next item in the sequence,
+   else the previous one, else the container (or the component's fallback: TagGroup names its
+   own). `preventScroll` is not set; the ring follows the removed element's `:focus-visible`.
+   In the removing commit focus goes from the item to the container, before the element leaves
+   the DOM (so no `focusout` towards `<body>`), and the sequence of that moment is kept; the
+   sync re-render the removal schedules moves it once to the destination. The container does
+   not hand focus over in between.
+2. **Several items removed in one commit**: the destination is the nearest item of the kept
+   sequence that survives; the commit's other removals find focus on the container and do
+   nothing, so the cost does not grow with the number of removed items. With no survivor and
+   new items registered, the container hands focus to the entry item (17.4 rule 4).
 3. **An item that comes back does not take focus** (a rolled-back removal), except through 17.4
    rule 4 when focus is waiting on the container.
 4. **A collapsing parent** (Tree): focus inside the collapsing subtree moves to the parent item,
@@ -214,6 +220,12 @@ The server HTML of an inline collection is complete: roles, ids, `aria-selected`
 Tab stop (the container), hidden inputs. Before hydration the container takes focus and nothing
 else happens: no key moves, no click selects, and a form posts the server-rendered value. There
 is no JS-free mode for a collection.
+
+Items register in layout effects, so the server render and the hydrating one count none. Until
+the registry's first commit the container is **busy** (`aria-busy="true"`) and **not empty**
+(no `data-empty`, no `Empty`): the server cannot tell a list of items from an empty one, and a
+server-rendered Suspense fallback is then announced as loading. The first commit settles both
+before paint.
 
 ### 17.10 Layering
 

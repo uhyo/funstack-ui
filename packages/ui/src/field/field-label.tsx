@@ -29,6 +29,14 @@ export interface FieldLabelProps extends Omit<
 }
 
 /**
+ * A registered control that is not labelable and is focusable: the container of a collection
+ * (`role="listbox"`).
+ */
+function isCompositeControl(control: HTMLElement): boolean {
+  return control.getAttribute("role") === "listbox";
+}
+
+/**
  * The field's visible name: `<label for>` pointing at the control. For a group control (a
  * RadioGroup or CheckboxGroup `<fieldset>`) it renders no `for` once the group registered, and
  * the group names itself with `aria-labelledby` → this id (design 4.2). It registers with the
@@ -46,14 +54,6 @@ export interface FieldLabelProps extends Omit<
  *
  * @see https://ui.funstack.work/components/field
  */
-/**
- * A registered control that is neither labelable nor a group `<fieldset>` and is focusable: the
- * container of a collection (`role="listbox"`).
- */
-function isCompositeControl(control: HTMLElement): boolean {
-  return !(control instanceof HTMLFieldSetElement) && control.getAttribute("role") === "listbox";
-}
-
 export function FieldLabel({ className, style, children, render, ...rest }: FieldLabelProps) {
   const ctx = useFieldContext("Field.Label");
   const { registerLabel } = ctx;

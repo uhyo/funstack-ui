@@ -55,7 +55,6 @@ export interface ListboxListProps extends Omit<
   | "aria-readonly"
   | "aria-disabled"
   | "onKeyDown"
-  | "onFocus"
   | "className"
   | "style"
   | "children"
@@ -91,9 +90,11 @@ const preventDefault = (event: { preventDefault(): void }) => event.preventDefau
  * Owned keys (conventions 1.2): `id`, `role`, `tabIndex`, `aria-multiselectable`,
  * `aria-orientation`, `aria-labelledby` (token-merged; the Label's while one is mounted, else the
  * enclosing `Field.Label`'s), `aria-busy`, `aria-required`, `aria-readonly`, `aria-disabled`,
- * `onKeyDown`, `onFocus`, `data-empty`, `data-orientation`, `data-pending`, `data-disabled`,
- * `data-readonly`, `data-required`; inside a `Field.Root` also `aria-describedby` (token-merged),
- * `aria-invalid` and `data-invalid`.
+ * `onKeyDown`, `aria-describedby` (token-merged: the `Listbox.Empty` while it renders, and
+ * inside a `Field.Root` the Field's description and error), `data-empty`, `data-orientation`,
+ * `data-pending`, `data-disabled`, `data-readonly`, `data-required`; inside a `Field.Root` also
+ * `aria-invalid` and `data-invalid`. `onFocus` and `onBlur` are the consumer's: the library's
+ * focus listeners are native ones (collection.md 17.4).
  *
  * @see https://ui.funstack.work/components/listbox
  */
@@ -162,8 +163,17 @@ export function ListboxList({ className, style, children, render, ...rest }: Lis
     orientation: ctx.orientation,
   };
 
-  const { "aria-labelledby": fieldLabelledBy, ...fieldAttributes } = field.attributes;
+  const {
+    "aria-labelledby": fieldLabelledBy,
+    "aria-describedby": fieldDescribedBy,
+    ...fieldAttributes
+  } = field.attributes;
   const labelledBy = ctx.hasLabel ? ctx.ids.label : fieldLabelledBy;
+  // A screen reader user who tabs into an empty List hears the Empty text after it.
+  const describedBy =
+    [fieldDescribedBy, ctx.empty && ctx.hasEmpty ? ctx.ids.empty : undefined]
+      .filter((token) => token !== undefined && token !== "")
+      .join(" ") || undefined;
   const libraryProps: ComponentPropsWithRef<"div"> & DataAttributes = {
     ...fieldAttributes,
     id: ctx.ids.list,
@@ -173,6 +183,7 @@ export function ListboxList({ className, style, children, render, ...rest }: Lis
     "aria-multiselectable": ctx.multiple ? true : undefined,
     "aria-orientation": ctx.orientation,
     ...(labelledBy !== undefined && { "aria-labelledby": labelledBy }),
+    ...(describedBy !== undefined && { "aria-describedby": describedBy }),
     "aria-busy": ctx.loading ? true : undefined,
     "aria-required": required ? true : undefined,
     "aria-readonly": readOnly ? true : undefined,

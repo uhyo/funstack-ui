@@ -11,6 +11,8 @@ export interface ListboxContextValue {
   readonly ids: {
     readonly label: string;
     readonly list: string;
+    /** `Listbox.Empty`'s id: the List's `aria-describedby` while Empty renders. */
+    readonly empty: string;
     /** `${root}-option-`: an Option's id is this plus `encodeURIComponent(value)`. */
     readonly optionPrefix: string;
   };
@@ -31,6 +33,8 @@ export interface ListboxContextValue {
   readonly loading: boolean;
   /** A `Listbox.Label` is mounted (the List's `aria-labelledby` names it only then). */
   readonly hasLabel: boolean;
+  /** A `Listbox.Empty` is mounted (assumed until the first commit). */
+  readonly hasEmpty: boolean;
   readonly disabled: boolean;
   readonly readOnly: boolean;
   readonly required: boolean;
@@ -46,6 +50,8 @@ export interface ListboxContextValue {
   readonly registerStatus: () => () => void;
   /** Registers a mounted `Listbox.Label`. */
   readonly registerLabel: () => () => void;
+  /** Registers a mounted `Listbox.Empty`. */
+  readonly registerEmpty: () => () => void;
   /** The List's `keydown` (listbox.md 5). */
   readonly keyDown: (event: KeyboardEvent) => void;
   /**

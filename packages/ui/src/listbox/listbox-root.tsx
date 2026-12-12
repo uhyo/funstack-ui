@@ -250,7 +250,12 @@ export function ListboxRoot(publicProps: ListboxRootProps) {
 
   const id = useId();
   const ids = useMemo(
-    () => ({ label: `${id}-label`, list: `${id}-list`, optionPrefix: `${id}-option-` }),
+    () => ({
+      label: `${id}-label`,
+      list: `${id}-list`,
+      empty: `${id}-empty`,
+      optionPrefix: `${id}-option-`,
+    }),
     [id],
   );
 
@@ -327,9 +332,14 @@ export function ListboxRoot(publicProps: ListboxRootProps) {
   // The List names the Label only while one is mounted, assumed so until the first commit (the
   // server HTML carries the reference; conventions 1.1.1).
   const { present: hasLabel, register: registerLabel } = usePartPresence();
-  // A Status inside the List is a Suspense fallback: the options are loading (17.8).
-  const loading = registry.statusCount > 0;
-  const empty = registry.itemCount === 0 && !loading;
+  // While it renders, the Empty after the List describes the List (listbox.md 6).
+  const { present: hasEmpty, register: registerEmpty } = usePartPresence();
+  // A Status inside the List is a Suspense fallback: the options are loading (17.8). Before the
+  // first commit (the server HTML, the hydrating render) the counts are not known: the List is
+  // busy and not empty (17.9), so a server-rendered fallback is busy and no Empty shows under
+  // server-rendered options.
+  const loading = !registry.committed || registry.statusCount > 0;
+  const empty = registry.committed && registry.itemCount === 0 && registry.statusCount === 0;
 
   // --- Form: hidden inputs, reset (listbox.md 7) ---------------------------------------------
 
@@ -449,9 +459,10 @@ export function ListboxRoot(publicProps: ListboxRootProps) {
   };
   const optionMouseDown = (value: string, event: MouseEvent): void => {
     pressFocus.current = null;
-    if (!event.shiftKey || !multiple || event.button !== 0) return;
-    pressFocus.current = focus.itemOf(activeElementOf(event))?.value ?? null;
-    // No text selection from the anchor to here; focus moves as a plain press would move it.
+    if (!event.shiftKey || event.button !== 0) return;
+    if (multiple) pressFocus.current = focus.itemOf(activeElementOf(event))?.value ?? null;
+    // No text selection from the focused option to here (single mode too, where Shift is
+    // ignored); focus moves as a plain press would move it.
     event.preventDefault();
     registry.items.get(value)?.element.focus({ preventScroll: true });
   };
@@ -477,6 +488,7 @@ export function ListboxRoot(publicProps: ListboxRootProps) {
     empty,
     loading,
     hasLabel,
+    hasEmpty,
     disabled,
     readOnly,
     required,
@@ -486,6 +498,7 @@ export function ListboxRoot(publicProps: ListboxRootProps) {
     registerOption: registry.registerItem,
     registerStatus: registry.registerStatus,
     registerLabel,
+    registerEmpty,
     keyDown,
     optionEvents,
   };

@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { compareDocumentOrder } from "../dom-order.js";
 import { useRegisterCount } from "../use-register-count.js";
@@ -57,6 +57,11 @@ export interface CollectionRegistry {
   readonly items: ReadonlyMap<string, CollectionItemEntry>;
   /** How many items are mounted, as of this render (`Empty`, `data-empty`). */
   readonly itemCount: number;
+  /**
+   * The registrations of the first commit are in: `false` on the server and in the hydrating
+   * render, when the counts below are 0 whatever is mounted (17.9).
+   */
+  readonly committed: boolean;
   /** How many `Status` parts are mounted inside the container, as of this render (loading). */
   readonly statusCount: number;
   /** The same count, current before the re-render a registration scheduled (effects only). */
@@ -123,7 +128,8 @@ export function useCollectionRegistry(
         if (items.get(value) !== entry) return;
         listener.current?.unregistering(snapshot({ value, entry }));
         items.delete(value);
-        sorted.current = null;
+        // The kept order stays valid: a deletion cannot reorder the others. `ordered()` drops
+        // the entry lazily, so a commit removing many items sorts nothing again.
         setItemCount(items.size);
       };
     },
@@ -132,17 +138,30 @@ export function useCollectionRegistry(
 
   const ordered = useCallback((): readonly CollectionItem[] => {
     let list = sorted.current;
+    if (list !== null && list.length !== items.size) {
+      // Entries deleted since the last sort; a registration after it cleared the list.
+      list = list.filter(({ value, entry }) => items.get(value) === entry);
+    }
     if (list === null || list.length !== items.size || !stillSorted(list, items)) {
       list = [];
       for (const [value, entry] of items) list.push({ value, entry });
       list.sort((a, b) => compareDocumentOrder(a.entry.element, b.entry.element));
-      sorted.current = list;
     }
+    sorted.current = list;
     return list.map(snapshot);
   }, [items]);
 
+  // The server render and the hydrating one have no registrations: `committed` tells the counts
+  // apart from "no item" (17.9), so a server-rendered List is neither empty nor done loading.
+  const [committed, setCommitted] = useState(false);
+  useLayoutEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- the first commit is what it records
+    setCommitted(true);
+  }, []);
+
   return {
     items,
+    committed,
     itemCount,
     statusCount,
     statusCountRef,

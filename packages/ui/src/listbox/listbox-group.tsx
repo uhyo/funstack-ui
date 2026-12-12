@@ -125,7 +125,7 @@ ListboxGroupLabel.displayName = "ListboxGroupLabel";
  */
 export interface ListboxEmptyProps extends Omit<
   ComponentPropsWithRef<"div">,
-  "className" | "style" | "children"
+  "id" | "className" | "style" | "children"
 > {
   /** Class name, or a function of the part's state that returns one. */
   className?: StateValue<string | undefined, ListboxEmptyState>;
@@ -142,7 +142,8 @@ export interface ListboxEmptyProps extends Omit<
  * mounted options and none are loading** (no `Listbox.Status` mounted inside the List); nothing
  * otherwise (design/components/listbox.md 1). Place it **after the List**, not inside: a listbox
  * owns only options and groups, and a List that is not busy with other content is an
- * `aria-required-children` violation (a development warning inside the List). Owns no keys.
+ * `aria-required-children` violation (a development warning inside the List). While it renders
+ * it describes the List (`aria-describedby`). Owned key: `id`.
  *
  * @see https://ui.funstack.work/components/listbox
  */
@@ -154,6 +155,8 @@ export function ListboxEmpty({ className, style, children, render, ...rest }: Li
       "Listbox.Empty: rendered inside the Listbox.List. A listbox owns only options and groups; " +
         "place Empty after the List.",
   );
+  const { registerEmpty } = ctx;
+  useLayoutEffect(registerEmpty, [registerEmpty]);
   const state: ListboxEmptyState = { empty: ctx.empty };
   const element = useRender<ComponentPropsWithRef<"div">, ListboxEmptyState>({
     defaultElement: "div",
@@ -163,6 +166,7 @@ export function ListboxEmpty({ className, style, children, render, ...rest }: Li
     style,
     children,
     props: rest,
+    libraryProps: { id: ctx.ids.empty },
   });
   return ctx.empty ? element : null;
 }
