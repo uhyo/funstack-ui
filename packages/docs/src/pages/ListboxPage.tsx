@@ -180,7 +180,8 @@ export function ListboxPage() {
           {
             name: "form",
             type: "string",
-            description: "The `form` attribute of the hidden inputs and the validity element.",
+            description:
+              "The `form` attribute of the hidden inputs and the validity element. Without `name` and `required` there are neither, and the form whose reset the Listbox follows is the List's nearest ancestor `<form>`: `form` then has no effect.",
           },
           {
             name: "required",
@@ -252,7 +253,7 @@ export function ListboxPage() {
           "`ListboxListState` is `{ empty, pending, disabled, readOnly, invalid, required, orientation }`; `empty`: no option is mounted and nothing is loading; `invalid`: the enclosing `Field.Root` shows an error (`false` outside a Field)."
         }
         owned={
-          '`id`, `role="listbox"`, `tabIndex` (`0`; the library writes `-1` while an option has focus, so Shift+Tab leaves), `aria-multiselectable`, `aria-orientation`, `aria-labelledby` (the Label while one is mounted, or the Field\'s; token-merged), `aria-busy` (while a Status is mounted), `aria-required`, `aria-readonly`, `aria-disabled`, `onKeyDown`, `data-empty`, `data-orientation`, `data-pending`, `data-disabled`, `data-readonly`, `data-required`. Inside a `Field.Root` also `aria-describedby`, `aria-invalid` and `data-invalid`.'
+          "`id`, `role=\"listbox\"`, `tabIndex` (`0`; the library writes `-1` while an option has focus, so Shift+Tab leaves), `aria-multiselectable`, `aria-orientation`, `aria-labelledby` (the Label while one is mounted, or the Field's; token-merged), `aria-busy` (while a Status is mounted, and in the server HTML until hydration), `aria-required`, `aria-readonly`, `aria-disabled`, `aria-describedby` (the Empty while it renders, the Field's description and error; token-merged), `onKeyDown`, `data-empty`, `data-orientation`, `data-pending`, `data-disabled`, `data-readonly`, `data-required`. Inside a `Field.Root` also `aria-invalid` and `data-invalid`. `onFocus` and `onBlur` are yours."
         }
         note={
           "With `required` it renders a hidden one-option `<select>` right after itself (the validity element). In development a List with no accessible name (no Label, `Field.Label`, `aria-label` or `aria-labelledby`) logs a warning."
@@ -298,7 +299,7 @@ export function ListboxPage() {
           '`id` (from the value), `role="option"`, `tabIndex` (`-1`), `aria-selected` (on every option), `aria-disabled`, `onClick`, `onMouseDown` (a Shift+press starts no text selection), `data-selected`, `data-pending`, `data-disabled`.'
         }
         note={
-          "A selection change renders again only the options whose state changed. There is no `transition` prop and no library `<ViewTransition>` per option."
+          "A selection change renders the content of only the options whose state changed, as long as the Options' parent does not re-render with it: every Option re-renders when its own props change. Keep the option list in a component (or `useMemo`) that the selection does not re-render. For lists of several thousand options a toggle still costs time proportional to the list: each Option's thin subscription runs. There is no `transition` prop and no library `<ViewTransition>` per option."
         }
       />
 
@@ -324,21 +325,36 @@ export function ListboxPage() {
       />
 
       <h4>
-        <code>Listbox.Status</code>, <code>Listbox.Empty</code>
+        <code>Listbox.Status</code>
+      </h4>
+      <PropsTable
+        rows={[
+          ...stylingProps("ListboxStatusState"),
+          { name: "children", type: "ReactNode", description: "The loading text." },
+          renderProp("div", "ListboxStatusState"),
+        ]}
+      />
+      <PartFacts
+        state={"`ListboxStatusState`: none (`{}`)."}
+        owned={
+          '`role`: `"none"` inside the List, where it marks the List loading (`aria-busy`); `"status"` outside it, where it is a plain hint and marks nothing.'
+        }
+      />
+
+      <h4>
+        <code>Listbox.Empty</code>
       </h4>
       <PropsTable
         rows={[
           ...stylingProps("ListboxEmptyState"),
-          { name: "children", type: "ReactNode", description: "The loading or empty text." },
+          { name: "children", type: "ReactNode", description: "The empty text." },
           renderProp("div", "ListboxEmptyState"),
         ]}
       />
       <PartFacts
-        state={
-          "Status: none (`{}`). Empty: `ListboxEmptyState` is `{ empty }` (always `true` while it renders)."
-        }
+        state={"`ListboxEmptyState` is `{ empty }` (always `true` while it renders)."}
         owned={
-          'Status: `role="none"` inside the List (a `status` live region outside it). Empty: none; it renders nothing while an option is mounted or a Status is.'
+          "`id`. It renders nothing while an option is mounted or a Status is, and before hydration; while it renders, the List's `aria-describedby` names it, so a screen reader user who tabs into the empty List hears the text."
         }
         note={
           "An Empty inside the List logs a development warning: a listbox may own only options and groups."
@@ -458,7 +474,7 @@ export function ListboxPage() {
       <BehaviourSection
         id="before-hydration"
         summary={
-          "The server HTML has the listbox, its options and the hidden inputs, so a form posts the server value. The options are not interactive before hydration: no key or click handling."
+          "The server HTML has the listbox, its options and the hidden inputs, so a form posts the server value. The options are not interactive before hydration: no key or click handling. Until hydration the List is `aria-busy` and never `data-empty`, and `Empty` does not render: the server cannot know which options will mount."
         }
       />
 
