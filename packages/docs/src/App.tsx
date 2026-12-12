@@ -85,6 +85,7 @@ export const routes = [
               page("/components/select", "SelectPage"),
               page("/components/combobox", "ComboboxPage"),
               page("/components/multi-select", "MultiSelectPage"),
+              page("/components/listbox", "ListboxPage"),
               page("/components/toast", "ToastPage"),
               page("/components/slider", "SliderPage"),
               page("/components/number-field", "NumberFieldPage"),
