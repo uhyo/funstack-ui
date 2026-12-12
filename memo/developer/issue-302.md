@@ -1,28 +1,33 @@
 # #302: WebKit Shift+Tab stays on the MultiSelect Trigger (branch dev/302)
 
-Root cause: WebKit bug 316027 (https://bugs.webkit.org/show_bug.cgi?id=316027), fixed in WebKit
-trunk 327454@main (commit 047de20f11af, 2026-11-20); Playwright 1.66's WebKit build 2405 does not
-have it. Not MultiSelect-specific and not about the open popover: any button pressed on its
-content (text, span), where the press focuses it, then Shift+Tab does nothing.
+Root cause (WebKit, current trunk code too): press on text that is the button's LAST content,
+press focuses the button -> starting point = that text node. `Document::focusNavigationStartingNode`
+for Backward returns `ElementTraversal::next(text)` = next element in tree order. If anything
+follows the button, that is outside it; the backward search from it finds the focused button ->
+FocusController "wrapped around" -> nothing moves, no events. Bug 316027 / 327454@main
+(2026-11-20) recurses only when the starting node is a descendant of the focused element; the
+text->next-element conversion escapes that. Playwright 1.66 WebKit build 2405 has 327454 (a span
+press with nothing after the button moves back).
 
-- EventHandler::handleMousePressEvent runs after the mousedown dispatch (which focused the
-  button) and calls setFocusNavigationStartingNode(hit node).
-- Document::focusNavigationStartingNode returns that node because it is inside the focused
-  element; the backward search finds the ancestor button first = the focused element; old
-  FocusController code returned it as "wrapped around".
-- #296 misread it: its probes used `focus()` for the plain popover and the closed MultiSelect,
-  and a click for the open MultiSelect.
+Not about the popover or MultiSelect: #296's probes used `focus()` for the plain popover and the
+closed MultiSelect, a click for the open MultiSelect.
 
-CI probe (run 48948275206, WebKit; temporary file zz-probe-302, removed):
-plain-text t->t, plain-span t->t, plain-padding ->b0, plain-refocus (blur+focus) ->b0,
-plain-mousedown-prevent+focus ->b0, plain-selection collapse t->t, plain popover t->t,
-ms-value stuck, ms-padding ->b0, ms-escape (closed after click) stuck, ms-focus+ArrowDown ->b0.
-Chromium and Firefox: every case ->b0.
+CI probes (temporary zz-probe-302, removed):
+- run 48948275206: plain text/span pressed -> stuck; padding press, blur+focus, prevented
+  mousedown + focus() -> back; selection collapse -> stuck; plain popover invoker clicked ->
+  stuck; MultiSelect clicked on Value -> stuck (also after Escape closed it); padding press or
+  focus()+ArrowDown -> back.
+- run 48953061163: span + button after -> stuck; nothing after -> back; div after -> stuck;
+  `<span hidden>` after the text inside the button -> back; another span after inside -> back;
+  MultiSelect with `<span hidden>` after Value inside the Trigger -> back AND listbox closed.
+- Chromium/Firefox: every case back.
+- runs 48950776461 / 48951718183: the first feature check (no element after the button) read
+  false in WebKit -- that is how the "element after" condition was found.
 
-No library workaround (multi-select.md B.4): resetting the starting point needs a focus change
-(blur/refocus would trip the leave rule) or prevented mousedown + focus() (covers only the
-opening press, kills Firefox :active). Every button in the library has the same bug.
+Decision: no library workaround (multi-select.md B.4 lists why). Candidate if PO wants one: a
+`hidden` span appended after the Trigger's children (proved on CI). Would apply to every
+button-ish part whose focus stays after a press, so it is a cross-component design call.
 
 Test: feature check `backwardTabStuckAfterContentPress()` in src/__tests__/engine.ts; the click
 row branches on it; new keyboard-open row asserts the close everywhere.
-Repro: memo/developer/issue-302-repro.html.
+Repro: memo/developer/issue-302-repro.html. WebKit report = human task.

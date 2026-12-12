@@ -180,8 +180,8 @@ describe.each(components)(
       await settle(() => expect(isOpen()).toBe(true));
       await user.tab({ shift: true });
       if (name === "MultiSelect" && stuck) {
-        // WebKit bug 316027 (#302; multi-select.md B.4): the click on the Trigger's content
-        // left the focus navigation starting point inside the Trigger, and Shift+Tab finds the
+        // WebKit (#302; multi-select.md B.4): the click on the Value's text, the Trigger's last
+        // content, left the focus navigation starting point there, and Shift+Tab finds the
         // Trigger itself. Any button has it; the listbox then rightly stays open (focus has not
         // left). The row below covers the close in every engine.
         await quietPeriod(100, "a focus move");
@@ -195,7 +195,7 @@ describe.each(components)(
     });
 
     // The same without a press on the surface's content: focused by script, opened by key. Not
-    // touched by WebKit bug 316027 (#302), so this row asserts the close in every engine.
+    // touched by the WebKit Shift+Tab bug of #302, so this row asserts the close in every engine.
     it("opened from the keyboard: Shift+Tab goes back to the field before and closes the listbox", async () => {
       const fact = vi.fn<Fact>();
       render(<Tree scroll="list" onOpenChange={fact} />);

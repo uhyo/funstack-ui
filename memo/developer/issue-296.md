@@ -52,4 +52,4 @@ directly after its invoker (probe: tab->ll). WebKit never makes one.
   - dropping focusin alone fails the new "from nowhere" row. focusIn only restarts the press tracking, and that tracking is already on when focus came from the input. So the row first blurs the input (no press held, so the tracking ends) and focuses the content in the same act.
 - L4: the wrapper row asserts the first-Tab branch whenever the engine is not WebKit.
 
-Update (#302): the WebKit Shift+Tab item above is WebKit bug 316027 (a press on a button's content), not the open popover; see issue-302.md.
+Update (#302): the WebKit Shift+Tab item above is a WebKit focus-navigation bug after a press on a button's last text (any element after the button), not the open popover; see issue-302.md.

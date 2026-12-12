@@ -1,25 +1,30 @@
 <!doctype html>
 <!--
-  #302 minimal repro: WebKit bug 316027 (https://bugs.webkit.org/show_bug.cgi?id=316027),
-  fixed in WebKit trunk 327454@main (2026-11-20, commit 047de20f11af), not in Playwright's
-  WebKit build 2405 (Playwright 1.66). No popover, no ARIA, no script needed.
+  #302 minimal repro: WebKit, Shift+Tab after a press on a button's last text moves nothing.
+  No popover, no ARIA, no script needed (the script only logs). Seen on CI in Playwright's
+  WebKit build 2405 (Playwright 1.66), which has bug 316027's fix (327454@main); WebKit trunk
+  has the same code. Not yet reported to WebKit (a human task).
 
   Steps, in an engine where a mouse press focuses a button (Playwright / GTK / WPE WebKit; Safari
-  on macOS does not focus buttons on press, so it does not show this through a press alone):
+  on macOS does not focus buttons on press: there, focus B with Tab first, then click the text):
   1. Click the word "Text" inside button B (on the text, not on its padding).
   2. Press Shift+Tab.
-  Expected (Chromium, Firefox, fixed WebKit): focus moves to button A.
-  Actual (WebKit before 327454@main): focus stays on B; no blur/focus events fire.
+  Expected (Chromium, Firefox): focus moves to button A.
+  Actual (WebKit): focus stays on B; no blur/focus events fire.
 
-  Click B on its padding (a corner) instead and Shift+Tab works. So does focusing B by Tab or by
-  script. Cause: EventHandler::handleMousePressEvent sets the focus navigation starting point to
-  the hit node (the text) after the press focused B; Document::focusNavigationStartingNode returns
-  that node, as it is inside the focused element; the backward search from it finds B itself
-  (an ancestor precedes its descendants) and FocusController treated "found the focused element"
-  as "wrapped around", moving nothing.
+  Any element after B has the effect (C, or the <pre> and <script> after it; a plain <div> on
+  CI too). Adding <span hidden></span> after the span inside B makes it work, as do clicking B's
+  padding and focusing B by Tab or script.
+
+  Cause: EventHandler::handleMousePressEvent sets the focus navigation starting point to the hit
+  text node after the press focused B. Document::focusNavigationStartingNode, for a backward move,
+  turns a text node into ElementTraversal::next(text): here C, outside B. The search back from C
+  finds B, the focused element, and FocusController treats that as a wrap-around. The 327454@main
+  fix (continue when the starting point is a descendant of the focused element) does not apply,
+  because C is not a descendant of B.
 -->
 <meta charset="utf-8" />
-<title>#302 WebKit Shift+Tab after a press on a button's content</title>
+<title>#302 WebKit Shift+Tab after a press on a button's last text</title>
 <button id="a">A (before)</button>
 <button id="b" style="padding: 16px"><span>Text</span></button>
 <button id="c">C (after)</button>

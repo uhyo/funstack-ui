@@ -182,16 +182,18 @@ export function pressFocusesButtons(): Promise<boolean> {
 let backwardTabStuck: Promise<boolean> | undefined;
 
 /**
- * WebKit bug 316027 (fixed in WebKit trunk 327454@main, 2026-11-20; not in Playwright's WebKit
- * build 2405): a mouse press on the content of a button (its text, a `<span>` in it) that also
- * focuses the button leaves the sequential focus navigation starting point inside the button, and
- * the next Shift+Tab finds the button itself and moves nothing (#302,
- * `memo/developer/issue-302-repro.html`). A press on the button's padding, or focus by keyboard or
- * script, is not affected. `true` where the bug is present: Shift+Tab after such a press leaves
- * focus on the button. `false` where it is fixed, and where a press focuses no button (Safari on
- * macOS). Measured once, on first use, with a real click and a real Shift+Tab on temporary buttons at
- * the end of the body; call it before rendering. Residue: the pointer is left where the click was,
- * with transient user activation.
+ * WebKit (#302, `memo/developer/issue-302-repro.html`): a press on text that is the last content
+ * of a button, where the press focuses the button, makes the next Shift+Tab move nothing when any
+ * element follows the button. The press sets the sequential focus navigation starting point to
+ * the text node; for a backward move `Document::focusNavigationStartingNode` turns a text node
+ * into the next element in tree order, which is then outside the button, and the search back
+ * from it finds the focused button itself (taken for a wrap-around). Trunk's fix for a starting
+ * point inside the focused element (bug 316027, 327454@main) does not reach this case. A press on
+ * the padding, an element after the text inside the button, and focus by keyboard or script are
+ * not affected. `true` where the bug is present; `false` where it is fixed, and where a press
+ * focuses no button (Safari on macOS). Measured once, on first use, with a real click on a
+ * temporary button's text and a real Shift+Tab; call it before rendering. Residue: the pointer is
+ * left where the click was, with transient user activation.
  */
 export function backwardTabStuckAfterContentPress(): Promise<boolean> {
   backwardTabStuck ??= (async () => {
