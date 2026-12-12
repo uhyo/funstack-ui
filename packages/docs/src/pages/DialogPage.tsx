@@ -616,6 +616,18 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
           closed (focus goes to the Trigger).
         </li>
         <li>
+          A dialog that opens while a Popover, Menu, listbox or NavigationMenu panel is open
+          elsewhere (a timer or a server event opens it) closes that popup first, as the browser
+          would: its <code>onOpenChange(false)</code> is called with <code>reason: "dismiss"</code>{" "}
+          before the dialog is open, in every browser (Safari&apos;s own <code>showModal()</code>{" "}
+          hides popovers without telling anyone, so the library hides them itself). If focus was
+          inside that popup, it goes back to the popup&apos;s Trigger, and the dialog returns focus
+          there when it closes. A popup the dialog is rendered in stays open, and so does a manual
+          one (a HoverCard, the toast region). A <code>&lt;dialog&gt;</code> of your own does not
+          get this in Safari: call <code>hidePopover()</code> on what is open first, or use a
+          library Dialog.
+        </li>
+        <li>
           For long or destructive dialogs, focus a static element so the title is heard first:{" "}
           <code>initialFocus</code> pointing at a{" "}
           <code>&lt;Dialog.Title tabIndex={"{-1}"}&gt;</code>.
@@ -807,7 +819,9 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
             <code>autoFocus</code> in server-rendered markup and <code>Dialog.Form</code> with a
             Server Function action (React's progressive enhancement). After hydration, and for
             content React renders on the client, use <code>initialFocus</code>: React does not write{" "}
-            <code>autofocus</code> on client-rendered elements.
+            <code>autofocus</code> on client-rendered elements. In Safari, a JS-free modal dialog
+            opened by the browser hides an open Popover, Menu or listbox without its events, so that
+            popup keeps its open state (a library-mode Dialog closes them itself first).
           </li>
           <li>
             <strong>Before hydration, library mode:</strong> the Trigger already carries the
