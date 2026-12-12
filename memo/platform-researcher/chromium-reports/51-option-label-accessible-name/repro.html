@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Option with a label attribute and element children: accessible name ignores the label</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; margin: 24px; max-width: 760px; }
+  select, ::picker(select) { appearance: base-select; }
+  table { border-collapse: collapse; margin-top: 12px; }
+  td, th { border: 1px solid #aaa; padding: 4px 8px; text-align: left; }
+  #log { font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; background: #f6f6f6; padding: 8px; }
+</style>
+</head>
+<body>
+<h1>Option with a <code>label</code> attribute and element children: accessible name ignores the label</h1>
+<p>The picker shows each option's <code>label</code> attribute. When the option also has element
+children, its accessible name comes from those hidden children instead.</p>
+<ol>
+  <li>Click the select to open the picker. All four options show their <code>label</code> text
+    ("A-label", "B-label", "C-label", "D-label").</li>
+  <li>Open DevTools, Elements panel. Select each <code>&lt;option&gt;</code> and open the
+    <b>Accessibility</b> tab (or use <code>chrome://accessibility</code>, or a screen reader).</li>
+  <li>Compare the "Name" with the expected name in the table below.</li>
+</ol>
+
+<select id="select" aria-label="Fruit">
+  <button><selectedcontent></selectedcontent></button>
+  <option id="a" label="A-label">A text only</option>
+  <option id="b" label="B-label">B <b>bold</b></option>
+  <option id="c" label="C-label"><span>C in a span</span></option>
+  <option id="d" value="d" label="D-label">D <b>bold</b> with value</option>
+</select>
+
+<table>
+  <tr><th>Option</th><th>Shown in the picker</th><th>option.label</th><th>Expected name</th><th>Chrome 160 name</th></tr>
+  <tbody id="rows"></tbody>
+</table>
+<p>The result cannot be read from JavaScript; check it in the Accessibility pane. A, the
+text-only option, is the control case and is correct.</p>
+<div id="log"></div>
+
+<script>
+const observed = { a: "A-label", b: "B bold", c: "C in a span", d: "D bold with value" };
+const rows = document.getElementById("rows");
+for (const o of document.querySelectorAll("option")) {
+  const tr = document.createElement("tr");
+  for (const text of [o.id.toUpperCase(), o.getAttribute("label"), o.label, o.getAttribute("label"), observed[o.id]]) {
+    const td = document.createElement("td");
+    td.textContent = text;
+    tr.append(td);
+  }
+  rows.append(tr);
+}
+document.getElementById("log").textContent = navigator.userAgent;
+</script>
+</body>
+</html>

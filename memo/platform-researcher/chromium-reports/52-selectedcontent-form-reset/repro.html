@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>selectedcontent is not refreshed by form.reset()</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; margin: 24px; max-width: 760px; }
+  select, ::picker(select) { appearance: base-select; }
+  #result { font-weight: bold; padding: 6px 8px; margin-top: 12px; }
+  .pass { background: #dfd; color: #060; }
+  .fail { background: #fdd; color: #900; }
+  #log { font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; background: #f6f6f6; padding: 8px; min-height: 6em; }
+</style>
+</head>
+<body>
+<h1>&lt;selectedcontent&gt; is not refreshed by form.reset()</h1>
+<p>After a form reset, the select goes back to its <code>selected</code> option, but the button
+still shows the option that was picked before.</p>
+<ol>
+  <li>Open the select and pick <b>Cherry</b> (or click "Pick Cherry by script").</li>
+  <li>Click <b>Reset</b>.</li>
+  <li>Look at the select button and at the result line.</li>
+</ol>
+
+<form id="form">
+  <select id="select" name="fruit">
+    <button><selectedcontent></selectedcontent></button>
+    <option value="apple" selected>Apple</option>
+    <option value="banana">Banana</option>
+    <option value="cherry">Cherry</option>
+  </select>
+  <button type="reset">Reset</button>
+</form>
+<p><button id="auto">Pick Cherry by script, then reset</button></p>
+
+<div id="result">Result: follow the steps above.</div>
+<div id="log"></div>
+
+<script>
+const form = document.getElementById("form");
+const select = document.getElementById("select");
+const sc = document.querySelector("selectedcontent");
+const logEl = document.getElementById("log");
+const resultEl = document.getElementById("result");
+function log(msg) { logEl.textContent += msg + "\n"; }
+function state() {
+  return `select.value = "${select.value}", selected option text = "${select.selectedOptions[0]?.textContent}", <selectedcontent> text = "${sc.textContent}"`;
+}
+log(navigator.userAgent);
+const supported = typeof HTMLSelectedContentElement === "function";
+if (!supported) {
+  resultEl.textContent = "Result: this browser does not support customizable select (<selectedcontent>); run this page in Chrome.";
+}
+log("start: " + state());
+select.addEventListener("change", () => log("change: " + state()));
+form.addEventListener("reset", () => {
+  // The "reset" event fires before the controls are reset; check afterwards.
+  setTimeout(() => {
+    log("after reset: " + state());
+    if (!supported) return;
+    const expected = select.selectedOptions[0].textContent;
+    const ok = sc.textContent === expected;
+    resultEl.textContent = `Expected: <selectedcontent> shows "${expected}". Actual: "${sc.textContent}". ${ok ? "PASS" : "FAIL"}`;
+    resultEl.className = ok ? "pass" : "fail";
+  });
+});
+document.getElementById("auto").addEventListener("click", () => {
+  select.value = "cherry";
+  log("after select.value = 'cherry': " + state());
+  form.reset();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>button.type is "submit" for the button inside a select</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; margin: 24px; max-width: 760px; }
+  select, ::picker(select) { appearance: base-select; }
+  #result { font-weight: bold; padding: 6px 8px; margin-top: 12px; }
+  .pass { background: #dfd; color: #060; }
+  .fail { background: #fdd; color: #900; }
+  #log { font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; background: #f6f6f6; padding: 8px; min-height: 6em; }
+</style>
+</head>
+<body>
+<h1>button.type is "submit" for the button inside a select</h1>
+<p>A <code>&lt;button&gt;</code> without a <code>type</code> attribute that is the first child of a
+<code>&lt;select&gt;</code> is not a submit button, so its <code>type</code> property should be
+<code>"button"</code>. Chrome returns <code>"submit"</code>.</p>
+<ol>
+  <li>Open this page. The checks run on load.</li>
+  <li>Read the result line and the log.</li>
+</ol>
+
+<form id="form" onsubmit="event.preventDefault(); log('form submitted (should not happen when using the select)');">
+  <select id="select" name="fruit">
+    <button id="inner"><selectedcontent></selectedcontent></button>
+    <option>Apple</option>
+    <option>Banana</option>
+  </select>
+</form>
+
+<div id="result"></div>
+<div id="log"></div>
+
+<script>
+const inner = document.getElementById("inner");
+const logEl = document.getElementById("log");
+const resultEl = document.getElementById("result");
+function log(msg) { logEl.textContent += msg + "\n"; }
+log(navigator.userAgent);
+if (inner.parentNode !== document.getElementById("select")) {
+  resultEl.textContent = "Result: this browser's parser moved the button out of the select (old <select> parser); run this page in Chrome.";
+} else {
+  log(`button.type = "${inner.type}" (expected "button")`);
+  log(`button.willValidate = ${inner.willValidate} (expected false: a button that is not a submit button is barred from constraint validation)`);
+  log(`button.matches(":default") = ${inner.matches(":default")} (expected false)`);
+  const ok = inner.type === "button" && inner.willValidate === false;
+  resultEl.textContent = `Expected: type "button", willValidate false. Actual: type "${inner.type}", willValidate ${inner.willValidate}. ${ok ? "PASS" : "FAIL"}`;
+  resultEl.className = ok ? "pass" : "fail";
+}
+</script>
+</body>
+</html>
