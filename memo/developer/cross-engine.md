@@ -285,3 +285,22 @@ at `ready`:
 - This matches the older note in `overlay-browser-suite.tsx` ("WebKit lists the animation of
   its group under `::view-transition-new`"): WebKit's per-image animation bookkeeping differs,
   so image-level assertions there stay Chromium/Firefox-only or go through `imageGenerated`.
+
+## WebKit: a dialog's show() hides open popovers with no events (#308, 2026-12-10)
+
+Measured on branch CI (Playwright WebKit; WebKit cannot start locally), diagnostics branch run
+48565412807: with an auto popover open, `dialog.show()` or `dialog.showModal()` hides it with
+neither `beforetoggle` nor `toggle`. Chromium and Firefox fire both. Cause in WebKit source:
+`HTMLDialogElement::show()` / `showModal()` call
+`document->hidePopoversForTopLayerElement(*this, FireEvents::No)`, while HTML (dialog `show()`
+step 10, "show a modal dialog" step 19) runs "hide popovers until" with fireEvents `true`.
+
+- The library never hears that hide: a popover part open when any dialog is shown stays open in
+  state (`data-open`, `aria-expanded`) and hidden. Design: conventions 3.9.2.1 table row.
+- Feature check: `dialogShowFiresPopoverEvents` in `src/__tests__/engine.ts`; #308 R6 asserts
+  the popup shown only where it is true.
+- R6's outcome in WebKit is order-dependent (Popover's re-show vs the Dialog's held show, two
+  tasks in no defined order): the first CI run had the modal variant pass and the non-modal one
+  fail, the diagnostics run had both hide the Popover. Do not pin "hidden" there.
+- Worth an upstream WebKit report (human task); a repo issue draft is in
+  `memo/developer/issue-308.md`. No WebKit bug found for it (287055 and 252297 are related only).

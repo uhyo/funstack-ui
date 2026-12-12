@@ -372,8 +372,9 @@ export function createLayerGate<Popup extends HTMLElement>(
     // A popover part whose own hide is under way (a fact, its `toggle` still to come) is left to
     // the browser by its driver (#304), yet counts as stepped out here, and as returning when
     // still committed open: `isSteppedOut` reads `true` for it until its `toggle` (or the
-    // same-element replay) commits and the next run shows it or finds it closed. Harmless: it is
-    // no open still pending either (nested-popups.md 2.7), and a refused re-open is quiet anyway.
+    // end-of-hide check, `PopupFlags.watchClose`) commits and the next run shows it or finds it
+    // closed. Harmless: it is no open still pending either (nested-popups.md 2.7), and a refused
+    // re-open is quiet anyway.
     driver.current.stepOut(current);
     stepped = true;
     if (open) returning = true;

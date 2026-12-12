@@ -42,6 +42,7 @@ import type { RenderProp, StateValue } from "../internal/types.js";
 import { paragraphBreakMessage } from "../internal/paragraph-break.js";
 import { useElementCheck } from "../internal/use-element-check.js";
 import { useClosedDisplayCheck } from "../internal/overlay/closed-display-check.js";
+import { popoverHideRunning } from "../internal/overlay/running-hides.js";
 import { useLatest } from "../internal/use-latest.js";
 import { useModalRegistration } from "../internal/overlay/use-modal-registration.js";
 import { useShownNameWarning } from "../internal/use-name-warning.js";
@@ -307,6 +308,11 @@ export function useDialogPopup(
   const [flags] = useState(createPopupFlags);
   // Re-renders the Popup so its apply effect runs again (a re-open the close's wait skipped).
   const [, decideAgain] = useReducer((n: number) => n + 1, 0);
+  // Whether the Popup is mounted, for the #159 replay and the show held for a popover's hide.
+  const mounted = useMountedRef();
+  // The timer of a show held while a library popover part is inside its hide (conventions
+  // 3.9.2.3): one at a time.
+  const heldShow = useRef<ReturnType<typeof setTimeout> | null>(null);
   const initialFocusTarget = useInitialFocusTarget(part, "dialog");
 
   // `held`: children stay mounted while the close animates (design 4.4).
@@ -340,7 +346,19 @@ export function useDialogPopup(
   const checkDisplay = useClosedDisplayCheck(part);
   // --- Opening -----------------------------------------------------------------------------
 
-  const openDialog = (element: HTMLDialogElement): void => {
+  // `false`: held, not shown (conventions 3.9.2.3).
+  const openDialog = (element: HTMLDialogElement): boolean => {
+    // Not inside a library popover part's hide: `showModal()` / `show()` would hide that popover
+    // again, its hide would end with no `toggle` and no focus return, and this dialog would
+    // remember an element inside the hidden popover. The Popup commits again a timer task later
+    // and its apply effect decides again; nothing is taken (`quietNextShow` stays).
+    if (popoverHideRunning()) {
+      heldShow.current ??= setTimeout(() => {
+        heldShow.current = null;
+        if (mounted.current) decideAgain();
+      }, 0);
+      return false;
+    }
     // A refused re-open of a non-modal dialog never moves focus (#156): no initial focus target,
     // and the dialog is `inert` for the duration of `show()`, so the dialog focusing steps focus
     // nothing (a consumer's own `inert` is left alone). A modal dialog must hold focus: its
@@ -364,6 +382,7 @@ export function useDialogPopup(
           else element.show();
         }),
     });
+    return true;
   };
 
   // Mount reconciliation (design 2.4): a click before hydration opened the dialog natively.
@@ -644,9 +663,6 @@ export function useDialogPopup(
         handlers.current.onClose(event.currentTarget as HTMLDialogElement, event),
   );
   const kept = useRef<HTMLDialogElement | null>(null);
-
-  // Whether the Popup is mounted, for the #159 replay.
-  const mounted = useMountedRef();
 
   const libraryRef = useCallback(
     (element: HTMLDialogElement) => {

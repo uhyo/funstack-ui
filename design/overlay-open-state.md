@@ -189,6 +189,7 @@ Hides that fire no closing `beforetoggle`, or one the Popup does not hear:
 | The popup element was replaced between the two events (a remount) | `beforetoggle` only | told at the `beforetoggle`. The `toggle`'s work is replayed for the old element (`popover.md` 2.5) |
 | The listeners were detached after the `beforetoggle` (the fact's commit hid an `<Activity>` around the Popup, by the consumer's `onOpenChange` or a Dialog's fact that hides its `keepMounted` content), so the `toggle` may have reached nobody | `beforetoggle`; the `toggle` heard or not | told at the `beforetoggle`. The hide is ended as one without a `toggle` (below), whether or not the boundary has been revealed by then. The step out of that `<Activity>` hide leaves the hide alone, and a reveal inside the hide neither shows the popup nor reads it as opened (`popover.md` 2.5, #304) |
 | The popup was hidden again inside its own hide, after the `beforetoggle`: a dialog was shown (`showModal()` and `show()` run "hide all popovers until"), or `hidePopover()` was called on a popover around it. The hide the browser was running finds the popup hidden and returns | `beforetoggle` only: no second `beforetoggle`, and no `toggle` is queued (measured in Chromium and Firefox, `memo/architect/probes-308/`) | told at the `beforetoggle`. The hide is ended as one without a `toggle` (below) |
+| A dialog is shown while the popup is shown, in WebKit: its `show()` and `showModal()` run "hide all popovers until" with events off (`hidePopoversForTopLayerElement(…, FireEvents::No)`), against HTML, which fires them. Chromium and Firefox fire both | none | none: the library is not told. The Root still holds `open` with the popup hidden. A platform gap with no workaround yet (`memo/developer/cross-engine.md`) |
 | An `<Activity>` or Suspense boundary detached the listeners before the hide | none heard | the library's own step out or direct close (3.9.16), which reports where it hides |
 
 **Never twice.** Each hide is told once: the `toggle` reports only a hide whose `beforetoggle`
@@ -323,11 +324,15 @@ code that reaches it:
 The popover's hide then ends as any other (its `toggle`, focus back on the Trigger after
 Escape), the dialog opens a task later, and closing it returns focus to the Trigger.
 
-"Inside its hide" is known exactly for the library's own popover parts, without a record that
-has to be cleared: the Popup heard its closing `beforetoggle` and the popup still matches
-`:popover-open` (the platform hides it before the hide algorithm returns; it is forgotten once
-found hidden, and at its next opening `beforetoggle`). A popover that is not the library's is
-not known, and a `<dialog>` the consumer shows is the consumer's call: both end as 3.9.2.1
+"Inside its hide" is known exactly for the library's own popover parts: the Popup heard its
+closing `beforetoggle`, no timer task has run since, and the popup still matches
+`:popover-open`. The hide runs inside the task of that `beforetoggle` (the platform hides the
+popup before the hide algorithm returns), so the record is dropped a timer task later at the
+latest, and earlier once the popup is found hidden or disconnected, or at its next opening
+`beforetoggle`. So an unmounted part is not kept, and a part shown again with no opening
+`beforetoggle` heard (an `<Activity>` had detached its listeners) does not keep a Dialog
+waiting: each wait of a Dialog needs a new hide. A popover that is not the library's is not
+known, and a `<dialog>` the consumer shows is the consumer's call: both end as 3.9.2.1
 says.
 
 A Popover that refuses the dismissal (`open` stays `true`) while its handler opens a dialog is

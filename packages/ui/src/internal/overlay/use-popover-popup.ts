@@ -20,6 +20,7 @@ import { useApplyOpenState } from "./use-apply-open-state.js";
 import { hideLayer } from "./layer-gate.js";
 import type { WhenHidden } from "./layer-gate.js";
 import { isPopoverOpen } from "./popover-open.js";
+import { noteClosing, noteOpening } from "./running-hides.js";
 import { createBlockedShowRetry, tryShowPopover } from "./popover-show.js";
 import { paragraphBreakMessage } from "../paragraph-break.js";
 import { useElementCheck } from "../use-element-check.js";
@@ -374,9 +375,9 @@ export function usePopoverPopup(
   const stepOutPopup = (element: HTMLElement): void => {
     // A hide already under way (its closing `beforetoggle` was heard, its `toggle` has not come:
     // a fact whose commit hid an `<Activity>` around the Popup, conventions 3.9.2.1) is left
-    // alone: the browser ends it, and its `toggle` (or the same-element replay, `flags.attach`'s
-    // `ended`) ends the wait. Ending the wait here would let a reveal committed inside that hide
-    // call `showPopover()` there, which throws (#304).
+    // alone: the browser ends it, and its `toggle` (or the end-of-hide check armed at its
+    // `beforetoggle`, `flags.watchClose`) ends the wait. Ending the wait here would let a reveal
+    // committed inside that hide call `showPopover()` there, which throws (#304).
     if (flags.awaitingClose()) return;
     // The hide is the library's (the echo marker: its `beforetoggle` tells nothing; heard by no
     // listener while an `<Activity>` has detached the ref, the marker is dropped by the next
@@ -456,6 +457,9 @@ export function usePopoverPopup(
       // An echo marker left by a hide no listener heard (an `<Activity>` had detached them) is
       // void: this is a show, and the next hide is not that one.
       flags.takeLibraryClose();
+      // Its last hide is over (also for a routed open that is then cancelled): a Dialog no
+      // longer waits for it (conventions 3.9.2.3).
+      noteOpening(element);
       // Every open the library did not start itself is routed through the Root (design 2.2):
       // a foreign `show-popover` / `toggle-popover` invoker, a script `showPopover()`.
       if (isLibrary && !opening.current) {
@@ -486,6 +490,20 @@ export function usePopoverPopup(
       }
       const echo = flags.noteBefore();
       flags.beginClose();
+      // Inside this hide, a library Dialog waits (conventions 3.9.2.3).
+      noteClosing(element);
+      // The end of a hide that gets no `toggle` (conventions 3.9.2.1): a dialog shown or a
+      // popover around it hidden inside this `beforetoggle` aborts it (HTML queues no `toggle`),
+      // or an `<Activity>` detached the listeners before the `toggle`. JS-free mode too.
+      flags.watchClose({
+        hidden: () => !isPopoverOpen(element),
+        end: (same, told, wasEcho) => {
+          // `mounted` is false after an unmount, and also while an `<Activity>` hides the Popup
+          // (`useMountedRef` is a passive effect): `flags` has ended the wait all the same, and
+          // the reveal's apply effect shows a refused popup again or finds it closed (#308).
+          if (mounted.current) handlers.current.endLostHide(same as HTMLElement, told, wasEcho);
+        },
+      });
       exit.recordBaseline(element);
       const active = element.ownerDocument.activeElement;
       focusWasInside.current =
@@ -559,10 +577,11 @@ export function usePopoverPopup(
     handleHidden(element, undefined, false, false, told);
   };
 
-  // The same element attached again while its hide waited for a `toggle` that reached nobody
-  // (an `<Activity>` hid the Popup between the closing `beforetoggle` and the `toggle`;
-  // conventions 3.9.2.1): the work of that `toggle`, in a timer task. `flags` already ended the
-  // wait and consumed the record of the `beforetoggle` (`told`, `echo`).
+  // A hide that got no `toggle`, or one that reached nobody (conventions 3.9.2.1: a dialog shown
+  // or a popover around it hidden inside the closing `beforetoggle`; an `<Activity>` that hid the
+  // Popup before the `toggle`): the work of that `toggle`, two timer tasks after the
+  // `beforetoggle` (`flags.watchClose`). `flags` already ended the wait and consumed the record
+  // of the `beforetoggle` (`told`, `echo`).
   const endLostHide = (element: HTMLElement, told: boolean, echo: boolean): void => {
     if (isLibrary) setShown(false);
     else syncOpen(element);
@@ -581,7 +600,8 @@ export function usePopoverPopup(
     // Consumed by every `toggle`, whatever it reports: a hide the engine coalesced with a show
     // must not mark a later dismissal as the library's.
     const before = flags.takeBefore();
-    // A hide the same-element replay already ended (`endLostHide`): its late `toggle` only mirrors.
+    // A hide the end-of-hide check already ended (`watchClose`, `endLostHide`): its late `toggle`
+    // only mirrors.
     const replayed = flags.takeReplayed() && before === undefined;
     const echo = before !== undefined ? before.echo : flags.takeLibraryClose();
     const lostInterest = interest.takeLostInterest();
@@ -672,19 +692,9 @@ export function usePopoverPopup(
       // A new element (a remount mid-hide): the old one's `toggle` never comes (#159). A lost
       // fact is replayed a timer task later, unless the Popup unmounted meanwhile; also while a
       // Suspense boundary hides it (the fact happened before the hide).
-      flags.attach(
-        element,
-        (lost, told) => {
-          if (mounted.current) handlers.current.replayLostHide(lost as HTMLElement, told);
-        },
-        // The same element back mid-hide, its listeners detached in between (#295 review M1).
-        {
-          hidden: () => !isPopoverOpen(element),
-          end: (same, told, echo) => {
-            if (mounted.current) handlers.current.endLostHide(same as HTMLElement, told, echo);
-          },
-        },
-      );
+      flags.attach(element, (lost, told) => {
+        if (mounted.current) handlers.current.replayLostHide(lost as HTMLElement, told);
+      });
       const listeners: [string, EventListener][] = [
         ["beforetoggle", (event) => handlers.current.onBeforeToggle(event)],
         ["toggle", (event) => handlers.current.onToggle(event)],

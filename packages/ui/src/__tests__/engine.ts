@@ -99,6 +99,35 @@ export const anchorPositionHonoursParentDirection = (() => {
 })();
 
 /**
+ * Whether a dialog's `show()` fires `beforetoggle` on the open popovers it hides (HTML: "hide
+ * popovers until" with fireEvents true). True in Chromium and Firefox; false in WebKit (measured
+ * 2026-12-10 on branch CI, #308): `show()` and `showModal()` pass `FireEvents::No`, so an open
+ * popover is hidden with neither `beforetoggle` nor `toggle` and the library never learns of it
+ * (conventions 3.9.2.1). A runtime probe, evaluated at import, so the degraded branch goes the
+ * day WebKit fires them.
+ */
+export const dialogShowFiresPopoverEvents = (() => {
+  const popover = document.createElement("div");
+  popover.popover = "auto";
+  const dialog = document.createElement("dialog");
+  document.body.append(popover, dialog);
+  let fired = false;
+  popover.addEventListener("beforetoggle", (event) => {
+    if ((event as ToggleEvent).newState === "closed") fired = true;
+  });
+  try {
+    popover.showPopover();
+    dialog.show();
+    return fired;
+  } finally {
+    if (dialog.open) dialog.close();
+    if (popover.matches(":popover-open")) popover.hidePopover();
+    popover.remove();
+    dialog.remove();
+  }
+})();
+
+/**
  * `focus({ focusVisible })` is read (Chromium 145+, Firefox 104+, Safari 18.4+): the bindings
  * read the dictionary member before the method runs, so a detached element is enough.
  */

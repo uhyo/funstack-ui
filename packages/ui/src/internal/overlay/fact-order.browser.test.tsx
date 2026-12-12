@@ -22,7 +22,7 @@ import {
   sleep,
 } from "../../__tests__/browser-helpers.js";
 import { user } from "../../__tests__/browser-user.js";
-import { browserName } from "../../__tests__/engine.js";
+import { browserName, dialogShowFiresPopoverEvents } from "../../__tests__/engine.js";
 import { addExitStyle, finishExit, watchExit } from "../../__tests__/overlay-browser-suite.js";
 import { Combobox } from "../../combobox/index.js";
 import { Dialog } from "../../dialog/index.js";
@@ -535,9 +535,11 @@ describe("the end of the hide at the toggle (#295, conventions 3.9.3, 3.9.4)", (
 
   // #304 review N4: the same, controlled and refused, dismissed by a click outside, whose
   // microtasks run mid-hide in every engine (Playwright's Firefox defers them for Escape). The
-  // Activity hide's step out leaves the hide alone, so its wait is held while the Popover is
-  // hidden and ends at the reveal (the same-element replay); the refused fact is then shown again.
-  it("onOpenChange that hides an Activity around the Popover, a click outside, the fact refused: told once, shown again after the reveal (#304)", async () => {
+  // Activity hide's step out leaves the hide alone; the end-of-hide check armed at the
+  // `beforetoggle` (#308, conventions 3.9.2.1) ends its wait while the Popover is hidden, so the
+  // reveal's commit shows the refused fact again, quietly. (The step-out guard is pinned by the
+  // "reveals it in a microtask" rows below; this one can no longer reach it.)
+  it("onOpenChange that hides an Activity around the Popover, a click outside, the fact refused: told once, shown again in the reveal's commit (#304, #308)", async () => {
     const fact = vi.fn<Handler>();
     let reveal: () => void = () => {};
     function Hiding() {
@@ -572,13 +574,15 @@ describe("the end of the hide at the toggle (#295, conventions 3.9.3, 3.9.4)", (
     await settle(() => expect(byId("trigger")).not.toBeVisible());
     await flushFor(50);
     expect(shown("popup")).toBe(false);
+    const active = document.activeElement;
     act(() => reveal());
-    // The wait was held: the reveal's commit does not show it; the replay a timer task later
-    // ends the hide, and its commit shows the refused fact again.
-    expect(shown("popup")).toBe(false);
-    await settle(() => expect(byId("trigger")).toBeVisible());
-    await settle(() => expect(shown("popup")).toBe(true), 1000);
-    await quietPeriod(100, "a second fact");
+    // The wait ended while hidden: the reveal's commit shows the refused fact again, and the
+    // return moves no focus.
+    expect(shown("popup")).toBe(true);
+    expect(document.activeElement).toBe(active);
+    await quietPeriod(100, "a second fact, a late hide");
+    expect(shown("popup")).toBe(true);
+    expect(document.activeElement).toBe(active);
     expect(fact).toHaveBeenCalledTimes(1);
     expect(fact.mock.calls[0]![0]).toBe(false);
   });
@@ -1095,4 +1099,335 @@ describe("a show blocked by a popover's hide is made a task later (#307)", () =>
       });
     }
   }
+});
+
+// Conventions 3.9.2.1 "A hide that ends without a `toggle`", 3.9.2.3 (#308). A dialog shown, or a
+// popover around it hidden, inside a popover's closing `beforetoggle` hides that popover by a
+// nested hide; the outer hide then returns with no `toggle`. Every closing `beforetoggle` arms a
+// check that ends such a hide two timer tasks later, so the popover part opens again. A library
+// Dialog does not show inside a library popover part's hide at all: it opens a task later and
+// the hide ends with its own `toggle` and focus return. A click outside runs the handler mid-hide
+// in every engine (Escape too, but in Playwright's Firefox, whose key dispatch defers it).
+describe("a hide that gets no toggle still ends (#308)", () => {
+  function trapErrors(): unknown[] {
+    const errors: unknown[] = [];
+    const onError = (event: ErrorEvent) => {
+      errors.push(event.error);
+      event.preventDefault();
+    };
+    window.addEventListener("error", onError);
+    onCleanup(() => window.removeEventListener("error", onError));
+    return errors;
+  }
+
+  async function dismiss(gesture: "a click outside" | "Escape"): Promise<void> {
+    if (gesture === "Escape") await user.keyboard("{Escape}");
+    else await clickOutside();
+  }
+
+  /** Counts the `toggle` events of `element` with `newState` `closed`. */
+  function closedToggles(element: HTMLElement): { count: number } {
+    const counted = { count: 0 };
+    const listener = (event: Event) => {
+      if (event.target === element && (event as ToggleEvent).newState === "closed") counted.count++;
+    };
+    element.addEventListener("toggle", listener);
+    onCleanup(() => element.removeEventListener("toggle", listener));
+    return counted;
+  }
+
+  // R1 to R3: the consumer's own `<dialog>` from `onOpenChange(false)`.
+  const plainRows = [
+    ["Popover", "showModal"],
+    ["Popover", "show"],
+    ["Menu", "showModal"],
+  ] as const;
+  for (const [kind, call] of plainRows) {
+    it(`a ${kind}'s onOpenChange(false) calls a plain <dialog>'s ${call}(), a click outside: the ${kind} opens again`, async () => {
+      const errors = trapErrors();
+      const fact = vi.fn<Handler>();
+      const onOpenChange = (open: boolean, details: { readonly reason: string }) => {
+        fact(open, details);
+        if (open) return;
+        const plain = byId("plain") as HTMLDialogElement;
+        if (call === "showModal") plain.showModal();
+        else plain.show();
+      };
+      render(
+        <>
+          <div data-testid="outside" />
+          <dialog data-testid="plain">plain</dialog>
+          {kind === "Popover" ? (
+            <Popover.Root onOpenChange={onOpenChange}>
+              <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
+              <Popover.Popup data-testid="popup" aria-label="Filters">
+                <button type="button">Inside</button>
+              </Popover.Popup>
+            </Popover.Root>
+          ) : (
+            <Menu.Root onOpenChange={onOpenChange}>
+              <Menu.Trigger data-testid="trigger">Actions</Menu.Trigger>
+              <Menu.Popup data-testid="popup">
+                <Menu.Item>Rename</Menu.Item>
+              </Menu.Popup>
+            </Menu.Root>
+          )}
+        </>,
+      );
+      await user.click(byId("trigger"));
+      await settle(() => expect(shown("popup")).toBe(true));
+      await dismiss("a click outside");
+      await settle(() => expect((byId("plain") as HTMLDialogElement).open).toBe(true));
+      expect(shown("popup")).toBe(false);
+      await settle(() => expect(byId("trigger")).not.toHaveAttribute("data-open"));
+      expect(byId("trigger")).not.toHaveAttribute("aria-expanded", "true");
+      act(() => (byId("plain") as HTMLDialogElement).close());
+      await user.click(byId("trigger"));
+      await settle(() => expect(shown("popup")).toBe(true));
+      expect(byId("trigger")).toHaveAttribute("data-open");
+      expect(fact.mock.calls.filter(([open]) => !open)).toHaveLength(1);
+      expect(errors).toEqual([]);
+    });
+  }
+
+  // R4: a nested popover whose handler hides the popover around it.
+  it("a nested Popover's onOpenChange(false) hides the parent's popup, a click outside: the child opens again with the parent", async () => {
+    const errors = trapErrors();
+    const child = vi.fn<Handler>();
+    render(
+      <>
+        <div data-testid="outside" />
+        <Popover.Root>
+          <Popover.Trigger data-testid="parent-trigger">Parent</Popover.Trigger>
+          <Popover.Popup data-testid="parent" aria-label="Parent">
+            <Popover.Root
+              onOpenChange={(open, details) => {
+                child(open, details);
+                if (!open) byId("parent").hidePopover();
+              }}
+            >
+              <Popover.Trigger data-testid="trigger">Child</Popover.Trigger>
+              <Popover.Popup data-testid="popup" aria-label="Child">
+                child
+              </Popover.Popup>
+            </Popover.Root>
+          </Popover.Popup>
+        </Popover.Root>
+      </>,
+    );
+    await user.click(byId("parent-trigger"));
+    await settle(() => expect(shown("parent")).toBe(true));
+    await user.click(byId("trigger"));
+    await settle(() => expect(shown("popup")).toBe(true));
+    await dismiss("a click outside");
+    await settle(() => expect(shown("parent")).toBe(false));
+    expect(shown("popup")).toBe(false);
+    await user.click(byId("parent-trigger"));
+    await settle(() => expect(shown("parent")).toBe(true));
+    await user.click(byId("trigger"));
+    await settle(() => expect(shown("popup")).toBe(true));
+    expect(child.mock.calls.filter(([open]) => !open)).toHaveLength(1);
+    expect(errors).toEqual([]);
+  });
+
+  // R5: a library Dialog mounted open from `onOpenChange(false)` waits for the hide to end.
+  for (const modal of [true, false]) {
+    for (const gesture of ["a click outside", "Escape"] as const) {
+      it(`a Popover's onOpenChange(false) mounts a ${modal ? "modal" : "non-modal"} Dialog open, ${gesture}: the hide ends with its toggle, the Dialog opens after it, the Popover opens again`, async () => {
+        const errors = trapErrors();
+        const fact = vi.fn<Handler>();
+        function App() {
+          const [confirm, setConfirm] = useState(false);
+          return (
+            <>
+              <div data-testid="outside" />
+              <Popover.Root
+                onOpenChange={(open, details) => {
+                  fact(open, details);
+                  if (!open) setConfirm(true);
+                }}
+              >
+                <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
+                <Popover.Popup data-testid="popup" aria-label="Filters">
+                  <button type="button">Inside</button>
+                </Popover.Popup>
+              </Popover.Root>
+              {confirm && (
+                <Dialog.Root defaultOpen modal={modal}>
+                  <Dialog.Popup data-testid="dialog" aria-label="Confirm">
+                    <Dialog.Close data-testid="dialog-close">OK</Dialog.Close>
+                  </Dialog.Popup>
+                </Dialog.Root>
+              )}
+            </>
+          );
+        }
+        render(<App />);
+        await user.click(byId("trigger"));
+        await settle(() => expect(shown("popup")).toBe(true));
+        const toggles = closedToggles(byId("popup"));
+        await dismiss(gesture);
+        await settle(() => expect(shown("dialog")).toBe(true), 1000);
+        // The Popover's own hide ended with its `toggle` (not aborted by the Dialog's show).
+        await settle(() => expect(toggles.count).toBe(1));
+        expect(shown("popup")).toBe(false);
+        await user.click(byId("dialog-close"));
+        await settle(() => expect(shown("dialog")).toBe(false));
+        // Escape: the Popover's focus return ran, and the Dialog returned focus there. A click
+        // outside: the platform returns no focus for a light dismiss.
+        if (gesture === "Escape") expect(byId("trigger")).toHaveFocus();
+        else expect(document.activeElement).toBe(document.body);
+        await user.click(byId("trigger"));
+        await settle(() => expect(shown("popup")).toBe(true));
+        expect(fact.mock.calls.filter(([open]) => !open)).toHaveLength(1);
+        expect(errors).toEqual([]);
+      });
+    }
+  }
+
+  // R6: the same with the Popover refusing the dismissal.
+  for (const modal of [true, false]) {
+    it(`a controlled Popover refuses the dismissal and mounts a ${modal ? "modal" : "non-modal"} Dialog open, a click outside: no error, no loop, both shown (WebKit: the Popover may be hidden with no event)`, async () => {
+      const errors = trapErrors();
+      const fact = vi.fn<Handler>();
+      function App() {
+        const [confirm, setConfirm] = useState(false);
+        const [open, setOpen] = useState(false);
+        return (
+          <>
+            <div data-testid="outside" />
+            <Popover.Root
+              open={open}
+              openChangeAction={(next) => {
+                if (next) setOpen(true);
+              }}
+              onOpenChange={(next, details) => {
+                fact(next, details);
+                if (!next) setConfirm(true);
+              }}
+            >
+              <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
+              <Popover.Popup data-testid="popup" aria-label="Filters">
+                content
+              </Popover.Popup>
+            </Popover.Root>
+            {confirm && (
+              <Dialog.Root defaultOpen modal={modal}>
+                <Dialog.Popup data-testid="dialog" aria-label="Confirm">
+                  <Dialog.Close>OK</Dialog.Close>
+                </Dialog.Popup>
+              </Dialog.Root>
+            )}
+          </>
+        );
+      }
+      render(<App />);
+      await user.click(byId("trigger"));
+      await settle(() => expect(shown("popup")).toBe(true));
+      await dismiss("a click outside");
+      // The refused Popover is shown again when its hide ends, and the Dialog's held show runs
+      // in a timer task: which comes first is not ordered. A Dialog shown after the Popover hides
+      // it ("hide all popovers until"): refused again, and shown again. In WebKit that hide fires
+      // no event (`dialogShowFiresPopoverEvents`, conventions 3.9.2.1), so the library is not
+      // told and the Popover stays hidden, still open in state; which one a run gets depends on
+      // the order of the two tasks.
+      await settle(() => {
+        expect(shown("dialog")).toBe(true);
+        if (dialogShowFiresPopoverEvents) expect(shown("popup")).toBe(true);
+      }, 2000);
+      const facts = fact.mock.calls.length;
+      await quietPeriod(200, "a loop of facts, shows and hides");
+      expect(shown("dialog")).toBe(true);
+      if (dialogShowFiresPopoverEvents) expect(shown("popup")).toBe(true);
+      expect(fact.mock.calls.length).toBe(facts);
+      // A second fact where the Dialog's show hid the shown-again Popover with events.
+      expect(fact.mock.calls.filter(([next]) => !next).length).toBeLessThanOrEqual(2);
+      expect(errors).toEqual([]);
+    });
+  }
+
+  // R7: the Dialog the handler mounts is hidden by an `<Activity>` before its held show runs.
+  it("a Popover's onOpenChange(false) mounts a Dialog open inside an Activity it hides in a microtask: not shown, no error", async () => {
+    const errors = trapErrors();
+    function App() {
+      const [confirm, setConfirm] = useState(false);
+      const [visible, setVisible] = useState(true);
+      return (
+        <>
+          <div data-testid="outside" />
+          <Popover.Root
+            onOpenChange={(open) => {
+              if (open) return;
+              setConfirm(true);
+              queueMicrotask(() => setVisible(false));
+            }}
+          >
+            <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
+            <Popover.Popup data-testid="popup" aria-label="Filters">
+              content
+            </Popover.Popup>
+          </Popover.Root>
+          <Activity mode={visible ? "visible" : "hidden"}>
+            {confirm && (
+              <Dialog.Root defaultOpen>
+                <Dialog.Popup data-testid="dialog" aria-label="Confirm">
+                  <Dialog.Close>OK</Dialog.Close>
+                </Dialog.Popup>
+              </Dialog.Root>
+            )}
+          </Activity>
+        </>
+      );
+    }
+    render(<App />);
+    await user.click(byId("trigger"));
+    await settle(() => expect(shown("popup")).toBe(true));
+    await dismiss("a click outside");
+    await settle(() => expect(shown("popup")).toBe(false));
+    await settle(() => expect(byId("dialog")).not.toBeVisible());
+    await quietPeriod(150, "the held show, an error");
+    expect(shown("dialog")).toBe(false);
+    expect(errors).toEqual([]);
+    await user.click(byId("trigger"));
+    await settle(() => expect(shown("popup")).toBe(true));
+  });
+
+  // R9: a JS-free Popover (no library open state) whose page calls `showModal()` in its own
+  // closing `beforetoggle` listener.
+  it("a JS-free Popover whose beforetoggle listener calls showModal(), a click outside: the Trigger's data-open goes, and it opens again", async () => {
+    const errors = trapErrors();
+    render(
+      <>
+        <div data-testid="outside" />
+        <dialog data-testid="plain">plain</dialog>
+        <Popover.Root>
+          <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
+          <Popover.Popup data-testid="popup" aria-label="Filters">
+            content
+          </Popover.Popup>
+        </Popover.Root>
+      </>,
+    );
+    const popup = byId("popup");
+    const listener = (event: Event) => {
+      if ((event as ToggleEvent).newState === "closed") {
+        (byId("plain") as HTMLDialogElement).showModal();
+      }
+    };
+    popup.addEventListener("beforetoggle", listener);
+    onCleanup(() => popup.removeEventListener("beforetoggle", listener));
+    await user.click(byId("trigger"));
+    await settle(() => expect(shown("popup")).toBe(true));
+    await settle(() => expect(byId("trigger")).toHaveAttribute("data-open"));
+    await dismiss("a click outside");
+    await settle(() => expect((byId("plain") as HTMLDialogElement).open).toBe(true));
+    expect(shown("popup")).toBe(false);
+    await settle(() => expect(byId("trigger")).not.toHaveAttribute("data-open"));
+    act(() => (byId("plain") as HTMLDialogElement).close());
+    popup.removeEventListener("beforetoggle", listener);
+    await user.click(byId("trigger"));
+    await settle(() => expect(shown("popup")).toBe(true));
+    await settle(() => expect(byId("trigger")).toHaveAttribute("data-open"));
+    expect(errors).toEqual([]);
+  });
 });

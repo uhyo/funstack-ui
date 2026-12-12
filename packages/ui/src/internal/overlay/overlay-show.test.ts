@@ -122,26 +122,34 @@ describe("createPopupFlags", () => {
     }
   });
 
-  describe("the same element attached again mid-hide, its listeners detached in between (#295 review M1)", () => {
+  describe("watchClose: the end of a hide that gets no toggle (conventions 3.9.2.1, #308)", () => {
     function setup(hidden = true) {
       vi.useFakeTimers();
       const flags = createPopupFlags();
       const element = document.createElement("div");
       const end = vi.fn<(element: Element, told: boolean, echo: boolean) => void>();
-      const ended = { hidden: () => hidden, end };
-      flags.attach(element, () => {}, ended);
-      return { flags, element, end, ended };
+      const state = { hidden };
+      const ended = { hidden: () => state.hidden, end };
+      flags.attach(element, () => {});
+      // What the closing `beforetoggle` listener does.
+      const before = () => {
+        const echo = flags.noteBefore();
+        flags.beginClose();
+        flags.watchClose(ended);
+        return echo;
+      };
+      return { flags, element, end, ended, state, before };
     }
 
-    it("a fact told at its beforetoggle: ended a task later as told, the wait cleared, marked replayed", () => {
+    it("a fact told at its beforetoggle: ended two timer tasks later as told, the wait cleared, marked replayed", () => {
       try {
-        const { flags, element, end, ended } = setup();
-        flags.beginClose();
-        expect(flags.noteBefore()).toBe(false);
-        flags.attach(element, () => {}, ended);
+        const { flags, element, end, before } = setup();
+        expect(before()).toBe(false);
+        vi.advanceTimersToNextTimer();
+        // One timer task: not yet (the real `toggle` usually comes in between).
         expect(end).not.toHaveBeenCalled();
         expect(flags.awaitingClose()).toBe(true);
-        vi.runAllTimers();
+        vi.advanceTimersToNextTimer();
         expect(end).toHaveBeenCalledExactlyOnceWith(element, true, false);
         expect(flags.awaitingClose()).toBe(false);
         // A late `toggle` reads the mark once and finds no record of the hide.
@@ -155,16 +163,15 @@ describe("createPopupFlags", () => {
 
     it("the library's own hide: ended as an echo; an unheard one too, from the marker", () => {
       try {
-        const { flags, element, end, ended } = setup();
+        const { flags, element, end, ended, before } = setup();
         flags.markLibraryClose();
-        flags.beginClose();
-        expect(flags.noteBefore()).toBe(true);
-        flags.attach(element, () => {}, ended);
+        expect(before()).toBe(true);
         vi.runAllTimers();
         expect(end).toHaveBeenLastCalledWith(element, true, true);
+        // A hide whose `beforetoggle` record is gone (`takeBefore`), the marker still set.
         flags.markLibraryClose();
         flags.beginClose();
-        flags.attach(element, () => {}, ended);
+        flags.watchClose(ended);
         vi.runAllTimers();
         expect(end).toHaveBeenLastCalledWith(element, false, true);
         expect(flags.takeLibraryClose()).toBe(false);
@@ -173,34 +180,67 @@ describe("createPopupFlags", () => {
       }
     });
 
-    it("nothing when the toggle came first, another hide began, the popup is shown, or nothing waits", () => {
+    it("nothing when the toggle came first, another hide began, the element changed, a replay is queued, or the popup is shown", () => {
       try {
-        const { flags, element, end, ended } = setup();
-        // The `toggle` came before the timer.
-        flags.beginClose();
-        flags.noteBefore();
-        flags.attach(element, () => {}, ended);
+        const { flags, end, before } = setup();
+        // The `toggle` came between the timers.
+        before();
+        vi.advanceTimersToNextTimer();
         flags.endClose();
         flags.takeBefore();
         vi.runAllTimers();
-        // Another hide began before the timer: it waits for its own `toggle`.
-        flags.beginClose();
-        flags.attach(element, () => {}, ended);
+        expect(end).not.toHaveBeenCalled();
+        // Another hide began before the timers: it waits for its own `toggle` (its own check
+        // ends it two tasks after its `beforetoggle`).
+        before();
         flags.endClose();
         flags.beginClose();
-        vi.runAllTimers();
-        expect(flags.awaitingClose()).toBe(true);
-        flags.endClose();
-        // Nothing waits.
-        flags.attach(element, () => {}, ended);
         vi.runAllTimers();
         expect(end).not.toHaveBeenCalled();
+        expect(flags.awaitingClose()).toBe(true);
+        flags.endClose();
+
+        // The element was replaced (a remount mid-hide): its own replay tells the fact.
+        const replaced = setup();
+        replaced.before();
+        const replay = vi.fn();
+        replaced.flags.attach(document.createElement("div"), replay);
+        vi.runAllTimers();
+        expect(replaced.end).not.toHaveBeenCalled();
+        expect(replay).toHaveBeenCalledTimes(1);
+
         // The popup is shown again.
         const shown = setup(false);
-        shown.flags.beginClose();
-        shown.flags.attach(shown.element, () => {}, shown.ended);
+        shown.before();
         vi.runAllTimers();
         expect(shown.end).not.toHaveBeenCalled();
+        expect(shown.flags.awaitingClose()).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("the same element attached again mid-hide (an <Activity> reveal) is ended by the check, once", () => {
+      try {
+        const { flags, element, end, before } = setup();
+        before();
+        flags.attach(element, () => {});
+        vi.runAllTimers();
+        expect(end).toHaveBeenCalledExactlyOnceWith(element, true, false);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("nothing before an element is attached", () => {
+      try {
+        vi.useFakeTimers();
+        const flags = createPopupFlags();
+        const end = vi.fn();
+        flags.beginClose();
+        flags.watchClose({ hidden: () => true, end });
+        vi.runAllTimers();
+        expect(end).not.toHaveBeenCalled();
       } finally {
         vi.useRealTimers();
       }
@@ -208,9 +248,8 @@ describe("createPopupFlags", () => {
 
     it("the next beginClose clears the replayed mark", () => {
       try {
-        const { flags, element, ended } = setup();
-        flags.beginClose();
-        flags.attach(element, () => {}, ended);
+        const { flags, before } = setup();
+        before();
         vi.runAllTimers();
         flags.beginClose();
         expect(flags.takeReplayed()).toBe(false);
