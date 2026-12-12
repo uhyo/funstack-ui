@@ -33,3 +33,12 @@ Worktree /home/uhyo/repos/funstack-ui-319, branch dev/319 (push branch only, not
   in Firefox dev); CI run 48998464141: chromium 36 ms, firefox 239 ms, webkit 34 ms; arrow 2-4 ms.
 - Suspense in jsdom: render inside `await act(async () => ...)`; a sync act schedules no retry.
 - CI 48998464141 green on all engines at 3cb0e265.
+
+## Review rework (2026-12-13)
+- react-dom restores focus to the pre-commit focused element after mutations when it is still
+  connected (restoreSelection): a value change on the same element never needed our refocus.
+- Repair now: item -> container in cleanup, nearest survivor in the tick re-render.
+- Production 3,000 options (esbuild + Playwright, scratchpad prod-bench): toggle Chromium
+  ~4-5 ms, Firefox ~9-14 ms; arrow 1-3 ms.
+- Validate without `required` has no validity slot (same as MultiSelect): Field validate on a
+  Listbox only blocks with required.
