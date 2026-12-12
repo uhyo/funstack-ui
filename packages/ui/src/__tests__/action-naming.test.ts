@@ -187,6 +187,17 @@ type PublicProps = {
   MultiSelectStatusProps: UI.MultiSelectStatusProps;
   MultiSelectTriggerProps: UI.MultiSelectTriggerProps;
   MultiSelectValueProps: UI.MultiSelectValueProps;
+  ListboxEmptyProps: UI.ListboxEmptyProps;
+  ListboxGroupLabelProps: UI.ListboxGroupLabelProps;
+  ListboxGroupProps: UI.ListboxGroupProps;
+  ListboxLabelProps: UI.ListboxLabelProps;
+  ListboxListProps: UI.ListboxListProps;
+  ListboxOptionProps: UI.ListboxOptionProps;
+  ListboxRootProps: UI.ListboxRootProps;
+  ListboxRootSingleProps: UI.ListboxRootSingleProps;
+  ListboxRootMultipleProps: UI.ListboxRootMultipleProps;
+  ListboxRootCommonProps: UI.ListboxRootCommonProps;
+  ListboxStatusProps: UI.ListboxStatusProps;
   NavigationMenuItemProps: UI.NavigationMenuItemProps;
   NavigationMenuLinkProps: UI.NavigationMenuLinkProps;
   NavigationMenuListProps: UI.NavigationMenuListProps;
@@ -359,6 +370,17 @@ const listedKeys = {
   MultiSelectStatusProps: true,
   MultiSelectTriggerProps: true,
   MultiSelectValueProps: true,
+  ListboxEmptyProps: true,
+  ListboxGroupLabelProps: true,
+  ListboxGroupProps: true,
+  ListboxLabelProps: true,
+  ListboxListProps: true,
+  ListboxOptionProps: true,
+  ListboxRootProps: true,
+  ListboxRootSingleProps: true,
+  ListboxRootMultipleProps: true,
+  ListboxRootCommonProps: true,
+  ListboxStatusProps: true,
   NavigationMenuItemProps: true,
   NavigationMenuLinkProps: true,
   NavigationMenuListProps: true,

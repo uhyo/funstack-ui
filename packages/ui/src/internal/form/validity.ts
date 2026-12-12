@@ -206,8 +206,10 @@ export function validityElementOf(el: Element | null): ValidatableElement | null
 export function focusTargetOf(el: Element | null): HTMLElement | null {
   if (el === null) return null;
   if (isValidatable(el)) return el;
-  // A button control (MultiSelect's Trigger, whose validity lives on a hidden element).
+  // A button control (MultiSelect's Trigger, whose validity lives on a hidden element), or a
+  // collection's container (Listbox.List, which hands focus on to an option).
   if (el instanceof HTMLButtonElement) return el;
+  if (el instanceof HTMLElement && el.getAttribute("role") === "listbox") return el;
   const members = (
     el instanceof HTMLFieldSetElement
       ? [...el.elements]

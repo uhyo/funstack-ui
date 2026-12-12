@@ -182,6 +182,16 @@ const clientFiles = [
   "multi-select/multi-select-option.mjs",
   "multi-select/multi-select-group.mjs",
   "multi-select/multi-select-keyboard.mjs",
+  // Every Listbox part and its context are client modules, and the hooks of the collection base
+  // (design/components/listbox.md, design/collection.md 17.10).
+  "listbox/listbox-context.mjs",
+  "listbox/listbox-root.mjs",
+  "listbox/listbox-label.mjs",
+  "listbox/listbox-list.mjs",
+  "listbox/listbox-option.mjs",
+  "listbox/listbox-group.mjs",
+  "internal/collection/use-collection-registry.mjs",
+  "internal/collection/use-real-focus.mjs",
   // Every Toast part and its context are client modules; the manager is not
   // (design/components/toast.md 13 and 17).
   "toast/toast-context.mjs",
@@ -320,6 +330,12 @@ const directiveFreeFiles = [
   "select/index.mjs",
   "combobox/index.mjs",
   "multi-select/index.mjs",
+  "listbox/index.mjs",
+  // The Listbox key handler and the collection base's pure functions (design/collection.md 17.3,
+  // 17.6).
+  "listbox/listbox-keyboard.mjs",
+  "internal/collection/list-navigation.mjs",
+  "internal/collection/range-selection.mjs",
   // Typeahead of Menu and MultiSelect, and the hidden form values of the set-valued Roots.
   "internal/typeahead.mjs",
   "internal/form/hidden-values.mjs",

@@ -48,6 +48,7 @@
     "./field": "./dist/field/index.mjs",
     "./form": "./dist/form/index.mjs",
     "./hover-card": "./dist/hover-card/index.mjs",
+    "./listbox": "./dist/listbox/index.mjs",
     "./menu": "./dist/menu/index.mjs",
     "./menubar": "./dist/menubar/index.mjs",
     "./meter": "./dist/meter/index.mjs",

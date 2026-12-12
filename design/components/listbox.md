@@ -1,6 +1,6 @@
 # Listbox
 
-Status: **accepted** (#319; decided by the user on 2026-12-12 and 2026-12-13), not implemented yet. The first component on the collection base;
+Status: **accepted** (#319; decided by the user on 2026-12-12 and 2026-12-13); implemented in `packages/ui/src/listbox/` (#319 step 1). The first component on the collection base;
 `design/collection.md` (conventions 17) holds the rules it shares with the collections that
 follow, and this document does not repeat them.
 
@@ -28,8 +28,8 @@ import { Listbox } from "@funstack/ui/listbox";
     <Suspense fallback={<Listbox.Status>Loading…</Listbox.Status>}>
       <People />   {/* use(people) → <Listbox.Option> list */}
     </Suspense>
-    <Listbox.Empty>Nobody to assign.</Listbox.Empty>
   </Listbox.List>
+  <Listbox.Empty>Nobody to assign.</Listbox.Empty>
 </Listbox.Root>
 
 function People() {
@@ -69,17 +69,19 @@ Rendered HTML (`multiple`, the value is `["ann"]`; ids come from one `useId` in 
 | `List` | `div` | `listbox` | registry counts, Root state | The container of 17.4: `tabindex="0"`, the key handler, `aria-multiselectable`, `aria-orientation`, `aria-busy` while loading, `data-empty`, `data-orientation`, `data-pending`, `data-disabled`, `data-readonly`. The consumer makes it scroll. With `required` it renders the validity element right after itself (section 7). |
 | `Option` | `div` | `option` | optimistic and committed value | `value` required; `label` optional (typeahead text; default the trimmed `textContent`); `disabled` → `aria-disabled`. `tabindex="-1"`, `aria-selected` on every option, `data-selected`, `data-pending`, `data-disabled`. Content must not be interactive (an option's children are presentational). |
 | `Group` / `GroupLabel` | `div[role=group]` / `div` | group | | As Combobox: `aria-labelledby` while a GroupLabel is mounted (conventions 1.1.1). |
-| `Status` | `div` | `none` | | The Suspense fallback inside the List; marks the list as loading (17.8). |
-| `Empty` | `div` | `none` | registry counts | Renders its children only when no option is mounted and nothing is loading. |
+| `Status` | `div` | `none` inside the List, `status` outside | | Inside the List: the Suspense fallback; marks the list as loading (17.8). Outside the List: a plain hint (`role="status"`, as `Combobox.Status` outside its List) that marks nothing. |
+| `Empty` | `div` | | registry counts | Renders its children only when no option is mounted and nothing is loading, never before the first commit (17.9). A sibling of the List, after it (dev warning inside the List). Owns `id`: while it renders, the List's `aria-describedby` names it (section 6). |
 
 Why this shape:
 
 - **The same part names as MultiSelect and Combobox**, minus `Trigger`, `Value` and `Popup`.
   Moving a list between a popup and the page changes the namespace and removes three parts.
-- **`Status` and `Empty` are inside the List.** There is no Popup to hold them. A listbox may
-  own only options and groups, so both render `role="none"`, as `MultiSelect.Status` does
-  inside its List: loading is exposed through `aria-busy`, and the empty text is read in browse
-  mode. Section 10 lists this for an axe and screen-reader check.
+- **`Status` is inside the List, `Empty` after it.** There is no Popup to hold them. A listbox
+  may own only options and groups, so the Status renders `role="none"`, as `MultiSelect.Status`
+  does inside its List: loading is exposed through `aria-busy` (which also exempts the busy
+  List from axe's `aria-required-children`). An `Empty` inside the List made axe report
+  `aria-required-children` on a List that is not busy (#319), so it is a sibling of the List,
+  as section 10 provided: the empty text is plain content after the listbox.
 - **No `Separator` part.** A line between groups is the standalone `<Separator decorative />`.
 - **No `active` state on an Option** (17.4): style the focused option with `:focus-visible`.
 
@@ -100,7 +102,7 @@ element. No part renders a `<ViewTransition>` (17.8).
 ## 3. Props and types
 
 ```ts
-export interface ListboxValueChangeDetails<V extends string = string> extends ActionDetails {
+export interface ListboxValueChangeDetails extends ActionDetails {
   /** The control would be valid holding this value (conventions 2.2, field-form.md 7.5). */
   readonly valid: boolean;
   /**
@@ -111,7 +113,7 @@ export interface ListboxValueChangeDetails<V extends string = string> extends Ac
 }
 /** With `multiple`. */
 export interface ListboxMultipleValueChangeDetails<V extends string = string>
-  extends ListboxValueChangeDetails<V> {
+  extends ListboxValueChangeDetails {
   /** Values this dispatch added: one for a toggle, in document order for a range or select-all. */
   readonly added: readonly V[];
   /** Values this dispatch removed, in value order. */
@@ -143,7 +145,7 @@ export type ListboxRootProps<V extends string = string> = ListboxRootCommonProps
         value?: V | null;
         /** Default `null`. Also the form-reset target (latest value). */
         defaultValue?: V | null;
-        valueChangeAction?: ChangeAction<InferredValue<V> | null, ListboxValueChangeDetails<InferredValue<V>>>;
+        valueChangeAction?: ChangeAction<InferredValue<V> | null, ListboxValueChangeDetails>;
         children?: StateValue<ReactNode, ListboxRootState<InferredValue<V> | null>>;
       }
     | {
@@ -200,9 +202,10 @@ export interface ListboxOptionProps<V extends string = string>
 `List`, `Label`, `Group`, `GroupLabel`, `Status` and `Empty` take the pass-through props of
 their element with the function forms of `className`, `style`, `children` and `render`
 (conventions 1.2 to 1.5). The List owns `id`, `role`, `tabIndex`, `aria-multiselectable`,
-`aria-orientation`, `aria-busy`, `aria-required`, `aria-readonly`, `aria-disabled`, `onKeyDown`
-and `onFocus`; a consumer's `onKeyDown` on an Option runs first and opts a key out with
-`preventDefault()` (3.10 rule 2).
+`aria-orientation`, `aria-busy`, `aria-required`, `aria-readonly`, `aria-disabled` and
+`onKeyDown`, and token-merges `aria-labelledby` and `aria-describedby`. `onFocus` and `onBlur`
+are the consumer's: the focus listeners of 17.4 are native ones on the element. A consumer's
+`onKeyDown` on an Option runs first and opts a key out with `preventDefault()` (3.10 rule 2).
 
 There is no `open`, no `inputValue`, no `autoHighlight`, and no `on*` handler: nothing in a
 Listbox is a fact the library cannot hold.
@@ -252,7 +255,7 @@ Real focus with one Tab stop (17.4). Keys are handled on the List.
 
 | Part | Attributes |
 | --- | --- |
-| List | `role="listbox"`, `id`, `tabindex`, `aria-multiselectable="true"` with `multiple`, `aria-orientation` (also for the default), `aria-labelledby` → the Label id while one is mounted (token-merged with the consumer's), `aria-busy="true"` while loading, `aria-required="true"` with `required`, `aria-readonly="true"`, `aria-disabled="true"`. Dev warning without an accessible name |
+| List | `role="listbox"`, `id`, `tabindex`, `aria-multiselectable="true"` with `multiple`, `aria-orientation` (also for the default), `aria-labelledby` → the Label id while one is mounted (token-merged with the consumer's), `aria-busy="true"` while loading (and before the first commit, 17.9), `aria-describedby` → the `Empty` id while Empty renders (token-merged with the Field's and the consumer's), `aria-required="true"` with `required`, `aria-readonly="true"`, `aria-disabled="true"`. Dev warning without an accessible name |
 | Option | `role="option"`, `id` (from the value), `aria-selected` `"true"` / `"false"` on every option (optimistic), `aria-disabled` |
 | Group / GroupLabel | `role="group"` + `aria-labelledby` while a GroupLabel is mounted |
 | Label | `id` |
@@ -324,9 +327,12 @@ As MultiSelect (multi-select.md B.10), with the List in the place of the Trigger
   (17.4 rule 7).
 - `scrollIntoView({ block: "nearest" })` after `focus({ preventScroll: true })` keeps the page
   still when the option is already in the viewport, in the three engines.
-- axe: no `scrollable-region-focusable`, no `aria-required-children` for a loading or empty
-  List (`Status` / `Empty` as `role="none"`); if axe or a screen reader objects, they
-  move outside the List as siblings and the List keeps `aria-busy`.
+- axe: no `scrollable-region-focusable`, no `aria-required-children` for a loading List
+  (`Status` as `role="none"`) or an empty one (`Empty` after the List); if a screen reader
+  objects to the Status, it moves outside the List as a sibling and the List keeps
+  `aria-busy`.
 - VoiceOver (macOS, iOS), NVDA and JAWS: selected state of a focused option in a multiple
   listbox (Chromium 332941738), and the disabled List. A human task.
-- 3,000 options: one toggle and one arrow key stay under a frame of script time.
+- 3,000 options: an arrow key renders no option; a toggle renders the content of the toggled
+  option only, and its remaining cost is one thin context subscriber per option, linear in the
+  number of options (measured: see the #319 CHANGELOG entries).

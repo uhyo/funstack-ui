@@ -24110,3 +24110,145 @@ collection base and Listbox (design)"). All four recommendations stand, so no ru
 3. A multiple value is in pick order (conventions 17.6 rule 3).
 4. TagGroup v1 is a plain `<ul>` with a remove button per tag and no arrow keys between tags;
    the selectable shape waits for Grid. To be written in TagGroup's own design document.
+
+## 2026-12-13, #319: the collection base and Listbox, implementation notes (`dev/319`)
+
+Step 1 of the #319 plan: `internal/collection/` and `Listbox` (`@funstack/ui/listbox`).
+
+**Amended.** `design/components/listbox.md` 3: `ListboxValueChangeDetails` (single mode) is not
+generic. Its `V` named nothing (single mode has no list of values to type), and the unused
+parameter failed lint; `ListboxMultipleValueChangeDetails<V>` extends it, as
+`ComboboxMultipleValueChangeDetails<V>` extends Combobox's non-generic details.
+
+**Implementation notes** (no rule changed):
+
+- *Native focus listeners.* The container's `focusin` / `focusout` (17.4 rules 2 and 7) are
+  `addEventListener` calls from the List's ref, not React props: the repair of 17.5 moves focus
+  inside React's commit, where react-dom dispatches no events to its handlers, so a React
+  `onFocus` would miss the container `tabindex` write and the last-focused memory.
+- *The repair runs in the removed item's own layout cleanup*, which React calls before it
+  removes the element, so focus moves from a still-connected element and no `focusout` towards
+  `<body>` is dispatched (jsdom row; the browser rows check it per engine). Several items removed
+  in one commit chain: each cleanup moves focus on from its own item. The container's ref is
+  detached before its items' cleanups when the whole List goes, so an unmounting Listbox repairs
+  nothing.
+- *Items register once per element and value.* `label` and `disabled` are written into the
+  registry entry in place, so a changed prop of the focused option is not a removal. A new
+  `value` on the same element re-registers; the repair then gives focus back to that element.
+- *Rule 4's hand-over* is a state tick set from the registering item's layout effect while the
+  container holds focus; its layout effect runs once every item of the commit has registered
+  (the sync re-render React flushes before paint). At attach the container's ref hands over
+  directly (focus taken before hydration).
+- *A List outside a form-associated element.* `useFormOwnerEvent` takes the nearest `<form>`
+  ancestor as the owner of an element without a `form` property: the List is the Field's
+  control and, without `name` and `required`, the Listbox's own reset target.
+  `focusTargetOf` returns a `role="listbox"` control itself, and `Field.Label`'s click focuses
+  it (it has no `for`), per listbox.md 7.
+- *Root `disabled` makes every Option unavailable* for the click sweep of conventions 3.6.2
+  (the Option still takes focus); the render sweep has a `Listbox.Option` row with all three
+  sources.
+- Test note: a Suspense boundary whose fallback was committed does not reveal its content in
+  this jsdom setup after the promise settles (also with a plain `<Suspense>`), so the jsdom rows
+  for loading swap the `Status` and the options through props; the browser file has the real
+  boundary.
+
+## 2026-12-13, #319: Listbox.Empty after the List; Option views memoized (`dev/319`)
+
+**Amended.** `design/components/listbox.md` 1 and 10: `Listbox.Empty` is a sibling after the
+List, not a child, and renders no `role`. Inside the List, axe (4.x, all engines) reports
+`aria-required-children` for a `role="listbox"` that is not busy and owns only a
+`role="none"` element; the busy List (with `Status` inside) is exempt, so `Status` stays inside
+as designed. This is the fallback section 10 provided ("they move outside the List as
+siblings"). An `Empty` rendered inside the List gets a development warning.
+
+**Implementation notes.**
+
+- *17.8, "a selection change must not re-render every item's content".* `Listbox.Option` is a
+  thin context subscriber that hands its own `selected` / `pending` and its props object to a
+  memoized view; the Root's option events are one stable object. A toggle renders the content
+  of the toggled option only (jsdom and browser rows count the calls of a function child).
+  Measured with 3,000 options (development React): an arrow key renders no option (2-4 ms in
+  Chromium and Firefox); a toggle takes about 40-60 ms in Chromium and about 700-800 ms in
+  Firefox, where a bare context change seen by 3,000 trivial components already takes about
+  350 ms in development builds. The browser row bounds the arrow key and records the toggle.
+- *Correction of the test note in the previous entry.* The Suspense boundary did reveal in
+  jsdom: the rows rendered inside a synchronous `act`, where React schedules no retry. The
+  loading rows now render in an awaited `act` and use a real boundary.
+
+## 2026-12-13, #319: review rework of the collection base and Listbox (`dev/319`)
+
+**Amended.**
+
+- `design/collection.md` 17.9: until the registry's first commit (the server HTML and the
+  hydrating render, where layout-effect registrations count nothing) a collection is busy and
+  not empty. Before, the server HTML of a Listbox with options rendered `data-empty` and the
+  `Empty` text under them, and a server-rendered Suspense fallback had no `aria-busy`. The
+  first commit settles both before paint.
+- `design/collection.md` 17.5 rules 1 and 2: the repair goes through the container. In the
+  removing commit focus moves from the item to the container (still before the element leaves
+  the DOM) and the order of that moment is kept; the sync re-render the removal schedules moves
+  focus once to the nearest survivor. Before, each removed item's cleanup focused the next
+  item, which a keyed replacement of 2,000 options with focus on the first turned into 2,001
+  `focusin` events and a re-sort per step (2 to 5.6 s). The registry now also keeps its sorted
+  list across deletions (a deletion cannot reorder the others). A consumer listening on an
+  ancestor sees `focusout` to the container, then to the destination; never to `<body>`.
+- `design/components/listbox.md` 1, 3, 6: `onFocus` / `onBlur` on the List are the consumer's
+  (the library's focus listeners are native). `Empty` owns `id`, and while it renders the List's
+  `aria-describedby` names it (token-merged), so a screen-reader user who tabs into an empty
+  List hears the text. `Status` rendered outside the List is `role="status"`, a plain hint that
+  marks nothing (as `Combobox.Status` outside its List); recorded rather than dropped.
+- `design/components/listbox.md` 10: the 3,000-option bullet states what holds (below).
+
+**Implementation notes.**
+
+- *react-dom restores focus after the mutation phase* to the element that had it before the
+  commit when that element is still connected. An Option whose `value` changed on the same
+  element therefore keeps focus without the library's help; the earlier `movedFrom` branch
+  was unreachable and is gone. The jsdom row stays.
+- *`useFormOwnerEvent`* (the closest `<form>` for an element without a `form` property) also
+  reaches the multi-thumb Slider's `role="group"` root when it is a Field's control
+  (`slider-root.tsx`): the Field's owner listeners (reset, submit, edits elsewhere in the form)
+  now run for it as for a labelable control, so a form reset hides the Field's shown error. A
+  Slider row covers it (it failed before the change).
+- A Shift+press on an option starts no text selection in single mode too (`mousedown`
+  cancelled, focus moved as a plain press would).
+- Without `name` and `required` the Listbox follows the reset of the List's nearest ancestor
+  `<form>`; its `form` prop has no effect then (docs).
+
+**Measured: 3,000 options, production React** (esbuild bundle with
+`NODE_ENV=production`, Playwright headless, local Linux; median of 6, time from `click()` to
+the committed selection, and one ArrowDown keydown):
+
+| Engine | Toggle | Arrow key |
+| --- | --- | --- |
+| Chromium | 4.1 to 4.9 ms | 1.2 to 2.2 ms |
+| Firefox | 9 to 14 ms | 3 ms |
+
+The development-build figures of the previous entry (Firefox about 700 ms locally, 239 ms in
+CI) are React's development overhead.
+
+## 2026-12-13, #319: a Suspense boundary inside the List under selective hydration (`dev/319`)
+
+**Amended.** `design/collection.md` 17.9. "Busy and not empty until the first commit" left a
+gap: React hydrates the shell first, so after the shell's commit a Suspense boundary inside the
+List could still hold server options (or a server `Status` fallback) that had not registered.
+The List then dropped `aria-busy`, rendered `data-empty` and showed `Empty` next to visible
+server options for at least one painted frame (Chromium and Firefox, review). The rule is now
+"until the registry has settled": at the container's first attach the registry looks for
+`role="option"` elements without a registration, and `role="none"` rows while no `Status` is
+registered, outside `<Activity>`-hidden subtrees (an inline `display: none`). While any are
+found it stays unsettled; it checks again after each commit whose counts change (one scan per
+commit) and after each change of the container's subtree (a `MutationObserver`, connected only
+while server content is pending: a boundary may also be rendered on the client and replace its
+server HTML without a registration).
+
+Rows (`listbox.test.tsx`): server options in a boundary that hydrates later, and a server
+`Status` in one, both busy, never `data-empty`, no `Empty` in any commit (both fail without the
+change); a `Status` fallback from a server render that could not wait. A streamed row
+(`listbox-ssr-stream.test.tsx`, isolated): the shell with the boundary pending. In jsdom the
+Root's first update after hydration reaches the dehydrated boundary and React renders it on the
+client, so that row passes either way; it guards against an idle or empty commit.
+
+Also: the repair state of 17.5 is cleared only by the Root's tick effect; a Root hidden by
+`<Activity>` in the same pass keeps the hand-over suppressed until it is revealed (a code
+comment, no change).
