@@ -77,7 +77,12 @@ beforeEach(() => {
 function useTimerDialog() {
   const [open, setOpen] = useState(false);
   const dialog = (modal: boolean, content: ReactNode = null) => (
-    <Dialog.Root open={open} openChangeAction={(next) => setOpen(next)} modal={modal}>
+    <Dialog.Root
+      open={open}
+      openChangeAction={(next) => setOpen(next)}
+      onOpenChange={setOpen}
+      modal={modal}
+    >
       <Dialog.Popup data-testid="dialog" aria-label="Notice">
         {content}
         <Dialog.Close data-testid="dialog-close">OK</Dialog.Close>
