@@ -48,10 +48,15 @@ export interface ListboxContextValue {
   readonly registerLabel: () => () => void;
   /** The List's `keydown` (listbox.md 5). */
   readonly keyDown: (event: KeyboardEvent) => void;
-  /** An Option's click: a pick, or a range with Shift (listbox.md 4). */
-  readonly optionClick: (value: string, event: MouseEvent) => void;
-  /** An Option's `mousedown`: a Shift+press starts no text selection (collection.md 17.6 rule 5). */
-  readonly optionMouseDown: (value: string, event: MouseEvent) => void;
+  /**
+   * An Option's events, stable (the Option's view is memoized, collection.md 17.8): `click` is a
+   * pick, or a range with Shift (listbox.md 4); `mouseDown` keeps a Shift+press from starting a
+   * text selection (collection.md 17.6 rule 5).
+   */
+  readonly optionEvents: {
+    readonly click: (value: string, event: MouseEvent) => void;
+    readonly mouseDown: (value: string, event: MouseEvent) => void;
+  };
 }
 
 export const ListboxContext = createContext<ListboxContextValue | null>(null);

@@ -1,5 +1,5 @@
 "use client";
-import { use, useCallback, useLayoutEffect, useRef } from "react";
+import { memo, use, useCallback, useLayoutEffect, useRef } from "react";
 import type { ComponentPropsWithRef, CSSProperties, MouseEvent, ReactNode } from "react";
 import type { CollectionItemEntry } from "../internal/collection/use-collection-registry.js";
 import { dataAttr } from "../internal/data-attr.js";
@@ -9,6 +9,7 @@ import { optionId } from "../internal/use-option-registry.js";
 import { availability, useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import { ListboxListContext, useListboxContext } from "./listbox-context.js";
+import type { ListboxContextValue } from "./listbox-context.js";
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -85,27 +86,65 @@ export interface ListboxOptionProps<V extends string = string> extends Omit<
 export function ListboxOption<V extends {} = string>(
   props: ListboxOptionProps<V & string>,
 ): ReactNode;
-export function ListboxOption({
-  value,
-  label,
-  disabled: disabledProp = false,
-  className,
-  style,
-  children,
-  render,
-  ...rest
-}: ListboxOptionProps) {
+export function ListboxOption(props: ListboxOptionProps) {
   const ctx = useListboxContext("Listbox.Option");
   const inList = use(ListboxListContext);
   useDevWarning(
     !inList,
     isDev && "Listbox.Option: rendered outside a Listbox.List. Options belong in the listbox.",
   );
+  // The Option subscribes to its own selection (collection.md 17.8): a selection change
+  // re-renders every Option through the context, but only this cheap part; the view below is
+  // memoized on its props object (the same object when only the context changed) and these
+  // primitives, so the content of an Option whose state did not change is not rendered again.
+  return (
+    <OptionView
+      props={props}
+      selected={ctx.isSelected(props.value)}
+      pending={ctx.isPending(props.value)}
+      rootDisabled={ctx.disabled}
+      optionPrefix={ctx.ids.optionPrefix}
+      registerOption={ctx.registerOption}
+      events={ctx.optionEvents}
+    />
+  );
+}
+
+ListboxOption.displayName = "ListboxOption";
+
+interface OptionViewProps {
+  readonly props: ListboxOptionProps;
+  readonly selected: boolean;
+  readonly pending: boolean;
+  readonly rootDisabled: boolean;
+  readonly optionPrefix: string;
+  readonly registerOption: ListboxContextValue["registerOption"];
+  readonly events: ListboxContextValue["optionEvents"];
+}
+
+const OptionView = memo(function OptionView({
+  props,
+  selected,
+  pending,
+  rootDisabled,
+  optionPrefix,
+  registerOption,
+  events,
+}: OptionViewProps): ReactNode {
+  const {
+    value,
+    label,
+    disabled: disabledProp = false,
+    className,
+    style,
+    children,
+    render,
+    ...rest
+  } = props;
   // Its prop, its `render` element's `disabled`, an outer part, or the Root (conventions 3.6.2).
   const avail = availability(rest, render, { disabled: disabledProp });
   const ownDisabled = avail.disabled;
-  const disabled = ownDisabled || ctx.disabled;
-  const { registerOption } = ctx;
+  const disabled = ownDisabled || rootDisabled;
 
   const elementRef = useRef<HTMLElement | null>(null);
   const entryRef = useRef<CollectionItemEntry | null>(null);
@@ -138,22 +177,20 @@ export function ListboxOption({
     entry.disabled = ownDisabled;
   }, [label, ownDisabled]);
 
-  const selected = ctx.isSelected(value);
-  const pending = ctx.isPending(value);
   const state: ListboxOptionState = { value, selected, pending, disabled };
 
   const libraryProps: ComponentPropsWithRef<"div"> & DataAttributes = {
-    id: optionId(ctx.ids.optionPrefix, value),
+    id: optionId(optionPrefix, value),
     role: "option",
     tabIndex: -1,
     "aria-selected": selected,
     "aria-disabled": disabled ? true : undefined,
     onClick: (event: MouseEvent<HTMLDivElement>) => {
       if (event.defaultPrevented) return;
-      ctx.optionClick(value, event.nativeEvent);
+      events.click(value, event.nativeEvent);
     },
     onMouseDown: (event: MouseEvent<HTMLDivElement>) => {
-      ctx.optionMouseDown(value, event.nativeEvent);
+      events.mouseDown(value, event.nativeEvent);
     },
     "data-selected": dataAttr(selected),
     "data-pending": dataAttr(pending),
@@ -170,8 +207,6 @@ export function ListboxOption({
     props: rest,
     libraryProps,
     ref,
-    unavailable: avail.unavailable || ctx.disabled,
+    unavailable: avail.unavailable || rootDisabled,
   });
-}
-
-ListboxOption.displayName = "ListboxOption";
+});

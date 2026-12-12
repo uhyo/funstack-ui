@@ -436,6 +436,36 @@ export function ListboxRoot(publicProps: ListboxRootProps) {
     selectAll,
   });
 
+  const optionClick = (value: string, event: MouseEvent): void => {
+    if (event.shiftKey && multiple) {
+      // The item that had focus when the gesture started (17.6 rule 5): the press moved focus.
+      const focused = pressFocus.current ?? focus.itemOf(activeElementOf(event))?.value ?? null;
+      pressFocus.current = null;
+      range(value, focused, event);
+      return;
+    }
+    pressFocus.current = null;
+    pick(value, event);
+  };
+  const optionMouseDown = (value: string, event: MouseEvent): void => {
+    pressFocus.current = null;
+    if (!event.shiftKey || !multiple || event.button !== 0) return;
+    pressFocus.current = focus.itemOf(activeElementOf(event))?.value ?? null;
+    // No text selection from the anchor to here; focus moves as a plain press would move it.
+    event.preventDefault();
+    registry.items.get(value)?.element.focus({ preventScroll: true });
+  };
+
+  // Stable for the memoized Option views (collection.md 17.8); they read the latest handlers.
+  const latestEvents = useLatest({ optionClick, optionMouseDown });
+  const optionEvents = useMemo<ListboxContextValue["optionEvents"]>(
+    () => ({
+      click: (value, event) => latestEvents.current.optionClick(value, event),
+      mouseDown: (value, event) => latestEvents.current.optionMouseDown(value, event),
+    }),
+    [latestEvents],
+  );
+
   const context: ListboxContextValue = {
     ids,
     multiple,
@@ -457,25 +487,7 @@ export function ListboxRoot(publicProps: ListboxRootProps) {
     registerStatus: registry.registerStatus,
     registerLabel,
     keyDown,
-    optionClick: (value, event) => {
-      if (event.shiftKey && multiple) {
-        // The item that had focus when the gesture started (17.6 rule 5): the press moved focus.
-        const focused = pressFocus.current ?? focus.itemOf(activeElementOf(event))?.value ?? null;
-        pressFocus.current = null;
-        range(value, focused, event);
-        return;
-      }
-      pressFocus.current = null;
-      pick(value, event);
-    },
-    optionMouseDown: (value, event) => {
-      pressFocus.current = null;
-      if (!event.shiftKey || !multiple || event.button !== 0) return;
-      pressFocus.current = focus.itemOf(activeElementOf(event))?.value ?? null;
-      // No text selection from the anchor to here; focus moves as a plain press would move it.
-      event.preventDefault();
-      registry.items.get(value)?.element.focus({ preventScroll: true });
-    },
+    optionEvents,
   };
 
   const state: ListboxRootState<string | null | readonly string[]> = {

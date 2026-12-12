@@ -28,8 +28,8 @@ import { Listbox } from "@funstack/ui/listbox";
     <Suspense fallback={<Listbox.Status>Loading…</Listbox.Status>}>
       <People />   {/* use(people) → <Listbox.Option> list */}
     </Suspense>
-    <Listbox.Empty>Nobody to assign.</Listbox.Empty>
   </Listbox.List>
+  <Listbox.Empty>Nobody to assign.</Listbox.Empty>
 </Listbox.Root>
 
 function People() {
@@ -70,16 +70,18 @@ Rendered HTML (`multiple`, the value is `["ann"]`; ids come from one `useId` in 
 | `Option` | `div` | `option` | optimistic and committed value | `value` required; `label` optional (typeahead text; default the trimmed `textContent`); `disabled` → `aria-disabled`. `tabindex="-1"`, `aria-selected` on every option, `data-selected`, `data-pending`, `data-disabled`. Content must not be interactive (an option's children are presentational). |
 | `Group` / `GroupLabel` | `div[role=group]` / `div` | group | | As Combobox: `aria-labelledby` while a GroupLabel is mounted (conventions 1.1.1). |
 | `Status` | `div` | `none` | | The Suspense fallback inside the List; marks the list as loading (17.8). |
-| `Empty` | `div` | `none` | registry counts | Renders its children only when no option is mounted and nothing is loading. |
+| `Empty` | `div` | | registry counts | Renders its children only when no option is mounted and nothing is loading. A sibling of the List, after it (dev warning inside the List). |
 
 Why this shape:
 
 - **The same part names as MultiSelect and Combobox**, minus `Trigger`, `Value` and `Popup`.
   Moving a list between a popup and the page changes the namespace and removes three parts.
-- **`Status` and `Empty` are inside the List.** There is no Popup to hold them. A listbox may
-  own only options and groups, so both render `role="none"`, as `MultiSelect.Status` does
-  inside its List: loading is exposed through `aria-busy`, and the empty text is read in browse
-  mode. Section 10 lists this for an axe and screen-reader check.
+- **`Status` is inside the List, `Empty` after it.** There is no Popup to hold them. A listbox
+  may own only options and groups, so the Status renders `role="none"`, as `MultiSelect.Status`
+  does inside its List: loading is exposed through `aria-busy` (which also exempts the busy
+  List from axe's `aria-required-children`). An `Empty` inside the List made axe report
+  `aria-required-children` on a List that is not busy (#319), so it is a sibling of the List,
+  as section 10 provided: the empty text is plain content after the listbox.
 - **No `Separator` part.** A line between groups is the standalone `<Separator decorative />`.
 - **No `active` state on an Option** (17.4): style the focused option with `:focus-visible`.
 
@@ -324,9 +326,10 @@ As MultiSelect (multi-select.md B.10), with the List in the place of the Trigger
   (17.4 rule 7).
 - `scrollIntoView({ block: "nearest" })` after `focus({ preventScroll: true })` keeps the page
   still when the option is already in the viewport, in the three engines.
-- axe: no `scrollable-region-focusable`, no `aria-required-children` for a loading or empty
-  List (`Status` / `Empty` as `role="none"`); if axe or a screen reader objects, they
-  move outside the List as siblings and the List keeps `aria-busy`.
+- axe: no `scrollable-region-focusable`, no `aria-required-children` for a loading List
+  (`Status` as `role="none"`) or an empty one (`Empty` after the List); if a screen reader
+  objects to the Status, it moves outside the List as a sibling and the List keeps
+  `aria-busy`.
 - VoiceOver (macOS, iOS), NVDA and JAWS: selected state of a focused option in a multiple
   listbox (Chromium 332941738), and the disabled List. A human task.
 - 3,000 options: one toggle and one arrow key stay under a frame of script time.

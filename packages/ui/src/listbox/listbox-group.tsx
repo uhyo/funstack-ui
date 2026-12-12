@@ -125,7 +125,7 @@ ListboxGroupLabel.displayName = "ListboxGroupLabel";
  */
 export interface ListboxEmptyProps extends Omit<
   ComponentPropsWithRef<"div">,
-  "role" | "className" | "style" | "children"
+  "className" | "style" | "children"
 > {
   /** Class name, or a function of the part's state that returns one. */
   className?: StateValue<string | undefined, ListboxEmptyState>;
@@ -138,16 +138,22 @@ export interface ListboxEmptyProps extends Omit<
 }
 
 /**
- * "Nothing to choose from": renders a `<div role="none">` with its children only when the List
- * has **no mounted options and none are loading** (no `Listbox.Status` mounted inside the List);
- * nothing otherwise (design/components/listbox.md 1). Place it inside the List: a listbox owns
- * only options and groups, so it has no role, and its text is read in browse mode. Owned key:
- * `role`.
+ * "Nothing to choose from": renders a `<div>` with its children only when the List has **no
+ * mounted options and none are loading** (no `Listbox.Status` mounted inside the List); nothing
+ * otherwise (design/components/listbox.md 1). Place it **after the List**, not inside: a listbox
+ * owns only options and groups, and a List that is not busy with other content is an
+ * `aria-required-children` violation (a development warning inside the List). Owns no keys.
  *
  * @see https://ui.funstack.work/components/listbox
  */
 export function ListboxEmpty({ className, style, children, render, ...rest }: ListboxEmptyProps) {
   const ctx = useListboxContext("Listbox.Empty");
+  useDevWarning(
+    use(ListboxListContext),
+    isDev &&
+      "Listbox.Empty: rendered inside the Listbox.List. A listbox owns only options and groups; " +
+        "place Empty after the List.",
+  );
   const state: ListboxEmptyState = { empty: ctx.empty };
   const element = useRender<ComponentPropsWithRef<"div">, ListboxEmptyState>({
     defaultElement: "div",
@@ -157,7 +163,6 @@ export function ListboxEmpty({ className, style, children, render, ...rest }: Li
     style,
     children,
     props: rest,
-    libraryProps: { role: "none" },
   });
   return ctx.empty ? element : null;
 }

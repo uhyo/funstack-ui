@@ -673,9 +673,8 @@ const TREES: readonly SweepTree[] = [
     ui: (r) => (
       <Listbox.Root>
         <Listbox.Label>Tags</Listbox.Label>
-        <Listbox.List>
-          <Listbox.Empty render={r("Listbox.Empty", "div")}>No tags</Listbox.Empty>
-        </Listbox.List>
+        <Listbox.List />
+        <Listbox.Empty render={r("Listbox.Empty", "div")}>No tags</Listbox.Empty>
       </Listbox.Root>
     ),
   },

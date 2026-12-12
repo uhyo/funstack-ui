@@ -24151,3 +24151,26 @@ parameter failed lint; `ListboxMultipleValueChangeDetails<V>` extends it, as
   this jsdom setup after the promise settles (also with a plain `<Suspense>`), so the jsdom rows
   for loading swap the `Status` and the options through props; the browser file has the real
   boundary.
+
+## 2026-12-13, #319: Listbox.Empty after the List; Option views memoized (`dev/319`)
+
+**Amended.** `design/components/listbox.md` 1 and 10: `Listbox.Empty` is a sibling after the
+List, not a child, and renders no `role`. Inside the List, axe (4.x, all engines) reports
+`aria-required-children` for a `role="listbox"` that is not busy and owns only a
+`role="none"` element; the busy List (with `Status` inside) is exempt, so `Status` stays inside
+as designed. This is the fallback section 10 provided ("they move outside the List as
+siblings"). An `Empty` rendered inside the List gets a development warning.
+
+**Implementation notes.**
+
+- *17.8, "a selection change must not re-render every item's content".* `Listbox.Option` is a
+  thin context subscriber that hands its own `selected` / `pending` and its props object to a
+  memoized view; the Root's option events are one stable object. A toggle renders the content
+  of the toggled option only (jsdom and browser rows count the calls of a function child).
+  Measured with 3,000 options (development React): an arrow key renders no option (2-4 ms in
+  Chromium and Firefox); a toggle takes about 40-60 ms in Chromium and about 700-800 ms in
+  Firefox, where a bare context change seen by 3,000 trivial components already takes about
+  350 ms in development builds. The browser row bounds the arrow key and records the toggle.
+- *Correction of the test note in the previous entry.* The Suspense boundary did reveal in
+  jsdom: the rows rendered inside a synchronous `act`, where React schedules no retry. The
+  loading rows now render in an awaited `act` and use a real boundary.

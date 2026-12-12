@@ -12,6 +12,7 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { listboxMultipleDriver, listboxSingleDriver } from "../__tests__/drivers/listbox.js";
 import {
+  createSuspender,
   deferred,
   ErrorCatcher,
   expectNotPending,
@@ -433,6 +434,28 @@ describe("Listbox (jsdom)", () => {
       expect(selected()).toEqual(["apple", "banana", "cherry"]);
     });
 
+    it("a toggle renders the content of the changed option only (collection.md 17.8)", async () => {
+      const rendered: string[] = [];
+      const user = setupUser();
+      render(
+        <Listbox.Root multiple>
+          <Listbox.List aria-label="Fruits">
+            {ALL.map((f) => (
+              <Listbox.Option key={f} value={f} data-testid={`opt-${f}`}>
+                {() => {
+                  rendered.push(f);
+                  return f;
+                }}
+              </Listbox.Option>
+            ))}
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+      rendered.length = 0;
+      await user.click(opt("banana"));
+      expect(new Set(rendered)).toEqual(new Set(["banana"]));
+    });
+
     it("a range that changes nothing dispatches nothing", async () => {
       const action = vi.fn<MultiAction>();
       const user = setupUser();
@@ -748,21 +771,26 @@ describe("Listbox (jsdom)", () => {
     });
 
     it("an empty List keeps focus and hands it on when the options register", async () => {
-      // The commits of a Suspense boundary that reveals its content (the browser file has the
-      // real boundary): the Status leaves and the options register in one commit.
+      const suspender = createSuspender();
       const user = setupUser();
-      const ui = (loading: boolean) => (
-        <Listbox.Root defaultValue="cherry">
-          <Listbox.List aria-label="Fruits">
-            {loading ? <Listbox.Status>Loading</Listbox.Status> : <Fruits />}
-          </Listbox.List>
-        </Listbox.Root>
-      );
-      const { rerender } = render(ui(true));
+      // An awaited act: React schedules no retry for a suspension inside a sync one.
+      await act(async () => {
+        render(
+          <Listbox.Root defaultValue="cherry">
+            <Listbox.List aria-label="Fruits">
+              <Suspense fallback={<Listbox.Status>Loading</Listbox.Status>}>
+                <suspender.Suspender value="fruits" />
+                <Fruits />
+              </Suspense>
+            </Listbox.List>
+          </Listbox.Root>,
+        );
+      });
       expect(list()).toHaveAttribute("aria-busy", "true");
       await user.tab();
       expect(active()).toBe(list());
-      rerender(ui(false));
+      await act(async () => suspender.resolve("fruits", ""));
+      await flushTasks(2);
       expect(list()).not.toHaveAttribute("aria-busy");
       expect(active()).toBe(opt("cherry"));
     });
@@ -896,26 +924,29 @@ describe("Listbox (jsdom)", () => {
   });
 
   describe("loading and Empty (collection.md 17.8)", () => {
-    it("Status marks the List loading and hides Empty; Empty shows with no options", () => {
-      const ui = (loading: boolean) => (
-        <Listbox.Root>
-          <Listbox.List aria-label="Fruits">
-            <Suspense fallback={null}>
-              {loading && <Listbox.Status data-testid="status">Loading</Listbox.Status>}
-            </Suspense>
+    it("Status marks the List loading and hides Empty; Empty shows with no options", async () => {
+      const suspender = createSuspender();
+      await act(async () => {
+        render(
+          <Listbox.Root>
+            <Listbox.List aria-label="Fruits">
+              <Suspense fallback={<Listbox.Status data-testid="status">Loading</Listbox.Status>}>
+                <suspender.Suspender value="none" />
+              </Suspense>
+            </Listbox.List>
             <Listbox.Empty data-testid="empty">Nothing</Listbox.Empty>
-          </Listbox.List>
-        </Listbox.Root>
-      );
-      const { rerender } = render(ui(true));
+          </Listbox.Root>,
+        );
+      });
       expect(screen.getByTestId("status")).toHaveAttribute("role", "none");
       expect(list()).toHaveAttribute("aria-busy", "true");
       expect(list()).not.toHaveAttribute("data-empty");
       expect(screen.queryByTestId("empty")).toBeNull();
-      rerender(ui(false));
+      await act(async () => suspender.resolve("none", ""));
+      await flushTasks(2);
       expect(list()).not.toHaveAttribute("aria-busy");
       expect(list()).toHaveAttribute("data-empty", "");
-      expect(screen.getByTestId("empty")).toHaveAttribute("role", "none");
+      expect(screen.getByTestId("empty")).toHaveTextContent("Nothing");
     });
   });
 
@@ -1245,6 +1276,20 @@ describe("Listbox (jsdom)", () => {
         </Listbox.Root>,
       );
       expect(messages(errors).some((m) => m.includes("two items have the value"))).toBe(true);
+    });
+
+    it("an Empty inside the List", () => {
+      const errors = silenceErrors();
+      render(
+        <Listbox.Root>
+          <Listbox.List aria-label="Fruits">
+            <Listbox.Empty>Nothing</Listbox.Empty>
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+      expect(messages(errors).some((m) => m.startsWith("Listbox.Empty: rendered inside"))).toBe(
+        true,
+      );
     });
 
     it("an Option outside a List", () => {
