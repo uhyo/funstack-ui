@@ -15,11 +15,6 @@ updates:
         update-types:
           - "minor"
           - "patch"
-    ignore:
-      # Playwright 1.65.x ships Chromium 159 (crash, #190) and Firefox 159
-      # (crash under axe, #237, fixed in Firefox 163). Revisit with 1.66.
-      - dependency-name: "playwright"
-        versions: ["1.65.x"]
 
   - package-ecosystem: "github-actions"
     directory: "/"

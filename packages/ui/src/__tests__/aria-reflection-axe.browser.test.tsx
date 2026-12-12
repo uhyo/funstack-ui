@@ -4,13 +4,13 @@
 // element reflection property (`ariaLabelledByElements` and the other `*Elements` arrays) of one
 // element is read from two JS worlds: the page and an Xray sandbox (Playwright's utility world, a
 // WebExtension content script). Mozilla bug 2090055, fixed for Firefox 163; Playwright's Firefox
-// 160 build 1584 (Playwright 1.66 alphas) no longer crashes. Playwright 1.65 reads
-// `ariaLabelledByElements` in its utility world whenever it computes an accessible name
-// (`getByRole` with a name, `toHaveAccessibleName`, aria snapshots); axe-core then reads it in the
-// page (`button-name` and the other name rules). Playwright 1.64 does not read it, so these rows
-// pass on the pinned 1.64.1; on 1.65.1 with Firefox they crash the tester
-// (memo/developer/firefox-axe-crash-237.md). The library only renders `aria-labelledby`; it never
-// touches the reflection properties.
+// builds from 1584 on (Playwright 1.66: Firefox 162.0, build 1586) no longer crash. Playwright 1.65
+// and later read `ariaLabelledByElements` in the utility world whenever they compute an accessible
+// name (`getByRole` with a name, `toHaveAccessibleName`, aria snapshots); axe-core then reads it in
+// the page (`button-name` and the other name rules). Playwright 1.64 did not read it; on 1.65.1
+// with Firefox these rows crashed the tester (memo/developer/firefox-axe-crash-237.md). They stay
+// as guards: they fail if a Playwright bump brings back a Firefox build with the bug. The library
+// only renders `aria-labelledby`; it never touches the reflection properties.
 //
 // The lookups below go through `page.getByRole(..., { name })` from `vitest/browser` on purpose:
 // the provider resolves them with Playwright's `internal:role` selector in the utility world.
