@@ -640,3 +640,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-10 #308 stalled ~23h: dev/308 86a21eb3 pushed, CI 48321557099 failed WebKit only (refused dismissal + Dialog mounted open row); previous developer unreachable. Spawned dev-308 to take over from the worktree.
 2026-12-10 dev/308 CI green all engines (48568798687). WebKit failure = WebKit bug (dialog show hides popovers w/o events) -> #311 filed (upstream report human task; workaround needs architect decision). rev-308 reviewing.
 2026-12-12 #308 stalled again ~35h (dev-308 unreachable, review fixes uncommitted). Spawned dev-308b with foreground-only rule; added the rule to agent definitions.
+2026-12-12 #308 merged (3ea2c5c2), closed. Master since beta.16: #294 docs, #303-#308. Ask user about beta.17.
