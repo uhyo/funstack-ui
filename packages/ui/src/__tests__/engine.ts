@@ -1,7 +1,7 @@
 // Engine facts for `*.browser.test.tsx` files, which run on Chromium, Firefox and WebKit (see
 // memo/developer/cross-engine.md). Prefer the feature checks: Playwright's WebKit build tracks
 // WebKit trunk and can be ahead of the shipping Safari, so "webkit" does not mean "Safari 27.0".
-import { server } from "vitest/browser";
+import { server, userEvent } from "vitest/browser";
 import { mouse } from "./browser-commands.js";
 
 /** The Playwright engine running this file: "chromium", "firefox" or "webkit". */
@@ -177,4 +177,62 @@ export function pressFocusesButtons(): Promise<boolean> {
     }
   })();
   return buttonFocusOnPress;
+}
+
+let backwardTabStuck: Promise<boolean> | undefined;
+
+/**
+ * WebKit (#302, `memo/developer/issue-302-repro.html`): a press on text that is the last content
+ * of a button, where the press focuses the button, makes the next Shift+Tab move nothing when any
+ * element follows the button. The press sets the sequential focus navigation starting point to
+ * the text node; for a backward move `Document::focusNavigationStartingNode` turns a text node
+ * into the next element in tree order, which is then outside the button, and the search back
+ * from it finds the focused button itself (taken for a wrap-around). Trunk's fix for a starting
+ * point inside the focused element (bug 316027, 327454@main) does not reach this case. A press on
+ * the padding, an element after the text inside the button, and focus by keyboard or script are
+ * not affected. `true` where the bug is present; `false` where it is fixed, and where a press
+ * focuses no button (Safari on macOS). Measured once, on first use, with a real click on a
+ * temporary button's text and a real Shift+Tab; call it before rendering. Residue: the pointer is
+ * left where the click was, with transient user activation.
+ */
+export function backwardTabStuckAfterContentPress(): Promise<boolean> {
+  backwardTabStuck ??= (async () => {
+    const host = document.createElement("div");
+    host.innerHTML =
+      '<button type="button">before</button><button type="button" style="padding: 12px"><span>probe</span></button><button type="button">after</button>';
+    document.body.append(host);
+    const [before, button] = host.querySelectorAll("button");
+    const until = async (done: () => boolean, ms: number) => {
+      for (const end = performance.now() + ms; !done() && performance.now() < end;) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+    };
+    try {
+      // A Playwright click on the span's centre: the press hits the text inside the button. The
+      // engine may handle the input after the command returns: wait for the focus, and give a
+      // Shift+Tab time to move it.
+      await userEvent.click(host.querySelector("span")!);
+      await until(() => document.activeElement === button, 1000);
+      const focused = document.activeElement === button;
+      let after = "-";
+      if (focused) {
+        await userEvent.tab({ shift: true });
+        await until(() => document.activeElement !== button, 200);
+        after =
+          document.activeElement === before
+            ? "before"
+            : document.activeElement === button
+              ? "button"
+              : String(document.activeElement?.tagName);
+      }
+      if (!focused) return false;
+      if (after !== "button" && after !== "before") {
+        throw new Error("backwardTabStuckAfterContentPress: Shift+Tab went somewhere unexpected");
+      }
+      return after === "button";
+    } finally {
+      host.remove();
+    }
+  })();
+  return backwardTabStuck;
 }

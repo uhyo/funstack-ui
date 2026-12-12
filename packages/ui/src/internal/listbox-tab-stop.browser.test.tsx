@@ -7,13 +7,13 @@
 // The CSS is the docs' (`packages/docs/src/examples/combobox.css`, `multi-select.css`): the
 // scroll on the List, `max-block-size: 16rem`; the rows also put it on the Popup. axe reports no
 // `scrollable-region-focusable` for either.
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import type { CSSProperties, ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { axeViolations } from "../__tests__/axe.js";
 import { quietPeriod, settle } from "../__tests__/browser-helpers.js";
 import { user } from "../__tests__/browser-user.js";
-import { browserName } from "../__tests__/engine.js";
+import { backwardTabStuckAfterContentPress, browserName } from "../__tests__/engine.js";
 import { Combobox } from "../combobox/index.js";
 import type { ComboboxOpenChangeDetails } from "../combobox/index.js";
 import { MultiSelect } from "../multi-select/index.js";
@@ -173,21 +173,37 @@ describe.each(components)(
     }
 
     it("Shift+Tab goes back to the field before and closes the listbox", async () => {
+      const stuck = await backwardTabStuckAfterContentPress();
       const fact = vi.fn<Fact>();
       render(<Tree scroll="list" onOpenChange={fact} />);
       await open();
       await settle(() => expect(isOpen()).toBe(true));
       await user.tab({ shift: true });
-      if (name === "MultiSelect" && browserName === "webkit") {
-        // Pre-existing, not #296 (memo/developer/issue-296.md): WebKit leaves focus on an open
-        // MultiSelect's Trigger on Shift+Tab, with or without the `tabindex="-1"`; the listbox
-        // then rightly stays open (focus has not left).
+      if (name === "MultiSelect" && stuck) {
+        // WebKit (#302; multi-select.md B.4): the click on the Value's text, the Trigger's last
+        // content, left the focus navigation starting point there, and Shift+Tab finds the
+        // Trigger itself. Any button has it; the listbox then rightly stays open (focus has not
+        // left). The row below covers the close in every engine.
         await quietPeriod(100, "a focus move");
         expect(document.activeElement).toBe(byId("surface"));
         expect(isOpen()).toBe(true);
         expect(fact).not.toHaveBeenCalled();
         return;
       }
+      await settle(() => expect(document.activeElement).toBe(byId("before")));
+      await expectClosedByFocusLeaving(fact);
+    });
+
+    // The same without a press on the surface's content: focused by script, opened by key. Not
+    // touched by the WebKit Shift+Tab bug of #302, so this row asserts the close in every engine.
+    it("opened from the keyboard: Shift+Tab goes back to the field before and closes the listbox", async () => {
+      const fact = vi.fn<Fact>();
+      render(<Tree scroll="list" onOpenChange={fact} />);
+      act(() => byId("surface").focus());
+      await user.keyboard(name === "Combobox" ? "p" : "{ArrowDown}");
+      await settle(() => expect(isOpen()).toBe(true));
+      expect(document.activeElement).toBe(byId("surface"));
+      await user.tab({ shift: true });
       await settle(() => expect(document.activeElement).toBe(byId("before")));
       await expectClosedByFocusLeaving(fact);
     });

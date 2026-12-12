@@ -426,6 +426,25 @@ with "the Trigger" for "the input", except the rows below.
   Trigger is a button and names it.
 - **The Trigger focuses itself in its click handler.** WebKit does not focus a button on a
   mouse press, and everything after the open (keys, the leave rule) assumes focus is there.
+- **Known engine limitation, not worked around: Shift+Tab after a press on the Trigger's
+  text in WebKit (#302).** Where a press focuses a button (Playwright's WebKit; Safari on macOS
+  focuses none, so there only a press while the listbox is open, with focus already on the
+  Trigger, has it), a press on text that is the button's last content sets the sequential focus
+  navigation starting point to that text node, and WebKit resolves it, for a backward move, to
+  the next element in tree order. When anything follows the button (the Popup does), that
+  element is outside the button, the search back from it finds the button itself, and Shift+Tab
+  moves nothing (no focus events); the listbox, open or closed, stays as it is, as focus has not
+  left. WebKit trunk's fix for a starting point inside the focused element (bug 316027,
+  327454@main) does not reach it; older builds stick on any press on the content. It is every
+  button's bug, not the Trigger's: a plain `<button><span>text</span></button>` followed by any
+  element has it (repro `memo/developer/issue-302-repro.html`). A press on the padding, focus
+  by Tab or by script, and Tab forward are not affected. The library does not work around it:
+  an element after the consumer's content inside the Trigger (a `hidden` span) makes the next
+  element an inside one and Shift+Tab works on trunk WebKit, but it adds a node to the
+  consumer's content for one engine's bug that every other button keeps; the other resets of
+  the starting point are a focus change (the leave rule would read it as focus leaving) or a
+  prevented `mousedown` with a scripted `focus()` (only the press that opens; it drops
+  Firefox's `:active`).
 - **A press in the Popup does not move focus**: `pointerdown` and `mousedown` are prevented on
   the Popup (combobox.md 3.4, 7.1).
 - **Suspense on open** is the consumer's layout choice (conventions 6): with the boundary

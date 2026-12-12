@@ -23832,3 +23832,39 @@ Tooltip scroll row asserts the flip below in every engine; the Popover scroll ro
 above. Both fail on Chromium 156. The CI WebKit log of the previous build already reported a
 re-choice. The frame reads of `use-resolved-placement.ts` stay (the engines apply a scroll's
 option a frame late, §3.3).
+
+## 2026-12-12, #302: WebKit Shift+Tab after a press on a button's text (`dev/302`)
+
+Decided by the developer under the team lead's brief for #302 (fix if feasible, else document);
+not yet reviewed by the product owner, who may prefer the sentinel workaround below.
+
+**Amended rule, multi-select.md B.4**: a new bullet records the limitation and why the library
+does not work around it.
+
+Cause, probed on CI (WebKit build 2405, Playwright 1.66) and read in WebKit trunk
+(`Document::focusNavigationStartingNode`, `FocusController::findFocusableElementInDocumentOrderStartingWithFrame`):
+a press on a button's text focuses the button, then `EventHandler::handleMousePressEvent` sets
+the focus navigation starting point to the hit text node. For a backward move, a text node
+starting point becomes `ElementTraversal::next(text)`, the next element in tree order. If the
+text is the button's last content and anything follows the button, that element is outside the
+button; the backward search from it finds the focused button, which counts as a wrap-around, and
+focus stays. Bug 316027 (327454@main, 2026-11-20) continues the search when the starting point is
+inside the focused element, which does not cover this conversion. #296 had read it as "an open
+MultiSelect": its probes opened the MultiSelect by a click and reached the closed and the
+plain-popover cases by `focus()`.
+
+Probe results in WebKit (Chromium and Firefox move back in every case): a plain
+`<button><span>probe</span></button>` pressed on the text is stuck when a button or a plain
+`<div>` follows it, and moves back when nothing follows, when a `<span hidden>` or another span
+follows the text inside the button, when pressed on its padding, after a blur and re-focus, and
+with `mousedown` prevented and `focus()` called. The MultiSelect opened by a press on the `Value`
+is stuck, also after Escape closes it; with a `<span hidden>` after the `Value` inside the
+Trigger, Shift+Tab goes back and closes the listbox; focused by script and opened by ArrowDown it
+goes back and closes.
+
+Rows: `listbox-tab-stop.browser.test.tsx` branches the press row on the new feature check
+`backwardTabStuckAfterContentPress()` (`src/__tests__/engine.ts`: a real click on a temporary
+button's text, a button after it, and a real Shift+Tab) instead of the engine name, so it asserts
+the close once Playwright's WebKit has a fix; a new row per component opens from the keyboard and
+asserts Shift+Tab back plus the close in every engine. Repro: `memo/developer/issue-302-repro.html`.
+The WebKit report (the text-node conversion, with the repro) is a human task.
