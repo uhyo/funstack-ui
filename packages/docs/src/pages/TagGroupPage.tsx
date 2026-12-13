@@ -5,7 +5,7 @@ import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
 import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { TagGroupLabels } from "../examples/TagGroupLabels.js";
-import { functionProps, renderProp, stylingProps } from "./shared-props.js";
+import { functionProps, renderProp } from "./shared-props.js";
 
 export function TagGroupPage() {
   return (
@@ -75,6 +75,11 @@ export function TagGroupPage() {
           <strong>Empty goes after the List</strong> (a <code>&lt;ul&gt;</code> holds only its
           items) and renders when no tag is mounted.
         </li>
+        <li>
+          <strong>Your own items may sit in the List</strong>: an <code>&lt;li&gt;</code> with an
+          "Add label" button or a "+3 more" link. They are not tags: the library never removes or
+          focuses them, and a List that holds only them is empty (<code>Empty</code> renders).
+        </li>
       </ul>
 
       <h3 id="how-it-works">How it works</h3>
@@ -93,8 +98,10 @@ export function TagGroupPage() {
         <li>
           <strong>The action rejected</strong> (or called <code>details.reject()</code>): the tag
           shows again in its place, remounted (state inside it is lost). A thrown error reaches the
-          nearest Error Boundary; <code>details.reject()</code> reaches none, so show your own
-          message.
+          nearest Error Boundary, unless a later removal started before it settled: then it goes to{" "}
+          <code>reportError</code> (
+          <a href="/concepts/action-props#overlapping-actions">the latest intent wins</a>
+          ). <code>details.reject()</code> reaches neither, so show your own message.
         </li>
         <li>
           <strong>The action resolved but your data still has the tag</strong>: it shows again. The
@@ -147,14 +154,14 @@ export function TagGroupPage() {
             name: "removeAction",
             type: "Action<[value: V, details: TagGroupRemoveDetails & Rejectable]>",
             description:
-              "Runs in the Root's transition when the user presses a Remove; sync, async or a Server Function. `value` is the Tag's `value`; `V` is inferred from the parameter (`(id: LabelId) => …`), else `string`. The tag is hidden until the action settles; update your data inside it. A rejection shows the tag again and reaches the nearest Error Boundary; `details.reject()` shows it again silently. `details` has only the virtual `event`. Without it a press does nothing (development warning on each Remove).",
+              "Runs in the Root's transition when the user presses a Remove; sync, async or a Server Function. `value` is the Tag's `value`; `V` is inferred from the parameter (`(id: LabelId) => …`), else `string`. The tag is hidden until the action settles; update your data inside it. A rejection shows the tag again; the error reaches the nearest Error Boundary, or `reportError` when a later removal superseded this one ([overlapping actions](/concepts/action-props#overlapping-actions)); `details.reject()` shows it again silently. `details` has only the virtual `event`. Without it a press does nothing (development warning on each Remove).",
           },
           {
             name: "announceRemoved",
             type: "(labels: readonly string[], state: TagGroupRootState) => string | null",
             default: '`${labels.join(", ")} removed`',
             description:
-              "The announcement of a removal, made on the List when the user presses a Remove. `labels` holds the removed tag's text. `null` announces nothing.",
+              "The announcement of a removal, made on the List when the user presses a Remove. `labels` holds the removed tag's text; `state` is the Root's state before this removal (`state.removing` does not list it yet). `null` announces nothing.",
           },
           {
             name: "disabled",
@@ -206,7 +213,7 @@ export function TagGroupPage() {
           "`TagGroupListState` is `{ empty, pending, disabled }`; `empty`: no Tag is mounted (never in the server HTML)."
         }
         owned={
-          "`tabIndex` (`-1`), `aria-labelledby` (the Label while one is mounted; token-merged with yours), `data-empty`, `data-pending`, `data-disabled`."
+          "`tabIndex` (`-1`), `aria-labelledby` (the Label while one is mounted) and `aria-describedby` (the Empty while it renders), both token-merged with yours, `data-empty`, `data-pending`, `data-disabled`."
         }
         note={
           "A `render` element other than `<ul>` or `<ol>` logs a development warning. The removal announcement is made on this element."
@@ -275,7 +282,7 @@ export function TagGroupPage() {
           '`type="button"`, `disabled` (`aria-disabled` for a link or component `render`), `onClick`, `data-disabled`.'
         }
         note={
-          "Needs an accessible name (`aria-label`); a development warning without one, outside a Tag, or under a Root without `removeAction`."
+          "Needs an accessible name (`aria-label`); a development warning without one or under a Root without `removeAction`. Throws outside a Tag."
         }
       />
 
@@ -284,16 +291,15 @@ export function TagGroupPage() {
       </h4>
       <PropsTable
         rows={[
-          ...stylingProps("TagGroupEmptyState"),
-          { name: "children", type: "ReactNode", description: "The empty text." },
+          ...functionProps("TagGroupEmptyState", "The empty text, or a function of the state."),
           renderProp("div", "TagGroupEmptyState"),
         ]}
       />
       <PartFacts
         state={"`TagGroupEmptyState` is `{ empty }` (always `true` while it renders)."}
-        owned={"none."}
+        owned={"`id`."}
         note={
-          "Renders when no Tag is mounted (a tag being removed is not), and never before hydration. An Empty inside the List logs a development warning."
+          "Renders when no Tag is mounted (a tag being removed is not), and never before hydration. While it renders it describes the List (`aria-describedby`), so focus waiting on the empty List after the last removal hears it. An Empty inside the List logs a development warning."
         }
       />
 
@@ -363,6 +369,11 @@ export function TagGroupPage() {
           <li>
             Had it failed: "bug" is back in its place, focus stays on "Remove docs", and the Error
             Boundary (or your <code>details.reject()</code> path) reports it.
+          </li>
+          <li>
+            If the action refetches the tags instead and they suspend, the refetch is part of the
+            action's transition: the old tags stay, "bug" still hidden, and no fallback shows until
+            the new list is ready.
           </li>
         </ol>
       </BehaviourSection>

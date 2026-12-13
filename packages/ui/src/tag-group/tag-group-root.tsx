@@ -63,7 +63,8 @@ export interface TagGroupRootProps<V extends string = string> {
   /**
    * The screen-reader announcement of a removal, made on the List when the user presses a
    * Remove. `labels` are the removed tags' texts (a Tag's `label`, else its text without the
-   * Remove). `null` announces nothing.
+   * Remove). `state` is the Root's state before this removal: `removing` does not list it yet.
+   * `null` announces nothing.
    *
    * @defaultValue `` `${labels.join(", ")} removed` ``
    */
@@ -110,7 +111,7 @@ export function TagGroupRoot(props: TagGroupRootProps) {
   const hasAction = props.removeAction !== undefined;
 
   const id = useId();
-  const ids = useMemo(() => ({ label: `${id}-label` }), [id]);
+  const ids = useMemo(() => ({ label: `${id}-label`, empty: `${id}-empty` }), [id]);
 
   // --- Removing (tag-group.md 3) -------------------------------------------------------------
 
@@ -170,6 +171,7 @@ export function TagGroupRoot(props: TagGroupRootProps) {
   // The List names the Label only while one is mounted, assumed so until the first commit (the
   // server HTML carries the reference; conventions 1.1.1).
   const { present: hasLabel, register: registerLabel } = usePartPresence();
+  const { present: hasEmpty, register: registerEmpty } = usePartPresence();
   // Until the registry has settled (the server HTML, the hydrating render, a Suspense boundary
   // in the List whose server HTML has not hydrated yet) the List is not empty (17.9).
   const empty = settled && registry.itemCount === 0;
@@ -220,12 +222,14 @@ export function TagGroupRoot(props: TagGroupRootProps) {
     disabled,
     empty,
     hasLabel,
+    hasEmpty,
     hasAction,
     listRef,
     attachList,
     registerTag: registry.registerItem,
     registerRemove,
     registerLabel,
+    registerEmpty,
     remove,
   };
   const removeContext = useMemo<TagGroupRemoveContextValue>(

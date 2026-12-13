@@ -24439,3 +24439,46 @@ TagGroup (design)".
   as a destination, 1; the removing set as plain state (no rollback), 12; no announcement, 3;
   `Empty` without the 17.9 settling, 3; the text without skipping the Remove, 3; the Tag view not
   memoized, 1.
+
+## 2026-12-13, #319: TagGroup, review fixes (`dev/tag-group`)
+
+The review of the first TagGroup commit. Amended rules:
+
+- `design/collection.md` 17.9: unregistered server content holds the settling only on a
+  **hydrating mount**, and only **inside a Suspense boundary of the server HTML** (`<!--$-->` ...
+  `<!--/$-->`) none of whose items has registered. Before, the first attach scanned on a client
+  mount too, and any unregistered element matching the item selector counted: a TagGroup List
+  with the consumer's own `<li>` ("Add label", "+3 more") never became empty, and a Listbox List
+  with a `role="none"` element of the consumer's and no `Status` never did either. Content
+  outside every boundary hydrated with the container, and a boundary with a registered item has
+  hydrated, so an unregistered element there is the consumer's. The hydrating-mount check comes
+  from `useHydratedMount` (captured at mount); a client render emits no boundary markers, so the
+  boundary rule alone already ignores a client mount, and the check spares the scan. Stated
+  residue: a boundary whose server HTML holds only the consumer's own matching elements and no
+  item keeps the registry unsettled until it leaves the DOM (nothing signals that such a boundary
+  hydrated).
+- `design/components/tag-group.md` 1, 7: the List may hold the consumer's own `<li>` items; they
+  are not tags and do not count for `Empty`.
+- `design/components/tag-group.md` 3: a rejected removal's error is routed as every action's
+  (conventions 2.4): the latest removal's to the error boundary, a superseded one's to
+  `reportError`. The text said every rejection reached the boundary.
+- `design/components/tag-group.md` 1 and the test plan of "2026-12-13, #319: TagGroup (design)":
+  `TagGroup.Remove` outside a `Tag` **throws** ("TagGroup.Remove must be rendered inside a
+  TagGroup.Tag."), as `Combobox.ChipRemove` and conventions 1.1 (a missing owner throws), instead
+  of the development warning of the test plan and of the implementation notes entry.
+- `design/components/tag-group.md` 1, 6: `Empty` has an `id`, and while it renders the List's
+  `aria-describedby` names it (token-merged), as Listbox's: focus that waits on the empty List
+  after the last removal hears the `Empty` text. `Empty` registers its presence, so a TagGroup
+  without one adds no reference.
+- `design/components/tag-group.md` 2: `announceRemoved`'s `state` is the Root's state before the
+  removal (`removing` does not list it yet), as it is called in the press before the dispatch.
+
+Rows added (jsdom): a client mount with a non-Tag `<li>` (Empty after the last tag goes); a
+hydration with one in the shell; one in a late Suspense boundary beside its tags (busy until
+the boundary hydrates, then settled); a Listbox client mount with a consumer `role="none"`
+element (fails on the previous scan); a superseded removal's thrown error to `reportError` and
+the latest one's to the boundary; walkthrough 5 (the action refetches and the tags suspend in
+its transition: the old tags minus the hidden one stay, no fallback); `Empty` describing the
+List, token-merged, and none without an `Empty`; `Remove` outside a `Tag` throws. Mutation
+checks: the boundary rule removed, 2 rows fail; a registered item not marking its boundary
+hydrated, 1.

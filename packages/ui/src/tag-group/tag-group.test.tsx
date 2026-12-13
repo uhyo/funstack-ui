@@ -5,7 +5,7 @@
 // tag-group-transition-types.test.tsx; types: tag-group.types.test.tsx; browser-only rows
 // (`:focus-visible`, Tab order, axe, ViewTransition): tag-group.browser.test.tsx.
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { Suspense, startTransition, useState } from "react";
+import { Suspense, startTransition, use, useState } from "react";
 import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -40,6 +40,8 @@ interface TagsProps {
   readonly label?: boolean;
   readonly announceRemoved?: (labels: readonly string[], state: TagGroupRootState) => string | null;
   readonly children?: ReactNode;
+  /** Rendered in the List after the Tags: the consumer's own items (tag-group.md 1). */
+  readonly extra?: ReactNode;
 }
 
 function Tags({
@@ -51,6 +53,7 @@ function Tags({
   label = true,
   announceRemoved,
   children,
+  extra,
 }: TagsProps): ReactNode {
   return (
     <TagGroup.Root
@@ -75,6 +78,7 @@ function Tags({
             )}
           </TagGroup.Tag>
         ))}
+        {extra}
       </TagGroup.List>
       <TagGroup.Empty data-testid="empty">No labels</TagGroup.Empty>
       {children}
@@ -255,6 +259,76 @@ describe("TagGroup (jsdom)", () => {
       expect(list()).not.toHaveAttribute("data-empty");
       expect(seen.filter((s) => s !== "- -")).toEqual([]);
     });
+
+    const addItem = (
+      <li key="add" data-testid="add">
+        <button type="button">Add label</button>
+      </li>
+    );
+
+    it("a non-Tag <li> in the List (client mount) does not hold Empty back", async () => {
+      const d = deferred();
+      render(<App initial={["only"]} wait={() => d.promise} extra={addItem} />);
+      expect(list()).not.toHaveAttribute("data-empty");
+      await setupUser().click(rm("only"));
+      expect(list()).toHaveAttribute("data-empty", "");
+      expect(screen.getByTestId("empty")).toBeInTheDocument();
+      await act(async () => d.resolve());
+      expect(tag("only")).toBeNull();
+      expect(screen.getByTestId("add")).toBeInTheDocument();
+      expect(list()).toHaveAttribute("data-empty", "");
+      expect(screen.getByTestId("empty")).toBeInTheDocument();
+    });
+
+    it("a non-Tag <li> in the server HTML: settled at hydration; Empty when the last tag goes", async () => {
+      const ui = <App initial={["only"]} wait={() => Promise.resolve()} extra={addItem} />;
+      await hydrateFromServer(ui);
+      expect(list()).not.toHaveAttribute("data-empty");
+      await setupUser().click(rm("only"));
+      await act(async () => {});
+      expect(tag("only")).toBeNull();
+      expect(list()).toHaveAttribute("data-empty", "");
+      expect(screen.getByTestId("empty")).toBeInTheDocument();
+    });
+
+    it("a non-Tag <li> beside tags in a Suspense boundary: busy until the boundary hydrates, then settled", async () => {
+      function Late({ gate, tags }: { gate: Promise<void>; tags: readonly string[] }): ReactNode {
+        return (
+          <TagGroup.Root>
+            <TagGroup.List aria-label="Labels" data-testid="list">
+              <li data-testid="add">Add</li>
+              <Suspense fallback={null}>
+                <Gate promise={gate}>
+                  <li>More…</li>
+                  {tags.map((t) => (
+                    <TagGroup.Tag key={t} value={t} data-testid={`tag-${t}`}>
+                      {t}
+                    </TagGroup.Tag>
+                  ))}
+                </Gate>
+              </Suspense>
+            </TagGroup.List>
+            <TagGroup.Empty data-testid="empty">No labels</TagGroup.Empty>
+          </TagGroup.Root>
+        );
+      }
+      const g = hydrationGate();
+      const { rerender } = await hydrateFromServer(
+        <Late gate={fulfilledPromise()} tags={LABELS} />,
+        { client: <Late gate={g.promise} tags={LABELS} />, inAct: true },
+      );
+      await flushTasks(2);
+      // The boundary's server tags have not registered: not empty.
+      expect(list()).not.toHaveAttribute("data-empty");
+      expect(screen.queryByTestId("empty")).toBeNull();
+      await act(async () => g.open());
+      await flushTasks(2);
+      expect(tag("bug")).toBeInTheDocument();
+      // Its "More…" item never registers: the hydrated boundary does not keep the List busy.
+      rerender(<Late gate={g.promise} tags={[]} />);
+      expect(list()).toHaveAttribute("data-empty", "");
+      expect(screen.getByTestId("empty")).toBeInTheDocument();
+    });
   });
 
   describe("removing (tag-group.md 3)", () => {
@@ -388,6 +462,81 @@ describe("TagGroup (jsdom)", () => {
       await act(async () => waits.get("bug")!.resolve(true));
       expect(shown()).toEqual(["docs", "ui"]);
       expectNotPending(list());
+    });
+
+    it("a thrown error of a superseded removal goes to reportError; the latest one's to the boundary", async () => {
+      silenceErrors();
+      const reportError = vi.fn();
+      vi.stubGlobal("reportError", reportError);
+      const onError = vi.fn();
+      const waits = new Map([
+        ["bug", deferred()],
+        ["docs", deferred()],
+      ]);
+      render(
+        <ErrorCatcher onError={onError}>
+          <Tags removeAction={(value) => waits.get(value)!.promise} />
+        </ErrorCatcher>,
+      );
+      const user = setupUser();
+      await user.click(rm("bug"));
+      await user.click(rm("docs"));
+      // "bug" is superseded by the later "docs" removal (conventions 2.4).
+      await act(async () => waits.get("bug")!.reject(new Error("bug failed")));
+      expect(reportError).toHaveBeenCalledTimes(1);
+      expect((reportError.mock.calls[0]![0] as Error).message).toBe("bug failed");
+      expect(onError).not.toHaveBeenCalled();
+      await act(async () => waits.get("docs")!.reject(new Error("docs failed")));
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId("error-catcher")).toHaveTextContent("docs failed");
+      expect(reportError).toHaveBeenCalledTimes(1);
+    });
+
+    it("the action refetches and the tags suspend in its transition: the old tags minus the hidden one stay, no fallback", async () => {
+      const cache = new Map<number, Promise<readonly string[]>>();
+      const first = deferred<readonly string[]>();
+      first.resolve(LABELS);
+      cache.set(0, first.promise);
+      const refetch = deferred<readonly string[]>();
+      cache.set(1, refetch.promise);
+      const save = deferred();
+      function Loaded({ version }: { version: number }): ReactNode {
+        return <Tags tags={use(cache.get(version)!)} removeAction={action} />;
+      }
+      let setVersion: (v: number) => void = () => {};
+      const action = async () => {
+        await save.promise;
+        startTransition(() => setVersion(1));
+      };
+      function Refetching(): ReactNode {
+        const [version, set] = useState(0);
+        setVersion = set;
+        return (
+          <Suspense fallback={<p data-testid="fallback">Loading</p>}>
+            <Loaded version={version} />
+          </Suspense>
+        );
+      }
+      await act(async () => {
+        render(<Refetching />);
+      });
+      const seen: string[] = [];
+      const mo = new MutationObserver(() =>
+        seen.push(screen.queryByTestId("fallback") ? "fallback" : shown().join(",")),
+      );
+      mo.observe(document.body, { childList: true, subtree: true });
+      await setupUser().click(rm("docs"));
+      expect(shown()).toEqual(["bug", "ui"]);
+      await act(async () => save.resolve());
+      // The refetch suspends inside the action's transition: the old list stays, docs hidden.
+      expect(screen.queryByTestId("fallback")).toBeNull();
+      expect(shown()).toEqual(["bug", "ui"]);
+      expectPending(list());
+      await act(async () => refetch.resolve(["bug", "ui"]));
+      mo.disconnect();
+      expect(shown()).toEqual(["bug", "ui"]);
+      expectNotPending(list());
+      expect(seen.filter((s) => s === "fallback" || s.includes("docs"))).toEqual([]);
     });
 
     it("a press while the tag's own removal is in flight is not possible; another tag's press stacks", async () => {
@@ -635,6 +784,46 @@ describe("TagGroup (jsdom)", () => {
       expect(active()).toBe(list());
     });
 
+    it("while Empty renders it describes the List, token-merged with the consumer's aria-describedby", async () => {
+      const d = deferred<boolean>();
+      render(
+        <TagGroup.Root
+          removeAction={async (_v, details) => {
+            if (!(await d.promise)) details.reject();
+          }}
+        >
+          <TagGroup.List data-testid="list" aria-describedby="hint">
+            <TagGroup.Tag value="only">
+              only
+              <TagGroup.Remove aria-label="Remove only" data-testid="rm-only" />
+            </TagGroup.Tag>
+          </TagGroup.List>
+          <TagGroup.Empty data-testid="empty">No labels</TagGroup.Empty>
+        </TagGroup.Root>,
+      );
+      expect(list()).toHaveAttribute("aria-describedby", "hint");
+      await pressWithKeyboard(setupUser(), "only");
+      expect(active()).toBe(list());
+      const empty = screen.getByTestId("empty");
+      expect(empty.id).not.toBe("");
+      expect(list().getAttribute("aria-describedby")!.split(" ").sort()).toEqual(
+        ["hint", empty.id].sort(),
+      );
+      expect(list()).toHaveAccessibleDescription(expect.stringContaining("No labels"));
+      await act(async () => d.resolve(false));
+      expect(list()).toHaveAttribute("aria-describedby", "hint");
+    });
+
+    it("no Empty part: an empty List has no aria-describedby", async () => {
+      render(
+        <TagGroup.Root>
+          <TagGroup.List data-testid="list" />
+        </TagGroup.Root>,
+      );
+      expect(list()).toHaveAttribute("data-empty", "");
+      expect(list()).not.toHaveAttribute("aria-describedby");
+    });
+
     it("a changed label or disabled of the focused tag is not a removal", () => {
       const ui = (label: string) => (
         <TagGroup.Root>
@@ -794,20 +983,20 @@ describe("TagGroup (jsdom)", () => {
       ]);
     });
 
-    it("a Remove under a Root with no removeAction, and outside a Tag", async () => {
+    it("a Remove under a Root with no removeAction", async () => {
       const errors = vi.spyOn(console, "error").mockImplementation(() => {});
       render(
         <TagGroup.Root>
           <TagGroup.List>
-            <TagGroup.Tag value="a">a</TagGroup.Tag>
+            <TagGroup.Tag value="a">
+              a<TagGroup.Remove aria-label="Remove a" />
+            </TagGroup.Tag>
           </TagGroup.List>
-          <TagGroup.Remove aria-label="Remove" />
         </TagGroup.Root>,
       );
       await flushTasks();
       const messages = errors.mock.calls.map(([m]) => String(m));
-      expect(messages).toContainEqual(expect.stringContaining("rendered outside a TagGroup.Tag"));
-      expect(messages).toContainEqual(expect.stringContaining("has no `removeAction`"));
+      expect(messages).toEqual([expect.stringContaining("has no `removeAction`")]);
     });
 
     it("a Tag outside a List, an Empty inside it, a List or Tag rendered as another element", async () => {
@@ -873,6 +1062,17 @@ describe("TagGroup (jsdom)", () => {
       expect(() => render(<TagGroup.Remove aria-label="x" />)).toThrow(
         "TagGroup.Remove must be rendered inside a TagGroup.Root.",
       );
+    });
+
+    it("a Remove outside a Tag throws", () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      expect(() =>
+        render(
+          <TagGroup.Root removeAction={() => {}}>
+            <TagGroup.Remove aria-label="Remove" />
+          </TagGroup.Root>,
+        ),
+      ).toThrow("TagGroup.Remove must be rendered inside a TagGroup.Tag.");
     });
   });
 });

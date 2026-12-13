@@ -8,6 +8,8 @@ export interface TagGroupContextValue {
   readonly ids: {
     /** `TagGroup.Label`'s id: the List's `aria-labelledby` while a Label is mounted. */
     readonly label: string;
+    /** `TagGroup.Empty`'s id: the List's `aria-describedby` while Empty renders. */
+    readonly empty: string;
   };
   /** The values whose removal is in flight, hidden (tag-group.md 3). */
   readonly removing: readonly string[];
@@ -18,6 +20,8 @@ export interface TagGroupContextValue {
   readonly empty: boolean;
   /** A `TagGroup.Label` is mounted (the List names it only then; conventions 1.1.1). */
   readonly hasLabel: boolean;
+  /** A `TagGroup.Empty` is mounted (it describes the empty List; tag-group.md 6). */
+  readonly hasEmpty: boolean;
   /** The Root has a `removeAction` (a Remove without one warns). */
   readonly hasAction: boolean;
   /** The List (the focus fallback of tag-group.md 5 and the announcement's target). */
@@ -30,6 +34,8 @@ export interface TagGroupContextValue {
   readonly registerRemove: (value: string, element: HTMLElement) => () => void;
   /** Registers a mounted `TagGroup.Label`. */
   readonly registerLabel: () => () => void;
+  /** Registers a mounted `TagGroup.Empty`, rendering or not. */
+  readonly registerEmpty: () => () => void;
   /**
    * Stable: a press on the Remove of the Tag with `value` (tag-group.md 3). Announces and
    * dispatches; does nothing while disabled or without a `removeAction`.

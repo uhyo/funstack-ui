@@ -16,3 +16,7 @@
 - Mutation checks: see the CHANGELOG entry.
 - Follow-ups: Empty does not describe the List (no aria-describedby); SyncLane optimistic = no
   exit animation (could be raised with React by a human).
+- Review fixes: 17.9 scan now only on a hydrating mount and only for content inside a server
+  Suspense boundary (comment markers `$`/`/$`) with no registered item. Residue: a boundary
+  whose server HTML holds only consumer `<li>`s and no tag stays unsettled (no DOM signal that
+  it hydrated; React's `__reactFiber$` key would tell, but it is internal).

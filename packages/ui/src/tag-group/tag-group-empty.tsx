@@ -1,5 +1,5 @@
 "use client";
-import { use } from "react";
+import { use, useLayoutEffect } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
@@ -38,6 +38,7 @@ export interface TagGroupEmptyProps extends Omit<
  * removal is in flight is not), and never before the registry has settled, so not in the server
  * HTML (design/components/tag-group.md 7, design/collection.md 17.9). Place it **after the
  * List**, not inside: a `<ul>` holds only `<li>` items (a development warning inside the List).
+ * While it renders it describes the List (`aria-describedby`). Owned key: `id`.
  *
  * @see https://ui.funstack.work/components/tag-group
  */
@@ -49,6 +50,8 @@ export function TagGroupEmpty({ className, style, children, render, ...rest }: T
       "TagGroup.Empty: rendered inside the TagGroup.List. A list holds only its items; place " +
         "Empty after the List.",
   );
+  const { registerEmpty } = ctx;
+  useLayoutEffect(registerEmpty, [registerEmpty]);
   const state: TagGroupEmptyState = { empty: ctx.empty };
   const element = useRender<ComponentPropsWithRef<"div">, TagGroupEmptyState>({
     defaultElement: "div",
@@ -58,6 +61,7 @@ export function TagGroupEmpty({ className, style, children, render, ...rest }: T
     style,
     children,
     props: rest,
+    libraryProps: { id: ctx.ids.empty },
   });
   return ctx.empty ? element : null;
 }

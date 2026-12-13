@@ -47,10 +47,10 @@ Rendered HTML:
 | --- | --- | --- | --- |
 | `Root` | none | | Owns `useId`, the registry of mounted tags, the set of tags being removed, `removeAction`. No `ref`, `className`, `style`. |
 | `Label` | `div` | Root pending and disabled | `id` → the List's `aria-labelledby` while mounted (conventions 1.1.1). Optional: `aria-label` on the List works, and a list needs no name at all. `data-pending`, `data-disabled`. |
-| `List` | `ul` | registry count, Root state | `tabindex="-1"` (the focus fallback of section 5; never a Tab stop). `data-empty`, `data-pending`, `data-disabled`. Must stay a `<ul>` or `<ol>` (`render` dev check). |
+| `List` | `ul` | registry count, Root state | `tabindex="-1"` (the focus fallback of section 5; never a Tab stop). `data-empty`, `data-pending`, `data-disabled`. Must stay a `<ul>` or `<ol>` (`render` dev check). May hold the consumer's own `<li>` items besides the Tags (an "Add label" button, a "+3 more" link): they are not tags, are never removed or focused by the library, and do not count for `Empty` (section 7). |
 | `Tag` | `li` | the removing set | `value` required, unique in the Root. `label` optional (the text of the removal announcement; default the tag's own text, section 6). **Renders nothing while its removal is optimistic** (section 3). No `transition` (section 8). Must stay an `<li>`. |
-| `Remove` | `button` | Root and Tag disabled | Inside a `Tag`. `type="button"`; a press removes the tag. An ordinary Tab stop. Needs an accessible name (dev warning, as `Combobox.ChipRemove`). A Tag without one cannot be removed by the user. |
-| `Empty` | `div` | registry count | A sibling after the List. Renders its children only when no Tag is mounted, and never before the registry has settled (17.9). |
+| `Remove` | `button` | Root and Tag disabled | Inside a `Tag` (throws outside one, as `Combobox.ChipRemove`). `type="button"`; a press removes the tag. An ordinary Tab stop. Needs an accessible name (dev warning, as `Combobox.ChipRemove`). A Tag without one cannot be removed by the user. |
+| `Empty` | `div` | registry count | A sibling after the List. Renders its children only when no Tag is mounted, and never before the registry has settled (17.9). `id` → the List's `aria-describedby` while it renders (section 6). |
 
 Why this shape:
 
@@ -94,6 +94,7 @@ export interface TagGroupRootProps<V extends string = string> {
   removeAction?: Action<[value: InferredValue<V>, details: TagGroupRemoveDetails & Rejectable]>;
   /**
    * The screen-reader announcement of a removal. Default: `` `${labels.join(", ")} removed` ``.
+   * `state` is the Root's state before this removal (`removing` does not list it yet).
    * `null` announces nothing (conventions 11).
    */
   announceRemoved?: (labels: readonly string[], state: TagGroupRootState) => string | null;
@@ -159,8 +160,9 @@ While a value is in the removing set its `Tag` renders nothing. So:
   renders the Tag, it shows again: the library does not own the list, exactly as a controlled
   parent that does not adopt a value (conventions 3.1).
 - **The action rejects.** The tag shows again, in its place, with its content remounted. The
-  error goes to the nearest error boundary unless `details.reject()` handled it (conventions
-  2.4). Focus does not move back to it (17.5 rule 3).
+  error is routed as every action's (conventions 2.4): the latest removal's error goes to the
+  nearest error boundary, that of a removal superseded by a later one to `reportError`, and
+  `details.reject()` routes nothing. Focus does not move back to it (17.5 rule 3).
 - **Overlapping removals** are independent dispatches (conventions 2.5): each hides its own tag,
   and one rejection brings back only its own. React entangles the overlapping actions, so the
   rejected tag returns when the last of them settles, as a rolled-back change of every
@@ -198,7 +200,7 @@ Conventions 17.5, with the tag's Remove button as what takes focus:
 
 | Part | Attributes |
 | --- | --- |
-| List | `aria-labelledby` → the Label id while one is mounted (token-merged with the consumer's). No role: the `<ul>`'s own |
+| List | `aria-labelledby` → the Label id while one is mounted; `aria-describedby` → the `Empty` id while it renders (both token-merged with the consumer's). No role: the `<ul>`'s own |
 | Tag | none: the `<li>`'s own |
 | Remove | `type="button"`, native `disabled`; the consumer's `aria-label` / `aria-labelledby` or text content |
 
@@ -211,6 +213,8 @@ Conventions 17.5, with the tag's Remove button as what takes focus:
   text nodes, skipping `[aria-hidden="true"]` subtrees and the `Remove` (the reader of
   Combobox's chips).
 - A rejected removal brings the tag back silently, as every rolled-back optimistic change.
+- **The empty List is described by `Empty`** while it renders (as Listbox's), so a keyboard
+  user whose focus waits on the List after removing the last tag hears the `Empty` text.
 - The Remove's name is the consumer's: the library ships no "Remove" string, as for
   `Combobox.ChipRemove`. The docs show `` aria-label={`Remove ${name}`} `` in every example.
 
@@ -223,7 +227,9 @@ Conventions 17.5, with the tag's Remove button as what takes focus:
 - **Empty.** `Empty` and `data-empty` follow the count of mounted Tags, so they react to an
   optimistic removal at once. On the server and until the registry has settled (17.9, with a
   Tag's `<li>` as the item element) the List is not empty and `Empty` renders nothing. No
-  `aria-busy`.
+  `aria-busy`. The consumer's own `<li>` items in the List do not count: a List with only those
+  is empty, and they never hold the settling back (17.9 counts unregistered server content only
+  on a hydrating mount, inside a Suspense boundary that has not hydrated).
 - **Forms.** The library renders no hidden inputs: it does not hold the values. A tag that
   belongs to a form renders its own `<input type="hidden" name value>` inside the Tag; it
   leaves the form with the tag, optimistically, and returns with it.

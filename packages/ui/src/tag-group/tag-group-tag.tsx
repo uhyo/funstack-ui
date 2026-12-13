@@ -220,7 +220,8 @@ export interface TagGroupRemoveProps extends Omit<
  * stop (design/components/tag-group.md 1, 3). A press (click, Enter, Space) announces the removal
  * on the List and dispatches the Root's `removeAction` with the Tag's `value`; the Tag is hidden
  * at once, and focus moves to the next tag's Remove, else the previous one's, else the List.
- * Needs an accessible name (a development warning without one).
+ * Needs an accessible name (a development warning without one). Throws outside a
+ * `TagGroup.Tag` (conventions 1.1).
  *
  * Owned keys (conventions 1.2): `type` (on a `<button>`), `disabled`, `aria-disabled` (link or
  * component `render`), `onClick`, `data-disabled`.
@@ -238,12 +239,7 @@ export function TagGroupRemove({
   const root = use(TagGroupRemoveContext);
   if (root === null) throw new Error("TagGroup.Remove must be rendered inside a TagGroup.Root.");
   const tag = use(TagGroupTagContext);
-  useDevWarning(
-    tag === null,
-    isDev &&
-      "TagGroup.Remove: rendered outside a TagGroup.Tag. It removes the tag it is in; place it " +
-        "inside one.",
-  );
+  if (tag === null) throw new Error("TagGroup.Remove must be rendered inside a TagGroup.Tag.");
   useDevWarning(
     !root.hasAction,
     isDev &&
@@ -256,18 +252,18 @@ export function TagGroupRemove({
         '(`aria-label={`Remove ${name}`}`): the library ships no "Remove" text.',
     BUTTON_NAME,
   );
-  const value = tag?.value ?? null;
+  const { value } = tag;
   const { registerRemove, remove } = root;
   // Registered as the tag's focus target (tag-group.md 5) and so that its content (a "×") is
   // not read as part of the tag's label (6).
   const registerRef = useCallback(
-    (element: HTMLElement) => (value === null ? () => {} : registerRemove(value, element)),
+    (element: HTMLElement) => registerRemove(value, element),
     [registerRemove, value],
   );
   const ref = useMergedRefs<HTMLElement>(registerRef, nameWarning);
   // Its own prop, the Tag's or the Root's (`tag.disabled`), its `render` element's `disabled`,
   // an outer part (conventions 3.6.2).
-  const avail = availability(rest, render, { disabled: disabledProp || (tag?.disabled ?? false) });
+  const avail = availability(rest, render, { disabled: disabledProp || tag.disabled });
   const { disabled } = avail;
   const state: TagGroupRemoveState = { disabled };
 
@@ -276,7 +272,7 @@ export function TagGroupRemove({
     ...disabledButton(render, avail).props,
     // Replaced by `cancelClick` while unavailable (conventions 3.6.2).
     onClick: (event: MouseEvent<HTMLButtonElement>) => {
-      if (event.defaultPrevented || value === null) return;
+      if (event.defaultPrevented) return;
       remove(value, event.nativeEvent);
     },
     "data-disabled": dataAttr(disabled),

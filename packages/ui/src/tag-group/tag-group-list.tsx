@@ -49,7 +49,8 @@ export interface TagGroupListProps extends Omit<
  * never a Tab stop. Named by the `TagGroup.Label` while one is mounted. Must stay a `<ul>` or an
  * `<ol>` (a development check of the `render` element).
  *
- * Owned keys (conventions 1.2): `tabIndex`, `aria-labelledby` (token-merged), `data-empty`,
+ * Owned keys (conventions 1.2): `tabIndex`, `aria-labelledby` and `aria-describedby` (token-merged: the Label while one
+ * is mounted; the Empty while it renders), `data-empty`,
  * `data-pending`, `data-disabled`.
  *
  * @see https://ui.funstack.work/components/tag-group
@@ -86,6 +87,8 @@ export function TagGroupList({ className, style, children, render, ...rest }: Ta
     // The focus fallback of tag-group.md 5, never a Tab stop.
     tabIndex: -1,
     ...(ctx.hasLabel && { "aria-labelledby": ctx.ids.label }),
+    // Focus that waits on the empty List (the last tag removed) hears the Empty text after it.
+    ...(ctx.empty && ctx.hasEmpty && { "aria-describedby": ctx.ids.empty }),
     "data-empty": dataAttr(ctx.empty),
     "data-pending": dataAttr(ctx.pending),
     "data-disabled": dataAttr(ctx.disabled),

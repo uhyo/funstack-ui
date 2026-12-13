@@ -1219,6 +1219,23 @@ describe("Listbox (jsdom)", () => {
       expect(list()).toHaveAttribute("data-empty", "");
       expect(screen.getByTestId("empty")).toHaveTextContent("Nothing");
     });
+
+    it("a client mount scans no server content: a consumer's role=none element does not hold Empty back", () => {
+      render(
+        <Listbox.Root>
+          <Listbox.List aria-label="Fruits">
+            <div role="none" data-testid="note">
+              Nothing matches yet
+            </div>
+          </Listbox.List>
+          <Listbox.Empty data-testid="empty">Nothing</Listbox.Empty>
+        </Listbox.Root>,
+      );
+      expect(screen.getByTestId("note")).toBeInTheDocument();
+      expect(list()).not.toHaveAttribute("aria-busy");
+      expect(list()).toHaveAttribute("data-empty", "");
+      expect(screen.getByTestId("empty")).toBeInTheDocument();
+    });
   });
 
   describe("Empty, onFocus, Shift+press", () => {

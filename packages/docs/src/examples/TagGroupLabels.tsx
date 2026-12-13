@@ -74,11 +74,10 @@ export function TagGroupLabels() {
           Restore the labels
         </button>
       </div>
-      {message !== "" && (
-        <p role="status" className="demo-readout">
-          {message}
-        </p>
-      )}
+      {/* Mounted from the start, so a screen reader announces each new message. */}
+      <p role="status" className="demo-readout">
+        {message}
+      </p>
     </div>
   );
 }

@@ -232,12 +232,18 @@ Items register in layout effects, so the server render and the hydrating one cou
 the registry has **settled** the container is **busy** (`aria-busy="true"`) and **not empty**
 (no `data-empty`, no `Empty`): the server cannot tell a list of items from an empty one, and a
 server-rendered Suspense fallback is then announced as loading. The registry settles at its
-first commit, unless the container then holds server content that has not registered: an item
-element (`role="option"`, `treeitem`, ...) or a `Status` row (`role="none"`) with no `Status`
-registered, outside an `<Activity>`-hidden subtree. That is a Suspense boundary inside the
-container that selective hydration has not reached yet (its server options, or its server
-fallback in a streamed boundary still pending). It settles once a commit's registrations, or a
-change of the container's subtree, leave no such content. Both checks run before paint.
+first commit, unless that commit hydrates and the container then holds server content that has
+not registered: an item element (`role="option"`, `treeitem`, a TagGroup's `<li>`) or a `Status`
+row (`role="none"`) with no `Status` registered, outside an `<Activity>`-hidden subtree, **inside
+a Suspense boundary of the server HTML** (`<!--$-->` ... `<!--/$-->`) none of whose items has
+registered. That is a boundary selective hydration has not reached yet (its server options, or
+its server fallback in a streamed boundary still pending). Content outside every boundary
+hydrated with the container, and a boundary with a registered item has hydrated: an unregistered
+element there is the consumer's own (a non-option `role="none"` row, a TagGroup's "Add" `<li>`)
+and never holds the settling. A client mount scans nothing. It settles once a commit's
+registrations, or a change of the container's subtree, leave no such content. Both checks run
+before paint. Residue: a boundary whose server HTML holds only the consumer's own elements
+matching the item selector, and no item, keeps the registry unsettled until it leaves the DOM.
 
 ### 17.10 Layering
 

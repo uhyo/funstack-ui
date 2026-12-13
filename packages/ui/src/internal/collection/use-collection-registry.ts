@@ -2,6 +2,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { compareDocumentOrder } from "../dom-order.js";
+import { useHydratedMount } from "../use-hydrated-mount.js";
 import { useRegisterCount } from "../use-register-count.js";
 
 const isDev = process.env.NODE_ENV !== "production";
@@ -218,7 +219,11 @@ export function useRegistrySettled(
 
   // Selective hydration: the shell commits while a Suspense boundary inside the container still
   // holds server HTML (options, or a Status fallback) that has not registered. Until it does, or
-  // leaves the DOM, the counts say nothing (17.9).
+  // leaves the DOM, the counts say nothing (17.9). Only a hydrating mount has server HTML: a
+  // client mount scans nothing, so an element the consumer adds that matches the item selector
+  // (a TagGroup's "Add" `<li>`) never holds the settling.
+  const hydrating = useHydratedMount();
+  const [hydratedMount] = useState(hydrating);
   const [serverPending, setServerPending] = useState(false);
   const committedAttach = useRef(false);
   const pendingContainer = useRef<HTMLElement | null>(null);
@@ -227,16 +232,17 @@ export function useRegistrySettled(
     if (container === null || !container.isConnected) return false;
     const registered = new Set<Element>();
     for (const entry of items.values()) registered.add(entry.element);
+    const candidates = new Set<Element>();
     for (const item of container.querySelectorAll(itemSelector)) {
-      if (!registered.has(item) && !hiddenWithin(item, container)) return true;
+      if (!registered.has(item) && !hiddenWithin(item, container)) candidates.add(item);
     }
     // A Status fallback in server HTML is a `role="none"` row with no registration.
     if (statusSelector !== null && statusCountRef.current === 0) {
       for (const row of container.querySelectorAll(statusSelector)) {
-        if (!hiddenWithin(row, container)) return true;
+        if (!hiddenWithin(row, container)) candidates.add(row);
       }
     }
-    return false;
+    return candidates.size > 0 && dehydratedContent(container, candidates, registered);
   }, [items, statusCountRef, itemSelector, statusSelector]);
   const observer = useRef<MutationObserver | null>(null);
   const settle = useCallback(() => {
@@ -255,6 +261,8 @@ export function useRegistrySettled(
         // The container's first attach, in the first commit's layout phase (hydration or a
         // client mount); the items of that commit registered before it (children first).
         committedAttach.current = true;
+        // A client mount has no server content.
+        if (!hydratedMount) return () => {};
         pendingContainer.current = container;
         if (!scanServerContent()) {
           pendingContainer.current = null;
@@ -279,7 +287,7 @@ export function useRegistrySettled(
         if (observer.current === mo) observer.current = null;
       };
     },
-    [scanServerContent, settle],
+    [scanServerContent, settle, hydratedMount],
   );
   // Registrations arrive in a commit: check again once it is over (one scan per commit).
   useLayoutEffect(() => {
@@ -316,6 +324,41 @@ export function optionId(prefix: string, value: string): string {
  */
 export function itemText(item: Pick<CollectionItem, "element" | "label">): string {
   return item.label ?? (item.element.textContent ?? "").trim();
+}
+
+/**
+ * Whether one of `candidates` (unregistered item elements and `Status` rows) can still register:
+ * it is inside a Suspense boundary of the server HTML (`<!--$-->` ... `<!--/$-->`, also `$?` and
+ * `$!`) none of whose own items has registered, which is a boundary selective hydration has not
+ * reached. Content outside any boundary hydrated with the container, and a boundary with a
+ * registered item has hydrated: an unregistered element there is the consumer's own (17.9).
+ */
+function dehydratedContent(
+  container: Element,
+  candidates: ReadonlySet<Element>,
+  registered: ReadonlySet<Element>,
+): boolean {
+  const open: { candidate: boolean; registered: boolean }[] = [];
+  const walker = container.ownerDocument.createTreeWalker(
+    container,
+    NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_COMMENT,
+  );
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    const range = open.at(-1);
+    if (node.nodeType === Node.COMMENT_NODE) {
+      const data = (node as Comment).data;
+      if (data.startsWith("$")) open.push({ candidate: false, registered: false });
+      else if (data === "/$") {
+        const closed = open.pop();
+        if (closed !== undefined && closed.candidate && !closed.registered) return true;
+      }
+    } else if (range !== undefined) {
+      if (registered.has(node as Element)) range.registered = true;
+      else if (candidates.has(node as Element)) range.candidate = true;
+    }
+  }
+  // A boundary still streaming has no end marker yet.
+  return open.some((range) => range.candidate && !range.registered);
 }
 
 /**
