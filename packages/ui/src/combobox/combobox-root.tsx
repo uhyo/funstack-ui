@@ -33,16 +33,21 @@ import { useMountFixed } from "../internal/use-mount-fixed.js";
 import { toSet } from "../internal/value-set.js";
 import type { SetPatch } from "../internal/value-set.js";
 import { ComboboxContext } from "./combobox-context.js";
-import { useActiveOption } from "../internal/use-active-option.js";
 import { useComboboxForm } from "./use-combobox-form.js";
 import { createComboboxKeyDown } from "./combobox-keyboard.js";
 import type { ComboboxMultipleKeys } from "./combobox-keyboard.js";
 import { useComboboxText } from "./use-combobox-text.js";
-import { useLabelCache, useLearnJoinedLabels } from "../internal/use-label-cache.js";
+import {
+  useLabelCache,
+  useLearnJoinedLabels,
+  useLearningRegistration,
+} from "../internal/collection/use-label-cache.js";
+import { itemText, useCollectionRegistry } from "../internal/collection/use-collection-registry.js";
+import { useVirtualFocus } from "../internal/collection/use-virtual-focus.js";
+import { useRegisterCount } from "../internal/use-register-count.js";
 import { useListboxPopup } from "../internal/use-listbox-popup.js";
 import { createChipKeyDown, useComboboxChips } from "./use-combobox-chips.js";
 import { useMultipleSelection } from "../internal/action/use-multiple-selection.js";
-import { useOptionRegistry } from "../internal/use-option-registry.js";
 import { usePartPresence } from "../internal/use-part-presence.js";
 import type { ComboboxChipsValue, ComboboxContextValue } from "./combobox-context.js";
 
@@ -427,33 +432,30 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
   // effects).
   const selectedRef = useLatest(multi.optimistic);
   const optimisticRef = useLatest(selection.optimistic);
-  const {
-    registry,
-    optionCount,
-    statusCount,
-    statusCountRef,
-    labelCount,
-    registerOption,
-    registerStatus,
-    registerLabel,
-    orderedOptions,
-  } = useOptionRegistry("Combobox", labels, (optionValue, label, previous) => {
-    if (multiple) {
-      // A chip learns the text of an Option for its value as the Option registers (design 15.1).
-      if (selectedRef.current.has(optionValue)) learnChipLabels([[optionValue, label]]);
-      return;
-    }
-    // The Option refreshed the selection's label under the old one, still in the input: that
-    // text was not typed (design 2.3). Nothing is written now; a blur writes the new label.
-    if (
-      optionValue === optimisticRef.current &&
-      previous !== undefined &&
-      previous !== label &&
-      textRef.current === previous
-    ) {
-      shownText.current = { text: previous, writes: writeCountRef.current };
-    }
-  });
+  const registry = useCollectionRegistry("Combobox.Option", "Combobox", "options");
+  const { itemCount: optionCount, statusCount, statusCountRef, registerStatus } = registry;
+  const { count: labelCount, register: registerLabel } = useRegisterCount();
+  const registerOption = useLearningRegistration(
+    registry.registerItem,
+    labels,
+    (optionValue, label, previous) => {
+      if (multiple) {
+        // A chip learns the text of an Option for its value as the Option registers (design 15.1).
+        if (selectedRef.current.has(optionValue)) learnChipLabels([[optionValue, label]]);
+        return;
+      }
+      // The Option refreshed the selection's label under the old one, still in the input: that
+      // text was not typed (design 2.3). Nothing is written now; a blur writes the new label.
+      if (
+        optionValue === optimisticRef.current &&
+        previous !== undefined &&
+        previous !== label &&
+        textRef.current === previous
+      ) {
+        shownText.current = { text: previous, writes: writeCountRef.current };
+      }
+    },
+  );
   // The List the Input's and Trigger's `aria-controls` name, only while it is mounted
   // (conventions 1.1.1): closed, the Popup renders no children.
   // Seeded with the open state: a closed Popup renders no List, on the server too, so the server
@@ -462,7 +464,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
   // `multiple`: a value that joined the selection from outside (a controlled parent, a reset).
   useLearnJoinedLabels(labelCache, multi.values, multiple);
 
-  const active = useActiveOption({ popover, orderedOptions, autoHighlight, stale });
+  const active = useVirtualFocus({ popover, registry, autoHighlight, stale });
   const { activeValue, activeRef, setActive, pendingEdgeRef, autoArmedRef } = active;
 
   // The content renders the results it last showed while the listbox is closed (design 6.2,
@@ -579,7 +581,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     if (stale || statusCountRef.current > 0) return;
     // The registry, not `optionCount`: a commit's passive effects can run before the re-render
     // that the Options' registration scheduled.
-    const count = registry.size;
+    const count = registry.items.size;
     const key = `${count}\u0000${query}`;
     if (lastAnnounced.current === key) return;
     lastAnnounced.current = key;
@@ -676,9 +678,9 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
 
   const acceptSingle = (optionValue: string, event: Event): void => {
     if (disabled || readOnly) return;
-    const entry = registry.get(optionValue);
+    const entry = registry.items.get(optionValue);
     if (entry === undefined || entry.disabled) return;
-    const label = entry.label ?? (entry.element.textContent ?? "").trim();
+    const label = itemText(entry);
     labels.set(optionValue, label);
     pendingEdgeRef.current = null;
     if (activeRef.current !== optionValue) setActive(optionValue);
@@ -696,9 +698,9 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
   /** A pick with `multiple` (design 15.3): toggle, clear the text, leave the listbox open. */
   const acceptMultiple = (optionValue: string, event: Event): void => {
     if (disabled || readOnly) return;
-    const entry = registry.get(optionValue);
+    const entry = registry.items.get(optionValue);
     if (entry === undefined || entry.disabled) return;
-    const label = entry.label ?? (entry.element.textContent ?? "").trim();
+    const label = itemText(entry);
     labels.set(optionValue, label);
     // Before the dispatch: the chip's first render already has its label.
     learnChipLabels([[optionValue, label]]);
@@ -824,7 +826,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     loop,
     allowCustomValue,
     popover,
-    options: { registry, orderedOptions },
+    registry,
     active,
     accept,
     commitText,

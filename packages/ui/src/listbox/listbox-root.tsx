@@ -9,7 +9,10 @@ import {
 import { useMultipleSelection } from "../internal/action/use-multiple-selection.js";
 import { anchorAt, rangeGesture, selectAllPatch } from "../internal/collection/range-selection.js";
 import type { RangeAnchor } from "../internal/collection/range-selection.js";
-import { useCollectionRegistry } from "../internal/collection/use-collection-registry.js";
+import {
+  useCollectionRegistry,
+  useRegistrySettled,
+} from "../internal/collection/use-collection-registry.js";
 import { useRealFocus } from "../internal/collection/use-real-focus.js";
 import { FieldContext } from "../internal/form/field-context.js";
 import { HiddenValues } from "../internal/form/hidden-values.js";
@@ -328,6 +331,7 @@ export function ListboxRoot(publicProps: ListboxRootProps) {
   // --- Registry and focus (collection.md 17.3, 17.4, 17.5) -----------------------------------
 
   const registry = useCollectionRegistry("Listbox.Option", "Listbox");
+  const { settled, observeServerContent } = useRegistrySettled(registry);
   const focus = useRealFocus({ registry, isSelected: isSelectedRef });
   // The List names the Label only while one is mounted, assumed so until the first commit (the
   // server HTML carries the reference; conventions 1.1.1).
@@ -339,8 +343,8 @@ export function ListboxRoot(publicProps: ListboxRootProps) {
   // List whose server HTML has not hydrated yet) the counts are not known: the List is
   // busy and not empty (17.9), so a server-rendered fallback is busy and no Empty shows under
   // server-rendered options.
-  const loading = !registry.settled || registry.statusCount > 0;
-  const empty = registry.settled && registry.itemCount === 0 && registry.statusCount === 0;
+  const loading = !settled || registry.statusCount > 0;
+  const empty = settled && registry.itemCount === 0 && registry.statusCount === 0;
 
   // --- Form: hidden inputs, reset (listbox.md 7) ---------------------------------------------
 
@@ -500,7 +504,7 @@ export function ListboxRoot(publicProps: ListboxRootProps) {
     registerStatus: registry.registerStatus,
     registerLabel,
     registerEmpty,
-    observeServerContent: registry.observeServerContent,
+    observeServerContent,
     keyDown,
     optionEvents,
   };

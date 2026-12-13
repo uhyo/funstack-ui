@@ -1,31 +1,31 @@
 "use client";
 import { useCallback, useLayoutEffect, useRef } from "react";
 import type { ComponentPropsWithRef, MouseEvent, PointerEvent, RefCallback } from "react";
-import { dataAttr } from "./data-attr.js";
-import { useDevWarning } from "./use-dev-warning.js";
-import { optionId } from "./use-option-registry.js";
-import type { ListboxOptionEntry } from "./use-option-registry.js";
-import { availability } from "./use-render.js";
-import type { DataAttributes } from "./use-render.js";
+import { dataAttr } from "../data-attr.js";
+import { useDevWarning } from "../use-dev-warning.js";
+import { availability } from "../use-render.js";
+import type { DataAttributes } from "../use-render.js";
+import { optionId } from "./use-collection-registry.js";
+import type { CollectionItemEntry } from "./use-collection-registry.js";
 
-// The body of a listbox Option, shared by `Combobox.Option` and `MultiSelect.Option`
-// (design/components/combobox.md 7.1 and 14, multi-select.md B.4): registration, the state, and
-// the owned props of a `div[role=option]` that is never focused.
+// The body of a virtual-focus Option (design/collection.md 17.4), shared by `Combobox.Option`
+// and `MultiSelect.Option` (design/components/combobox.md 7.1 and 14, multi-select.md B.4):
+// registration, the state, and the owned props of a `div[role=option]` that is never focused.
 
 /** What an Option reads of its Root. */
-export interface ListboxOptionRoot {
+export interface VirtualOptionRoot {
   readonly optionPrefix: string;
   readonly activeValue: string | null;
   readonly isSelected: (value: string) => boolean;
   readonly isPending: (value: string) => boolean;
-  readonly registerOption: (value: string, entry: ListboxOptionEntry) => () => void;
+  readonly registerOption: (value: string, entry: CollectionItemEntry) => () => void;
   readonly setActive: (value: string) => void;
   /** A click: Combobox accepts, MultiSelect toggles. */
   readonly pick: (value: string, event: Event) => void;
 }
 
-export interface ListboxOptionInput {
-  readonly root: ListboxOptionRoot;
+export interface VirtualOptionInput {
+  readonly root: VirtualOptionRoot;
   readonly value: string;
   readonly label: string | undefined;
   /** The `disabled` prop. */
@@ -39,7 +39,7 @@ export interface ListboxOptionInput {
 }
 
 /** The state every listbox Option exposes. */
-export interface ListboxOptionState {
+export interface VirtualOptionState {
   readonly value: string;
   readonly selected: boolean;
   readonly active: boolean;
@@ -47,8 +47,8 @@ export interface ListboxOptionState {
   readonly disabled: boolean;
 }
 
-export interface ListboxOption {
-  readonly state: ListboxOptionState;
+export interface VirtualOption {
+  readonly state: VirtualOptionState;
   readonly libraryProps: ComponentPropsWithRef<"div"> & DataAttributes;
   readonly ref: RefCallback<HTMLElement>;
   readonly unavailable: boolean;
@@ -63,7 +63,7 @@ const preventDefault = (event: { preventDefault(): void }) => event.preventDefau
  * picks, the presses that keep focus on the surface, the hover that makes it active, and the
  * `data-*` state. Pass the result to `useRender` with `unavailable`.
  */
-export function useListboxOption({
+export function useVirtualOption({
   root,
   value,
   label,
@@ -72,7 +72,7 @@ export function useListboxOption({
   render,
   inList,
   outsideListWarning,
-}: ListboxOptionInput): ListboxOption {
+}: VirtualOptionInput): VirtualOption {
   // Its prop, its `render` element's `disabled` or an outer part (conventions 3.6.2).
   const avail = availability(rest, render, { disabled: disabledProp });
   const { disabled } = avail;
@@ -90,11 +90,13 @@ export function useListboxOption({
   useLayoutEffect(() => {
     const element = elementRef.current;
     if (element === null) return;
-    return registerOption(value, { element, label, disabled });
+    // A new entry for a changed `label` or `disabled` too, so the label cache learns the text
+    // again (combobox.md 2.3); virtual focus has no focused item to keep (17.5 is real focus).
+    return registerOption(value, { element, label, disabled, parent: null });
   }, [registerOption, value, label, disabled]);
 
   const selected = root.isSelected(value);
-  const state: ListboxOptionState = {
+  const state: VirtualOptionState = {
     value,
     selected,
     active: root.activeValue === value,

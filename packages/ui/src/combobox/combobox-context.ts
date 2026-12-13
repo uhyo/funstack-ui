@@ -3,12 +3,12 @@ import { createContext, use } from "react";
 import type { RefObject } from "react";
 import type { PopoverRootValue } from "../internal/overlay/use-overlay-root.js";
 import type { GroupLabelContextValue } from "../internal/use-group-label.js";
-import type { ListboxOptionEntry } from "../internal/use-option-registry.js";
+import type { CollectionItemEntry } from "../internal/collection/use-collection-registry.js";
 
-export { optionId } from "../internal/use-option-registry.js";
+export { optionId } from "../internal/collection/use-collection-registry.js";
 
 /** What a mounted `Combobox.Option` tells its Root (design 2, "mounted options, labels"). */
-export type ComboboxOptionEntry = ListboxOptionEntry;
+export type ComboboxOptionEntry = CollectionItemEntry;
 
 /** One Combobox: what its Root provides to every part (design 14, `combobox-context.ts`). */
 export interface ComboboxContextValue {

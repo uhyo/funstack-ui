@@ -387,12 +387,8 @@ packages/ui/src/internal/
   decimal.ts              # decimal helpers of Slider and NumberField; directive-free
   range-value.ts          # clamp, percentage and formatting of Progress and Meter; directive-free
   csp-context.ts          # what <CSPProvider> gives the parts that render a hoisted <style> (section 12)
-  use-option-registry.ts  # the mounted Options, Statuses and Labels of a listbox, the label cache, optionId, optionLabel (Combobox, MultiSelect; combobox.md 2, multi-select.md B.15)
-  use-active-option.ts    # the active option (urgent virtual focus) and its revalidation; the pending edge, a resolver, the `loading` hold (combobox.md 6.5, multi-select.md B.8)
   use-deferred-leave.ts   # the focus-leave decision of a listbox's focus surface, deferred past a press (combobox.md 5.4)
-  use-label-cache.ts      # useLabelCache(initial?) (the label cache and its render snapshot, learn), useLearnJoinedLabels(cache, values, enabled?) (Combobox, MultiSelect; combobox.md 2.3, 15.1, multi-select.md B.7)
   use-listbox-popup.ts    # useListboxPopup: the hide when focus leaves (useDeferredLeave) and the close when `readOnly` turns on, with the pending edge dropped (Combobox, MultiSelect; combobox.md 5.4, multi-select.md B.4, conventions 3.6.1 rule 8)
-  use-listbox-option.ts   # useListboxOption: an Option's registration, state and owned props (Combobox, MultiSelect; combobox.md 7.1, 14)
   typeahead.ts            # the 500 ms typeahead buffer and its prefix match (Menu, MultiSelect; menu.md 5.1); directive-free
   action/                 # actions and triggers (section 3.4, conventions 2); imports flat modules only
     action-details.ts     # createActionDetails (section 2.2); directive-free
@@ -448,8 +444,11 @@ packages/ui/src/internal/
     use-interest-for-attribute.ts # useInterestForAttribute: the library's `interestfor` written through a part's ref after hydration, with #274's rules (HoverCard.Trigger's flag, Popover.experimental_InterestTrigger)
     modal-registry.ts, use-modal-registration.ts # the stack of open modal dialogs (section 3.5); the registry is directive-free
   collection/             # the collection base (collection.md 17, 17.10); imports action/ and flat modules
-    use-collection-registry.ts # useCollectionRegistry: value -> { element, label, disabled, parent } from the items' layout effects, the item and Status counts, ordered() (document order, the last sort checked in one pass), itemText (17.2 rule 4, 17.3)
+    use-collection-registry.ts # useCollectionRegistry: value -> { element, label, disabled, parent } from the items' layout effects, the item and Status counts, ordered() (document order, the last sort checked in one pass), itemText, optionId (17.2 rules 1 and 4, 17.3; Listbox, Combobox, MultiSelect); useRegistrySettled: `settled` and the server-content scan of 17.9 (Listbox)
     use-real-focus.ts     # useRealFocus: the real-focus strategy of an inline collection: the container's DOM-written tabindex, the hand-over to the entry item, the hand-over when items register under a focused container, the focus repair in a removed item's cleanup (17.4, 17.5)
+    use-virtual-focus.ts  # useVirtualFocus: the virtual strategy of 17.4 (Combobox, MultiSelect): the active option as urgent state and its revalidation after every commit; the pending edge, a resolver, the `loading` hold; enabledSequence, enabledValue, navigateVirtual (the list function over the enabled options), scrollActiveIntoView (combobox.md 6.5, multi-select.md B.8)
+    use-virtual-option.ts # useVirtualOption: a virtual-focus Option's registration, state and owned props (Combobox, MultiSelect; combobox.md 7.1, 14)
+    use-label-cache.ts    # useLabelCache(initial?) (the label cache and its render snapshot, learn), useLearnJoinedLabels(cache, values, enabled?), useLearningRegistration (an Option's registration that learns its text; Combobox, MultiSelect; combobox.md 2.3, 15.1, multi-select.md B.7)
     list-navigation.ts    # navigateList, listMoveOf, PAGE_SIZE: the list shape's navigation function over a sequence (17.3 rule 5, 17.7); directive-free
     range-selection.ts    # rangeGesture, anchorAt, selectAllPatch: the range anchor, its base and the patch of a range or select-all (17.6 rules 5, 6); directive-free
 ```

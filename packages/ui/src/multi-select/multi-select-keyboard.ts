@@ -5,12 +5,20 @@ import { isPopoverOpen } from "../internal/overlay/popover-open.js";
 import type { PopoverRootValue } from "../internal/overlay/use-overlay-root.js";
 import { findTypeahead, isTypingAhead, pushTypeahead } from "../internal/typeahead.js";
 import type { TypeaheadBuffer } from "../internal/typeahead.js";
-import type { ActiveOption, PendingEdge } from "../internal/use-active-option.js";
-import { optionLabel } from "../internal/use-option-registry.js";
-import type { OptionRegistry, OrderedOption } from "../internal/use-option-registry.js";
-
-/** PageDown / PageUp move this many options (APG). */
-const PAGE = 10;
+import type { ListMove } from "../internal/collection/list-navigation.js";
+import { itemText } from "../internal/collection/use-collection-registry.js";
+import type { CollectionItem } from "../internal/collection/use-collection-registry.js";
+import {
+  enabledSequence,
+  enabledValue,
+  navigateVirtual,
+  scrollActiveIntoView,
+} from "../internal/collection/use-virtual-focus.js";
+import type {
+  PendingEdge,
+  VirtualFocus,
+  VirtualFocusRegistry,
+} from "../internal/collection/use-virtual-focus.js";
 
 export interface MultiSelectKeyboardOptions {
   /** The Root's `disabled`, `readOnly` and `loop`. */
@@ -18,8 +26,8 @@ export interface MultiSelectKeyboardOptions {
   readonly readOnly: boolean;
   readonly loop: boolean;
   readonly popover: Pick<PopoverRootValue, "popupRef" | "requestOpen" | "requestClose">;
-  readonly options: Pick<OptionRegistry, "registry" | "orderedOptions">;
-  readonly active: Pick<ActiveOption, "activeRef" | "setActive" | "pendingEdgeRef">;
+  readonly registry: VirtualFocusRegistry;
+  readonly active: Pick<VirtualFocus, "activeRef" | "setActive" | "pendingEdgeRef">;
   /** The typeahead buffer (a ref of the Root). */
   readonly typeahead: RefObject<TypeaheadBuffer>;
   /** The initial active option of an open: the first selected one, else `fallback` (B.8). */
@@ -28,14 +36,22 @@ export interface MultiSelectKeyboardOptions {
   readonly toggle: (optionValue: string, event: Event) => void;
 }
 
+/** The keys that move the active option without an arrow (B.8). */
+const KEY_MOVES: Readonly<Record<string, ListMove>> = {
+  Home: "first",
+  End: "last",
+  PageDown: "page-next",
+  PageUp: "page-prev",
+};
+
 /** One printable character: a single code point (an astral character counts). */
 function isPrintable(key: string): boolean {
   return [...key].length === 1;
 }
 
 /** What typeahead matches: each option's `label`, else its text content (B.8). */
-function typeaheadTexts(enabled: readonly OrderedOption[]): string[] {
-  return enabled.map((option) => optionLabel(option).trim().toLowerCase());
+function typeaheadTexts(enabled: readonly CollectionItem[]): string[] {
+  return enabled.map((option) => itemText(option).trim().toLowerCase());
 }
 
 /**
@@ -49,51 +65,30 @@ export function createMultiSelectKeyDown({
   readOnly,
   loop,
   popover,
-  options,
+  registry,
   active,
   typeahead,
   selectedEdge,
   toggle,
 }: MultiSelectKeyboardOptions): (event: KeyboardEvent) => void {
-  const { registry, orderedOptions } = options;
   const { activeRef, setActive, pendingEdgeRef } = active;
 
-  const enabledOptions = (): OrderedOption[] =>
-    orderedOptions().filter((option) => !option.disabled);
+  const enabledOptions = (): CollectionItem[] => enabledSequence(registry);
 
-  const activate = (target: OrderedOption | undefined): void => {
+  const activate = (target: CollectionItem | undefined): void => {
     if (target === undefined) return;
     // The user moved: an edge armed for the open (still loading) must not replace this.
     pendingEdgeRef.current = null;
     setActive(target.value);
-    if (typeof target.element.scrollIntoView === "function") {
-      target.element.scrollIntoView({ block: "nearest" });
-    }
+    scrollActiveIntoView(target);
   };
 
-  const move = (by: number): void => {
-    const enabled = enabledOptions();
-    if (enabled.length === 0) return;
-    const last = enabled.length - 1;
-    const index = enabled.findIndex((option) => option.value === activeRef.current);
-    let next: number;
-    if (Math.abs(by) === 1) {
-      if (by === 1) next = index < 0 ? 0 : index >= last ? (loop ? 0 : last) : index + 1;
-      else next = index < 0 ? last : index <= 0 ? (loop ? last : 0) : index - 1;
-    } else {
-      // PageDown / PageUp: clamped, never wrapped.
-      const from = index < 0 ? (by > 0 ? -1 : enabled.length) : index;
-      next = Math.min(last, Math.max(0, from + by));
-    }
-    activate(enabled[next]);
+  // The arrows, Home / End and PageUp / PageDown over the enabled options (17.3 rule 5).
+  const move = (to: ListMove): void => {
+    activate(navigateVirtual(enabledOptions(), activeRef.current, to, loop));
   };
 
-  const activeEnabled = (): string | null => {
-    const current = activeRef.current;
-    if (current === null) return null;
-    const entry = registry.get(current);
-    return entry !== undefined && !entry.disabled ? current : null;
-  };
+  const activeEnabled = (): string | null => enabledValue(registry, activeRef.current);
 
   const open = (event: Event, edge: PendingEdge): void => {
     pendingEdgeRef.current = edge;
@@ -168,29 +163,20 @@ export function createMultiSelectKeyDown({
     switch (key) {
       case "ArrowDown":
         event.preventDefault();
-        if (!event.altKey) move(1);
+        if (!event.altKey) move("next");
         return;
       case "ArrowUp":
         event.preventDefault();
         // A pick toggles and never closes: Alt+ArrowUp only closes (B.4).
         if (event.altKey) popover.requestClose(event, "activate");
-        else move(-1);
+        else move("prev");
         return;
       case "Home":
-        event.preventDefault();
-        activate(enabledOptions()[0]);
-        return;
       case "End":
-        event.preventDefault();
-        activate(enabledOptions().at(-1));
-        return;
       case "PageDown":
-        event.preventDefault();
-        move(PAGE);
-        return;
       case "PageUp":
         event.preventDefault();
-        move(-PAGE);
+        move(KEY_MOVES[key]!);
         return;
       case "Enter":
       case " ": {

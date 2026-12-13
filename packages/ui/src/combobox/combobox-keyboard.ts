@@ -4,8 +4,16 @@ import { consumeEscape, isComposingKey, isEscapeRequest } from "../internal/esca
 import { isPopoverOpen } from "../internal/overlay/popover-open.js";
 import type { RefObject } from "react";
 import type { PopoverRootValue } from "../internal/overlay/use-overlay-root.js";
-import type { ActiveOption } from "../internal/use-active-option.js";
-import type { OptionRegistry } from "../internal/use-option-registry.js";
+import {
+  enabledSequence,
+  enabledValue,
+  navigateVirtual,
+  scrollActiveIntoView,
+} from "../internal/collection/use-virtual-focus.js";
+import type {
+  VirtualFocus,
+  VirtualFocusRegistry,
+} from "../internal/collection/use-virtual-focus.js";
 
 export interface ComboboxKeyboardOptions {
   /** The Root's `disabled`, `readOnly`, `loop` and `allowCustomValue`. */
@@ -17,8 +25,8 @@ export interface ComboboxKeyboardOptions {
     PopoverRootValue,
     "popupRef" | "requestOpen" | "requestClose" | "intended" | "deferred"
   >;
-  readonly options: Pick<OptionRegistry, "registry" | "orderedOptions">;
-  readonly active: Pick<ActiveOption, "activeRef" | "setActive" | "pendingEdgeRef">;
+  readonly registry: VirtualFocusRegistry;
+  readonly active: Pick<VirtualFocus, "activeRef" | "setActive" | "pendingEdgeRef">;
   /** Accepts an option (design 5.2). */
   readonly accept: (optionValue: string, event: Event) => void;
   /** Free text as the value (design 5.3). Returns whether it dispatched. */
@@ -77,37 +85,24 @@ export function createComboboxKeyDown({
   loop,
   allowCustomValue,
   popover,
-  options,
+  registry,
   active,
   accept,
   commitText,
   revertText,
   multiple,
 }: ComboboxKeyboardOptions): (event: KeyboardEvent) => boolean {
-  const { registry, orderedOptions } = options;
   const { activeRef, setActive, pendingEdgeRef } = active;
 
-  const move = (direction: 1 | -1): void => {
-    const enabled = orderedOptions().filter((option) => !option.disabled);
-    if (enabled.length === 0) return;
-    const last = enabled.length - 1;
-    const index = enabled.findIndex((option) => option.value === activeRef.current);
-    let next: number;
-    if (direction === 1) next = index < 0 ? 0 : index >= last ? (loop ? 0 : last) : index + 1;
-    else next = index < 0 ? last : index <= 0 ? (loop ? last : 0) : index - 1;
-    const target = enabled[next]!;
+  // The arrow keys over the enabled options (17.3 rule 5); Home / End belong to the caret here.
+  const move = (direction: "next" | "prev"): void => {
+    const target = navigateVirtual(enabledSequence(registry), activeRef.current, direction, loop);
+    if (target === undefined) return;
     setActive(target.value);
-    if (typeof target.element.scrollIntoView === "function") {
-      target.element.scrollIntoView({ block: "nearest" });
-    }
+    scrollActiveIntoView(target);
   };
 
-  const activeEnabled = (): string | null => {
-    const current = activeRef.current;
-    if (current === null) return null;
-    const entry = registry.get(current);
-    return entry !== undefined && !entry.disabled ? current : null;
-  };
+  const activeEnabled = (): string | null => enabledValue(registry, activeRef.current);
 
   return (event: KeyboardEvent): boolean => {
     if (disabled || event.ctrlKey || event.metaKey) return false;
@@ -137,7 +132,7 @@ export function createComboboxKeyDown({
           pendingEdgeRef.current = "first";
           popover.requestOpen(event, "activate");
         } else {
-          move(1);
+          move("next");
         }
         return true;
       case "ArrowUp":
@@ -155,7 +150,7 @@ export function createComboboxKeyDown({
           pendingEdgeRef.current = "last";
           popover.requestOpen(event, "activate");
         } else {
-          move(-1);
+          move("prev");
         }
         return true;
       case "Enter": {

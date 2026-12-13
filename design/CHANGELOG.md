@@ -24327,3 +24327,45 @@ jsdom:
 Browser (three engines): the items of tag-group.md 12 that are not human tasks; Tab order
 through the Remove buttons; a keyed reorder of the tag that holds focus keeps focus; axe on a
 full and an empty group.
+
+## 2026-12-13, #319: Combobox and MultiSelect on the collection base (`dev/319b`)
+
+Step 2 of the #319 plan ("2026-12-12, #319: the collection base and Listbox (design)"). No public
+API or behaviour changes; the Combobox, MultiSelect and Listbox suites (jsdom and browser) pass
+unchanged.
+
+**Amended.** `design/collection.md` 17.3 rule 4: the virtual-focus sequence is the enabled
+items only (the difference listbox.md 5 already records, now stated where the sequence is
+defined, since both strategies call the same navigation function). 17.4, virtual focus: no 17.9
+settling, and an item registers again when `label` or `disabled` changes.
+`design/components/multi-select.md` (the table of shared code, and the "move once" cell of the
+options table) names the new files.
+
+**What moved.** `internal/use-option-registry.ts` is gone: Combobox and MultiSelect use
+`useCollectionRegistry` (`optionId` moved there, `optionLabel` is `itemText`; the Label count is
+the Root's own `useRegisterCount`). `use-active-option.ts` is `collection/use-virtual-focus.ts`
+(`useVirtualFocus`, plus `enabledSequence`, `enabledValue`, `navigateVirtual`,
+`scrollActiveIntoView`); `use-listbox-option.ts` is `collection/use-virtual-option.ts`
+(`useVirtualOption`); `use-label-cache.ts` moved to `collection/` and gained
+`useLearningRegistration` (the label learning the old registry did on each registration).
+`use-listbox-popup.ts` and `use-deferred-leave.ts` stay flat; the popup hook types the pending
+edge as `{ current: unknown }` so a flat module does not import `collection/`.
+`combobox-keyboard.ts` and `multi-select-keyboard.ts` call `navigateList` over the enabled
+sequence instead of their own index arithmetic.
+
+**Implementation notes.**
+
+- *`useRegistrySettled` is split out of `useCollectionRegistry`.* The 17.9 machinery re-renders
+  the Root once after its first commit; Combobox and MultiSelect never had that render, so only
+  Listbox (and later TagGroup, Tree) call it, right after the registry, in the same hook order.
+- *`navigateList`, PageUp with no current item* goes to the tenth item from the end (before: the
+  first). Symmetric with "prev" going to the last, and what MultiSelect did; a Listbox reaches
+  it only with focus on the List while it has items, which 17.4 rule 4 hands on at once.
+- *Revalidation reads the order only when it needs it* (a pending edge, an auto highlight): a
+  commit that keeps the active option costs one map lookup instead of a sort. With
+  `ordered()`'s kept sort, 2,000 options (development React, Chromium) take 0
+  `compareDocumentPosition` calls per keystroke (before 1,999), and an arrow key 1,999 (before
+  3,998). Wall-clock time per keystroke, and Root and Option render counts, are unchanged within
+  noise.
+- The duplicate-value development error of Combobox and MultiSelect is the registry's: its first
+  sentence is unchanged ("two options have the value"); the second now reads as Listbox's.

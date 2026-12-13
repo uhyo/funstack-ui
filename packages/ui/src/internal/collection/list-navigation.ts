@@ -20,9 +20,11 @@ export function listMoveOf(key: string, arrow: ArrowMove | null): ListMove | nul
 
 /**
  * The index `move` reaches in a list of `length` items from `current` (`-1`: no current item,
- * then "next" goes to the first and "prev" to the last). An arrow stays at an end unless `loop`;
- * a page move is clamped and never wraps. `-1` for an empty list. Every item is in the sequence,
- * disabled ones included (conventions 3.10 rule 3).
+ * then a move forward starts before the first item and a move back after the last: "next" goes
+ * to the first, "prev" to the last, a page down to the tenth, a page up to the tenth from the
+ * end). An arrow stays at an end unless `loop`; a page move is clamped and never wraps. `-1` for
+ * an empty list. The sequence is the caller's: every item for real focus (conventions 3.10
+ * rule 3), the enabled ones for virtual focus (17.4).
  */
 export function navigateList(
   length: number,
@@ -48,6 +50,6 @@ export function navigateList(
     case "page-next":
       return current < 0 ? Math.min(PAGE_SIZE - 1, last) : Math.min(current + PAGE_SIZE, last);
     case "page-prev":
-      return current < 0 ? 0 : Math.max(current - PAGE_SIZE, 0);
+      return Math.max((current < 0 ? length : current) - PAGE_SIZE, 0);
   }
 }
