@@ -164,10 +164,8 @@ const clientFiles = [
   "combobox/combobox-option.mjs",
   "combobox/combobox-group.mjs",
   "combobox/use-combobox-text.mjs",
-  "internal/use-active-option.mjs",
   "combobox/combobox-keyboard.mjs",
   // The listbox machinery Combobox and MultiSelect share (multi-select.md B.15).
-  "internal/use-option-registry.mjs",
   "internal/use-deferred-leave.mjs",
   "internal/action/use-multiple-selection.mjs",
   // Every MultiSelect part and its context are client modules (design/components/multi-select.md
@@ -192,6 +190,9 @@ const clientFiles = [
   "listbox/listbox-group.mjs",
   "internal/collection/use-collection-registry.mjs",
   "internal/collection/use-real-focus.mjs",
+  "internal/collection/use-virtual-focus.mjs",
+  "internal/collection/use-virtual-option.mjs",
+  "internal/collection/use-label-cache.mjs",
   // Every Toast part and its context are client modules; the manager is not
   // (design/components/toast.md 13 and 17).
   "toast/toast-context.mjs",

@@ -1,9 +1,9 @@
 "use client";
 import { createContext, use } from "react";
 import type { RefObject } from "react";
+import type { CollectionItemEntry } from "../internal/collection/use-collection-registry.js";
 import type { PopoverRootValue } from "../internal/overlay/use-overlay-root.js";
 import type { GroupLabelContextValue } from "../internal/use-group-label.js";
-import type { ListboxOptionEntry } from "../internal/use-option-registry.js";
 
 /** One MultiSelect: what its Root provides to every part (design/components/multi-select.md B.1). */
 export interface MultiSelectContextValue {
@@ -56,7 +56,7 @@ export interface MultiSelectContextValue {
   /** The validity element (B.10), rendered by the Trigger with `required`. */
   readonly validityRef: RefObject<HTMLSelectElement | null>;
   /** Registers a mounted Option; returns the unregistration. */
-  readonly registerOption: (value: string, entry: ListboxOptionEntry) => () => void;
+  readonly registerOption: (value: string, entry: CollectionItemEntry) => () => void;
   /** Registers a mounted `MultiSelect.Status`; while one is mounted the List is loading. */
   readonly registerStatus: () => () => void;
   /** Registers a mounted `MultiSelect.Label`; returns the unregistration. */

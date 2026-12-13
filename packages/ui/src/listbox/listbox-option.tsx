@@ -1,11 +1,11 @@
 "use client";
 import { memo, use, useCallback, useLayoutEffect, useRef } from "react";
 import type { ComponentPropsWithRef, CSSProperties, MouseEvent, ReactNode } from "react";
+import { optionId } from "../internal/collection/use-collection-registry.js";
 import type { CollectionItemEntry } from "../internal/collection/use-collection-registry.js";
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
-import { optionId } from "../internal/use-option-registry.js";
 import { availability, useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import { ListboxListContext, useListboxContext } from "./listbox-context.js";

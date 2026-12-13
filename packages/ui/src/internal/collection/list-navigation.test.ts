@@ -32,6 +32,13 @@ describe("navigateList (collection.md 17.3 rule 5, 17.7)", () => {
     expect(navigateList(30, 13, "page-prev", true)).toBe(3);
     expect(navigateList(30, 4, "page-prev", true)).toBe(0);
   });
+
+  it("from no current item, a page starts before the first item or after the last", () => {
+    expect(navigateList(30, -1, "page-next", false)).toBe(9);
+    expect(navigateList(30, -1, "page-prev", false)).toBe(20);
+    expect(navigateList(5, -1, "page-next", false)).toBe(4);
+    expect(navigateList(5, -1, "page-prev", false)).toBe(0);
+  });
 });
 
 describe("listMoveOf", () => {

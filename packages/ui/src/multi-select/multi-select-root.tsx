@@ -2,6 +2,14 @@
 import { use, useId, useMemo, useRef } from "react";
 import type { ReactNode, RefObject } from "react";
 import { useMultipleSelection } from "../internal/action/use-multiple-selection.js";
+import { itemText, useCollectionRegistry } from "../internal/collection/use-collection-registry.js";
+import {
+  useLabelCache,
+  useLearnJoinedLabels,
+  useLearningRegistration,
+} from "../internal/collection/use-label-cache.js";
+import { useVirtualFocus } from "../internal/collection/use-virtual-focus.js";
+import type { PendingEdge } from "../internal/collection/use-virtual-focus.js";
 import { FieldContext } from "../internal/form/field-context.js";
 import { HiddenValues } from "../internal/form/hidden-values.js";
 import type { FormAssociatedElement } from "../internal/form/use-form-owner-event.js";
@@ -21,12 +29,9 @@ import type {
   StateValue,
   UrgentChangeHandler,
 } from "../internal/types.js";
-import { useActiveOption } from "../internal/use-active-option.js";
-import type { PendingEdge } from "../internal/use-active-option.js";
-import { useLabelCache, useLearnJoinedLabels } from "../internal/use-label-cache.js";
 import { useListboxPopup } from "../internal/use-listbox-popup.js";
 import { useLatest } from "../internal/use-latest.js";
-import { optionLabel, useOptionRegistry } from "../internal/use-option-registry.js";
+import { useRegisterCount } from "../internal/use-register-count.js";
 import { usePartPresence } from "../internal/use-part-presence.js";
 import { resolveStateValue } from "../internal/use-render.js";
 import { toSet } from "../internal/value-set.js";
@@ -277,19 +282,16 @@ export function MultiSelectRoot(props: MultiSelectRootProps) {
   const labelCache = useLabelCache();
   const { labels, shown: valueLabels, learn: learnLabels } = labelCache;
 
-  const {
-    registry,
-    optionCount,
-    statusCount,
-    statusCountRef,
-    labelCount,
-    registerOption,
-    registerStatus,
-    registerLabel,
-    orderedOptions,
-  } = useOptionRegistry("MultiSelect", labels, (optionValue, label) => {
-    if (selectedRef.current.has(optionValue)) learnLabels([[optionValue, label]]);
-  });
+  const registry = useCollectionRegistry("MultiSelect.Option", "MultiSelect", "options");
+  const { itemCount: optionCount, statusCount, statusCountRef, registerStatus } = registry;
+  const { count: labelCount, register: registerLabel } = useRegisterCount();
+  const registerOption = useLearningRegistration(
+    registry.registerItem,
+    labels,
+    (optionValue, label) => {
+      if (selectedRef.current.has(optionValue)) learnLabels([[optionValue, label]]);
+    },
+  );
   // The List the Trigger's `aria-controls` names, only while it is mounted (conventions 1.1.1,
   // conventions 1.1.1): closed, the Popup renders no children.
   // Seeded with the open state: a closed Popup renders no List, on the server too, so the server
@@ -302,9 +304,9 @@ export function MultiSelectRoot(props: MultiSelectRootProps) {
   const loading = statusCount > 0;
   const empty = optionCount === 0 && !loading;
 
-  const active = useActiveOption({
+  const active = useVirtualFocus({
     popover,
-    orderedOptions,
+    registry,
     autoHighlight: false,
     stale: false,
     loading: () => statusCountRef.current > 0,
@@ -346,9 +348,9 @@ export function MultiSelectRoot(props: MultiSelectRootProps) {
 
   const toggle = (optionValue: string, event: Event): void => {
     if (disabled || readOnly) return;
-    const entry = registry.get(optionValue);
+    const entry = registry.items.get(optionValue);
     if (entry === undefined || entry.disabled) return;
-    const label = optionLabel(entry);
+    const label = itemText(entry);
     labels.set(optionValue, label);
     // Before the dispatch: the Value's first render with the value already has its label.
     learnLabels([[optionValue, label]]);
@@ -371,7 +373,7 @@ export function MultiSelectRoot(props: MultiSelectRootProps) {
     readOnly,
     loop,
     popover,
-    options: { registry, orderedOptions },
+    registry,
     active,
     typeahead,
     selectedEdge,

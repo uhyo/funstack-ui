@@ -2,7 +2,7 @@
 import { use } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
 import type { RenderProp, StateValue } from "../internal/types.js";
-import { useListboxOption } from "../internal/use-listbox-option.js";
+import { useVirtualOption } from "../internal/collection/use-virtual-option.js";
 import { useRender } from "../internal/use-render.js";
 import { ComboboxListContext, useComboboxContext } from "./combobox-context.js";
 
@@ -105,7 +105,7 @@ export function ComboboxOption({
   const inList = use(ComboboxListContext);
   // Registration (design 14): the Root's registry drives the arrow keys, `Empty`, the active
   // option's revalidation, the announcements and the label cache.
-  const option = useListboxOption({
+  const option = useVirtualOption({
     root: {
       optionPrefix: ctx.ids.optionPrefix,
       activeValue: ctx.activeValue,

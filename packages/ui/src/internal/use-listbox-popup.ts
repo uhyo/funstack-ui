@@ -2,7 +2,6 @@
 import { useCallback, useEffectEvent, useLayoutEffect } from "react";
 import type { RefObject } from "react";
 import type { ChangeReason } from "./types.js";
-import type { PendingEdge } from "./use-active-option.js";
 import { useDeferredLeave } from "./use-deferred-leave.js";
 import type { DeferredLeave } from "./use-deferred-leave.js";
 import { useLatest } from "./use-latest.js";
@@ -20,8 +19,11 @@ export interface ListboxPopover {
 
 export interface ListboxPopupOptions {
   readonly popover: ListboxPopover;
-  /** The active option's pending edge (`useActiveOption`): dropped by every hide and close. */
-  readonly pendingEdgeRef: RefObject<PendingEdge | null>;
+  /**
+   * The active option's pending edge (`useVirtualFocus` of `collection/`, which this flat module
+   * does not import): dropped (set to `null`) by every hide and close.
+   */
+  readonly pendingEdgeRef: { current: unknown };
   readonly readOnly: boolean;
   /** After the read-only close request (Combobox: edited text reverts). Latest value read. */
   readonly onReadOnly?: () => void;

@@ -57,17 +57,6 @@ export interface CollectionRegistry {
   readonly items: ReadonlyMap<string, CollectionItemEntry>;
   /** How many items are mounted, as of this render (`Empty`, `data-empty`). */
   readonly itemCount: number;
-  /**
-   * The counts below describe what is mounted (17.9): `false` on the server, in the hydrating
-   * render, and after it while server-rendered items or a server-rendered `Status` are in the
-   * container without a registration (a Suspense boundary inside it not hydrated yet).
-   */
-  readonly settled: boolean;
-  /**
-   * Call from the container's ref callback: looks for server content that has not registered
-   * (17.9) and keeps `settled` false until it has, or has left the DOM. Returns the cleanup.
-   */
-  readonly observeServerContent: (container: HTMLElement) => () => void;
   /** How many `Status` parts are mounted inside the container, as of this render (loading). */
   readonly statusCount: number;
   /** The same count, current before the re-render a registration scheduled (effects only). */
@@ -92,12 +81,17 @@ export interface CollectionRegistry {
  * `ordered()` sorts by document order when asked. The last sorted list is kept and checked in
  * one linear pass first (same entries, consecutive pairs still in document order): a keyed
  * reorder moves elements without any registration changing.
+ *
+ * Both focus strategies use it (17.4): the real-focus collections (Listbox) also call
+ * `useRegistrySettled` for 17.9; the virtual-focus popups (Combobox, MultiSelect) do not.
  */
 export function useCollectionRegistry(
   /** The part name for the duplicate-value warning (`"Listbox.Option"`). */
   part: string,
   /** The Root's name for the same warning (`"Listbox"`). */
   owner: string,
+  /** What the warning calls the items (`"options"`: Combobox, MultiSelect). */
+  noun = "items",
 ): CollectionRegistry {
   const [items] = useState(() => new Map<string, CollectionItemEntry>());
   const [itemCount, setItemCount] = useState(0);
@@ -122,7 +116,7 @@ export function useCollectionRegistry(
       ) {
         warnedDuplicate.current = true;
         console.error(
-          `${part}: two items have the value ${JSON.stringify(value)}. Ids are derived from ` +
+          `${part}: two ${noun} have the value ${JSON.stringify(value)}. Ids are derived from ` +
             `the value, so it must be unique within one ${owner}.`,
         );
       }
@@ -139,7 +133,7 @@ export function useCollectionRegistry(
         setItemCount(items.size);
       };
     },
-    [items, part, owner],
+    [items, part, owner, noun],
   );
 
   const ordered = useCallback((): readonly CollectionItem[] => {
@@ -157,6 +151,46 @@ export function useCollectionRegistry(
     return list.map(snapshot);
   }, [items]);
 
+  return {
+    items,
+    itemCount,
+    statusCount,
+    statusCountRef,
+    registerItem,
+    registerStatus,
+    ordered,
+    listener,
+  };
+}
+
+/** Whether a collection's counts describe what is mounted (17.9); `useRegistrySettled`. */
+export interface RegistrySettled {
+  /**
+   * The registry's counts describe what is mounted (17.9): `false` on the server, in the
+   * hydrating render, and after it while server-rendered items or a server-rendered `Status`
+   * are in the container without a registration (a Suspense boundary inside it not hydrated
+   * yet).
+   */
+  readonly settled: boolean;
+  /**
+   * Call from the container's ref callback: looks for server content that has not registered
+   * (17.9) and keeps `settled` false until it has, or has left the DOM. Returns the cleanup.
+   */
+  readonly observeServerContent: (container: HTMLElement) => () => void;
+}
+
+/**
+ * When the registry has settled (design/collection.md 17.9), for an inline collection whose
+ * server HTML holds its items. Call it right after `useCollectionRegistry`. It re-renders the
+ * Root once after its first commit, so a popup collection (rendered by the client, its items
+ * mount with the open) does not use it.
+ */
+export function useRegistrySettled({
+  items,
+  itemCount,
+  statusCount,
+  statusCountRef,
+}: CollectionRegistry): RegistrySettled {
   // The server render and the hydrating one have no registrations: `committed` tells the counts
   // apart from "no item" (17.9), so a server-rendered List is neither empty nor done loading.
   const [committed, setCommitted] = useState(false);
@@ -235,18 +269,7 @@ export function useCollectionRegistry(
     if (serverPending) settle();
   }, [itemCount, statusCount, serverPending, settle]);
 
-  return {
-    items,
-    settled: committed && !serverPending,
-    observeServerContent,
-    itemCount,
-    statusCount,
-    statusCountRef,
-    registerItem,
-    registerStatus,
-    ordered,
-    listener,
-  };
+  return { settled: committed && !serverPending, observeServerContent };
 }
 
 /** The kept list still names the registered entries and is still in document order. */
@@ -260,6 +283,14 @@ function stillSorted(
     if (i > 0 && compareDocumentOrder(list[i - 1]!.entry.element, entry.element) > 0) return false;
   }
   return true;
+}
+
+/**
+ * The id of an item (17.2 rule 1): the Root's `useId` prefix and the value, URI-encoded so it has
+ * no whitespace. Stable across result sets (combobox.md 3.5).
+ */
+export function optionId(prefix: string, value: string): string {
+  return `${prefix}${encodeURIComponent(value)}`;
 }
 
 /**

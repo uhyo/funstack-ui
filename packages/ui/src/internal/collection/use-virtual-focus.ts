@@ -1,19 +1,31 @@
 "use client";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
-import type { OptionRegistry, OrderedOption } from "./use-option-registry.js";
+import { navigateList } from "./list-navigation.js";
+import type { ListMove } from "./list-navigation.js";
+import type { CollectionItem, CollectionRegistry } from "./use-collection-registry.js";
+
+// The virtual-focus strategy of design/collection.md 17.4, beside `use-real-focus.ts`: DOM focus
+// stays on the input or the trigger, the active option is urgent state that
+// `aria-activedescendant` names. Combobox and MultiSelect (combobox.md 6.5, multi-select.md B.8).
 
 /**
  * Where the active option goes once an open has options: the first or last enabled one
  * (ArrowDown / ArrowUp while closed), or what a resolver picks from the enabled options in
  * document order (MultiSelect: the first selected one, a typeahead match; `null`: none).
  */
-export type PendingEdge = "first" | "last" | ((enabled: readonly OrderedOption[]) => string | null);
+export type PendingEdge =
+  | "first"
+  | "last"
+  | ((enabled: readonly CollectionItem[]) => string | null);
 
-export interface ActiveOptionOptions {
+/** What the strategy reads of the registry. */
+export type VirtualFocusRegistry = Pick<CollectionRegistry, "items" | "ordered">;
+
+export interface VirtualFocusOptions {
   /** The Root's popover (`PopoverRootValue`): its shown (deferred) open state and the intent. */
   readonly popover: { readonly deferred: boolean; readonly intended: () => boolean };
-  readonly orderedOptions: OptionRegistry["orderedOptions"];
+  readonly registry: VirtualFocusRegistry;
   /** The Root's `autoHighlight`. */
   readonly autoHighlight: boolean;
   /** The results shown are for an older text: never auto-highlighted. */
@@ -27,7 +39,7 @@ export interface ActiveOptionOptions {
   readonly loading?: () => boolean;
 }
 
-export interface ActiveOption {
+export interface VirtualFocus {
   /** The value of the option `aria-activedescendant` points at, or `null` (urgent state). */
   readonly activeValue: string | null;
   /** The same, for handlers: written together with the state. */
@@ -44,17 +56,53 @@ export interface ActiveOption {
 }
 
 /**
+ * The navigation sequence of virtual focus: the registered options in document order without the
+ * disabled ones, which the arrow keys skip in a popup (listbox.md 5, unlike 17.3 rule 4).
+ */
+export function enabledSequence(registry: VirtualFocusRegistry): CollectionItem[] {
+  return registry.ordered().filter((item) => !item.disabled);
+}
+
+/** `value` when it names a mounted, enabled option; else `null` (what Enter acts on). */
+export function enabledValue(registry: VirtualFocusRegistry, value: string | null): string | null {
+  if (value === null) return null;
+  const entry = registry.items.get(value);
+  return entry !== undefined && !entry.disabled ? value : null;
+}
+
+/**
+ * The option a move reaches from the active one over the enabled sequence (17.3 rule 5, the list
+ * shape's function): `undefined` with no enabled option.
+ */
+export function navigateVirtual(
+  enabled: readonly CollectionItem[],
+  active: string | null,
+  move: ListMove,
+  loop: boolean,
+): CollectionItem | undefined {
+  const index = enabled.findIndex((item) => item.value === active);
+  return enabled[navigateList(enabled.length, index, move, loop)];
+}
+
+/** Brings an option made active into view: the smallest scroll (17.4 rule 5's `nearest`). */
+export function scrollActiveIntoView(item: CollectionItem): void {
+  if (typeof item.element.scrollIntoView === "function") {
+    item.element.scrollIntoView({ block: "nearest" });
+  }
+}
+
+/**
  * The active option of a listbox with virtual focus, Combobox or MultiSelect
  * (design/components/combobox.md 2 and 6.5; multi-select.md B.8): urgent virtual focus,
  * revalidated against the mounted options in a layout effect after every commit.
  */
-export function useActiveOption({
+export function useVirtualFocus({
   popover,
-  orderedOptions,
+  registry,
   autoHighlight,
   stale,
   loading,
-}: ActiveOptionOptions): ActiveOption {
+}: VirtualFocusOptions): VirtualFocus {
   const [activeValue, setActiveValue] = useState<string | null>(null);
   const activeRef = useRef<string | null>(null);
   const setActive = useCallback((next: string | null) => {
@@ -64,7 +112,9 @@ export function useActiveOption({
   const pendingEdgeRef = useRef<PendingEdge | null>(null);
   const autoArmedRef = useRef(true);
 
-  // Revalidation (design 6.5): urgent, in a layout effect after every commit; never dispatches.
+  // Revalidation (combobox.md 6.5): urgent, in a layout effect after every commit; never
+  // dispatches. The document order is read only when an edge or the auto highlight needs it: a
+  // commit that keeps the active option (each keystroke of a search) costs one lookup.
   useLayoutEffect(() => {
     const current = activeRef.current;
     if (!popover.deferred) {
@@ -74,25 +124,27 @@ export function useActiveOption({
       if (current !== null) setActive(null);
       return;
     }
-    const enabled = orderedOptions().filter((option) => !option.disabled);
+    let enabled: CollectionItem[] | null = null;
+    const sequence = (): CollectionItem[] => (enabled ??= enabledSequence(registry));
     let next = current;
     const edge = pendingEdgeRef.current;
-    if (edge !== null && enabled.length > 0 && loading?.() !== true) {
+    if (edge !== null && sequence().length > 0 && loading?.() !== true) {
+      const items = sequence();
       next =
         typeof edge === "function"
-          ? edge(enabled)
-          : (edge === "first" ? enabled[0] : enabled.at(-1))!.value;
+          ? edge(items)
+          : (edge === "first" ? items[0] : items.at(-1))!.value;
       pendingEdgeRef.current = null;
-    } else if (next !== null && !enabled.some((option) => option.value === next)) {
+    } else if (next !== null && enabledValue(registry, next) === null) {
       next = null;
     }
     if (next !== null) {
       // Something is active (keys, hover): nothing to highlight for these results.
       autoArmedRef.current = false;
-    } else if (autoHighlight && autoArmedRef.current && !stale && enabled.length > 0) {
+    } else if (autoHighlight && autoArmedRef.current && !stale && sequence().length > 0) {
       // Only settled results: a stale list's first option is never auto-highlighted, so a fast
-      // Enter commits the typed text or does nothing (design 6.5).
-      next = enabled[0]!.value;
+      // Enter commits the typed text or does nothing (combobox.md 6.5).
+      next = sequence()[0]!.value;
       autoArmedRef.current = false;
     }
     if (next !== current) setActive(next);

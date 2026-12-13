@@ -69,7 +69,9 @@ effect** and unregisters in its cleanup.
    None of these moves focus, except as 17.5 says.
 4. **The navigation sequence** is the registered items in document order, minus the items
    under a collapsed ancestor (Tree; decided from `parent` and the expanded set, not from
-   layout). An `aria-disabled` item is in the sequence (3.10 rule 3).
+   layout). An `aria-disabled` item is in the sequence (3.10 rule 3), except with virtual focus
+   (17.4), whose sequence is the enabled items only (Combobox and MultiSelect skip disabled
+   options; `design/components/listbox.md` 5).
 5. **Shapes.** Navigation is a pure function `(sequence, current, key) → target`, one per shape:
    list (17.7), tree (list plus "to parent" and "to first child"), grid (row and column). Only
    the list function exists until Tree and Grid are designed; the registry entry already carries
@@ -116,7 +118,10 @@ DOM focus. No `aria-activedescendant`, no `data-active`: the item matches `:focu
 **Virtual focus** (Combobox, MultiSelect). DOM focus stays on the input or the trigger; the
 active item is state, `aria-activedescendant` points at it, items show `data-active`. The rules
 are `design/components/combobox.md` 6.5 and 7.1 and `multi-select.md` B.8, unchanged. The two
-strategies share the registry, the item text, the navigation functions and the selection.
+strategies share the registry, the item text, the navigation functions and the selection. A
+virtual-focus collection does not take 17.9's settling (its items mount with the popup's open,
+on the client) and its items register again when `label` or `disabled` changes (the label cache
+learns the new text, combobox.md 2.3); there is no focused item for that to disturb.
 
 Trade-off, stated: with real focus `state.active` does not exist on an item, because exposing it
 would re-render items on every arrow key. Styling uses `:focus-visible`.

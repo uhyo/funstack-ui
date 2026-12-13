@@ -1,8 +1,12 @@
 "use client";
 import { useCallback, useLayoutEffect, useState } from "react";
+import { useLatest } from "../use-latest.js";
+import { itemText } from "./use-collection-registry.js";
+import type { CollectionItemEntry, CollectionRegistry } from "./use-collection-registry.js";
 
-// The label cache of a listbox with a set-valued selection (Combobox, MultiSelect;
-// design/components/combobox.md 2.3 and 15.1, multi-select.md B.7).
+// The label cache of a listbox popup (Combobox, MultiSelect; design/components/combobox.md 2.3
+// and 15.1, multi-select.md B.7): the last text seen for each value, kept after its option
+// unmounts.
 
 const NO_LABELS: ReadonlyMap<string, string> = new Map();
 
@@ -61,4 +65,29 @@ export function useLearnJoinedLabels(
     // oxlint-disable-next-line react/set-state-in-effect -- the cache is a ref map render cannot read
     learn(entries);
   }, [enabled, values, labels, learn]);
+}
+
+/**
+ * The registration of a listbox popup's Option: `registerItem` of the collection registry, then
+ * the Option's text (17.2 rule 4) learnt into `labels` (combobox.md 2.3) and reported to
+ * `onLabel` with the entry it replaced (`undefined`: none). An Option registers again when its
+ * `label` or `disabled` changes, so a refreshed label is learnt then.
+ */
+export function useLearningRegistration(
+  registerItem: CollectionRegistry["registerItem"],
+  labels: Map<string, string>,
+  onLabel?: (value: string, label: string, previous: string | undefined) => void,
+): CollectionRegistry["registerItem"] {
+  const onLabelRef = useLatest(onLabel);
+  return useCallback(
+    (value: string, entry: CollectionItemEntry) => {
+      const unregister = registerItem(value, entry);
+      const label = itemText(entry);
+      const previous = labels.get(value);
+      labels.set(value, label);
+      onLabelRef.current?.(value, label, previous);
+      return unregister;
+    },
+    [registerItem, labels, onLabelRef],
+  );
 }
