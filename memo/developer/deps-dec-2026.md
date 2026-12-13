@@ -47,6 +47,11 @@ jsdom 31 replaced its CSS engine (selectors, cascade, computed style, serialisat
    **Decided (#268, 2026-12-05): docs only.** Field page "Testing in jsdom" gives a `CSS.supports`
    Proxy stub (verified: a consumer-style Field test fails without it, passes with it, on jsdom
    31.0.1); pure-jsdom repro and draft upstream issue in `memo/developer/repro-268/`.
+   **Fixed upstream (2026-12-13):** jsdom 31.1.0 matches `:user-invalid` after a submission
+   attempt; bumped to `^31.2.0`, stub removed from vitest.setup.ts, fallback rows in
+   `src/field/field-fallback.test.tsx`. jsdom 31.1 also added `setPointerCapture` (never sets
+   capture, throws `NotFoundError` for pointer ids other than 1), so `pointer-capture-shim.ts`
+   now overrides it in jsdom.
 2. **`position-area` serialisation (16 rows).** jsdom 31 prints it in grammar order (inline-axis
    keyword first: `span-self-x-end bottom`), as the engines do. The rows compared the written
    keyword order. New helper `serializedStyle(property, value)` (src/__tests__/helpers.tsx) gives

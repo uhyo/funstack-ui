@@ -770,8 +770,8 @@ describe("TextField: keepDraft(message) inside a Field (#300)", () => {
         </Field.Root>
       </form>,
     );
-    // Controlled-like invalid text the action keeps: jsdom's `:user-invalid` fallback is a
-    // submission attempt.
+    // Controlled-like invalid text the action keeps: a submission attempt makes it
+    // `:user-invalid` (jsdom's synthetic typing and blur do not).
     typeText("ab");
     blur();
     await flushMicrotasks(2);

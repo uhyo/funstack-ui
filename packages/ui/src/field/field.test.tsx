@@ -1,13 +1,13 @@
 // Field tests (jsdom), mapped to design/components/field-form.md 13.1.
 //
 // jsdom notes (memo/developer/field-form.md): jsdom implements constraint validation, the
-// `invalid` event, `requestSubmit()` and `form.reset()`, but its selector engine answers `false`
-// for `:user-invalid` without throwing. jsdom 31's `CSS.supports("selector(:user-invalid)")` is
-// true; vitest.setup.ts makes it `false` as in jsdom 30, so the Field runs its fallback here
-// ("`invalid` fired and still invalid", cleared by a reset).
-// The fallback cannot tell a submission attempt from `checkValidity()`, so the
-// `checkValidity()` / `reportValidity()` rows, the changed-then-blurred heuristic and the real
-// focus/bubble behaviour are in `field.browser.test.tsx`.
+// `invalid` event, `requestSubmit()` and `form.reset()`. Since 31.1 it also implements
+// `:user-invalid`, but sets user validity only on a submission attempt (`requestSubmit()`, a submit
+// button's activation), not after a synthetic edit and blur. The Field runs its real path here;
+// the fallback for environments without the selector (jsdom 30, "`invalid` fired and still
+// invalid", cleared by a reset) is in `field-fallback.test.tsx`. The `reportValidity()` rows, the
+// changed-then-blurred heuristic and the real focus/bubble behaviour are in
+// `field.browser.test.tsx`.
 //
 // N/A rows (conventions 10.1): sync / async action, optimistic, rejection, overlap, superseded
 // rejection, controlled parity, post-await, suspending content, platform path dispatches and

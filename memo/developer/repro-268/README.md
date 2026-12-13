@@ -10,6 +10,18 @@ npm install
 node repro.mjs   # exit code 1 while jsdom claims support it does not have
 ```
 
+## Outcome (2026-12-13): fixed in jsdom 31.1.0
+
+jsdom/jsdom#4484 ("Implement `:user-invalid` / `:user-valid`") closed 2026-12-10; jsdom 31.1.0
+(release note: "Added support for `:user-valid` and `:user-invalid` after a submit button is
+activated or `form.requestSubmit()` is called") and 31.2.0 pass every required row of `repro.mjs`
+(checked with npm aliases for 31.0.1, 31.1.0 and 31.2.0 side by side: 31.0.1 fails 3 of 5, 31.1.0
+and 31.2.0 fail 0 of 5; the synthetic type-clear-blur row stays `false`, n/a). The draft upstream
+issue below was never needed. `packages/ui` moved to jsdom `^31.2.0` (branch `dev/268`): the
+`CSS.supports` stub left `src/__tests__/vitest.setup.ts`, the fallback rows moved to
+`src/field/field-fallback.test.tsx`, and the Field docs page tells jsdom 31.0.x users to upgrade
+(the stub stays there for those who cannot). This folder still pins 31.0.1 to keep the repro.
+
 ## What it checks
 
 A document with a `required` `<input>` in a `<form>` (plus a submit button and an

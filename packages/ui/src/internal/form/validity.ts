@@ -145,10 +145,12 @@ let userInvalidSupport: boolean | undefined;
  * Detected with `CSS.supports("selector(:user-invalid)")` rather than by `matches()` throwing:
  * jsdom's selector engine knows the name and silently answers `false` (it does not throw). jsdom
  * 30 and earlier report `false` here, so the fallback engages there and nowhere else
- * (memo/developer/field-form.md). jsdom 31 reports `true` but never matches the selector, so the
- * fallback stays off and errors never show on a submission attempt: consumers stub `CSS.supports`
- * in their test setup (the Field docs page, "Testing in jsdom"; #268, repro in
- * memo/developer/repro-268), as our own src/__tests__/vitest.setup.ts does.
+ * (memo/developer/field-form.md). jsdom 31.1 and later implement the selector (user validity is
+ * set by a submission attempt, `form.requestSubmit()` or a submit button's activation), so the
+ * real path runs there. jsdom 31.0.x reports `true` but never matches the selector, so errors never
+ * show on a submission attempt: consumers upgrade jsdom or stub `CSS.supports` in their test setup
+ * (the Field docs page, "Testing in jsdom"; #268, repro in memo/developer/repro-268). The fallback
+ * rows are in src/field/field-fallback.test.tsx.
  */
 export function supportsUserInvalid(): boolean {
   if (userInvalidSupport === undefined) {
@@ -162,6 +164,11 @@ export function supportsUserInvalid(): boolean {
     }
   }
   return userInvalidSupport;
+}
+
+/** Forgets the decision of {@link supportsUserInvalid}, so a test can stub `CSS.supports`. */
+export function resetUserInvalidSupport(): void {
+  userInvalidSupport = undefined;
 }
 
 /** An element that takes part in constraint validation. */
