@@ -652,3 +652,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-13 #319 design decisions approved (no clear on re-pick, arrows reach disabled, pick order, TagGroup v1 plain list). CLAUDE.md now lists collection.md and nested-popups.md (user OK). Next: dev-319 base + Listbox.
 2026-12-13 #319 step 1 merged (4fba2029): Listbox + collection base. 2 review rounds (SSR busy/empty, O(n^2) focus repair, selective hydration). #319 stays open for step 2 (Combobox/MultiSelect migration), TagGroup, Tree. Unreleased on master.
 2026-12-13 0.1.0-beta.19 RELEASED (latest=beta=beta.19; publish+deploy green). Contains Listbox + collection base (#319 step 1). Next: ask user — #319 step 2 + TagGroup design.
+2026-12-13 #319 step 2 merged (755e5139) without separate review (pure refactor; suites unchanged; CI 49059555615 green). TagGroup design 7b98bfb8 awaiting user's 4 answers.
