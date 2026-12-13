@@ -64,6 +64,7 @@
     "./slider": "./dist/slider/index.mjs",
     "./switch": "./dist/switch/index.mjs",
     "./tabs": "./dist/tabs/index.mjs",
+    "./tag-group": "./dist/tag-group/index.mjs",
     "./text-field": "./dist/text-field/index.mjs",
     "./toast": "./dist/toast/index.mjs",
     "./toggle": "./dist/toggle/index.mjs",

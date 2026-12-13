@@ -24408,3 +24408,99 @@ error and focuses, a reset clears it, and `checkValidity()` counts as an attempt
 fallback. jsdom 31.1 also added `setPointerCapture` and friends that never set capture and throw
 `NotFoundError` for any pointer id but 1, so `src/__tests__/pointer-capture-shim.ts` now installs
 in jsdom over the native methods (before: only where they were missing).
+
+## 2026-12-13, #319: TagGroup, implementation notes (`dev/tag-group`)
+
+Step 3 of the #319 plan: `TagGroup` (`@funstack/ui/tag-group`), on the plan of "2026-12-13, #319:
+TagGroup (design)".
+
+**Amended.**
+
+- `design/components/tag-group.md` 1, 2, 8, 12 and `design/collection.md` 17.8: `TagGroup.Tag`
+  has no `transition` prop, and 17.8 has no exception. The design entry set the condition ("if a
+  consumer boundary does animate, the prop and the 17.8 exception go"); the browser check met it.
+  Measured in Chromium and Firefox (`tag-group.browser.test.tsx`, CI for WebKit): a consumer's
+  keyed `<ViewTransition>` around a Tag stays mounted while the Tag renders nothing, and the
+  returning `<li>` of a rolled-back removal gets a `::view-transition-new` image in it, exactly as
+  with a boundary inside the Tag; an app-side removal in a transition plays its exit. The exit
+  the prop was for never plays either way: React 19.3 renders a `useOptimistic` update in the
+  sync lane (`dispatchOptimisticSetState`, lane 2), and a sync commit starts no view transition,
+  so the press's commit hides the tag without animating whatever boundary there is. With no
+  `transition` prop the dispatch adds no instance type (5.1), as Listbox's.
+- `design/components/tag-group.md` 2: `removeAction`'s details are
+  `TagGroupRemoveDetails & Rejectable`, as every action's (2.4.1).
+- `design/components/tag-group.md` 3: overlapping removals. React entangles the async actions, so
+  a rejected removal's tag returns when the last overlapping removal settles (the rollback of a
+  set-valued owner, 2.5), not at its own rejection.
+
+**Implementation notes.**
+
+- *Plan step 1.* The repair of 17.5 is `internal/collection/use-focus-repair.ts`
+  (`useFocusRepair`), out of `use-real-focus.ts`: a `targetOf(item)` (Listbox: the item;
+  TagGroup: the tag's enabled Remove, else not a destination), an `onContainer` fallback
+  (Listbox: the hand-over of 17.4 rule 4; TagGroup: none, focus stays on the List) and
+  `handOverOnRegister` (TagGroup: off, so a returning tag takes no focus). `useRealFocus` calls
+  it; the Listbox, Combobox and MultiSelect suites pass unchanged.
+- *Plan step 2.* `useRegistrySettled(registry, selectors)` takes the item and `Status` selectors
+  of the 17.9 scan (default: Listbox's); TagGroup passes `:scope > li` and no `Status`.
+- *Plan step 3.* `combobox/chip-text.ts` became `internal/tag-removal.ts`: `tagText`, the default
+  `"… removed"` string and `removalCandidates` (next, then previous nearest first), used by
+  `Combobox.Chips` (its focus repair and announcement) and TagGroup; Combobox's behaviour and
+  suites are unchanged.
+- *The removal* runs through `useActionTrigger` (the error routing of 2.4: the latest rejection
+  to the boundary, a superseded one to `reportError`, `details.reject()` to neither) with the
+  removing set in `useOptimistic`; the label is read and announced in the press, before the
+  dispatch hides the Tag.
+- *Memo-safe views (17.8).* `TagGroup.Tag` is a thin subscriber that renders nothing for a value
+  in the removing set and otherwise a memoized view; `TagGroup.Remove` reads a second context
+  that changes only with `hasAction`. A removal renders no other tag's content and no other
+  Remove (jsdom row).
+- *Remove outside a Tag* is a development warning (the test plan), not a throw as
+  `Combobox.ChipRemove`; it renders an inert button.
+- Mutation checks (jsdom, `tag-group.test.tsx`): no repair, 7 rows fail; a disabled Remove taken
+  as a destination, 1; the removing set as plain state (no rollback), 12; no announcement, 3;
+  `Empty` without the 17.9 settling, 3; the text without skipping the Remove, 3; the Tag view not
+  memoized, 1.
+
+## 2026-12-13, #319: TagGroup, review fixes (`dev/tag-group`)
+
+The review of the first TagGroup commit. Amended rules:
+
+- `design/collection.md` 17.9: unregistered server content holds the settling only on a
+  **hydrating mount**, and only **inside a Suspense boundary of the server HTML** (`<!--$-->` ...
+  `<!--/$-->`) none of whose items has registered. Before, the first attach scanned on a client
+  mount too, and any unregistered element matching the item selector counted: a TagGroup List
+  with the consumer's own `<li>` ("Add label", "+3 more") never became empty, and a Listbox List
+  with a `role="none"` element of the consumer's and no `Status` never did either. Content
+  outside every boundary hydrated with the container, and a boundary with a registered item has
+  hydrated, so an unregistered element there is the consumer's. The hydrating-mount check comes
+  from `useHydratedMount` (captured at mount); a client render emits no boundary markers, so the
+  boundary rule alone already ignores a client mount, and the check spares the scan. Stated
+  residue: a boundary whose server HTML holds only the consumer's own matching elements and no
+  item keeps the registry unsettled until it leaves the DOM (nothing signals that such a boundary
+  hydrated).
+- `design/components/tag-group.md` 1, 7: the List may hold the consumer's own `<li>` items; they
+  are not tags and do not count for `Empty`.
+- `design/components/tag-group.md` 3: a rejected removal's error is routed as every action's
+  (conventions 2.4): the latest removal's to the error boundary, a superseded one's to
+  `reportError`. The text said every rejection reached the boundary.
+- `design/components/tag-group.md` 1 and the test plan of "2026-12-13, #319: TagGroup (design)":
+  `TagGroup.Remove` outside a `Tag` **throws** ("TagGroup.Remove must be rendered inside a
+  TagGroup.Tag."), as `Combobox.ChipRemove` and conventions 1.1 (a missing owner throws), instead
+  of the development warning of the test plan and of the implementation notes entry.
+- `design/components/tag-group.md` 1, 6: `Empty` has an `id`, and while it renders the List's
+  `aria-describedby` names it (token-merged), as Listbox's: focus that waits on the empty List
+  after the last removal hears the `Empty` text. `Empty` registers its presence, so a TagGroup
+  without one adds no reference.
+- `design/components/tag-group.md` 2: `announceRemoved`'s `state` is the Root's state before the
+  removal (`removing` does not list it yet), as it is called in the press before the dispatch.
+
+Rows added (jsdom): a client mount with a non-Tag `<li>` (Empty after the last tag goes); a
+hydration with one in the shell; one in a late Suspense boundary beside its tags (busy until
+the boundary hydrates, then settled); a Listbox client mount with a consumer `role="none"`
+element (fails on the previous scan); a superseded removal's thrown error to `reportError` and
+the latest one's to the boundary; walkthrough 5 (the action refetches and the tags suspend in
+its transition: the old tags minus the hidden one stay, no fallback); `Empty` describing the
+List, token-merged, and none without an `Empty`; `Remove` outside a `Tag` throws. Mutation
+checks: the boundary rule removed, 2 rows fail; a registered item not marking its boundary
+hydrated, 1.

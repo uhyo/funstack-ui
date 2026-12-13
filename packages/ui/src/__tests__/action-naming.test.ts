@@ -198,6 +198,12 @@ type PublicProps = {
   ListboxRootMultipleProps: UI.ListboxRootMultipleProps;
   ListboxRootCommonProps: UI.ListboxRootCommonProps;
   ListboxStatusProps: UI.ListboxStatusProps;
+  TagGroupRootProps: UI.TagGroupRootProps;
+  TagGroupLabelProps: UI.TagGroupLabelProps;
+  TagGroupListProps: UI.TagGroupListProps;
+  TagGroupTagProps: UI.TagGroupTagProps;
+  TagGroupRemoveProps: UI.TagGroupRemoveProps;
+  TagGroupEmptyProps: UI.TagGroupEmptyProps;
   NavigationMenuItemProps: UI.NavigationMenuItemProps;
   NavigationMenuLinkProps: UI.NavigationMenuLinkProps;
   NavigationMenuListProps: UI.NavigationMenuListProps;
@@ -381,6 +387,12 @@ const listedKeys = {
   ListboxRootMultipleProps: true,
   ListboxRootCommonProps: true,
   ListboxStatusProps: true,
+  TagGroupRootProps: true,
+  TagGroupLabelProps: true,
+  TagGroupListProps: true,
+  TagGroupTagProps: true,
+  TagGroupRemoveProps: true,
+  TagGroupEmptyProps: true,
   NavigationMenuItemProps: true,
   NavigationMenuLinkProps: true,
   NavigationMenuListProps: true,

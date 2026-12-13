@@ -1,0 +1,66 @@
+.tg-demo {
+  --tg-accent: #2563eb;
+}
+.tg-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0.25em 0;
+  padding: 0;
+  list-style: none;
+}
+.tg-list:focus-visible {
+  outline: 2px solid var(--tg-accent);
+  outline-offset: 2px;
+}
+.tg-list[data-pending] {
+  cursor: progress;
+}
+.tg-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0.1em 0.2em 0.1em 0.6em;
+  border: 1px solid #ccc;
+  border-radius: 999px;
+}
+.tg-remove {
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  cursor: pointer;
+}
+.tg-remove:focus-visible {
+  outline: 2px solid var(--tg-accent);
+}
+.tg-muted {
+  color: #666;
+}
+.tg-error-box {
+  color: #b91c1c;
+}
+::view-transition-new(.tg-in) {
+  animation: 200ms ease-out both tg-fade-in;
+}
+::view-transition-old(.tg-out) {
+  animation: 200ms ease-in both tg-fade-out;
+}
+@keyframes tg-fade-in {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+@keyframes tg-fade-out {
+  to {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

@@ -205,9 +205,9 @@ Section 3.10 rules 1, 2, 3 and 5 apply as written. In addition:
   loading.
 - **No library `<ViewTransition>` per item**, and no `transition` prop on items. A consumer who
   wants reorders or removals animated wraps its own keyed `<ViewTransition>` around each item;
-  the value dispatch carries the component's transition types (5.3). The exception is
-  `TagGroup.Tag`, which unmounts its own element for an optimistic removal and so is the only
-  place its boundary can be (`design/components/tag-group.md` 8).
+  the value dispatch carries the component's transition types (5.3). That includes
+  `TagGroup.Tag`: the consumer's boundary stays mounted while the Tag renders nothing, and
+  animates the tag's return (`design/components/tag-group.md` 8).
 - **Default for long collections: every item in the DOM.** Find-in-page, the accessibility
   tree, typeahead, ranges and select-all then work over real elements, and no `aria-setsize` is
   needed. The docs give the CSS recipe (`content-visibility: auto` with `contain-intrinsic-size:
@@ -232,12 +232,18 @@ Items register in layout effects, so the server render and the hydrating one cou
 the registry has **settled** the container is **busy** (`aria-busy="true"`) and **not empty**
 (no `data-empty`, no `Empty`): the server cannot tell a list of items from an empty one, and a
 server-rendered Suspense fallback is then announced as loading. The registry settles at its
-first commit, unless the container then holds server content that has not registered: an item
-element (`role="option"`, `treeitem`, ...) or a `Status` row (`role="none"`) with no `Status`
-registered, outside an `<Activity>`-hidden subtree. That is a Suspense boundary inside the
-container that selective hydration has not reached yet (its server options, or its server
-fallback in a streamed boundary still pending). It settles once a commit's registrations, or a
-change of the container's subtree, leave no such content. Both checks run before paint.
+first commit, unless that commit hydrates and the container then holds server content that has
+not registered: an item element (`role="option"`, `treeitem`, a TagGroup's `<li>`) or a `Status`
+row (`role="none"`) with no `Status` registered, outside an `<Activity>`-hidden subtree, **inside
+a Suspense boundary of the server HTML** (`<!--$-->` ... `<!--/$-->`) none of whose items has
+registered. That is a boundary selective hydration has not reached yet (its server options, or
+its server fallback in a streamed boundary still pending). Content outside every boundary
+hydrated with the container, and a boundary with a registered item has hydrated: an unregistered
+element there is the consumer's own (a non-option `role="none"` row, a TagGroup's "Add" `<li>`)
+and never holds the settling. A client mount scans nothing. It settles once a commit's
+registrations, or a change of the container's subtree, leave no such content. Both checks run
+before paint. Residue: a boundary whose server HTML holds only the consumer's own elements
+matching the item selector, and no item, keeps the registry unsettled until it leaves the DOM.
 
 ### 17.10 Layering
 

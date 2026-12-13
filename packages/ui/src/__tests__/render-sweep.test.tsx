@@ -28,6 +28,7 @@ import { Form } from "../form/index.js";
 import { HoverCard } from "../hover-card/index.js";
 import { Menu } from "../menu/index.js";
 import { Listbox } from "../listbox/index.js";
+import { TagGroup } from "../tag-group/index.js";
 import { Menubar } from "../menubar/index.js";
 import { Meter } from "../meter/index.js";
 import { MultiSelect } from "../multi-select/index.js";
@@ -149,6 +150,11 @@ const RENDER_PARTS: Record<RenderPart, true> = {
   "Listbox.GroupLabel": true,
   "Listbox.Empty": true,
   "Listbox.Status": true,
+  "TagGroup.Label": true,
+  "TagGroup.List": true,
+  "TagGroup.Tag": true,
+  "TagGroup.Remove": true,
+  "TagGroup.Empty": true,
   "NavigationMenu.Root": true,
   "NavigationMenu.List": true,
   "NavigationMenu.Item": true,
@@ -666,6 +672,29 @@ const TREES: readonly SweepTree[] = [
           </Listbox.Group>
         </Listbox.List>
       </Listbox.Root>
+    ),
+  },
+  {
+    name: "TagGroup (with tags)",
+    ui: (r) => (
+      <TagGroup.Root removeAction={() => {}}>
+        <TagGroup.Label render={r("TagGroup.Label", "div")}>Labels</TagGroup.Label>
+        <TagGroup.List render={r("TagGroup.List", "ul")}>
+          <TagGroup.Tag value="bug" render={r("TagGroup.Tag", "li")}>
+            bug
+            <TagGroup.Remove render={r("TagGroup.Remove", "button")} aria-label="Remove bug" />
+          </TagGroup.Tag>
+        </TagGroup.List>
+      </TagGroup.Root>
+    ),
+  },
+  {
+    name: "TagGroup (empty)",
+    ui: (r) => (
+      <TagGroup.Root>
+        <TagGroup.List />
+        <TagGroup.Empty render={r("TagGroup.Empty", "div")}>No labels</TagGroup.Empty>
+      </TagGroup.Root>
     ),
   },
   {
@@ -1277,6 +1306,40 @@ const UNAVAILABLE_ROWS: readonly UnavailableRow[] = [
     ),
   },
   {
+    part: "TagGroup.Remove",
+    sources: ALL,
+    ui: (a) => (
+      <TagGroup.Root disabled={a.owner} removeAction={a.action}>
+        <TagGroup.List>
+          <TagGroup.Tag value="bug">
+            bug
+            <TagGroup.Remove
+              aria-label="Remove bug"
+              disabled={a.disabled}
+              render={a.render}
+              {...a.pass}
+            />
+          </TagGroup.Tag>
+        </TagGroup.List>
+      </TagGroup.Root>
+    ),
+  },
+  {
+    part: "TagGroup.Remove",
+    context: "in a disabled Tag",
+    sources: ["owner"],
+    ui: (a) => (
+      <TagGroup.Root removeAction={a.action}>
+        <TagGroup.List>
+          <TagGroup.Tag value="bug" disabled={a.owner}>
+            bug
+            <TagGroup.Remove aria-label="Remove bug" render={a.render} {...a.pass} />
+          </TagGroup.Tag>
+        </TagGroup.List>
+      </TagGroup.Root>
+    ),
+  },
+  {
     part: "Combobox.ChipRemove",
     sources: ["owner", "element"],
     ui: (a) => (
@@ -1438,6 +1501,11 @@ const UNAVAILABLE_PARTS: Record<DisabledPart, "row" | { readonly exempt: string 
   "MultiSelect.Option": "row",
   "Listbox.Root": { exempt: "owner: the Listbox.Option rows (Root disabled)" },
   "Listbox.Option": "row",
+  "TagGroup.Root": { exempt: "owner: the TagGroup.Remove rows (Root disabled)" },
+  "TagGroup.Tag": {
+    exempt: "owner: the TagGroup.Remove row in a disabled Tag; the <li> acts on no click",
+  },
+  "TagGroup.Remove": "row",
   "NavigationMenu.Trigger": "row",
   "NumberField.Root": { exempt: "owner: the Increment and Decrement rows" },
   "NumberField.Increment": "row",

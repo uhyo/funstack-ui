@@ -1,0 +1,55 @@
+/* TagGroup: the List is a plain <ul>, each Tag an <li> with a real <button> to remove it. The
+   List takes focus (tabindex=-1) only when the last removable tag went: style its ring too. */
+
+.demo-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.demo-tags:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.demo-tags[data-pending] {
+  cursor: progress;
+}
+.demo-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0.15em 0.25em 0.15em 0.6em;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-bg-secondary);
+  font-size: 0.9em;
+}
+.demo-tag-dot {
+  inline-size: 0.6em;
+  block-size: 0.6em;
+  border-radius: 50%;
+  background: var(--tag-color, currentColor);
+}
+.demo-tag-remove {
+  padding: 0 0.4em;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--color-text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+.demo-tag-remove:hover {
+  color: var(--color-text);
+}
+.demo-tag-remove:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+.demo-tag-remove:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
