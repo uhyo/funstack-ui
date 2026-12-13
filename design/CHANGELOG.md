@@ -24369,3 +24369,20 @@ sequence instead of their own index arithmetic.
   noise.
 - The duplicate-value development error of Combobox and MultiSelect is the registry's: its first
   sentence is unchanged ("two options have the value"); the second now reads as Listbox's.
+
+## 2026-12-13, #319: TagGroup accepted
+
+Decided by the user on 2026-12-13, on the four questions of the design ("2026-12-13, #319:
+TagGroup (design)"). All four recommendations stand, so no rule changes;
+`design/components/tag-group.md` goes from proposed to accepted.
+
+1. The app holds the tags and renders them; the Root takes `removeAction(value, details)`. No
+   library-held `value`, no hidden inputs (tag-group.md 1, 2, 7).
+2. Removal is optimistic: the tag disappears at once and returns when the action fails
+   (tag-group.md 3).
+3. The app supplies the remove button's accessible name; a development warning when it is
+   missing. The library ships no "Remove" string (tag-group.md 6).
+4. No Delete or Backspace on a remove button in v1 (tag-group.md 4, 9).
+
+Step 2 of the #319 plan (the Combobox / MultiSelect migration) is merged, so the implementation
+plan of the design entry can start.

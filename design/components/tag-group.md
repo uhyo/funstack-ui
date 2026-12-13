@@ -1,6 +1,6 @@
 # TagGroup
 
-Status: **proposed** (#319), not implemented. The v1 shape was decided by the user on
+Status: **accepted** (#319; decided by the user on 2026-12-13), not implemented yet. The v1 shape was decided by the user on
 2026-12-13: a plain list with a real remove button per tag, no arrow keys between tags.
 
 Inputs: `docs/vision.md`, `design/conventions.md`, `design/collection.md` (17.2, 17.3, 17.5,
