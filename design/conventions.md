@@ -106,7 +106,8 @@ anatomy section says what the part renders there; this table fixes what the name
 | `CheckboxItem` / `RadioItem` / `RadioGroup` | Checkable entries of a menu: a `CheckboxItem` owns a `checked` state, a `RadioGroup` owns a `value` that its `RadioItem`s select (Menu). State owners, not pure triggers: no `whilePending` (2.5.1). | `button[role=menuitemcheckbox]` / `button[role=menuitemradio]` / `div[role=group]` |
 | `Chips` / `Chip` / `ChipRemove` | The selected values of a set-valued text control shown as removable entries (Combobox `multiple`): the list, one entry per value (`value` required), and the button inside an entry that removes it. | `div` / `div` / `button` |
 | `Tag` / `Remove` | An entry of a list the consumer owns, and the button inside it that removes it (TagGroup). `Tag` renders nothing while its removal is optimistic. | `li` / `button` |
-| `Indicator` | Purely visual element that tracks state: the active tab marker; the fill of a Slider, Progress or Meter, sized by the consumer's CSS from the Root's custom properties. | `span` |
+| `Row` | The focusable element of an item that also holds other parts (Tree: the `treeitem`, beside the item's `Group`). | `div` |
+| `Indicator` | Purely visual element that tracks state: the active tab marker; the fill of a Slider, Progress or Meter, sized by the consumer's CSS from the Root's custom properties. In a Tree `Row` it is the branch's chevron and also the pointer's target for opening and closing the branch (hidden from assistive technology; `design/components/tree.md` 1). | `span` |
 | `Label` | Names the owner, in the form the owner's element needs: `<legend>` as the first child of a `<fieldset>` Root (RadioGroup, CheckboxGroup); `label[for]` for an input surface (Combobox, NumberField, a one-thumb Slider, Field's control) or a button surface whose forwarded click it turns into focus (MultiSelect's Trigger, as a label on a `<select>` focuses it); `label[id]` or `span[id]` referenced through `aria-labelledby` where the owner is a group or is not labelable (a multi-thumb Slider, a Field's group control, Progress, Meter). | `label` / `legend` / `span` |
 | `Input` | A text field that is the owner's surface for `data-pending` and holds an urgent state (2.6): Combobox's `input[role=combobox]` (`inputValue`), NumberField's visible `input[type=text][inputmode]` (the draft text), which renders the hidden native number input right after it; OTPField's one `input[type=text][autocomplete=one-time-code]` (the code's text), which is also the form control and covers its Root with transparent text. | `input` |
 | `Parent` | A mixed-state checkbox that controls a subset of a CheckboxGroup (`values`): its state is derived from the group's optimistic set and its click dispatches for the whole subset. Never submitted (no `name`). | `input[type=checkbox]` |
@@ -2494,6 +2495,9 @@ keepMounted?: boolean | "until-found";
 | `true` | rendered inside `<Activity mode="hidden">` | DOM and state preserved, effects torn down, pre-rendered at low priority. The mode change happens inside the library's transition so nested `<ViewTransition>` boundaries get enter/exit. |
 | `"until-found"` | rendered with `hidden="until-found"` | Find-in-page and text fragments reveal it; the `beforematch` event dispatches the matching change action. Uses the ref-based upgrade from section 7.4 because react-dom serialises `hidden` as a boolean. Incompatible with `<Activity>` on the same element, hence a separate value rather than a second boolean. |
 
+`Tree.Group` takes `boolean` only: the children of a closed branch, not rendered or kept in a
+hidden `<Activity>` (`design/components/tree.md` 3).
+
 Tabs defines the semantics. Accordion and Collapsible have no `keepMounted`: their Panel is
 always mounted because `<details>` keeps its content in the DOM and reveals it on find-in-page
 natively (`design/components/accordion.md` 4.4, `design/components/collapsible.md` 4.3). Future content regions that hide content via library
@@ -3313,6 +3317,7 @@ Every component has a row:
 | MultiSelect | `fsui-multi-select`, `fsui-multi-select-open`, `fsui-multi-select-close` (Root open state); `fsui-multi-select-select` (a value dispatch whose `details.added` is non-empty), `fsui-multi-select-deselect` (`details.removed` non-empty; a reset may carry both) |
 | Listbox | `fsui-listbox`; `fsui-listbox-select` (a value dispatch that selects: every single-mode dispatch, and with `multiple` one whose `details.added` is non-empty), `fsui-listbox-deselect` (`multiple`: `details.removed` non-empty; a range or a reset may carry both) |
 | TagGroup | `fsui-tag-group`, `fsui-tag-group-remove` (every `removeAction` dispatch) |
+| Tree | `fsui-tree`; `fsui-tree-open` / `fsui-tree-close` (an open dispatch whose `details.added` / `details.removed` is non-empty; `*` and a rollback may carry several values); `fsui-tree-select` / `fsui-tree-deselect` (a value dispatch, as Listbox) |
 | Slider | `fsui-slider`, `fsui-slider-change` (each step), `fsui-slider-commit` (each gesture's commit) |
 | NumberField | `fsui-number-field`, `fsui-number-field-change` (each step), `fsui-number-field-commit` (each gesture's commit) |
 | TextField | `fsui-text-field`, `fsui-text-field-commit` (each `valueCommitAction` run) |
@@ -3956,6 +3961,7 @@ nor removes it.
 | `Combobox.Root multiple` | `readonly V[]` | `V[]` | `details.added` / `removed`, `state.value` |
 | `Listbox.Root` | `V \| null` | `V \| null` (a form reset to no default) | `state.value` |
 | `Listbox.Root multiple` | `readonly V[]` | `V[]` | `details.added` / `removed`, `state.value` |
+| `Tree.Root` | `open`: `readonly V[]`; `value`: none, `V \| null` or `readonly V[]` by `selectionMode` | `V[]` (open); `V \| null` or `V[]` (value) | `details.added` / `removed`, `state.open`, `state.value` |
 
 A `null` in the consumer's own type is not part of `V`: `value={state}` with `state: Visibility
 | null` infers `V = Visibility`. Not generic: `Slider` (generic over its shape already),

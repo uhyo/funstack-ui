@@ -20,7 +20,7 @@ focus (or an active mark) between the items and, in most of them, holds a select
 | Component | Focus strategy (17.4) | Selection (17.6) | Shape |
 | --- | --- | --- | --- |
 | `Listbox` | real focus | single or multiple | list |
-| `Tree` (designed after Listbox) | real focus | none, single or multiple; plus `expanded` | tree |
+| `Tree` | real focus | none, single or multiple; plus the `open` set | tree |
 | `Grid` (second wave) | real focus | rows | rows and cells |
 | `TagGroup` (designed after Listbox) | none: each remove button is a Tab stop | none in v1 | list; uses 17.5 only |
 | `Combobox`, `MultiSelect` | virtual (`aria-activedescendant`) | as designed | list in a popup |
@@ -67,15 +67,19 @@ effect** and unregisters in its cleanup.
    transition that changes the data, with an optimistic removal and its rollback, and inside an
    `<Activity>` that hides (React runs the layout cleanups, so hidden items are not items).
    None of these moves focus, except as 17.5 says.
-4. **The navigation sequence** is the registered items in document order, minus the items
-   under a collapsed ancestor (Tree; decided from `parent` and the expanded set, not from
-   layout). An `aria-disabled` item is in the sequence (3.10 rule 3), except with virtual focus
+4. **The navigation sequence** is the registered items in document order. In a Tree the items
+   of a closed branch are not in it because they are not mounted, or are inside a hidden
+   `<Activity>` (rule 3); nothing is filtered by the open set, so what the keys reach is
+   exactly what is shown. An `aria-disabled` item is in the sequence (3.10 rule 3), except with virtual focus
    (17.4), whose sequence is the enabled items only (Combobox and MultiSelect skip disabled
    options; `design/components/listbox.md` 5).
 5. **Shapes.** Navigation is a pure function `(sequence, current, key) → target`, one per shape:
-   list (17.7), tree (list plus "to parent" and "to first child"), grid (row and column). Only
-   the list function exists until Tree and Grid are designed; the registry entry already carries
-   what they need (`parent`).
+   list (17.7), tree, grid (row and column; with Grid). The **tree** function is the list
+   function over the same sequence plus two moves read from each entry's `parent`: "to parent"
+   (the entry whose value is the current item's `parent`) and "to first child" (the first entry
+   after the current one whose `parent` is the current item). It decides no opening or closing:
+   the component asks it for a move only after its own open state said the key is a move
+   (`design/components/tree.md` 5).
 
 ### 17.4 The active item: two strategies
 
@@ -145,14 +149,19 @@ data, by an optimistic removal, or by a parent collapsing. Every engine then dro
    new items registered, the container hands focus to the entry item (17.4 rule 4).
 3. **An item that comes back does not take focus** (a rolled-back removal), except through 17.4
    rule 4 when focus is waiting on the container.
-4. **A collapsing parent** (Tree): focus inside the collapsing subtree moves to the parent item,
-   not to the next one.
+4. **In a Tree** the destination follows the hierarchy instead of rule 1's order: the removed
+   item's next sibling (the next surviving item with the same `parent`), else its previous
+   sibling, else its parent item, and the same from the parent upward when the parent is gone
+   too; the container last. A branch that closes around focus removes every sibling, so focus
+   lands on the closed branch's item.
 
 ### 17.6 Selection
 
 1. **Modes.** None, single, or multiple. `multiple` is a Root prop, fixed at mount, and selects
    the value type: `V | null` (single) or `readonly V[]` (multiple), as `Combobox.Root`
-   (9.4.1).
+   (9.4.1). A collection that can also select nothing (Tree) names the mode instead:
+   `selectionMode`, `"none"` (default) / `"single"` / `"multiple"`, fixed at mount, with the same
+   value types.
 2. **A selection change is a request**: `valueChangeAction(next, details)` in the Root's
    transition, optimistic, awaited, rolled back on rejection (2.3, 3.2). Multiple selection is
    `useMultipleSelection` unchanged: a patch reducer, `details.added` / `details.removed`,
@@ -196,18 +205,23 @@ Section 3.10 rules 1, 2, 3 and 5 apply as written. In addition:
 - **Ctrl+A / Meta+A** is the one modified key a collection takes (an exception to 3.10 rule
   2), and only with multiple selection.
 - **Escape is not handled**: it reaches an enclosing Dialog or Popover.
+- **A Tree** adds the horizontal arrows (open, close, to the first child, to the parent;
+  mirrored under `rtl`) and `*` (`design/components/tree.md` 5).
 
 ### 17.8 Async, transitions, large collections
 
 - **Loading.** A `Status` part inside the container is the consumer's Suspense fallback and
   marks the collection as loading: `aria-busy="true"`, `Empty` stays hidden, the entry item
-  waits (17.4 rule 4). `Empty` renders its children only when no item is mounted and nothing is
+  waits (17.4 rule 4). In a Tree a `Status` inside a branch's `Group` marks that Group
+  only. `Empty` renders its children only when no item is mounted and nothing is
   loading.
 - **No library `<ViewTransition>` per item**, and no `transition` prop on items. A consumer who
   wants reorders or removals animated wraps its own keyed `<ViewTransition>` around each item;
   the value dispatch carries the component's transition types (5.3). That includes
   `TagGroup.Tag`: the consumer's boundary stays mounted while the Tag renders nothing, and
-  animates the tag's return (`design/components/tag-group.md` 8).
+  animates the tag's return (`design/components/tag-group.md` 8). `Tree.Group` is not an item
+  but a content region rendered from the deferred open state, and has the `transition` prop of
+  every content region (`design/components/tree.md` 9).
 - **Default for long collections: every item in the DOM.** Find-in-page, the accessibility
   tree, typeahead, ranges and select-all then work over real elements, and no `aria-setsize` is
   needed. The docs give the CSS recipe (`content-visibility: auto` with `contain-intrinsic-size:

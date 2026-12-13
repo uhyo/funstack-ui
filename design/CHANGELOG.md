@@ -24504,3 +24504,109 @@ its transition: the old tags minus the hidden one stay, no fallback); `Empty` de
 List, token-merged, and none without an `Empty`; `Remove` outside a `Tag` throws. Mutation
 checks: the boundary rule removed, 2 rows fail; a registered item not marking its boundary
 hydrated, 1.
+
+## 2026-12-13, #319: Tree (design)
+
+`design/components/tree.md` (status: proposed): an ARIA `tree` with real focus on the
+collection base, on the research's verdict (`docs/research/collection-base.md` 3: `tree` for
+plain items, `treegrid` only for rows with controls or columns, nested `<details>` is a
+disclosure outline and not a tree).
+
+**Amended.** `design/collection.md` 17.1 (the Tree row), 17.3 rule 4 (the sequence is the
+registered items; a closed branch's items are simply not mounted, so nothing is filtered by the
+open set), 17.3 rule 5 (the tree navigation function), 17.5 rule 4 (the tree's repair order),
+17.6 rule 1 (`selectionMode`), 17.7 and 17.8 (pointers to tree.md). conventions 1.1 (`Row`; the
+Tree meaning of `Indicator`), 3.7 (`Tree.Group keepMounted`), 5.3 (the Tree types), 9.4.1 (the
+Tree row).
+
+**Decisions the architect made, and why.**
+
+- *The `treeitem` is a Row; the Group is its sibling.* A treeitem's name is its content, so a
+  Group inside it would make a branch's name its whole subtree and stretch its focus ring over
+  it. No `aria-owns` (it puts the group back into the name); explicit `aria-level` from
+  context instead. A screen-reader check is listed (tree.md 13).
+- *`branch` is a prop on `Item`*, not a `Tree.Branch` part: a closed or not-yet-loaded branch
+  has no children to detect, and a recursive component keeps one shape.
+- *The state is called `open`* (`open` / `defaultOpen` / `openChangeAction`, `data-open`):
+  conventions 4.1 has one word for disclosure state and says `expanded` is not used. The value
+  is a set of branch values, as `Accordion.Root`'s. `aria-expanded` is the ARIA attribute only.
+  A question for the user, because every other tree library says "expanded".
+- *Rows are optimistic, Groups are deferred* (conventions 3.2), and `aria-expanded` follows
+  the shown Group. So a branch whose children suspend stays closed under `data-pending`
+  instead of flashing a fallback, and a `Status` inside the Group is the opt-in skeleton.
+- *The registry sequence needs no open-set filter* (17.3 rule 4). The first text of that rule
+  filtered by the expanded set; but between an optimistic close and the commit that unmounts
+  the Group the children are still on screen, and keys should reach what is shown.
+- *Repair order: next sibling, previous sibling, parent, upward.* One rule gives "the closed
+  branch's row" when a branch closes around focus and "the next file" when the app deletes the
+  focused one. 17.5 rule 1's "next in the sequence" could land on an unrelated deeper node.
+- *`selectionMode` with `"none"` as the default*, not Listbox's `multiple`: a navigation tree
+  must render no `aria-selected` at all.
+- *With selection on, a click on a branch row picks and does not open*; the `Indicator` is
+  the pointer's way to open. A question for the user (VS Code does both on one click).
+- *A disabled item can be neither opened, closed nor selected.* A question for the user.
+- *A link Row through `render`* (`a[role=treeitem]`, the APG navigation tree). The library
+  handles no activation on it. No JS-free mode: a no-JS outline is nested `<details>`, shown
+  as a docs recipe. Cost stated: before hydration a link Row is not reachable by keyboard.
+- *`Tree.Group` has `transition`* although items do not: it is a content region rendered in
+  the deferred commit, which starts view transitions; the optimistic flip (sync lane, the
+  TagGroup finding) is only the Row's `data-open`.
+- *No `name` / `required` / `readOnly` in v1*: no known case that hidden inputs rendered from
+  `state.value` do not cover.
+
+**Implementation plan.**
+
+1. `internal/collection/`: the tree navigation function beside `list-navigation.ts` (pure,
+   unit-tested); `useFocusRepair` takes the order of candidates from the caller (today: next,
+   then previous; Tree: siblings, then ancestors), using the `parent` the registry entry already
+   carries; `useRegistrySettled` already knows `treeitem`, add the per-Group `Status` count.
+2. The open set: the set-valued `useControllableAction` of `Accordion.Root` (patch reducer,
+   `added` / `removed`), with `useDeferredValue` for the Groups. The selection:
+   `useControllableAction` (single) and `useMultipleSelection` with `range-selection.ts`
+   (multiple), as Listbox, mounted by `selectionMode`.
+3. New folder `tree/`: Root, Label, List, Item, Row, Indicator, Group, Status, Empty; Row as a
+   thin subscriber with a memoized view (17.8). The `@funstack/ui/tree` entry, the docs page
+   with the `<details>` outline recipe, a playground example, the agent skill, one line per
+   new internal file in `design/internal-hooks.md`.
+
+**Test plan.**
+
+jsdom:
+- Server HTML: roles, `aria-level` at three depths, `aria-expanded` only on branches, no
+  `aria-selected` with `selectionMode="none"`, closed Groups absent, open ones present, List
+  `tabindex="0"` and Rows `-1`; hydration without a mismatch; the settling of 17.9 with items
+  in a late Suspense boundary inside a Group.
+- Open and close: Indicator press, the row's own action in `"none"` mode, Forward / Backward
+  arrows; `openChangeAction(next, { added, removed })`; optimistic `data-open` with
+  `aria-expanded` still `"false"` while the Group's content suspends, `data-pending` on the
+  Row; rejection; a controlled parent that does not adopt; two overlapping opens, one rejects;
+  uncontrolled with no action (urgent path); `defaultOpen`.
+- Lazy children: no boundary (old UI kept, no fallback); a `Status` boundary (`aria-busy` on
+  the Group, `aria-expanded="true"`); Forward arrow before and after the items arrive.
+- `keepMounted`: children in a hidden `<Activity>`, state kept across close and open, hidden
+  items not in the sequence.
+- Keys: Down / Up across levels, Home / End, PageDown / PageUp, `loop`, Backward to the parent
+  and nothing at the top level, Forward on a leaf, `rtl` mirrors the horizontal arrows, `*`
+  (one dispatch, disabled and already open siblings left out; not a typeahead character),
+  typeahead over the shown items only, modifier keys left alone, disabled items reached.
+- Selection: `"single"` and `"multiple"` picks; a click on a branch row picks and does not
+  open; Shift ranges across levels; Ctrl+A over mounted items; a closed branch's items not in
+  a range; a selected item stays in the value after its branch closes; open and value
+  dispatches roll back independently.
+- Disabled: an Item (no open, no close, no pick, still reachable; an open disabled branch's
+  children reachable); the Root.
+- Focus: the List hands focus to the entry item; one Tab stop; repair when a branch closes
+  around focus (Indicator of an ancestor, controlled, rollback), when the focused item is
+  removed (next sibling, previous sibling, parent, List), when several levels go at once, with
+  `keepMounted`; a returning item takes no focus.
+- Links: `render={<a href>}` gives `a[role=treeitem]`; click and Enter are not prevented and
+  dispatch nothing; Space clicks; dev warning with selection on.
+- `Tree.Group transition`: a boundary only with the prop; the transition types of both
+  dispatches.
+- Types: `selectionMode` narrows `value` and the action; `V` inference from `open`, `value`
+  and the actions; no `value` props in `"none"` mode.
+- Dev warnings: duplicate value, Row outside an Item, Item outside a List, a Group in an Item
+  without `branch`, no accessible name, `selectionMode` changed.
+
+Browser (three engines): the items of tree.md 13 that are not human tasks; Shift+Tab from a
+Row leaves the Tree; the scroll rule of 17.4 rule 5 in a scrolling tree; the axe run.
