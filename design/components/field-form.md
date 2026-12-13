@@ -252,13 +252,15 @@ fires once per invalid control, synchronously, before `submit` would (which neve
 After an `input` or `change` (the control's own, or another field's on the form owner) the
 mirror is read once the event's dispatch is over (2.4).
 
-Where `:user-invalid` is not supported by the environment (jsdom), the Field falls back to
-"`invalid` fired for this control and it is still invalid" (cleared by reset), which is identical
-to the platform's answer for the submission-attempt case and misses only the changed-then-blurred
-case. The fallback engages where `CSS.supports("selector(:user-invalid)")` is false (jsdom 30's
-selector engine knows the name and silently answers `false` to `matches()`, so "when `matches`
-throws" would never have engaged; developer finding); it is a test aid, not a browser path
-(section 13).
+Where `:user-invalid` is not supported by the environment (jsdom 30 and earlier), the Field falls
+back to "`invalid` fired for this control and it is still invalid" (cleared by reset), which is
+identical to the platform's answer for the submission-attempt case and misses only the
+changed-then-blurred case. The fallback engages where `CSS.supports("selector(:user-invalid)")` is
+false (jsdom 30's selector engine knows the name and silently answers `false` to `matches()`, so
+"when `matches` throws" would never have engaged; developer finding); it is a test aid, not a
+browser path (section 13). jsdom 31.1 and later implement the selector for the submission-attempt
+case and run the real path; jsdom 31.0.x claims support without matching, which the Field docs
+page ("Testing in jsdom") tells consumers to fix by upgrading or with a setup stub (#268).
 
 ### 2.3 `aria-invalid`, explicit
 

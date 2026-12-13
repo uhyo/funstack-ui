@@ -1,5 +1,6 @@
 // Field rows that need a real engine (design/components/field-form.md 13.2): the platform's
-// `:user-invalid` heuristic (jsdom answers `false` for it, see field.test.tsx), the cancelled
+// `:user-invalid` heuristic (jsdom sets user validity only on a submission attempt, see
+// field.test.tsx), the cancelled
 // bubble and the collector's focus against the browser's own focus move, a group's native
 // message, `field-sizing`, and hydration of the server HTML. Runs on Chromium, Firefox and WebKit.
 import { act, render, screen } from "@testing-library/react";

@@ -1024,22 +1024,31 @@ form[data-pending]           { cursor: progress; }
 
       <h3 id="testing-in-jsdom">Testing in jsdom</h3>
       <p>
-        Where the environment has no <code>:user-invalid</code>, the Field falls back to showing
-        errors after the first <code>invalid</code> event, so a test that clicks submit sees the
-        error. jsdom 31 breaks that detection: <code>CSS.supports("selector(:user-invalid)")</code>{" "}
-        returns <code>true</code>, but the selector never matches, not even after{" "}
-        <code>requestSubmit()</code>. The Field then takes every <code>invalid</code> event for a{" "}
-        <code>checkValidity()</code> call: in a jsdom 31 test a submit with an invalid field renders
-        no <code>Field.Error</code> and moves no focus (nor does a blocked MultiSelect). jsdom 30
-        and earlier are not affected (Jest's <code>jest-environment-jsdom</code> ships jsdom 26),
-        nor is a real browser (Vitest browser mode, Playwright).
+        jsdom 31.1 and later implement <code>:user-invalid</code>: a submission attempt (
+        <code>form.requestSubmit()</code>, a click on a submit button) makes an invalid control
+        match it, so a test that clicks submit sees the <code>Field.Error</code> and the focus move,
+        as in a browser. jsdom sets user validity only on a submission attempt: typing into a field
+        and leaving it, which shows the error in a browser, does not show it in jsdom. Test that
+        case in a real browser (Vitest browser mode, Playwright).
       </p>
       <p>
-        Add this to your test setup file (Vitest <code>setupFiles</code>, Jest{" "}
-        <code>setupFiles</code>, or any file that runs before the tests); it is the same JavaScript
-        and TypeScript:
+        Where the environment has no <code>:user-invalid</code> (jsdom 30 and earlier; Jest&apos;s{" "}
+        <code>jest-environment-jsdom</code> ships jsdom 26), the Field falls back to showing errors
+        after the first <code>invalid</code> event, so a test that clicks submit sees the error
+        there too. That fallback cannot tell a submission attempt from a{" "}
+        <code>checkValidity()</code> call, which shows the error as well.
       </p>
-      <CodeBlock language="typescript">{`// jsdom 31 claims :user-invalid support but never matches it: report it unsupported.
+      <p>
+        jsdom 31.0.x is the exception: <code>CSS.supports("selector(:user-invalid)")</code> returns{" "}
+        <code>true</code>, but the selector never matches, not even after{" "}
+        <code>requestSubmit()</code>. The Field then takes every <code>invalid</code> event for a{" "}
+        <code>checkValidity()</code> call: a submit with an invalid field renders no{" "}
+        <code>Field.Error</code> and moves no focus (nor does a blocked MultiSelect). Upgrade jsdom
+        to 31.1 or later. If you cannot, add this to your test setup file (Vitest{" "}
+        <code>setupFiles</code>, Jest <code>setupFiles</code>, or any file that runs before the
+        tests); it is the same JavaScript and TypeScript:
+      </p>
+      <CodeBlock language="typescript">{`// jsdom 31.0.x claims :user-invalid support but never matches it: report it unsupported.
 if (navigator.userAgent.includes("jsdom")) {
   CSS.supports = new Proxy(CSS.supports, {
     apply: (supports, self, args) =>
@@ -1048,7 +1057,8 @@ if (navigator.userAgent.includes("jsdom")) {
 }`}</CodeBlock>
       <p>
         The <code>userAgent</code> check leaves a real browser alone when the file is shared with
-        browser tests. It can go once jsdom matches <code>:user-invalid</code> (
+        browser tests. Remove the stub when you upgrade to jsdom 31.1 or later, which would
+        otherwise run the fallback instead of the real behaviour (
         <a href="https://github.com/uhyo/funstack-ui/issues/268">#268</a>).
       </p>
     </DocPage>

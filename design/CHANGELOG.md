@@ -24386,3 +24386,25 @@ TagGroup (design)"). All four recommendations stand, so no rule changes;
 
 Step 2 of the #319 plan (the Combobox / MultiSelect migration) is merged, so the implementation
 plan of the design entry can start.
+
+## 2026-12-13, #268: jsdom 31.2.0, the real `:user-invalid` in jsdom tests (`dev/268`)
+
+jsdom 31.1.0 implements `:user-invalid` / `:user-valid` for a submission attempt
+(`form.requestSubmit()`, a submit button's activation; jsdom/jsdom#4484), so the 31.0.x
+inconsistency of #268 (`CSS.supports` true, the selector never matching) is gone. The
+`packages/ui` devDependency is now `^31.2.0`. No library code changes.
+
+**Amended.** `design/components/field-form.md` 2.2: the fallback is the jsdom 30 path; jsdom 31.1
+and later run the real path; jsdom 31.0.x is named with the docs' remedy (upgrade, or the setup
+stub).
+
+**Tests.** `src/__tests__/vitest.setup.ts` no longer reports the selector unsupported: the jsdom
+suite runs the real path. One row relied on the fallback (NumberField "flags come from the hidden
+input", which dispatched a synthetic `invalid`); it now makes a real submission attempt. The
+fallback keeps its coverage in `src/field/field-fallback.test.tsx`, which stubs `CSS.supports`
+and resets the `supportsUserInvalid` cache (new test-only `resetUserInvalidSupport`) for the
+Field, MultiSelect and Listbox, each row beside the real path: a submission attempt shows the
+error and focuses, a reset clears it, and `checkValidity()` counts as an attempt only under the
+fallback. jsdom 31.1 also added `setPointerCapture` and friends that never set capture and throw
+`NotFoundError` for any pointer id but 1, so `src/__tests__/pointer-capture-shim.ts` now installs
+in jsdom over the native methods (before: only where they were missing).

@@ -1166,7 +1166,7 @@ describe("TextField: an invalid draft stays a draft (#220)", () => {
     expect(action).toHaveBeenCalledTimes(1);
     expect(field().value).toBe("ab");
     // The element holds the draft, so it is invalid (the Field's error is the form row's and
-    // the browser row's: jsdom has no `:user-invalid`).
+    // the browser row's: jsdom sets user validity only on a submission attempt).
     expect(field().validity.patternMismatch).toBe(true);
     // A later valid commit that the action rejects returns to the saved text, not to "ab".
     field().focus();

@@ -1534,24 +1534,26 @@ describe("NumberField", () => {
     it("flags come from the hidden input; the visible mirrors", async () => {
       let seen: { stepMismatch: boolean; message: string } | undefined;
       render(
-        <Field.Root name="quantity">
-          <NumberField.Root locale="en-US" min={6} max={120} step={6} defaultValue={6}>
-            <NumberField.Input data-testid="input" />
-          </NumberField.Root>
-          <Field.Error>
-            {({ validity, messages }) => {
-              seen = { stepMismatch: validity.stepMismatch, message: messages[0] ?? "" };
-              return validity.stepMismatch ? "Enter a multiple of six." : messages.join(" ");
-            }}
-          </Field.Error>
-        </Field.Root>,
+        <form data-testid="form">
+          <Field.Root name="quantity">
+            <NumberField.Root locale="en-US" min={6} max={120} step={6} defaultValue={6}>
+              <NumberField.Input data-testid="input" />
+            </NumberField.Root>
+            <Field.Error>
+              {({ validity, messages }) => {
+                seen = { stepMismatch: validity.stepMismatch, message: messages[0] ?? "" };
+                return validity.stepMismatch ? "Enter a multiple of six." : messages.join(" ");
+              }}
+            </Field.Error>
+          </Field.Root>
+        </form>,
       );
       typeText("7");
       blur();
       await flushMicrotasks();
-      // jsdom has no `:user-invalid`: a submission attempt (an `invalid` event) shows it.
+      // A submission attempt (jsdom's synthetic typing does not set user validity) shows it.
       act(() => {
-        input().dispatchEvent(new Event("invalid", { cancelable: true }));
+        (screen.getByTestId("form") as HTMLFormElement).requestSubmit();
       });
       await flushMicrotasks();
       expect(seen?.stepMismatch).toBe(true);

@@ -2,8 +2,8 @@
 //
 // jsdom: user-event fires `beforeinput` before each `input` and keeps the caret, jsdom fires no
 // `selectionchange` on an input (the library also reads the selection on `keyup`, `select` and
-// after its own writes), has no layout (Slot boxes are stubbed for the pointer rows) and no
-// `:user-invalid`. The real caret, selection, paste, IME and pointer rows are in
+// after its own writes), has no layout (Slot boxes are stubbed for the pointer rows) and sets
+// `:user-invalid` only on a submission attempt. The real caret, selection, paste, IME and pointer rows are in
 // `otp-field.browser.test.tsx`; the transition types in `otp-field-transition-types.test.tsx`.
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { startTransition, useState, useTransition } from "react";
