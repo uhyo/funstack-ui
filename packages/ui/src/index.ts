@@ -334,6 +334,23 @@ export type {
   ListboxStatusProps,
   ListboxStatusState,
 } from "./listbox/index.js";
+
+export { TagGroup } from "./tag-group/index.js";
+export type {
+  TagGroupRootProps,
+  TagGroupRootState,
+  TagGroupRemoveDetails,
+  TagGroupLabelProps,
+  TagGroupLabelState,
+  TagGroupListProps,
+  TagGroupListState,
+  TagGroupTagProps,
+  TagGroupTagState,
+  TagGroupRemoveProps,
+  TagGroupRemoveState,
+  TagGroupEmptyProps,
+  TagGroupEmptyState,
+} from "./tag-group/index.js";
 export type {
   MultiSelectRootProps,
   MultiSelectRootState,

@@ -1,6 +1,6 @@
 # TagGroup
 
-Status: **accepted** (#319; decided by the user on 2026-12-13), not implemented yet. The v1 shape was decided by the user on
+Status: **accepted** (#319; decided by the user on 2026-12-13); implemented in `packages/ui/src/tag-group/` (#319 step 3). The v1 shape was decided by the user on
 2026-12-13: a plain list with a real remove button per tag, no arrow keys between tags.
 
 Inputs: `docs/vision.md`, `design/conventions.md`, `design/collection.md` (17.2, 17.3, 17.5,
@@ -48,7 +48,7 @@ Rendered HTML:
 | `Root` | none | | Owns `useId`, the registry of mounted tags, the set of tags being removed, `removeAction`. No `ref`, `className`, `style`. |
 | `Label` | `div` | Root pending and disabled | `id` → the List's `aria-labelledby` while mounted (conventions 1.1.1). Optional: `aria-label` on the List works, and a list needs no name at all. `data-pending`, `data-disabled`. |
 | `List` | `ul` | registry count, Root state | `tabindex="-1"` (the focus fallback of section 5; never a Tab stop). `data-empty`, `data-pending`, `data-disabled`. Must stay a `<ul>` or `<ol>` (`render` dev check). |
-| `Tag` | `li` | the removing set | `value` required, unique in the Root. `label` optional (the text of the removal announcement; default the tag's own text, section 6). **Renders nothing while its removal is optimistic** (section 3). `transition` (section 8). Must stay an `<li>`. |
+| `Tag` | `li` | the removing set | `value` required, unique in the Root. `label` optional (the text of the removal announcement; default the tag's own text, section 6). **Renders nothing while its removal is optimistic** (section 3). No `transition` (section 8). Must stay an `<li>`. |
 | `Remove` | `button` | Root and Tag disabled | Inside a `Tag`. `type="button"`; a press removes the tag. An ordinary Tab stop. Needs an accessible name (dev warning, as `Combobox.ChipRemove`). A Tag without one cannot be removed by the user. |
 | `Empty` | `div` | registry count | A sibling after the List. Renders its children only when no Tag is mounted, and never before the registry has settled (17.9). |
 
@@ -91,7 +91,7 @@ export interface TagGroupRootProps<V extends string = string> {
    * The tag is hidden at once and stays hidden while the action runs; update your data inside
    * the action. Awaited; a rejection shows the tag again. May be a Server Function.
    */
-  removeAction?: Action<[value: InferredValue<V>, details: TagGroupRemoveDetails]>;
+  removeAction?: Action<[value: InferredValue<V>, details: TagGroupRemoveDetails & Rejectable]>;
   /**
    * The screen-reader announcement of a removal. Default: `` `${labels.join(", ")} removed` ``.
    * `null` announces nothing (conventions 11).
@@ -113,8 +113,6 @@ export interface TagGroupTagProps<V extends string = string>
   label?: string;
   /** Its Remove is disabled. */
   disabled?: boolean;
-  /** Animates the tag's enter and exit (section 8; conventions 5.2). */
-  transition?: TransitionProp;
   className?: StateValue<string | undefined, TagGroupTagState>;
   style?: StateValue<CSSProperties | undefined, TagGroupTagState>;
   children?: StateValue<ReactNode, TagGroupTagState>;
@@ -139,7 +137,6 @@ export interface TagGroupListState {
 - There is no `value`, `defaultValue` or `valueChangeAction`, and no `on*` handler.
 - Without `removeAction` a press on `Remove` does nothing (dev warning: a `Remove` under a
   Root with no `removeAction`).
-- `TransitionProp` stands for the type of conventions 5.2.
 
 ## 3. Removing
 
@@ -165,7 +162,9 @@ While a value is in the removing set its `Tag` renders nothing. So:
   error goes to the nearest error boundary unless `details.reject()` handled it (conventions
   2.4). Focus does not move back to it (17.5 rule 3).
 - **Overlapping removals** are independent dispatches (conventions 2.5): each hides its own tag,
-  and one rejection brings back only its own.
+  and one rejection brings back only its own. React entangles the overlapping actions, so the
+  rejected tag returns when the last of them settles, as a rolled-back change of every
+  set-valued owner does.
 - **The consumer removes a tag itself** (its data changed): nothing is dispatched or announced;
   focus is still repaired.
 
@@ -235,15 +234,20 @@ Conventions 17.5, with the tag's Remove button as what takes focus:
 
 ## 8. ViewTransition
 
-`Tag` takes `transition` (conventions 5.2): with it the Tag renders its `<li>` inside a
-`<ViewTransition>`, which the library mounts and unmounts **with the `<li>`**, so a removal
-plays the exit and a rolled-back or new tag plays the enter. Without the prop no boundary is
-rendered (conventions 5.1). A consumer's own `<ViewTransition>` around a `Tag` would stay
-mounted while the Tag renders nothing, so only the library can place this boundary; that is why
-a Tag has the prop although the items of a collection with selection do not (17.8).
+No part has a `transition` prop, as no item of a collection has one (17.8). A consumer who wants
+tags animated wraps its own keyed `<ViewTransition>` around each `Tag`:
+
+- **A rolled-back removal** (the tag comes back in the transition that ends the action) and a
+  **new tag** animate: the consumer's boundary stays mounted while the Tag renders nothing, and
+  the returning `<li>` gets a new image in it.
+- **The app dropping a tag in a transition** plays the boundary's exit.
+- **The optimistic removal itself starts no view transition.** React 19.3 renders a
+  `useOptimistic` update in the sync lane, and only transition, retry and idle commits start
+  one; the press's commit hides the tag at once without animating. A boundary inside the Tag
+  would not change that.
 
 Transition types (conventions 5.3): `fsui-tag-group` and `fsui-tag-group-remove` on every
-dispatch.
+dispatch, for the consumer's boundaries.
 
 ## 9. Not in v1
 
@@ -289,8 +293,6 @@ is worth asking again.
 
 ## 12. To verify in a browser at implementation
 
-- The exit of section 8 plays when the Tag unmounts its `<li>` with its boundary, and a
-  consumer's boundary around the Tag does not (the reason for the prop), in the three engines.
 - The repair of section 5 runs before paint with no `focusout` towards `<body>`, and shows the
   ring after Enter and not after a click, in the three engines; nothing moves after a pointer
   press in WebKit.

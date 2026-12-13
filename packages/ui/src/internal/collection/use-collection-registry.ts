@@ -179,18 +179,35 @@ export interface RegistrySettled {
   readonly observeServerContent: (container: HTMLElement) => () => void;
 }
 
+/** What server content of a collection's items looks like (17.9), for `useRegistrySettled`. */
+export interface ServerContentSelectors {
+  /** An item element, matched inside the container (`[role="option"]`, a TagGroup's `:scope > li`). */
+  readonly item: string;
+  /**
+   * A server-rendered `Status` row, counted only while no `Status` is registered
+   * (`[role="none"]`); `null`: the collection has no `Status` part (TagGroup).
+   */
+  readonly status: string | null;
+}
+
+/** A Listbox's options and its `Status` rows inside the List. */
+const LISTBOX_SERVER_CONTENT: ServerContentSelectors = {
+  item: '[role="option"]',
+  status: '[role="none"]',
+};
+
 /**
  * When the registry has settled (design/collection.md 17.9), for an inline collection whose
  * server HTML holds its items. Call it right after `useCollectionRegistry`. It re-renders the
  * Root once after its first commit, so a popup collection (rendered by the client, its items
- * mount with the open) does not use it.
+ * mount with the open) does not use it. `selectors` name the item elements and `Status` rows
+ * the scan looks for (a constant; default: a Listbox's).
  */
-export function useRegistrySettled({
-  items,
-  itemCount,
-  statusCount,
-  statusCountRef,
-}: CollectionRegistry): RegistrySettled {
+export function useRegistrySettled(
+  { items, itemCount, statusCount, statusCountRef }: CollectionRegistry,
+  selectors: ServerContentSelectors = LISTBOX_SERVER_CONTENT,
+): RegistrySettled {
+  const { item: itemSelector, status: statusSelector } = selectors;
   // The server render and the hydrating one have no registrations: `committed` tells the counts
   // apart from "no item" (17.9), so a server-rendered List is neither empty nor done loading.
   const [committed, setCommitted] = useState(false);
@@ -210,17 +227,17 @@ export function useRegistrySettled({
     if (container === null || !container.isConnected) return false;
     const registered = new Set<Element>();
     for (const entry of items.values()) registered.add(entry.element);
-    for (const option of container.querySelectorAll('[role="option"]')) {
-      if (!registered.has(option) && !hiddenWithin(option, container)) return true;
+    for (const item of container.querySelectorAll(itemSelector)) {
+      if (!registered.has(item) && !hiddenWithin(item, container)) return true;
     }
     // A Status fallback in server HTML is a `role="none"` row with no registration.
-    if (statusCountRef.current === 0) {
-      for (const row of container.querySelectorAll('[role="none"]')) {
+    if (statusSelector !== null && statusCountRef.current === 0) {
+      for (const row of container.querySelectorAll(statusSelector)) {
         if (!hiddenWithin(row, container)) return true;
       }
     }
     return false;
-  }, [items, statusCountRef]);
+  }, [items, statusCountRef, itemSelector, statusSelector]);
   const observer = useRef<MutationObserver | null>(null);
   const settle = useCallback(() => {
     if (pendingContainer.current === null) return;

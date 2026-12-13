@@ -205,9 +205,9 @@ Section 3.10 rules 1, 2, 3 and 5 apply as written. In addition:
   loading.
 - **No library `<ViewTransition>` per item**, and no `transition` prop on items. A consumer who
   wants reorders or removals animated wraps its own keyed `<ViewTransition>` around each item;
-  the value dispatch carries the component's transition types (5.3). The exception is
-  `TagGroup.Tag`, which unmounts its own element for an optimistic removal and so is the only
-  place its boundary can be (`design/components/tag-group.md` 8).
+  the value dispatch carries the component's transition types (5.3). That includes
+  `TagGroup.Tag`: the consumer's boundary stays mounted while the Tag renders nothing, and
+  animates the tag's return (`design/components/tag-group.md` 8).
 - **Default for long collections: every item in the DOM.** Find-in-page, the accessibility
   tree, typeahead, ranges and select-all then work over real elements, and no `aria-setsize` is
   needed. The docs give the CSS recipe (`content-visibility: auto` with `contain-intrinsic-size:

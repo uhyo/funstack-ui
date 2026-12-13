@@ -3,7 +3,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { isComposingKey } from "../internal/escape-key.js";
 import { sortByDocumentOrder } from "../internal/dom-order.js";
-import { chipText } from "./chip-text.js";
+import { removalCandidates, tagText } from "../internal/tag-removal.js";
 import type { ComboboxChipEntry } from "./combobox-context.js";
 
 // The chips of `Combobox.Root multiple` (design/components/combobox.md 15.1, 15.6, 15.7): the
@@ -79,9 +79,7 @@ export function useComboboxChips(inputRef: RefObject<HTMLInputElement | null>): 
           if (index >= 0) {
             const record = {
               element,
-              candidates: [...chips.slice(index + 1), ...chips.slice(0, index).reverse()].map(
-                (chip) => chip.value,
-              ),
+              candidates: removalCandidates(chips, index).map((chip) => chip.value),
             };
             focusedChipGone.current = record;
             // Good for this commit only: the layout effect below runs before microtasks
@@ -118,7 +116,7 @@ export function useComboboxChips(inputRef: RefObject<HTMLInputElement | null>): 
 
   const announcedName = (chipValue: string, cached: string | undefined): string => {
     const entry = chipRegistry.get(chipValue);
-    const text = entry === undefined ? "" : chipText(entry.element, (el) => chipRemoves.has(el));
+    const text = entry === undefined ? "" : tagText(entry.element, (el) => chipRemoves.has(el));
     return entry?.label ?? cached ?? (text !== "" ? text : chipValue);
   };
 

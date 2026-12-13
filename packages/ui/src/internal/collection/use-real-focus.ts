@@ -1,25 +1,11 @@
 "use client";
-import { useCallback, useInsertionEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useRef } from "react";
 import type { RefObject } from "react";
-import type {
-  CollectionItem,
-  CollectionRegistry,
-  CollectionRegistryListener,
-} from "./use-collection-registry.js";
+import { focusElement, matchesFocusVisible, useFocusRepair } from "./use-focus-repair.js";
+import type { CollectionItem, CollectionRegistry } from "./use-collection-registry.js";
 
-/** Focus with or without the ring; `focusVisible` is ignored where it is not supported. */
-function focusElement(element: HTMLElement, options: FocusOptions & { focusVisible?: boolean }) {
-  element.focus(options as FocusOptions);
-}
-
-/** `:focus-visible`, `false` where the engine (jsdom) cannot match it. */
-function matchesFocusVisible(element: Element): boolean {
-  try {
-    return element.matches(":focus-visible");
-  } catch {
-    return false;
-  }
-}
+/** An item takes focus itself (17.5 rule 1). */
+const itemElement = (item: CollectionItem): HTMLElement => item.element;
 
 /** The smallest scroll that shows `element` (17.4 rule 5); a no-op where it is missing (jsdom). */
 function scrollToItem(element: HTMLElement): void {
@@ -66,34 +52,16 @@ export interface RealFocus {
  * - With no item, focus stays on the container; an item registering while the container holds
  *   focus hands it on in that commit (rule 4), through a state tick whose layout effect runs
  *   once every item of the commit is registered.
- * - An item that holds focus and unregisters moves focus, in its own cleanup and so before the
- *   element leaves the DOM, to the container, and records the document order of that moment.
- *   The commit's other removals then find focus on the container and do nothing. A sync
- *   re-render scheduled from the cleanup (before paint) moves focus once to the nearest
- *   survivor of that order: the next item still registered, else the previous one, else it
- *   stays on the container, which hands focus to the entry item if items registered meanwhile
- *   (17.5, 17.4 rule 4). One sort and two focus moves however many items the commit removes.
+ * - An item that holds focus and unregisters is repaired by `useFocusRepair` (17.5): the next
+ *   item still registered, else the previous one, else focus stays on the container, which
+ *   hands it to the entry item if items registered meanwhile (17.4 rule 4).
  * - `focusout` only rewrites the container's `tabindex` (rule 7): the last-focused memory stays.
  */
 export function useRealFocus({ registry, isSelected }: RealFocusOptions): RealFocus {
   const containerRef = useRef<HTMLElement | null>(null);
   /** The value of the item that last had focus (17.4 rule 3). */
   const lastFocused = useRef<string | null>(null);
-  /**
-   * A repair waiting for the re-render (17.5): the order when the focused item went, its index
-   * and its ring. While it is set, focus on the container is not handed over. An element that
-   * only changed its value stays in the document: react-dom gives it focus back at the end of
-   * the mutation phase (it restores the focused element of before the commit when that element
-   * is still connected), and the re-render then finds focus off the container and does nothing.
-   */
-  const repair = useRef<{
-    readonly sequence: readonly CollectionItem[];
-    readonly index: number;
-    readonly visible: boolean;
-  } | null>(null);
-  const [tick, setTick] = useState(0);
-
-  const { ordered, items } = registry;
+  const { ordered } = registry;
 
   const itemOf = useCallback(
     (target: EventTarget | null): CollectionItem | null => {
@@ -132,13 +100,21 @@ export function useRealFocus({ registry, isSelected }: RealFocusOptions): RealFo
     [entryItem],
   );
 
+  const { repairing } = useFocusRepair({
+    registry,
+    containerRef,
+    targetOf: itemElement,
+    onContainer: handOver,
+    handOverOnRegister: true,
+  });
+
   const attachContainer = useCallback(
     (element: HTMLElement) => {
       containerRef.current = element;
       const onFocusIn = (event: FocusEvent) => {
         if (event.target === element) {
           element.setAttribute("tabindex", "0");
-          if (repair.current === null) handOver(element);
+          if (!repairing()) handOver(element);
           return;
         }
         element.setAttribute("tabindex", "-1");
@@ -166,71 +142,8 @@ export function useRealFocus({ registry, isSelected }: RealFocusOptions): RealFo
         if (containerRef.current === element) containerRef.current = null;
       };
     },
-    [handOver, itemOf],
+    [handOver, itemOf, repairing],
   );
-
-  const listener: CollectionRegistryListener = {
-    registered() {
-      const container = containerRef.current;
-      if (container === null) return;
-      const doc = container.ownerDocument;
-      // Rule 4: focus waiting on the container goes to the entry item once every item of this
-      // commit is registered (the layout effect of the tick below).
-      if (doc.activeElement === container) setTick((n) => n + 1);
-    },
-    unregistering(item) {
-      const container = containerRef.current;
-      // The container is unmounting too (its ref was detached first): nothing to repair.
-      if (container === null || !container.isConnected) return;
-      const active = item.element.ownerDocument.activeElement;
-      if (active === null || !item.element.contains(active)) return;
-      const sequence = ordered();
-      repair.current = {
-        sequence,
-        index: sequence.findIndex((other) => other.value === item.value),
-        visible: matchesFocusVisible(active),
-      };
-      // Off the element before it leaves the DOM: no `focusout` towards `<body>`.
-      container.focus({ preventScroll: true });
-      setTick((n) => n + 1);
-    },
-  };
-  // Read by the registry's callbacks in the items' layout effects, which run before this
-  // component's own: an insertion effect runs before every layout effect of the commit.
-  const listenerRef = registry.listener;
-  useInsertionEffect(() => {
-    listenerRef.current = listener;
-  });
-
-  // The repair of 17.5 (see `unregistering`), else rule 4 (see `registered`). Only this effect
-  // clears `repair`: if the Root is hidden by `<Activity>` in the same sync pass, it runs on
-  // reveal, and the container's hand-over stays suppressed until then (focus is not in a hidden
-  // subtree meanwhile, so nothing is lost).
-  useLayoutEffect(() => {
-    const pending = repair.current;
-    repair.current = null;
-    if (tick === 0) return;
-    const container = containerRef.current;
-    if (container === null || container.ownerDocument.activeElement !== container) return;
-    if (pending !== null) {
-      const { sequence, index, visible } = pending;
-      const alive = (other: CollectionItem) =>
-        items.get(other.value)?.element === other.element && other.element.isConnected;
-      let destination: HTMLElement | null = null;
-      for (let i = index + 1; i < sequence.length && destination === null; i++) {
-        if (alive(sequence[i]!)) destination = sequence[i]!.element;
-      }
-      for (let i = index - 1; i >= 0 && destination === null; i--) {
-        if (alive(sequence[i]!)) destination = sequence[i]!.element;
-      }
-      if (destination !== null) {
-        // No `preventScroll` (17.5 rule 1): the ring follows the removed element's.
-        focusElement(destination, { focusVisible: visible });
-        return;
-      }
-    }
-    handOver(container);
-  }, [tick, handOver, items]);
 
   const focusItem = useCallback((item: CollectionItem) => {
     focusElement(item.element, { preventScroll: true, focusVisible: true });

@@ -190,6 +190,14 @@ const clientFiles = [
   "listbox/listbox-group.mjs",
   "internal/collection/use-collection-registry.mjs",
   "internal/collection/use-real-focus.mjs",
+  "internal/collection/use-focus-repair.mjs",
+  // Every TagGroup part and its context (design/components/tag-group.md).
+  "tag-group/tag-group-context.mjs",
+  "tag-group/tag-group-root.mjs",
+  "tag-group/tag-group-label.mjs",
+  "tag-group/tag-group-list.mjs",
+  "tag-group/tag-group-tag.mjs",
+  "tag-group/tag-group-empty.mjs",
   "internal/collection/use-virtual-focus.mjs",
   "internal/collection/use-virtual-option.mjs",
   "internal/collection/use-label-cache.mjs",
@@ -337,6 +345,10 @@ const directiveFreeFiles = [
   "listbox/listbox-keyboard.mjs",
   "internal/collection/list-navigation.mjs",
   "internal/collection/range-selection.mjs",
+  "tag-group/index.mjs",
+  // The tag text reader, the removal announcement and the removal order, shared by TagGroup and
+  // Combobox's chips (tag-group.md 10).
+  "internal/tag-removal.mjs",
   // Typeahead of Menu and MultiSelect, and the hidden form values of the set-valued Roots.
   "internal/typeahead.mjs",
   "internal/form/hidden-values.mjs",

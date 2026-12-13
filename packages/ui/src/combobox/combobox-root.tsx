@@ -49,6 +49,7 @@ import { useListboxPopup } from "../internal/use-listbox-popup.js";
 import { createChipKeyDown, useComboboxChips } from "./use-combobox-chips.js";
 import { useMultipleSelection } from "../internal/action/use-multiple-selection.js";
 import { usePartPresence } from "../internal/use-part-presence.js";
+import { defaultRemovedAnnouncement } from "../internal/tag-removal.js";
 import type { ComboboxChipsValue, ComboboxContextValue } from "./combobox-context.js";
 
 export type {
@@ -101,11 +102,6 @@ interface InternalProps extends ComboboxRootBaseProps {
   announce?: (count: number, state: never) => string | null;
   announceRemoved?: (labels: readonly string[], state: ComboboxMultipleRootState) => string | null;
   children?: StateValue<ReactNode, never>;
-}
-
-/** The default removal announcement (design 15.7; conventions 11). */
-function defaultRemovedAnnouncement(labels: readonly string[]): string {
-  return `${labels.join(", ")} removed`;
 }
 
 /** The default announcement (design 6.4; conventions 11: English, always overridable). */

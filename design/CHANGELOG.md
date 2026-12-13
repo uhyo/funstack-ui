@@ -24386,3 +24386,56 @@ TagGroup (design)"). All four recommendations stand, so no rule changes;
 
 Step 2 of the #319 plan (the Combobox / MultiSelect migration) is merged, so the implementation
 plan of the design entry can start.
+
+## 2026-12-13, #319: TagGroup, implementation notes (`dev/tag-group`)
+
+Step 3 of the #319 plan: `TagGroup` (`@funstack/ui/tag-group`), on the plan of "2026-12-13, #319:
+TagGroup (design)".
+
+**Amended.**
+
+- `design/components/tag-group.md` 1, 2, 8, 12 and `design/collection.md` 17.8: `TagGroup.Tag`
+  has no `transition` prop, and 17.8 has no exception. The design entry set the condition ("if a
+  consumer boundary does animate, the prop and the 17.8 exception go"); the browser check met it.
+  Measured in Chromium and Firefox (`tag-group.browser.test.tsx`, CI for WebKit): a consumer's
+  keyed `<ViewTransition>` around a Tag stays mounted while the Tag renders nothing, and the
+  returning `<li>` of a rolled-back removal gets a `::view-transition-new` image in it, exactly as
+  with a boundary inside the Tag; an app-side removal in a transition plays its exit. The exit
+  the prop was for never plays either way: React 19.3 renders a `useOptimistic` update in the
+  sync lane (`dispatchOptimisticSetState`, lane 2), and a sync commit starts no view transition,
+  so the press's commit hides the tag without animating whatever boundary there is. With no
+  `transition` prop the dispatch adds no instance type (5.1), as Listbox's.
+- `design/components/tag-group.md` 2: `removeAction`'s details are
+  `TagGroupRemoveDetails & Rejectable`, as every action's (2.4.1).
+- `design/components/tag-group.md` 3: overlapping removals. React entangles the async actions, so
+  a rejected removal's tag returns when the last overlapping removal settles (the rollback of a
+  set-valued owner, 2.5), not at its own rejection.
+
+**Implementation notes.**
+
+- *Plan step 1.* The repair of 17.5 is `internal/collection/use-focus-repair.ts`
+  (`useFocusRepair`), out of `use-real-focus.ts`: a `targetOf(item)` (Listbox: the item;
+  TagGroup: the tag's enabled Remove, else not a destination), an `onContainer` fallback
+  (Listbox: the hand-over of 17.4 rule 4; TagGroup: none, focus stays on the List) and
+  `handOverOnRegister` (TagGroup: off, so a returning tag takes no focus). `useRealFocus` calls
+  it; the Listbox, Combobox and MultiSelect suites pass unchanged.
+- *Plan step 2.* `useRegistrySettled(registry, selectors)` takes the item and `Status` selectors
+  of the 17.9 scan (default: Listbox's); TagGroup passes `:scope > li` and no `Status`.
+- *Plan step 3.* `combobox/chip-text.ts` became `internal/tag-removal.ts`: `tagText`, the default
+  `"… removed"` string and `removalCandidates` (next, then previous nearest first), used by
+  `Combobox.Chips` (its focus repair and announcement) and TagGroup; Combobox's behaviour and
+  suites are unchanged.
+- *The removal* runs through `useActionTrigger` (the error routing of 2.4: the latest rejection
+  to the boundary, a superseded one to `reportError`, `details.reject()` to neither) with the
+  removing set in `useOptimistic`; the label is read and announced in the press, before the
+  dispatch hides the Tag.
+- *Memo-safe views (17.8).* `TagGroup.Tag` is a thin subscriber that renders nothing for a value
+  in the removing set and otherwise a memoized view; `TagGroup.Remove` reads a second context
+  that changes only with `hasAction`. A removal renders no other tag's content and no other
+  Remove (jsdom row).
+- *Remove outside a Tag* is a development warning (the test plan), not a throw as
+  `Combobox.ChipRemove`; it renders an inert button.
+- Mutation checks (jsdom, `tag-group.test.tsx`): no repair, 7 rows fail; a disabled Remove taken
+  as a destination, 1; the removing set as plain state (no rollback), 12; no announcement, 3;
+  `Empty` without the 17.9 settling, 3; the text without skipping the Remove, 3; the Tag view not
+  memoized, 1.
