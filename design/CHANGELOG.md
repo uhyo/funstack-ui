@@ -24252,3 +24252,78 @@ client, so that row passes either way; it guards against an idle or empty commit
 Also: the repair state of 17.5 is cleared only by the Root's tick effect; a Root hidden by
 `<Activity>` in the same pass keeps the hand-over suppressed until it is revealed (a code
 comment, no change).
+
+## 2026-12-13, #319: TagGroup (design)
+
+`design/components/tag-group.md` (status: proposed), on the shape the user decided on 2026-12-13
+("2026-12-13, #319: Listbox accepted", decision 4): a plain `<ul>` with a real remove `<button>`
+per tag and no arrow keys between tags.
+
+**Amended.** conventions 1.1 (the `Tag` / `Remove` row), 2.1 (the `removeAction` row), 5.3 (the
+TagGroup types), 11 (the removal announcement is also TagGroup's); `design/collection.md` 17.8
+(`TagGroup.Tag` is the one item with a `transition` prop).
+
+**Decisions the architect made, and why.**
+
+- *`removeAction(value, details)` on the Root; the library holds no list.* The alternative, a
+  `value` / `valueChangeAction` pair as Combobox's chips have, makes the consumer mirror its
+  own data as an array of ids. The library's only state is the set of values being removed
+  (`useOptimistic`), which hides those Tags.
+- *A hidden Tag renders nothing* rather than a `hidden` element: one meaning of "mounted" for
+  `Empty`, the count, CSS and the focus repair. Cost: a tag's inner state is lost when a
+  removal is rejected.
+- *`transition` on `Tag`.* A consumer's `<ViewTransition>` around a Tag stays mounted while
+  the Tag renders nothing, so it cannot play an exit. To verify at implementation (tag-group.md
+  12); if a consumer boundary does animate, the prop and the 17.8 exception go.
+- *The focus fallback is the List* (`tabindex="-1"`), not a prop: it is named, it is where the
+  tags were, and Tab continues from it.
+- *No `Status` part*: a fallback inside a `<ul>` must be an `<li>`. Loading is a `<Suspense>`
+  around the List and `Empty`.
+- *No hidden inputs*: the library does not hold the values. A tag's own hidden input leaves
+  and returns with the tag.
+- *Combobox's chips are not rebuilt on TagGroup* (tag-group.md 10): one Tab stop and a press
+  that never takes focus from the Input are the opposite of this shape. Internals are shared.
+- *No Delete / Backspace on a Remove button*: undiscoverable on a button, and the grid shape
+  will define those keys.
+
+**Implementation plan.** After step 2 of the #319 plan (the Combobox / MultiSelect migration)
+is merged, because both touch `internal/collection/`.
+
+1. From `use-real-focus.ts`, make the repair of 17.5 usable without the container hand-over
+   and the roving `tabindex` (TagGroup has neither): the item's focus target is its Remove
+   button, items without an enabled Remove are not destinations, the container is the List.
+2. Generalise the "settled" scan of 17.9 to an item selector (a Tag's `<li>`), with no `Status`
+   rows and no `aria-busy`.
+3. Move `combobox/chip-text.ts` to `internal/` (shared by `Combobox.Chips` and `TagGroup.Tag`).
+4. New folder `tag-group/`, the `@funstack/ui/tag-group` entry, docs page, playground example,
+   the agent skill, one line per new internal file in `design/internal-hooks.md`.
+
+**Test plan.**
+
+jsdom:
+- Server HTML: `ul`, `li`, `button type="button"`, `aria-labelledby` only with a Label,
+  `tabindex="-1"` on the List; hydration without a mismatch; no `Empty` and no `data-empty`
+  before the registry settles (tags in a Suspense boundary that hydrates later).
+- Remove: the Tag is gone in the press's commit; `removeAction(value, details)` once;
+  `state.removing`, `data-pending` on the List and the Label until it settles; resolved with
+  the consumer's data updated (no flash); resolved without an update (the tag returns);
+  rejected (returns, error at the boundary; `details.reject()`); two overlapping, one rejects.
+- No `removeAction`: nothing happens, dev warning. `disabled` on Root and on Tag: native
+  `disabled`, nothing dispatches, `data-disabled`.
+- Focus: Enter on the middle tag → next Remove; on the last → previous; on the only one → the
+  List; a tag without Remove and a disabled one are skipped as destinations; focus outside the
+  tag → nothing moves; focus on a link inside the removed tag → repaired; rollback takes no
+  focus; a consumer-side removal repairs focus and neither dispatches nor announces; several
+  tags removed in one commit.
+- Announcement: called on the List with the default string; `label` prop over text; text
+  skips `aria-hidden` and the Remove; `announceRemoved` override and `null`; before the action
+  settles; none on rollback.
+- `Empty`: after the last optimistic removal, gone on rollback; `data-empty`.
+- `transition`: a boundary only with the prop; types `fsui-tag-group`, `fsui-tag-group-remove`.
+- Types: `V` inferred from `removeAction`; `Tag value` checked against it.
+- Dev warnings: Remove without a name, Remove outside a Tag, Tag outside a List, a List or Tag
+  rendered as another element, duplicate values.
+
+Browser (three engines): the items of tag-group.md 12 that are not human tasks; Tab order
+through the Remove buttons; a keyed reorder of the tag that holds focus keeps focus; axe on a
+full and an empty group.
