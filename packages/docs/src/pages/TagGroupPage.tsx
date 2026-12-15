@@ -393,7 +393,7 @@ export function TagGroupPage() {
       <BehaviourSection
         id="before-hydration"
         summary={
-          "The server HTML is complete: the list, the tags and their buttons. A Remove does nothing before hydration. Until hydration, and while a Suspense boundary inside the List still holds server HTML, the List is never `data-empty` and `Empty` does not render."
+          "The server HTML is complete: the list, the tags and their buttons. A Remove does nothing before hydration. Until hydration, and while a Suspense boundary inside the List still holds server HTML, the List is never `data-empty` and `Empty` does not render. Such a boundary keeps its server HTML through a removal elsewhere: the tag is hidden at once, and a tag whose removal is rejected comes back once the boundary has hydrated. It shows your fallback instead if you change a context of your own above it, or render the component that creates the `<Suspense>`, outside a transition, or create it in the Root's function `children` ([Suspense](/concepts/suspense#selective-hydration))."
         }
       />
 

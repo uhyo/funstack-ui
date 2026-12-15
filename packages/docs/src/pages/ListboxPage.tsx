@@ -482,7 +482,7 @@ export function ListboxPage() {
       <BehaviourSection
         id="before-hydration"
         summary={
-          "The server HTML has the listbox, its options and the hidden inputs, so a form posts the server value. The options are not interactive before hydration: no key or click handling. Until hydration, and while a Suspense boundary inside the List still holds server HTML that has not hydrated, the List is `aria-busy` and never `data-empty`, and `Empty` does not render: the server cannot know which options will mount."
+          "The server HTML has the listbox, its options and the hidden inputs, so a form posts the server value. The options are not interactive before hydration: no key or click handling. Until hydration, and while a Suspense boundary inside the List still holds server HTML that has not hydrated, the List is `aria-busy` and never `data-empty`, and `Empty` does not render: the server cannot know which options will mount. Such a boundary keeps its server HTML through a pick, a range or a focus move made before it hydrates: the optimistic selection shows at once, and the commit that ends the action (`data-pending` clearing, a rollback) waits until it has hydrated. It shows your fallback instead if you change a context of your own above it, or render the component that creates the `<Suspense>`, outside a transition, or create it in the Root's function `children` ([Suspense](/concepts/suspense#selective-hydration))."
         }
       />
 
