@@ -660,3 +660,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-15 Tree merged (99da0e1d). #320 filed (context change client-renders dehydrated boundary; Listbox released affected). Unreleased: Tree, Listbox status-marker fix. Next: ask user — #320 design vs Grid vs release beta.21.
 2026-12-15 0.1.0-beta.21 RELEASED (Tree). arch-319 designing #320 fix before Grid.
 2026-12-16 #320 merged (5abffd89), closed. Unreleased: #320. arch-319 to polish 17.11 post-merge. Next: ask user — release beta.22, then Grid.
+2026-12-16 0.1.0-beta.22 RELEASED (#320). arch-319 designing Grid (wave 2 of #319).
