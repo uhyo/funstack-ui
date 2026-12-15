@@ -25035,3 +25035,33 @@ Production build (esbuild, `NODE_ENV=production`, Playwright headless, local Lin
   measurement was 22 ms (Chromium) and 57 to 60 ms (Firefox) for the Listbox pick, and twice
   master's time for the Tree open. So `useItemState` takes a module-level selector and the
   item's value, and each item packs its state into one number (17.11 rule 4).
+
+## 2026-12-16, #320: review of the settled snapshot (`dev/320`)
+
+Found in review (rev-320) of `06a85d01`; fixed on `dev/320`:
+
+- `disabled` (and Listbox's `readOnly` / `required`) changed in a parent's transition reached the
+  items only through the store, after the view transition's capture; master had it in the
+  capture. The settled snapshot is now keyed on a memoized `{ committed, disabled, readOnly,
+  required }` (Tree `{ open, selected, disabled }`, TagGroup `{ disabled }`) through the same
+  `useDeferredValue` (17.11 rule 1). TagGroup's Remove reads `disabled` through the settled
+  snapshot as well.
+- A controlled Root with no action prop moved no epoch, so the optimistic value reverting to the
+  parent's at the end of its awaited dispatch reached the items after the capture. The awaited
+  path now always runs the epoch: `settleAfter` gives a controlled owner with no action one
+  that does nothing.
+- Rows: `listbox-vt-settle.browser.test.tsx`, `disabled` in a parent's transition (Listbox,
+  Tree, TagGroup) and a controlled Root with no action (Listbox pick, Tree open). All five fail
+  without the fix in Chromium and Firefox.
+- Correction to the previous entry: `useItemState`'s `getSnapshot` does not keep its identity
+  in the render that ends an action (the settled snapshot is one of its dependencies). The
+  reviewer measured a variant whose `getSnapshot` does not depend on the settled snapshot: the
+  same timings. So the cost that remains at 3,000 items is the context propagation and the
+  item renders, not a per-item effect. The gain of the packed read comes from one subscription
+  per item instead of three or four.
+- Measured (Chromium, Firefox; items wrapped in a consumer `<ViewTransition>`): a parent's
+  urgent `setState` of a controlled value starts one view transition, on master as well (the
+  deferred committed value of conventions 3.2). An urgent `disabled` change starts one on this
+  branch and none on master: its deferred catch-up render moves the settled snapshot. Reported
+  for a decision.
+

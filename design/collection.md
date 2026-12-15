@@ -312,11 +312,14 @@ So, for a collection whose items are in the server HTML (Listbox, Tree, TagGroup
      old content while new content suspends (3.2);
    - the **settled snapshot** of the item state: the snapshot the store mirrors (rule 3), as of
      the last render in which an action of the Root ended (an epoch set inside the action's
-     transition) or the committed value changed in a transition or deferred render
-     (`useDeferredValue` of the committed value). It is what makes a change that arrives in a
-     transition commit (a rollback, `data-pending` clearing, a returning tag, a controlled value
-     replaced in a transition) part of that commit, so a `<ViewTransition>` around an item
-     captures it. An urgent render (a pick, an open, a removal) provides the same object.
+     transition) or a fact the Root renders from its props changed in a transition or deferred
+     render (`useDeferredValue` of the committed value with `disabled`, `readOnly` and
+     `required`). The epoch moves on every awaited dispatch, a controlled Root with no action
+     prop included (its dispatch is awaited too, conventions 2.3, and ends with the optimistic
+     value reverting to the parent's). It is what makes a change that arrives in a transition
+     commit (a rollback, `data-pending` clearing, a returning tag, a controlled value or
+     `disabled` replaced in a transition) part of that commit, so a `<ViewTransition>` around an
+     item captures it. An urgent render (a pick, an open, a removal) provides the same object.
 2. **Everything else is in one store per Root** (`internal/collection/`). The **item state
    snapshot**: the optimistic selection, the optimistic open set, a TagGroup's removing set,
    the pending values and the Root's `pending`, `disabled` / `readOnly` / `required`. And the
