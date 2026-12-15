@@ -319,7 +319,10 @@ So, for a collection whose items are in the server HTML (Listbox, Tree, TagGroup
      value reverting to the parent's). It is what makes a change that arrives in a transition
      commit (a rollback, `data-pending` clearing, a returning tag, a controlled value or
      `disabled` replaced in a transition) part of that commit, so a `<ViewTransition>` around an
-     item captures it. An urgent render (a pick, an open, a removal) provides the same object.
+     item captures it. An urgent render (a pick, an open, a removal) provides the same object,
+     and so does the deferred render that follows an urgent change of a fact when the snapshot
+     equals the one the urgent commit published: a change already on screen moves nothing, and
+     starts no view transition.
 2. **Everything else is in one store per Root** (`internal/collection/`). The **item state
    snapshot**: the optimistic selection, the optimistic open set, a TagGroup's removing set,
    the pending values and the Root's `pending`, `disabled` / `readOnly` / `required`. And the

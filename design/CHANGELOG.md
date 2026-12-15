@@ -25065,3 +25065,24 @@ Found in review (rev-320) of `06a85d01`; fixed on `dev/320`:
   branch and none on master: its deferred catch-up render moves the settled snapshot. Reported
   for a decision.
 
+## 2026-12-16, #320: an urgent change already on screen keeps the settled snapshot (`dev/320`)
+
+Follows the previous entry's last point (the reviewer's proposal, decided by team-lead): in the
+deferred render that follows an urgent change of a fact, the settled snapshot is kept when the
+snapshot's fields equal those of the last committed snapshot (what the urgent commit
+published), so the context does not change (17.11 rule 1). A change made in a transition is
+not published yet and still moves it, so the rows of the previous entry hold.
+
+Measured (Chromium, Firefox, items wrapped in a consumer `<ViewTransition>`, view transitions
+started over 6 frames; `listbox-vt-settle.browser.test.tsx`):
+
+| Urgent change | master | before | now |
+| --- | --- | --- | --- |
+| `disabled`, Listbox / Tree / TagGroup | 0 | 1 | 0 |
+| controlled value, Listbox / Tree | 1 | 1 | 1 |
+| controlled `open`, Tree (the Group mounts) | | | 1 |
+
+The remaining view transition for an urgently set controlled value is the deferred render of
+the Root's own committed value (conventions 3.2), as on master. It is not the settled snapshot,
+and it is left as it is.
+
