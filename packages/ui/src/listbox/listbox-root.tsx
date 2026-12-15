@@ -324,6 +324,7 @@ export function ListboxRoot(publicProps: ListboxRootProps) {
       ? undefined
       : settleAfter(
           props.valueChangeAction as ChangeAction<string | null, ListboxValueChangeDetails>,
+          singleValue !== undefined,
         ),
     transitionTypes: () => SINGLE_TYPES,
     warn: { component: "Listbox.Root", prop: "value" },
@@ -340,6 +341,7 @@ export function ListboxRoot(publicProps: ListboxRootProps) {
           props.valueChangeAction as Parameters<
             typeof useMultipleSelection
           >[0]["valueChangeAction"],
+          props.value !== undefined,
         )
       : undefined,
     resetFields: {},
@@ -526,13 +528,17 @@ export function ListboxRoot(publicProps: ListboxRootProps) {
     [latestEvents],
   );
 
-  // The item state, and its deferred copy in context; both mirrored in the store after each
-  // commit, with the registry facts (collection.md 17.11).
+  // The item state in the store, and its settled copy in context (collection.md 17.11 rule 1);
+  // both mirrored in the store after each commit, with the registry facts.
   const snapshot = useMemo<ListboxSnapshot>(
     () => ({ selected, committed, pending, disabled, readOnly, required }),
     [selected, committed, pending, disabled, readOnly, required],
   );
-  const settledSnapshot = useSettled(snapshot, epoch, committed);
+  const facts = useMemo(
+    () => ({ committed, disabled, readOnly, required }),
+    [committed, disabled, readOnly, required],
+  );
+  const settledSnapshot = useSettled(snapshot, epoch, facts);
   const store = useCollectionStoreMirror<ListboxStoreState>({
     snapshot,
     base: settledSnapshot,

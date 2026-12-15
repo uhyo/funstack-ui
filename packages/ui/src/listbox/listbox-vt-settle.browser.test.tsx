@@ -1,5 +1,5 @@
-// What settles when an action ends, or when a controlled value is replaced in a transition, is
-// rendered in that transition's commit, inside the view transition a consumer's per-item
+// What settles when an action ends, or when a controlled value or `disabled` is replaced in a
+// transition, is rendered in that transition's commit, inside the view transition a consumer's per-item
 // `<ViewTransition>` starts (design/collection.md 17.11 rules 1, 4; #320). The DOM is read at the
 // end of the view transition's update callback, which is the new state the browser captures.
 import { render, screen } from "@testing-library/react";
@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { leaveActEnvironment, viewTransitionFinished } from "../__tests__/browser-helpers.js";
 import { deferred } from "../__tests__/helpers.js";
+import { TagGroup } from "../tag-group/index.js";
 import { Tree } from "../tree/index.js";
 import { Listbox } from "./index.js";
 
@@ -209,6 +210,157 @@ describe("a settled action renders inside the view transition (collection.md 17.
       await viewTransitionFinished();
       expect(vt.captured.length).toBeGreaterThan(0);
       expect(vt.captured.at(-1)).toEqual(["false", "true"]);
+    } finally {
+      vt.restore();
+    }
+  });
+
+  it("Listbox: disabled set in the parent's transition is in the captured state", async () => {
+    let setOff!: (off: boolean) => void;
+    function Parent(): ReactNode {
+      const [off, set] = useState(false);
+      setOff = set;
+      return (
+        <Listbox.Root defaultValue="a" disabled={off}>
+          <Listbox.List aria-label="Letters">
+            <Options />
+          </Listbox.List>
+        </Listbox.Root>
+      );
+    }
+    render(<Parent />);
+    await viewTransitionFinished();
+    leaveActEnvironment();
+    const vt = captureAtUpdate(() => option("b").getAttribute("aria-disabled"));
+    try {
+      startTransition(() => setOff(true));
+      await expect.poll(() => option("b").getAttribute("aria-disabled")).toBe("true");
+      await viewTransitionFinished();
+      expect(vt.captured.length).toBeGreaterThan(0);
+      expect(vt.captured.at(-1)).toBe("true");
+    } finally {
+      vt.restore();
+    }
+  });
+
+  it("Tree: disabled set in the parent's transition is in the captured state", async () => {
+    let setOff!: (off: boolean) => void;
+    function Parent(): ReactNode {
+      const [off, set] = useState(false);
+      setOff = set;
+      return (
+        <Tree.Root selectionMode="single" defaultValue="a" disabled={off}>
+          <Tree.List aria-label="Letters">
+            <Rows />
+          </Tree.List>
+        </Tree.Root>
+      );
+    }
+    render(<Parent />);
+    await viewTransitionFinished();
+    leaveActEnvironment();
+    const vt = captureAtUpdate(() => row("b").getAttribute("aria-disabled"));
+    try {
+      startTransition(() => setOff(true));
+      await expect.poll(() => row("b").getAttribute("aria-disabled")).toBe("true");
+      await viewTransitionFinished();
+      expect(vt.captured.length).toBeGreaterThan(0);
+      expect(vt.captured.at(-1)).toBe("true");
+    } finally {
+      vt.restore();
+    }
+  });
+
+  it("TagGroup: disabled set in the parent's transition is in the captured state", async () => {
+    let setOff!: (off: boolean) => void;
+    function Parent(): ReactNode {
+      const [off, set] = useState(false);
+      setOff = set;
+      return (
+        <TagGroup.Root removeAction={() => {}} disabled={off}>
+          <TagGroup.List aria-label="Letters">
+            {VALUES.map((value) => (
+              <ViewTransition key={value} name={`settle-tag-${value}`}>
+                <TagGroup.Tag value={value} data-testid={`tag-${value}`}>
+                  {value}
+                  <TagGroup.Remove aria-label={`Remove ${value}`} data-testid={`rm-${value}`} />
+                </TagGroup.Tag>
+              </ViewTransition>
+            ))}
+          </TagGroup.List>
+        </TagGroup.Root>
+      );
+    }
+    render(<Parent />);
+    await viewTransitionFinished();
+    leaveActEnvironment();
+    const read = () => [
+      screen.getByTestId("tag-b").hasAttribute("data-disabled"),
+      (screen.getByTestId("rm-b") as HTMLButtonElement).disabled,
+    ];
+    const vt = captureAtUpdate(read);
+    try {
+      startTransition(() => setOff(true));
+      await expect.poll(read).toEqual([true, true]);
+      await viewTransitionFinished();
+      expect(vt.captured.length).toBeGreaterThan(0);
+      expect(vt.captured.at(-1)).toEqual([true, true]);
+    } finally {
+      vt.restore();
+    }
+  });
+
+  it("Listbox: controlled with no action prop, a pick reverts to the parent's value in the captured state", async () => {
+    render(
+      <Listbox.Root value="a">
+        <Listbox.List aria-label="Letters">
+          <Options />
+        </Listbox.List>
+      </Listbox.Root>,
+    );
+    await viewTransitionFinished();
+    leaveActEnvironment();
+    const vt = captureAtUpdate(() => [optionState("a"), optionState("b")]);
+    try {
+      option("b").click();
+      await expect.poll(() => vt.captured.length).toBeGreaterThan(0);
+      await viewTransitionFinished();
+      expect(optionState("b")).toBe("false");
+      expect(vt.captured.at(-1)).toEqual(["true", "false"]);
+    } finally {
+      vt.restore();
+    }
+  });
+
+  it("Tree: controlled open with no action prop, an open reverts in the captured state", async () => {
+    render(
+      <Tree.Root open={[]}>
+        <Tree.List aria-label="Letters">
+          <ViewTransition name="settle-branch">
+            <Tree.Item value="p" branch>
+              <Tree.Row data-testid="row-p">
+                <Tree.Indicator data-testid="ind-p">›</Tree.Indicator>p
+              </Tree.Row>
+              <Tree.Group>
+                <Tree.Item value="p/1">
+                  <Tree.Row>p/1</Tree.Row>
+                </Tree.Item>
+              </Tree.Group>
+            </Tree.Item>
+          </ViewTransition>
+        </Tree.List>
+      </Tree.Root>,
+    );
+    await viewTransitionFinished();
+    leaveActEnvironment();
+    const read = () => screen.getByTestId("row-p").hasAttribute("data-open");
+    const vt = captureAtUpdate(read);
+    try {
+      screen.getByTestId("ind-p").click();
+      await expect.poll(() => vt.captured.length).toBeGreaterThan(0);
+      await viewTransitionFinished();
+      expect(read()).toBe(false);
+      expect(vt.captured.at(-1)).toBe(false);
     } finally {
       vt.restore();
     }

@@ -113,10 +113,14 @@ export interface Settling {
    * Wraps the consumer's action so that its end (resolved, rejected, thrown) moves `epoch` inside
    * the action's own transition: everything that settles there (a rollback, `data-pending`
    * clearing, a tag that comes back) is rendered in that commit, inside its view transition.
-   * `undefined` stays `undefined` (the urgent path of conventions 2.3). Stable.
+   * With no action, `controlled` decides (the paths of conventions 2.3): a controlled owner's
+   * dispatch is still awaited in a transition, so it gets an action that does nothing and moves
+   * the epoch (the optimistic value reverting to the parent's, `data-pending` clearing); an
+   * uncontrolled owner's stays `undefined`, the urgent path. Stable.
    */
   readonly settleAfter: <F extends (...args: never[]) => unknown>(
     action: F | undefined,
+    controlled: boolean,
   ) => F | undefined;
 }
 
@@ -129,8 +133,12 @@ const isThenable = (value: unknown): value is PromiseLike<unknown> =>
 export function useSettling(): Settling {
   const [epoch, setEpoch] = useState(0);
   const settleAfter = useCallback(
-    <F extends (...args: never[]) => unknown>(action: F | undefined): F | undefined => {
-      if (action === undefined) return undefined;
+    <F extends (...args: never[]) => unknown>(
+      given: F | undefined,
+      controlled: boolean,
+    ): F | undefined => {
+      if (given === undefined && !controlled) return undefined;
+      const action = given ?? (() => undefined);
       // Inside the action's transition: after an `await`, a `startTransition` joins it.
       const settle = () => startTransition(() => setEpoch((e) => e + 1));
       return ((...args: never[]) => {
@@ -154,16 +162,17 @@ export function useSettling(): Settling {
 /**
  * The settled snapshot the Root provides in context and publishes as the store's `base` (17.11
  * rules 1 to 3). It holds the snapshot of the last render in which `epoch` (an action ended) or
- * `committed` (the committed value: a controlled value the parent replaced, an uncontrolled
- * commit) moved in a transition or deferred render. `committed` goes through `useDeferredValue`:
- * a transition render sees its new value at once, an urgent change only in the deferred render
- * that follows, so no urgent render changes the context. `snapshot` is memoized on its fields by
- * the caller; `committed` keeps its identity while unchanged.
+ * `facts` moved in a transition or deferred render. `facts` is a memoized object of what the
+ * Root renders from its props or its committed state rather than from an action: the committed
+ * value (a controlled value the parent replaced, an uncontrolled commit), `disabled`,
+ * `readOnly`, `required`. It goes through `useDeferredValue`: a transition render sees its new
+ * value at once, an urgent change only in the deferred render that follows, so no urgent render
+ * changes the context. `snapshot` is memoized on its fields by the caller.
  */
-export function useSettled<T>(snapshot: T, epoch: number, committed: unknown): SettledSnapshot<T> {
-  const shownCommitted = useDeferredValue(committed);
+export function useSettled<T>(snapshot: T, epoch: number, facts: object): SettledSnapshot<T> {
+  const shownFacts = useDeferredValue(facts);
   // oxlint-disable-next-line react-hooks/exhaustive-deps
-  return useMemo(() => ({ snapshot }), [epoch, shownCommitted]);
+  return useMemo(() => ({ snapshot }), [epoch, shownFacts]);
 }
 
 /**
@@ -175,9 +184,11 @@ export function useSettled<T>(snapshot: T, epoch: number, committed: unknown): S
  * current value.
  *
  * An item passes a module-level `select` and its own `key` (its value) and packs what it reads
- * into one primitive: `getSnapshot` then keeps its identity between renders, and React adds no
- * per-hook effect or consistency check to the render in which every item runs (the transition
- * that ends an action; measured at 3,000 items).
+ * into one primitive: one subscription per item instead of one per field. `getSnapshot` keeps
+ * its identity while the settled snapshot does; it changes in the render in which the settled
+ * snapshot moves (the transition that ends an action), which runs every item anyway through the
+ * context. That render's cost is the context propagation and the item renders, measured at
+ * 3,000 items (design/CHANGELOG.md, #320).
  */
 export function useItemState<T, S extends SnapshotFields<T>, K, R>(
   store: CollectionStore<S>,

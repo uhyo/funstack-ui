@@ -220,21 +220,21 @@ export function TagGroupRoot(props: TagGroupRootProps) {
       latest.current.trigger.run(() => {
         for (const type of TYPES) addTransitionType(type);
         addRemoving(value);
-        const settling = latest.current.settleAfter(action)!;
+        const settling = latest.current.settleAfter(action, false)!;
         return callAction("TagGroup.Root", details, (d) => settling(value, d));
       });
     },
     [latest, registry.items, removes, addRemoving],
   );
 
-  // Everything that changes after hydration, mirrored after each commit (collection.md 17.11).
-  // The item state, and its deferred copy in context; both mirrored in the store after each
-  // commit, with the registry facts (collection.md 17.11).
+  // The item state in the store, and its settled copy in context (collection.md 17.11 rule 1);
+  // both mirrored in the store after each commit, with the registry facts.
   const snapshot = useMemo<TagGroupSnapshot>(
     () => ({ removing, pending, disabled }),
     [removing, pending, disabled],
   );
-  const settledSnapshot = useSettled(snapshot, epoch, null);
+  const facts = useMemo(() => ({ disabled }), [disabled]);
+  const settledSnapshot = useSettled(snapshot, epoch, facts);
   const store = useCollectionStoreMirror<TagGroupStoreState>({
     snapshot,
     base: settledSnapshot,

@@ -291,7 +291,10 @@ export function TreeRoot(publicProps: TreeRootProps) {
     controlled: controlledOpen,
     defaultValue: defaultOpen,
     initialValue: EMPTY_SET,
-    action: settleAfter(openAction && ((next, details) => openAction([...next], details))),
+    action: settleAfter(
+      openAction && ((next, details) => openAction([...next], details)),
+      controlledOpen !== undefined,
+    ),
     // One kind per non-empty side; the branches' instance types for a Group's string
     // `transition` (conventions 5.1, tree.md 9).
     transitionTypes: (_next, _prev, details) => [
@@ -317,7 +320,10 @@ export function TreeRoot(publicProps: TreeRootProps) {
     defaultValue: single ? (props.defaultValue as string | null | undefined) : undefined,
     initialValue: null,
     action: single
-      ? settleAfter(props.valueChangeAction as ChangeAction<string | null, TreeValueChangeDetails>)
+      ? settleAfter(
+          props.valueChangeAction as ChangeAction<string | null, TreeValueChangeDetails>,
+          props.value !== undefined,
+        )
       : undefined,
     transitionTypes: () => SINGLE_TYPES,
     warn: { component: "Tree.Root", prop: "value" },
@@ -333,6 +339,7 @@ export function TreeRoot(publicProps: TreeRootProps) {
           props.valueChangeAction as Parameters<
             typeof useMultipleSelection
           >[0]["valueChangeAction"],
+          props.value !== undefined,
         )
       : undefined,
     resetFields: {},
@@ -499,8 +506,9 @@ export function TreeRoot(publicProps: TreeRootProps) {
     [latestEvents],
   );
 
-  // The item state, and its deferred copy in context; both mirrored in the store after each
-  // commit, with the registry facts (collection.md 17.11). The shown set is a context of its own.
+  // The item state in the store, and its settled copy in context (collection.md 17.11 rule 1);
+  // both mirrored in the store after each commit, with the registry facts. The shown set is a
+  // context of its own.
   const snapshot = useMemo<TreeSnapshot>(
     () => ({
       open: openOptimistic,
@@ -512,11 +520,11 @@ export function TreeRoot(publicProps: TreeRootProps) {
     }),
     [openOptimistic, selected, selectedCommitted, selectionPending, pending, disabled],
   );
-  const committedState = useMemo(
-    () => ({ open: openState.committed, selected: selectedCommitted }),
-    [openState.committed, selectedCommitted],
+  const facts = useMemo(
+    () => ({ open: openState.committed, selected: selectedCommitted, disabled }),
+    [openState.committed, selectedCommitted, disabled],
   );
-  const settledSnapshot = useSettled(snapshot, epoch, committedState);
+  const settledSnapshot = useSettled(snapshot, epoch, facts);
   const store = useCollectionStoreMirror<TreeStoreState>({
     snapshot,
     base: settledSnapshot,

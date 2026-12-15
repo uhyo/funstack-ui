@@ -83,6 +83,8 @@ export interface TagGroupTagProps<V extends string = string> extends Omit<
 const REMOVING = 1;
 const DISABLED = 2;
 
+const isDisabled = (s: TagGroupSnapshot): boolean => s.disabled;
+
 /** A Tag's item state, packed into one primitive (collection.md 17.11 rule 4). */
 function tagState(s: TagGroupSnapshot, value: string): number {
   return (s.removing.includes(value) ? REMOVING : 0) | (s.disabled ? DISABLED : 0);
@@ -98,7 +100,7 @@ export function TagGroupTag(props: TagGroupTagProps) {
   );
   // The Tag subscribes to its own state in the Root's store (collection.md 17.8, 17.11): a
   // removal renders the removed Tag, and no other; a tag that comes back when its removal ends
-  // renders in the commit that ends it (the deferred snapshot).
+  // renders in the commit that ends it (the settled snapshot).
   const { value } = props;
   const bits = useTagGroupItemState(ctx, tagState, value);
   const removing = (bits & REMOVING) !== 0;
@@ -256,8 +258,9 @@ export function TagGroupRemove({
 }: TagGroupRemoveProps) {
   const root = useTagGroupContext("TagGroup.Remove");
   const hasAction = useCollectionStore(root.store, (s) => s.hasAction);
-  // The store only (17.11 rule 7): a removal's deferred pass renders no Remove.
-  const rootDisabled = useCollectionStore(root.store, (s) => s.snapshot.disabled);
+  // A Remove subscribes itself (17.11 rule 7): a removal renders no other Remove, and a
+  // `disabled` changed in a transition is in that commit (the settled snapshot).
+  const rootDisabled = useTagGroupItemState(root, isDisabled);
   const tag = use(TagGroupTagContext);
   if (tag === null) throw new Error("TagGroup.Remove must be rendered inside a TagGroup.Tag.");
   useDevWarning(
