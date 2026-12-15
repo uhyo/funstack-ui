@@ -204,7 +204,7 @@ export function TreePage() {
             type: "boolean",
             default: "false",
             description:
-              "Nothing dispatches: no open, no close, no pick. The List stays a Tab stop and the move keys still work; `aria-disabled` on the List and every Row.",
+              "Nothing dispatches: no open, no close, no pick, and a link Row stops navigating (its click is cancelled, as on a disabled Item's link Row). The List stays a Tab stop and the move keys still work; `aria-disabled` on the List and every Row.",
           },
           ...functionProps(
             "TreeRootState",
@@ -214,7 +214,7 @@ export function TreePage() {
       />
       <PartFacts
         state={
-          "`TreeRootState` is `{ open, value, pending, disabled }`; `open` is the optimistic open set; `value` the optimistic selection (`V | null`, `readonly V[]`, or `undefined` with no selection); `pending` is true while an `openChangeAction` or `valueChangeAction` dispatched through this Root is in flight."
+          "`TreeRootState` is `{ open, value, pending, disabled }`; `open` is the optimistic open set; `value` the optimistic selection (`V | null`, `readonly V[]`, or `undefined` with no selection); `pending` is true while an open or a selection is on its way: an `openChangeAction` or `valueChangeAction` dispatched through this Root is in flight, or an opened Group's content is still arriving (also with no `openChangeAction`, when the children suspend)."
         }
         owned={"none: the Root renders no element (no `ref`, `className`, `style` or `render`)."}
         note={
@@ -288,7 +288,7 @@ export function TreePage() {
             type: "boolean",
             default: "false",
             description:
-              "Neither opened, closed nor selected; still reached by the move keys and typeahead and focusable (`aria-disabled`). An open disabled branch stays open, so its children stay reachable.",
+              "Neither opened, closed nor selected; still reached by the move keys and typeahead and focusable (`aria-disabled`). An open disabled branch stays open, so its children stay reachable. A disabled link Row does not navigate.",
           },
           ...functionProps("TreeItemState", "The Row and, for a branch, the Group."),
           renderProp("div", "TreeItemState"),
@@ -393,7 +393,7 @@ export function TreePage() {
       <PartFacts
         state={"`TreeStatusState`: none (`{}`)."}
         owned={
-          '`role`: `"none"` inside the List or a Group, where it marks that container loading (`aria-busy`); `"status"` outside the List, where it is a plain hint and marks nothing.'
+          '`role`: `"none"` inside the List or a Group, where it marks that container loading (`aria-busy`); `"status"` outside the List, where it is a plain hint and marks nothing. `data-fsui-status` inside the List: the marker the library looks for in server HTML.'
         }
       />
 
@@ -426,7 +426,7 @@ export function TreePage() {
           [
             "`data-pending`",
             "List, Label, Row",
-            "An action is in flight; on a Row, its open or its selection is on its way.",
+            "An open or a selection is on its way (an action in flight, or an opened Group's content still arriving); on a Row, its own.",
           ],
           ["`data-disabled`", "List, Label, Row", "Disabled by its own prop or the Root's."],
           ["`data-empty`", "List", "No item is mounted and nothing is loading."],

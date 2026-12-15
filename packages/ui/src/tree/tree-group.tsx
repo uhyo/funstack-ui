@@ -1,6 +1,8 @@
 "use client";
 import { Activity, memo, use, useLayoutEffect, useMemo } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode, ViewTransitionClass } from "react";
+import { STATUS_ROW_ATTRIBUTE } from "../internal/collection/use-collection-registry.js";
+import type { DataAttributes } from "../internal/render-element.js";
 import { useTransitionBoundary } from "../internal/transition-boundary.js";
 import { instanceTransitionType } from "../internal/transition-types.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
@@ -10,6 +12,7 @@ import { resolveStateValue, useRender } from "../internal/use-render.js";
 import {
   TreeContainerContext,
   TreeItemContext,
+  useTreeChrome,
   useTreeState,
   useTreeStatic,
 } from "./tree-context.js";
@@ -191,7 +194,8 @@ export interface TreeStatusProps extends Omit<
  * (`<Suspense fallback={<Tree.Status>Loading…</Tree.Status>}>`). There it is `<div role="none">`
  * and marks **that container** `aria-busy` (design/components/tree.md 2); `Empty` stays hidden,
  * and focus that arrives on an empty List waits there until items are mounted. Rendered outside
- * the List it is a plain hint, `<div role="status">`. Owned key: `role`.
+ * the List it is a plain hint, `<div role="status">`. Owned keys: `role`, `data-fsui-status`
+ * (inside the List: the marker of the 17.9 scan).
  *
  * @see https://ui.funstack.work/components/tree
  */
@@ -207,7 +211,10 @@ export function TreeStatus({ className, style, children, render, ...rest }: Tree
     style,
     children,
     props: rest,
-    libraryProps: { role: container === null ? "status" : "none" },
+    libraryProps: {
+      role: container === null ? "status" : "none",
+      [STATUS_ROW_ATTRIBUTE]: container === null ? undefined : "",
+    } satisfies ComponentPropsWithRef<"div"> & DataAttributes,
   });
 }
 
@@ -249,8 +256,8 @@ export interface TreeEmptyProps extends Omit<
  * @see https://ui.funstack.work/components/tree
  */
 export function TreeEmpty({ className, style, children, render, ...rest }: TreeEmptyProps) {
-  const { ids, registerEmpty } = useTreeStatic("Tree.Empty");
-  const ctx = useTreeState("Tree.Empty");
+  const { ids, registerEmpty, chrome } = useTreeStatic("Tree.Empty");
+  const { empty } = useTreeChrome(chrome);
   useDevWarning(
     use(TreeContainerContext) !== null,
     isDev &&
@@ -258,7 +265,7 @@ export function TreeEmpty({ className, style, children, render, ...rest }: TreeE
         "Empty after the List.",
   );
   useLayoutEffect(registerEmpty, [registerEmpty]);
-  const state: TreeEmptyState = { empty: ctx.empty };
+  const state: TreeEmptyState = { empty };
   const element = useRender<ComponentPropsWithRef<"div">, TreeEmptyState>({
     defaultElement: "div",
     render,
@@ -269,7 +276,7 @@ export function TreeEmpty({ className, style, children, render, ...rest }: TreeE
     props: rest,
     libraryProps: { id: ids.empty },
   });
-  return ctx.empty ? element : null;
+  return empty ? element : null;
 }
 
 TreeEmpty.displayName = "TreeEmpty";

@@ -6,6 +6,7 @@
 // commit that shows or hides it, with an action and on the urgent path), the unrelated-update
 // rows (testing.md 10.1), axe, and the script-time budget of about 3,000 items.
 import { act, render, screen } from "@testing-library/react";
+import { Suspense } from "react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { axNodeOf, axProperty } from "../__tests__/ax-tree.js";
@@ -21,7 +22,13 @@ import {
 import type { UnrelatedUpdateHarnessProps } from "../__tests__/browser-helpers.js";
 import { user } from "../__tests__/browser-user.js";
 import { browserName, supportsFocusVisibleOption } from "../__tests__/engine.js";
-import { deferred } from "../__tests__/helpers.js";
+import {
+  Gate,
+  deferred,
+  fulfilledPromise,
+  hydrateFromServer,
+  hydrationGate,
+} from "../__tests__/helpers.js";
 import { Tree } from "./index.js";
 import type { TreeRootProps } from "./index.js";
 
@@ -180,6 +187,54 @@ describe("Tree (browser)", () => {
         expect(list().getAttribute("tabindex")).toBe("-1");
       });
     }
+  });
+
+  // collection.md 17.9 and the Root's chrome store: a Tree with no Label and no Empty keeps the
+  // server HTML of a boundary in an open Group until it hydrates (the first commit changes their
+  // presence; a context change would client-render the boundary with its fallback).
+  describe("hydration of a boundary inside a Group (17.9)", () => {
+    function Late({ gate }: { gate: Promise<void> }): ReactNode {
+      return (
+        <Tree.Root defaultOpen={["src"]}>
+          <Tree.List aria-label="Files">
+            <Tree.Item value="src" branch>
+              <Tree.Row data-testid="row-src">src</Tree.Row>
+              <Tree.Group>
+                <Suspense fallback={<Tree.Status>Loading</Tree.Status>}>
+                  <Gate promise={gate}>
+                    <Tree.Item value="src/a">
+                      <Tree.Row data-testid="row-src/a">a</Tree.Row>
+                    </Tree.Item>
+                  </Gate>
+                </Suspense>
+              </Tree.Group>
+            </Tree.Item>
+          </Tree.List>
+        </Tree.Root>
+      );
+    }
+
+    it("no Label, no Empty: the server row stays, never the fallback, until the boundary hydrates", async () => {
+      const g = hydrationGate();
+      const { container } = await hydrateFromServer(<Late gate={fulfilledPromise()} />, {
+        client: <Late gate={g.promise} />,
+        inAct: true,
+      });
+      let fallback = false;
+      const mo = new MutationObserver(() => {
+        if (container.textContent?.includes("Loading")) fallback = true;
+      });
+      mo.observe(container, { childList: true, subtree: true, characterData: true });
+      await nextFrame();
+      await nextFrame();
+      expect(row("src/a")).toBeInTheDocument();
+      expect(list().getAttribute("aria-busy")).toBe("true");
+      await act(async () => g.open());
+      await expect.poll(() => list().hasAttribute("aria-busy")).toBe(false);
+      mo.disconnect();
+      expect(fallback).toBe(false);
+      expect(row("src/a")).toBeInTheDocument();
+    });
   });
 
   describe("link Rows (tree.md 7)", () => {

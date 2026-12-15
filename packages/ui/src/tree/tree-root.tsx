@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useId, useMemo, useRef } from "react";
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createActionDetails } from "../internal/action/action-details.js";
 import { useControllableAction } from "../internal/action/use-controllable-action.js";
@@ -8,6 +8,7 @@ import { anchorAt, rangeGesture, selectAllPatch } from "../internal/collection/r
 import type { RangeAnchor } from "../internal/collection/range-selection.js";
 import { treeRemovalCandidates } from "../internal/collection/tree-navigation.js";
 import {
+  STATUS_ROW_SELECTOR,
   useCollectionRegistry,
   useRegistrySettled,
 } from "../internal/collection/use-collection-registry.js";
@@ -29,7 +30,7 @@ import { resolveStateValue } from "../internal/use-render.js";
 import { useValueSet } from "../internal/use-value-set.js";
 import { applyPatch, EMPTY_SET } from "../internal/value-set.js";
 import type { SetPatch, ValueSet } from "../internal/value-set.js";
-import { TreeStateContext, TreeStaticContext } from "./tree-context.js";
+import { TreeStateContext, TreeStaticContext, createTreeChromeStore } from "./tree-context.js";
 import type {
   TreeItemEntry,
   TreeSelectionMode,
@@ -220,7 +221,7 @@ function activeElementOf(event: Event): Element | null {
 /** A Tree's Rows and its `Status` rows inside the List (collection.md 17.9). */
 const TREE_SERVER_CONTENT: ServerContentSelectors = {
   item: '[role="treeitem"]',
-  status: '[role="none"]',
+  status: STATUS_ROW_SELECTOR,
 };
 
 const SINGLE_TYPES = ["fsui-tree", "fsui-tree-select"] as const;
@@ -269,6 +270,12 @@ export function TreeRoot(publicProps: TreeRootProps) {
   const { present: hasLabel, register: registerLabel } = usePartPresence();
   const { present: hasEmpty, register: registerEmpty } = usePartPresence();
   const empty = settled && registry.itemCount === 0 && registry.statusCount === 0;
+  const unsettled = !settled;
+  // Not in a context: see TreeChrome. Written before paint, in the commit that changed it.
+  const [chrome] = useState(() => createTreeChromeStore({ empty, unsettled, hasLabel, hasEmpty }));
+  useLayoutEffect(() => {
+    chrome.set({ empty, unsettled, hasLabel, hasEmpty });
+  }, [chrome, empty, unsettled, hasLabel, hasEmpty]);
 
   // --- Open set (tree.md 3) --------------------------------------------------------------------
 
@@ -518,6 +525,7 @@ export function TreeRoot(publicProps: TreeRootProps) {
       registerLabel,
       registerEmpty,
       observeServerContent,
+      chrome,
       events,
     }),
     [
@@ -530,6 +538,7 @@ export function TreeRoot(publicProps: TreeRootProps) {
       registerLabel,
       registerEmpty,
       observeServerContent,
+      chrome,
       events,
     ],
   );
@@ -541,7 +550,6 @@ export function TreeRoot(publicProps: TreeRootProps) {
     [latestKeyDown],
   );
 
-  const unsettled = !settled;
   const stateContext = useMemo<TreeStateContextValue>(
     () => ({
       open: openOptimistic,
@@ -549,26 +557,10 @@ export function TreeRoot(publicProps: TreeRootProps) {
       isSelected,
       isPending,
       pending,
-      empty,
-      unsettled,
-      hasLabel,
-      hasEmpty,
       disabled,
       keyDown: stableKeyDown,
     }),
-    [
-      openOptimistic,
-      openShown,
-      isSelected,
-      isPending,
-      pending,
-      empty,
-      unsettled,
-      hasLabel,
-      hasEmpty,
-      disabled,
-      stableKeyDown,
-    ],
+    [openOptimistic, openShown, isSelected, isPending, pending, disabled, stableKeyDown],
   );
 
   const state: TreeRootState<string, string | null | readonly string[] | undefined> = {

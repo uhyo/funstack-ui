@@ -13,3 +13,8 @@
   entry must live under packages/example/src to resolve @funstack/ui).
 - Dev numbers (2,901 items): Chromium arrow 2 ms, pick 54, open 78, close 51; Firefox arrow 5,
   pick 118, open 554, close 81.
+- Review fix: hasLabel/hasEmpty/empty/unsettled moved to a per-Root store (TreeChrome) read by
+  List and Empty via useSyncExternalStore; any context change at first hydration commit
+  client-renders dehydrated boundaries (measured by lead in Chromium + Firefox).
+- Status scan selector is now [data-fsui-status] (Listbox too).
+- Docs sidebar: new "Collections" group (Listbox, TagGroup, Tree) after Forms.

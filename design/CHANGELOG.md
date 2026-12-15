@@ -24790,3 +24790,60 @@ Step 4 of the #319 plan: `Tree` (`@funstack/ui/tree`), on the plan of "2026-12-1
   settled at the first commit, 4.
 - Not built: anything in tree.md 11's "not in v1". The screen-reader checks of tree.md 13 are a
   human task.
+
+## 2026-12-15, #319: Tree, review fixes (`dev/tree`)
+
+**Amended.** `design/collection.md` 17.9:
+
+- What the scan reads (the counts, the settling, the presence of the Label and the `Empty`) must
+  not change a React context above the items. It changes at the first commit of a hydration with
+  no user action, and a context change that reaches a Suspense boundary still dehydrated makes
+  React render that boundary on the client, replacing its server HTML with its fallback.
+- A `Status` row in server HTML is found by the `data-fsui-status` marker a `Status` renders
+  inside its container (Listbox and Tree), not by `role="none"`.
+
+**The blocker.** In bcdb4e17 the Tree Root's state context carried `hasLabel`, `hasEmpty`,
+`empty` and `unsettled`. `usePartPresence` counts a Label and an Empty as present until the
+Root's first commit, and the first layout effect corrects that. So a Tree without `Tree.Empty`,
+or without `Tree.Label` (named with `aria-label`), changed the context in the first commit of a
+hydration. The change reached a boundary in an open Group that was still dehydrated, and React
+replaced the boundary's server items with the "Loading" fallback, with no user action (review,
+Chromium and Firefox). The implementation notes of "2026-12-15, #319: Tree, implementation notes"
+said this was not measured in browsers; it now is. The fix moves those four values out of every
+context into a per-Root store (`TreeChrome` in `tree-context.ts`). The Root writes the store in
+its layout effect; the List and `Tree.Empty` read it with `useSyncExternalStore`, with the Root's
+first-render value as the server snapshot. The state context now carries only what Rows,
+Indicators and Groups read, plus `pending`, `disabled` and the List's key handler.
+
+Rows:
+
+- jsdom: the 17.9 row "server items in a boundary that hydrates later" runs with and without
+  Label and Empty (four cases). It now also fails when the fallback ever appears. The three cases
+  without a part fail on bcdb4e17.
+- Browser (`tree.browser.test.tsx`): a Tree with no Label and no Empty keeps the server row and
+  never shows the fallback until the boundary hydrates. It fails on bcdb4e17 in Chromium and
+  Firefox.
+
+Not fixed here, and reported separately: an interaction (an open, a pick) while a boundary is
+still dehydrated changes the state context, and React then renders the boundary on the client.
+The docs' `TreeFileBrowser` example is not made worse by the fix: rechecked in Chromium on the
+built site.
+
+**The Status selector.** `role="none"` matched every `Tree.Item` and any `role="none"` element of
+the consumer. One of those alone in a boundary (an Item without a Row, a consumer's row) has no
+registration and never gets one, so the List stayed busy forever after hydration. The marker is
+`STATUS_ROW_SELECTOR` in `use-collection-registry.ts`. `Listbox.Status` renders it too, which
+fixes the same residue in Listbox for a consumer's `role="none"` element. Rows: Tree (an Item
+without a Row; a consumer's `role="none"` element) and Listbox (a consumer's `role="none"`
+element). All three fail with the old selector. The docs pages list `data-fsui-status` among
+Status's owned keys.
+
+**Docs.**
+
+- The Root's `pending` (and `data-pending`) also counts an opened Group's content still
+  arriving, on the urgent path too.
+- A disabled Root or Item cancels a link Row's click, so the link is not followed (new jsdom
+  row).
+- The sidebar has a "Collections" group after "Forms", holding Listbox, TagGroup and Tree. The
+  Markdown index and `llms.txt` follow the sidebar's order and have no group headings, so they
+  need no other change.

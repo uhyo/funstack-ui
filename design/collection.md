@@ -247,7 +247,9 @@ the registry has **settled** the container is **busy** (`aria-busy="true"`) and 
 server-rendered Suspense fallback is then announced as loading. The registry settles at its
 first commit, unless that commit hydrates and the container then holds server content that has
 not registered: an item element (`role="option"`, `treeitem`, a TagGroup's `<li>`) or a `Status`
-row (`role="none"`) with no `Status` registered, outside an `<Activity>`-hidden subtree, **inside
+row (the `data-fsui-status` marker a `Status` renders inside its container, not its
+`role="none"`, which a Tree's Items and the consumer's elements share) with no `Status`
+registered, outside an `<Activity>`-hidden subtree, **inside
 a Suspense boundary of the server HTML** (`<!--$-->` ... `<!--/$-->`) none of whose items has
 registered. That is a boundary selective hydration has not reached yet (its server options, or
 its server fallback in a streamed boundary still pending). Content outside every boundary
@@ -255,7 +257,11 @@ hydrated with the container, and a boundary with a registered item has hydrated:
 element there is the consumer's own (a non-option `role="none"` row, a TagGroup's "Add" `<li>`)
 and never holds the settling. A client mount scans nothing. It settles once a commit's
 registrations, or a change of the container's subtree, leave no such content. Both checks run
-before paint. Residue: a boundary whose server HTML holds only the consumer's own elements
+before paint. What the scan reads (the counts, the settling, the presence of the Label and the
+`Empty`) changes at the first commit of a hydration with no user action, so it must not change a
+React context above the items: a context change that reaches a boundary still dehydrated makes
+React render that boundary on the client, replacing its server HTML with its fallback. The
+container and `Empty` read it from a store instead (Tree; measured in Chromium and Firefox). Residue: a boundary whose server HTML holds only the consumer's own elements
 matching the item selector, and no item, keeps the registry unsettled until it leaves the DOM.
 
 ### 17.10 Layering

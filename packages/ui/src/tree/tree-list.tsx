@@ -7,7 +7,12 @@ import { useNameWarning } from "../internal/use-name-warning.js";
 import { useRegisterCount } from "../internal/use-register-count.js";
 import { resolveStateValue, useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
-import { TreeContainerContext, useTreeState, useTreeStatic } from "./tree-context.js";
+import {
+  TreeContainerContext,
+  useTreeChrome,
+  useTreeState,
+  useTreeStatic,
+} from "./tree-context.js";
 import type { TreeContainerContextValue } from "./tree-context.js";
 
 const isDev = process.env.NODE_ENV !== "production";
@@ -113,23 +118,28 @@ export function TreeList({ className, style, children, render, ...rest }: TreeLi
     [registerOwnStatus, registerWithRegistry],
   );
 
-  const state: TreeListState = { empty: ctx.empty, pending: ctx.pending, disabled: ctx.disabled };
+  const chrome = useTreeChrome(statics.chrome);
+  const state: TreeListState = {
+    empty: chrome.empty,
+    pending: ctx.pending,
+    disabled: ctx.disabled,
+  };
   // A screen reader user who tabs into an empty List hears the Empty text after it.
-  const describedBy = ctx.empty && ctx.hasEmpty ? ids.empty : undefined;
+  const describedBy = chrome.empty && chrome.hasEmpty ? ids.empty : undefined;
   const libraryProps: ComponentPropsWithRef<"div"> & DataAttributes = {
     id: ids.list,
     role: "tree",
     // A constant: the library writes `-1` through the DOM while a Row has focus (17.4).
     tabIndex: 0,
     "aria-multiselectable": statics.selectionMode === "multiple" ? true : undefined,
-    ...(ctx.hasLabel && { "aria-labelledby": ids.label }),
+    ...(chrome.hasLabel && { "aria-labelledby": ids.label }),
     ...(describedBy !== undefined && { "aria-describedby": describedBy }),
-    "aria-busy": ctx.unsettled || statusCount > 0 ? true : undefined,
+    "aria-busy": chrome.unsettled || statusCount > 0 ? true : undefined,
     "aria-disabled": ctx.disabled ? true : undefined,
     onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
       ctx.keyDown(event.nativeEvent);
     },
-    "data-empty": dataAttr(ctx.empty),
+    "data-empty": dataAttr(chrome.empty),
     "data-pending": dataAttr(ctx.pending),
     "data-disabled": dataAttr(ctx.disabled),
   };

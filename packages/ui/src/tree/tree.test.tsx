@@ -312,14 +312,22 @@ describe("Tree (jsdom)", () => {
     });
 
     describe("selective hydration of a Suspense boundary inside a Group (17.9)", () => {
-      function Late({ gate }: { gate: Promise<void> }): ReactNode {
+      // A context change that reaches a boundary still dehydrated makes React render it on the
+      // client, with its fallback: whatever changes at the first commit (a missing Label or
+      // Empty, the src Row registering) must not change a context above the boundary.
+      function Late({
+        gate,
+        label = true,
+        empty = true,
+      }: {
+        gate: Promise<void>;
+        label?: boolean;
+        empty?: boolean;
+      }): ReactNode {
         return (
           <Tree.Root defaultOpen={["src"]}>
-            {/* With a Label and an Empty, the Root's context does not change at the first commit,
-                so no update reaches the dehydrated boundary (an update would make React render
-                it on the client, with its fallback). */}
-            <Tree.Label>Files</Tree.Label>
-            <Tree.List data-testid="list">
+            {label && <Tree.Label>Files</Tree.Label>}
+            <Tree.List data-testid="list" {...(!label && { "aria-label": "Files" })}>
               <Tree.Item value="src" branch>
                 <Tree.Row data-testid="row-src">src</Tree.Row>
                 <Tree.Group data-testid="group-src">
@@ -333,38 +341,80 @@ describe("Tree (jsdom)", () => {
                 </Tree.Group>
               </Tree.Item>
             </Tree.List>
-            <Tree.Empty data-testid="empty">Nothing</Tree.Empty>
+            {empty && <Tree.Empty data-testid="empty">Nothing</Tree.Empty>}
           </Tree.Root>
         );
       }
 
-      it("server items in a boundary that hydrates later: busy until it does, never empty", async () => {
-        const g = hydrationGate();
-        const { container } = await hydrateFromServer(<Late gate={fulfilledPromise()} />, {
-          client: <Late gate={g.promise} />,
-          inAct: true,
-        });
-        const seen: string[] = [];
-        const mo = new MutationObserver(() => {
-          const tree = container.querySelector('[role="tree"]');
-          if (tree?.hasAttribute("data-empty") || container.textContent?.includes("Nothing")) {
-            seen.push("empty");
-          }
-        });
-        mo.observe(container, { attributes: true, childList: true, subtree: true });
-        await flushTasks(2);
-        expect(list()).toHaveAttribute("aria-busy", "true");
-        expect(row("src/a")).toHaveAttribute("aria-level", "2");
-        await act(async () => g.open());
-        await flushTasks(2);
-        mo.disconnect();
-        expect(list()).not.toHaveAttribute("aria-busy");
-        expect(seen).toEqual([]);
-        // Hydrated: the item is in the sequence.
-        focusRow("src");
-        keyDown({ key: "ArrowDown" });
-        expect(focused()).toBe("src/a");
-      });
+      it.each([
+        { label: true, empty: true },
+        { label: false, empty: true },
+        { label: true, empty: false },
+        { label: false, empty: false },
+      ])(
+        "server items in a boundary that hydrates later (Label $label, Empty $empty): kept, busy until it hydrates, never empty",
+        async (parts) => {
+          const g = hydrationGate();
+          const { container } = await hydrateFromServer(
+            <Late gate={fulfilledPromise()} {...parts} />,
+            { client: <Late gate={g.promise} {...parts} />, inAct: true },
+          );
+          const seen: string[] = [];
+          const mo = new MutationObserver(() => {
+            const tree = container.querySelector('[role="tree"]');
+            if (tree?.hasAttribute("data-empty") || container.textContent?.includes("Nothing")) {
+              seen.push("empty");
+            }
+            // The server HTML thrown away for the client fallback.
+            if (container.textContent?.includes("Loading")) seen.push("fallback");
+          });
+          mo.observe(container, { attributes: true, childList: true, subtree: true });
+          await flushTasks(2);
+          expect(list()).toHaveAttribute("aria-busy", "true");
+          expect(row("src/a")).toHaveAttribute("aria-level", "2");
+          await act(async () => g.open());
+          await flushTasks(2);
+          mo.disconnect();
+          expect(list()).not.toHaveAttribute("aria-busy");
+          expect(seen).toEqual([]);
+          // Hydrated: the item is in the sequence.
+          focusRow("src");
+          keyDown({ key: "ArrowDown" });
+          expect(focused()).toBe("src/a");
+        },
+      );
+
+      // The scan looks for the Status marker, not `role="none"`: an Item without a Row, or a
+      // consumer's `role="none"` element, alone in a boundary has no registration and never will.
+      it.each([
+        {
+          name: "an Item without a Row",
+          content: (
+            <Tree.Item value="lonely">
+              <span>no row</span>
+            </Tree.Item>
+          ),
+        },
+        { name: "a consumer's role=none element", content: <div role="none">note</div> },
+      ])(
+        "$name alone in a boundary does not keep the List busy after hydration",
+        async ({ content }) => {
+          silenceErrors();
+          const ui = (
+            <Tree.Root>
+              <Tree.List aria-label="Files" data-testid="list">
+                <Tree.Item value="a">
+                  <Tree.Row>a</Tree.Row>
+                </Tree.Item>
+                <Suspense fallback={<Tree.Status>Loading</Tree.Status>}>{content}</Suspense>
+              </Tree.List>
+            </Tree.Root>
+          );
+          await hydrateFromServer(ui, { inAct: true });
+          await flushTasks(2);
+          expect(list()).not.toHaveAttribute("aria-busy");
+        },
+      );
 
       it("a server Status fallback in a Group: the List busy in the server HTML, the Group busy once hydrated", async () => {
         const g = hydrationGate();
@@ -1276,6 +1326,35 @@ describe("Tree (jsdom)", () => {
       keyDown({ key: "ArrowRight" });
       expect(action).toHaveBeenCalledTimes(2);
       expect(action.mock.calls[1]![1]).toMatchObject({ added: ["guide"] });
+    });
+
+    it("a disabled link Row (its Item's or the Root's) does not navigate: its click is cancelled", () => {
+      const { unmount } = render(
+        <Tree.Root disabled>
+          <Tree.List aria-label="Docs">
+            <Tree.Item value="a">
+              <Tree.Row data-testid="row-a" render={<a href="#a" />}>
+                A
+              </Tree.Row>
+            </Tree.Item>
+          </Tree.List>
+        </Tree.Root>,
+      );
+      expect(fireEvent.click(row("a"))).toBe(false);
+      unmount();
+      render(
+        <Tree.Root>
+          <Tree.List aria-label="Docs">
+            <Tree.Item value="b" disabled>
+              <Tree.Row data-testid="row-b" render={<a href="#b" />}>
+                B
+              </Tree.Row>
+            </Tree.Item>
+          </Tree.List>
+        </Tree.Root>,
+      );
+      expect(row("b")).toHaveAttribute("aria-disabled", "true");
+      expect(fireEvent.click(row("b"))).toBe(false);
     });
 
     it("a link Row with selection on warns", async () => {
