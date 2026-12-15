@@ -198,6 +198,13 @@ const clientFiles = [
   "tag-group/tag-group-list.mjs",
   "tag-group/tag-group-tag.mjs",
   "tag-group/tag-group-empty.mjs",
+  // Every Tree part and its context (design/components/tree.md).
+  "tree/tree-context.mjs",
+  "tree/tree-root.mjs",
+  "tree/tree-label.mjs",
+  "tree/tree-list.mjs",
+  "tree/tree-item.mjs",
+  "tree/tree-group.mjs",
   "internal/collection/use-virtual-focus.mjs",
   "internal/collection/use-virtual-option.mjs",
   "internal/collection/use-label-cache.mjs",
@@ -346,6 +353,10 @@ const directiveFreeFiles = [
   "internal/collection/list-navigation.mjs",
   "internal/collection/range-selection.mjs",
   "tag-group/index.mjs",
+  "tree/index.mjs",
+  // The Tree key handler and the tree navigation functions (design/collection.md 17.3 rule 5).
+  "tree/tree-keyboard.mjs",
+  "internal/collection/tree-navigation.mjs",
   // The tag text reader, the removal announcement and the removal order, shared by TagGroup and
   // Combobox's chips (tag-group.md 10).
   "internal/tag-removal.mjs",

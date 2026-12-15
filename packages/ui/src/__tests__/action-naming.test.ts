@@ -72,14 +72,17 @@ type ActionKeys<P> = Exclude<Extract<keyof P, "action" | `${string}Action`>, Dom
 
 /**
  * Keys named `action` or `…Action` whose value is not a transition action: it has no function
- * member, or one of its function members does not return `unknown`.
+ * member, or one of its function members does not return `unknown`. A key typed `never` is a
+ * prop a variant rules out (`Tree.Root`'s `valueChangeAction` without selection), not a prop.
  */
 type NonTransitionActionKeys<P> = {
-  [K in ActionKeys<P>]-?: [FunctionPart<P[K]>] extends [never]
-    ? K
-    : false extends ReturnsUnknown<FunctionPart<P[K]>>
+  [K in ActionKeys<P>]-?: [NonNullable<P[K]>] extends [never]
+    ? never
+    : [FunctionPart<P[K]>] extends [never]
       ? K
-      : never;
+      : false extends ReturnsUnknown<FunctionPart<P[K]>>
+        ? K
+        : never;
 }[ActionKeys<P>];
 
 /** `on*` keys that are not DOM pass-throughs, i.e. the library's own. */
@@ -204,6 +207,19 @@ type PublicProps = {
   TagGroupTagProps: UI.TagGroupTagProps;
   TagGroupRemoveProps: UI.TagGroupRemoveProps;
   TagGroupEmptyProps: UI.TagGroupEmptyProps;
+  TreeRootProps: UI.TreeRootProps;
+  TreeRootBaseProps: UI.TreeRootBaseProps;
+  TreeRootNoneProps: UI.TreeRootNoneProps;
+  TreeRootSingleProps: UI.TreeRootSingleProps;
+  TreeRootMultipleProps: UI.TreeRootMultipleProps;
+  TreeLabelProps: UI.TreeLabelProps;
+  TreeListProps: UI.TreeListProps;
+  TreeItemProps: UI.TreeItemProps;
+  TreeRowProps: UI.TreeRowProps;
+  TreeIndicatorProps: UI.TreeIndicatorProps;
+  TreeGroupProps: UI.TreeGroupProps;
+  TreeStatusProps: UI.TreeStatusProps;
+  TreeEmptyProps: UI.TreeEmptyProps;
   NavigationMenuItemProps: UI.NavigationMenuItemProps;
   NavigationMenuLinkProps: UI.NavigationMenuLinkProps;
   NavigationMenuListProps: UI.NavigationMenuListProps;
@@ -393,6 +409,19 @@ const listedKeys = {
   TagGroupTagProps: true,
   TagGroupRemoveProps: true,
   TagGroupEmptyProps: true,
+  TreeRootProps: true,
+  TreeRootBaseProps: true,
+  TreeRootNoneProps: true,
+  TreeRootSingleProps: true,
+  TreeRootMultipleProps: true,
+  TreeLabelProps: true,
+  TreeListProps: true,
+  TreeItemProps: true,
+  TreeRowProps: true,
+  TreeIndicatorProps: true,
+  TreeGroupProps: true,
+  TreeStatusProps: true,
+  TreeEmptyProps: true,
   NavigationMenuItemProps: true,
   NavigationMenuLinkProps: true,
   NavigationMenuListProps: true,

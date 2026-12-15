@@ -351,6 +351,35 @@ export type {
   TagGroupEmptyProps,
   TagGroupEmptyState,
 } from "./tag-group/index.js";
+
+export { Tree } from "./tree/index.js";
+export type {
+  TreeRootProps,
+  TreeRootBaseProps,
+  TreeRootNoneProps,
+  TreeRootSingleProps,
+  TreeRootMultipleProps,
+  TreeRootState,
+  TreeOpenChangeDetails,
+  TreeValueChangeDetails,
+  TreeMultipleValueChangeDetails,
+  TreeLabelProps,
+  TreeLabelState,
+  TreeListProps,
+  TreeListState,
+  TreeItemProps,
+  TreeItemState,
+  TreeRowProps,
+  TreeRowState,
+  TreeIndicatorProps,
+  TreeIndicatorState,
+  TreeGroupProps,
+  TreeGroupState,
+  TreeStatusProps,
+  TreeStatusState,
+  TreeEmptyProps,
+  TreeEmptyState,
+} from "./tree/index.js";
 export type {
   MultiSelectRootProps,
   MultiSelectRootState,

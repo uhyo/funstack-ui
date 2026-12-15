@@ -345,7 +345,7 @@ export function ListboxPage() {
       <PartFacts
         state={"`ListboxStatusState`: none (`{}`)."}
         owned={
-          '`role`: `"none"` inside the List, where it marks the List loading (`aria-busy`); `"status"` outside it, where it is a plain hint and marks nothing.'
+          '`role`: `"none"` inside the List, where it marks the List loading (`aria-busy`); `"status"` outside it, where it is a plain hint and marks nothing. `data-fsui-status` inside the List: the marker the library looks for in server HTML.'
         }
       />
 

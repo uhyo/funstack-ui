@@ -20,6 +20,7 @@ import { ComboboxDemo } from "./combobox-demo.js";
 import { MultiSelectDemo } from "./multi-select-demo.js";
 import { ListboxDemo } from "./listbox-demo.js";
 import { TagGroupDemo } from "./tag-group-demo.js";
+import { TreeDemo } from "./tree-demo.js";
 import { Notifications, ToastDemo } from "./toast-demo.js";
 import { SliderDemo } from "./slider-demo.js";
 import { FieldFormDemo } from "./field-form-demo.js";
@@ -65,6 +66,7 @@ export function App() {
       <MultiSelectDemo />
       <ListboxDemo />
       <TagGroupDemo />
+      <TreeDemo />
       <SliderDemo />
       <NumberFieldDemo />
       <OTPFieldDemo />

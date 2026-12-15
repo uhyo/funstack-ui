@@ -283,6 +283,22 @@ describe("Listbox (jsdom)", () => {
         };
       }
 
+      it("a consumer's role=none element alone in a boundary does not keep the List busy after hydration", async () => {
+        const ui = (
+          <Listbox.Root>
+            <Listbox.List aria-label="Fruits">
+              <Listbox.Option value="a">A</Listbox.Option>
+              <Suspense fallback={<Listbox.Status>Loading</Listbox.Status>}>
+                <div role="none">note</div>
+              </Suspense>
+            </Listbox.List>
+          </Listbox.Root>
+        );
+        await hydrateFromServer(ui, { inAct: true });
+        await flushTasks(2);
+        expect(screen.getByRole("listbox")).not.toHaveAttribute("aria-busy");
+      });
+
       it("server options in a boundary that hydrates later: busy and not empty until it does", async () => {
         const g = hydrationGate();
         const { container } = await hydrateFromServer(<Late gate={fulfilledPromise()} />, {

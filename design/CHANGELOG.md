@@ -24709,3 +24709,141 @@ is advice, `console.warn` (`useDevAdvice`), because the Root does what was asked
 switch after mount (either prop) stays a `console.error` through `useMountFixed`, now naming
 `selectionMode`. The deprecated union member is exported from `combobox-root-types.ts` for the
 Root's overloads but not from the package entry; Listbox keeps it module-local.
+
+## 2026-12-15, #319: Tree, implementation notes (`dev/tree`)
+
+Step 4 of the #319 plan: `Tree` (`@funstack/ui/tree`), on the plan of "2026-12-13, #319: Tree
+(design)" and the decisions of "2026-12-15, #319: Tree, four of the five questions decided" and
+"2026-12-15, #319: `selectionMode` replaces `multiple`; Tree accepted".
+
+**Amended** (clarifications; no behaviour the design left open was invented).
+
+- `design/components/tree.md` 10: the Root's props are `TreeRootBaseProps` and one interface per
+  mode, `TreeRootNoneProps` / `TreeRootSingleProps` / `TreeRootMultipleProps`, named as
+  conventions 9.4 (the sketch said `TreeRootCommonProps`); the none variant types `value`,
+  `defaultValue` and `valueChangeAction` as `never`. `TreeItemState` (`{ value, level, branch,
+  disabled }`, static) added: the Item has an element, so its `className` and `style` take a
+  state as every part's do.
+- `design/components/tree.md` 5: the Backward arrow on an open branch that cannot close (a
+  disabled item, a disabled Root) moves to the parent, as on a closed branch, instead of doing
+  nothing; `*` counts the focused item among its siblings; typeahead moves focus only.
+- `design/components/tree.md` 10 (`label`): the default typeahead text leaves out `aria-hidden`
+  content, so the Indicator's chevron is not part of a Row's text.
+- `design/components/tree.md` 1: a `Row` or a `Group` outside an `Item` and an `Indicator`
+  outside a `Row` throw (conventions 1.1: a part whose owner is missing), not the development
+  warning the test plan named for the Row; an `Item` outside the List, an `Empty` inside it and
+  a `Group` in an Item without `branch` warn.
+- `design/testing.md` 10.1: `Tree.Group` joins `Tabs.Panel` (`keepMounted` `false` / `true`) as
+  a part whose controlled change mounts the part, so the controlled string row asserts one view
+  transition per show and per hide (`unrelatedUpdateRows`' new `mountsOnShow`).
+
+**Implementation notes.**
+
+- *Plan step 1.* `internal/collection/tree-navigation.ts`: `navigateTree` (the list moves of
+  `navigateList` plus `"parent"` and `"first-child"` over `{ value, parent }` entries),
+  `treeRemovalCandidates` (next siblings, previous siblings nearest first, then the parent and
+  upward) and `treeSiblings`. `useFocusRepair` takes the candidate order as an option
+  (`candidates`, default `removalCandidates`), and `useRealFocus` passes it through
+  (`repairCandidates`). The "per-Group Status count" is the Group's own `useRegisterCount`; the
+  registry's `statusCount` still covers `Empty`.
+- *Shared code changed, and its blast radius.* `use-focus-repair.ts` / `use-real-focus.ts` (the
+  option above: Listbox, TagGroup, Combobox, MultiSelect call them unchanged and take the
+  default); `use-multiple-selection.ts` (Combobox, MultiSelect, Listbox): `validOf` may be
+  `undefined`, which leaves `valid` out of the details (Tree), and `change` builds `added` /
+  `removed` with sets, linear instead of quadratic in the patch for Ctrl+A over thousands of
+  items; `__tests__/browser-helpers.ts` (`mountsOnShow`, default off);
+  `__tests__/action-naming.test.ts` (a key typed `never` is not an action prop). The full jsdom
+  suite and the browser files of Listbox, TagGroup, Combobox (multiple), MultiSelect, Tabs and
+  Accordion pass in Chromium and Firefox.
+- *Open set.* `useControllableAction` over a value set with the patch reducer (`added` /
+  `removed`), as `Accordion.Root`; Groups render its `deferred` value. With an action the
+  deferred value is the transition's own; on the urgent path (uncontrolled, no action) the
+  Groups follow in the deferred render.
+- *Memoized views (17.8).* `Tree.Item` reads only the static context, so it does not render
+  again on an open or a pick; `Tree.Row` is a thin subscriber with a memoized view, as
+  `Listbox.Option`. The Root's state context is memoized on the sets it carries: an item that
+  registers changes nothing in it. That matters beyond cost: in jsdom a context change above a
+  Suspense boundary that is still dehydrated makes React render that boundary on the client,
+  with its fallback, so before the memo a Row registering above a dehydrated boundary inside its
+  Group dropped the boundary's server items (the 17.9 row "server items in a boundary that
+  hydrates later" failed). Whether a browser does the same when an unrelated state change
+  reaches a dehydrated boundary was not measured.
+- *The ViewTransition claim of tree.md 9 holds* in Chromium and Firefox
+  (`tree.browser.test.tsx`; WebKit in CI): a string `transition` on a Group plays its enter on
+  open (a `::view-transition-new` image) and its exit on close (`::view-transition-old`), with
+  an `openChangeAction` and on the urgent path; the optimistic `data-open` of a pending open
+  starts none; without the prop a toggle starts none. Because the Group mounts and unmounts,
+  `enter` / `exit` also play for a controlled parent's untyped transition (conventions 5.1).
+- *Measured* (2,901 mounted items: 30 branches of 99, 29 open). Production build (esbuild,
+  `NODE_ENV=production`, Playwright), median from the click to the committed state with no
+  `data-pending`: pick Chromium 13 ms, Firefox 21 ms; open a branch of 99 Chromium 21 ms,
+  Firefox 43 ms; close Chromium 18 ms, Firefox 29 ms; arrow key Chromium 1.8 ms, Firefox 4 ms.
+  Development build in the browser row: arrow 2 to 5 ms (bounded at 50 ms), pick 54 / 118 ms,
+  open 78 / 554 ms, close 51 / 81 ms (Chromium / Firefox). An arrow key renders no Row; a pick
+  renders the picked Row only; an open renders the branch's Row (twice: its optimistic
+  `data-open`, then the shown `aria-expanded`) and each new child once.
+- Mutation checks (jsdom, `tree.test.tsx` and `tree-navigation.test.ts`): Forward on an open
+  branch moving to the next item instead of the first child, 1 row fails (after a row was added:
+  a sibling after an open branch with no child yet); no `rtl` mirror, 1; `*` opening only the
+  focused branch, 2; the list repair order instead of the tree's, 5; a range over the target's
+  level only, 1; Groups rendered from the optimistic set, 14; every level 1, 3; the registry
+  settled at the first commit, 4.
+- Not built: anything in tree.md 11's "not in v1". The screen-reader checks of tree.md 13 are a
+  human task.
+
+## 2026-12-15, #319: Tree, review fixes (`dev/tree`)
+
+**Amended.** `design/collection.md` 17.9:
+
+- What the scan reads (the counts, the settling, the presence of the Label and the `Empty`) must
+  not change a React context above the items. It changes at the first commit of a hydration with
+  no user action, and a context change that reaches a Suspense boundary still dehydrated makes
+  React render that boundary on the client, replacing its server HTML with its fallback.
+- A `Status` row in server HTML is found by the `data-fsui-status` marker a `Status` renders
+  inside its container (Listbox and Tree), not by `role="none"`.
+
+**The blocker.** In bcdb4e17 the Tree Root's state context carried `hasLabel`, `hasEmpty`,
+`empty` and `unsettled`. `usePartPresence` counts a Label and an Empty as present until the
+Root's first commit, and the first layout effect corrects that. So a Tree without `Tree.Empty`,
+or without `Tree.Label` (named with `aria-label`), changed the context in the first commit of a
+hydration. The change reached a boundary in an open Group that was still dehydrated, and React
+replaced the boundary's server items with the "Loading" fallback, with no user action (review,
+Chromium and Firefox). The implementation notes of "2026-12-15, #319: Tree, implementation notes"
+said this was not measured in browsers; it now is. The fix moves those four values out of every
+context into a per-Root store (`TreeChrome` in `tree-context.ts`). The Root writes the store in
+its layout effect; the List and `Tree.Empty` read it with `useSyncExternalStore`, with the Root's
+first-render value as the server snapshot. The state context now carries only what Rows,
+Indicators and Groups read, plus `pending`, `disabled` and the List's key handler.
+
+Rows:
+
+- jsdom: the 17.9 row "server items in a boundary that hydrates later" runs with and without
+  Label and Empty (four cases). It now also fails when the fallback ever appears. The three cases
+  without a part fail on bcdb4e17.
+- Browser (`tree.browser.test.tsx`): a Tree with no Label and no Empty keeps the server row and
+  never shows the fallback until the boundary hydrates. It fails on bcdb4e17 in Chromium and
+  Firefox.
+
+Not fixed here, and reported separately: an interaction (an open, a pick) while a boundary is
+still dehydrated changes the state context, and React then renders the boundary on the client.
+The docs' `TreeFileBrowser` example is not made worse by the fix: rechecked in Chromium on the
+built site.
+
+**The Status selector.** `role="none"` matched every `Tree.Item` and any `role="none"` element of
+the consumer. One of those alone in a boundary (an Item without a Row, a consumer's row) has no
+registration and never gets one, so the List stayed busy forever after hydration. The marker is
+`STATUS_ROW_SELECTOR` in `use-collection-registry.ts`. `Listbox.Status` renders it too, which
+fixes the same residue in Listbox for a consumer's `role="none"` element. Rows: Tree (an Item
+without a Row; a consumer's `role="none"` element) and Listbox (a consumer's `role="none"`
+element). All three fail with the old selector. The docs pages list `data-fsui-status` among
+Status's owned keys.
+
+**Docs.**
+
+- The Root's `pending` (and `data-pending`) also counts an opened Group's content still
+  arriving, on the urgent path too.
+- A disabled Root or Item cancels a link Row's click, so the link is not followed (new jsdom
+  row).
+- The sidebar has a "Collections" group after "Forms", holding Listbox, TagGroup and Tree. The
+  Markdown index and `llms.txt` follow the sidebar's order and have no group headings, so they
+  need no other change.

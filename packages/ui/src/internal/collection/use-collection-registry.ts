@@ -186,15 +186,24 @@ export interface ServerContentSelectors {
   readonly item: string;
   /**
    * A server-rendered `Status` row, counted only while no `Status` is registered
-   * (`[role="none"]`); `null`: the collection has no `Status` part (TagGroup).
+   * (`STATUS_ROW_SELECTOR`); `null`: the collection has no `Status` part (TagGroup).
    */
   readonly status: string | null;
 }
 
+/**
+ * The marker a `Status` inside its container renders (`data-fsui-status`), so the 17.9 scan
+ * finds Status rows only. Its `role="none"` is not enough: a Tree's Items and any `role="none"`
+ * element of the consumer have it too, and one of them alone in a boundary would keep the
+ * container busy forever.
+ */
+export const STATUS_ROW_ATTRIBUTE = "data-fsui-status";
+export const STATUS_ROW_SELECTOR = `[${STATUS_ROW_ATTRIBUTE}]`;
+
 /** A Listbox's options and its `Status` rows inside the List. */
 const LISTBOX_SERVER_CONTENT: ServerContentSelectors = {
   item: '[role="option"]',
-  status: '[role="none"]',
+  status: STATUS_ROW_SELECTOR,
 };
 
 /**
@@ -236,7 +245,7 @@ export function useRegistrySettled(
     for (const item of container.querySelectorAll(itemSelector)) {
       if (!registered.has(item) && !hiddenWithin(item, container)) candidates.add(item);
     }
-    // A Status fallback in server HTML is a `role="none"` row with no registration.
+    // A Status fallback in server HTML is a marked row with no registration.
     if (statusSelector !== null && statusCountRef.current === 0) {
       for (const row of container.querySelectorAll(statusSelector)) {
         if (!hiddenWithin(row, container)) candidates.add(row);

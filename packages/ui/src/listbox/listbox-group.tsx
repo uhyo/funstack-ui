@@ -1,6 +1,8 @@
 "use client";
 import { use, useLayoutEffect } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
+import { STATUS_ROW_ATTRIBUTE } from "../internal/collection/use-collection-registry.js";
+import type { DataAttributes } from "../internal/render-element.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
 import { useGroupLabel, useGroupLabelId } from "../internal/use-group-label.js";
@@ -198,7 +200,8 @@ export interface ListboxStatusProps extends Omit<
  * loading (design/collection.md 17.8): `<div role="none">` (a listbox owns only options and
  * groups; the List is `aria-busy` instead), `Empty` stays hidden, and focus that arrives on the
  * List waits there until the options are mounted. Rendered outside the List it is a plain hint,
- * `<div role="status">`. Owned key: `role`.
+ * `<div role="status">`. Owned keys: `role`, `data-fsui-status` (inside the List: the marker of the
+ * 17.9 scan).
  *
  * @see https://ui.funstack.work/components/listbox
  */
@@ -214,7 +217,10 @@ export function ListboxStatus({ className, style, children, render, ...rest }: L
     style,
     children,
     props: rest,
-    libraryProps: { role: inList ? "none" : "status" },
+    libraryProps: {
+      role: inList ? "none" : "status",
+      [STATUS_ROW_ATTRIBUTE]: inList ? "" : undefined,
+    } satisfies ComponentPropsWithRef<"div"> & DataAttributes,
   });
 }
 

@@ -43,6 +43,15 @@ export interface FocusRepairOptions {
   readonly onContainer?: ((container: HTMLElement) => void) | undefined;
   /** An item registering while the container itself holds focus calls `onContainer` (17.4 rule 4). */
   readonly handOverOnRegister: boolean;
+  /**
+   * The destinations to try, in order of preference, when the item at `index` of the kept
+   * `sequence` went (17.5). Default: `removalCandidates` (the next items, then the previous ones
+   * nearest first; 17.5 rule 1). Tree: its siblings, then its parent, upward (17.5 rule 4). The
+   * repair takes the first one that survived and has a target, so a lazy iterable stops there.
+   */
+  readonly candidates?:
+    | ((sequence: readonly CollectionItem[], index: number) => Iterable<CollectionItem>)
+    | undefined;
 }
 
 export interface FocusRepair {
@@ -63,8 +72,9 @@ export interface FocusRepair {
  * and records the document order of that moment and the removed element's `:focus-visible`. The
  * commit's other removals then find focus on the container and do nothing. A sync re-render
  * scheduled from the cleanup (before paint) moves focus once to the nearest survivor of that
- * order that has a target (`targetOf`): the next one, else the previous one; else focus stays
- * on the container and `onContainer` runs. One sort and two focus moves however many items the
+ * order that has a target (`targetOf`): the next one, else the previous one (or the caller's
+ * `candidates` order: a Tree's siblings, then its parent); else focus stays on the container and
+ * `onContainer` runs. One sort and two focus moves however many items the
  * commit removes; no `focusout` towards `<body>`.
  *
  * Installs the registry's listener; call it once per registry.
@@ -75,6 +85,7 @@ export function useFocusRepair({
   targetOf,
   onContainer,
   handOverOnRegister,
+  candidates = removalCandidates,
 }: FocusRepairOptions): FocusRepair {
   /**
    * A repair waiting for the re-render (17.5): the order when the focused item went, its index
@@ -89,7 +100,7 @@ export function useFocusRepair({
     readonly visible: boolean;
   } | null>(null);
   const [tick, setTick] = useState(0);
-  const latest = useLatest({ targetOf, onContainer });
+  const latest = useLatest({ targetOf, onContainer, candidates });
 
   const { ordered, items } = registry;
 
@@ -138,7 +149,7 @@ export function useFocusRepair({
     if (container === null || container.ownerDocument.activeElement !== container) return;
     if (pending !== null) {
       const { sequence, index, visible } = pending;
-      for (const candidate of removalCandidates(sequence, index)) {
+      for (const candidate of latest.current.candidates(sequence, index)) {
         if (items.get(candidate.value)?.element !== candidate.element) continue;
         if (!candidate.element.isConnected) continue;
         const target = latest.current.targetOf(candidate);

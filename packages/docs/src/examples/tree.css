@@ -1,0 +1,123 @@
+/* Tree: the List is a <div role="tree"> and the one Tab stop; each Row is a treeitem that takes
+   real focus (style it with :focus-visible). Indent with the Row's `aria-level` (or the `level`
+   of its state); the Group is the Row's sibling, so it needs no indent of its own. */
+
+.demo-tree {
+  inline-size: 20rem;
+  max-block-size: 18rem;
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+.demo-tree:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.demo-tree-row {
+  --level: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 4px 8px;
+  padding-inline-start: calc(8px + (var(--level) - 1) * 1.1rem);
+  border-radius: 4px;
+  cursor: default;
+  user-select: none;
+  color: inherit;
+  text-decoration: none;
+}
+.demo-tree-row[aria-level="2"] {
+  --level: 2;
+}
+.demo-tree-row[aria-level="3"] {
+  --level: 3;
+}
+.demo-tree-row[aria-level="4"] {
+  --level: 4;
+}
+.demo-tree-row:hover {
+  background: var(--color-bg-secondary);
+}
+.demo-tree-row:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+/* Selection: the optimistic `data-selected`. */
+.demo-tree-row[data-selected] {
+  background: color-mix(in srgb, var(--color-primary) 16%, transparent);
+}
+/* An open whose children are on their way (no Status boundary), or a selection being saved. */
+.demo-tree-row[data-pending] {
+  cursor: progress;
+}
+.demo-tree-row[aria-disabled="true"] {
+  color: var(--color-text-secondary);
+}
+/* A navigation tree: the current page. */
+.demo-tree-nav .demo-tree-row[aria-current="page"] {
+  font-weight: 600;
+  color: var(--color-primary);
+}
+
+.demo-tree-chevron {
+  display: inline-block;
+  inline-size: 1em;
+  text-align: center;
+  transition: rotate 120ms;
+}
+/* `data-open` is optimistic: the chevron turns at the press. */
+.demo-tree-chevron[data-open] {
+  rotate: 90deg;
+}
+.demo-tree-icon {
+  font-size: 0.9em;
+}
+.demo-tree-status {
+  padding: 4px 8px 4px 3rem;
+  color: var(--color-text-secondary);
+}
+
+/* The Group's `transition`: its enter and exit when a folder opens and closes. */
+::view-transition-new(.demo-tree-group) {
+  animation: 160ms ease-out both demo-tree-in;
+}
+::view-transition-old(.demo-tree-group) {
+  animation: 120ms ease-in both demo-tree-out;
+}
+@keyframes demo-tree-in {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+@keyframes demo-tree-out {
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-new(.demo-tree-group),
+  ::view-transition-old(.demo-tree-group) {
+    animation: none;
+  }
+  .demo-tree-chevron {
+    transition: none;
+  }
+}
+
+/* The JS-free recipe: nested <details>. */
+.demo-outline {
+  margin: 0;
+  padding-inline-start: 1.1rem;
+  list-style: none;
+}
+.demo-outline > li {
+  padding: 2px 0;
+}
+.demo-outline summary {
+  cursor: default;
+}

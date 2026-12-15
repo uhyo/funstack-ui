@@ -1,7 +1,8 @@
 "use client";
-import { useCallback, useRef } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import type { RefObject } from "react";
 import { focusElement, matchesFocusVisible, useFocusRepair } from "./use-focus-repair.js";
+import type { FocusRepairOptions } from "./use-focus-repair.js";
 import type { CollectionItem, CollectionRegistry } from "./use-collection-registry.js";
 
 /** An item takes focus itself (17.5 rule 1). */
@@ -21,6 +22,8 @@ export interface RealFocusOptions {
    * arrives, never during render.
    */
   readonly isSelected: RefObject<(value: string) => boolean>;
+  /** The repair's order of destinations (`useFocusRepair`'s `candidates`; Tree: 17.5 rule 4). */
+  readonly repairCandidates?: FocusRepairOptions["candidates"];
 }
 
 export interface RealFocus {
@@ -53,11 +56,16 @@ export interface RealFocus {
  *   focus hands it on in that commit (rule 4), through a state tick whose layout effect runs
  *   once every item of the commit is registered.
  * - An item that holds focus and unregisters is repaired by `useFocusRepair` (17.5): the next
- *   item still registered, else the previous one, else focus stays on the container, which
- *   hands it to the entry item if items registered meanwhile (17.4 rule 4).
+ *   item still registered, else the previous one (a Tree: `repairCandidates`, 17.5 rule 4),
+ *   else focus stays on the container, which hands it to the entry item if items registered
+ *   meanwhile (17.4 rule 4).
  * - `focusout` only rewrites the container's `tabindex` (rule 7): the last-focused memory stays.
  */
-export function useRealFocus({ registry, isSelected }: RealFocusOptions): RealFocus {
+export function useRealFocus({
+  registry,
+  isSelected,
+  repairCandidates,
+}: RealFocusOptions): RealFocus {
   const containerRef = useRef<HTMLElement | null>(null);
   /** The value of the item that last had focus (17.4 rule 3). */
   const lastFocused = useRef<string | null>(null);
@@ -106,6 +114,7 @@ export function useRealFocus({ registry, isSelected }: RealFocusOptions): RealFo
     targetOf: itemElement,
     onContainer: handOver,
     handOverOnRegister: true,
+    candidates: repairCandidates,
   });
 
   const attachContainer = useCallback(
@@ -150,5 +159,9 @@ export function useRealFocus({ registry, isSelected }: RealFocusOptions): RealFo
     scrollToItem(item.element);
   }, []);
 
-  return { containerRef, attachContainer, itemOf, focusItem };
+  // One identity while its functions keep theirs, so a context that carries it stays stable.
+  return useMemo(
+    () => ({ containerRef, attachContainer, itemOf, focusItem }),
+    [attachContainer, itemOf, focusItem],
+  );
 }
