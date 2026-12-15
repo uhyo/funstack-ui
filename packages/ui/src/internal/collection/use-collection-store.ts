@@ -5,6 +5,7 @@ import {
   useDeferredValue,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -167,12 +168,44 @@ export function useSettling(): Settling {
  * value (a controlled value the parent replaced, an uncontrolled commit), `disabled`,
  * `readOnly`, `required`. It goes through `useDeferredValue`: a transition render sees its new
  * value at once, an urgent change only in the deferred render that follows, so no urgent render
- * changes the context. `snapshot` is memoized on its fields by the caller.
+ * changes the context.
+ *
+ * In that deferred catch-up render the snapshot is the one the urgent commit already published
+ * (its fields are `Object.is`-equal to the last committed snapshot's): the settled snapshot is
+ * kept, so the context does not change, no item renders and no view transition starts for a
+ * change that is already on screen. A change made in a transition has not been published, so it
+ * moves the settled snapshot in that transition's commit. `snapshot` is memoized on its fields
+ * by the caller.
  */
-export function useSettled<T>(snapshot: T, epoch: number, facts: object): SettledSnapshot<T> {
+export function useSettled<T extends object>(
+  snapshot: T,
+  epoch: number,
+  facts: object,
+): SettledSnapshot<T> {
   const shownFacts = useDeferredValue(facts);
   // oxlint-disable-next-line react-hooks/exhaustive-deps
-  return useMemo(() => ({ snapshot }), [epoch, shownFacts]);
+  const fresh = useMemo(() => ({ snapshot }), [epoch, shownFacts]);
+  // What the last commit rendered (written in a layout effect, read as a committed value).
+  const last = useRef<{
+    readonly epoch: number;
+    readonly shownFacts: object;
+    readonly snapshot: T;
+    readonly settled: SettledSnapshot<T>;
+  } | null>(null);
+  // A committed value: the last commit's render, never this render's own work.
+  /* oxlint-disable react/refs */
+  const previous = last.current;
+  const settled =
+    previous !== null &&
+    epoch === previous.epoch &&
+    (shownFacts === previous.shownFacts || sameFields<T>(snapshot, previous.snapshot))
+      ? previous.settled
+      : fresh;
+  useLayoutEffect(() => {
+    last.current = { epoch, shownFacts, snapshot, settled };
+  });
+  return settled;
+  /* oxlint-enable react/refs */
 }
 
 /**

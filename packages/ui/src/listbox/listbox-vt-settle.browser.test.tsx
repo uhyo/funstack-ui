@@ -366,3 +366,151 @@ describe("a settled action renders inside the view transition (collection.md 17.
     }
   });
 });
+
+/** Counts `document.startViewTransition` calls over `frames` frames after `change`. */
+async function viewTransitionsAfter(change: () => void, frames = 6): Promise<number> {
+  let calls = 0;
+  const original = document.startViewTransition.bind(document);
+  document.startViewTransition = ((arg: StartViewTransitionOptions) => {
+    calls++;
+    return original(arg);
+  }) as typeof document.startViewTransition;
+  try {
+    change();
+    for (let i = 0; i < frames; i++) {
+      await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+    }
+  } finally {
+    document.startViewTransition = original;
+  }
+  await viewTransitionFinished();
+  return calls;
+}
+
+describe("an urgent change already on screen starts no view transition (collection.md 17.11 rule 1)", () => {
+  function ControlledListbox({
+    expose,
+  }: {
+    expose: (v: (s: string) => void, d: (b: boolean) => void) => void;
+  }): ReactNode {
+    const [value, set] = useState("a");
+    const [off, setOff] = useState(false);
+    expose(set, setOff);
+    return (
+      <Listbox.Root
+        value={value}
+        valueChangeAction={(next: string | null) => set(next ?? "a")}
+        disabled={off}
+      >
+        <Listbox.List aria-label="Letters">
+          <Options />
+        </Listbox.List>
+      </Listbox.Root>
+    );
+  }
+  function ControlledTree({
+    expose,
+  }: {
+    expose: (v: (s: string) => void, d: (b: boolean) => void) => void;
+  }): ReactNode {
+    const [value, set] = useState("a");
+    const [off, setOff] = useState(false);
+    expose(set, setOff);
+    return (
+      <Tree.Root
+        selectionMode="single"
+        value={value}
+        valueChangeAction={(next: string | null) => set(next ?? "a")}
+        disabled={off}
+      >
+        <Tree.List aria-label="Letters">
+          <Rows />
+        </Tree.List>
+      </Tree.Root>
+    );
+  }
+  for (const [name, Component, read] of [
+    ["Listbox", ControlledListbox, (attr: string) => option("c").getAttribute(attr)],
+    ["Tree", ControlledTree, (attr: string) => row("c").getAttribute(attr)],
+  ] as const) {
+    it(`${name}: a controlled value set urgently (one view transition, as on master)`, async () => {
+      let setValue!: (v: string) => void;
+      render(<Component expose={(v) => (setValue = v)} />);
+      await viewTransitionFinished();
+      leaveActEnvironment();
+      const calls = await viewTransitionsAfter(() => setValue("c"));
+      expect(read("aria-selected")).toBe("true");
+      // One, as on master: the deferred render of the Root's own committed value (conventions
+      // 3.2), not the settled snapshot, which does not move for a change already on screen.
+      expect(calls).toBe(1);
+    });
+
+    it(`${name}: disabled set urgently`, async () => {
+      let setOff!: (b: boolean) => void;
+      render(<Component expose={(_v, d) => (setOff = d)} />);
+      await viewTransitionFinished();
+      leaveActEnvironment();
+      const calls = await viewTransitionsAfter(() => setOff(true));
+      expect(read("aria-disabled")).toBe("true");
+      expect(calls).toBe(0);
+    });
+  }
+
+  it("TagGroup: disabled set urgently", async () => {
+    let setOff!: (b: boolean) => void;
+    function Parent(): ReactNode {
+      const [off, set] = useState(false);
+      setOff = set;
+      return (
+        <TagGroup.Root removeAction={() => {}} disabled={off}>
+          <TagGroup.List aria-label="Letters">
+            {VALUES.map((value) => (
+              <ViewTransition key={value} name={`urgent-tag-${value}`}>
+                <TagGroup.Tag value={value} data-testid={`tag-${value}`}>
+                  {value}
+                  <TagGroup.Remove aria-label={`Remove ${value}`} />
+                </TagGroup.Tag>
+              </ViewTransition>
+            ))}
+          </TagGroup.List>
+        </TagGroup.Root>
+      );
+    }
+    render(<Parent />);
+    await viewTransitionFinished();
+    leaveActEnvironment();
+    const calls = await viewTransitionsAfter(() => setOff(true));
+    expect(screen.getByTestId("tag-b")).toHaveAttribute("data-disabled");
+    expect(calls).toBe(0);
+  });
+
+  it("Tree: a controlled open set urgently plays the Group's view transition (one)", async () => {
+    let setOpen!: (open: string[]) => void;
+    function Parent(): ReactNode {
+      const [open, set] = useState<string[]>([]);
+      setOpen = set;
+      return (
+        <Tree.Root open={open} openChangeAction={set}>
+          <Tree.List aria-label="Letters">
+            <ViewTransition name="urgent-branch">
+              <Tree.Item value="p" branch>
+                <Tree.Row data-testid="row-p">p</Tree.Row>
+                <Tree.Group>
+                  <Tree.Item value="p/1">
+                    <Tree.Row>p/1</Tree.Row>
+                  </Tree.Item>
+                </Tree.Group>
+              </Tree.Item>
+            </ViewTransition>
+          </Tree.List>
+        </Tree.Root>
+      );
+    }
+    render(<Parent />);
+    await viewTransitionFinished();
+    leaveActEnvironment();
+    const calls = await viewTransitionsAfter(() => setOpen(["p"]));
+    expect(screen.getByTestId("row-p")).toHaveAttribute("aria-expanded", "true");
+    expect(calls).toBe(1);
+  });
+});
