@@ -24934,3 +24934,22 @@ fallback in the probe (the boundary then failed hydration instead). Not relied o
   changed item on a pick, none on an arrow key) and record the timings next to the #319
   numbers.
 
+## 2026-12-15, #320: user decisions, and why a store update is safe
+
+The user approved 17.11 with both recommendations: opening another Tree branch while a late
+branch is still dehydrated may wait for it (the Row's `data-open` does not), and a boundary
+created in the Root's function `children` is documented as a limit.
+
+17.11 gains a "Why a store update is different" passage, checked against the source of
+react-dom 19.3.1 (`react-dom-client.development.js`): `propagateContextChanges` (the branch for
+`fiber.tag === 18`, a dehydrated fragment, marks its Suspense parent with the render lanes),
+`beginWork` (`didReceiveUpdate` from changed props or context), and
+`updateDehydratedSuspenseComponent` (`getBumpedLaneForHydration` and
+`SelectiveHydrationException` once per lane, then `retrySuspenseComponentWithoutHydrating`,
+with `renderDidSuspendDelayIfPossible` for the transition case). Two points are sharper than
+the first wording of this entry's design: a synchronous update does not client-render at once
+(React tries to hydrate the boundary first, and the fallback appears only when its content is
+still suspended), and a transition does not wait for hydration as such (it client-renders the
+boundary inside the transition, which then stays pending like any transition that would hide
+shown content).
+

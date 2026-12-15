@@ -281,6 +281,24 @@ wait for it). A `useSyncExternalStore` update in another component does not eith
 subscriber inside the boundary hydrates with the server snapshot and then takes the current
 one, with no hydration error. Measured with React 19.3.1 in Chromium and Firefox.
 
+**Why a store update is different.** It is about what an update reaches, not its priority (a
+store update is synchronous too). React names below are those of react-dom 19.3.1.
+
+- A context change is propagated down the tree (`propagateContextChanges`). React cannot see
+  the readers inside a dehydrated boundary, so it marks the boundary itself as having work. A
+  parent that renders again and passes a new `<Suspense>` element does the same through new
+  props (`didReceiveUpdate` in `beginWork`).
+- A boundary with work first gets one try at hydrating ahead of the update
+  (`getBumpedLaneForHydration`, `SelectiveHydrationException`). If its content is ready, it
+  hydrates and nothing is lost. If not, React renders it on the client
+  (`retrySuspenseComponentWithoutHydrating` in `updateDehydratedSuspenseComponent`): a
+  synchronous render must commit, so the fallback replaces the server HTML; a transition does
+  not commit while content already shown would be hidden, so it stays pending instead.
+- A store update schedules only the subscribed components. A subscriber that renders again and
+  passes the same `children` leaves the boundary with the same props, no changed context and
+  no work, so React skips it. Subscribers inside the boundary do not exist yet; they mount at
+  hydration with the server snapshot and then take the current one.
+
 So, for a collection whose items are in the server HTML (Listbox, Tree, TagGroup, Grid):
 
 1. **A context provided above the items carries only values that never change, or that change
