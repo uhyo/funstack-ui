@@ -24983,3 +24983,28 @@ the dehydrated window; the `tag-group.md` 8 row "a rejected removal"; a rejected
 `data-pending` clearing and a controlled value replaced in a transition inside a per-item view
 transition (Listbox, Tree).
 
+## 2026-12-16, #320: the settled snapshot instead of the deferred snapshot
+
+Found in the implementation of the previous entry (`dev/320`, jsdom and Chromium, Firefox):
+
+- The deferred-snapshot variant failed the check. Its deferred pass started a view transition
+  for TagGroup's optimistic removal (`tag-group.browser.test.tsx`, "the optimistic removal
+  starts no view transition"), and every Option's outer part rendered after each pick.
+- So the fallback named there is used, extended: the context holds the **settled snapshot**,
+  which changes when an action of the Root ends (an epoch moved by a `startTransition` inside
+  the action's transition) or when the committed value changes in a transition or deferred
+  render (`useDeferredValue` of the committed value, for a controlled value replaced in a
+  parent's transition). 17.11 rules 1, 3 and 4 amended.
+- Rule 5 was wrong about the dehydrated window. A transition or deferred context change that
+  reaches a dehydrated boundary holds the whole transition until the boundary hydrates. It is
+  not only the deferred pass that waits. So the commit that ends an action made during the
+  window (`data-pending` clearing, a rollback, a tag that comes back) waits for the late
+  content, with no fallback. The optimistic step does not wait. The same holds for the
+  deferred variant. Measured with React's real scheduler. Under Testing Library's `act`, such
+  a transition never resumes after the boundary hydrates, so these rows run outside `act`
+  (`src/__tests__/late-hydration.tsx`, `withRealScheduler`).
+- Checks: a rejected pick, a resolved pick (`data-pending` clearing) and a controlled value
+  replaced in the parent's transition are in the state captured by a per-item view transition
+  (Listbox, Tree; `listbox-vt-settle.browser.test.tsx`). The `tag-group.md` 8 rows pass. A pick
+  and a rejected pick during the window converge once the boundary hydrates, with no fallback
+  and no recoverable error.

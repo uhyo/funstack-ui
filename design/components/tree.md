@@ -262,8 +262,9 @@ component. It is then `a[role=treeitem]`, the APG's navigation tree.
   the client) keeps its server HTML through an open, a close or a pick elsewhere in the tree
   (17.11). Rows and Indicators read the optimistic open set and the selection from the Root's
   store; Groups and `aria-expanded` read the shown set from context, which changes in the open
-  action's transition only. That transition may commit only once the late branch has
-  hydrated; the Row's `data-open` does not wait.
+  action's transition only. That transition, and the one that ends a pick (`data-pending`
+  clearing, a rollback), commits only once the late branch has hydrated; the Row's
+  `data-open` and the optimistic selection do not wait.
 - **Before hydration** the List takes focus and nothing else happens (17.9). A pointer can
   follow a link Row; the keyboard cannot reach one, because Rows are `tabindex="-1"`. Stated
   cost of one Tab stop.
