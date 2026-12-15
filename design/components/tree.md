@@ -1,6 +1,6 @@
 # Tree
 
-Status: **accepted** (#319; decided by the user on 2026-12-15), not implemented yet. The third component on the collection base
+Status: **accepted** (#319; decided by the user on 2026-12-15); implemented in `packages/ui/src/tree/` (#319). The third component on the collection base
 (`design/collection.md`, conventions 17), after Listbox and TagGroup.
 
 Inputs: `docs/vision.md`, `design/conventions.md` (3.2, 3.7, 5, 6), `design/collection.md`,
@@ -90,6 +90,10 @@ Rendered HTML (`src` open, `src/lib` closed, `src/index.ts` selected):
 | `Group` | `div` | `group` | **shown** (deferred) open | The children of a branch, a sibling after the Row. Renders nothing while the branch is closed; `keepMounted` keeps them in a hidden `<Activity>`. `transition` (section 9). In a leaf Item it renders nothing. |
 | `Status` | `div` | `none` | | The Suspense fallback inside the List or a Group; marks that container `aria-busy`. |
 | `Empty` | `div` | | registry counts | A sibling after the List; renders when no item is mounted and nothing loads (as `Listbox.Empty`). |
+
+A part that needs its owner throws without it (conventions 1.1): a `Row` or a `Group` outside an
+`Item`, an `Indicator` outside a `Row`, any part outside the Root. An `Item` outside the List,
+an `Empty` inside it and a `Group` in an Item without `branch` are development warnings.
 
 Why this shape:
 
@@ -194,13 +198,13 @@ Keys are handled on the List. "Forward" is ArrowRight, ArrowLeft under `rtl`.
 | --- | --- |
 | ArrowDown / ArrowUp | next / previous item of the sequence (17.7; `loop`, default `false`) |
 | Forward arrow | closed branch: open it. Open branch with a mounted child: focus the first child. Otherwise nothing |
-| Backward arrow | open branch: close it. Otherwise: focus the parent item; nothing at the top level |
+| Backward arrow | open branch that can close: close it. Otherwise (a closed branch, a leaf, a disabled open branch, a disabled Root): focus the parent item; nothing at the top level |
 | Home / End | first / last item of the sequence |
 | PageDown / PageUp | ten items, clamped |
 | Enter, Space | the row's own action (above) |
-| `*` | open every closed, enabled branch that is a sibling of the focused item: one dispatch |
+| `*` | open every closed, enabled branch among the focused item's siblings, the focused item included: one dispatch; none when nothing is to open |
 | Shift + a move key, Shift+Space, Ctrl+A / Meta+A | `"multiple"`: the range gestures of 17.6 rule 5 |
-| Printable character (not `*`) | typeahead over the sequence (17.7) |
+| Printable character (not `*`) | typeahead over the sequence (17.7); it moves focus only |
 | Tab / Shift+Tab | leaves the Tree (one Tab stop, 17.4) |
 | Escape | not handled |
 
@@ -287,7 +291,8 @@ export interface TreeOpenChangeDetails<V extends string = string> extends Action
 }
 // TreeValueChangeDetails / TreeMultipleValueChangeDetails<V>: as Listbox's, without `valid`.
 
-interface TreeRootCommonProps<V extends string> {
+// The variants are named as conventions 9.4: Base, then one interface per selectionMode.
+export interface TreeRootBaseProps<V extends string = string> {
   /** Controlled open branches. */
   open?: readonly V[];
   /** Default `[]`. */
@@ -299,24 +304,31 @@ interface TreeRootCommonProps<V extends string> {
   disabled?: boolean;
 }
 
-export type TreeRootProps<V extends string = string> = TreeRootCommonProps<V> &
-  (
-    | { selectionMode?: "none"; children?: StateValue<ReactNode, TreeRootState<V, undefined>> }
-    | {
-        selectionMode: "single";
-        value?: V | null;
-        defaultValue?: V | null;
-        valueChangeAction?: ChangeAction<InferredValue<V> | null, TreeValueChangeDetails>;
-        children?: StateValue<ReactNode, TreeRootState<V, InferredValue<V> | null>>;
-      }
-    | {
-        selectionMode: "multiple";
-        value?: readonly V[];
-        defaultValue?: readonly V[];
-        valueChangeAction?: ChangeAction<InferredValue<V>[], TreeMultipleValueChangeDetails<InferredValue<V>>>;
-        children?: StateValue<ReactNode, TreeRootState<V, readonly InferredValue<V>[]>>;
-      }
-  );
+export interface TreeRootNoneProps<V extends string = string> extends TreeRootBaseProps<V> {
+  selectionMode?: "none";
+  value?: never;
+  defaultValue?: never;
+  valueChangeAction?: never;
+  children?: StateValue<ReactNode, TreeRootState<V, undefined>>;
+}
+export interface TreeRootSingleProps<V extends string = string> extends TreeRootBaseProps<V> {
+  selectionMode: "single";
+  value?: V | null;
+  defaultValue?: V | null;
+  valueChangeAction?: ChangeAction<InferredValue<V> | null, TreeValueChangeDetails>;
+  children?: StateValue<ReactNode, TreeRootState<V, InferredValue<V> | null>>;
+}
+export interface TreeRootMultipleProps<V extends string = string> extends TreeRootBaseProps<V> {
+  selectionMode: "multiple";
+  value?: readonly V[];
+  defaultValue?: readonly V[];
+  valueChangeAction?: ChangeAction<InferredValue<V>[], TreeMultipleValueChangeDetails<InferredValue<V>>>;
+  children?: StateValue<ReactNode, TreeRootState<V, readonly InferredValue<V>[]>>;
+}
+export type TreeRootProps<V extends string = string> =
+  | TreeRootNoneProps<V>
+  | TreeRootSingleProps<V>
+  | TreeRootMultipleProps<V>;
 
 export interface TreeRootState<V extends string, Value> {
   /** Optimistic open branches. */
@@ -331,9 +343,16 @@ export interface TreeItemProps<V extends string = string> {  // + the `div` pass
   value: V;
   /** This item has, or may have, children: it renders `aria-expanded` and a `Group`. */
   branch?: boolean;
-  /** Typeahead text. Default: the Row's trimmed `textContent`. */
+  /** Typeahead text. Default: the Row's trimmed text, leaving out `aria-hidden` content (the Indicator's chevron). */
   label?: string;
   disabled?: boolean;
+}
+
+export interface TreeItemState {   // the Item's own element (`role="none"`): static
+  readonly value: string;
+  readonly level: number;
+  readonly branch: boolean;
+  readonly disabled: boolean;
 }
 
 export interface TreeRowState {

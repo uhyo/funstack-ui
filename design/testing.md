@@ -92,8 +92,9 @@ one Accordion are the row as they are); a controlled change made by the parent's
 `startTransition` **that is an `update` of the part** calls it zero times with a string, with
 or without `addTransitionType` of the public kind, and once with a map keyed on that kind plus
 the `addTransitionType` call (every part but `Tabs.Panel` with `keepMounted` `false` or
-`true`, whose controlled switch mounts or reveals the Panel and runs one view transition
-through `enter` / `exit` with a string and no type: that row asserts 1); an unrelated
+`true` and `Tree.Group`, whose controlled change mounts or reveals the part and runs one view
+transition through `enter` / `exit` with a string and no type: that row asserts 1, the
+helper's `mountsOnShow`); an unrelated
 transition after the animation has finished calls it zero times. One contrast row per file
 pins React's meaning of a map, in the same layout as the row it contrasts with:
 `transition={{ default: "fade" }}` and the reaching unrelated transition give one call, and a

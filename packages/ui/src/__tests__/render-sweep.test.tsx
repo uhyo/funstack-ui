@@ -29,6 +29,7 @@ import { HoverCard } from "../hover-card/index.js";
 import { Menu } from "../menu/index.js";
 import { Listbox } from "../listbox/index.js";
 import { TagGroup } from "../tag-group/index.js";
+import { Tree } from "../tree/index.js";
 import { Menubar } from "../menubar/index.js";
 import { Meter } from "../meter/index.js";
 import { MultiSelect } from "../multi-select/index.js";
@@ -155,6 +156,14 @@ const RENDER_PARTS: Record<RenderPart, true> = {
   "TagGroup.Tag": true,
   "TagGroup.Remove": true,
   "TagGroup.Empty": true,
+  "Tree.Label": true,
+  "Tree.List": true,
+  "Tree.Item": true,
+  "Tree.Row": true,
+  "Tree.Indicator": true,
+  "Tree.Group": true,
+  "Tree.Status": true,
+  "Tree.Empty": true,
   "NavigationMenu.Root": true,
   "NavigationMenu.List": true,
   "NavigationMenu.Item": true,
@@ -698,6 +707,38 @@ const TREES: readonly SweepTree[] = [
     ),
   },
   {
+    name: "Tree (with items)",
+    ui: (r) => (
+      <Tree.Root defaultOpen={["src"]}>
+        <Tree.Label render={r("Tree.Label", "div")}>Files</Tree.Label>
+        <Tree.List render={r("Tree.List", "div")}>
+          <Tree.Item value="src" branch render={r("Tree.Item", "div")}>
+            <Tree.Row render={r("Tree.Row", "div")}>
+              <Tree.Indicator render={r("Tree.Indicator", "span")} />
+              src
+            </Tree.Row>
+            <Tree.Group render={r("Tree.Group", "div")}>
+              <Tree.Status render={r("Tree.Status", "div")} />
+              <Tree.Item value="src/a">
+                <Tree.Row>a</Tree.Row>
+              </Tree.Item>
+            </Tree.Group>
+          </Tree.Item>
+        </Tree.List>
+      </Tree.Root>
+    ),
+  },
+  {
+    name: "Tree (empty)",
+    ui: (r) => (
+      <Tree.Root>
+        <Tree.Label>Files</Tree.Label>
+        <Tree.List />
+        <Tree.Empty render={r("Tree.Empty", "div")}>No files</Tree.Empty>
+      </Tree.Root>
+    ),
+  },
+  {
     name: "Listbox (empty)",
     ui: (r) => (
       <Listbox.Root>
@@ -795,7 +836,7 @@ type Source = "prop" | "owner" | "element";
 /** The element: none (the handlers as pass-through props), a host element, a link, a component. */
 type ElementForm = "none" | "host" | "link" | "component";
 /** A part disabled only through its owner (no `disabled` prop of its own). */
-type OwnedPart = "Accordion.Trigger" | "Collapsible.Trigger" | "Combobox.ChipRemove";
+type OwnedPart = "Accordion.Trigger" | "Collapsible.Trigger" | "Combobox.ChipRemove" | "Tree.Row";
 
 let calls: string[] = [];
 const handlers = () => ({
@@ -974,6 +1015,24 @@ const numberField = (Step: typeof NumberField.Increment) => (a: UnavailableArgs)
     <NumberField.Input />
     <Step disabled={a.disabled} render={a.render} {...a.pass} />
   </NumberField.Root>
+);
+
+const tree = (a: UnavailableArgs, owner: "item" | "root") => (
+  <Tree.Root
+    selectionMode="single"
+    disabled={owner === "root" && a.owner}
+    valueChangeAction={a.action}
+    openChangeAction={a.action}
+  >
+    <Tree.Label>Files</Tree.Label>
+    <Tree.List>
+      <Tree.Item value="a" branch disabled={owner === "item" && a.owner}>
+        <Tree.Row render={a.render} {...a.pass}>
+          A
+        </Tree.Row>
+      </Tree.Item>
+    </Tree.List>
+  </Tree.Root>
 );
 
 const OWN = ["prop", "element"] as const;
@@ -1416,6 +1475,20 @@ const UNAVAILABLE_ROWS: readonly UnavailableRow[] = [
     ),
   },
   {
+    part: "Tree.Row",
+    context: "Item disabled",
+    tag: "div",
+    sources: ["owner", "element"],
+    ui: (a) => tree(a, "item"),
+  },
+  {
+    part: "Tree.Row",
+    context: "Root disabled",
+    tag: "div",
+    sources: ["owner"],
+    ui: (a) => tree(a, "root"),
+  },
+  {
     part: "MultiSelect.Option",
     tag: "div",
     sources: OWN,
@@ -1511,6 +1584,8 @@ const UNAVAILABLE_PARTS: Record<DisabledPart, "row" | { readonly exempt: string 
     exempt: "owner: the TagGroup.Remove row in a disabled Tag; the <li> acts on no click",
   },
   "TagGroup.Remove": "row",
+  "Tree.Root": { exempt: "owner: the Tree.Row rows (Root disabled)" },
+  "Tree.Item": { exempt: "owner: the Tree.Row rows (Item disabled)" },
   "NavigationMenu.Trigger": "row",
   "NumberField.Root": { exempt: "owner: the Increment and Decrement rows" },
   "NumberField.Increment": "row",

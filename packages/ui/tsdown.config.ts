@@ -26,6 +26,7 @@ export default defineConfig({
     "src/multi-select/index.ts",
     "src/listbox/index.ts",
     "src/tag-group/index.ts",
+    "src/tree/index.ts",
     "src/toast/index.ts",
     "src/slider/index.ts",
     "src/number-field/index.ts",

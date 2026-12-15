@@ -66,6 +66,7 @@ export const componentNavItems: NavItem[] = [
   { path: "/components/multi-select", label: "MultiSelect", group: "Forms" },
   { path: "/components/listbox", label: "Listbox", group: "Forms" },
   { path: "/components/tag-group", label: "TagGroup", group: "Forms" },
+  { path: "/components/tree", label: "Tree", group: "Forms" },
   { path: "/components/slider", label: "Slider", group: "Forms" },
   { path: "/components/number-field", label: "NumberField", group: "Forms" },
   { path: "/components/otp-field", label: "OTPField", group: "Forms" },

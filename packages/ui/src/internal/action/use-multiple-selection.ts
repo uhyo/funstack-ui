@@ -18,7 +18,10 @@ export type MultipleSelectionDetails<Extra extends object> = ActionDetails & {
   readonly added: readonly string[];
   /** Values this dispatch removed, in value order. */
   readonly removed: readonly string[];
-  /** The control would be valid holding this value (conventions 2.2, field-form.md 7.5). */
+  /**
+   * The control would be valid holding this value (conventions 2.2, field-form.md 7.5). Not
+   * present when the owner passed no `validOf` (Tree), whose public details type has no `valid`.
+   */
   readonly valid: boolean;
 } & Readonly<Extra>;
 
@@ -36,9 +39,10 @@ export interface MultipleSelectionOptions<Extra extends object> {
   readonly resetFields: Extra;
   /**
    * `details.valid` for a requested selection (field-form.md 7.5), computed by the Root from its
-   * own `required` and the Field's `validate`. Called in the handler that dispatches.
+   * own `required` and the Field's `validate`. Called in the handler that dispatches. Absent: the
+   * details have no `valid` (Tree, which is not a form control; tree.md 10).
    */
-  readonly validOf: (next: ValueSet) => boolean;
+  readonly validOf: ((next: ValueSet) => boolean) | undefined;
 }
 
 export interface MultipleSelection<Extra extends object> {
@@ -118,11 +122,12 @@ export function useMultipleSelection<Extra extends object>({
   const latestIsReset = useRef(false);
 
   const change: MultipleSelection<Extra>["change"] = (patch, fields, event) => {
-    const added = patch.added.filter((v, i) => !optimistic.has(v) && patch.added.indexOf(v) === i);
-    const removed = patch.removed.filter((v) => optimistic.has(v));
-    if (added.length === 0 && removed.length === 0) return false;
+    // Linear in the patch and the selection: a select-all over thousands of items is one pass.
+    const added = [...new Set(patch.added)].filter((v) => !optimistic.has(v));
+    const removed = new Set(patch.removed.filter((v) => optimistic.has(v)));
+    if (added.length === 0 && removed.size === 0) return false;
     // `removed` in value order (combobox.md 15.2).
-    const ordered = [...optimistic].filter((v) => removed.includes(v));
+    const ordered = [...optimistic].filter((v) => removed.has(v));
     const { reason, ...extra } = fields;
     const next = applyPatch(optimistic, { added, removed: ordered });
     const details = createActionDetails(event, {
@@ -130,7 +135,7 @@ export function useMultipleSelection<Extra extends object>({
       added,
       removed: ordered,
       ...(extra as Extra),
-      valid: validOf(next),
+      ...(validOf !== undefined && { valid: validOf(next) }),
     }) as Details;
     latestIsReset.current = false;
     dispatch(next, details);
@@ -155,7 +160,7 @@ export function useMultipleSelection<Extra extends object>({
       added: [...target].filter((v) => !from.has(v)),
       removed: [...from].filter((v) => !target.has(v)),
       ...resetFields,
-      valid: validOf(target),
+      ...(validOf !== undefined && { valid: validOf(target) }),
     }) as Details;
     latestIsReset.current = true;
     dispatch(new Set(target), details, { whole: true });

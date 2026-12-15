@@ -263,6 +263,14 @@ export interface UnrelatedUpdateConfig {
    * inside change.
    */
   readonly contrast?: "unrelated" | "inside";
+  /**
+   * The part's boundary mounts when it shows and unmounts when it hides (or is revealed and
+   * hidden by an `<Activity>`): `Tree.Group`, which has no mounted closed state. A controlled
+   * change by the parent's own transition then runs one view transition through `enter` /
+   * `exit`, whatever its types (testing.md 10.1, the `Tabs.Panel` exception), so the controlled
+   * string row asserts one call per show and per hide instead of none.
+   */
+  readonly mountsOnShow?: boolean;
 }
 
 /** The keyframes of the rows' `fade` class, told apart from any other animation by name. */
@@ -426,26 +434,28 @@ export function unrelatedUpdateRows(part: string, config: UnrelatedUpdateConfig)
     });
 
     if (controllable) {
-      it(`transition="fade", controlled: the parent's own transition starts none, with or without addTransitionType("${kind}")`, async () => {
+      const mounts = config.mountsOnShow === true;
+      const controlledCalls = mounts ? 1 : 0;
+      it(`transition="fade", controlled: the parent's own transition starts ${mounts ? "one (enter / exit)" : "none"}, with or without addTransitionType("${kind}")`, async () => {
         await renderHost("fade", true);
         expect(
           await count(async () => {
             setShown(true);
             await expect.poll(isShown).toBe(true);
           }),
-        ).toBe(0);
+        ).toBe(controlledCalls);
         expect(
           await count(async () => {
             setShown(false);
             await expect.poll(isShown).toBe(false);
           }),
-        ).toBe(0);
+        ).toBe(controlledCalls);
         expect(
           await count(async () => {
             setShown(true, kind);
             await expect.poll(isShown).toBe(true);
           }),
-        ).toBe(0);
+        ).toBe(controlledCalls);
       });
 
       it(`a map keyed on "${kind}", controlled: the parent's transition with addTransitionType runs one`, async () => {
