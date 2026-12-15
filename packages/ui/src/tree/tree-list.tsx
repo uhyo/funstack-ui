@@ -1,18 +1,17 @@
 "use client";
 import { useCallback, useMemo } from "react";
 import type { ComponentPropsWithRef, CSSProperties, KeyboardEvent, ReactNode } from "react";
+import {
+  useCollectionStore,
+  useStateChildren,
+} from "../internal/collection/use-collection-store.js";
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useNameWarning } from "../internal/use-name-warning.js";
 import { useRegisterCount } from "../internal/use-register-count.js";
-import { resolveStateValue, useRender } from "../internal/use-render.js";
+import { useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
-import {
-  TreeContainerContext,
-  useTreeChrome,
-  useTreeState,
-  useTreeStatic,
-} from "./tree-context.js";
+import { TreeContainerContext, useTreeStatic } from "./tree-context.js";
 import type { TreeContainerContextValue } from "./tree-context.js";
 
 const isDev = process.env.NODE_ENV !== "production";
@@ -79,8 +78,14 @@ export interface TreeListProps extends Omit<
 export function TreeList({ className, style, children, render, ...rest }: TreeListProps) {
   const part = "Tree.List";
   const statics = useTreeStatic(part);
-  const ctx = useTreeState(part);
-  const { focus, observeServerContent, registerStatus: registerWithRegistry, ids } = statics;
+  const { focus, observeServerContent, registerStatus: registerWithRegistry, ids, store } = statics;
+  // The List's own fields of the Root's store (collection.md 17.11), one subscription each.
+  const empty = useCollectionStore(store, (s) => s.empty);
+  const pending = useCollectionStore(store, (s) => s.pending);
+  const disabled = useCollectionStore(store, (s) => s.disabled);
+  const unsettled = useCollectionStore(store, (s) => s.unsettled);
+  const hasLabel = useCollectionStore(store, (s) => s.hasLabel);
+  const hasEmpty = useCollectionStore(store, (s) => s.hasEmpty);
 
   const checkName = useNameWarning(
     isDev &&
@@ -118,30 +123,27 @@ export function TreeList({ className, style, children, render, ...rest }: TreeLi
     [registerOwnStatus, registerWithRegistry],
   );
 
-  const chrome = useTreeChrome(statics.chrome);
-  const state: TreeListState = {
-    empty: chrome.empty,
-    pending: ctx.pending,
-    disabled: ctx.disabled,
-  };
+  const state: TreeListState = { empty, pending, disabled };
+  // Called again only when the state changed (collection.md 17.11 rule 6).
+  const content = useStateChildren(children, state);
   // A screen reader user who tabs into an empty List hears the Empty text after it.
-  const describedBy = chrome.empty && chrome.hasEmpty ? ids.empty : undefined;
+  const describedBy = empty && hasEmpty ? ids.empty : undefined;
   const libraryProps: ComponentPropsWithRef<"div"> & DataAttributes = {
     id: ids.list,
     role: "tree",
     // A constant: the library writes `-1` through the DOM while a Row has focus (17.4).
     tabIndex: 0,
     "aria-multiselectable": statics.selectionMode === "multiple" ? true : undefined,
-    ...(chrome.hasLabel && { "aria-labelledby": ids.label }),
+    ...(hasLabel && { "aria-labelledby": ids.label }),
     ...(describedBy !== undefined && { "aria-describedby": describedBy }),
-    "aria-busy": chrome.unsettled || statusCount > 0 ? true : undefined,
-    "aria-disabled": ctx.disabled ? true : undefined,
+    "aria-busy": unsettled || statusCount > 0 ? true : undefined,
+    "aria-disabled": disabled ? true : undefined,
     onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
-      ctx.keyDown(event.nativeEvent);
+      statics.keyDown(event.nativeEvent);
     },
-    "data-empty": dataAttr(chrome.empty),
-    "data-pending": dataAttr(ctx.pending),
-    "data-disabled": dataAttr(ctx.disabled),
+    "data-empty": dataAttr(empty),
+    "data-pending": dataAttr(pending),
+    "data-disabled": dataAttr(disabled),
   };
 
   return useRender<ComponentPropsWithRef<"div">, TreeListState>({
@@ -150,11 +152,7 @@ export function TreeList({ className, style, children, render, ...rest }: TreeLi
     state,
     className,
     style,
-    children: (s) => (
-      <TreeContainerContext value={container}>
-        {resolveStateValue(children, s)}
-      </TreeContainerContext>
-    ),
+    children: <TreeContainerContext value={container}>{content}</TreeContainerContext>,
     props: rest,
     libraryProps,
     ref,

@@ -1,6 +1,7 @@
 "use client";
 import { useLayoutEffect } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
+import { useCollectionStore } from "../internal/collection/use-collection-store.js";
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useRender } from "../internal/use-render.js";
@@ -48,17 +49,19 @@ export interface TagGroupLabelProps extends Omit<
  */
 export function TagGroupLabel({ className, style, children, render, ...rest }: TagGroupLabelProps) {
   const ctx = useTagGroupContext("TagGroup.Label");
-  const { registerLabel } = ctx;
+  const { registerLabel, store } = ctx;
   useLayoutEffect(registerLabel, [registerLabel]);
+  const pending = useCollectionStore(store, (s) => s.pending);
+  const disabled = useCollectionStore(store, (s) => s.disabled);
   const libraryProps: ComponentPropsWithRef<"div"> & DataAttributes = {
     id: ctx.ids.label,
-    "data-pending": dataAttr(ctx.pending),
-    "data-disabled": dataAttr(ctx.disabled),
+    "data-pending": dataAttr(pending),
+    "data-disabled": dataAttr(disabled),
   };
   return useRender<ComponentPropsWithRef<"div">, TagGroupLabelState>({
     defaultElement: "div",
     render,
-    state: { pending: ctx.pending, disabled: ctx.disabled },
+    state: { pending, disabled },
     className,
     style,
     children,

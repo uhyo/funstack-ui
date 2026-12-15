@@ -2,6 +2,7 @@
 import { memo, use, useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import type { ComponentPropsWithRef, CSSProperties, MouseEvent, ReactNode } from "react";
 import { optionId } from "../internal/collection/use-collection-registry.js";
+import { useCollectionStore } from "../internal/collection/use-collection-store.js";
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
@@ -12,7 +13,7 @@ import {
   TreeContainerContext,
   TreeItemContext,
   TreeRowContext,
-  useTreeState,
+  useTreeShown,
   useTreeStatic,
 } from "./tree-context.js";
 import type {
@@ -217,21 +218,33 @@ export function TreeRow(props: TreeRowProps) {
   const item = use(TreeItemContext);
   if (item === null) throw new Error("Tree.Row must be rendered inside a Tree.Item.");
   const statics = useTreeStatic("Tree.Row");
-  const ctx = useTreeState("Tree.Row");
   const { value, branch } = item;
-  // The Row subscribes to its own state (collection.md 17.8): an open or a selection change
-  // re-renders every Row through the context, but only this cheap part; the view below is
-  // memoized on the props object (the same object when only the context changed), the Item's
-  // context value and these primitives, so a Row whose state did not change renders nothing.
+  const { store } = statics;
+  // The Row subscribes to its own state in the Root's store (collection.md 17.8, 17.11): a pick
+  // or an open renders the Rows whose answer changed. `aria-expanded` follows the shown set, a
+  // context that changes in the open action's transition only (tree.md 8): every Row's outer
+  // part reads it then, and the memoized view below renders again only where it changed.
+  const shown = useTreeShown("Tree.Row").has(value);
+  const opening = useCollectionStore(store, (s) => s.open.has(value));
+  const selected = useCollectionStore(store, (s) => s.selected.has(value));
+  const selecting = useCollectionStore(
+    store,
+    (s) => s.selectionPending && s.selected.has(value) !== s.committed.has(value),
+  );
+  const rootDisabled = useCollectionStore(store, (s) => s.disabled);
+  // Pending while the optimistic open set and the shown one differ (tree.md 3), or the selection
+  // is on its way (collection.md 17.6 rule 7). The shown side is the context's, so the Row stops
+  // being pending in the commit that shows its Group, inside the open's view transition.
+  const pending = opening !== shown || selecting;
   return (
     <RowView
       props={props}
       item={item}
-      open={branch && ctx.open.has(value)}
-      shown={branch && ctx.shown.has(value)}
-      selected={ctx.isSelected(value)}
-      pending={ctx.isPending(value)}
-      rootDisabled={ctx.disabled}
+      open={branch && opening}
+      shown={branch && shown}
+      selected={selected}
+      pending={pending}
+      rootDisabled={rootDisabled}
       statics={statics}
     />
   );
@@ -315,8 +328,8 @@ const RowView = memo(function RowView({
   }, [label, ownDisabled, parent, branch]);
 
   const rowContext = useMemo<TreeRowContextValue>(
-    () => ({ open, branch, toggle: (event) => events.toggle(value, event) }),
-    [open, branch, events, value],
+    () => ({ value, branch, toggle: (event) => events.toggle(value, event) }),
+    [branch, events, value],
   );
 
   const state: TreeRowState = { value, level, branch, open, selected, pending, disabled };
@@ -403,7 +416,10 @@ export interface TreeIndicatorProps extends Omit<
 export function TreeIndicator({ className, style, children, render, ...rest }: TreeIndicatorProps) {
   const row = use(TreeRowContext);
   if (row === null) throw new Error("Tree.Indicator must be rendered inside a Tree.Row.");
-  const state: TreeIndicatorState = { open: row.open, branch: row.branch };
+  // Subscribes itself (collection.md 17.11 rule 7): the Row provides only static facts.
+  const { store } = useTreeStatic("Tree.Indicator");
+  const open = useCollectionStore(store, (s) => row.branch && s.open.has(row.value));
+  const state: TreeIndicatorState = { open, branch: row.branch };
   const libraryProps: ComponentPropsWithRef<"span"> & DataAttributes = {
     "aria-hidden": true,
     onClick: (event: MouseEvent<HTMLSpanElement>) => {
@@ -412,7 +428,7 @@ export function TreeIndicator({ className, style, children, render, ...rest }: T
       event.preventDefault();
       row.toggle(event.nativeEvent);
     },
-    "data-open": dataAttr(row.open),
+    "data-open": dataAttr(open),
   };
   return useRender<ComponentPropsWithRef<"span">, TreeIndicatorState>({
     defaultElement: "span",

@@ -1,6 +1,7 @@
 "use client";
 import { useLayoutEffect } from "react";
 import type { ComponentPropsWithRef, CSSProperties, MouseEvent, ReactNode } from "react";
+import { useCollectionStore } from "../internal/collection/use-collection-store.js";
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useRender } from "../internal/use-render.js";
@@ -52,22 +53,25 @@ export interface ListboxLabelProps extends Omit<
  */
 export function ListboxLabel({ className, style, children, render, ...rest }: ListboxLabelProps) {
   const ctx = useListboxContext("Listbox.Label");
-  const { registerLabel } = ctx;
+  const { registerLabel, store } = ctx;
   useLayoutEffect(registerLabel, [registerLabel]);
+  const disabled = useCollectionStore(store, (s) => s.disabled);
+  const readOnly = useCollectionStore(store, (s) => s.readOnly);
+  const pending = useCollectionStore(store, (s) => s.pending);
   const libraryProps: ComponentPropsWithRef<"div"> & DataAttributes = {
     id: ctx.ids.label,
     onClick: (event: MouseEvent<HTMLDivElement>) => {
       if (event.defaultPrevented) return;
       ctx.focus.containerRef.current?.focus();
     },
-    "data-disabled": dataAttr(ctx.disabled),
-    "data-readonly": dataAttr(ctx.readOnly),
-    "data-pending": dataAttr(ctx.pending),
+    "data-disabled": dataAttr(disabled),
+    "data-readonly": dataAttr(readOnly),
+    "data-pending": dataAttr(pending),
   };
   return useRender<ComponentPropsWithRef<"div">, ListboxLabelState>({
     defaultElement: "div",
     render,
-    state: { disabled: ctx.disabled, readOnly: ctx.readOnly, pending: ctx.pending },
+    state: { disabled, readOnly, pending },
     className,
     style,
     children,

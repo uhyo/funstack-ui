@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useId, useMemo, useRef } from "react";
 import type { ReactNode } from "react";
 import { createActionDetails } from "../internal/action/action-details.js";
 import { useControllableAction } from "../internal/action/use-controllable-action.js";
@@ -13,6 +13,7 @@ import {
   useRegistrySettled,
 } from "../internal/collection/use-collection-registry.js";
 import type { ServerContentSelectors } from "../internal/collection/use-collection-registry.js";
+import { useCollectionStoreMirror } from "../internal/collection/use-collection-store.js";
 import { useRealFocus } from "../internal/collection/use-real-focus.js";
 import { instanceTransitionType, transitionTypes } from "../internal/transition-types.js";
 import { createTypeaheadBuffer } from "../internal/typeahead.js";
@@ -28,14 +29,14 @@ import { useMountFixed } from "../internal/use-mount-fixed.js";
 import { usePartPresence } from "../internal/use-part-presence.js";
 import { resolveStateValue } from "../internal/use-render.js";
 import { useValueSet } from "../internal/use-value-set.js";
-import { applyPatch, EMPTY_SET } from "../internal/value-set.js";
+import { applyPatch, EMPTY_SET, toSet } from "../internal/value-set.js";
 import type { SetPatch, ValueSet } from "../internal/value-set.js";
-import { TreeStateContext, TreeStaticContext, createTreeChromeStore } from "./tree-context.js";
+import { TreeShownContext, TreeStaticContext } from "./tree-context.js";
 import type {
   TreeItemEntry,
   TreeSelectionMode,
-  TreeStateContextValue,
   TreeStaticContextValue,
+  TreeStoreState,
 } from "./tree-context.js";
 import { createTreeKeyDown, isLinkRow } from "./tree-keyboard.js";
 
@@ -271,11 +272,6 @@ export function TreeRoot(publicProps: TreeRootProps) {
   const { present: hasEmpty, register: registerEmpty } = usePartPresence();
   const empty = settled && registry.itemCount === 0 && registry.statusCount === 0;
   const unsettled = !settled;
-  // Not in a context: see TreeChrome. Written before paint, in the commit that changed it.
-  const [chrome] = useState(() => createTreeChromeStore({ empty, unsettled, hasLabel, hasEmpty }));
-  useLayoutEffect(() => {
-    chrome.set({ empty, unsettled, hasLabel, hasEmpty });
-  }, [chrome, empty, unsettled, hasLabel, hasEmpty]);
 
   // --- Open set (tree.md 3) --------------------------------------------------------------------
 
@@ -332,41 +328,18 @@ export function TreeRoot(publicProps: TreeRootProps) {
     validOf: undefined,
   });
 
-  // Memoized on the sets they read, so a commit that changes none of them (an item that
-  // registers) gives the state context the same value: a context change above a Suspense
-  // boundary that is still dehydrated makes React render that boundary on the client, dropping
-  // its server HTML (collection.md 17.9).
-  const multiOptimistic = multi.optimistic;
-  const multiCommitted = multi.committed;
-  const multiPending = multi.pending;
-  const singleOptimistic = singleState.optimistic;
-  const singleCommitted = singleState.committed;
-  const singlePending = singleState.pending;
-  const isSelected = useCallback(
-    (v: string): boolean => (multiple ? multiOptimistic.has(v) : single && singleOptimistic === v),
-    [multiple, single, multiOptimistic, singleOptimistic],
+  // The selection as sets for the store (collection.md 17.11): Rows select their own answer.
+  const singleSelected = useMemo(
+    () => (single ? toSet(singleState.optimistic) : EMPTY_SET),
+    [single, singleState.optimistic],
   );
-  const isPending = useCallback(
-    (v: string): boolean =>
-      // Opening: the optimistic set and the shown one differ (an action in flight, or the
-      // Group's content on its way in the deferred render).
-      openOptimistic.has(v) !== openShown.has(v) ||
-      (multiple
-        ? multiPending && multiOptimistic.has(v) !== multiCommitted.has(v)
-        : single && singlePending && (singleOptimistic === v) !== (singleCommitted === v)),
-    [
-      openOptimistic,
-      openShown,
-      multiple,
-      single,
-      multiPending,
-      multiOptimistic,
-      multiCommitted,
-      singlePending,
-      singleOptimistic,
-      singleCommitted,
-    ],
+  const singleCommitted = useMemo(
+    () => (single ? toSet(singleState.committed) : EMPTY_SET),
+    [single, singleState.committed],
   );
+  const selected = multiple ? multi.optimistic : singleSelected;
+  const selectedCommitted = multiple ? multi.committed : singleCommitted;
+  const isSelected = (v: string): boolean => selected.has(v);
   // The entry item (17.4 rule 3) reads the selection when focus arrives.
   const isSelectedRef = useLatest(isSelected);
   const focus = useRealFocus({
@@ -514,6 +487,29 @@ export function TreeRoot(publicProps: TreeRootProps) {
     [latestEvents],
   );
 
+  // Everything that changes after hydration, apart from the shown set, mirrored after each
+  // commit (collection.md 17.11).
+  const store = useCollectionStoreMirror<TreeStoreState>({
+    open: openOptimistic,
+    selected,
+    committed: selectedCommitted,
+    selectionPending,
+    pending,
+    disabled,
+    empty,
+    unsettled,
+    hasLabel,
+    hasEmpty,
+  });
+
+  // Stable: the List reads the latest handler.
+  const latestKeyDown = useLatest(keyDown);
+  const stableKeyDown = useCallback<TreeStaticContextValue["keyDown"]>(
+    (event) => latestKeyDown.current(event),
+    [latestKeyDown],
+  );
+
+  // Only values that never change (17.11 rule 1): the same object for the Root's lifetime.
   const staticContext = useMemo<TreeStaticContextValue>(
     () => ({
       ids,
@@ -525,7 +521,8 @@ export function TreeRoot(publicProps: TreeRootProps) {
       registerLabel,
       registerEmpty,
       observeServerContent,
-      chrome,
+      store,
+      keyDown: stableKeyDown,
       events,
     }),
     [
@@ -538,29 +535,10 @@ export function TreeRoot(publicProps: TreeRootProps) {
       registerLabel,
       registerEmpty,
       observeServerContent,
-      chrome,
+      store,
+      stableKeyDown,
       events,
     ],
-  );
-
-  // Stable: the List reads the latest handler.
-  const latestKeyDown = useLatest(keyDown);
-  const stableKeyDown = useCallback<TreeStateContextValue["keyDown"]>(
-    (event) => latestKeyDown.current(event),
-    [latestKeyDown],
-  );
-
-  const stateContext = useMemo<TreeStateContextValue>(
-    () => ({
-      open: openOptimistic,
-      shown: openShown,
-      isSelected,
-      isPending,
-      pending,
-      disabled,
-      keyDown: stableKeyDown,
-    }),
-    [openOptimistic, openShown, isSelected, isPending, pending, disabled, stableKeyDown],
   );
 
   const state: TreeRootState<string, string | null | readonly string[] | undefined> = {
@@ -572,9 +550,9 @@ export function TreeRoot(publicProps: TreeRootProps) {
 
   return (
     <TreeStaticContext value={staticContext}>
-      <TreeStateContext value={stateContext}>
+      <TreeShownContext value={openShown}>
         {resolveStateValue(children as StateValue<ReactNode, typeof state>, state)}
-      </TreeStateContext>
+      </TreeShownContext>
     </TreeStaticContext>
   );
 }

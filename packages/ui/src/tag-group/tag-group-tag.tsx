@@ -2,6 +2,7 @@
 import { memo, use, useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import type { ComponentPropsWithRef, CSSProperties, MouseEvent, ReactNode } from "react";
 import type { CollectionItemEntry } from "../internal/collection/use-collection-registry.js";
+import { useCollectionStore } from "../internal/collection/use-collection-store.js";
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
@@ -12,8 +13,9 @@ import { availability, disabledButton, rendersButton, useRender } from "../inter
 import type { DataAttributes } from "../internal/use-render.js";
 import {
   TagGroupListContext,
-  TagGroupRemoveContext,
+  TagGroupRemovingContext,
   TagGroupTagContext,
+  isRemoving,
   useTagGroupContext,
 } from "./tag-group-context.js";
 import type { TagGroupContextValue, TagGroupTagContextValue } from "./tag-group-context.js";
@@ -83,11 +85,15 @@ export function TagGroupTag(props: TagGroupTagProps) {
     !inList,
     isDev && "TagGroup.Tag: rendered outside a TagGroup.List. Tags are the items of the list.",
   );
-  // The Tag subscribes to the removing set (collection.md 17.8): a removal re-renders every Tag
-  // through the context, but only this cheap part; the view below is memoized on its props
-  // object (the same object when only the context changed) and these primitives.
-  if (ctx.removing.includes(props.value)) return null;
-  return <TagView props={props} rootDisabled={ctx.disabled} registerTag={ctx.registerTag} />;
+  // The Tag subscribes to its own state in the Root's store (collection.md 17.8, 17.11): a
+  // removal renders the removed Tag, and no other. The context of ended removals (it changes in
+  // their transitions only) brings a tag back in the commit that ends its removal.
+  const { value } = props;
+  const ended = use(TagGroupRemovingContext);
+  const removing = useCollectionStore(ctx.store, (s) => isRemoving(s, ended, value));
+  const rootDisabled = useCollectionStore(ctx.store, (s) => s.disabled);
+  if (removing) return null;
+  return <TagView props={props} rootDisabled={rootDisabled} registerTag={ctx.registerTag} />;
 }
 
 TagGroupTag.displayName = "TagGroupTag";
@@ -158,9 +164,10 @@ const TagView = memo(function TagView({
     entry.disabled = disabledProp;
   }, [label, disabledProp]);
 
+  // Static facts for the Remove (17.11 rule 7): it reads the Root's `disabled` itself.
   const tagContext = useMemo<TagGroupTagContextValue>(
-    () => ({ value, disabled }),
-    [value, disabled],
+    () => ({ value, disabled: disabledProp }),
+    [value, disabledProp],
   );
   const state: TagGroupTagState = { value, disabled };
   const libraryProps: ComponentPropsWithRef<"li"> & DataAttributes = {
@@ -236,12 +243,13 @@ export function TagGroupRemove({
   render,
   ...rest
 }: TagGroupRemoveProps) {
-  const root = use(TagGroupRemoveContext);
-  if (root === null) throw new Error("TagGroup.Remove must be rendered inside a TagGroup.Root.");
+  const root = useTagGroupContext("TagGroup.Remove");
+  const hasAction = useCollectionStore(root.store, (s) => s.hasAction);
+  const rootDisabled = useCollectionStore(root.store, (s) => s.disabled);
   const tag = use(TagGroupTagContext);
   if (tag === null) throw new Error("TagGroup.Remove must be rendered inside a TagGroup.Tag.");
   useDevWarning(
-    !root.hasAction,
+    !hasAction,
     isDev &&
       "TagGroup.Remove: the TagGroup.Root has no `removeAction`, so a press removes nothing. " +
         "Pass `removeAction` to the Root, or leave the Remove out of tags that cannot be removed.",
@@ -261,9 +269,11 @@ export function TagGroupRemove({
     [registerRemove, value],
   );
   const ref = useMergedRefs<HTMLElement>(registerRef, nameWarning);
-  // Its own prop, the Tag's or the Root's (`tag.disabled`), its `render` element's `disabled`,
+  // Its own prop, the Tag's (`tag.disabled`) or the Root's, its `render` element's `disabled`,
   // an outer part (conventions 3.6.2).
-  const avail = availability(rest, render, { disabled: disabledProp || tag.disabled });
+  const avail = availability(rest, render, {
+    disabled: disabledProp || tag.disabled || rootDisabled,
+  });
   const { disabled } = avail;
   const state: TagGroupRemoveState = { disabled };
 

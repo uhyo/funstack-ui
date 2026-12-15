@@ -2,6 +2,7 @@
 import {
   addTransitionType,
   useCallback,
+  startTransition,
   useId,
   useMemo,
   useOptimistic,
@@ -18,6 +19,7 @@ import {
   useRegistrySettled,
 } from "../internal/collection/use-collection-registry.js";
 import type { ServerContentSelectors } from "../internal/collection/use-collection-registry.js";
+import { useCollectionStoreMirror } from "../internal/collection/use-collection-store.js";
 import { useFocusRepair } from "../internal/collection/use-focus-repair.js";
 import type { CollectionItem } from "../internal/collection/use-collection-registry.js";
 import { defaultRemovedAnnouncement, tagText } from "../internal/tag-removal.js";
@@ -32,8 +34,8 @@ import type {
 import { useLatest } from "../internal/use-latest.js";
 import { usePartPresence } from "../internal/use-part-presence.js";
 import { resolveStateValue } from "../internal/use-render.js";
-import { TagGroupContext, TagGroupRemoveContext } from "./tag-group-context.js";
-import type { TagGroupContextValue, TagGroupRemoveContextValue } from "./tag-group-context.js";
+import { TagGroupContext, TagGroupRemovingContext } from "./tag-group-context.js";
+import type { TagGroupContextValue, TagGroupStoreState } from "./tag-group-context.js";
 
 /** Details passed as the second argument of `TagGroup.Root`'s `removeAction`. */
 export interface TagGroupRemoveDetails extends ActionDetails {}
@@ -118,6 +120,8 @@ export function TagGroupRoot(props: TagGroupRootProps) {
   const [removing, addRemoving] = useOptimistic(NO_VALUES, (prev, value: string) =>
     prev.includes(value) ? prev : [...prev, value],
   );
+  /** Counts the removals that ended; moves only in their transitions. */
+  const [epoch, setEpoch] = useState(0);
   const trigger = useActionTrigger();
   const pending = trigger.pending;
 
@@ -209,39 +213,66 @@ export function TagGroupRoot(props: TagGroupRootProps) {
       latest.current.trigger.run(() => {
         for (const type of TYPES) addTransitionType(type);
         addRemoving(value);
-        return callAction("TagGroup.Root", details, (d) => action(value, d));
+        const result = callAction("TagGroup.Root", details, (d) => action(value, d));
+        // The end of this removal, in the transition that ends it (resolved or rejected): the
+        // epoch moves, so the Tags read the removing set of that render (`ended`).
+        if (result === undefined) {
+          setEpoch((e) => e + 1);
+          return result;
+        }
+        return result.finally(() => startTransition(() => setEpoch((e) => e + 1)));
       });
     },
     [latest, registry.items, removes, addRemoving],
   );
 
-  const context: TagGroupContextValue = {
-    ids,
+  // Everything that changes after hydration, mirrored after each commit (collection.md 17.11).
+  // The removing set as of the last removal that ended, provided in the transition that ended it
+  // (`TagGroupRemovingContext`): a tag that comes back renders in that commit, inside its view
+  // transition (tag-group.md 8). Keyed on the epoch alone, so it never changes on the urgent path.
+  // oxlint-disable-next-line react-hooks/exhaustive-deps
+  const ended = useMemo(() => ({ epoch, removing }), [epoch]);
+  const store = useCollectionStoreMirror<TagGroupStoreState>({
     removing,
+    epoch,
     pending,
     disabled,
     empty,
     hasLabel,
     hasEmpty,
     hasAction,
-    listRef,
-    attachList,
-    registerTag: registry.registerItem,
-    registerRemove,
-    registerLabel,
-    registerEmpty,
-    remove,
-  };
-  const removeContext = useMemo<TagGroupRemoveContextValue>(
-    () => ({ remove, registerRemove, hasAction }),
-    [remove, registerRemove, hasAction],
+  });
+
+  // Only values that never change (17.11 rule 1): the same object for the Root's lifetime.
+  const context = useMemo<TagGroupContextValue>(
+    () => ({
+      ids,
+      store,
+      listRef,
+      attachList,
+      registerTag: registry.registerItem,
+      registerRemove,
+      registerLabel,
+      registerEmpty,
+      remove,
+    }),
+    [
+      ids,
+      store,
+      attachList,
+      registry.registerItem,
+      registerRemove,
+      registerLabel,
+      registerEmpty,
+      remove,
+    ],
   );
 
   return (
     <TagGroupContext value={context}>
-      <TagGroupRemoveContext value={removeContext}>
+      <TagGroupRemovingContext value={ended}>
         {resolveStateValue(children, state)}
-      </TagGroupRemoveContext>
+      </TagGroupRemovingContext>
     </TagGroupContext>
   );
 }

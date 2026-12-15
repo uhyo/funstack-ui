@@ -1,11 +1,15 @@
 "use client";
 import { use, useCallback } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
+import {
+  useCollectionStore,
+  useStateChildren,
+} from "../internal/collection/use-collection-store.js";
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
 import { useElementCheck } from "../internal/use-element-check.js";
-import { resolveStateValue, useRender } from "../internal/use-render.js";
+import { useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import { TagGroupListContext, useTagGroupContext } from "./tag-group-context.js";
 
@@ -78,20 +82,25 @@ export function TagGroupList({ className, style, children, render, ...rest }: Ta
     [attachList, checkElement],
   );
 
-  const state: TagGroupListState = {
-    empty: ctx.empty,
-    pending: ctx.pending,
-    disabled: ctx.disabled,
-  };
+  // The List's own fields of the Root's store (collection.md 17.11), one subscription each.
+  const { store } = ctx;
+  const empty = useCollectionStore(store, (s) => s.empty);
+  const pending = useCollectionStore(store, (s) => s.pending);
+  const disabled = useCollectionStore(store, (s) => s.disabled);
+  const hasLabel = useCollectionStore(store, (s) => s.hasLabel);
+  const hasEmpty = useCollectionStore(store, (s) => s.hasEmpty);
+  const state: TagGroupListState = { empty, pending, disabled };
+  // Called again only when the state changed (collection.md 17.11 rule 6).
+  const content = useStateChildren(children, state);
   const libraryProps: ComponentPropsWithRef<"ul"> & DataAttributes = {
     // The focus fallback of tag-group.md 5, never a Tab stop.
     tabIndex: -1,
-    ...(ctx.hasLabel && { "aria-labelledby": ctx.ids.label }),
+    ...(hasLabel && { "aria-labelledby": ctx.ids.label }),
     // Focus that waits on the empty List (the last tag removed) hears the Empty text after it.
-    ...(ctx.empty && ctx.hasEmpty && { "aria-describedby": ctx.ids.empty }),
-    "data-empty": dataAttr(ctx.empty),
-    "data-pending": dataAttr(ctx.pending),
-    "data-disabled": dataAttr(ctx.disabled),
+    ...(empty && hasEmpty && { "aria-describedby": ctx.ids.empty }),
+    "data-empty": dataAttr(empty),
+    "data-pending": dataAttr(pending),
+    "data-disabled": dataAttr(disabled),
   };
 
   return useRender<ComponentPropsWithRef<"ul">, TagGroupListState>({
@@ -100,9 +109,7 @@ export function TagGroupList({ className, style, children, render, ...rest }: Ta
     state,
     className,
     style,
-    children: (s) => (
-      <TagGroupListContext value={true}>{resolveStateValue(children, s)}</TagGroupListContext>
-    ),
+    children: <TagGroupListContext value={true}>{content}</TagGroupListContext>,
     props: rest,
     libraryProps,
     ref,

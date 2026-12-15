@@ -2,6 +2,7 @@
 import { memo, use, useCallback, useLayoutEffect, useRef } from "react";
 import type { ComponentPropsWithRef, CSSProperties, MouseEvent, ReactNode } from "react";
 import { optionId } from "../internal/collection/use-collection-registry.js";
+import { useCollectionStore } from "../internal/collection/use-collection-store.js";
 import type { CollectionItemEntry } from "../internal/collection/use-collection-registry.js";
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
@@ -93,16 +94,22 @@ export function ListboxOption(props: ListboxOptionProps) {
     !inList,
     isDev && "Listbox.Option: rendered outside a Listbox.List. Options belong in the listbox.",
   );
-  // The Option subscribes to its own selection (collection.md 17.8): a selection change
-  // re-renders every Option through the context, but only this cheap part; the view below is
-  // memoized on its props object (the same object when only the context changed) and these
-  // primitives, so the content of an Option whose state did not change is not rendered again.
+  // The Option subscribes to its own state in the Root's store (collection.md 17.8, 17.11): a
+  // pick renders the Options whose answer changed, and no other.
+  const { value } = props;
+  const { store } = ctx;
+  const selected = useCollectionStore(store, (s) => s.selected.has(value));
+  const pending = useCollectionStore(
+    store,
+    (s) => s.pending && s.selected.has(value) !== s.committed.has(value),
+  );
+  const rootDisabled = useCollectionStore(store, (s) => s.disabled);
   return (
     <OptionView
       props={props}
-      selected={ctx.isSelected(props.value)}
-      pending={ctx.isPending(props.value)}
-      rootDisabled={ctx.disabled}
+      selected={selected}
+      pending={pending}
+      rootDisabled={rootDisabled}
       optionPrefix={ctx.ids.optionPrefix}
       registerOption={ctx.registerOption}
       events={ctx.optionEvents}

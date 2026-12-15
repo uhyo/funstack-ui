@@ -1,5 +1,5 @@
 "use client";
-import { use, useId, useMemo, useRef } from "react";
+import { use, useCallback, useId, useMemo, useRef } from "react";
 import type { ReactNode, RefObject } from "react";
 import { createActionDetails } from "../internal/action/action-details.js";
 import {
@@ -13,6 +13,7 @@ import {
   useCollectionRegistry,
   useRegistrySettled,
 } from "../internal/collection/use-collection-registry.js";
+import { useCollectionStoreMirror } from "../internal/collection/use-collection-store.js";
 import { useRealFocus } from "../internal/collection/use-real-focus.js";
 import { FieldContext } from "../internal/form/field-context.js";
 import { HiddenValues } from "../internal/form/hidden-values.js";
@@ -37,7 +38,7 @@ import { resolveStateValue } from "../internal/use-render.js";
 import { applyPatch, toSet } from "../internal/value-set.js";
 import type { SetPatch } from "../internal/value-set.js";
 import { ListboxContext } from "./listbox-context.js";
-import type { ListboxContextValue } from "./listbox-context.js";
+import type { ListboxContextValue, ListboxStoreState } from "./listbox-context.js";
 import { createListboxKeyDown } from "./listbox-keyboard.js";
 
 const isDev = process.env.NODE_ENV !== "production";
@@ -339,13 +340,13 @@ export function ListboxRoot(publicProps: ListboxRootProps) {
   );
   const values = multiple ? multi.values : singleList;
   const pending = multiple ? multi.pending : single.pending;
+  // The selections as sets for the store (collection.md 17.11): Options select their own answer.
+  const singleSelected = useMemo(() => toSet(single.optimistic), [single.optimistic]);
+  const singleCommitted = useMemo(() => toSet(single.committed), [single.committed]);
+  const selected = multiple ? multi.optimistic : singleSelected;
+  const committed = multiple ? multi.committed : singleCommitted;
 
-  const isSelected = (v: string): boolean =>
-    multiple ? multi.optimistic.has(v) : single.optimistic === v;
-  const isPending = (v: string): boolean =>
-    multiple
-      ? multi.pending && multi.optimistic.has(v) !== multi.committed.has(v)
-      : single.pending && (single.optimistic === v) !== (single.committed === v);
+  const isSelected = (v: string): boolean => selected.has(v);
   // The entry item (17.4 rule 3) reads the selection when focus arrives.
   const isSelectedRef = useLatest(isSelected);
 
@@ -513,13 +514,10 @@ export function ListboxRoot(publicProps: ListboxRootProps) {
     [latestEvents],
   );
 
-  const context: ListboxContextValue = {
-    ids,
-    multiple,
-    orientation,
-    values,
-    isSelected,
-    isPending,
+  // Everything that changes after hydration, mirrored after each commit (collection.md 17.11).
+  const store = useCollectionStoreMirror<ListboxStoreState>({
+    selected,
+    committed,
     pending,
     empty,
     loading,
@@ -528,17 +526,47 @@ export function ListboxRoot(publicProps: ListboxRootProps) {
     disabled,
     readOnly,
     required,
+    orientation,
     form,
-    validityRef,
-    focus,
-    registerOption: registry.registerItem,
-    registerStatus: registry.registerStatus,
-    registerLabel,
-    registerEmpty,
-    observeServerContent,
-    keyDown,
-    optionEvents,
-  };
+  });
+
+  // Stable: the List reads the latest handler.
+  const latestKeyDown = useLatest(keyDown);
+  const stableKeyDown = useCallback<ListboxContextValue["keyDown"]>(
+    (event) => latestKeyDown.current(event),
+    [latestKeyDown],
+  );
+
+  // Only values that never change (17.11 rule 1): the same object for the Root's lifetime.
+  const context = useMemo<ListboxContextValue>(
+    () => ({
+      ids,
+      multiple,
+      store,
+      validityRef,
+      focus,
+      registerOption: registry.registerItem,
+      registerStatus: registry.registerStatus,
+      registerLabel,
+      registerEmpty,
+      observeServerContent,
+      keyDown: stableKeyDown,
+      optionEvents,
+    }),
+    [
+      ids,
+      multiple,
+      store,
+      focus,
+      registry.registerItem,
+      registry.registerStatus,
+      registerLabel,
+      registerEmpty,
+      observeServerContent,
+      stableKeyDown,
+      optionEvents,
+    ],
+  );
 
   const state: ListboxRootState<string | null | readonly string[]> = {
     value: multiple ? multi.values : single.optimistic,

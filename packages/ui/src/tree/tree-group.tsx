@@ -2,18 +2,21 @@
 import { Activity, memo, use, useLayoutEffect, useMemo } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode, ViewTransitionClass } from "react";
 import { STATUS_ROW_ATTRIBUTE } from "../internal/collection/use-collection-registry.js";
+import {
+  useCollectionStore,
+  useStateChildren,
+} from "../internal/collection/use-collection-store.js";
 import type { DataAttributes } from "../internal/render-element.js";
 import { useTransitionBoundary } from "../internal/transition-boundary.js";
 import { instanceTransitionType } from "../internal/transition-types.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
 import { useRegisterCount } from "../internal/use-register-count.js";
-import { resolveStateValue, useRender } from "../internal/use-render.js";
+import { useRender } from "../internal/use-render.js";
 import {
   TreeContainerContext,
   TreeItemContext,
-  useTreeChrome,
-  useTreeState,
+  useTreeShown,
   useTreeStatic,
 } from "./tree-context.js";
 import type { TreeContainerContextValue } from "./tree-context.js";
@@ -83,7 +86,7 @@ export function TreeGroup(props: TreeGroupProps) {
   const item = use(TreeItemContext);
   if (item === null) throw new Error("Tree.Group must be rendered inside a Tree.Item.");
   const { rootId } = useTreeStatic("Tree.Group");
-  const ctx = useTreeState("Tree.Group");
+  const shownSet = useTreeShown("Tree.Group");
   useDevWarning(
     !item.branch,
     isDev &&
@@ -91,7 +94,7 @@ export function TreeGroup(props: TreeGroupProps) {
         "as a branch.",
   );
   if (!item.branch) return null;
-  const shown = ctx.shown.has(item.value);
+  const shown = shownSet.has(item.value);
   if (props.keepMounted !== true) {
     return shown ? <GroupView props={props} value={item.value} rootId={rootId} shown /> : null;
   }
@@ -141,17 +144,15 @@ const GroupView = memo(function GroupView({ props, value, rootId, shown }: Group
     [registerOwnStatus, registerWithRegistry],
   );
   const state: TreeGroupState = { open: shown };
+  // Called again only when the state changed (collection.md 17.11 rule 6).
+  const content = useStateChildren(children, state);
   const element = useRender<ComponentPropsWithRef<"div">, TreeGroupState>({
     defaultElement: "div",
     render,
     state,
     className,
     style,
-    children: (s) => (
-      <TreeContainerContext value={container}>
-        {resolveStateValue(children, s)}
-      </TreeContainerContext>
-    ),
+    children: <TreeContainerContext value={container}>{content}</TreeContainerContext>,
     props: rest,
     libraryProps: { role: "group", "aria-busy": statusCount > 0 ? true : undefined },
   });
@@ -256,8 +257,8 @@ export interface TreeEmptyProps extends Omit<
  * @see https://ui.funstack.work/components/tree
  */
 export function TreeEmpty({ className, style, children, render, ...rest }: TreeEmptyProps) {
-  const { ids, registerEmpty, chrome } = useTreeStatic("Tree.Empty");
-  const { empty } = useTreeChrome(chrome);
+  const { ids, registerEmpty, store } = useTreeStatic("Tree.Empty");
+  const empty = useCollectionStore(store, (s) => s.empty);
   useDevWarning(
     use(TreeContainerContext) !== null,
     isDev &&
