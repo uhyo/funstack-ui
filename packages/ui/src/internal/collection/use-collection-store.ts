@@ -1,5 +1,13 @@
 "use client";
-import { useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  startTransition,
+  useCallback,
+  useDeferredValue,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { ReactNode } from "react";
 import { resolveStateValue } from "../render-element.js";
 import type { StateValue } from "../types.js";
@@ -78,6 +86,106 @@ export function useCollectionStore<S extends object, T>(
     store.subscribe,
     () => selector(store.get()),
     () => selector(store.initial),
+  );
+}
+
+/**
+ * The item state snapshot as of the last settled action (17.11 rule 1): the context value. It
+ * changes only in the transition that ends an action, never in an urgent render.
+ */
+export interface SettledSnapshot<T> {
+  readonly snapshot: T;
+}
+
+/** A store whose state carries the item state snapshot and its base (17.11 rules 2, 3). */
+export interface SnapshotFields<T> {
+  /** The item state snapshot the Root rendered. */
+  readonly snapshot: T;
+  /** The settled snapshot the Root provided in that same render (the context's value then). */
+  readonly base: SettledSnapshot<T>;
+}
+
+/** The Root's side of the settled snapshot: `useSettling` before its actions, `useSettled` after. */
+export interface Settling {
+  /** How many of the Root's actions have ended; moves only in their transitions. */
+  readonly epoch: number;
+  /**
+   * Wraps the consumer's action so that its end (resolved, rejected, thrown) moves `epoch` inside
+   * the action's own transition: everything that settles there (a rollback, `data-pending`
+   * clearing, a tag that comes back) is rendered in that commit, inside its view transition.
+   * `undefined` stays `undefined` (the urgent path of conventions 2.3). Stable.
+   */
+  readonly settleAfter: <F extends (...args: never[]) => unknown>(
+    action: F | undefined,
+  ) => F | undefined;
+}
+
+const isThenable = (value: unknown): value is PromiseLike<unknown> =>
+  typeof value === "object" &&
+  value !== null &&
+  typeof (value as { then?: unknown }).then === "function";
+
+/** The epoch of the Root's settled actions (17.11 rule 1); see `Settling`. */
+export function useSettling(): Settling {
+  const [epoch, setEpoch] = useState(0);
+  const settleAfter = useCallback(
+    <F extends (...args: never[]) => unknown>(action: F | undefined): F | undefined => {
+      if (action === undefined) return undefined;
+      // Inside the action's transition: after an `await`, a `startTransition` joins it.
+      const settle = () => startTransition(() => setEpoch((e) => e + 1));
+      return ((...args: never[]) => {
+        let result: unknown;
+        try {
+          result = action(...args);
+        } catch (error) {
+          settle();
+          throw error;
+        }
+        if (isThenable(result)) return Promise.resolve(result).finally(settle);
+        settle();
+        return result;
+      }) as F;
+    },
+    [],
+  );
+  return { epoch, settleAfter };
+}
+
+/**
+ * The settled snapshot the Root provides in context and publishes as the store's `base` (17.11
+ * rules 1 to 3). It holds the snapshot of the last render in which `epoch` (an action ended) or
+ * `committed` (the committed value: a controlled value the parent replaced, an uncontrolled
+ * commit) moved in a transition or deferred render. `committed` goes through `useDeferredValue`:
+ * a transition render sees its new value at once, an urgent change only in the deferred render
+ * that follows, so no urgent render changes the context. `snapshot` is memoized on its fields by
+ * the caller; `committed` keeps its identity while unchanged.
+ */
+export function useSettled<T>(snapshot: T, epoch: number, committed: unknown): SettledSnapshot<T> {
+  const shownCommitted = useDeferredValue(committed);
+  // oxlint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => ({ snapshot }), [epoch, shownCommitted]);
+}
+
+/**
+ * A part's view of the item state (17.11 rule 4): the store's snapshot while the context's
+ * settled snapshot is the store's base, else the context's (the transition that ended an action,
+ * newer than the last publish). `select` returns a primitive, so an urgent change renders the
+ * parts whose answer changed. The server snapshot is the Root's first snapshot whatever the
+ * context holds, so a boundary that hydrates late matches its server HTML and then takes the
+ * current value.
+ */
+export function useItemState<T, S extends SnapshotFields<T>, R>(
+  store: CollectionStore<S>,
+  settled: SettledSnapshot<T>,
+  select: (snapshot: T) => R,
+): R {
+  return useSyncExternalStore(
+    store.subscribe,
+    () => {
+      const s = store.get();
+      return select(s.base === settled ? s.snapshot : settled.snapshot);
+    },
+    () => select(store.initial.snapshot),
   );
 }
 

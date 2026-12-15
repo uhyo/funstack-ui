@@ -131,13 +131,15 @@ describe("TagGroup: a dehydrated boundary in the List keeps its server HTML (col
     }
     const g = hydrationGate();
     const h = await hydrateLate(<App gate={fulfilledPromise()} />, <App gate={g.promise} />);
-    fireEvent.click(rm("bug"));
-    await flushTasks(2);
-    expect(tag("bug")).toBeNull();
-    expect(h.sawFallback()).toBe(false);
-    await act(async () => d.resolve());
-    await act(async () => g.open());
-    await flushTasks(2);
+    await withRealScheduler(async () => {
+      nativeClick(rm("bug"));
+      await realTime(2);
+      expect(tag("bug")).toBeNull();
+      expect(h.sawFallback()).toBe(false);
+      d.resolve();
+      g.open();
+      await realTime();
+    });
     expect(h.sawFallback()).toBe(false);
     expect(h.errors).toEqual([]);
     expect(isHydrated(screen.getByText("slow"))).toBe(true);

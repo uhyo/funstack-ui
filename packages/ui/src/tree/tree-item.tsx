@@ -2,7 +2,6 @@
 import { memo, use, useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import type { ComponentPropsWithRef, CSSProperties, MouseEvent, ReactNode } from "react";
 import { optionId } from "../internal/collection/use-collection-registry.js";
-import { useCollectionStore } from "../internal/collection/use-collection-store.js";
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
@@ -13,6 +12,7 @@ import {
   TreeContainerContext,
   TreeItemContext,
   TreeRowContext,
+  useTreeItemState,
   useTreeShown,
   useTreeStatic,
 } from "./tree-context.js";
@@ -219,19 +219,18 @@ export function TreeRow(props: TreeRowProps) {
   if (item === null) throw new Error("Tree.Row must be rendered inside a Tree.Item.");
   const statics = useTreeStatic("Tree.Row");
   const { value, branch } = item;
-  const { store } = statics;
   // The Row subscribes to its own state in the Root's store (collection.md 17.8, 17.11): a pick
   // or an open renders the Rows whose answer changed. `aria-expanded` follows the shown set, a
   // context that changes in the open action's transition only (tree.md 8): every Row's outer
   // part reads it then, and the memoized view below renders again only where it changed.
   const shown = useTreeShown("Tree.Row").has(value);
-  const opening = useCollectionStore(store, (s) => s.open.has(value));
-  const selected = useCollectionStore(store, (s) => s.selected.has(value));
-  const selecting = useCollectionStore(
-    store,
+  const opening = useTreeItemState(statics, (s) => s.open.has(value));
+  const selected = useTreeItemState(statics, (s) => s.selected.has(value));
+  const selecting = useTreeItemState(
+    statics,
     (s) => s.selectionPending && s.selected.has(value) !== s.committed.has(value),
   );
-  const rootDisabled = useCollectionStore(store, (s) => s.disabled);
+  const rootDisabled = useTreeItemState(statics, (s) => s.disabled);
   // Pending while the optimistic open set and the shown one differ (tree.md 3), or the selection
   // is on its way (collection.md 17.6 rule 7). The shown side is the context's, so the Row stops
   // being pending in the commit that shows its Group, inside the open's view transition.
@@ -417,8 +416,8 @@ export function TreeIndicator({ className, style, children, render, ...rest }: T
   const row = use(TreeRowContext);
   if (row === null) throw new Error("Tree.Indicator must be rendered inside a Tree.Row.");
   // Subscribes itself (collection.md 17.11 rule 7): the Row provides only static facts.
-  const { store } = useTreeStatic("Tree.Indicator");
-  const open = useCollectionStore(store, (s) => row.branch && s.open.has(row.value));
+  const statics = useTreeStatic("Tree.Indicator");
+  const open = useTreeItemState(statics, (s) => row.branch && s.open.has(row.value));
   const state: TreeIndicatorState = { open, branch: row.branch };
   const libraryProps: ComponentPropsWithRef<"span"> & DataAttributes = {
     "aria-hidden": true,

@@ -1,12 +1,11 @@
 "use client";
 import { useLayoutEffect } from "react";
 import type { ComponentPropsWithRef, CSSProperties, MouseEvent, ReactNode } from "react";
-import { useCollectionStore } from "../internal/collection/use-collection-store.js";
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
-import { useListboxContext } from "./listbox-context.js";
+import { useListboxContext, useListboxItemState } from "./listbox-context.js";
 
 /**
  * State of `Listbox.Label`, passed to the function forms of `className`, `style`, `children` and
@@ -53,11 +52,11 @@ export interface ListboxLabelProps extends Omit<
  */
 export function ListboxLabel({ className, style, children, render, ...rest }: ListboxLabelProps) {
   const ctx = useListboxContext("Listbox.Label");
-  const { registerLabel, store } = ctx;
+  const { registerLabel } = ctx;
   useLayoutEffect(registerLabel, [registerLabel]);
-  const disabled = useCollectionStore(store, (s) => s.disabled);
-  const readOnly = useCollectionStore(store, (s) => s.readOnly);
-  const pending = useCollectionStore(store, (s) => s.pending);
+  const disabled = useListboxItemState(ctx, (s) => s.disabled);
+  const readOnly = useListboxItemState(ctx, (s) => s.readOnly);
+  const pending = useListboxItemState(ctx, (s) => s.pending);
   const libraryProps: ComponentPropsWithRef<"div"> & DataAttributes = {
     id: ctx.ids.label,
     onClick: (event: MouseEvent<HTMLDivElement>) => {

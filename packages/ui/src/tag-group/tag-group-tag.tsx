@@ -13,10 +13,9 @@ import { availability, disabledButton, rendersButton, useRender } from "../inter
 import type { DataAttributes } from "../internal/use-render.js";
 import {
   TagGroupListContext,
-  TagGroupRemovingContext,
   TagGroupTagContext,
-  isRemoving,
   useTagGroupContext,
+  useTagGroupItemState,
 } from "./tag-group-context.js";
 import type { TagGroupContextValue, TagGroupTagContextValue } from "./tag-group-context.js";
 
@@ -86,12 +85,11 @@ export function TagGroupTag(props: TagGroupTagProps) {
     isDev && "TagGroup.Tag: rendered outside a TagGroup.List. Tags are the items of the list.",
   );
   // The Tag subscribes to its own state in the Root's store (collection.md 17.8, 17.11): a
-  // removal renders the removed Tag, and no other. The context of ended removals (it changes in
-  // their transitions only) brings a tag back in the commit that ends its removal.
+  // removal renders the removed Tag, and no other; a tag that comes back when its removal ends
+  // renders in the commit that ends it (the deferred snapshot).
   const { value } = props;
-  const ended = use(TagGroupRemovingContext);
-  const removing = useCollectionStore(ctx.store, (s) => isRemoving(s, ended, value));
-  const rootDisabled = useCollectionStore(ctx.store, (s) => s.disabled);
+  const removing = useTagGroupItemState(ctx, (s) => s.removing.includes(value));
+  const rootDisabled = useTagGroupItemState(ctx, (s) => s.disabled);
   if (removing) return null;
   return <TagView props={props} rootDisabled={rootDisabled} registerTag={ctx.registerTag} />;
 }
@@ -245,7 +243,8 @@ export function TagGroupRemove({
 }: TagGroupRemoveProps) {
   const root = useTagGroupContext("TagGroup.Remove");
   const hasAction = useCollectionStore(root.store, (s) => s.hasAction);
-  const rootDisabled = useCollectionStore(root.store, (s) => s.disabled);
+  // The store only (17.11 rule 7): a removal's deferred pass renders no Remove.
+  const rootDisabled = useCollectionStore(root.store, (s) => s.snapshot.disabled);
   const tag = use(TagGroupTagContext);
   if (tag === null) throw new Error("TagGroup.Remove must be rendered inside a TagGroup.Tag.");
   useDevWarning(

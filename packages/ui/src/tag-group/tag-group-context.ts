@@ -2,25 +2,32 @@
 import { createContext, use } from "react";
 import type { RefObject } from "react";
 import type { CollectionItemEntry } from "../internal/collection/use-collection-registry.js";
-import type { CollectionStore } from "../internal/collection/use-collection-store.js";
+import { useItemState } from "../internal/collection/use-collection-store.js";
+import type {
+  CollectionStore,
+  SettledSnapshot,
+  SnapshotFields,
+} from "../internal/collection/use-collection-store.js";
 
 /**
- * What a TagGroup's parts read from its Root and that changes after hydration
- * (design/collection.md 17.11 rule 2): in the Root's store, never in a context, so that a change
- * does not reach a Suspense boundary in the List that is still dehydrated. Parts read it with
- * `useCollectionStore` and a selector for their own value.
+ * The item state of a TagGroup (design/collection.md 17.11 rule 2): what the Tags, the Removes,
+ * the List and the Label render from. One object per change, memoized on its fields.
  */
-export interface TagGroupStoreState {
+export interface TagGroupSnapshot {
   /** The values whose removal is in flight, hidden (tag-group.md 3). */
   readonly removing: readonly string[];
-  /**
-   * How many removals had ended when this value was rendered: a Tag whose context holds a later
-   * epoch renders from the context, which is newer (`TagGroupRemovingContext`).
-   */
-  readonly epoch: number;
   /** A `removeAction` dispatched through this Root is in flight. */
   readonly pending: boolean;
   readonly disabled: boolean;
+}
+
+/**
+ * What a TagGroup's parts read from its Root and that changes after hydration
+ * (design/collection.md 17.11 rule 2): in the Root's store, never in a context, so that an urgent
+ * change does not reach a Suspense boundary in the List that is still dehydrated. Parts read it
+ * with `useCollectionStore` / `useTagGroupItemState` and a selector for their own value.
+ */
+export interface TagGroupStoreState extends SnapshotFields<TagGroupSnapshot> {
   /** No Tag is mounted and the registry has settled (`Empty`, `data-empty`; collection.md 17.9). */
   readonly empty: boolean;
   /** A `TagGroup.Label` is mounted (the List names it only then; conventions 1.1.1). */
@@ -74,32 +81,23 @@ export function useTagGroupContext(part: string): TagGroupContextValue {
   return context;
 }
 
-/** The removing set as the Root rendered it in the transition that ended a removal. */
-export interface TagGroupEndedRemovals {
-  /** How many removals had ended (the Root's counter, moved in each one's transition). */
-  readonly epoch: number;
-  readonly removing: readonly string[];
-}
-
 /**
- * The removing set of the transition that ended the latest removal (resolved or rejected). It
- * changes only in that transition (collection.md 17.11 rule 1), so a tag that comes back (a
- * rejected removal) renders in the commit that ends the action, inside its view transition
- * (tag-group.md 8). The urgent hide comes from the store, which is published after each commit:
- * a Tag reads the context while its epoch is newer than the store's, the store otherwise.
+ * The item state snapshot as of the last settled removal (collection.md 17.11 rule 1): it changes
+ * only in the transition that ends a removal, so a tag that comes back (a rejected removal) is
+ * rendered in the commit that ends the action, inside its view transition (tag-group.md 8). Read
+ * through `useTagGroupItemState`.
  */
-export const TagGroupRemovingContext = createContext<TagGroupEndedRemovals>({
-  epoch: 0,
-  removing: [],
-});
+export const TagGroupSnapshotContext = createContext<SettledSnapshot<TagGroupSnapshot> | null>(
+  null,
+);
 
-/** Whether the Tag with `value` is hidden: see `TagGroupRemovingContext`. */
-export function isRemoving(
-  s: TagGroupStoreState,
-  ended: TagGroupEndedRemovals,
-  value: string,
-): boolean {
-  return (ended.epoch > s.epoch ? ended.removing : s.removing).includes(value);
+/** A part's own value of the TagGroup's item state (collection.md 17.11 rule 4). */
+export function useTagGroupItemState<R>(
+  context: TagGroupContextValue,
+  select: (snapshot: TagGroupSnapshot) => R,
+): R {
+  const settled = use(TagGroupSnapshotContext)!;
+  return useItemState(context.store, settled, select);
 }
 
 /** Provided by `TagGroup.List` (a Tag outside a List warns; an Empty inside warns). */

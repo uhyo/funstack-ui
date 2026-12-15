@@ -1,7 +1,12 @@
 "use client";
 import { createContext, use } from "react";
 import type { CollectionItemEntry } from "../internal/collection/use-collection-registry.js";
-import type { CollectionStore } from "../internal/collection/use-collection-store.js";
+import { useItemState } from "../internal/collection/use-collection-store.js";
+import type {
+  CollectionStore,
+  SettledSnapshot,
+  SnapshotFields,
+} from "../internal/collection/use-collection-store.js";
 import type { RealFocus } from "../internal/collection/use-real-focus.js";
 import type { ValueSet } from "../internal/value-set.js";
 
@@ -56,12 +61,10 @@ export interface TreeStaticContextValue {
 }
 
 /**
- * What the parts read from the Root and that changes after hydration (design/collection.md 17.11
- * rule 2): in the Root's store, never in a context, so that a change does not reach a Suspense
- * boundary in a Group that is still dehydrated. Written in the Root's layout effect; parts select
- * their own value with `useCollectionStore`.
+ * The item state of a Tree (design/collection.md 17.11 rule 2): what the Rows, the Indicators,
+ * the List and the Label render from. One object per change, memoized on its fields.
  */
-export interface TreeStoreState {
+export interface TreeSnapshot {
   /** Optimistic open branches: the Rows' `data-open`, `state.open`, the Indicators. */
   readonly open: ValueSet;
   /** The optimistic selection; empty with `selectionMode="none"`. */
@@ -73,6 +76,15 @@ export interface TreeStoreState {
   /** An open or value action is in flight, or a Group's content is on its way. */
   readonly pending: boolean;
   readonly disabled: boolean;
+}
+
+/**
+ * What the parts read from the Root and that changes after hydration (design/collection.md 17.11
+ * rule 2): in the Root's store, never in a context, so that an urgent change does not reach a
+ * Suspense boundary in a Group that is still dehydrated. Written in the Root's layout effect;
+ * parts select their own value with `useCollectionStore` / `useTreeItemState`.
+ */
+export interface TreeStoreState extends SnapshotFields<TreeSnapshot> {
   /** No item is mounted and nothing is loading (`Empty`, `data-empty`). */
   readonly empty: boolean;
   /** The registry has not settled (collection.md 17.9): the List is busy. */
@@ -91,6 +103,22 @@ export const TreeStaticContext = createContext<TreeStaticContextValue | null>(nu
  * types and keeps old content while new content suspends.
  */
 export const TreeShownContext = createContext<ValueSet | null>(null);
+
+/**
+ * The item state snapshot as of the last settled open or value action (collection.md 17.11 rule
+ * 1): it changes only in the transition that ends an action, so what settles there (a rollback,
+ * `data-pending` clearing) is rendered in that commit. Read through `useTreeItemState`.
+ */
+export const TreeSnapshotContext = createContext<SettledSnapshot<TreeSnapshot> | null>(null);
+
+/** A part's own value of the Tree's item state (collection.md 17.11 rule 4). */
+export function useTreeItemState<R>(
+  statics: TreeStaticContextValue,
+  select: (snapshot: TreeSnapshot) => R,
+): R {
+  const settled = use(TreeSnapshotContext)!;
+  return useItemState(statics.store, settled, select);
+}
 
 export function useTreeStatic(part: string): TreeStaticContextValue {
   const context = use(TreeStaticContext);

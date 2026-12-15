@@ -17,7 +17,7 @@ import { useMergedRefs } from "../internal/use-merged-refs.js";
 import { useNameWarning } from "../internal/use-name-warning.js";
 import { useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
-import { ListboxListContext, useListboxContext } from "./listbox-context.js";
+import { ListboxListContext, useListboxContext, useListboxItemState } from "./listbox-context.js";
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -108,16 +108,16 @@ export function ListboxList({ className, style, children, render, ...rest }: Lis
   const { focus, validityRef, store } = ctx;
   // The List's own fields of the Root's store (collection.md 17.11), one subscription each.
   const empty = useCollectionStore(store, (s) => s.empty);
-  const pending = useCollectionStore(store, (s) => s.pending);
-  const disabled = useCollectionStore(store, (s) => s.disabled);
-  const readOnly = useCollectionStore(store, (s) => s.readOnly);
-  const required = useCollectionStore(store, (s) => s.required);
+  const pending = useListboxItemState(ctx, (s) => s.pending);
+  const disabled = useListboxItemState(ctx, (s) => s.disabled);
+  const readOnly = useListboxItemState(ctx, (s) => s.readOnly);
+  const required = useListboxItemState(ctx, (s) => s.required);
   const orientation = useCollectionStore(store, (s) => s.orientation);
   const loading = useCollectionStore(store, (s) => s.loading);
   const hasLabel = useCollectionStore(store, (s) => s.hasLabel);
   const hasEmpty = useCollectionStore(store, (s) => s.hasEmpty);
   const form = useCollectionStore(store, (s) => s.form);
-  const nothingSelected = useCollectionStore(store, (s) => s.selected.size === 0);
+  const nothingSelected = useListboxItemState(ctx, (s) => s.selected.size === 0);
 
   const readValidity = useCallback(() => validityRef.current, [validityRef]);
   // Inside a Field.Root the List is the control (listbox.md 7). It is not labelable: the Field

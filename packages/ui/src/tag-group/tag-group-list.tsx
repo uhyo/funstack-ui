@@ -11,7 +11,11 @@ import { useDevWarning } from "../internal/use-dev-warning.js";
 import { useElementCheck } from "../internal/use-element-check.js";
 import { useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
-import { TagGroupListContext, useTagGroupContext } from "./tag-group-context.js";
+import {
+  TagGroupListContext,
+  useTagGroupContext,
+  useTagGroupItemState,
+} from "./tag-group-context.js";
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -85,8 +89,8 @@ export function TagGroupList({ className, style, children, render, ...rest }: Ta
   // The List's own fields of the Root's store (collection.md 17.11), one subscription each.
   const { store } = ctx;
   const empty = useCollectionStore(store, (s) => s.empty);
-  const pending = useCollectionStore(store, (s) => s.pending);
-  const disabled = useCollectionStore(store, (s) => s.disabled);
+  const pending = useTagGroupItemState(ctx, (s) => s.pending);
+  const disabled = useTagGroupItemState(ctx, (s) => s.disabled);
   const hasLabel = useCollectionStore(store, (s) => s.hasLabel);
   const hasEmpty = useCollectionStore(store, (s) => s.hasEmpty);
   const state: TagGroupListState = { empty, pending, disabled };

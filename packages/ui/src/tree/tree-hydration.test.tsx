@@ -172,26 +172,31 @@ describe("Tree: a dehydrated boundary in a Group keeps its server HTML (collecti
     expect(row("docs")).toHaveAttribute("aria-expanded", "true");
   });
 
-  it("a pick during the window; the late Rows show the current selection once hydrated", async () => {
+  it("a pick during the window; its commit and the late Rows' selection once the boundary hydrated", async () => {
     const d = deferred();
     const h = await hydrateFiles({
       selectionMode: "single",
       defaultValue: "src/a",
       valueChangeAction: () => d.promise,
     } as Omit<FilesProps, "gate">);
-    fireEvent.click(row("readme"));
-    await flushTasks(1);
-    expect(row("readme")).toHaveAttribute("aria-selected", "true");
-    expect(row("readme")).toHaveAttribute("data-pending");
-    expect(h.sawFallback()).toBe(false);
-    await act(async () => d.resolve());
-    await flushTasks(1);
-    await finish(h);
+    await withRealScheduler(async () => {
+      nativeClick(row("readme"));
+      await realTime(2);
+      expect(row("readme")).toHaveAttribute("aria-selected", "true");
+      expect(row("readme")).toHaveAttribute("data-pending");
+      expect(h.sawFallback()).toBe(false);
+      d.resolve();
+      await realTime();
+      // The commit that ends the action waits for the boundary (collection.md 17.11 rule 5).
+      expect(row("readme")).toHaveAttribute("data-pending");
+    });
+    await finishReal(h);
+    expect(row("readme")).not.toHaveAttribute("data-pending");
     expect(row("src/a")).toHaveAttribute("aria-selected", "false");
     expect(row("readme")).toHaveAttribute("aria-selected", "true");
   });
 
-  it("a rejected open rolls back without the fallback", async () => {
+  it("a rejected open rolls back once the boundary hydrated, without the fallback", async () => {
     const h = await hydrateFiles({
       openChangeAction: async (_next, details) => {
         await Promise.resolve();
@@ -202,8 +207,10 @@ describe("Tree: a dehydrated boundary in a Group keeps its server HTML (collecti
       nativeClick(ind("docs"));
       await realTime();
     });
-    expect(row("docs")).not.toHaveAttribute("data-open");
+    // The rollback is the action's transition commit: it waits for the boundary.
+    expect(row("docs")).toHaveAttribute("data-open");
     await finishReal(h);
+    expect(row("docs")).not.toHaveAttribute("data-open");
     expect(row("docs")).toHaveAttribute("aria-expanded", "false");
   });
 
@@ -262,10 +269,12 @@ describe("Tree: a dehydrated boundary in a Group keeps its server HTML (collecti
     }
     const g = hydrationGate();
     const h = await hydrateLate(<App gate={fulfilledPromise()} />, <App gate={g.promise} />);
-    fireEvent.click(row("readme"));
-    await flushTasks(2);
+    await withRealScheduler(async () => {
+      nativeClick(row("readme"));
+      await realTime(2);
+    });
     expect(row("readme")).toHaveAttribute("aria-selected", "true");
-    await finish({ ...h, gate: g });
+    await finishReal({ ...h, gate: g });
   });
 });
 

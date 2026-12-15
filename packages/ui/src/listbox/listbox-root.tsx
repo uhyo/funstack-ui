@@ -13,7 +13,11 @@ import {
   useCollectionRegistry,
   useRegistrySettled,
 } from "../internal/collection/use-collection-registry.js";
-import { useCollectionStoreMirror } from "../internal/collection/use-collection-store.js";
+import {
+  useCollectionStoreMirror,
+  useSettled,
+  useSettling,
+} from "../internal/collection/use-collection-store.js";
 import { useRealFocus } from "../internal/collection/use-real-focus.js";
 import { FieldContext } from "../internal/form/field-context.js";
 import { HiddenValues } from "../internal/form/hidden-values.js";
@@ -37,8 +41,8 @@ import { usePartPresence } from "../internal/use-part-presence.js";
 import { resolveStateValue } from "../internal/use-render.js";
 import { applyPatch, toSet } from "../internal/value-set.js";
 import type { SetPatch } from "../internal/value-set.js";
-import { ListboxContext } from "./listbox-context.js";
-import type { ListboxContextValue, ListboxStoreState } from "./listbox-context.js";
+import { ListboxContext, ListboxSnapshotContext } from "./listbox-context.js";
+import type { ListboxContextValue, ListboxSnapshot, ListboxStoreState } from "./listbox-context.js";
 import { createListboxKeyDown } from "./listbox-keyboard.js";
 
 const isDev = process.env.NODE_ENV !== "production";
@@ -310,13 +314,17 @@ export function ListboxRoot(publicProps: ListboxRootProps) {
 
   const singleValue = multiple ? undefined : (props.value as string | null | undefined);
   const singleDefault = multiple ? undefined : (props.defaultValue as string | null | undefined);
+  // The end of a value action moves the settled snapshot in its transition (collection.md 17.11).
+  const { epoch, settleAfter } = useSettling();
   const single = useControllableAction<string | null, ListboxValueChangeDetails>({
     controlled: singleValue,
     defaultValue: singleDefault,
     initialValue: null,
     action: multiple
       ? undefined
-      : (props.valueChangeAction as ChangeAction<string | null, ListboxValueChangeDetails>),
+      : settleAfter(
+          props.valueChangeAction as ChangeAction<string | null, ListboxValueChangeDetails>,
+        ),
     transitionTypes: () => SINGLE_TYPES,
     warn: { component: "Listbox.Root", prop: "value" },
   });
@@ -328,7 +336,11 @@ export function ListboxRoot(publicProps: ListboxRootProps) {
     value: multiple ? (props.value as readonly string[] | undefined) : undefined,
     defaultValue: multiple ? (props.defaultValue as readonly string[] | undefined) : undefined,
     valueChangeAction: multiple
-      ? (props.valueChangeAction as Parameters<typeof useMultipleSelection>[0]["valueChangeAction"])
+      ? settleAfter(
+          props.valueChangeAction as Parameters<
+            typeof useMultipleSelection
+          >[0]["valueChangeAction"],
+        )
       : undefined,
     resetFields: {},
     validOf: (next) => validOf([...next]),
@@ -514,18 +526,20 @@ export function ListboxRoot(publicProps: ListboxRootProps) {
     [latestEvents],
   );
 
-  // Everything that changes after hydration, mirrored after each commit (collection.md 17.11).
+  // The item state, and its deferred copy in context; both mirrored in the store after each
+  // commit, with the registry facts (collection.md 17.11).
+  const snapshot = useMemo<ListboxSnapshot>(
+    () => ({ selected, committed, pending, disabled, readOnly, required }),
+    [selected, committed, pending, disabled, readOnly, required],
+  );
+  const settledSnapshot = useSettled(snapshot, epoch, committed);
   const store = useCollectionStoreMirror<ListboxStoreState>({
-    selected,
-    committed,
-    pending,
+    snapshot,
+    base: settledSnapshot,
     empty,
     loading,
     hasLabel,
     hasEmpty,
-    disabled,
-    readOnly,
-    required,
     orientation,
     form,
   });
@@ -577,15 +591,17 @@ export function ListboxRoot(publicProps: ListboxRootProps) {
 
   return (
     <ListboxContext value={context}>
-      {/* A disabled Listbox is not submitted (conventions 3.6, listbox.md 7). */}
-      <HiddenValues
-        name={name}
-        form={form}
-        values={values}
-        inputRef={hiddenRef}
-        disabled={disabled}
-      />
-      {resolveStateValue(children as StateValue<ReactNode, typeof state>, state)}
+      <ListboxSnapshotContext value={settledSnapshot}>
+        {/* A disabled Listbox is not submitted (conventions 3.6, listbox.md 7). */}
+        <HiddenValues
+          name={name}
+          form={form}
+          values={values}
+          inputRef={hiddenRef}
+          disabled={disabled}
+        />
+        {resolveStateValue(children as StateValue<ReactNode, typeof state>, state)}
+      </ListboxSnapshotContext>
     </ListboxContext>
   );
 }

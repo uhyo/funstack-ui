@@ -11,7 +11,7 @@ import { useNameWarning } from "../internal/use-name-warning.js";
 import { useRegisterCount } from "../internal/use-register-count.js";
 import { useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
-import { TreeContainerContext, useTreeStatic } from "./tree-context.js";
+import { TreeContainerContext, useTreeItemState, useTreeStatic } from "./tree-context.js";
 import type { TreeContainerContextValue } from "./tree-context.js";
 
 const isDev = process.env.NODE_ENV !== "production";
@@ -81,8 +81,8 @@ export function TreeList({ className, style, children, render, ...rest }: TreeLi
   const { focus, observeServerContent, registerStatus: registerWithRegistry, ids, store } = statics;
   // The List's own fields of the Root's store (collection.md 17.11), one subscription each.
   const empty = useCollectionStore(store, (s) => s.empty);
-  const pending = useCollectionStore(store, (s) => s.pending);
-  const disabled = useCollectionStore(store, (s) => s.disabled);
+  const pending = useTreeItemState(statics, (s) => s.pending);
+  const disabled = useTreeItemState(statics, (s) => s.disabled);
   const unsettled = useCollectionStore(store, (s) => s.unsettled);
   const hasLabel = useCollectionStore(store, (s) => s.hasLabel);
   const hasEmpty = useCollectionStore(store, (s) => s.hasEmpty);

@@ -2,7 +2,6 @@
 import {
   addTransitionType,
   useCallback,
-  startTransition,
   useId,
   useMemo,
   useOptimistic,
@@ -19,7 +18,11 @@ import {
   useRegistrySettled,
 } from "../internal/collection/use-collection-registry.js";
 import type { ServerContentSelectors } from "../internal/collection/use-collection-registry.js";
-import { useCollectionStoreMirror } from "../internal/collection/use-collection-store.js";
+import {
+  useCollectionStoreMirror,
+  useSettled,
+  useSettling,
+} from "../internal/collection/use-collection-store.js";
 import { useFocusRepair } from "../internal/collection/use-focus-repair.js";
 import type { CollectionItem } from "../internal/collection/use-collection-registry.js";
 import { defaultRemovedAnnouncement, tagText } from "../internal/tag-removal.js";
@@ -34,8 +37,12 @@ import type {
 import { useLatest } from "../internal/use-latest.js";
 import { usePartPresence } from "../internal/use-part-presence.js";
 import { resolveStateValue } from "../internal/use-render.js";
-import { TagGroupContext, TagGroupRemovingContext } from "./tag-group-context.js";
-import type { TagGroupContextValue, TagGroupStoreState } from "./tag-group-context.js";
+import { TagGroupContext, TagGroupSnapshotContext } from "./tag-group-context.js";
+import type {
+  TagGroupContextValue,
+  TagGroupSnapshot,
+  TagGroupStoreState,
+} from "./tag-group-context.js";
 
 /** Details passed as the second argument of `TagGroup.Root`'s `removeAction`. */
 export interface TagGroupRemoveDetails extends ActionDetails {}
@@ -120,9 +127,9 @@ export function TagGroupRoot(props: TagGroupRootProps) {
   const [removing, addRemoving] = useOptimistic(NO_VALUES, (prev, value: string) =>
     prev.includes(value) ? prev : [...prev, value],
   );
-  /** Counts the removals that ended; moves only in their transitions. */
-  const [epoch, setEpoch] = useState(0);
   const trigger = useActionTrigger();
+  // The end of a removal moves the settled snapshot in its transition (collection.md 17.11).
+  const { epoch, settleAfter } = useSettling();
   const pending = trigger.pending;
 
   // --- Registry and focus (collection.md 17.3, 17.5, 17.9) -----------------------------------
@@ -184,7 +191,7 @@ export function TagGroupRoot(props: TagGroupRootProps) {
 
   // --- A press on a Remove (tag-group.md 3, 6) -----------------------------------------------
 
-  const latest = useLatest({ props, state, removing, disabled, trigger });
+  const latest = useLatest({ props, state, removing, disabled, trigger, settleAfter });
   const remove = useCallback(
     (value: string, event: Event): void => {
       const { props: current, state: currentState, disabled: off } = latest.current;
@@ -213,30 +220,24 @@ export function TagGroupRoot(props: TagGroupRootProps) {
       latest.current.trigger.run(() => {
         for (const type of TYPES) addTransitionType(type);
         addRemoving(value);
-        const result = callAction("TagGroup.Root", details, (d) => action(value, d));
-        // The end of this removal, in the transition that ends it (resolved or rejected): the
-        // epoch moves, so the Tags read the removing set of that render (`ended`).
-        if (result === undefined) {
-          setEpoch((e) => e + 1);
-          return result;
-        }
-        return result.finally(() => startTransition(() => setEpoch((e) => e + 1)));
+        const settling = latest.current.settleAfter(action)!;
+        return callAction("TagGroup.Root", details, (d) => settling(value, d));
       });
     },
     [latest, registry.items, removes, addRemoving],
   );
 
   // Everything that changes after hydration, mirrored after each commit (collection.md 17.11).
-  // The removing set as of the last removal that ended, provided in the transition that ended it
-  // (`TagGroupRemovingContext`): a tag that comes back renders in that commit, inside its view
-  // transition (tag-group.md 8). Keyed on the epoch alone, so it never changes on the urgent path.
-  // oxlint-disable-next-line react-hooks/exhaustive-deps
-  const ended = useMemo(() => ({ epoch, removing }), [epoch]);
+  // The item state, and its deferred copy in context; both mirrored in the store after each
+  // commit, with the registry facts (collection.md 17.11).
+  const snapshot = useMemo<TagGroupSnapshot>(
+    () => ({ removing, pending, disabled }),
+    [removing, pending, disabled],
+  );
+  const settledSnapshot = useSettled(snapshot, epoch, null);
   const store = useCollectionStoreMirror<TagGroupStoreState>({
-    removing,
-    epoch,
-    pending,
-    disabled,
+    snapshot,
+    base: settledSnapshot,
     empty,
     hasLabel,
     hasEmpty,
@@ -270,9 +271,9 @@ export function TagGroupRoot(props: TagGroupRootProps) {
 
   return (
     <TagGroupContext value={context}>
-      <TagGroupRemovingContext value={ended}>
+      <TagGroupSnapshotContext value={settledSnapshot}>
         {resolveStateValue(children, state)}
-      </TagGroupRemovingContext>
+      </TagGroupSnapshotContext>
     </TagGroupContext>
   );
 }

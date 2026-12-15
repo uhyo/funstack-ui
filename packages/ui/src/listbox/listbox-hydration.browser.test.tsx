@@ -59,7 +59,7 @@ describe("Listbox: a dehydrated boundary keeps its server HTML (browser, collect
     expect(h.errors).toEqual([]);
   });
 
-  it("a pick during the window; the late option shows the current selection once hydrated", async () => {
+  it("a pick during the window; its commit and the late option once the boundary hydrated", async () => {
     const d = deferred();
     const g = hydrationGate();
     const action = () => d.promise;
@@ -72,11 +72,14 @@ describe("Listbox: a dehydrated boundary keeps its server HTML (browser, collect
     expect(option("a").getAttribute("aria-selected")).toBe("true");
     expect(option("a").hasAttribute("data-pending")).toBe(true);
     d.resolve();
-    await expect.poll(() => option("a").hasAttribute("data-pending")).toBe(false);
     await nextFrame();
+    await nextFrame();
+    // The commit that ends the action waits for the boundary (collection.md 17.11 rule 5).
+    expect(option("a").hasAttribute("data-pending")).toBe(true);
     expect(h.sawFallback()).toBe(false);
     g.open();
     await expect.poll(() => isHydrated(option("c"))).toBe(true);
+    await expect.poll(() => option("a").hasAttribute("data-pending")).toBe(false);
     await expect.poll(() => option("c").getAttribute("aria-selected")).toBe("false");
     expect(h.sawFallback()).toBe(false);
     expect(h.errors).toEqual([]);

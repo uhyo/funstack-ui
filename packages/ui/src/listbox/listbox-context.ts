@@ -2,25 +2,40 @@
 import { createContext, use } from "react";
 import type { RefObject } from "react";
 import type { CollectionItemEntry } from "../internal/collection/use-collection-registry.js";
-import type { CollectionStore } from "../internal/collection/use-collection-store.js";
+import { useItemState } from "../internal/collection/use-collection-store.js";
+import type {
+  CollectionStore,
+  SettledSnapshot,
+  SnapshotFields,
+} from "../internal/collection/use-collection-store.js";
 import type { RealFocus } from "../internal/collection/use-real-focus.js";
 import type { GroupLabelContextValue } from "../internal/use-group-label.js";
 import type { Orientation } from "../internal/types.js";
 import type { ValueSet } from "../internal/value-set.js";
 
 /**
- * What a Listbox's parts read from its Root and that changes after hydration
- * (design/collection.md 17.11 rule 2): in the Root's store, never in a context, so that a change
- * does not reach a Suspense boundary in the List that is still dehydrated. Parts read it with
- * `useCollectionStore` and a selector for their own value.
+ * The item state of a Listbox (design/collection.md 17.11 rule 2): what the Options, the List and
+ * the Label render from. One object per change, memoized on its fields.
  */
-export interface ListboxStoreState {
+export interface ListboxSnapshot {
   /** The optimistic selection (`aria-selected`, `data-selected`). */
   readonly selected: ValueSet;
   /** The committed selection: an Option is pending while the two differ (17.6 rule 7). */
   readonly committed: ValueSet;
   /** The value action is in flight. */
   readonly pending: boolean;
+  readonly disabled: boolean;
+  readonly readOnly: boolean;
+  readonly required: boolean;
+}
+
+/**
+ * What a Listbox's parts read from its Root and that changes after hydration
+ * (design/collection.md 17.11 rule 2): in the Root's store, never in a context, so that an urgent
+ * change does not reach a Suspense boundary in the List that is still dehydrated. Parts read it
+ * with `useCollectionStore` / `useItemState` and a selector for their own value.
+ */
+export interface ListboxStoreState extends SnapshotFields<ListboxSnapshot> {
   /** No option is mounted and nothing is loading (`Empty`, `data-empty`). */
   readonly empty: boolean;
   /** A `Listbox.Status` is mounted inside the List, or the registry has not settled (`aria-busy`). */
@@ -29,9 +44,6 @@ export interface ListboxStoreState {
   readonly hasLabel: boolean;
   /** A `Listbox.Empty` is mounted (assumed until the first commit). */
   readonly hasEmpty: boolean;
-  readonly disabled: boolean;
-  readonly readOnly: boolean;
-  readonly required: boolean;
   readonly orientation: Orientation;
   /** The Root's `form`, for the validity element. */
   readonly form: string | undefined;
@@ -82,6 +94,22 @@ export interface ListboxContextValue {
 }
 
 export const ListboxContext = createContext<ListboxContextValue | null>(null);
+
+/**
+ * The item state snapshot as of the last settled value action (collection.md 17.11 rule 1): it
+ * changes only in the transition that ends an action, so what settles there (a rollback,
+ * `data-pending` clearing) is rendered in that commit. Read through `useListboxItemState`.
+ */
+export const ListboxSnapshotContext = createContext<SettledSnapshot<ListboxSnapshot> | null>(null);
+
+/** A part's own value of the Listbox's item state (collection.md 17.11 rule 4). */
+export function useListboxItemState<R>(
+  context: ListboxContextValue,
+  select: (snapshot: ListboxSnapshot) => R,
+): R {
+  const settled = use(ListboxSnapshotContext)!;
+  return useItemState(context.store, settled, select);
+}
 
 export function useListboxContext(part: string): ListboxContextValue {
   const context = use(ListboxContext);

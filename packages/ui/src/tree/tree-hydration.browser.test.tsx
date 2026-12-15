@@ -116,7 +116,7 @@ describe("Tree: a dehydrated boundary keeps its server HTML (browser, collection
     expect(h.errors).toEqual([]);
   });
 
-  it("a pick during the window; the late Row shows the current selection once hydrated", async () => {
+  it("a pick during the window; its commit and the late Row once the boundary hydrated", async () => {
     const d = deferred();
     const h = await streamFiles({
       selectionMode: "single",
@@ -128,8 +128,12 @@ describe("Tree: a dehydrated boundary keeps its server HTML (browser, collection
     expect(row("readme").getAttribute("aria-selected")).toBe("true");
     expect(row("readme").hasAttribute("data-pending")).toBe(true);
     d.resolve();
-    await expect.poll(() => row("readme").hasAttribute("data-pending")).toBe(false);
+    await nextFrame();
+    await nextFrame();
+    // The commit that ends the action waits for the boundary (collection.md 17.11 rule 5).
+    expect(row("readme").hasAttribute("data-pending")).toBe(true);
     await finish(h);
+    await expect.poll(() => row("readme").hasAttribute("data-pending")).toBe(false);
     await expect.poll(() => row("src/a").getAttribute("aria-selected")).toBe("false");
   });
 
