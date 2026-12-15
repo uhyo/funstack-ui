@@ -91,7 +91,7 @@ anatomy section says what the part renders there; this table fixes what the name
 
 | Part | Meaning | Default element |
 | --- | --- | --- |
-| `Root` | Owns state, context and the transition. May render no DOM (overlays), a wrapper, the `<form>` itself (Form), the `<details>` itself (Collapsible) or a `div[role=group]` (NumberField); a Root that owns a form value but no visible form element renders exactly one `<input type="hidden">` when `name` is given (Combobox; one per value for a set: Combobox `multiple`, MultiSelect). | `div` / `form` or none |
+| `Root` | Owns state, context and the transition. May render no DOM (overlays), a wrapper, the `<form>` itself (Form), the `<details>` itself (Collapsible) or a `div[role=group]` (NumberField); a Root that owns a form value but no visible form element renders exactly one `<input type="hidden">` when `name` is given (Combobox; one per value for a set: Combobox in multiple mode, MultiSelect). | `div` / `form` or none |
 | `List` | Groups triggers and owns keyboard navigation between them. In Combobox and MultiSelect it is the ARIA `listbox` inside the `Popup` (a listbox may contain only options and groups, so the Popup is the container; MultiSelect's is `aria-multiselectable`). | `div` |
 | `Item` | One entry in a multi-item component: Accordion's `details`, Menu's `button[role=menuitem]` with an `action`, ToggleGroup's `button[aria-pressed]` whose pressed state is the Root's. | `div` / `details` / `button` |
 | `Trigger` / `Tab` | The interactive element the user acts on. MultiSelect's is the combobox itself, `button[role=combobox]`: the one Tab stop, the owner surface for `data-pending`, DOM focus with `aria-activedescendant` while the listbox is open. | `button` |
@@ -104,7 +104,7 @@ anatomy section says what the part renders there; this table fixes what the name
 | `Link` | A navigation link the component knows about (NavigationMenu): inside a `Popup`, following it closes the panel (`closeOnActivate`, 2.5.1); anywhere else it is a plain link. | `a` |
 | `SubmenuTrigger` | An `Item` of one menu that is also the `Trigger` of a nested Root (Menu). | `button[role=menuitem]` |
 | `CheckboxItem` / `RadioItem` / `RadioGroup` | Checkable entries of a menu: a `CheckboxItem` owns a `checked` state, a `RadioGroup` owns a `value` that its `RadioItem`s select (Menu). State owners, not pure triggers: no `whilePending` (2.5.1). | `button[role=menuitemcheckbox]` / `button[role=menuitemradio]` / `div[role=group]` |
-| `Chips` / `Chip` / `ChipRemove` | The selected values of a set-valued text control shown as removable entries (Combobox `multiple`): the list, one entry per value (`value` required), and the button inside an entry that removes it. | `div` / `div` / `button` |
+| `Chips` / `Chip` / `ChipRemove` | The selected values of a set-valued text control shown as removable entries (Combobox in multiple mode): the list, one entry per value (`value` required), and the button inside an entry that removes it. | `div` / `div` / `button` |
 | `Tag` / `Remove` | An entry of a list the consumer owns, and the button inside it that removes it (TagGroup). `Tag` renders nothing while its removal is optimistic. | `li` / `button` |
 | `Row` | The focusable element of an item that also holds other parts (Tree: the `treeitem`, beside the item's `Group`). | `div` |
 | `Indicator` | Purely visual element that tracks state: the active tab marker; the fill of a Slider, Progress or Meter, sized by the consumer's CSS from the Root's custom properties. In a Tree `Row` it is the branch's chevron and also the pointer's target for opening and closing the branch (hidden from assistive technology; `design/components/tree.md` 1). | `span` |
@@ -155,7 +155,7 @@ is set (the **validity element**, `design/components/multi-select.md` B.10), wit
 no props and no `ref` of its own, because neither a button nor a hidden input can hold
 validity.
 A third exception (Combobox): a `Root` that has no element of its own renders the form
-value as hidden inputs, one for a single selection and **one per value** with `multiple`
+value as hidden inputs, one for a single selection and **one per value** in multiple mode
 (`design/components/combobox.md` 15.8); they are form plumbing, take no `ref`, `className` or
 `render`, and sit before the children, outside every `<ViewTransition>`. MultiSelect's Root
 does the same, one per value (`design/components/multi-select.md` B.10).
@@ -709,7 +709,7 @@ V[]` and `removed: readonly V[]` (`V` is the item value type, `string` by defaul
 multi-item trigger and a platform path, and a controlled "update on success" parent can apply
 it as a functional update instead of writing the whole set (section 2.5). **Every set-valued
 component uses it, with no other shape**: CheckboxGroup, ToggleGroup, Accordion, MultiSelect,
-Combobox with `multiple`. A component with an `exclusive` mode (ToggleGroup, Accordion) reports
+Combobox in multiple mode. A component with an `exclusive` mode (ToggleGroup, Accordion) reports
 the diff in that mode too, and there it names the item the change **implicitly** closed or
 released: a switch from A to B is `added: ["b"]`, `removed: ["a"]`. A platform dispatch that
 carries several changes at once (mount reconciliation, a form reset) lists them all.
@@ -1340,7 +1340,7 @@ React neither cancels nor orders overlapping actions. The library's stance:
   slowest promise wins.) An earlier action's *rejection* changes nothing on screen; it is
   reported through `reportError` (section 2.4).
 - **Set-valued state (CheckboxGroup; ToggleGroup and Accordion without `exclusive`; Combobox
-  with `multiple`; MultiSelect): every resolved change is kept**. Each dispatch is one change to the set (a patch: `added` /
+  in multiple mode; MultiSelect): every resolved change is kept**. Each dispatch is one change to the set (a patch: `added` /
   `removed`, or one item opened or closed), and the changes are independent intents, so "latest
   wins" would be wrong in both directions: the latest `next` is computed from the intended set
   and so contains earlier in-flight changes, including one whose action later rejects. The
@@ -1667,24 +1667,35 @@ and `defaultX`. **Every controllable state warns, the urgent ones included** (`O
 and the two urgent owners.
 
 **A set-valued prop accepts a readonly array**: `value` / `defaultValue` (Accordion,
-CheckboxGroup, ToggleGroup, MultiSelect, Combobox with `multiple`) and `CheckboxGroup.Parent`'s
+CheckboxGroup, ToggleGroup, MultiSelect, Combobox in multiple mode) and `CheckboxGroup.Parent`'s
 `values` are typed `readonly string[]`, so an `as const` list or a value read from a `State`
 type-checks. The action still receives a fresh, mutable `string[]`.
 
-**Single or many: the flag names the non-default mode, in the platform's word.** A component
-that holds either one value or a set has one boolean prop for the mode it does not default to,
-and the value type is a union discriminated on it:
+**One or many: a selection names its mode; independent items have `exclusive`.** A component
+that holds either one value or a set says which with one Root prop, fixed at mount, and the
+value type is a union discriminated on it. Which prop depends on what the state is:
 
-| Component | Default | Flag | The platform's word |
-| --- | --- | --- | --- |
-| `Accordion.Root`, `ToggleGroup.Root` | many (`string[]`) | `exclusive` → `string \| null` | exclusive `<details name>` groups |
-| `Combobox.Root` | one (`string \| null`) | `multiple` → `string[]` | `<select multiple>` |
+| The state is | Components | Prop | Values (default first) | Value type |
+| --- | --- | --- | --- | --- |
+| a **selection**: the user picks items out of a collection (`aria-selected`; `value` is what is selected) | `Combobox.Root`, `Listbox.Root` | `selectionMode` | `"single"`, `"multiple"` | `V \| null` / `readonly V[]` |
+| the same, where selecting is optional | `Tree.Root` (and Grid) | `selectionMode` | `"none"`, `"single"`, `"multiple"` | no `value` props / `V \| null` / `readonly V[]` |
+| **independent on/off items**: each item is open or pressed, and the only question is whether turning one on turns the others off | `Accordion.Root`, `ToggleGroup.Root` | `exclusive` (boolean) | many (`readonly V[]`); `exclusive` → `V \| null` | |
 
-The flag is never inverted to make the components look alike (no `multiple` on Accordion, no
-`exclusive` on Combobox): each keeps the default of its pattern. **A component whose two modes
-need a different anatomy is two components** (`Select` and `MultiSelect`; `RadioGroup` and
-`CheckboxGroup`), not a flag. The variants of such a union are named `<Component><Part><Mode>Props`
-(9.4).
+- `selectionMode` has the same three words everywhere; a component lists only the modes it has,
+  and keeps the default of its pattern (a listbox selects one, a tree selects nothing).
+- `exclusive` is the platform's word (exclusive `<details name>` groups). An accordion's open
+  items and a toggle group's pressed buttons are not a selection, so they have no
+  `selectionMode`, and "none" has no meaning there.
+- **A component whose two modes need a different anatomy is two components** (`Select` and
+  `MultiSelect`; `RadioGroup` and `CheckboxGroup`), not a mode.
+- The variants of such a union are named `<Component><Part><Mode>Props` (9.4).
+- **`multiple`, deprecated.** `Combobox.Root` and `Listbox.Root` accept a boolean `multiple`
+  as a deprecated alias through the beta, on those two Roots only: `multiple` (true) means
+  `selectionMode="multiple"`. `selectionMode` wins when both are
+  given. It stays in the types, marked `@deprecated`, so existing code compiles and editors
+  strike it through; the pair `multiple` with `selectionMode="single"` is a type error. A Root
+  that receives `multiple` (any value) warns once in development, naming the new prop. No new
+  component gets the alias, and it is removed before 1.0.
 
 One accepted exception to the third name (TextField): its triple is `value` / `defaultValue` /
 `valueCommitAction`. The saved text changes once per edit, at the commit, and
@@ -2151,7 +2162,7 @@ disabled element inside a Toolbar is the consumer's choice and is not an item (3
 
 **Disabled is not submitted.** A disabled form control contributes nothing to `FormData`, the
 HTML rule, whatever element carries its value: a component that submits through hidden inputs
-(Combobox, one per value with `multiple`; MultiSelect) renders them `disabled` while the owner
+(Combobox, one per value in multiple mode; MultiSelect) renders them `disabled` while the owner
 is disabled, by its own prop or by `Field.Root disabled`, as a hidden native input does
 (NumberField). A disabled hidden input is still form-associated: it still receives `reset`
 and still registers with the Field.
@@ -2290,7 +2301,7 @@ The rules:
    with its popup open), the owner makes a close request (`"dismiss"`), so an uncontrolled popup
    closes and a controlled `open` parent decides through `openChangeAction(false)` as for any
    other request; and a Combobox's edited text goes back to the committed value's text (the
-   selection's label, a committed custom value's own text; with `multiple` the search is
+   selection's label, a committed custom value's own text; in multiple mode the search is
    cleared), reported with `"dismiss"`, as TextField and NumberField drop their draft, and again
    when focus leaves while read-only. The closing keys stay live so that a popup a parent keeps
    open can still be closed: Escape is the platform's close watcher (15), and Alt+ArrowUp makes
@@ -2613,7 +2624,7 @@ here, a new name or a new meaning does.
 | `checked` | boolean | Optimistic checked state, the platform's word for a checkbox, a switch, a radio (not `selected`) and a menu's checkable items (there as `aria-checked` on a `button`). On a native input the DOM holds the optimistic value (3.2), so `:checked` matches it, with the caveats in 4.2. |
 | `indeterminate` | boolean | Mixed state. On `Checkbox` it is a controlled-only prop ("consumer-owned, mirrored", 3.5; never Switch), emitted from render because the DOM property cannot be server-rendered and `aria-checked` is forbidden on native inputs: the attribute is what lets CSS draw the dash before hydration. The property is set through the ref and re-applied after every commit; it is **suspended while an action is pending** (`state.indeterminate = indeterminate && !pending`) so the attribute, the DOM property and `:indeterminate` agree in every phase. On `CheckboxGroup.Parent` the value is **library-derived** from the group's optimistic set (`some && !all`) and is not suspended. On Progress: `value` is `null` (derived, never suspended). |
 | `open` | boolean | Disclosure and open state, in the platform's word (`<details open>`, `:open`, `ToggleEvent.newState`); `expanded` is not used. **Optimistic on the part the user acts on** (a Trigger, an Accordion `Item`, a Collapsible `Root`, `NavigationMenu.Item`, the Combobox `Input`), where it is the attribute to style. **Not emitted on the element the browser opens**: a Popup, a `<dialog>`, a `<details>` Panel are styled with `:popover-open` / `:open`, which are exact and written by the same commit (7.4); their `state.open` is the committed value. Tooltip, whose open state is purely browser-owned, and `Select.Root`, whose picker has no open event, emit none and have no `state.open`. In JS-free mode: rule 3. ARIA is separate: a `<button>` Trigger is a `popovertarget` invoker and renders **no `aria-expanded`**; a non-button `render` and the Combobox `Input` render it from the Root's urgent `shown` mirror (3.2). |
-| `empty` | boolean | **The part's collection or value is empty**, the one word for it. A listbox (`Combobox.List`, `MultiSelect.List`): no mounted options, not stale and not loading, the condition under which `Empty` renders. A part that shows or holds the owner's value: nothing is selected (`MultiSelect.Value`, which shows its `placeholder` then; `Combobox.Input`: the optimistic value is `null`, or has no entries with `multiple`; `Combobox.Chips`: no chips). `Toast.Viewport`: no toasts in the queue, the `ending` ones kept mounted included (the region is hidden under it), so a layout can collapse the reserved space. There is no `data-placeholder` and no attribute for the inverse: "has a value" is `:not([data-empty])`. |
+| `empty` | boolean | **The part's collection or value is empty**, the one word for it. A listbox (`Combobox.List`, `MultiSelect.List`): no mounted options, not stale and not loading, the condition under which `Empty` renders. A part that shows or holds the owner's value: nothing is selected (`MultiSelect.Value`, which shows its `placeholder` then; `Combobox.Input`: the optimistic value is `null`, or has no entries in multiple mode; `Combobox.Chips`: no chips). `Toast.Viewport`: no toasts in the queue, the `ending` ones kept mounted included (the region is hidden under it), so a layout can collapse the reserved space. There is no `data-placeholder` and no attribute for the inverse: "has a value" is `:not([data-empty])`. |
 | `active` | boolean | Urgent (3.2), never a transition. Two recorded meanings: **virtual focus** in a listbox (`Combobox.Option`, `MultiSelect.Option`: `aria-activedescendant` points here), and **the caret is here** (`OTPField.Slot`: the input is focused and its caret, or part of its selection, is at this slot's position; the last slot for a caret at the end of a complete code). Not `:active` (4.2). |
 | `filled` | boolean | A character is at this position of a code (`OTPField.Slot`, `state.char !== null`). |
 | `complete` | boolean | The value reached its end: Progress, the clamped value reached `max`; OTPField, the text has `length` characters. |
@@ -3313,9 +3324,9 @@ Every component has a row:
 | CheckboxGroup | `fsui-checkbox-group`, `fsui-checkbox-group-check` (when `details.added` is non-empty), `fsui-checkbox-group-uncheck` (when `details.removed` is non-empty; a reset may carry both) |
 | RadioGroup | `fsui-radio-group` (no kind) |
 | Select | `fsui-select` (no kind) |
-| Combobox | `fsui-combobox`, `fsui-combobox-open`, `fsui-combobox-close` (Root open state); `fsui-combobox-select` (every value dispatch; with `multiple` only when `details.added` is non-empty) and, with `multiple`, `fsui-combobox-deselect` (when `details.removed` is non-empty) |
+| Combobox | `fsui-combobox`, `fsui-combobox-open`, `fsui-combobox-close` (Root open state); `fsui-combobox-select` (every value dispatch; in multiple mode only when `details.added` is non-empty) and, in multiple mode, `fsui-combobox-deselect` (when `details.removed` is non-empty) |
 | MultiSelect | `fsui-multi-select`, `fsui-multi-select-open`, `fsui-multi-select-close` (Root open state); `fsui-multi-select-select` (a value dispatch whose `details.added` is non-empty), `fsui-multi-select-deselect` (`details.removed` non-empty; a reset may carry both) |
-| Listbox | `fsui-listbox`; `fsui-listbox-select` (a value dispatch that selects: every single-mode dispatch, and with `multiple` one whose `details.added` is non-empty), `fsui-listbox-deselect` (`multiple`: `details.removed` non-empty; a range or a reset may carry both) |
+| Listbox | `fsui-listbox`; `fsui-listbox-select` (a value dispatch that selects: every single-mode dispatch, and in multiple mode one whose `details.added` is non-empty), `fsui-listbox-deselect` (multiple mode: `details.removed` non-empty; a range or a reset may carry both) |
 | TagGroup | `fsui-tag-group`, `fsui-tag-group-remove` (every `removeAction` dispatch) |
 | Tree | `fsui-tree`; `fsui-tree-open` / `fsui-tree-close` (an open dispatch whose `details.added` / `details.removed` is non-empty; `*` and a rollback may carry several values); `fsui-tree-select` / `fsui-tree-deselect` (a value dispatch, as Listbox) |
 | Slider | `fsui-slider`, `fsui-slider-change` (each step), `fsui-slider-commit` (each gesture's commit) |
@@ -3895,8 +3906,11 @@ re-exports them.
 - **The variants of a props union** are `<Component><Part><Variant>Props`
   (`AccordionRootMultipleProps` / `AccordionRootExclusiveProps`,
   `ToggleGroupRootMultipleProps` / `ToggleGroupRootExclusiveProps`,
-  `ComboboxRootSingleProps` / `ComboboxRootMultipleProps`), with the shared base as
-  `<Component><Part>BaseProps`.
+  `ComboboxRootSingleProps` / `ComboboxRootMultipleProps`,
+  `ListboxRootSingleProps` / `ListboxRootMultipleProps`,
+  `TreeRootNoneProps` / `TreeRootSingleProps` / `TreeRootMultipleProps`), with the shared base
+  as `<Component><Part>BaseProps`. A variant chosen by `selectionMode` is named after its value
+  (3.1).
 - Shared: `Action`, `ActionDetails`, `ChangeAction`, `UrgentChangeHandler` and `UrgentHandler`
   (section 2.6), `ChangeReason`, `RenderProp<Props, State>`,
   `StateValue<T, State> = T | ((state: State) => T)`,
@@ -3958,9 +3972,9 @@ nor removes it.
 | the same with `exclusive` | `V \| null` | `V \| null` (the item released or closed) | the same |
 | `CheckboxGroup.Root`, `MultiSelect.Root` | `readonly V[]` | `V[]` | `details.added` / `removed`, `state.value`, MultiSelect's `state.activeValue` |
 | `Combobox.Root` | `V \| null` | `V \| null` (Clear) | `state.value`, `state.activeValue` |
-| `Combobox.Root multiple` | `readonly V[]` | `V[]` | `details.added` / `removed`, `state.value` |
+| `Combobox.Root selectionMode="multiple"` | `readonly V[]` | `V[]` | `details.added` / `removed`, `state.value` |
 | `Listbox.Root` | `V \| null` | `V \| null` (a form reset to no default) | `state.value` |
-| `Listbox.Root multiple` | `readonly V[]` | `V[]` | `details.added` / `removed`, `state.value` |
+| `Listbox.Root selectionMode="multiple"` | `readonly V[]` | `V[]` | `details.added` / `removed`, `state.value` |
 | `Tree.Root` | `open`: `readonly V[]`; `value`: none, `V \| null` or `readonly V[]` by `selectionMode` | `V[]` (open); `V \| null` or `V[]` (value) | `details.added` / `removed`, `state.open`, `state.value` |
 
 A `null` in the consumer's own type is not part of `V`: `value={state}` with `state: Visibility
@@ -4221,7 +4235,7 @@ result-count announcement through `ariaNotify`). Rules:
   (following `hotkey`). The name is **static**, so its override is the ordinary `aria-label`
   pass-through rather than a function prop: the function form exists for strings that depend on
   state, and a label with no state would only add a prop.
-- Combobox with `multiple` adds one: the removal announcement (`"Japan removed"`, the removed
+- Combobox in multiple mode adds one: the removal announcement (`"Japan removed"`, the removed
   chips' labels joined with `", "`), overridable through `announceRemoved(labels, state)`,
   `null` for silence (`design/components/combobox.md` 15.7).
 - TagGroup uses the same removal announcement (`"bug removed"`), overridable through
@@ -4403,7 +4417,7 @@ enclosing layer closes. The revert cancels nothing in flight.
 - **Combobox**: the text is the urgent `inputValue`, and "the text of the shown value" is
   the committed value's text, in both modes. Single selection: the label of the optimistic
   selection, the committed custom value with `allowCustomValue`, or `""` with no selection.
-  With `multiple`: `""`, since the values are the chips and the text is a search, so Escape
+  In multiple mode: `""`, since the values are the chips and the text is a search, so Escape
   clears leftover search text. It is not "what a blur would leave": with `allowCustomValue` a
   blur commits the typed text, while Escape goes back to the committed value, as a TextField's
   revert does. The rule applies **while the listbox is closed and no open is on its way**.
@@ -4724,7 +4738,7 @@ registry, 17.4 the active item, 17.5 a focused item that goes away, 17.6 selecti
 collection's items are JSX parts that register with their Root; an inline collection moves real
 DOM focus between them (one Tab stop, the container), a collection in a popup keeps
 `aria-activedescendant`; a selection change is a `valueChangeAction` request, and with
-`multiple` a pick toggles and Shift and Ctrl+A extend. The base is internal; there is no public
+multiple selection a pick toggles and Shift and Ctrl+A extend. The base is internal; there is no public
 Collection API.
 
 ## Resolved questions (2026-10-15)

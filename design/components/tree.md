@@ -1,6 +1,6 @@
 # Tree
 
-Status: **proposed** (#319), not implemented. The third component on the collection base
+Status: **accepted** (#319; decided by the user on 2026-12-15), not implemented yet. The third component on the collection base
 (`design/collection.md`, conventions 17), after Listbox and TagGroup.
 
 Inputs: `docs/vision.md`, `design/conventions.md` (3.2, 3.7, 5, 6), `design/collection.md`,
@@ -171,8 +171,10 @@ The rules are 17.6, unchanged, over the tree's sequence (the mounted items in do
   closed ancestor; a consumer who wants a hint derives it from `state.value`.
 - Opening and selecting are independent dispatches with independent rollbacks.
 
-Tree has `selectionMode` where Listbox has `multiple`, because it has a third mode: a
-navigation tree selects nothing, and its Rows must not say `aria-selected="false"`.
+`selectionMode` is the prop of every collection that holds a selection (conventions 3.1).
+Listbox and Combobox have `"single"` and `"multiple"`; Tree adds `"none"` and defaults to it,
+because a navigation tree selects nothing and its Rows must not say `aria-selected="false"`.
+Tree has no `multiple` alias.
 
 ## 5. Pointer, keyboard and focus
 

@@ -22,7 +22,7 @@ A "section N" below is a section of this document; "17.x" is `design/collection.
 ```tsx
 import { Listbox } from "@funstack/ui/listbox";
 
-<Listbox.Root multiple name="assignees" defaultValue={["ann"]} valueChangeAction={saveAssignees}>
+<Listbox.Root selectionMode="multiple" name="assignees" defaultValue={["ann"]} valueChangeAction={saveAssignees}>
   <Listbox.Label>Assignees</Listbox.Label>
   <Listbox.List className="listbox">
     <Suspense fallback={<Listbox.Status>Loading…</Listbox.Status>}>
@@ -50,7 +50,7 @@ Single selection is the default; the value is then one string or `null`:
 </Listbox.Root>
 ```
 
-Rendered HTML (`multiple`, the value is `["ann"]`; ids come from one `useId` in Root):
+Rendered HTML (multiple mode, the value is `["ann"]`; ids come from one `useId` in Root):
 
 ```html
 <input type="hidden" name="assignees" value="ann" />
@@ -92,7 +92,7 @@ element. No part renders a `<ViewTransition>` (17.8).
 
 | State | Owner | Kind | Lane | Notes |
 | --- | --- | --- | --- | --- |
-| `value` | Root | `V \| null`, or `V[]` in pick order with `multiple` | transition, optimistic | Library-owned. Residual browser path: form reset (`"platform"`). |
+| `value` | Root | `V \| null`, or `V[]` in pick order in multiple mode | transition, optimistic | Library-owned. Residual browser path: form reset (`"platform"`). |
 | focused option | DOM | | urgent | Real focus (17.4). Not React state. |
 | last-focused option, range anchor and base | Root (refs) | | urgent | Internal (17.4 rule 3, 17.6 rule 5). |
 | `pending` | Root | the value action is in flight | | On the List and the Label; per option as 17.6 rule 7. |
@@ -111,7 +111,7 @@ export interface ListboxValueChangeDetails extends ActionDetails {
    */
   readonly reason: ChangeReason;
 }
-/** With `multiple`. */
+/** In multiple mode. */
 export interface ListboxMultipleValueChangeDetails<V extends string = string>
   extends ListboxValueChangeDetails {
   /** Values this dispatch added: one for a toggle, in document order for a range or select-all. */
@@ -136,10 +136,14 @@ interface ListboxRootCommonProps {
   readOnly?: boolean;
 }
 
-// `V` as conventions 9.4.1. `multiple` is fixed at mount (dev warning when it changes).
+// `V` as conventions 9.4.1. `selectionMode` is fixed at mount (dev warning when it changes).
+// `ListboxRootSingleProps` / `ListboxRootMultipleProps` are the two variants (conventions 9.4).
 export type ListboxRootProps<V extends string = string> = ListboxRootCommonProps &
   (
     | {
+        /** One value. The default. */
+        selectionMode?: "single";
+        /** @deprecated Use `selectionMode`. */
         multiple?: false;
         /** Controlled selection; `null`: nothing selected. */
         value?: V | null;
@@ -149,7 +153,9 @@ export type ListboxRootProps<V extends string = string> = ListboxRootCommonProps
         children?: StateValue<ReactNode, ListboxRootState<InferredValue<V> | null>>;
       }
     | {
-        multiple: true;
+        selectionMode: "multiple";
+        /** @deprecated Use `selectionMode="multiple"`. */
+        multiple?: true;
         /** Controlled selection. Duplicates are ignored. */
         value?: readonly V[];
         /** Default `[]`. Also the form-reset target (latest value). */
@@ -199,6 +205,15 @@ export interface ListboxOptionProps<V extends string = string>
 }
 ```
 
+**`selectionMode`** is `"single"` (default) or `"multiple"` (conventions 3.1). **`multiple`,
+deprecated**: the boolean it replaced stays through the beta as an alias, exactly as on
+`Combobox.Root` (`design/components/combobox.md` 15.2): the mode is `selectionMode ?? (multiple ?
+"multiple" : "single")`, read once at mount; the union has a third member with `multiple: true`
+required and `selectionMode?: "multiple"`, so `<Listbox.Root multiple>` still compiles; `multiple`
+with `selectionMode="single"` is a type error and `selectionMode` wins at runtime; a Root that
+receives `multiple` logs one development warning (`Listbox.Root: "multiple" is deprecated. Use
+selectionMode="multiple".`).
+
 `List`, `Label`, `Group`, `GroupLabel`, `Status` and `Empty` take the pass-through props of
 their element with the function forms of `className`, `style`, `children` and `render`
 (conventions 1.2 to 1.5). The List owns `id`, `role`, `tabIndex`, `aria-multiselectable`,
@@ -238,8 +253,8 @@ Real focus with one Tab stop (17.4). Keys are handled on the List.
 | Home / End | first / last option | yes |
 | PageDown / PageUp | ten options forward / back, clamped | yes |
 | Space, Enter | pick the focused option (section 4) | yes |
-| Shift + a move key, Shift+Space | `multiple`: range (17.6 rule 5). Single: Shift is ignored | yes |
-| Ctrl+A / Meta+A | `multiple`: select all, or deselect all when all are selected. Single: not handled | yes with `multiple` |
+| Shift + a move key, Shift+Space | multiple mode: range (17.6 rule 5). Single: Shift is ignored | yes |
+| Ctrl+A / Meta+A | `multiple`: select all, or deselect all when all are selected. Single: not handled | yes in multiple mode |
 | Printable character | typeahead: focus moves to the match; nothing is selected | yes |
 | Escape | not handled | no |
 
@@ -255,7 +270,7 @@ Real focus with one Tab stop (17.4). Keys are handled on the List.
 
 | Part | Attributes |
 | --- | --- |
-| List | `role="listbox"`, `id`, `tabindex`, `aria-multiselectable="true"` with `multiple`, `aria-orientation` (also for the default), `aria-labelledby` → the Label id while one is mounted (token-merged with the consumer's), `aria-busy="true"` while loading (and before the first commit, 17.9), `aria-describedby` → the `Empty` id while Empty renders (token-merged with the Field's and the consumer's), `aria-required="true"` with `required`, `aria-readonly="true"`, `aria-disabled="true"`. Dev warning without an accessible name |
+| List | `role="listbox"`, `id`, `tabindex`, `aria-multiselectable="true"` in multiple mode, `aria-orientation` (also for the default), `aria-labelledby` → the Label id while one is mounted (token-merged with the consumer's), `aria-busy="true"` while loading (and before the first commit, 17.9), `aria-describedby` → the `Empty` id while Empty renders (token-merged with the Field's and the consumer's), `aria-required="true"` with `required`, `aria-readonly="true"`, `aria-disabled="true"`. Dev warning without an accessible name |
 | Option | `role="option"`, `id` (from the value), `aria-selected` `"true"` / `"false"` on every option (optimistic), `aria-disabled` |
 | Group / GroupLabel | `role="group"` + `aria-labelledby` while a GroupLabel is mounted |
 | Label | `id` |

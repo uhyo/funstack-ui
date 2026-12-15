@@ -1,6 +1,6 @@
 # Combobox
 
-Status: **accepted**, implemented, section 15 (`multiple`, #164) included. History (decisions,
+Status: **accepted**, implemented, section 15 (multiple selection, #164) included. History (decisions,
 review revisions, amendments,
 implementation notes, the test plan): `design/CHANGELOG.md`, parts "combobox.md". Follows
 `design/conventions.md`
@@ -43,7 +43,7 @@ and a hidden input that follows the optimistic value.
 | # | Topic | Decision |
 | --- | --- | --- |
 | 1 | One component | **One `Combobox` with `allowCustomValue`**, not a separate Autocomplete (recommendation; question 1). Markup, keyboard, popover, async results and virtual focus are identical; the two differ only in what an unmatched text means on commit (reverted, or dispatched as the value). React Aria and Ark take this shape; Base UI splits. |
-| 2 | Anatomy | `Combobox.Root` (no DOM, except one `<input type="hidden">` when `name` is given), `Combobox.Label` (`label[for]`), `Combobox.Input` (`input[role=combobox]`), `Combobox.Trigger` (`button`, optional), `Combobox.Clear` (`button`, optional), `Combobox.Popup` (`div[popover=auto]`), `Combobox.List` (`div[role=listbox]`), `Combobox.Option` (`div[role=option]`), `Combobox.Group` / `Combobox.GroupLabel`, `Combobox.Empty`, `Combobox.Status` (`div`: `role="status"` in the Popup; inside the List it is the loading fallback and has no role, 6.3). With `multiple`: `Combobox.Chips` (`div[role=list]`), `Combobox.Chip` (`div[role=listitem]`), `Combobox.ChipRemove` (`button`), and one hidden input per value (section 15). No Portal, Positioner, Arrow. |
+| 2 | Anatomy | `Combobox.Root` (no DOM, except one `<input type="hidden">` when `name` is given), `Combobox.Label` (`label[for]`), `Combobox.Input` (`input[role=combobox]`), `Combobox.Trigger` (`button`, optional), `Combobox.Clear` (`button`, optional), `Combobox.Popup` (`div[popover=auto]`), `Combobox.List` (`div[role=listbox]`), `Combobox.Option` (`div[role=option]`), `Combobox.Group` / `Combobox.GroupLabel`, `Combobox.Empty`, `Combobox.Status` (`div`: `role="status"` in the Popup; inside the List it is the loading fallback and has no role, 6.3). In multiple mode: `Combobox.Chips` (`div[role=list]`), `Combobox.Chip` (`div[role=listitem]`), `Combobox.ChipRemove` (`button`), and one hidden input per value (section 15). No Portal, Positioner, Arrow. |
 | 3 | Two library-owned states, two lanes | `value` (`string \| null`): `value` / `defaultValue` / `valueChangeAction`, a transition with `useOptimistic`, as every other value. `inputValue` (`string`): `inputValue` / `defaultInputValue` / `onInputValueChange`, the **urgent** state the vision reserved for this component (section 4). Same `x` / `defaultX` pair, different lane, and a **handler** instead of an action: `onInputValueChange` is the library's one `on*` prop, named as a handler because it is called synchronously in the event and never wrapped in a transition (conventions 2.1, 2.6). `fooAction` keeps meaning "a transition" everywhere. |
 | 4 | Results | The library filters nothing. `query` is the deferred text the results are for: `useDeferredValue` of the input's text, and `""` while that text is the selection's own label, which is not a search (6.2). `Combobox.List`'s function `children` (and Root's) receive `{ query }` and render the `Option`s for it, under a consumer-owned `<Suspense>` for async search. While the results shown are for an older text the Popup and List carry `data-stale`; the List is `aria-busy="true"` while stale **or loading** (a `Status` mounted inside it, 6.3); the previous results stay visible. No out-of-order results: React renders only the latest deferred value (section 6). |
 | 5 | Active option | `aria-activedescendant` on the input, never DOM focus on options (research). The active option is **urgent library state** (it is focus; focus is never a transition anywhere in the library), exposed as `data-active` on the Option, revalidated whenever the mounted options change; ids are derived from the value so an option keeps its id across result sets. Typing, Home, End, Left and Right clear it (APG: visual focus returns to the textbox), so Enter never accepts an option the user has typed past; `autoHighlight` (default `false`) activates the first option only once results settle (not stale, not loading; 6.5). |
@@ -57,7 +57,7 @@ and a hidden input that follows the optimistic value.
 | 13 | ViewTransition | `transition` on `Combobox.Popup`, wrapping the `<div popover>` itself (conventions 5.1): library-driven opens and closes animate in every engine. A string is keyed on the Root's instance type, added by its open and close dispatches only (conventions 5.1), so a deferred results render, a value dispatch and a keystroke start no view transition; a map with a class on `default` does answer them. Types `fsui-combobox`, `fsui-combobox-open` / `-close`, `fsui-combobox-select`. |
 | 14 | Not in v1 | Inline autocompletion (`aria-autocomplete="both"`), virtualization, a built-in filter, `Separator`, `Combobox.Input` inside the popup (searchable select), context-menu-style anchors. Section 13. |
 | 15 | Files | Every part file is `"use client"`. Before hydration the Input is a plain text field (typing works and is adopted at mount); nothing opens. |
-| 16 | Multiple selection | `Combobox.Root multiple` (fixed at mount; single stays the default and is unchanged): `value` is `string[]` in pick order, `valueChangeAction(next, { added, removed, … })` under the set-valued rules (conventions 2.2, 2.5, 3.3: every resolved change is kept). A pick **toggles** the option, **clears the text** and **leaves the listbox open**; `aria-multiselectable` on the List. Chips render from the optimistic value (`Chips` / `Chip` / `ChipRemove`); Backspace in the empty input removes the last chip, the inline-start arrow at the caret's start moves focus into the chips. One hidden input per value; `required` on the Input means "at least one". Section 15. |
+| 16 | Multiple selection | `Combobox.Root selectionMode="multiple"` (fixed at mount; single stays the default and is unchanged): `value` is `string[]` in pick order, `valueChangeAction(next, { added, removed, … })` under the set-valued rules (conventions 2.2, 2.5, 3.3: every resolved change is kept). A pick **toggles** the option, **clears the text** and **leaves the listbox open**; `aria-multiselectable` on the List. Chips render from the optimistic value (`Chips` / `Chip` / `ChipRemove`); Backspace in the empty input removes the last chip, the inline-start arrow at the caret's start moves focus into the chips. One hidden input per value; `required` on the Input means "at least one". Section 15. |
 
 ---
 
@@ -210,7 +210,7 @@ reason given) in exactly these cases, and nowhere else:
 | An option is accepted (Enter, click) | the option's `label` prop, else its `textContent` trimmed, read **at that moment** from the DOM | `"activate"` | the `keydown` / `click` |
 | The accepted option's action rejects, or a controlled parent does not adopt the value, unless the parent set `inputValue` together with the value it committed instead (below) | the text of the committed value (the label cache, 2.3), `""` when the cache has none; nothing when the input already shows that text | `"dismiss"` | `undefined` |
 | Focus leaves with text that is not the selection's label: unmatched text with `allowCustomValue` off, or, in either mode, the unedited text of a label an Option refreshed since (2.3) | the committed value's label (cache), or `""` when `value` is `null` | `"dismiss"` | the `focusout` |
-| Escape while the listbox is closed (no open on its way) and the text differs from the committed value's text (section 8) | single: the optimistic selection's label (cache), the committed custom value with `allowCustomValue`, or `""` when `value` is `null`; `multiple`: `""` | `"dismiss"` | the `keydown` |
+| Escape while the listbox is closed (no open on its way) and the text differs from the committed value's text (section 8) | single: the optimistic selection's label (cache), the committed custom value with `allowCustomValue`, or `""` when `value` is `null`; multiple mode: `""` | `"dismiss"` | the `keydown` |
 | `Clear` | `""` | `"activate"` | the `click` |
 | Form reset | the Input's `defaultValue` (the mirror of `defaultInputValue` / the mount-time `inputValue`, written into the attribute in the `reset` event itself, 11.1) | `"platform"` | the `reset` event |
 | Mount reconciliation (typed before hydration; Firefox restoration) | the DOM value | `"platform"` | `undefined` |
@@ -295,7 +295,7 @@ if (shownLocale !== locale) {
   new name, `dxb → "Cairo"`. The Root cannot see a parent's pending transition; the consumer
   sets both in the same update (both urgent, or both in one transition).
 - `""` is never learnt: an empty text names no selection. With `value` null there is nothing to
-  name. With `multiple` the text is a search, not a label (15.3), so this row does not apply.
+  name. In multiple mode the text is a search, not a label (15.3), so this row does not apply.
 - `defaultInputValue` is read at mount, as every `default*` prop (conventions 3.1). An
   uncontrolled Root that must show another language remounts: `key={locale}`.
 
@@ -317,7 +317,7 @@ When the committed value's option was never mounted (a preselected value whose p
 opened), the entry is the last text the library or the consumer set for the value. So a revert
 is always to a text the user has seen for the selection, never to the raw value.
 
-The chips of `multiple` (15.1) and `MultiSelect.Value` (multi-select.md B.7) read the same map,
+The chips of multiple mode (15.1) and `MultiSelect.Value` (multi-select.md B.7) read the same map,
 where only Options and picks write. `Select.Value` has no map: the browser clones the selected
 `<option>`, which is always in the document (select.md 6.3).
 
@@ -403,7 +403,7 @@ export interface ComboboxRootState<V extends string = string> {
 // (a state setter as the only inference site would otherwise leave a function member in `V`).
 // With `allowCustomValue` the committed text is not an option's value, so `V` must be `string`
 // there: the prop next to a narrower `value` and action is a type error (conventions 9.4.1).
-// The signatures and the `multiple` variant are in 15.2. `Combobox.Option` and `Chip` are
+// The signatures and the multiple-mode variant are in 15.2. `Combobox.Option` and `Chip` are
 // generic the same way.
 export interface ComboboxRootProps<V extends string = string> {
   /** Controlled selection. `null`: nothing selected. `undefined`: uncontrolled. */
@@ -435,7 +435,7 @@ export interface ComboboxRootProps<V extends string = string> {
 
   open?: boolean;
   defaultOpen?: boolean;
-  /** As Popover, requests only: awaited for opens and for the closes a part asks for (an accepted option, the Trigger, Alt+ArrowUp; with `multiple`, the cancel when a chip takes focus during an open, 15.6). Never called for a dismissal. */
+  /** As Popover, requests only: awaited for opens and for the closes a part asks for (an accepted option, the Trigger, Alt+ArrowUp; in multiple mode, the cancel when a chip takes focus during an open, 15.6). Never called for a dismissal. */
   openChangeAction?: ChangeAction<boolean, ComboboxOpenChangeDetails>;
   /** As Popover, facts only: a dismissal (Escape, focus leaving, light dismiss, a foreign invoker). Always `false`; synchronous, not awaited (5.6). */
   onOpenChange?: UrgentChangeHandler<boolean, ComboboxOpenChangeDetails>;
@@ -480,7 +480,7 @@ export interface ComboboxRootProps<V extends string = string> {
 
 No `ref`, `className`, `style` (no element of its own); no `required` (it is the Input's, native);
 no `filter` / `items` (section 6.1). The props above are the single-selection variant of the
-`ComboboxRootProps` union; `multiple: true` selects the other one (15.2).
+`ComboboxRootProps` union; `selectionMode="multiple"` selects the other one (15.2).
 
 ### 3.2 `Combobox.Input`
 
@@ -491,7 +491,7 @@ export interface ComboboxInputState {
   readonly open: boolean;            // optimistic
   readonly pending: boolean;         // Root pending
   readonly stale: boolean;
-  readonly empty: boolean;           // nothing is selected: `value === null`, or no values with `multiple` (`data-empty`)
+  readonly empty: boolean;           // nothing is selected: `value === null`, or no values in multiple mode (`data-empty`)
   readonly disabled: boolean;
   readonly invalid: boolean;         // the Field shows an error (`data-invalid`); `false` outside a Field
   readonly required: boolean;        // own `required` or the Field's
@@ -521,7 +521,7 @@ suggestion list would sit over the listbox), `aria-autocomplete` (`"list"`), `ar
 press while the listbox is shown captures the pointer to the Popup, so the release is not a light
 dismiss, 5.4; `onFocus`: it starts the press watch that `onBlur` relies on, so the
 pair is owned together, conventions 1.5), `data-open`, `data-pending`, `data-empty`
-(the optimistic selection is empty: `value === null`, or no values with `multiple`; the same
+(the optimistic selection is empty: `value === null`, or no values in multiple mode; the same
 attribute `Chips` and `MultiSelect.Value` carry, and "has a value" is `:not([data-empty])`),
 `data-stale`, `data-disabled`, `data-invalid`. **`readOnly` is not in the Input's props type**: it is the Root's
 (11.1), which renders the native attribute here; on the Input alone it would block typing
@@ -884,7 +884,7 @@ With `allowCustomValue`:
   `flushSync` (browser row "Enter submits with the new value"). A plain `flushSync`, the
   library's one (conventions 5.5): the submission reads the DOM in the key's task, so it is not
   skipped while a view transition runs (one that started in the frame before the key is then
-  skipped, the lesser harm; the `multiple` clear of 15.8 is the same). While the listbox is open
+  skipped, the lesser harm; the multiple-mode clear of 15.8 is the same). While the listbox is open
   (`:popover-open`, section 8), Enter is prevented (an open listbox means the user is choosing).
   Enter with no active option while the results are stale or loading commits the typed text as
   well: the active option is cleared by typing (6.5), so a stale option is never accepted.
@@ -970,7 +970,7 @@ dismisses; conventions 3.9).
 | --- | --- | --- | --- |
 | Typing; ArrowDown / ArrowUp / Alt+ArrowDown while closed; Trigger click while closed; a pointer click in the input with `openOnClick`; a foreign open | `openChangeAction` | `true` | `"activate"` |
 | Found open at mount (only script can cause it here) | `openChangeAction` | `true` | `"platform"` |
-| The close of an accepted option (requested in the pick's event; it does not wait for `valueChangeAction`); re-accepting the selected option; Trigger click while open; Alt+ArrowUp; with `multiple`, a chip taking focus while an open is requested but not shown (the cancel of 15.6) | `openChangeAction` | `false` | `"activate"` |
+| The close of an accepted option (requested in the pick's event; it does not wait for `valueChangeAction`); re-accepting the selected option; Trigger click while open; Alt+ArrowUp; in multiple mode, a chip taking focus while an open is requested but not shown (the cancel of 15.6) | `openChangeAction` | `false` | `"activate"` |
 | Escape while open | **`onOpenChange`** | `false` | `"dismiss"` |
 | Focus leaving the input to outside the popup (the library's immediate `hidePopover()`) | **`onOpenChange`** | `false` | `"dismiss"` |
 | Light dismiss; another `auto` popover or modal dialog opening outside; a `Clear` click while open (the button is outside the popup) | **`onOpenChange`** | `false` | `"dismiss"` |
@@ -1083,7 +1083,7 @@ consumer filter given `query="Japan"` shows one option. So `search` is `""` whil
   ArrowDown on a selected field showing one option.)
 - `inputValue` is unchanged (it is the text); `state.inputValue` is there for a consumer who
   wants the raw text. `state.query` and the List's `query` are the search.
-- With `multiple` the text is never a label (a pick clears it, 15.3), so `search` is always
+- In multiple mode the text is never a label (a pick clears it, 15.3), so `search` is always
   the text.
 - An async search keyed by `query` loads its default results (`search("")`) for a selected
   field, as for an empty one.
@@ -1299,7 +1299,7 @@ and is accepted: Enter during an open that has not committed yet submits a form 
 | Enter | closed | `allowCustomValue`: commit the text if it changed (in `flushSync`, 5.3); the form may submit | no |
 | Escape | open | **platform**: the auto popover's close watcher closes it; focus stays in the input; a `"dismiss"` fact. The active option is forgotten; the text is kept | no (the platform cancels the close request itself) |
 | Escape | an open requested but not shown yet (intended open, committed closed: the keystroke's own open still rendering, a slow `openChangeAction`) | **the listbox's**, as if it were shown: the coming open is cancelled by a close request (`openChangeAction(false)`, `"activate"`, the `keydown`: nothing was shown, so no dismissal), the text is kept, the key is consumed (`consumeEscape`), so an enclosing Dialog or Popover stays open; the next Escape follows the closed rows below | yes |
-| Escape | closed, the text differs from the committed value's text | **revert** (conventions 15), one rule for both modes: the text is written back to the committed value's text (single: the optimistic selection's label, the committed custom value with `allowCustomValue`, `""` with no selection; `multiple`: `""`, the search text is cleared and the chips stay), urgently, through `onInputValueChange` with `reason: "dismiss"`; no value is dispatched and the selection stays. With `allowCustomValue` this is not what a blur would do (a blur commits the text): Escape undoes the edit, as in TextField. The key is consumed (`consumeEscape`), so an enclosing Dialog or Popover stays open and the next Escape closes it | yes |
+| Escape | closed, the text differs from the committed value's text | **revert** (conventions 15), one rule for both modes: the text is written back to the committed value's text (single: the optimistic selection's label, the committed custom value with `allowCustomValue`, `""` with no selection; multiple mode: `""`, the search text is cleared and the chips stay), urgently, through `onInputValueChange` with `reason: "dismiss"`; no value is dispatched and the selection stays. With `allowCustomValue` this is not what a blur would do (a blur commits the text): Escape undoes the edit, as in TextField. The key is consumed (`consumeEscape`), so an enclosing Dialog or Popover stays open and the next Escape closes it | yes |
 | Escape | closed, the text is already the committed value's text | nothing; reaches an enclosing Dialog / Popover | no |
 | Tab / Shift+Tab | open | focus moves on; `focusout` closes the listbox (5.4); the text reverts or, with `allowCustomValue`, commits. **Tab does not accept the active option** (question 5) | no |
 | Space | any | a character (the input's own) | no |
@@ -1321,7 +1321,7 @@ Typeahead does not exist (the input *is* the typeahead).
 | Trigger | `tabindex="-1"`, `popovertarget` after hydration and **no `aria-expanded`** on a `<button>` (a non-button `render` renders it from `shown`), `aria-controls` → List id while the List is mounted, absent while closed (conventions 1.1.1, #236: a `button` gets no collapsed-combobox exemption), `aria-label` from the consumer (dev warning without a name) |
 | Clear | `tabindex="-1"`, `aria-label` from the consumer |
 | Popup | `popover="auto"`, `id`; no role |
-| List | `role="listbox"`, `id`, `aria-labelledby` → Label id while a `Label` is mounted (the Label registers with the Root; token-merged with the consumer's; never a dangling IDREF), otherwise the consumer's `aria-label` on the List names it (pass-through; dev warning when it has neither), `aria-busy="true"` while stale or loading; `aria-multiselectable="true"` with `multiple` (15.7), absent otherwise |
+| List | `role="listbox"`, `id`, `aria-labelledby` → Label id while a `Label` is mounted (the Label registers with the Root; token-merged with the consumer's; never a dangling IDREF), otherwise the consumer's `aria-label` on the List names it (pass-through; dev warning when it has neither), `aria-busy="true"` while stale or loading; `aria-multiselectable="true"` in multiple mode (15.7), absent otherwise |
 | Option | `role="option"`, `id`, `aria-selected` (optimistic; `"true"` on the selected option only, not on the active one: the APG distinguishes selected from focused, and `aria-activedescendant` conveys focus), `aria-disabled` |
 | Group / GroupLabel | `role="group"` + `aria-labelledby` while a GroupLabel is mounted (conventions 1.1.1); the label has the `id` |
 | Status | `role="status"` in the Popup; `role="none"` inside the List, where the busy listbox carries the meaning (6.3) |
@@ -1493,11 +1493,11 @@ optimistic value, `A` = active value, `P` = Root pending. Uncontrolled, `default
   read-only and open) the Root makes a close request with `"dismiss"`: an uncontrolled popup
   closes, a controlled `open` parent decides; and text the user edited goes back to the
   committed value's text (single: the selection's label, with `allowCustomValue` a committed
-  custom value's own text; `multiple`: the search is cleared) through `onInputValueChange`
+  custom value's own text; multiple mode: the search is cleared) through `onInputValueChange`
   with `"dismiss"`, as TextField and NumberField drop their draft. Focus leaving while
   read-only reverts it again (a controlled parent may have refused). `Trigger`, `Clear` and
   every `ChipRemove` are natively disabled (`data-disabled`). **Keys while read-only**: the
-  Input handles only ArrowLeft, ArrowRight, Home and End (the caret, and with `multiple` the
+  Input handles only ArrowLeft, ArrowRight, Home and End (the caret, and in multiple mode the
   move into the chips) and the closing keys: Escape takes its usual path (a shown listbox is
   the platform's close watcher, an open on its way is cancelled, conventions 15), and
   Alt+ArrowUp with the listbox shown makes a close request and accepts nothing. Every other
@@ -1592,7 +1592,7 @@ Moved to `design/CHANGELOG.md` (part "combobox.md"). Not part of the contract: t
 
 ## 13. Not in v1
 
-- **More for `multiple`** (section 15): splitting typed or pasted text at a delimiter into
+- **More for multiple mode** (section 15): splitting typed or pasted text at a delimiter into
   several values, a maximum number of values, reordering chips (drag or keys), a `disabled`
   chip that cannot be removed, a "+3 more" overflow part. Later, each on a consumer case.
 - **Inline autocompletion** (`aria-autocomplete="both"` / `"inline"`: the input completes the
@@ -1624,15 +1624,15 @@ Moved to `design/CHANGELOG.md` (part "combobox.md"). Not part of the contract: t
 Moved to `design/CHANGELOG.md` (part "combobox.md"). Not part of the contract: the code and the tests are the reference.
 ***
 
-## 15. Multiple selection (`multiple`)
+## 15. Multiple selection (`selectionMode="multiple"`)
 
 Status: **decided** (#164; the user accepted the six recommendations on 2026-11-26, recorded in
-`design/CHANGELOG.md`), implemented. `Combobox.Root multiple` turns the selection into
+`design/CHANGELOG.md`), implemented. `Combobox.Root selectionMode="multiple"` turns the selection into
 a list of values shown as chips. Everything in sections 1 to 11 holds unless this section says
 otherwise: the text stays one urgent string, results are still the consumer's render for the
 deferred `query`, the active option is still virtual focus, the popup is the same popover.
 What changes is what a pick means. In single mode the text *is* the selection's label and a
-pick ends the interaction; with `multiple` the text is only a **search**, the selection lives
+pick ends the interaction; in multiple mode the text is only a **search**, the selection lives
 in the chips, and a pick is one change to a set, after which the user goes on picking.
 
 Prior art: Base UI (`multiple`, `Chips` / `Chip` / `ChipRemove`; a pick clears the text;
@@ -1647,7 +1647,7 @@ chips, what the token fields above agree on.
 ### 15.1 Anatomy
 
 ```tsx
-<Combobox.Root multiple name="countries" defaultValue={["jp"]} valueChangeAction={saveCountries}>
+<Combobox.Root selectionMode="multiple" name="countries" defaultValue={["jp"]} valueChangeAction={saveCountries}>
   <Combobox.Label>Countries</Combobox.Label>
   <div className="field">                       {/* the consumer's box around chips and input */}
     <Combobox.Chips className="chips">
@@ -1738,13 +1738,23 @@ Why this shape:
 
 ### 15.2 Props and types
 
-The Root's props are a union discriminated on `multiple`, as ToggleGroup's and Accordion's are
-on `exclusive`. Single selection is the variant without the flag, so every existing call site
-type-checks and behaves as before. The mode is **fixed at mount** (the state hook is built with
-or without a reducer; a later change warns in development and is ignored).
+The Root's props are a union discriminated on `selectionMode` (conventions 3.1): `"single"`,
+the default, or `"multiple"`. Single selection is the variant without the prop. The mode is
+**fixed at mount** (the state hook is built with or without a reducer; a later change warns in
+development and is ignored).
+
+**`multiple`, deprecated** (conventions 3.1). The boolean this prop replaced stays through the
+beta as an alias: the mode is `selectionMode ?? (multiple ? "multiple" : "single")`, read once at
+mount. It stays in the types, marked `@deprecated`: the union has a third member, the multiple
+variant with `multiple: true` required and `selectionMode?: "multiple"` optional (not exported
+under a name of its own), so `<Combobox.Root multiple>` still compiles and narrows `value` to
+an array. `multiple` together with `selectionMode="single"` is a type error, and at runtime
+`selectionMode` wins. A Root that
+receives `multiple` (any value, `false` included) logs one development warning:
+`Combobox.Root: "multiple" is deprecated. Use selectionMode="multiple".`
 
 ```ts
-/** Details of `valueChangeAction` with `multiple`. */
+/** Details of `valueChangeAction` in multiple mode. */
 export interface ComboboxMultipleValueChangeDetails<V extends string = string> extends ActionDetails {
   /** The control would be valid holding this value (conventions 2.2, field-form.md 7.5). */
   readonly valid: boolean;
@@ -1771,6 +1781,9 @@ export interface ComboboxMultipleRootState<V extends string = string> extends Om
 export interface ComboboxRootBaseProps { /* every prop of 3.1 except the five below */ }
 
 export interface ComboboxRootSingleProps<V extends string = string> extends ComboboxRootBaseProps {
+  /** One value. The default. */
+  selectionMode?: "single";
+  /** @deprecated Use `selectionMode`. */
   multiple?: false;
   value?: V | null;
   defaultValue?: V | null;
@@ -1781,7 +1794,9 @@ export interface ComboboxRootSingleProps<V extends string = string> extends Comb
 
 export interface ComboboxRootMultipleProps<V extends string = string> extends ComboboxRootBaseProps {
   /** The selection is a list of values, shown as chips. */
-  multiple: true;
+  selectionMode: "multiple";
+  /** @deprecated Use `selectionMode="multiple"`. */
+  multiple?: true;
   /** Controlled selection. `[]`: nothing selected. `undefined`: uncontrolled. The order is the chip order; duplicates are ignored. */
   value?: readonly V[];
   /** Initial selection in uncontrolled mode. Default `[]`. Also the form-reset target (latest value). */
@@ -1851,11 +1866,11 @@ export interface ComboboxChipRemoveProps
 - The states of the parts that are not generic keep their shape and gain one field:
   `ComboboxInputState` and `ComboboxClearState` get `values: readonly string[]` (the optimistic
   selection as a list; `[value]` or `[]` in single mode), and their `value: string | null`
-  is always `null` with `multiple`. Trade-off: two fields for one thing on these two parts,
+  is always `null` in multiple mode. Trade-off: two fields for one thing on these two parts,
   instead of a `value` whose type no caller could narrow. `ComboboxOptionState` is unchanged.
   `ComboboxChipsState` has `empty` (`data-empty`), and `ComboboxInputState.empty` is
   `values.length === 0`.
-- `Chips`, `Chip` and `ChipRemove` under a Root without `multiple` warn in development; `Chips`
+- `Chips`, `Chip` and `ChipRemove` under a Root in single mode warn in development; `Chips`
   then renders its element with an empty value. A `Chip` whose `value` is not in the optimistic
   selection warns too.
 - The namespace gains `Chips`, `Chip`, `ChipRemove`; the exports gain the types above.
@@ -1878,7 +1893,7 @@ function accept(option: { value: string; label: string }, event: Event): void {
 }
 ```
 
-| | Single | `multiple` |
+| | Single | Multiple |
 | --- | --- | --- |
 | The option | becomes the selection; re-accepting it dispatches nothing | **toggles**: a selected option is removed. There is no no-op pick |
 | The text | becomes the option's label | **cleared** (`""`, `reason: "activate"`): it was a search, and the next pick starts a new one |
@@ -1912,7 +1927,7 @@ Consequences:
 
 ### 15.4 The value: a set under the shared rules
 
-`multiple` makes the Root a set-valued owner (conventions 2.2, 2.5, 3.3), with CheckboxGroup's
+Multiple mode makes the Root a set-valued owner (conventions 2.2, 2.5, 3.3), with CheckboxGroup's
 machinery and no new rule:
 
 - The value is normalised to a set at the prop boundary (insertion-ordered, so the order above
@@ -1928,7 +1943,7 @@ machinery and no new rule:
   success" parent should apply them as a functional update:
 
   ```tsx
-  <Combobox.Root multiple value={tags} valueChangeAction={async (_next, { added, removed }) => {
+  <Combobox.Root selectionMode="multiple" value={tags} valueChangeAction={async (_next, { added, removed }) => {
     await saveTags({ added, removed });
     startTransition(() => setTags((tags) => [...tags.filter((t) => !removed.includes(t)), ...added.filter((t) => !tags.includes(t))]));
   }}>
@@ -2056,7 +2071,7 @@ change).
 - **Form reset**: the target is computed in JS as in 11.1 (uncontrolled: the latest
   `defaultValue ?? []`; controlled: the mount-time `value`) and dispatched whole (15.4); the
   text resets as in single mode.
-- **`required`** stays where it is, on `Combobox.Input`, and with `multiple` it means **"at
+- **`required`** stays where it is, on `Combobox.Input`, and in multiple mode it means **"at
   least one value"**. The text of a multiple combobox is empty most of the time, so the native
   attribute cannot simply be passed through: the Input renders native `required` **only while
   the optimistic value is empty** (a computed native validity attribute, conventions 3.6;
@@ -2128,8 +2143,8 @@ Not a design of Select; the parts of this section that do not depend on a text i
 
 - The value contract: `string[]`, the `added` / `removed` details, the patch reducer with the
   replay of resolved changes, the absolute reset, "persist the diff".
-- The props shape: a `multiple: true` variant of the Root's props union, fixed at mount, with
-  single selection as the unflagged variant.
+- The props shape: a `selectionMode="multiple"` variant of the Root's props union, fixed at
+  mount, with single selection as the default variant.
 - The listbox rules: `aria-multiselectable`, a pick toggles and does not close, per-option
   `data-pending` from optimistic against committed.
 - If Select shows chips: the `Chips` / `Chip` / `ChipRemove` vocabulary, the optimistic chip

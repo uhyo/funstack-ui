@@ -24628,3 +24628,74 @@ Open: how the selection mode is spelled (`selectionMode` on Tree against `multip
 and Combobox and `exclusive` on Accordion and ToggleGroup). The user prefers a three-value
 union and wants the existing components considered too; the options are in
 `memo/architect/319-selection-mode.md`.
+
+## 2026-12-15, #319: `selectionMode` replaces `multiple`; Tree accepted
+
+Decided by the user on 2026-12-15, on `memo/architect/319-selection-mode.md` (option B): the
+library says "one or many" in one way per concept, and existing components change (a breaking
+change in the beta, documented).
+
+**The rule** (conventions 3.1, replacing "the flag names the non-default mode, in the
+platform's word"): a collection that holds a **selection** names its mode with `selectionMode`;
+a group of **independent on/off items** (Accordion, ToggleGroup) keeps `exclusive`; two
+anatomies are still two components.
+
+| Root | Before | Now |
+| --- | --- | --- |
+| `Combobox.Root`, `Listbox.Root` | `multiple` | `selectionMode`: `"single"` (default), `"multiple"` |
+| `Tree.Root` (not released) | | `selectionMode`: `"none"` (default), `"single"`, `"multiple"` |
+| `Accordion.Root`, `ToggleGroup.Root` | `exclusive` | unchanged |
+
+Why not one neutral prop everywhere (option C): an accordion's open items and a toggle group's
+pressed buttons are not a selection, the defaults would differ per component anyway, and
+`exclusive` is the platform's word for `<details name>` groups.
+
+**`multiple` as a deprecated alias** (architect's definition; conventions 3.1, combobox.md 15.2,
+listbox.md 3). On `Combobox.Root` and `Listbox.Root` only, through the beta, removed before 1.0:
+the mode is `selectionMode ?? (multiple ? "multiple" : "single")`, read once at mount;
+`selectionMode` wins when both are given; the prop stays in the types marked `@deprecated`
+(a third union member with `multiple: true` required), so existing code compiles with a
+strike-through instead of failing; `multiple` with `selectionMode="single"` is a type error; one
+development warning per Root that receives the prop. Kept in the types rather than removed
+because a type error at every call site on a patch-level beta upgrade is a worse first message
+than a deprecation.
+
+**Amended.** conventions 3.1 (the rule and its table), 9.4 (variant names: `ListboxRoot…`,
+`TreeRoot…`), 9.4.1 and every other mention of the flag (`Combobox.Root multiple` →
+`selectionMode="multiple"`, "with `multiple`" → "in multiple mode"); `design/collection.md` 17.6
+rule 1; `design/components/combobox.md` (3.1, 15, 15.2); `design/components/listbox.md` (1, 3);
+wording in `multi-select.md`, `tag-group.md`, `direction-locale.md`, `design/internal-hooks.md`.
+`design/components/tree.md` 4, and its status: **accepted** (the fifth question of "2026-12-13,
+#319: Tree (design)"; the other four are in "2026-12-15, #319: Tree, four of the five questions
+decided"). No behaviour changes anywhere: values, actions, details, data attributes, ARIA and
+transition types are as before. `Select.Root multiple` (a type error with a development warning
+that names `MultiSelect`) is untouched.
+
+**The rename step** (one commit series, before Tree is implemented).
+
+1. `combobox/` and `listbox/`: the Root props unions (the new discriminant, the deprecated
+   member), the mode resolved once at mount (`useMountFixed` on the resolved mode, so a change
+   of either prop warns as today), the deprecation warning. Internals and contexts keep their
+   boolean. Type names do not change.
+2. Tests: every `multiple` attribute of the Combobox and Listbox suites, the shared drivers in
+   `src/__tests__/` and the browser files becomes `selectionMode="multiple"` (about 75 call
+   sites). File names (`combobox-multiple.test.tsx`) stay.
+3. New rows, each Root: `multiple` alone gives multiple mode and warns once; `selectionMode`
+   alone does not warn; `multiple` with `selectionMode="single"` is single mode (runtime) and a
+   type error (`*.types.test.tsx`); `multiple={false}` warns and is single mode; changing
+   `selectionMode` after mount warns and is ignored; `<Combobox.Root multiple>` still narrows
+   `value` and the action to arrays (types).
+4. Docs: the Combobox and Listbox pages (props tables, examples, a "Renamed" note beside
+   `selectionMode`), any other page or example that passes the prop, the playground, the agent
+   skill (`skills/funstack-ui-knowledge/SKILL.md`), JSDoc on the two Roots.
+5. Checks: `pnpm typecheck` with no remaining `multiple` on the two Roots outside the alias
+   rows; the docs build (the Markdown edition is regenerated from the pages).
+
+**Release note** ("Breaking", for the release that contains the step):
+
+> **Combobox, Listbox: `multiple` is now `selectionMode="multiple"`.** Components that hold a
+> selection name their mode with one prop, `selectionMode` (`"single"` by default; Tree, coming
+> next, adds `"none"`). `multiple` still works in this beta and logs a development warning; it
+> is marked deprecated in the types and will be removed before 1.0. Replace `<Combobox.Root
+> multiple>` with `<Combobox.Root selectionMode="multiple">`, and the same on `Listbox.Root`.
+> Nothing else changes. `exclusive` on Accordion and ToggleGroup is not affected.

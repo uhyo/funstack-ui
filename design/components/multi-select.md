@@ -21,7 +21,7 @@ Inputs: `docs/vision.md`, `docs/research/wave23-hovercard-select-multiple.md` pa
 the engine table, option C), the user decision on #165 (build a JS multi-select listbox now, on
 the Combobox multiple machinery), the WAI-ARIA APG patterns "Select-Only Combobox" and
 "Listbox" (multi-select), prior art (Base UI `Select multiple`, React Aria `Select
-selectionMode="multiple"`, Headless UI `Listbox multiple`, Ark UI `Select multiple`, Mantine /
+selectionMode="multiple"`, Headless UI Listbox in multiple mode, Ark UI `Select multiple`, Mantine /
 PrimeReact / Carbon `MultiSelect`; Radix has none), and working notes in
 `memo/architect/select-multiple-notes.md`.
 
@@ -55,7 +55,7 @@ may suspend when the listbox opens.
 **(b) An input-less Combobox**
 
 ```tsx
-<Combobox.Root multiple selectOnly name="toppings" defaultValue={["ham"]} valueChangeAction={save}>
+<Combobox.Root selectionMode="multiple" selectOnly name="toppings" defaultValue={["ham"]} valueChangeAction={save}>
   <Combobox.Trigger><Combobox.Value>{…}</Combobox.Value></Combobox.Trigger>   {/* now the combobox itself */}
   <Combobox.Popup>
     <Combobox.List>
@@ -126,7 +126,7 @@ Part B holds under all three homes. What differs:
 
 | Neutral name (Part B) | (c) | (a) | (b) |
 | --- | --- | --- | --- |
-| `Root` | `MultiSelect.Root` | `Select.Root multiple` | `Combobox.Root multiple selectOnly` |
+| `Root` | `MultiSelect.Root` | `Select.Root multiple` | `Combobox.Root selectionMode="multiple" selectOnly` |
 | `Label` | `MultiSelect.Label` | new `Select.Label` | `Combobox.Label` |
 | `Trigger` | `MultiSelect.Trigger` | `Select.Trigger` (second element) | `Combobox.Trigger` (second meaning) |
 | `Value` | `MultiSelect.Value` | `Select.Value` (second element, gains `children`) | new `Combobox.Value` |
@@ -152,7 +152,7 @@ Accepted by the user on 2026-11-26: the recommended option of each.
 4. **`required`** (B.10): a hidden validity element so the browser's own message and
    submit-blocking work (recommended; needs the browser checks of B.16) / no `required` in
    v1, validation through `Field`'s `validate` only.
-5. **Order of the value** (B.6): pick order, as Combobox `multiple` and with its code
+5. **Order of the value** (B.6): pick order, as Combobox in multiple mode and with its code
    (recommended) / document order, as a native `<select multiple>` and CheckboxGroup, which
    needs every option mounted while the listbox is closed.
 6. **Open-state API** (B.4): the full overlay API (`open`, `defaultOpen`, `openChangeAction`,
@@ -241,7 +241,7 @@ Why this shape:
   (combobox.md 2.2) and, with the listbox closed, the options are not mounted, so it cannot
   write "Ham, Olive" by itself for a preselected value. B.7.
 - **No `Chips`.** A chip with a remove button is interactive content, which a `<button>` may
-  not contain. A field of removable chips is Combobox `multiple`.
+  not contain. A field of removable chips is Combobox in multiple mode.
 - **No `Clear`, no `Separator`** in v1 (B.14). A visual line between options or groups is the
   standalone `<Separator decorative />` (`role="none"`, allowed in a listbox;
   `design/components/separator.md` 4).
@@ -764,7 +764,7 @@ the docs page states first.
 
 ## B.14 Not in v1
 
-- **Chips** with remove buttons (Combobox `multiple`), a **`Clear`** part (a controlled
+- **Chips** with remove buttons (Combobox in multiple mode), a **`Clear`** part (a controlled
   consumer clears with its own button; every option can be toggled off from the keyboard).
 - **Range selection and select-all keys** (Shift+arrows, Ctrl+Shift+Home / End, Ctrl+A), a
   "select all" option.

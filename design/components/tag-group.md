@@ -259,7 +259,7 @@ dispatch, for the consumer's boundaries.
 
 - Selection, arrow keys between tags, Delete / Backspace on a tag: the ARIA grid shape, after
   Grid.
-- Adding tags: that is `Combobox multiple` (with `allowCustomValue` for free text).
+- Adding tags: that is Combobox in multiple mode (with `allowCustomValue` for free text).
 - A library-held `value` and hidden inputs.
 - Reordering (the drag and drop issue).
 - A built-in name for `Remove`.

@@ -157,11 +157,10 @@ data, by an optimistic removal, or by a parent collapsing. Every engine then dro
 
 ### 17.6 Selection
 
-1. **Modes.** None, single, or multiple. `multiple` is a Root prop, fixed at mount, and selects
-   the value type: `V | null` (single) or `readonly V[]` (multiple), as `Combobox.Root`
-   (9.4.1). A collection that can also select nothing (Tree) names the mode instead:
-   `selectionMode`, `"none"` (default) / `"single"` / `"multiple"`, fixed at mount, with the same
-   value types.
+1. **Modes.** None, single, or multiple, named by the Root's `selectionMode`, fixed at mount
+   (3.1). It selects the value type: no `value` props (`"none"`), `V | null` (`"single"`) or
+   `readonly V[]` (`"multiple"`) (9.4.1). Listbox and Combobox have `"single"` (default) and
+   `"multiple"`; Tree has all three, with `"none"` as the default.
 2. **A selection change is a request**: `valueChangeAction(next, details)` in the Root's
    transition, optimistic, awaited, rolled back on rejection (2.3, 3.2). Multiple selection is
    `useMultipleSelection` unchanged: a patch reducer, `details.added` / `details.removed`,
