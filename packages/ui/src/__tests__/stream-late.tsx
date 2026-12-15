@@ -19,7 +19,8 @@ export interface StreamedLate {
  * Streams `server` with `renderToReadableStream` (every boundary complete, `allReady`), writes the
  * HTML into a container appended to `document.body` (Fizz's scripts left out: nothing is pending),
  * then hydrates `client` over it with `hydrateRoot`, outside React's act environment. Waits two
- * frames. Unmounted after the test.
+ * frames, and until the shell (the container's first element) has hydrated. Unmounted after the
+ * test.
  */
 export async function streamLate(
   server: ReactNode,
@@ -65,8 +66,15 @@ export async function streamLate(
     root.unmount();
     container.remove();
   });
+  // The shell (the container's first element) has hydrated: two frames at least, more where the
+  // engine is slower to start (WebKit in CI), bounded.
   await nextFrame();
   await nextFrame();
+  for (let i = 0; i < 200; i++) {
+    const shell = container.firstElementChild;
+    if (shell === null || isHydrated(shell)) break;
+    await nextFrame();
+  }
   return {
     container,
     errors,
