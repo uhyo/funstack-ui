@@ -2,6 +2,7 @@
 import { use, useLayoutEffect } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
 import { STATUS_ROW_ATTRIBUTE } from "../internal/collection/use-collection-registry.js";
+import { useCollectionStore } from "../internal/collection/use-collection-store.js";
 import type { DataAttributes } from "../internal/render-element.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
@@ -159,7 +160,8 @@ export function ListboxEmpty({ className, style, children, render, ...rest }: Li
   );
   const { registerEmpty } = ctx;
   useLayoutEffect(registerEmpty, [registerEmpty]);
-  const state: ListboxEmptyState = { empty: ctx.empty };
+  const empty = useCollectionStore(ctx.store, (s) => s.empty);
+  const state: ListboxEmptyState = { empty };
   const element = useRender<ComponentPropsWithRef<"div">, ListboxEmptyState>({
     defaultElement: "div",
     render,
@@ -170,7 +172,7 @@ export function ListboxEmpty({ className, style, children, render, ...rest }: Li
     props: rest,
     libraryProps: { id: ctx.ids.empty },
   });
-  return ctx.empty ? element : null;
+  return empty ? element : null;
 }
 
 ListboxEmpty.displayName = "ListboxEmpty";

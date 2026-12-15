@@ -1,6 +1,10 @@
 "use client";
 import { useCallback } from "react";
 import type { ComponentPropsWithRef, CSSProperties, KeyboardEvent, ReactNode } from "react";
+import {
+  useCollectionStore,
+  useStateChildren,
+} from "../internal/collection/use-collection-store.js";
 import { dataAttr } from "../internal/data-attr.js";
 import { collectInvalid } from "../internal/form/focus-first-invalid.js";
 import { useFieldControl } from "../internal/form/use-field-control.js";
@@ -11,9 +15,9 @@ import type { Orientation, RenderProp, StateValue } from "../internal/types.js";
 import { useInlineStyle } from "../internal/use-inline-style.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
 import { useNameWarning } from "../internal/use-name-warning.js";
-import { resolveStateValue, useRender } from "../internal/use-render.js";
+import { useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
-import { ListboxListContext, useListboxContext } from "./listbox-context.js";
+import { ListboxListContext, useListboxContext, useListboxItemState } from "./listbox-context.js";
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -101,7 +105,19 @@ const preventDefault = (event: { preventDefault(): void }) => event.preventDefau
 export function ListboxList({ className, style, children, render, ...rest }: ListboxListProps) {
   const part = "Listbox.List";
   const ctx = useListboxContext(part);
-  const { focus, validityRef, required, readOnly, disabled } = ctx;
+  const { focus, validityRef, store } = ctx;
+  // The List's own fields of the Root's store (collection.md 17.11), one subscription each.
+  const empty = useCollectionStore(store, (s) => s.empty);
+  const pending = useListboxItemState(ctx, (s) => s.pending);
+  const disabled = useListboxItemState(ctx, (s) => s.disabled);
+  const readOnly = useListboxItemState(ctx, (s) => s.readOnly);
+  const required = useListboxItemState(ctx, (s) => s.required);
+  const orientation = useCollectionStore(store, (s) => s.orientation);
+  const loading = useCollectionStore(store, (s) => s.loading);
+  const hasLabel = useCollectionStore(store, (s) => s.hasLabel);
+  const hasEmpty = useCollectionStore(store, (s) => s.hasEmpty);
+  const form = useCollectionStore(store, (s) => s.form);
+  const nothingSelected = useListboxItemState(ctx, (s) => s.selected.size === 0);
 
   const readValidity = useCallback(() => validityRef.current, [validityRef]);
   // Inside a Field.Root the List is the control (listbox.md 7). It is not labelable: the Field
@@ -160,24 +176,26 @@ export function ListboxList({ className, style, children, render, ...rest }: Lis
 
   const invalid = field.state?.invalid ?? false;
   const state: ListboxListState = {
-    empty: ctx.empty,
-    pending: ctx.pending,
+    empty,
+    pending,
     disabled,
     readOnly,
     invalid,
     required,
-    orientation: ctx.orientation,
+    orientation,
   };
+  // Called again only when the state changed (collection.md 17.11 rule 6).
+  const content = useStateChildren(children, state);
 
   const {
     "aria-labelledby": fieldLabelledBy,
     "aria-describedby": fieldDescribedBy,
     ...fieldAttributes
   } = field.attributes;
-  const labelledBy = ctx.hasLabel ? ctx.ids.label : fieldLabelledBy;
+  const labelledBy = hasLabel ? ctx.ids.label : fieldLabelledBy;
   // A screen reader user who tabs into an empty List hears the Empty text after it.
   const describedBy =
-    [fieldDescribedBy, ctx.empty && ctx.hasEmpty ? ctx.ids.empty : undefined]
+    [fieldDescribedBy, empty && hasEmpty ? ctx.ids.empty : undefined]
       .filter((token) => token !== undefined && token !== "")
       .join(" ") || undefined;
   const libraryProps: ComponentPropsWithRef<"div"> & DataAttributes = {
@@ -187,19 +205,19 @@ export function ListboxList({ className, style, children, render, ...rest }: Lis
     // A constant: the library writes `-1` through the DOM while an option has focus (17.4).
     tabIndex: 0,
     "aria-multiselectable": ctx.multiple ? true : undefined,
-    "aria-orientation": ctx.orientation,
+    "aria-orientation": orientation,
     ...(labelledBy !== undefined && { "aria-labelledby": labelledBy }),
     ...(describedBy !== undefined && { "aria-describedby": describedBy }),
-    "aria-busy": ctx.loading ? true : undefined,
+    "aria-busy": loading ? true : undefined,
     "aria-required": required ? true : undefined,
     "aria-readonly": readOnly ? true : undefined,
     "aria-disabled": disabled ? true : undefined,
     onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
       ctx.keyDown(event.nativeEvent);
     },
-    "data-empty": dataAttr(ctx.empty),
-    "data-orientation": ctx.orientation,
-    "data-pending": dataAttr(ctx.pending),
+    "data-empty": dataAttr(empty),
+    "data-orientation": orientation,
+    "data-pending": dataAttr(pending),
     "data-disabled": dataAttr(disabled),
     "data-readonly": dataAttr(readOnly),
     "data-required": dataAttr(required),
@@ -211,9 +229,7 @@ export function ListboxList({ className, style, children, render, ...rest }: Lis
     state,
     className,
     style,
-    children: (s) => (
-      <ListboxListContext value={true}>{resolveStateValue(children, s)}</ListboxListContext>
-    ),
+    children: <ListboxListContext value={true}>{content}</ListboxListContext>,
     props: rest,
     libraryProps,
     ref: mergedRef,
@@ -231,10 +247,10 @@ export function ListboxList({ className, style, children, render, ...rest }: Lis
         tabIndex={-1}
         aria-hidden="true"
         autoComplete="off"
-        form={ctx.form}
+        form={form}
         disabled={disabled}
         // Read-only bars the control from validation (conventions 3.6.1 rule 5).
-        required={!readOnly && ctx.values.length === 0}
+        required={!readOnly && nothingSelected}
         {...validityStyle.props}
         onFocus={() => containerRef.current?.focus()}
         onPointerDown={preventDefault}

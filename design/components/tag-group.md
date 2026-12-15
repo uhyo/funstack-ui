@@ -237,6 +237,8 @@ Conventions 17.5, with the tag's Remove button as what takes focus:
   nothing. There is no JS-free mode.
 - **Tags that hydrate late** (a `<Suspense>` inside the List, or inside a Tag) keep their server
   HTML through a removal elsewhere: Tags read the removing set from the Root's store (17.11).
+  The tag is hidden at once; a rejected removal brings it back only once the late content has
+  hydrated (the commit that ends the removal waits for it).
 - **`disabled`** (Root or Tag): the Remove is natively disabled, `data-disabled` on it, the
   Tag, the List and the Label.
 

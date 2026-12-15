@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useId, useMemo, useRef } from "react";
 import type { ReactNode } from "react";
 import { createActionDetails } from "../internal/action/action-details.js";
 import { useControllableAction } from "../internal/action/use-controllable-action.js";
@@ -13,6 +13,11 @@ import {
   useRegistrySettled,
 } from "../internal/collection/use-collection-registry.js";
 import type { ServerContentSelectors } from "../internal/collection/use-collection-registry.js";
+import {
+  useCollectionStoreMirror,
+  useSettled,
+  useSettling,
+} from "../internal/collection/use-collection-store.js";
 import { useRealFocus } from "../internal/collection/use-real-focus.js";
 import { instanceTransitionType, transitionTypes } from "../internal/transition-types.js";
 import { createTypeaheadBuffer } from "../internal/typeahead.js";
@@ -28,14 +33,15 @@ import { useMountFixed } from "../internal/use-mount-fixed.js";
 import { usePartPresence } from "../internal/use-part-presence.js";
 import { resolveStateValue } from "../internal/use-render.js";
 import { useValueSet } from "../internal/use-value-set.js";
-import { applyPatch, EMPTY_SET } from "../internal/value-set.js";
+import { applyPatch, EMPTY_SET, toSet } from "../internal/value-set.js";
 import type { SetPatch, ValueSet } from "../internal/value-set.js";
-import { TreeStateContext, TreeStaticContext, createTreeChromeStore } from "./tree-context.js";
+import { TreeShownContext, TreeSnapshotContext, TreeStaticContext } from "./tree-context.js";
 import type {
   TreeItemEntry,
   TreeSelectionMode,
-  TreeStateContextValue,
+  TreeSnapshot,
   TreeStaticContextValue,
+  TreeStoreState,
 } from "./tree-context.js";
 import { createTreeKeyDown, isLinkRow } from "./tree-keyboard.js";
 
@@ -271,14 +277,12 @@ export function TreeRoot(publicProps: TreeRootProps) {
   const { present: hasEmpty, register: registerEmpty } = usePartPresence();
   const empty = settled && registry.itemCount === 0 && registry.statusCount === 0;
   const unsettled = !settled;
-  // Not in a context: see TreeChrome. Written before paint, in the commit that changed it.
-  const [chrome] = useState(() => createTreeChromeStore({ empty, unsettled, hasLabel, hasEmpty }));
-  useLayoutEffect(() => {
-    chrome.set({ empty, unsettled, hasLabel, hasEmpty });
-  }, [chrome, empty, unsettled, hasLabel, hasEmpty]);
 
   // --- Open set (tree.md 3) --------------------------------------------------------------------
 
+  // The end of an open or value action moves the settled snapshot in its transition
+  // (collection.md 17.11).
+  const { epoch, settleAfter } = useSettling();
   const controlledOpen = useValueSet(props.open);
   const defaultOpen = useValueSet(props.defaultOpen);
   const openAction = props.openChangeAction;
@@ -287,7 +291,10 @@ export function TreeRoot(publicProps: TreeRootProps) {
     controlled: controlledOpen,
     defaultValue: defaultOpen,
     initialValue: EMPTY_SET,
-    action: openAction && ((next, details) => openAction([...next], details)),
+    action: settleAfter(
+      openAction && ((next, details) => openAction([...next], details)),
+      controlledOpen !== undefined,
+    ),
     // One kind per non-empty side; the branches' instance types for a Group's string
     // `transition` (conventions 5.1, tree.md 9).
     transitionTypes: (_next, _prev, details) => [
@@ -313,7 +320,10 @@ export function TreeRoot(publicProps: TreeRootProps) {
     defaultValue: single ? (props.defaultValue as string | null | undefined) : undefined,
     initialValue: null,
     action: single
-      ? (props.valueChangeAction as ChangeAction<string | null, TreeValueChangeDetails>)
+      ? settleAfter(
+          props.valueChangeAction as ChangeAction<string | null, TreeValueChangeDetails>,
+          props.value !== undefined,
+        )
       : undefined,
     transitionTypes: () => SINGLE_TYPES,
     warn: { component: "Tree.Root", prop: "value" },
@@ -325,48 +335,30 @@ export function TreeRoot(publicProps: TreeRootProps) {
     value: multiple ? (props.value as readonly string[] | undefined) : undefined,
     defaultValue: multiple ? (props.defaultValue as readonly string[] | undefined) : undefined,
     valueChangeAction: multiple
-      ? (props.valueChangeAction as Parameters<typeof useMultipleSelection>[0]["valueChangeAction"])
+      ? settleAfter(
+          props.valueChangeAction as Parameters<
+            typeof useMultipleSelection
+          >[0]["valueChangeAction"],
+          props.value !== undefined,
+        )
       : undefined,
     resetFields: {},
     // Not a form control (tree.md 8): no `details.valid`.
     validOf: undefined,
   });
 
-  // Memoized on the sets they read, so a commit that changes none of them (an item that
-  // registers) gives the state context the same value: a context change above a Suspense
-  // boundary that is still dehydrated makes React render that boundary on the client, dropping
-  // its server HTML (collection.md 17.9).
-  const multiOptimistic = multi.optimistic;
-  const multiCommitted = multi.committed;
-  const multiPending = multi.pending;
-  const singleOptimistic = singleState.optimistic;
-  const singleCommitted = singleState.committed;
-  const singlePending = singleState.pending;
-  const isSelected = useCallback(
-    (v: string): boolean => (multiple ? multiOptimistic.has(v) : single && singleOptimistic === v),
-    [multiple, single, multiOptimistic, singleOptimistic],
+  // The selection as sets for the store (collection.md 17.11): Rows select their own answer.
+  const singleSelected = useMemo(
+    () => (single ? toSet(singleState.optimistic) : EMPTY_SET),
+    [single, singleState.optimistic],
   );
-  const isPending = useCallback(
-    (v: string): boolean =>
-      // Opening: the optimistic set and the shown one differ (an action in flight, or the
-      // Group's content on its way in the deferred render).
-      openOptimistic.has(v) !== openShown.has(v) ||
-      (multiple
-        ? multiPending && multiOptimistic.has(v) !== multiCommitted.has(v)
-        : single && singlePending && (singleOptimistic === v) !== (singleCommitted === v)),
-    [
-      openOptimistic,
-      openShown,
-      multiple,
-      single,
-      multiPending,
-      multiOptimistic,
-      multiCommitted,
-      singlePending,
-      singleOptimistic,
-      singleCommitted,
-    ],
+  const singleCommitted = useMemo(
+    () => (single ? toSet(singleState.committed) : EMPTY_SET),
+    [single, singleState.committed],
   );
+  const selected = multiple ? multi.optimistic : singleSelected;
+  const selectedCommitted = multiple ? multi.committed : singleCommitted;
+  const isSelected = (v: string): boolean => selected.has(v);
   // The entry item (17.4 rule 3) reads the selection when focus arrives.
   const isSelectedRef = useLatest(isSelected);
   const focus = useRealFocus({
@@ -514,6 +506,42 @@ export function TreeRoot(publicProps: TreeRootProps) {
     [latestEvents],
   );
 
+  // The item state in the store, and its settled copy in context (collection.md 17.11 rule 1);
+  // both mirrored in the store after each commit, with the registry facts. The shown set is a
+  // context of its own.
+  const snapshot = useMemo<TreeSnapshot>(
+    () => ({
+      open: openOptimistic,
+      selected,
+      committed: selectedCommitted,
+      selectionPending,
+      pending,
+      disabled,
+    }),
+    [openOptimistic, selected, selectedCommitted, selectionPending, pending, disabled],
+  );
+  const facts = useMemo(
+    () => ({ open: openState.committed, selected: selectedCommitted, disabled }),
+    [openState.committed, selectedCommitted, disabled],
+  );
+  const settledSnapshot = useSettled(snapshot, epoch, facts);
+  const store = useCollectionStoreMirror<TreeStoreState>({
+    snapshot,
+    base: settledSnapshot,
+    empty,
+    unsettled,
+    hasLabel,
+    hasEmpty,
+  });
+
+  // Stable: the List reads the latest handler.
+  const latestKeyDown = useLatest(keyDown);
+  const stableKeyDown = useCallback<TreeStaticContextValue["keyDown"]>(
+    (event) => latestKeyDown.current(event),
+    [latestKeyDown],
+  );
+
+  // Only values that never change (17.11 rule 1): the same object for the Root's lifetime.
   const staticContext = useMemo<TreeStaticContextValue>(
     () => ({
       ids,
@@ -525,7 +553,8 @@ export function TreeRoot(publicProps: TreeRootProps) {
       registerLabel,
       registerEmpty,
       observeServerContent,
-      chrome,
+      store,
+      keyDown: stableKeyDown,
       events,
     }),
     [
@@ -538,29 +567,10 @@ export function TreeRoot(publicProps: TreeRootProps) {
       registerLabel,
       registerEmpty,
       observeServerContent,
-      chrome,
+      store,
+      stableKeyDown,
       events,
     ],
-  );
-
-  // Stable: the List reads the latest handler.
-  const latestKeyDown = useLatest(keyDown);
-  const stableKeyDown = useCallback<TreeStateContextValue["keyDown"]>(
-    (event) => latestKeyDown.current(event),
-    [latestKeyDown],
-  );
-
-  const stateContext = useMemo<TreeStateContextValue>(
-    () => ({
-      open: openOptimistic,
-      shown: openShown,
-      isSelected,
-      isPending,
-      pending,
-      disabled,
-      keyDown: stableKeyDown,
-    }),
-    [openOptimistic, openShown, isSelected, isPending, pending, disabled, stableKeyDown],
   );
 
   const state: TreeRootState<string, string | null | readonly string[] | undefined> = {
@@ -572,9 +582,11 @@ export function TreeRoot(publicProps: TreeRootProps) {
 
   return (
     <TreeStaticContext value={staticContext}>
-      <TreeStateContext value={stateContext}>
-        {resolveStateValue(children as StateValue<ReactNode, typeof state>, state)}
-      </TreeStateContext>
+      <TreeShownContext value={openShown}>
+        <TreeSnapshotContext value={settledSnapshot}>
+          {resolveStateValue(children as StateValue<ReactNode, typeof state>, state)}
+        </TreeSnapshotContext>
+      </TreeShownContext>
     </TreeStaticContext>
   );
 }

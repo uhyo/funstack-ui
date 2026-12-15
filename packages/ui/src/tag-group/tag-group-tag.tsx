@@ -2,6 +2,7 @@
 import { memo, use, useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import type { ComponentPropsWithRef, CSSProperties, MouseEvent, ReactNode } from "react";
 import type { CollectionItemEntry } from "../internal/collection/use-collection-registry.js";
+import { useCollectionStore } from "../internal/collection/use-collection-store.js";
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
@@ -12,11 +13,15 @@ import { availability, disabledButton, rendersButton, useRender } from "../inter
 import type { DataAttributes } from "../internal/use-render.js";
 import {
   TagGroupListContext,
-  TagGroupRemoveContext,
   TagGroupTagContext,
   useTagGroupContext,
+  useTagGroupItemState,
 } from "./tag-group-context.js";
-import type { TagGroupContextValue, TagGroupTagContextValue } from "./tag-group-context.js";
+import type {
+  TagGroupContextValue,
+  TagGroupSnapshot,
+  TagGroupTagContextValue,
+} from "./tag-group-context.js";
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -75,6 +80,16 @@ export interface TagGroupTagProps<V extends string = string> extends Omit<
  *
  * @see https://ui.funstack.work/components/tag-group
  */
+const REMOVING = 1;
+const DISABLED = 2;
+
+const isDisabled = (s: TagGroupSnapshot): boolean => s.disabled;
+
+/** A Tag's item state, packed into one primitive (collection.md 17.11 rule 4). */
+function tagState(s: TagGroupSnapshot, value: string): number {
+  return (s.removing.includes(value) ? REMOVING : 0) | (s.disabled ? DISABLED : 0);
+}
+
 export function TagGroupTag<V extends {} = string>(props: TagGroupTagProps<V & string>): ReactNode;
 export function TagGroupTag(props: TagGroupTagProps) {
   const ctx = useTagGroupContext("TagGroup.Tag");
@@ -83,11 +98,15 @@ export function TagGroupTag(props: TagGroupTagProps) {
     !inList,
     isDev && "TagGroup.Tag: rendered outside a TagGroup.List. Tags are the items of the list.",
   );
-  // The Tag subscribes to the removing set (collection.md 17.8): a removal re-renders every Tag
-  // through the context, but only this cheap part; the view below is memoized on its props
-  // object (the same object when only the context changed) and these primitives.
-  if (ctx.removing.includes(props.value)) return null;
-  return <TagView props={props} rootDisabled={ctx.disabled} registerTag={ctx.registerTag} />;
+  // The Tag subscribes to its own state in the Root's store (collection.md 17.8, 17.11): a
+  // removal renders the removed Tag, and no other; a tag that comes back when its removal ends
+  // renders in the commit that ends it (the settled snapshot).
+  const { value } = props;
+  const bits = useTagGroupItemState(ctx, tagState, value);
+  const removing = (bits & REMOVING) !== 0;
+  const rootDisabled = (bits & DISABLED) !== 0;
+  if (removing) return null;
+  return <TagView props={props} rootDisabled={rootDisabled} registerTag={ctx.registerTag} />;
 }
 
 TagGroupTag.displayName = "TagGroupTag";
@@ -158,9 +177,10 @@ const TagView = memo(function TagView({
     entry.disabled = disabledProp;
   }, [label, disabledProp]);
 
+  // Static facts for the Remove (17.11 rule 7): it reads the Root's `disabled` itself.
   const tagContext = useMemo<TagGroupTagContextValue>(
-    () => ({ value, disabled }),
-    [value, disabled],
+    () => ({ value, disabled: disabledProp }),
+    [value, disabledProp],
   );
   const state: TagGroupTagState = { value, disabled };
   const libraryProps: ComponentPropsWithRef<"li"> & DataAttributes = {
@@ -236,12 +256,15 @@ export function TagGroupRemove({
   render,
   ...rest
 }: TagGroupRemoveProps) {
-  const root = use(TagGroupRemoveContext);
-  if (root === null) throw new Error("TagGroup.Remove must be rendered inside a TagGroup.Root.");
+  const root = useTagGroupContext("TagGroup.Remove");
+  const hasAction = useCollectionStore(root.store, (s) => s.hasAction);
+  // A Remove subscribes itself (17.11 rule 7): a removal renders no other Remove, and a
+  // `disabled` changed in a transition is in that commit (the settled snapshot).
+  const rootDisabled = useTagGroupItemState(root, isDisabled);
   const tag = use(TagGroupTagContext);
   if (tag === null) throw new Error("TagGroup.Remove must be rendered inside a TagGroup.Tag.");
   useDevWarning(
-    !root.hasAction,
+    !hasAction,
     isDev &&
       "TagGroup.Remove: the TagGroup.Root has no `removeAction`, so a press removes nothing. " +
         "Pass `removeAction` to the Root, or leave the Remove out of tags that cannot be removed.",
@@ -261,9 +284,11 @@ export function TagGroupRemove({
     [registerRemove, value],
   );
   const ref = useMergedRefs<HTMLElement>(registerRef, nameWarning);
-  // Its own prop, the Tag's or the Root's (`tag.disabled`), its `render` element's `disabled`,
+  // Its own prop, the Tag's (`tag.disabled`) or the Root's, its `render` element's `disabled`,
   // an outer part (conventions 3.6.2).
-  const avail = availability(rest, render, { disabled: disabledProp || tag.disabled });
+  const avail = availability(rest, render, {
+    disabled: disabledProp || tag.disabled || rootDisabled,
+  });
   const { disabled } = avail;
   const state: TagGroupRemoveState = { disabled };
 

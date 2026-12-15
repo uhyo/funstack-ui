@@ -552,7 +552,7 @@ export function TreePage() {
       <BehaviourSection
         id="before-hydration"
         summary={
-          "The server HTML is complete: roles, levels, `aria-expanded`, the open branches' children, `aria-selected`, one Tab stop. The Rows are not interactive before hydration (a pointer can follow a link Row; the keyboard cannot reach one). Until hydration, and while a Suspense boundary inside the List or a Group still holds server HTML that has not hydrated, the List is `aria-busy` and never `data-empty`."
+          "The server HTML is complete: roles, levels, `aria-expanded`, the open branches' children, `aria-selected`, one Tab stop. The Rows are not interactive before hydration (a pointer can follow a link Row; the keyboard cannot reach one). Until hydration, and while a Suspense boundary inside the List or a Group still holds server HTML that has not hydrated, the List is `aria-busy` and never `data-empty`. Such a boundary keeps its server HTML through an open, a close or a pick elsewhere in the tree: the Row's `data-open` and the optimistic selection show at once; the commit that ends the action (the Group opening, `data-pending` clearing, a rollback) waits until it has hydrated. It shows your fallback instead if you change a context of your own above it, or render the component that creates the `<Suspense>`, outside a transition, or create it in the Root's function `children` ([Suspense](/concepts/suspense#selective-hydration))."
         }
       />
 

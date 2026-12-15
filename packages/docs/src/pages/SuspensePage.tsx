@@ -115,6 +115,34 @@ export function SuspensePage() {
           it static, or put the boundary inside the part that shows it.
         </li>
       </ul>
+
+      <h3 id="selective-hydration">Boundaries that hydrate late</h3>
+      <p>
+        With streaming server rendering, a boundary whose content is still loading on the client
+        keeps its server HTML until it hydrates (React's selective hydration). Inside a Listbox, a
+        Tree or a TagGroup, the user can already pick, open or remove in the rest of the collection:
+        that server HTML stays on screen, and the optimistic state shows at once. The commit that
+        ends the action (<code>data-pending</code> clearing, a rollback, a tag that comes back)
+        waits until the boundary has hydrated. React keeps that boundary's own content as server
+        HTML while an action of the collection is in flight.
+      </p>
+      <p>
+        React replaces the server HTML of such a boundary with its fallback when an update outside a
+        transition reaches it. The library never sends one there, but your code can:
+      </p>
+      <ul>
+        <li>
+          A context of your own that changes above the boundary, or a render of the component that
+          creates the <code>&lt;Suspense&gt;</code> element, outside a transition (a controlled{" "}
+          <code>value</code> set with a plain <code>setState</code>). Set such state inside{" "}
+          <code>startTransition</code> or an action.
+        </li>
+        <li>
+          A boundary created in the Root's function <code>children</code>: the Root renders again at
+          every pick. Put the boundary in a part's children or in a component of its own.
+        </li>
+      </ul>
+      <p>The page stays correct: the boundary renders on the client once its content is ready.</p>
     </DocPage>
   );
 }

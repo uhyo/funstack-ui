@@ -24983,3 +24983,106 @@ the dehydrated window; the `tag-group.md` 8 row "a rejected removal"; a rejected
 `data-pending` clearing and a controlled value replaced in a transition inside a per-item view
 transition (Listbox, Tree).
 
+## 2026-12-16, #320: the settled snapshot instead of the deferred snapshot
+
+Found in the implementation of the previous entry (`dev/320`, jsdom and Chromium, Firefox):
+
+- The deferred-snapshot variant failed the check. Its deferred pass started a view transition
+  for TagGroup's optimistic removal (`tag-group.browser.test.tsx`, "the optimistic removal
+  starts no view transition"), and every Option's outer part rendered after each pick.
+- So the fallback named there is used, extended: the context holds the **settled snapshot**,
+  which changes when an action of the Root ends (an epoch moved by a `startTransition` inside
+  the action's transition) or when the committed value changes in a transition or deferred
+  render (`useDeferredValue` of the committed value, for a controlled value replaced in a
+  parent's transition). 17.11 rules 1, 3 and 4 amended.
+- Rule 5 was wrong about the dehydrated window. A transition or deferred context change that
+  reaches a dehydrated boundary holds the whole transition until the boundary hydrates. It is
+  not only the deferred pass that waits. So the commit that ends an action made during the
+  window (`data-pending` clearing, a rollback, a tag that comes back) waits for the late
+  content, with no fallback. The optimistic step does not wait. The same holds for the
+  deferred variant. Measured with React's real scheduler. Under Testing Library's `act`, such
+  a transition never resumes after the boundary hydrates, so these rows run outside `act`
+  (`src/__tests__/late-hydration.tsx`, `withRealScheduler`).
+- Checks: a rejected pick, a resolved pick (`data-pending` clearing) and a controlled value
+  replaced in the parent's transition are in the state captured by a per-item view transition
+  (Listbox, Tree; `listbox-vt-settle.browser.test.tsx`). The `tag-group.md` 8 rows pass. A pick
+  and a rejected pick during the window converge once the boundary hydrates, with no fallback
+  and no recoverable error.
+
+## 2026-12-16, #320: measured cost of the store and the settled snapshot (`dev/320`)
+
+Production build (esbuild, `NODE_ENV=production`, Playwright headless, local Linux, React
+19.3.1), median of 6 from the click to the committed state with no `data-pending`, master
+(`9565ad9b`) and `dev/320` built and run side by side on the same machine, two rounds each:
+
+| Case | Chromium master | Chromium dev/320 | Firefox master | Firefox dev/320 |
+| --- | --- | --- | --- | --- |
+| Listbox, 3,000 options, `multiple`, no action (toggle) | 3.6 to 4.3 ms | 2.2 ms | 10 to 15 ms | 9 ms |
+| Listbox, 3,000 options, single, `valueChangeAction` (pick) | 8 to 10 ms | 13 to 19 ms | 18 to 20 ms | 38 to 41 ms |
+| Tree, 2,901 items, single, no action (pick) | 14 to 16 ms | 6.5 to 7 ms | 20 to 21 ms | 9 ms |
+| Tree, open a branch of 99 | 17 to 20 ms | 18 to 24 ms | 33 to 36 ms | 40 to 44 ms |
+| Tree, close it | 17 to 19 ms | 16 to 20 ms | 27 to 31 ms | 36 to 38 ms |
+| Arrow key (both) | 1.2 to 2.1 ms | 1.3 to 1.7 ms | 2 to 4 ms | 3 to 4 ms |
+
+- An urgent change (the optimistic step, the urgent path) renders only the items whose answer
+  changed, and is faster than on master.
+- The transition that ends an action, or opens a branch, changes the settled snapshot in
+  context and runs every item's thin outer part, once (master ran it twice per action). Its
+  `useSyncExternalStore` read then has a new `getSnapshot`, and React adds an effect and a
+  store consistency check per item in a transition render. That is the remaining cost, about
+  20 ms at 3,000 options in Firefox, paid after the optimistic state is shown.
+- With one hook per selector (three per Option, four per Row, inline selectors), the first
+  measurement was 22 ms (Chromium) and 57 to 60 ms (Firefox) for the Listbox pick, and twice
+  master's time for the Tree open. So `useItemState` takes a module-level selector and the
+  item's value, and each item packs its state into one number (17.11 rule 4).
+
+## 2026-12-16, #320: review of the settled snapshot (`dev/320`)
+
+Found in review (rev-320) of `06a85d01`; fixed on `dev/320`:
+
+- `disabled` (and Listbox's `readOnly` / `required`) changed in a parent's transition reached the
+  items only through the store, after the view transition's capture; master had it in the
+  capture. The settled snapshot is now keyed on a memoized `{ committed, disabled, readOnly,
+  required }` (Tree `{ open, selected, disabled }`, TagGroup `{ disabled }`) through the same
+  `useDeferredValue` (17.11 rule 1). TagGroup's Remove reads `disabled` through the settled
+  snapshot as well.
+- A controlled Root with no action prop moved no epoch, so the optimistic value reverting to the
+  parent's at the end of its awaited dispatch reached the items after the capture. The awaited
+  path now always runs the epoch: `settleAfter` gives a controlled owner with no action one
+  that does nothing.
+- Rows: `listbox-vt-settle.browser.test.tsx`, `disabled` in a parent's transition (Listbox,
+  Tree, TagGroup) and a controlled Root with no action (Listbox pick, Tree open). All five fail
+  without the fix in Chromium and Firefox.
+- Correction to the previous entry: `useItemState`'s `getSnapshot` does not keep its identity
+  in the render that ends an action (the settled snapshot is one of its dependencies). The
+  reviewer measured a variant whose `getSnapshot` does not depend on the settled snapshot: the
+  same timings. So the cost that remains at 3,000 items is the context propagation and the
+  item renders, not a per-item effect. The gain of the packed read comes from one subscription
+  per item instead of three or four.
+- Measured (Chromium, Firefox; items wrapped in a consumer `<ViewTransition>`): a parent's
+  urgent `setState` of a controlled value starts one view transition, on master as well (the
+  deferred committed value of conventions 3.2). An urgent `disabled` change starts one on this
+  branch and none on master: its deferred catch-up render moves the settled snapshot. Reported
+  for a decision.
+
+## 2026-12-16, #320: an urgent change already on screen keeps the settled snapshot (`dev/320`)
+
+Follows the previous entry's last point (the reviewer's proposal, decided by team-lead): in the
+deferred render that follows an urgent change of a fact, the settled snapshot is kept when the
+snapshot's fields equal those of the last committed snapshot (what the urgent commit
+published), so the context does not change (17.11 rule 1). A change made in a transition is
+not published yet and still moves it, so the rows of the previous entry hold.
+
+Measured (Chromium, Firefox, items wrapped in a consumer `<ViewTransition>`, view transitions
+started over 6 frames; `listbox-vt-settle.browser.test.tsx`):
+
+| Urgent change | master | before | now |
+| --- | --- | --- | --- |
+| `disabled`, Listbox / Tree / TagGroup | 0 | 1 | 0 |
+| controlled value, Listbox / Tree | 1 | 1 | 1 |
+| controlled `open`, Tree (the Group mounts) | | | 1 |
+
+The remaining view transition for an urgently set controlled value is the deferred render of
+the Root's own committed value (conventions 3.2), as on master. It is not the settled snapshot,
+and it is left as it is.
+

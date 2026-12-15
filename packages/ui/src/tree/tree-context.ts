@@ -1,6 +1,12 @@
 "use client";
-import { createContext, use, useSyncExternalStore } from "react";
+import { createContext, use } from "react";
 import type { CollectionItemEntry } from "../internal/collection/use-collection-registry.js";
+import { useItemState } from "../internal/collection/use-collection-store.js";
+import type {
+  CollectionStore,
+  SettledSnapshot,
+  SnapshotFields,
+} from "../internal/collection/use-collection-store.js";
 import type { RealFocus } from "../internal/collection/use-real-focus.js";
 import type { ValueSet } from "../internal/value-set.js";
 
@@ -14,8 +20,8 @@ export interface TreeItemEntry extends CollectionItemEntry {
 
 /**
  * What never changes for one Tree (design/components/tree.md 1): ids, the registrations, the
- * real-focus strategy and the stable event handlers. Read by the parts that must not re-render
- * when the open set or the selection changes (`Tree.Item`); a separate context from the state.
+ * real-focus strategy, the stable event handlers and the Root's store (design/collection.md 17.11
+ * rule 1). The object keeps its identity for the Root's lifetime.
  */
 export interface TreeStaticContextValue {
   readonly ids: {
@@ -38,8 +44,10 @@ export interface TreeStaticContextValue {
   readonly registerEmpty: () => () => void;
   /** The List's ref: server content not registered yet keeps the Tree busy (collection.md 17.9). */
   readonly observeServerContent: (container: HTMLElement) => () => void;
-  /** What only the List and `Empty` read (`useTreeChrome`): outside every context (see there). */
-  readonly chrome: TreeChromeStore;
+  /** Everything that changes, apart from the shown open set (collection.md 17.11 rule 2). */
+  readonly store: CollectionStore<TreeStoreState>;
+  /** The List's `keydown` (tree.md 5); stable, it reads the latest Root. */
+  readonly keyDown: (event: KeyboardEvent) => void;
   /**
    * The Rows' and Indicators' events, stable (the Row's view is memoized, collection.md 17.8):
    * `rowClick` is the row's own action (tree.md 5); `rowMouseDown` keeps a Shift+press from
@@ -52,33 +60,31 @@ export interface TreeStaticContextValue {
   };
 }
 
-/** What changes with the open set and the selection (design/components/tree.md 2). */
-export interface TreeStateContextValue {
+/**
+ * The item state of a Tree (design/collection.md 17.11 rule 2): what the Rows, the Indicators,
+ * the List and the Label render from. One object per change, memoized on its fields.
+ */
+export interface TreeSnapshot {
   /** Optimistic open branches: the Rows' `data-open`, `state.open`, the Indicators. */
   readonly open: ValueSet;
-  /** The open branches the Groups show (deferred committed): `aria-expanded`, the Groups. */
-  readonly shown: ValueSet;
-  /** `value` is in the optimistic selection; `false` with `selectionMode="none"`. */
-  readonly isSelected: (value: string) => boolean;
-  /** `data-pending` of a Row: its open or its selection is on its way (tree.md 3; collection.md 17.6 rule 7). */
-  readonly isPending: (value: string) => boolean;
+  /** The optimistic selection; empty with `selectionMode="none"`. */
+  readonly selected: ValueSet;
+  /** The committed selection. */
+  readonly committed: ValueSet;
+  /** The value action is in flight. */
+  readonly selectionPending: boolean;
   /** An open or value action is in flight, or a Group's content is on its way. */
   readonly pending: boolean;
   readonly disabled: boolean;
-  /** The List's `keydown` (tree.md 5). */
-  readonly keyDown: (event: KeyboardEvent) => void;
 }
 
 /**
- * What only the List and `Empty` read: the registry's settling and counts and the presence of the
- * Label and the Empty. These change at the first commit of a hydration with no user action (a
- * missing Label or Empty, items registering, the registry settling). A context carrying them
- * would change above every Suspense boundary in the List and the Groups, and React renders a
- * boundary that is still dehydrated on the client when a context change reaches it, replacing
- * its server HTML with its fallback (collection.md 17.9). So they live in a store the two parts
- * subscribe to, which the Root writes in its layout effect.
+ * What the parts read from the Root and that changes after hydration (design/collection.md 17.11
+ * rule 2): in the Root's store, never in a context, so that an urgent change does not reach a
+ * Suspense boundary in a Group that is still dehydrated. Written in the Root's layout effect;
+ * parts select their own value with `useCollectionStore` / `useTreeItemState`.
  */
-export interface TreeChrome {
+export interface TreeStoreState extends SnapshotFields<TreeSnapshot> {
   /** No item is mounted and nothing is loading (`Empty`, `data-empty`). */
   readonly empty: boolean;
   /** The registry has not settled (collection.md 17.9): the List is busy. */
@@ -89,48 +95,31 @@ export interface TreeChrome {
   readonly hasEmpty: boolean;
 }
 
-/** The store of `TreeChrome` (one per Root). */
-export interface TreeChromeStore {
-  readonly get: () => TreeChrome;
-  /** The value of the Root's first render: the server render and the hydration render read it. */
-  readonly initial: TreeChrome;
-  readonly subscribe: (listener: () => void) => () => void;
-  /** Replaces the value when a field changed, and notifies. */
-  readonly set: (next: TreeChrome) => void;
-}
-
-export function createTreeChromeStore(initial: TreeChrome): TreeChromeStore {
-  let current = initial;
-  const listeners = new Set<() => void>();
-  return {
-    get: () => current,
-    initial,
-    subscribe: (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    set: (next) => {
-      if (
-        next.empty === current.empty &&
-        next.unsettled === current.unsettled &&
-        next.hasLabel === current.hasLabel &&
-        next.hasEmpty === current.hasEmpty
-      ) {
-        return;
-      }
-      current = next;
-      for (const listener of listeners) listener();
-    },
-  };
-}
-
-/** The List's and `Empty`'s subscription to the chrome store. */
-export function useTreeChrome(store: TreeChromeStore): TreeChrome {
-  return useSyncExternalStore(store.subscribe, store.get, () => store.initial);
-}
-
 export const TreeStaticContext = createContext<TreeStaticContextValue | null>(null);
-export const TreeStateContext = createContext<TreeStateContextValue | null>(null);
+/**
+ * The open branches the Groups show (deferred committed; conventions 3.2): the Groups and the
+ * Rows' `aria-expanded`. The one context that changes (collection.md 17.11 rule 1), only in the
+ * open action's transition or a deferred render, so a Group opens with the action's transition
+ * types and keeps old content while new content suspends.
+ */
+export const TreeShownContext = createContext<ValueSet | null>(null);
+
+/**
+ * The item state snapshot as of the last settled open or value action (collection.md 17.11 rule
+ * 1): it changes only in the transition that ends an action, so what settles there (a rollback,
+ * `data-pending` clearing) is rendered in that commit. Read through `useTreeItemState`.
+ */
+export const TreeSnapshotContext = createContext<SettledSnapshot<TreeSnapshot> | null>(null);
+
+/** A part's own value of the Tree's item state (collection.md 17.11 rule 4). */
+export function useTreeItemState<R, K = undefined>(
+  statics: TreeStaticContextValue,
+  select: (snapshot: TreeSnapshot, key: K) => R,
+  key?: K,
+): R {
+  const settled = use(TreeSnapshotContext)!;
+  return useItemState(statics.store, settled, select, key as K);
+}
 
 export function useTreeStatic(part: string): TreeStaticContextValue {
   const context = use(TreeStaticContext);
@@ -138,8 +127,8 @@ export function useTreeStatic(part: string): TreeStaticContextValue {
   return context;
 }
 
-export function useTreeState(part: string): TreeStateContextValue {
-  const context = use(TreeStateContext);
+export function useTreeShown(part: string): ValueSet {
+  const context = use(TreeShownContext);
   if (context === null) throw new Error(`${part} must be rendered inside a Tree.Root.`);
   return context;
 }
@@ -170,10 +159,9 @@ export interface TreeItemContextValue {
 
 export const TreeItemContext = createContext<TreeItemContextValue | null>(null);
 
-/** One `Tree.Row`, for its `Tree.Indicator`. Changes only with that Row's state. */
+/** One `Tree.Row`, for its `Tree.Indicator`: static (the Indicator subscribes itself, 17.11 rule 7). */
 export interface TreeRowContextValue {
-  /** Optimistic. */
-  readonly open: boolean;
+  readonly value: string;
   readonly branch: boolean;
   /** The Indicator's press: opens or closes the branch (a no-op on a leaf or a disabled item). */
   readonly toggle: (event: Event) => void;

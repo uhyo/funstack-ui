@@ -8,7 +8,8 @@ import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
 import { availability, useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
-import { ListboxListContext, useListboxContext } from "./listbox-context.js";
+import { ListboxListContext, useListboxContext, useListboxItemState } from "./listbox-context.js";
+import type { ListboxSnapshot } from "./listbox-context.js";
 import type { ListboxContextValue } from "./listbox-context.js";
 
 const isDev = process.env.NODE_ENV !== "production";
@@ -83,6 +84,20 @@ export interface ListboxOptionProps<V extends string = string> extends Omit<
  *
  * @see https://ui.funstack.work/components/listbox
  */
+const SELECTED = 1;
+const PENDING = 2;
+const DISABLED = 4;
+
+/** An Option's item state, packed into one primitive (collection.md 17.11 rule 4). */
+function optionState(s: ListboxSnapshot, value: string): number {
+  const selected = s.selected.has(value);
+  return (
+    (selected ? SELECTED : 0) |
+    (s.pending && selected !== s.committed.has(value) ? PENDING : 0) |
+    (s.disabled ? DISABLED : 0)
+  );
+}
+
 export function ListboxOption<V extends {} = string>(
   props: ListboxOptionProps<V & string>,
 ): ReactNode;
@@ -93,16 +108,19 @@ export function ListboxOption(props: ListboxOptionProps) {
     !inList,
     isDev && "Listbox.Option: rendered outside a Listbox.List. Options belong in the listbox.",
   );
-  // The Option subscribes to its own selection (collection.md 17.8): a selection change
-  // re-renders every Option through the context, but only this cheap part; the view below is
-  // memoized on its props object (the same object when only the context changed) and these
-  // primitives, so the content of an Option whose state did not change is not rendered again.
+  // The Option subscribes to its own state in the Root's store (collection.md 17.8, 17.11): a
+  // pick renders the Options whose answer changed, and no other.
+  const { value } = props;
+  const bits = useListboxItemState(ctx, optionState, value);
+  const selected = (bits & SELECTED) !== 0;
+  const pending = (bits & PENDING) !== 0;
+  const rootDisabled = (bits & DISABLED) !== 0;
   return (
     <OptionView
       props={props}
-      selected={ctx.isSelected(props.value)}
-      pending={ctx.isPending(props.value)}
-      rootDisabled={ctx.disabled}
+      selected={selected}
+      pending={pending}
+      rootDisabled={rootDisabled}
       optionPrefix={ctx.ids.optionPrefix}
       registerOption={ctx.registerOption}
       events={ctx.optionEvents}

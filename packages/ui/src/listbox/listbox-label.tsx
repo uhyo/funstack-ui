@@ -5,7 +5,7 @@ import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
-import { useListboxContext } from "./listbox-context.js";
+import { useListboxContext, useListboxItemState } from "./listbox-context.js";
 
 /**
  * State of `Listbox.Label`, passed to the function forms of `className`, `style`, `children` and
@@ -54,20 +54,23 @@ export function ListboxLabel({ className, style, children, render, ...rest }: Li
   const ctx = useListboxContext("Listbox.Label");
   const { registerLabel } = ctx;
   useLayoutEffect(registerLabel, [registerLabel]);
+  const disabled = useListboxItemState(ctx, (s) => s.disabled);
+  const readOnly = useListboxItemState(ctx, (s) => s.readOnly);
+  const pending = useListboxItemState(ctx, (s) => s.pending);
   const libraryProps: ComponentPropsWithRef<"div"> & DataAttributes = {
     id: ctx.ids.label,
     onClick: (event: MouseEvent<HTMLDivElement>) => {
       if (event.defaultPrevented) return;
       ctx.focus.containerRef.current?.focus();
     },
-    "data-disabled": dataAttr(ctx.disabled),
-    "data-readonly": dataAttr(ctx.readOnly),
-    "data-pending": dataAttr(ctx.pending),
+    "data-disabled": dataAttr(disabled),
+    "data-readonly": dataAttr(readOnly),
+    "data-pending": dataAttr(pending),
   };
   return useRender<ComponentPropsWithRef<"div">, ListboxLabelState>({
     defaultElement: "div",
     render,
-    state: { disabled: ctx.disabled, readOnly: ctx.readOnly, pending: ctx.pending },
+    state: { disabled, readOnly, pending },
     className,
     style,
     children,

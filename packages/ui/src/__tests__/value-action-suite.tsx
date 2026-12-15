@@ -709,15 +709,24 @@ export function describeValueAction<V, D extends { readonly event: Event | undef
     describe("post-await rule (controlled parent)", () => {
       it("the shown value and data-pending converge with startTransition after the await", async () => {
         const d = deferred();
-        // Every commit of the component's subtree, read from the DOM in the Profiler callback (a
-        // MutationObserver would coalesce commits made in the same task).
+        // Every commit of the component's subtree, read from the DOM after the synchronous work
+        // that follows it (a MutationObserver would coalesce the commits of a whole task). A
+        // collection's items take the Root's state from its store one synchronous render after
+        // the Root's commit, before paint (collection.md 17.11 rule 5): the DOM between the two
+        // is never painted, so it is not a state the user can see.
         const snapshots: { shown: string; pending: boolean; committed: string | null }[] = [];
+        let reading = false;
         const record = () => {
-          if (driver.queryControl() === null) return;
-          snapshots.push({
-            shown: driver.readShown(),
-            pending: driver.pendingOn(0).some((el) => el.hasAttribute("data-pending")),
-            committed: driver.readCommitted?.() ?? null,
+          if (reading) return;
+          reading = true;
+          queueMicrotask(() => {
+            reading = false;
+            if (driver.queryControl() === null) return;
+            snapshots.push({
+              shown: driver.readShown(),
+              pending: driver.pendingOn(0).some((el) => el.hasAttribute("data-pending")),
+              committed: driver.readCommitted?.() ?? null,
+            });
           });
         };
         const snapshot = (shown: V, pending: boolean, committedValue: V) => ({
@@ -726,6 +735,7 @@ export function describeValueAction<V, D extends { readonly event: Event | undef
           committed: driver.readCommitted ? driver.committedShown!(committedValue) : null,
         });
         render(<Harness mode="controlled" action={() => d.promise} onCommit={record} />);
+        await Promise.resolve();
         const initial = snapshot(values[0], false, values[0]);
         expect(snapshots.length).toBeGreaterThan(0);
         expect(snapshots.every((s) => JSON.stringify(s) === JSON.stringify(initial))).toBe(true);

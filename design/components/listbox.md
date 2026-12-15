@@ -352,4 +352,5 @@ As MultiSelect (multi-select.md B.10), with the List in the place of the Trigger
   option only (17.11: options read their state from the Root's store).
 - Selective hydration (17.11): a `<Suspense>` inside the List, directly or inside a consumer
   component, keeps its server HTML at hydration and through a pick, a range and a focus move
-  made before it hydrates.
+  made before it hydrates. The commit that ends a pick made then (`data-pending` clearing, a
+  rollback) waits until it has hydrated; the optimistic selection does not.

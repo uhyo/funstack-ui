@@ -5,7 +5,7 @@ import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
-import { useTreeState, useTreeStatic } from "./tree-context.js";
+import { useTreeItemState, useTreeStatic } from "./tree-context.js";
 
 /**
  * State of `Tree.Label`, passed to the function forms of `className`, `style`, `children` and
@@ -47,8 +47,10 @@ export interface TreeLabelProps extends Omit<
  * @see https://ui.funstack.work/components/tree
  */
 export function TreeLabel({ className, style, children, render, ...rest }: TreeLabelProps) {
-  const { ids, focus, registerLabel } = useTreeStatic("Tree.Label");
-  const ctx = useTreeState("Tree.Label");
+  const statics = useTreeStatic("Tree.Label");
+  const { ids, focus, registerLabel } = statics;
+  const disabled = useTreeItemState(statics, (s) => s.disabled);
+  const pending = useTreeItemState(statics, (s) => s.pending);
   useLayoutEffect(registerLabel, [registerLabel]);
   const libraryProps: ComponentPropsWithRef<"div"> & DataAttributes = {
     id: ids.label,
@@ -56,13 +58,13 @@ export function TreeLabel({ className, style, children, render, ...rest }: TreeL
       if (event.defaultPrevented) return;
       focus.containerRef.current?.focus();
     },
-    "data-disabled": dataAttr(ctx.disabled),
-    "data-pending": dataAttr(ctx.pending),
+    "data-disabled": dataAttr(disabled),
+    "data-pending": dataAttr(pending),
   };
   return useRender<ComponentPropsWithRef<"div">, TreeLabelState>({
     defaultElement: "div",
     render,
-    state: { disabled: ctx.disabled, pending: ctx.pending },
+    state: { disabled, pending },
     className,
     style,
     children,

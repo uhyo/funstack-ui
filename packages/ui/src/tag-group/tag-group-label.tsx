@@ -5,7 +5,7 @@ import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
-import { useTagGroupContext } from "./tag-group-context.js";
+import { useTagGroupContext, useTagGroupItemState } from "./tag-group-context.js";
 
 /**
  * State of `TagGroup.Label`, passed to the function forms of `className`, `style`, `children`
@@ -50,15 +50,17 @@ export function TagGroupLabel({ className, style, children, render, ...rest }: T
   const ctx = useTagGroupContext("TagGroup.Label");
   const { registerLabel } = ctx;
   useLayoutEffect(registerLabel, [registerLabel]);
+  const pending = useTagGroupItemState(ctx, (s) => s.pending);
+  const disabled = useTagGroupItemState(ctx, (s) => s.disabled);
   const libraryProps: ComponentPropsWithRef<"div"> & DataAttributes = {
     id: ctx.ids.label,
-    "data-pending": dataAttr(ctx.pending),
-    "data-disabled": dataAttr(ctx.disabled),
+    "data-pending": dataAttr(pending),
+    "data-disabled": dataAttr(disabled),
   };
   return useRender<ComponentPropsWithRef<"div">, TagGroupLabelState>({
     defaultElement: "div",
     render,
-    state: { pending: ctx.pending, disabled: ctx.disabled },
+    state: { pending, disabled },
     className,
     style,
     children,

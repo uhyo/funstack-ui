@@ -18,6 +18,11 @@ import {
   useRegistrySettled,
 } from "../internal/collection/use-collection-registry.js";
 import type { ServerContentSelectors } from "../internal/collection/use-collection-registry.js";
+import {
+  useCollectionStoreMirror,
+  useSettled,
+  useSettling,
+} from "../internal/collection/use-collection-store.js";
 import { useFocusRepair } from "../internal/collection/use-focus-repair.js";
 import type { CollectionItem } from "../internal/collection/use-collection-registry.js";
 import { defaultRemovedAnnouncement, tagText } from "../internal/tag-removal.js";
@@ -32,8 +37,12 @@ import type {
 import { useLatest } from "../internal/use-latest.js";
 import { usePartPresence } from "../internal/use-part-presence.js";
 import { resolveStateValue } from "../internal/use-render.js";
-import { TagGroupContext, TagGroupRemoveContext } from "./tag-group-context.js";
-import type { TagGroupContextValue, TagGroupRemoveContextValue } from "./tag-group-context.js";
+import { TagGroupContext, TagGroupSnapshotContext } from "./tag-group-context.js";
+import type {
+  TagGroupContextValue,
+  TagGroupSnapshot,
+  TagGroupStoreState,
+} from "./tag-group-context.js";
 
 /** Details passed as the second argument of `TagGroup.Root`'s `removeAction`. */
 export interface TagGroupRemoveDetails extends ActionDetails {}
@@ -119,6 +128,8 @@ export function TagGroupRoot(props: TagGroupRootProps) {
     prev.includes(value) ? prev : [...prev, value],
   );
   const trigger = useActionTrigger();
+  // The end of a removal moves the settled snapshot in its transition (collection.md 17.11).
+  const { epoch, settleAfter } = useSettling();
   const pending = trigger.pending;
 
   // --- Registry and focus (collection.md 17.3, 17.5, 17.9) -----------------------------------
@@ -180,7 +191,7 @@ export function TagGroupRoot(props: TagGroupRootProps) {
 
   // --- A press on a Remove (tag-group.md 3, 6) -----------------------------------------------
 
-  const latest = useLatest({ props, state, removing, disabled, trigger });
+  const latest = useLatest({ props, state, removing, disabled, trigger, settleAfter });
   const remove = useCallback(
     (value: string, event: Event): void => {
       const { props: current, state: currentState, disabled: off } = latest.current;
@@ -209,39 +220,60 @@ export function TagGroupRoot(props: TagGroupRootProps) {
       latest.current.trigger.run(() => {
         for (const type of TYPES) addTransitionType(type);
         addRemoving(value);
-        return callAction("TagGroup.Root", details, (d) => action(value, d));
+        const settling = latest.current.settleAfter(action, false)!;
+        return callAction("TagGroup.Root", details, (d) => settling(value, d));
       });
     },
     [latest, registry.items, removes, addRemoving],
   );
 
-  const context: TagGroupContextValue = {
-    ids,
-    removing,
-    pending,
-    disabled,
+  // The item state in the store, and its settled copy in context (collection.md 17.11 rule 1);
+  // both mirrored in the store after each commit, with the registry facts.
+  const snapshot = useMemo<TagGroupSnapshot>(
+    () => ({ removing, pending, disabled }),
+    [removing, pending, disabled],
+  );
+  const facts = useMemo(() => ({ disabled }), [disabled]);
+  const settledSnapshot = useSettled(snapshot, epoch, facts);
+  const store = useCollectionStoreMirror<TagGroupStoreState>({
+    snapshot,
+    base: settledSnapshot,
     empty,
     hasLabel,
     hasEmpty,
     hasAction,
-    listRef,
-    attachList,
-    registerTag: registry.registerItem,
-    registerRemove,
-    registerLabel,
-    registerEmpty,
-    remove,
-  };
-  const removeContext = useMemo<TagGroupRemoveContextValue>(
-    () => ({ remove, registerRemove, hasAction }),
-    [remove, registerRemove, hasAction],
+  });
+
+  // Only values that never change (17.11 rule 1): the same object for the Root's lifetime.
+  const context = useMemo<TagGroupContextValue>(
+    () => ({
+      ids,
+      store,
+      listRef,
+      attachList,
+      registerTag: registry.registerItem,
+      registerRemove,
+      registerLabel,
+      registerEmpty,
+      remove,
+    }),
+    [
+      ids,
+      store,
+      attachList,
+      registry.registerItem,
+      registerRemove,
+      registerLabel,
+      registerEmpty,
+      remove,
+    ],
   );
 
   return (
     <TagGroupContext value={context}>
-      <TagGroupRemoveContext value={removeContext}>
+      <TagGroupSnapshotContext value={settledSnapshot}>
         {resolveStateValue(children, state)}
-      </TagGroupRemoveContext>
+      </TagGroupSnapshotContext>
     </TagGroupContext>
   );
 }
