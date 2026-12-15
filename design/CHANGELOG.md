@@ -24953,3 +24953,33 @@ still suspended), and a transition does not wait for hydration as such (it clien
 boundary inside the transition, which then stays pending like any transition that would hide
 shown content).
 
+## 2026-12-15, #320: the deferred snapshot in context (store and view transitions)
+
+Found in the implementation (`dev/320`, Chromium and Firefox): a store-driven render after a
+transition commit is a separate synchronous commit, after the view transition has captured.
+With the item state in the store only, a rejected TagGroup removal brought the Tag back outside
+any view transition (`tag-group.md` 8 regressed), and a rollback, `data-pending` clearing or a
+controlled value replaced in a transition no longer fell inside a consumer's per-item
+`<ViewTransition>` update, as they did before the store.
+
+Decision (architect; not a user decision): one pattern for Listbox, Tree and TagGroup, 17.11
+rules 1 to 5. The Root also provides `useDeferredValue` of the item state snapshot in context;
+the store keeps the urgent step. An item uses the context value when it is not the store's
+base. A transition render does not defer, so everything that settles in the action's
+transition is in its commit again; an urgent render never changes the context, so the #320
+fix stands (deferred and transition context changes showed no fallback in the probes).
+
+Rejected: accepting the late commit (view transitions are a principle, and a documented
+TagGroup behaviour regressed); the deferred set for TagGroup alone (three components, three
+rules). Kept as fallback if the check below fails: a context that changes only when an action
+settles (an epoch set inside the action's transition), which has no deferred pass.
+
+Cost: one deferred render after each urgent change runs every item's thin outer part. To
+record at 3,000 items.
+
+To verify in the implementation: the deferred pass (no DOM change) starts no view transition,
+also with a consumer `<ViewTransition>` around each item; a pick and a rejected pick during
+the dehydrated window; the `tag-group.md` 8 row "a rejected removal"; a rejected pick,
+`data-pending` clearing and a controlled value replaced in a transition inside a per-item view
+transition (Listbox, Tree).
+

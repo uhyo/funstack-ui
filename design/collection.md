@@ -304,30 +304,41 @@ So, for a collection whose items are in the server HTML (Listbox, Tree, TagGroup
 1. **A context provided above the items carries only values that never change, or that change
    only in a transition or deferred render.** Ids, the mode props fixed at mount, the registry
    and its registrations, the focus strategy, stable event handlers (reading the latest props
-   through a ref), the store itself. The one changing value allowed is the deferred state a
-   content region renders (a Tree's shown open set): it must stay a context or a prop, so that
-   the region opens in the action's transition, with its types and its `<ViewTransition>`, and
-   keeps old content while new content suspends (3.2). The context value is memoized: a
-   render of the Root that changes none of these provides the same object.
-2. **Everything else is in one store per Root** (`internal/collection/`): the optimistic
-   selection, the optimistic open set, a TagGroup's removing set, the pending values and the
-   Root's `pending`, `disabled` / `readOnly` / `required`, the registry's counts and settling,
-   and the presence of optional parts (Label, `Empty`, `Status`).
+   through a ref), the store itself. Two changing values are allowed, each memoized so that an
+   urgent render of the Root provides the same object:
+   - the deferred state a content region renders (a Tree's shown open set), so that the region
+     opens in the action's transition, with its types and its `<ViewTransition>`, and keeps
+     old content while new content suspends (3.2);
+   - the **deferred snapshot** of the item state: `useDeferredValue` of the snapshot the store
+     mirrors (rule 3). It is what makes a change that arrives in a transition commit (a
+     rollback, `data-pending` clearing, a controlled value replaced in a transition) part of
+     that commit, so a `<ViewTransition>` around an item captures it.
+2. **Everything else is in one store per Root** (`internal/collection/`). The **item state
+   snapshot**: the optimistic selection, the optimistic open set, a TagGroup's removing set,
+   the pending values and the Root's `pending`, `disabled` / `readOnly` / `required`. And the
+   **registry facts**, which are in the store only: the counts and the settling, and the
+   presence of optional parts (Label, `Empty`, `Status`).
 3. **The store is a mirror, not the source of truth.** The Root keeps its state as before
    (`useControllableAction`, `useOptimistic`, `useTransition`; section 3) and writes what it
-   rendered into the store in a **layout effect** of every commit that changed it. Nothing that
+   rendered into the store in a **layout effect** of every commit that changed it: the
+   snapshot, and the deferred snapshot of that same render (the store's **base**). Nothing that
    was a transition becomes urgent: the store only carries values that were already urgent
    (optimistic, pending) or already committed. A rejected action rolls back through the Root's
    next commit, as before. The store is never written during render.
-4. **Parts read the store with `useSyncExternalStore` and a selector for their own value**
-   (`selected`, `open`, `pending` of this item, as primitives), so a change renders the items
-   whose answer changed and no other: a pick is O(changed items), plus one cheap listener call
-   per mounted item. The **server snapshot** is the store's first value (the Root's first
+4. **An item reads the store with `useSyncExternalStore` and a selector for its own value**
+   (`selected`, `open`, `pending` of this item, as primitives), **and the deferred snapshot
+   from context**. When the context value is not the store's base, the render is newer than
+   the last publish (the action's transition, a deferred render) and the item selects from the
+   context value; otherwise from the store. So an urgent change (a pick, an open, a removal)
+   renders the items whose answer changed and no other, plus one cheap listener call per
+   mounted item; a deferred render then follows in which every item's thin outer part runs
+   and no view changes. The **server snapshot** is the store's first value (the Root's first
    render): the server render, the hydration, and a boundary that hydrates late all start from
    it.
-5. **A subscriber shows a change one synchronous render after the Root's commit**, in the same
-   task, before paint. A part that mounts in the commit that changes its state renders the
-   previous value first and is corrected the same way.
+5. **An urgent change shows one synchronous render after the Root's commit**, in the same
+   task, before paint. A change in a transition shows in the transition's own commit (rule
+   4). While a boundary is still dehydrated React may hold the deferred render; items then
+   read the store, and a transition-commit change shows one synchronous render late.
 6. **A part that the store renders again does not call a function `children` again unless its
    state object changed**, so elements the consumer created there (a `<Suspense>` among them)
    keep their identity.
