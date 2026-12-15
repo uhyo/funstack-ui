@@ -655,3 +655,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-13 #319 step 2 merged (755e5139) without separate review (pure refactor; suites unchanged; CI 49059555615 green). TagGroup design 7b98bfb8 awaiting user's 4 answers.
 2026-12-13 TagGroup merged (67c53155); also #268 closed (jsdom 31.2.0, ffc5ba6d); pointer-capture under jsdom 31.1 checked, no consumer impact. Unreleased since beta.19: step 2 refactor, jsdom, TagGroup. Next: Tree design.
 2026-12-15 #319: Tree Q1-4 decided; Q5 = option B selectionMode (rename Combobox/Listbox multiple; deprecated alias). arch-319 amending rules; then rename dev step; then Tree impl.
+2026-12-15 selectionMode rename merged (e8308974); multiple = deprecated alias (console.warn advice). Unreleased since beta.19: step 2, jsdom 31.2, TagGroup, selectionMode. Ask user: release beta.20 before Tree.
