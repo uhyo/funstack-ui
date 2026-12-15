@@ -26,6 +26,7 @@ import {
   hydrateFromServer,
   setupUser,
   silenceErrors,
+  silenceWarnings,
 } from "../__tests__/helpers.js";
 import { describeValueAction } from "../__tests__/value-action-suite.js";
 import { Field } from "../field/index.js";
@@ -110,7 +111,7 @@ function Multi({
 }): ReactNode {
   return (
     <Listbox.Root
-      multiple
+      selectionMode="multiple"
       {...(!unnamed && { name: "f" })}
       defaultValue={defaultValue}
       {...(action !== undefined && { valueChangeAction: action })}
@@ -129,7 +130,7 @@ describe("Listbox (jsdom)", () => {
     it("renders roles, ids, aria-selected, one Tab stop and the hidden inputs", () => {
       const host = document.createElement("div");
       host.innerHTML = renderToString(
-        <Listbox.Root multiple name="f" defaultValue={["banana"]}>
+        <Listbox.Root selectionMode="multiple" name="f" defaultValue={["banana"]}>
           <Listbox.Label>Fruits</Listbox.Label>
           <Listbox.List>
             <Fruits />
@@ -640,7 +641,7 @@ describe("Listbox (jsdom)", () => {
       const rendered: string[] = [];
       const user = setupUser();
       render(
-        <Listbox.Root multiple>
+        <Listbox.Root selectionMode="multiple">
           <Listbox.List aria-label="Fruits">
             {ALL.map((f) => (
               <Listbox.Option key={f} value={f} data-testid={`opt-${f}`}>
@@ -806,7 +807,7 @@ describe("Listbox (jsdom)", () => {
       const action = vi.fn();
       const user = setupUser();
       render(
-        <Listbox.Root multiple valueChangeAction={action}>
+        <Listbox.Root selectionMode="multiple" valueChangeAction={action}>
           <Listbox.List aria-label="Letters">
             <Listbox.Option
               value="a"
@@ -857,7 +858,7 @@ describe("Listbox (jsdom)", () => {
         const action = vi.fn();
         const user = setupUser();
         render(
-          <Listbox.Root multiple valueChangeAction={action}>
+          <Listbox.Root selectionMode="multiple" valueChangeAction={action}>
             <Listbox.List aria-label="Words">
               {["bat", "ball", "cat", "bee"].map((v) => (
                 <Listbox.Option key={v} value={v} data-testid={`opt-${v}`}>
@@ -889,7 +890,7 @@ describe("Listbox (jsdom)", () => {
         const action = vi.fn();
         const user = setupUser();
         render(
-          <Listbox.Root multiple valueChangeAction={action}>
+          <Listbox.Root selectionMode="multiple" valueChangeAction={action}>
             <Listbox.List aria-label="Places">
               <Listbox.Option value="ny" data-testid="opt-ny" label="New York">
                 NY
@@ -1022,7 +1023,7 @@ describe("Listbox (jsdom)", () => {
   describe("focus repair on removal (collection.md 17.5)", () => {
     function Removable({ items }: { items: readonly string[] }): ReactNode {
       return (
-        <Listbox.Root multiple>
+        <Listbox.Root selectionMode="multiple">
           <Listbox.List aria-label="Fruits">
             <Fruits only={items} />
           </Listbox.List>
@@ -1053,7 +1054,7 @@ describe("Listbox (jsdom)", () => {
 
     function Many({ ids }: { ids: readonly string[] }): ReactNode {
       return (
-        <Listbox.Root multiple>
+        <Listbox.Root selectionMode="multiple">
           <Listbox.List aria-label="Many">
             {ids.map((id) => (
               <Listbox.Option key={id} value={id} data-testid={`opt-${id}`}>
@@ -1171,7 +1172,7 @@ describe("Listbox (jsdom)", () => {
             >
               Remove
             </button>
-            <Listbox.Root multiple>
+            <Listbox.Root selectionMode="multiple">
               <Listbox.List aria-label="Fruits">
                 <Fruits only={shown} />
               </Listbox.List>
@@ -1381,7 +1382,7 @@ describe("Listbox (jsdom)", () => {
             <form data-testid="form">
               {mode === "controlled" ? (
                 <Listbox.Root
-                  multiple
+                  selectionMode="multiple"
                   value={value}
                   valueChangeAction={(next, details) => {
                     action(next, details);
@@ -1393,7 +1394,11 @@ describe("Listbox (jsdom)", () => {
                   </Listbox.List>
                 </Listbox.Root>
               ) : (
-                <Listbox.Root multiple defaultValue={["banana"]} valueChangeAction={action}>
+                <Listbox.Root
+                  selectionMode="multiple"
+                  defaultValue={["banana"]}
+                  valueChangeAction={action}
+                >
                   <Listbox.List aria-label="Fruits">
                     <Fruits />
                   </Listbox.List>
@@ -1421,7 +1426,7 @@ describe("Listbox (jsdom)", () => {
     it("required: the validity element after the List is required only while nothing is selected", async () => {
       const user = setupUser();
       render(
-        <Listbox.Root multiple required>
+        <Listbox.Root selectionMode="multiple" required>
           <Listbox.List aria-label="Fruits">
             <Fruits />
           </Listbox.List>
@@ -1442,7 +1447,12 @@ describe("Listbox (jsdom)", () => {
       const action = vi.fn<MultiAction>();
       const user = setupUser();
       render(
-        <Listbox.Root multiple required defaultValue={["apple"]} valueChangeAction={action}>
+        <Listbox.Root
+          selectionMode="multiple"
+          required
+          defaultValue={["apple"]}
+          valueChangeAction={action}
+        >
           <Listbox.List aria-label="Fruits">
             <Fruits />
           </Listbox.List>
@@ -1459,7 +1469,7 @@ describe("Listbox (jsdom)", () => {
       const user = setupUser();
       render(
         <Listbox.Root
-          multiple
+          selectionMode="multiple"
           name="f"
           disabled
           defaultValue={["apple"]}
@@ -1515,7 +1525,7 @@ describe("Listbox (jsdom)", () => {
       render(
         <Field.Root name="fruits" required>
           <Field.Label data-testid="field-label">Fruits</Field.Label>
-          <Listbox.Root multiple>
+          <Listbox.Root selectionMode="multiple">
             <Listbox.List>
               <Fruits />
             </Listbox.List>
@@ -1542,7 +1552,7 @@ describe("Listbox (jsdom)", () => {
         <form data-testid="form" onSubmit={(e) => onSubmit(e.nativeEvent)}>
           <Field.Root name="fruits">
             <Field.Label>Fruits</Field.Label>
-            <Listbox.Root multiple required>
+            <Listbox.Root selectionMode="multiple" required>
               <Listbox.List>
                 <Fruits />
               </Listbox.List>
@@ -1572,7 +1582,7 @@ describe("Listbox (jsdom)", () => {
         <form data-testid="form" onSubmit={(e) => e.preventDefault()}>
           <Field.Root name="fruits" required validate={validate}>
             <Field.Label>Fruits</Field.Label>
-            <Listbox.Root multiple defaultValue={["apple"]}>
+            <Listbox.Root selectionMode="multiple" defaultValue={["apple"]}>
               <Listbox.List>
                 <Fruits />
               </Listbox.List>
@@ -1623,7 +1633,7 @@ describe("Listbox (jsdom)", () => {
       const d = deferred();
       const user = setupUser();
       render(
-        <Listbox.Root multiple valueChangeAction={() => d.promise}>
+        <Listbox.Root selectionMode="multiple" valueChangeAction={() => d.promise}>
           {({ value, pending }) => (
             <>
               <output data-testid="out">{`${value.join(",")}|${pending}`}</output>
@@ -1723,7 +1733,7 @@ describe("Listbox (jsdom)", () => {
       );
     });
 
-    it("`multiple` changed after mount: warned, the mount-time mode stays", () => {
+    it("`selectionMode` changed after mount: warned, the mount-time mode stays", () => {
       const errors = silenceErrors();
       const { rerender } = render(
         <Listbox.Root>
@@ -1731,14 +1741,114 @@ describe("Listbox (jsdom)", () => {
         </Listbox.Root>,
       );
       rerender(
-        <Listbox.Root multiple>
+        <Listbox.Root selectionMode="multiple">
           <Listbox.List aria-label="A" />
         </Listbox.Root>,
       );
-      expect(messages(errors).some((m) => m.startsWith("Listbox.Root: `multiple` changed"))).toBe(
-        true,
-      );
+      expect(
+        messages(errors).some((m) => m.startsWith("Listbox.Root: `selectionMode` changed")),
+      ).toBe(true);
       expect(list()).not.toHaveAttribute("aria-multiselectable");
     });
+  });
+});
+
+// Conventions 3.1, listbox.md 3: `multiple` is the deprecated alias of `selectionMode="multiple"`,
+// read once at mount; `selectionMode` wins; any `multiple` prop warns once per Root.
+describe("deprecated `multiple` alias", () => {
+  const DEPRECATED = 'Listbox.Root: "multiple" is deprecated. Use selectionMode="multiple".';
+  const deprecations = (spy: ReturnType<typeof silenceWarnings>) =>
+    spy.mock.calls.filter((c) => String(c[0]) === DEPRECATED).length;
+  const listEl = () => screen.getByRole("listbox");
+  const options = (
+    <>
+      <Listbox.Option value="apple">Apple</Listbox.Option>
+      <Listbox.Option value="banana">Banana</Listbox.Option>
+    </>
+  );
+
+  it("`multiple` alone is multiple mode and warns once per Root", async () => {
+    const warnings = silenceWarnings();
+    const action = vi.fn();
+    const user = setupUser();
+    const ui = (label: string) => (
+      <Listbox.Root multiple defaultValue={["apple"]} valueChangeAction={action}>
+        <Listbox.List aria-label={label}>{options}</Listbox.List>
+      </Listbox.Root>
+    );
+    const { rerender } = render(ui("A"));
+    rerender(ui("B"));
+    expect(listEl()).toHaveAttribute("aria-multiselectable", "true");
+    await user.click(screen.getByRole("option", { name: "Banana" }));
+    expect(action).toHaveBeenLastCalledWith(["apple", "banana"], expect.anything());
+    expect(deprecations(warnings)).toBe(1);
+  });
+
+  it("each Root that receives `multiple` warns", () => {
+    const warnings = silenceWarnings();
+    render(
+      <>
+        <Listbox.Root multiple>
+          <Listbox.List aria-label="A" />
+        </Listbox.Root>
+        <Listbox.Root multiple>
+          <Listbox.List aria-label="B" />
+        </Listbox.Root>
+      </>,
+    );
+    expect(deprecations(warnings)).toBe(2);
+  });
+
+  it("`selectionMode` alone does not warn", () => {
+    const warnings = silenceWarnings();
+    render(
+      <Listbox.Root selectionMode="multiple">
+        <Listbox.List aria-label="A">{options}</Listbox.List>
+      </Listbox.Root>,
+    );
+    expect(listEl()).toHaveAttribute("aria-multiselectable", "true");
+    expect(warnings).not.toHaveBeenCalled();
+  });
+
+  it('`multiple` with `selectionMode="single"`: `selectionMode` wins (single mode), and it warns', () => {
+    const warnings = silenceWarnings();
+    render(
+      // @ts-expect-error `multiple` contradicts `selectionMode="single"` (listbox.md 3).
+      <Listbox.Root selectionMode="single" multiple defaultValue="apple">
+        <Listbox.List aria-label="A">{options}</Listbox.List>
+      </Listbox.Root>,
+    );
+    expect(listEl()).not.toHaveAttribute("aria-multiselectable");
+    expect(screen.getByRole("option", { name: "Apple" })).toHaveAttribute("aria-selected", "true");
+    expect(deprecations(warnings)).toBe(1);
+  });
+
+  it("`multiple={false}` is single mode and warns", () => {
+    const warnings = silenceWarnings();
+    render(
+      <Listbox.Root multiple={false} defaultValue="apple">
+        <Listbox.List aria-label="A">{options}</Listbox.List>
+      </Listbox.Root>,
+    );
+    expect(listEl()).not.toHaveAttribute("aria-multiselectable");
+    expect(deprecations(warnings)).toBe(1);
+  });
+
+  it("changing `multiple` after mount warns as a mode switch and is ignored", () => {
+    silenceWarnings();
+    const errors = silenceErrors();
+    const ui = (multiple: boolean) => (
+      <Listbox.Root multiple={multiple as true}>
+        <Listbox.List aria-label="A">{options}</Listbox.List>
+      </Listbox.Root>
+    );
+    const { rerender } = render(ui(true));
+    rerender(ui(false));
+    expect(
+      errors.mock.calls.some((c) =>
+        String(c[0]).startsWith("Listbox.Root: `selectionMode` changed after mount"),
+      ),
+    ).toBe(true);
+    expect(listEl()).toHaveAttribute("aria-multiselectable", "true");
   });
 });

@@ -22,6 +22,7 @@ import {
   flushTasks,
   setupUser,
   silenceErrors,
+  silenceWarnings,
 } from "../__tests__/helpers.js";
 import { describeValueAction } from "../__tests__/value-action-suite.js";
 import { Field } from "../field/index.js";
@@ -65,7 +66,7 @@ interface HarnessProps {
 
 function Box({ root, required, chips = true, chip }: HarnessProps) {
   return (
-    <Combobox.Root multiple {...root}>
+    <Combobox.Root selectionMode="multiple" {...root}>
       <Combobox.Label>Countries</Combobox.Label>
       {chips && (
         <Combobox.Chips data-testid="chips">
@@ -788,7 +789,7 @@ describe("Combobox multiple (jsdom)", () => {
         <form>
           <Field.Root name="countries" validate={validate} required>
             <Field.Label>Countries</Field.Label>
-            <Combobox.Root multiple defaultValue={["fr", "jp"]}>
+            <Combobox.Root selectionMode="multiple" defaultValue={["fr", "jp"]}>
               <Combobox.Input data-testid="input" />
               <Combobox.Popup>
                 <Combobox.List>{({ query }) => <Options query={query} />}</Combobox.List>
@@ -896,7 +897,11 @@ describe("Combobox multiple (jsdom)", () => {
       const rootStates: ComboboxMultipleRootState[] = [];
       const user = setupUser();
       render(
-        <Combobox.Root multiple defaultValue={["jp"]} valueChangeAction={() => save.promise}>
+        <Combobox.Root
+          selectionMode="multiple"
+          defaultValue={["jp"]}
+          valueChangeAction={() => save.promise}
+        >
           {(state) => {
             rootStates.push(state);
             return (
@@ -1126,7 +1131,7 @@ describe("Combobox multiple (jsdom)", () => {
 
     it("n1: an empty Chips carries no name, the consumer's aria-label included", () => {
       const ui = (value: string[]) => (
-        <Combobox.Root multiple value={value} valueChangeAction={() => {}}>
+        <Combobox.Root selectionMode="multiple" value={value} valueChangeAction={() => {}}>
           <Combobox.Chips data-testid="chips" aria-label="Selected">
             {({ value: v }) => v.map((x) => <Combobox.Chip key={x} value={x} />)}
           </Combobox.Chips>
@@ -1197,17 +1202,20 @@ describe("Combobox multiple (jsdom)", () => {
       expect(chipsEl()).not.toHaveAttribute("role");
       expect(() =>
         render(
-          <Combobox.Root multiple>
+          <Combobox.Root selectionMode="multiple">
             <Combobox.ChipRemove aria-label="Remove" />
           </Combobox.Root>,
         ),
       ).toThrow("Combobox.ChipRemove must be rendered inside a Combobox.Chip.");
     });
 
-    it("a Chip whose value is not selected warns; switching `multiple` after mount warns and is ignored", () => {
+    it("a Chip whose value is not selected warns; switching `selectionMode` after mount warns and is ignored", () => {
       const error = silenceErrors();
       const ui = (multiple: boolean) => (
-        <Combobox.Root multiple={multiple as true} defaultValue={["jp"]}>
+        <Combobox.Root
+          selectionMode={(multiple ? "multiple" : "single") as "multiple"}
+          defaultValue={["jp"]}
+        >
           <Combobox.Chips data-testid="chips">
             <Combobox.Chip value="xx" />
           </Combobox.Chips>
@@ -1221,7 +1229,7 @@ describe("Combobox multiple (jsdom)", () => {
       rerender(ui(false));
       expect(
         error.mock.calls.some((c) =>
-          String(c[0]).startsWith("Combobox.Root: `multiple` changed after mount"),
+          String(c[0]).startsWith("Combobox.Root: `selectionMode` changed after mount"),
         ),
       ).toBe(true);
       expect(input()).not.toHaveAttribute("data-empty");
@@ -1248,7 +1256,7 @@ describe("Combobox multiple: the label cache after a language switch (#239)", ()
 
   function CityBox({ locale, text }: { locale: string; text?: string }) {
     return (
-      <Combobox.Root multiple defaultValue={["dxb"]} inputValue={text ?? ""}>
+      <Combobox.Root selectionMode="multiple" defaultValue={["dxb"]} inputValue={text ?? ""}>
         <Combobox.Label>Cities</Combobox.Label>
         <Combobox.Chips>
           {({ value }) =>
@@ -1323,7 +1331,7 @@ describe("Combobox multiple: a create-new option answered with another value (#2
       <>
         <output data-testid="parent-value">{value.join(",")}</output>
         <Combobox.Root
-          multiple
+          selectionMode="multiple"
           value={value}
           onInputValueChange={texts}
           valueChangeAction={async (next) => {
@@ -1396,5 +1404,131 @@ describe("Combobox multiple: a create-new option answered with another value (#2
       ["Zed", "activate"],
       ["", "activate"],
     ]);
+  });
+});
+
+// Conventions 3.1, design 15.2: `multiple` is the deprecated alias of `selectionMode="multiple"`,
+// read once at mount; `selectionMode` wins; any `multiple` prop warns once per Root.
+describe("deprecated `multiple` alias", () => {
+  const DEPRECATED = 'Combobox.Root: "multiple" is deprecated. Use selectionMode="multiple".';
+  const deprecations = (spy: ReturnType<typeof silenceWarnings>) =>
+    spy.mock.calls.filter((c) => String(c[0]) === DEPRECATED).length;
+  const shape = (value: unknown) => (
+    <span data-testid="shape">{Array.isArray(value) ? "list" : "one"}</span>
+  );
+  const shapeEl = () => screen.getByTestId("shape");
+
+  it("`multiple` alone is multiple mode and warns once per Root", () => {
+    const warnings = silenceWarnings();
+    const ui = (n: number) => (
+      <Combobox.Root multiple defaultValue={["jp", "fr"]} name="c">
+        {(state) => (
+          <>
+            {shape(state.value)}
+            <span>{n}</span>
+            <Combobox.Input aria-label="Country" />
+            <Combobox.Popup>
+              <Combobox.List>
+                <Combobox.Option value="jp">Japan</Combobox.Option>
+                <Combobox.Option value="fr">France</Combobox.Option>
+              </Combobox.List>
+            </Combobox.Popup>
+          </>
+        )}
+      </Combobox.Root>
+    );
+    const { rerender } = render(ui(1));
+    rerender(ui(2));
+    expect(shapeEl()).toHaveTextContent("list");
+    // One hidden input per value (design 15.8).
+    expect(document.querySelectorAll('input[type="hidden"][name="c"]')).toHaveLength(2);
+    expect(deprecations(warnings)).toBe(1);
+  });
+
+  it("each Root that receives `multiple` warns", () => {
+    const warnings = silenceWarnings();
+    render(
+      <>
+        <Combobox.Root multiple>
+          <Combobox.Input aria-label="A" />
+        </Combobox.Root>
+        <Combobox.Root multiple>
+          <Combobox.Input aria-label="B" />
+        </Combobox.Root>
+      </>,
+    );
+    expect(deprecations(warnings)).toBe(2);
+  });
+
+  it("`selectionMode` alone does not warn", () => {
+    const warnings = silenceWarnings();
+    render(
+      <Combobox.Root selectionMode="multiple" defaultValue={["jp"]}>
+        {(state) => (
+          <>
+            {shape(state.value)}
+            <Combobox.Input aria-label="Country" />
+          </>
+        )}
+      </Combobox.Root>,
+    );
+    expect(shapeEl()).toHaveTextContent("list");
+    expect(warnings).not.toHaveBeenCalled();
+  });
+
+  it('`multiple` with `selectionMode="single"`: `selectionMode` wins (single mode), and it warns', () => {
+    const warnings = silenceWarnings();
+    render(
+      // @ts-expect-error `multiple` contradicts `selectionMode="single"` (design 15.2).
+      <Combobox.Root selectionMode="single" multiple defaultValue="jp">
+        {(state: { value: unknown }) => (
+          <>
+            {shape(state.value)}
+            <Combobox.Input aria-label="Country" />
+          </>
+        )}
+      </Combobox.Root>,
+    );
+    expect(shapeEl()).toHaveTextContent("one");
+    expect(deprecations(warnings)).toBe(1);
+  });
+
+  it("`multiple={false}` is single mode and warns", () => {
+    const warnings = silenceWarnings();
+    render(
+      <Combobox.Root multiple={false} defaultValue="jp">
+        {(state) => (
+          <>
+            {shape(state.value)}
+            <Combobox.Input aria-label="Country" />
+          </>
+        )}
+      </Combobox.Root>,
+    );
+    expect(shapeEl()).toHaveTextContent("one");
+    expect(deprecations(warnings)).toBe(1);
+  });
+
+  it("changing `multiple` after mount warns as a mode switch and is ignored", () => {
+    silenceWarnings();
+    const errors = silenceErrors();
+    const ui = (multiple: boolean) => (
+      <Combobox.Root multiple={multiple as true}>
+        {(state) => (
+          <>
+            {shape(state.value)}
+            <Combobox.Input aria-label="Country" />
+          </>
+        )}
+      </Combobox.Root>
+    );
+    const { rerender } = render(ui(true));
+    rerender(ui(false));
+    expect(
+      errors.mock.calls.some((c) =>
+        String(c[0]).startsWith("Combobox.Root: `selectionMode` changed after mount"),
+      ),
+    ).toBe(true);
+    expect(shapeEl()).toHaveTextContent("list");
   });
 });

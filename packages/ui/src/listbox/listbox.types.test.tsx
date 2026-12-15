@@ -40,7 +40,7 @@ describe("Listbox value types", () => {
   it("multiple: `value` is a list, `next` an array, the details carry added / removed", () => {
     const multiple = (
       <Listbox.Root
-        multiple
+        selectionMode="multiple"
         value={plans}
         valueChangeAction={(next, details) => {
           expectTypeOf(next).toEqualTypeOf<Plan[]>();
@@ -59,11 +59,11 @@ describe("Listbox value types", () => {
     void multiple;
   });
 
-  it("`multiple` narrows: a list without it, or one value with it, is an error", () => {
+  it("`selectionMode` narrows: a list without it, or one value with it, is an error", () => {
     // @ts-expect-error A single Listbox holds one value.
     const a = <Listbox.Root value={plans} />;
     // @ts-expect-error A multiple Listbox holds a list.
-    const b = <Listbox.Root multiple value={plan} />;
+    const b = <Listbox.Root selectionMode="multiple" value={plan} />;
     void [a, b];
   });
 
@@ -79,7 +79,7 @@ describe("Listbox value types", () => {
     }
     function TypedMultiple() {
       const [value, setValue] = useState<string[]>([]);
-      return <Listbox.Root multiple value={value} valueChangeAction={setValue} />;
+      return <Listbox.Root selectionMode="multiple" value={value} valueChangeAction={setValue} />;
     }
     void [untyped, Typed, TypedMultiple];
   });
@@ -95,5 +95,45 @@ describe("Listbox value types", () => {
       />
     );
     void option;
+  });
+});
+
+// Conventions 3.1, listbox.md 3: the deprecated `multiple` alias still compiles and narrows.
+describe("Listbox deprecated `multiple` alias (types)", () => {
+  it("`<Listbox.Root multiple>` narrows `value`, the action and the state to lists", () => {
+    const el = (
+      <Listbox.Root
+        multiple
+        value={plans}
+        valueChangeAction={(next, details) => {
+          expectTypeOf(next).toEqualTypeOf<Plan[]>();
+          expectTypeOf(details).toEqualTypeOf<
+            ListboxMultipleValueChangeDetails<Plan> & Rejectable
+          >();
+        }}
+      >
+        {(state) => {
+          expectTypeOf(state).toEqualTypeOf<ListboxRootState<readonly Plan[]>>();
+          return null;
+        }}
+      </Listbox.Root>
+    );
+    function Setter() {
+      const [value, setValue] = useState<string[]>([]);
+      return <Listbox.Root multiple value={value} valueChangeAction={setValue} />;
+    }
+    const both = <Listbox.Root multiple selectionMode="multiple" defaultValue={["a"]} />;
+    const singleFalse = <Listbox.Root multiple={false} defaultValue="a" />;
+    void [el, Setter, both, singleFalse];
+  });
+
+  it('`multiple` with `selectionMode="single"`, or with one value, is an error', () => {
+    // @ts-expect-error `multiple` contradicts `selectionMode="single"`.
+    const contradiction = <Listbox.Root multiple selectionMode="single" />;
+    // @ts-expect-error `multiple` takes a list.
+    const oneValue = <Listbox.Root multiple value={plan} />;
+    // @ts-expect-error `multiple={false}` is single mode: no list.
+    const falseList = <Listbox.Root multiple={false} value={plans} />;
+    void [contradiction, oneValue, falseList];
   });
 });

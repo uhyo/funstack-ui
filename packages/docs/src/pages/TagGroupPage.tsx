@@ -26,13 +26,13 @@ export function TagGroupPage() {
         <TagGroupLabels />
       </Example>
 
-      <Callout title="TagGroup or Combobox multiple">
+      <Callout title="TagGroup or Combobox in multiple mode">
         <p>
           To let the user <em>add</em> tags (pick from a list, or type free text), use{" "}
-          <a href="/components/combobox">Combobox</a> with <code>multiple</code>: its chips are the
-          selection of the input, with one Tab stop and the arrow keys between them. TagGroup shows
-          tags that come from elsewhere and removes them; it holds no value and renders no hidden
-          inputs.
+          <a href="/components/combobox">Combobox</a> with <code>selectionMode="multiple"</code>:
+          its chips are the selection of the input, with one Tab stop and the arrow keys between
+          them. TagGroup shows tags that come from elsewhere and removes them; it holds no value and
+          renders no hidden inputs.
         </p>
       </Callout>
 

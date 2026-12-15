@@ -21,7 +21,7 @@ import { resolveFieldDefaults, useFieldValueChange } from "../internal/form/use-
 import type { ChangeAction, ChangeReason, InferredValue, StateValue } from "../internal/types.js";
 import { transitionTypes } from "../internal/transition-types.js";
 import { useControllableAction } from "../internal/action/use-controllable-action.js";
-import { useDevWarning } from "../internal/use-dev-warning.js";
+import { useDevAdvice, useDevWarning } from "../internal/use-dev-warning.js";
 import { useLatest } from "../internal/use-latest.js";
 import { popoverDetails, usePopoverRoot } from "../internal/overlay/use-overlay-root.js";
 import { resolveStateValue } from "../internal/use-render.js";
@@ -73,6 +73,7 @@ import type {
   ComboboxRootBaseProps,
   ComboboxRootSingleProps,
   ComboboxRootMultipleProps,
+  ComboboxRootDeprecatedMultipleProps,
   ComboboxRootProps,
 } from "./combobox-root-types.js";
 
@@ -95,6 +96,8 @@ type CustomValueGuard<V> =
 
 /** Both variants as one shape, for the implementation. */
 interface InternalProps extends ComboboxRootBaseProps {
+  selectionMode?: "single" | "multiple";
+  /** Deprecated alias of `selectionMode="multiple"` (design 15.2). */
   multiple?: boolean;
   value?: string | null | readonly string[];
   defaultValue?: string | null | readonly string[];
@@ -135,9 +138,9 @@ interface TextRecord {
  * any transition). The results render from `useDeferredValue(inputValue)`; the active option is
  * urgent virtual focus (`aria-activedescendant`); the listbox is a `popover="auto"` opened by the
  * library with the input as `source`. Renders no DOM, except one `<input type="hidden">` when
- * `name` is given (with `multiple`, one per value: design 15.8).
+ * `name` is given (in multiple mode, one per value: design 15.8).
  *
- * With `multiple` (fixed at mount, design 15) the selection is a set under the shared set-valued
+ * In multiple mode (fixed at mount, design 15) the selection is a set under the shared set-valued
  * rules (`useMultipleSelection`), a pick toggles the option, clears the text and leaves the
  * listbox open, and the chips (`Combobox.Chips`) render from the optimistic value.
  *
@@ -145,6 +148,9 @@ interface TextRecord {
  */
 export function ComboboxRoot<V extends {} = string>(
   props: ComboboxRootMultipleProps<V & string> & CustomValueGuard<V>,
+): ReactNode;
+export function ComboboxRoot<V extends {} = string>(
+  props: ComboboxRootDeprecatedMultipleProps<V & string> & CustomValueGuard<V>,
 ): ReactNode;
 export function ComboboxRoot<V extends {} = string>(
   props: ComboboxRootSingleProps<V & string> & CustomValueGuard<V>,
@@ -172,11 +178,16 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
   } = props;
 
   // The mode is fixed at mount (design 15.2): the selection hook below is built for it.
+  // `multiple` is the deprecated alias; `selectionMode` wins when both are given.
   const multiple = useMountFixed(
-    props.multiple === true,
+    (props.selectionMode ?? (props.multiple === true ? "multiple" : "single")) === "multiple",
     isDev &&
-      "Combobox.Root: `multiple` changed after mount. Switching between single and multiple " +
-        "selection is not supported; the combobox keeps the mode it mounted with.",
+      "Combobox.Root: `selectionMode` changed after mount. Switching between single and " +
+        "multiple selection is not supported; the combobox keeps the mode it mounted with.",
+  );
+  useDevAdvice(
+    props.multiple !== undefined,
+    isDev && 'Combobox.Root: "multiple" is deprecated. Use selectionMode="multiple".',
   );
   const value = multiple ? undefined : (valueProp as string | null | undefined);
   const defaultValue = multiple ? undefined : (defaultValueProp as string | null | undefined);
@@ -376,7 +387,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
   };
 
   // `multiple` (design 15.4): the set-valued selection. Idle in single mode, as the hook above is
-  // with `multiple` (hooks are unconditional; the mode is fixed at mount).
+  // in multiple mode (hooks are unconditional; the mode is fixed at mount).
   const multi = useMultipleSelection<{ custom: boolean }>({
     component: "combobox",
     part: "Combobox.Root",
@@ -691,7 +702,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     popover.requestClose(event, "activate");
   };
 
-  /** A pick with `multiple` (design 15.3): toggle, clear the text, leave the listbox open. */
+  /** A pick in multiple mode (design 15.3): toggle, clear the text, leave the listbox open. */
   const acceptMultiple = (optionValue: string, event: Event): void => {
     if (disabled || readOnly) return;
     const entry = registry.items.get(optionValue);
@@ -984,7 +995,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     chips,
   };
 
-  // The form value (design 11.1, 15.8): one hidden input, or with `multiple` one per value, in
+  // The form value (design 11.1, 15.8): one hidden input, or in multiple mode one per value, in
   // value order. An empty multiple selection keeps one nameless input, which posts nothing but is
   // the form-associated element of the reset listener and an enclosing Field. A disabled Combobox
   // (its own prop or the Field's) is not submitted: the hidden inputs are `disabled` too

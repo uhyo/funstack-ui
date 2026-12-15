@@ -54,7 +54,7 @@ function People({
   return (
     <Frame>
       {multiple ? (
-        <Listbox.Root multiple>
+        <Listbox.Root selectionMode="multiple">
           <Listbox.Label>People</Listbox.Label>
           <Listbox.List style={style}>{options}</Listbox.List>
         </Listbox.Root>
@@ -161,7 +161,7 @@ describe("Listbox (browser)", () => {
           <button type="button" data-testid="remove" onClick={() => setItems(items.slice(1))}>
             Remove first
           </button>
-          <Listbox.Root multiple>
+          <Listbox.Root selectionMode="multiple">
             <Listbox.List aria-label="Fruits">
               {items.map((f) => (
                 <Listbox.Option key={f} value={f} data-testid={`opt-${f}`}>
@@ -203,7 +203,7 @@ describe("Listbox (browser)", () => {
             >
               Reverse
             </button>
-            <Listbox.Root multiple defaultValue={["Cherry"]}>
+            <Listbox.Root selectionMode="multiple" defaultValue={["Cherry"]}>
               <Listbox.List aria-label="Fruits">
                 {items.map((f) => (
                   <Listbox.Option key={f} value={f} data-testid={`opt-${f}`}>
@@ -304,7 +304,7 @@ describe("Listbox (browser)", () => {
     it("axe: no violation for a multiple List with a selection, a group and a disabled option", async () => {
       render(
         <div data-testid="box">
-          <Listbox.Root multiple defaultValue={["a"]} required>
+          <Listbox.Root selectionMode="multiple" defaultValue={["a"]} required>
             <Listbox.Label>Letters</Listbox.Label>
             <Listbox.List>
               <Listbox.Group>
@@ -328,7 +328,7 @@ describe("Listbox (browser)", () => {
       const many = Array.from({ length: 3000 }, (_, i) => `item-${i}`);
       const rendered: string[] = [];
       render(
-        <Listbox.Root multiple>
+        <Listbox.Root selectionMode="multiple">
           <Listbox.List aria-label="Many" style={{ maxBlockSize: "20rem", overflow: "auto" }}>
             {many.map((v) => (
               <Listbox.Option key={v} value={v} data-testid={`opt-${v}`}>

@@ -19,7 +19,7 @@ export interface HiddenValuesProps {
 }
 
 /**
- * The form value of a set-valued Root that has no form element of its own, Combobox `multiple`
+ * The form value of a set-valued Root that has no form element of its own, Combobox in multiple mode
  * and MultiSelect (design/components/combobox.md 15.8, multi-select.md B.10; conventions 1.1):
  * one `<input type="hidden" name value>` per value, in value order. An empty selection keeps one
  * nameless input, which posts nothing but is still the form-associated element of the reset

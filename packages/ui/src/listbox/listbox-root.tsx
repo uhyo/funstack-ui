@@ -30,6 +30,7 @@ import type {
   StateValue,
 } from "../internal/types.js";
 import { useLatest } from "../internal/use-latest.js";
+import { useDevAdvice } from "../internal/use-dev-warning.js";
 import { useMountFixed } from "../internal/use-mount-fixed.js";
 import { usePartPresence } from "../internal/use-part-presence.js";
 import { resolveStateValue } from "../internal/use-render.js";
@@ -57,7 +58,7 @@ export interface ListboxValueChangeDetails extends ActionDetails {
   readonly reason: ChangeReason;
 }
 
-/** Details passed as the second argument of `Listbox.Root multiple`'s `valueChangeAction`. */
+/** Details passed as the second argument of `Listbox.Root selectionMode="multiple"`'s `valueChangeAction`. */
 export interface ListboxMultipleValueChangeDetails<
   V extends string = string,
 > extends ListboxValueChangeDetails {
@@ -131,10 +132,13 @@ export interface ListboxRootCommonProps {
  */
 export interface ListboxRootSingleProps<V extends string = string> extends ListboxRootCommonProps {
   /**
-   * `true` switches to multiple selection (see `ListboxRootMultipleProps`). Fixed at mount.
+   * One value (the default). `"multiple"` switches to a list of values (see
+   * `ListboxRootMultipleProps`). Fixed at mount.
    *
-   * @defaultValue `false`
+   * @defaultValue `"single"`
    */
+  selectionMode?: "single";
+  /** @deprecated Use `selectionMode`. Removed before 1.0. */
   multiple?: false;
   /** Controlled selection. `null`: nothing selected. `undefined`: uncontrolled. */
   value?: V | null;
@@ -154,7 +158,7 @@ export interface ListboxRootSingleProps<V extends string = string> extends Listb
 }
 
 /**
- * Props of `Listbox.Root multiple`: the selection is a list of values in pick order. A click,
+ * Props of `Listbox.Root selectionMode="multiple"`: the selection is a list of values in pick order. A click,
  * Space or Enter toggles an option; Shift+arrow, Shift+click, Shift+Space and Ctrl+A / Meta+A
  * extend.
  *
@@ -164,7 +168,9 @@ export interface ListboxRootMultipleProps<
   V extends string = string,
 > extends ListboxRootCommonProps {
   /** The selection is a list of values. Fixed at mount. */
-  multiple: true;
+  selectionMode: "multiple";
+  /** @deprecated Use `selectionMode="multiple"`. Removed before 1.0. */
+  multiple?: true;
   /** Controlled selection. `[]`: nothing selected. `undefined`: uncontrolled. Duplicates are ignored. */
   value?: readonly V[];
   /**
@@ -189,16 +195,33 @@ export interface ListboxRootMultipleProps<
 }
 
 /**
- * Props of `Listbox.Root`, discriminated on `multiple`.
+ * The deprecated spelling of the multiple variant, `<Listbox.Root multiple>` (listbox.md 3):
+ * `multiple: true` required, `selectionMode` optional. Kept through the beta so existing code
+ * compiles (editors strike `multiple` through); not exported under a name of its own.
+ */
+type ListboxRootDeprecatedMultipleProps<V extends string = string> = Omit<
+  ListboxRootMultipleProps<V>,
+  "selectionMode" | "multiple"
+> & {
+  selectionMode?: "multiple";
+  /** @deprecated Use `selectionMode="multiple"`. Removed before 1.0. */
+  multiple: true;
+};
+
+/**
+ * Props of `Listbox.Root`, discriminated on `selectionMode`.
  *
  * @see https://ui.funstack.work/components/listbox
  */
 export type ListboxRootProps<V extends string = string> =
   | ListboxRootSingleProps<V>
-  | ListboxRootMultipleProps<V>;
+  | ListboxRootMultipleProps<V>
+  | ListboxRootDeprecatedMultipleProps<V>;
 
 /** Both modes' props as the implementation reads them. */
 type InternalProps = ListboxRootCommonProps & {
+  selectionMode?: "single" | "multiple";
+  /** Deprecated alias of `selectionMode="multiple"` (listbox.md 3). */
   multiple?: boolean;
   value?: string | null | readonly string[];
   defaultValue?: string | null | readonly string[];
@@ -217,7 +240,7 @@ const NO_VALUES: readonly string[] = [];
 
 /**
  * Owns an inline listbox (design/components/listbox.md, design/collection.md): the selection (a
- * transition with `useOptimistic`; with `multiple` a set in pick order under the shared
+ * transition with `useOptimistic`; in multiple mode a set in pick order under the shared
  * set-valued rules), the item registry, the real-focus strategy (the focused option is the
  * active one; nothing about it is React state), the range anchor and the form-reset listener.
  * Renders no DOM, except the hidden inputs when `name` is given.
@@ -228,17 +251,25 @@ export function ListboxRoot<V extends {} = string>(
   props: ListboxRootMultipleProps<V & string>,
 ): ReactNode;
 export function ListboxRoot<V extends {} = string>(
+  props: ListboxRootDeprecatedMultipleProps<V & string>,
+): ReactNode;
+export function ListboxRoot<V extends {} = string>(
   props: ListboxRootSingleProps<V & string>,
 ): ReactNode;
 export function ListboxRoot<V extends string = string>(props: ListboxRootProps<V>): ReactNode;
 export function ListboxRoot(publicProps: ListboxRootProps) {
   const props = publicProps as InternalProps;
   const { orientation = "vertical", loop = false, form, children } = props;
+  // `multiple` is the deprecated alias; `selectionMode` wins when both are given (listbox.md 3).
   const multiple = useMountFixed(
-    props.multiple === true,
+    (props.selectionMode ?? (props.multiple === true ? "multiple" : "single")) === "multiple",
     isDev &&
-      "Listbox.Root: `multiple` changed after mount. It selects the value type and is read once; " +
-        "render a new Root (a different `key`) to switch modes.",
+      "Listbox.Root: `selectionMode` changed after mount. It selects the value type and is read " +
+        "once; render a new Root (a different `key`) to switch modes.",
+  );
+  useDevAdvice(
+    props.multiple !== undefined,
+    isDev && 'Listbox.Root: "multiple" is deprecated. Use selectionMode="multiple".',
   );
 
   // Inside a Field.Root (listbox.md 7): `name`, `disabled`, `required` and `readOnly` default

@@ -36,7 +36,7 @@ export interface ComboboxKeyboardOptions {
    * text, when the text differs from it. Returns whether it wrote.
    */
   readonly revertText: (event: Event) => boolean;
-  /** With `multiple` (design 15.6): the keys that differ, and the chips. */
+  /** In multiple mode (design 15.6): the keys that differ, and the chips. */
   readonly multiple: ComboboxMultipleKeys | undefined;
 }
 

@@ -544,7 +544,7 @@ describe("Field references: consumer tokens and the part lifecycle (#217)", () =
       return (
         <Field.Root name="f">
           {label && <Field.Label>Countries</Field.Label>}
-          <Combobox.Root multiple defaultValue={["a"]}>
+          <Combobox.Root selectionMode="multiple" defaultValue={["a"]}>
             <Combobox.Chips data-testid="chips">
               {({ value }) =>
                 value.map((v) => (

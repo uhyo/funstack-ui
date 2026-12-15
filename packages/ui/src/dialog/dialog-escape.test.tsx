@@ -381,7 +381,7 @@ describe("non-modal Dialog Escape (#177)", () => {
         mode="uncontrolled"
         modal={false}
         content={
-          <Combobox.Root multiple defaultValue={["jp", "fr"]}>
+          <Combobox.Root selectionMode="multiple" defaultValue={["jp", "fr"]}>
             <Combobox.Label>Countries</Combobox.Label>
             <Combobox.Chips>
               {({ value }) =>

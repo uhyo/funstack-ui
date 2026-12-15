@@ -23,9 +23,9 @@ const isDev = process.env.NODE_ENV !== "production";
 
 /** State of `Combobox.Input`, passed to the function forms of `className`, `style` and `render`. */
 export interface ComboboxInputState {
-  /** Optimistic selection; always `null` with `multiple` (read `values`). */
+  /** Optimistic selection; always `null` in multiple mode (read `values`). */
   readonly value: string | null;
-  /** Optimistic selection as a list: pick order with `multiple`, `[value]` or `[]` otherwise. */
+  /** Optimistic selection as a list: pick order in multiple mode, `[value]` or `[]` otherwise. */
   readonly values: readonly string[];
   /** The urgent text. */
   readonly inputValue: string;
@@ -36,8 +36,8 @@ export interface ComboboxInputState {
   /** The results shown are for an older text. */
   readonly stale: boolean;
   /**
-   * Nothing is selected (`data-empty`): the optimistic value is `null`, or has no entries with
-   * `multiple`. "Has a value" is `:not([data-empty])`.
+   * Nothing is selected (`data-empty`): the optimistic value is `null`, or has no entries in
+   * multiple mode. "Has a value" is `:not([data-empty])`.
    */
   readonly empty: boolean;
   /** The Root's `disabled` (or the Field's). */
@@ -78,7 +78,7 @@ export interface ComboboxInputProps extends Omit<
   | "children"
 > {
   /**
-   * Native `required`: empty text is `valueMissing`. With `multiple` it means "at least one
+   * Native `required`: empty text is `valueMissing`. In multiple mode it means "at least one
    * value": native `required` is rendered only while the selection is empty, and
    * `aria-required="true"` always.
    */
@@ -106,7 +106,7 @@ export interface ComboboxInputProps extends Omit<
  * listbox is shown captures the pointer to the Popup, so it is no light dismiss), `data-open`,
  * `data-pending`, `data-empty`, `data-stale`, `data-disabled`; inside a `Field.Root` (whose
  * control id it takes) also `required` (own or the Field's), `aria-describedby` (token-merged),
- * `aria-invalid` and `data-invalid`; with `multiple`, `required` (only while nothing is selected)
+ * `aria-invalid` and `data-invalid`; in multiple mode, `required` (only while nothing is selected)
  * and `aria-required`. `onFocusCapture` passes through.
  *
  * @see https://ui.funstack.work/components/combobox

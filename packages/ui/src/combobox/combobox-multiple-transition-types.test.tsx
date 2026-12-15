@@ -1,4 +1,4 @@
-// View Transition types of a `Combobox.Root multiple` value dispatch (design 15.4, conventions
+// View Transition types of a `Combobox.Root selectionMode="multiple"` value dispatch (design 15.4, conventions
 // 5.3): fsui-combobox plus -select when something is added, -deselect when something is removed.
 // The pick rows come from the value-action suite (driver __tests__/drivers/combobox-multiple.tsx);
 // see __tests__/transition-type-spy.ts.
@@ -21,7 +21,13 @@ describe("Combobox multiple transition types", () => {
   it("a form reset that adds and removes adds both; Clear adds -deselect only", async () => {
     render(
       <form data-testid="form">
-        <Combobox.Root multiple name="c" defaultValue={["jp"]} open onOpenChange={() => {}}>
+        <Combobox.Root
+          selectionMode="multiple"
+          name="c"
+          defaultValue={["jp"]}
+          open
+          onOpenChange={() => {}}
+        >
           <Combobox.Label>Countries</Combobox.Label>
           <Combobox.Input />
           <Combobox.Clear aria-label="Clear" data-testid="clear" />

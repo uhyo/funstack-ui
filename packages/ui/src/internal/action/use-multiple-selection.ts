@@ -9,7 +9,7 @@ import { applyPatch, EMPTY_SET, setsEqual } from "../value-set.js";
 import type { SetPatch, ValueSet } from "../value-set.js";
 
 /**
- * The details of a set-valued listbox selection (Combobox `multiple`, MultiSelect): the reason,
+ * The details of a set-valued listbox selection (Combobox in multiple mode, MultiSelect): the reason,
  * the diff, and the component's own fields (`Extra`; Combobox: `custom`).
  */
 export type MultipleSelectionDetails<Extra extends object> = ActionDetails & {
@@ -64,7 +64,7 @@ export interface MultipleSelection<Extra extends object> {
 }
 
 /**
- * The set-valued selection of a listbox component, `Combobox.Root multiple` and
+ * The set-valued selection of a listbox component, `Combobox.Root selectionMode="multiple"` and
  * `MultiSelect.Root` (design/components/combobox.md 15.4, multi-select.md B.6): a set-valued
  * owner under the shared rules (conventions 2.2, 2.5, 3.3), with CheckboxGroup's machinery. The
  * patch reducer re-bases stacked optimistic changes and replays the resolved ones in dispatch

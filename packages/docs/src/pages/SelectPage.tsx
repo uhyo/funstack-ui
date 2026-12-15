@@ -684,7 +684,7 @@ const { violations } = await axe.analyze();`}</CodeBlock>
         </li>
         <li>
           A searchable list with removable chips:{" "}
-          <a href="/components/combobox#multiple">Combobox multiple</a>.
+          <a href="/components/combobox#multiple">Combobox in multiple mode</a>.
         </li>
       </ul>
     </DocPage>

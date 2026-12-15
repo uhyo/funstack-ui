@@ -66,7 +66,7 @@ function Box({
   required?: boolean;
 }) {
   return (
-    <Combobox.Root multiple name="countries" {...root}>
+    <Combobox.Root selectionMode="multiple" name="countries" {...root}>
       <Combobox.Label>Countries</Combobox.Label>
       <div>
         <Combobox.Chips data-testid="chips" style={{ display: "inline" }}>

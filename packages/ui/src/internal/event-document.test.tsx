@@ -105,7 +105,7 @@ describe("a React root on the document (#215)", () => {
   it("Combobox.Chips: focus on a chip reads the page's document", async () => {
     const { doc, errors, added } = await hydrateOnDocument(
       <Page>
-        <Combobox.Root multiple defaultValue={["jp"]}>
+        <Combobox.Root selectionMode="multiple" defaultValue={["jp"]}>
           <Combobox.Label>Countries</Combobox.Label>
           <Combobox.Chips>
             {({ value }) =>

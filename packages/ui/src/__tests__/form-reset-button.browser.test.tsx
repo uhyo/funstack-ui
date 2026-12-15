@@ -194,7 +194,7 @@ describe("a real reset button", () => {
     it("multiple: restores the default values and empties the text", async () => {
       render(
         <Form>
-          <Combobox.Root name="country" multiple defaultValue={["jp"]}>
+          <Combobox.Root name="country" selectionMode="multiple" defaultValue={["jp"]}>
             <Combobox.Input data-testid="input" aria-label="Country" />
             <Countries />
           </Combobox.Root>

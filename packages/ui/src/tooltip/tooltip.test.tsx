@@ -503,7 +503,7 @@ describe("Keyboard", () => {
     render(
       <>
         <Harness />
-        <Combobox.Root multiple defaultValue={["jp", "fr"]}>
+        <Combobox.Root selectionMode="multiple" defaultValue={["jp", "fr"]}>
           <Combobox.Label>Countries</Combobox.Label>
           <Combobox.Chips>
             {({ value }) =>

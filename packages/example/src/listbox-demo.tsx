@@ -49,7 +49,7 @@ function Assignees() {
       <h3>Assignees (multiple, options load, slow saves, filter removes the focused option)</h3>
       <DemoErrorBoundary className="lb-error-box">
         <Listbox.Root
-          multiple
+          selectionMode="multiple"
           name="assignees"
           defaultValue={["bo"]}
           valueChangeAction={async (_next, { added, removed }) => {

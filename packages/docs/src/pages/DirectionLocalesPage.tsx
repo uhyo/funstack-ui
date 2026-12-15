@@ -95,7 +95,7 @@ export function DirectionLocalesPage() {
             "the popup or its parent popup; the Trigger; the scroller",
           ],
           [
-            "[Combobox](/components/combobox) `multiple`",
+            "[Combobox](/components/combobox) in multiple mode",
             "the inline-start arrow from the input to the chips, and arrows between chips",
             "the input; the chip",
           ],
@@ -230,7 +230,7 @@ export async function UploadStatus({ done }: { done: number }) {
         rows={[
           [
             "[Combobox](/components/combobox#props)",
-            '`"No results"`, `"1 result"`, `"N results"`; `"Japan removed"` with `multiple`',
+            '`"No results"`, `"1 result"`, `"N results"`; `"Japan removed"` in multiple mode',
             "`announce`, `announceRemoved` on the Root",
           ],
           [

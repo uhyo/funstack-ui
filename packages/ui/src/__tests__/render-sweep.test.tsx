@@ -586,7 +586,7 @@ const TREES: readonly SweepTree[] = [
   {
     name: "Combobox (multiple, chips)",
     ui: (r) => (
-      <Combobox.Root multiple defaultValue={["jp"]} defaultOpen>
+      <Combobox.Root selectionMode="multiple" defaultValue={["jp"]} defaultOpen>
         <Combobox.Label>Countries</Combobox.Label>
         <Combobox.Chips render={r("Combobox.Chips", "div")}>
           <Combobox.Chip value="jp" render={r("Combobox.Chip", "div")}>
@@ -1343,7 +1343,12 @@ const UNAVAILABLE_ROWS: readonly UnavailableRow[] = [
     part: "Combobox.ChipRemove",
     sources: ["owner", "element"],
     ui: (a) => (
-      <Combobox.Root multiple defaultValue={["jp"]} disabled={a.owner} valueChangeAction={a.action}>
+      <Combobox.Root
+        selectionMode="multiple"
+        defaultValue={["jp"]}
+        disabled={a.owner}
+        valueChangeAction={a.action}
+      >
         <Combobox.Label>Countries</Combobox.Label>
         <Combobox.Chips>
           <Combobox.Chip value="jp">

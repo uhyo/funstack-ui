@@ -54,7 +54,7 @@ export function createListboxKeyDown({
     const list = focus.containerRef.current;
     if (list === null) return;
 
-    // Ctrl+A / Meta+A: the one modified key a collection takes, with `multiple` only (17.7).
+    // Ctrl+A / Meta+A: the one modified key a collection takes, in multiple mode only (17.7).
     if (
       (key === "a" || key === "A") &&
       (event.ctrlKey || event.metaKey) &&

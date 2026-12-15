@@ -152,7 +152,7 @@ describe.each([
   it(`Listbox: checkValidity() ${fallback ? "focuses the List" : "leaves the focus"}; a submission attempt focuses it`, async () => {
     render(
       <TestForm>
-        <Listbox.Root name="fruits" multiple required aria-label="Fruits">
+        <Listbox.Root name="fruits" selectionMode="multiple" required aria-label="Fruits">
           <Listbox.List data-testid="list">
             <Listbox.Option value="apple">Apple</Listbox.Option>
             <Listbox.Option value="pear">Pear</Listbox.Option>

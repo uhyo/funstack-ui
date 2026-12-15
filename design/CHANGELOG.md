@@ -24699,3 +24699,13 @@ that names `MultiSelect`) is untouched.
 > is marked deprecated in the types and will be removed before 1.0. Replace `<Combobox.Root
 > multiple>` with `<Combobox.Root selectionMode="multiple">`, and the same on `Listbox.Root`.
 > Nothing else changes. `exclusive` on Accordion and ToggleGroup is not affected.
+
+## 2026-12-15, #319: the `multiple` deprecation warning is advice
+
+Found while implementing the rename step of "2026-12-15, #319: `selectionMode` replaces
+`multiple`; Tree accepted": the rule said "one development warning" without its level.
+**Amended** conventions 3.1 (the `multiple` paragraph) and 9.5 (the advice list): the warning
+is advice, `console.warn` (`useDevAdvice`), because the Root does what was asked. The mode
+switch after mount (either prop) stays a `console.error` through `useMountFixed`, now naming
+`selectionMode`. The deprecated union member is exported from `combobox-root-types.ts` for the
+Root's overloads but not from the package entry; Listbox keeps it module-local.
