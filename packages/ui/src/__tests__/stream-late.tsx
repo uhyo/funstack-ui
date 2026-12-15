@@ -70,9 +70,10 @@ export async function streamLate(
   // engine is slower to start (WebKit in CI), bounded.
   await nextFrame();
   await nextFrame();
-  for (let i = 0; i < 200; i++) {
+  for (let i = 0; ; i++) {
     const shell = container.firstElementChild;
     if (shell === null || isHydrated(shell)) break;
+    if (i === 200) throw new Error("streamLate: the shell has not hydrated after 200 frames");
     await nextFrame();
   }
   return {

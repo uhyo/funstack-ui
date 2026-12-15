@@ -15,6 +15,7 @@ import {
   hydrationGate,
 } from "../__tests__/helpers.js";
 import {
+  eventually,
   hydrateLate,
   isHydrated,
   nativeClick,
@@ -141,25 +142,27 @@ describe("Listbox: a dehydrated boundary in the List keeps its server HTML (coll
     expect(byValue("c")).toHaveAttribute("aria-selected", "true");
     await withRealScheduler(async () => {
       nativeClick(byValue("a"));
-      await realTime(2);
-      expect(byValue("a")).toHaveAttribute("aria-selected", "true");
-      expect(byValue("a")).toHaveAttribute("data-pending");
+      await eventually(() => {
+        expect(byValue("a")).toHaveAttribute("aria-selected", "true");
+        expect(byValue("a")).toHaveAttribute("data-pending");
+      });
       d.resolve();
       await realTime();
-      // The commit that ends the action changes the deferred snapshot in context, which waits
+      // The commit that ends the action changes the settled snapshot in context, which waits
       // for the boundary (collection.md 17.11 rule 5): still pending, no fallback.
       expect(byValue("a")).toHaveAttribute("data-pending");
       expect(sawFallback()).toBe(false);
       gate.open();
-      await realTime();
+      // The late Option hydrated with the server snapshot, then took the current selection.
+      await eventually(() => {
+        expect(byValue("a")).not.toHaveAttribute("data-pending");
+        expect(isHydrated(option("c"))).toBe(true);
+        expect(option("c")).toHaveAttribute("aria-selected", "false");
+        expect(byValue("a")).toHaveAttribute("aria-selected", "true");
+      });
     });
-    expect(byValue("a")).not.toHaveAttribute("data-pending");
     expect(sawFallback()).toBe(false);
     expect(errors).toEqual([]);
-    // The late Option hydrated with the server snapshot, then took the current selection.
-    expect(isHydrated(option("c"))).toBe(true);
-    expect(option("c")).toHaveAttribute("aria-selected", "false");
-    expect(byValue("a")).toHaveAttribute("aria-selected", "true");
   });
 
   it("the late content arrives during a pick: it hydrates once the action is over, with the current selection", async () => {
@@ -170,7 +173,7 @@ describe("Listbox: a dehydrated boundary in the List keeps its server HTML (coll
     });
     await withRealScheduler(async () => {
       nativeClick(byValue("b"));
-      await realTime(2);
+      await eventually(() => expect(byValue("b")).toHaveAttribute("data-pending"));
       gate.open();
       await realTime();
       // React holds the boundary's hydration while the async action is in flight (measured with
@@ -178,12 +181,13 @@ describe("Listbox: a dehydrated boundary in the List keeps its server HTML (coll
       expect(isHydrated(option("c"))).toBe(false);
       expect(option("c")).toHaveAttribute("aria-selected", "true");
       d.resolve();
-      await realTime();
+      await eventually(() => {
+        expect(isHydrated(option("c"))).toBe(true);
+        expect(option("c")).toHaveAttribute("aria-selected", "false");
+        expect(option("c")).not.toHaveAttribute("data-pending");
+        expect(byValue("b")).toHaveAttribute("aria-selected", "true");
+      });
     });
-    expect(isHydrated(option("c"))).toBe(true);
-    expect(option("c")).toHaveAttribute("aria-selected", "false");
-    expect(option("c")).not.toHaveAttribute("data-pending");
-    expect(byValue("b")).toHaveAttribute("aria-selected", "true");
     expect(sawFallback()).toBe(false);
     expect(errors).toEqual([]);
   });
@@ -199,18 +203,19 @@ describe("Listbox: a dehydrated boundary in the List keeps its server HTML (coll
     });
     await withRealScheduler(async () => {
       nativeClick(byValue("a"));
-      await realTime(2);
-      expect(byValue("a")).toHaveAttribute("aria-selected", "true");
+      await eventually(() => expect(byValue("a")).toHaveAttribute("aria-selected", "true"));
       d.resolve();
       await realTime();
       // The rollback is the action's transition commit: it waits for the boundary.
       expect(byValue("a")).toHaveAttribute("aria-selected", "true");
       expect(sawFallback()).toBe(false);
       gate.open();
-      await realTime();
+      await eventually(() => {
+        expect(isHydrated(option("c"))).toBe(true);
+        expect(byValue("a")).toHaveAttribute("aria-selected", "false");
+        expect(option("c")).toHaveAttribute("aria-selected", "true");
+      });
     });
-    expect(byValue("a")).toHaveAttribute("aria-selected", "false");
-    expect(option("c")).toHaveAttribute("aria-selected", "true");
     expect(sawFallback()).toBe(false);
     expect(errors).toEqual([]);
   });
@@ -223,17 +228,19 @@ describe("Listbox: a dehydrated boundary in the List keeps its server HTML (coll
     });
     await withRealScheduler(async () => {
       nativeClick(byValue("a"));
-      await realTime(2);
+      await eventually(() => expect(byValue("a")).toHaveAttribute("aria-selected", "true"));
       nativeClick(byValue("b"), { shiftKey: true });
-      await realTime(2);
-      expect(byValue("a")).toHaveAttribute("aria-selected", "true");
-      expect(byValue("b")).toHaveAttribute("aria-selected", "true");
+      await eventually(() => {
+        expect(byValue("a")).toHaveAttribute("aria-selected", "true");
+        expect(byValue("b")).toHaveAttribute("aria-selected", "true");
+      });
       expect(sawFallback()).toBe(false);
       gate.open();
-      await realTime();
+      await eventually(() => {
+        expect(isHydrated(option("d"))).toBe(true);
+        expect(option("d")).toHaveAttribute("aria-selected", "true");
+      });
     });
-    expect(isHydrated(option("d"))).toBe(true);
-    expect(option("d")).toHaveAttribute("aria-selected", "true");
     expect(sawFallback()).toBe(false);
     expect(errors).toEqual([]);
   });
@@ -269,15 +276,17 @@ describe("Listbox: a dehydrated boundary in the List keeps its server HTML (coll
     findPrefix();
     await withRealScheduler(async () => {
       setDisabled(true);
-      await realTime(2);
-      expect(screen.getByTestId("list")).toHaveAttribute("aria-disabled", "true");
-      expect(byValue("a")).toHaveAttribute("aria-disabled", "true");
+      await eventually(() => {
+        expect(screen.getByTestId("list")).toHaveAttribute("aria-disabled", "true");
+        expect(byValue("a")).toHaveAttribute("aria-disabled", "true");
+      });
       expect(sawFallback()).toBe(false);
       g.open();
-      await realTime();
+      await eventually(() => {
+        expect(isHydrated(option("c"))).toBe(true);
+        expect(option("c")).toHaveAttribute("aria-disabled", "true");
+      });
     });
-    expect(isHydrated(option("c"))).toBe(true);
-    expect(option("c")).toHaveAttribute("aria-disabled", "true");
     expect(sawFallback()).toBe(false);
     expect(errors).toEqual([]);
   });
@@ -355,8 +364,8 @@ describe("Listbox: a dehydrated boundary in the List keeps its server HTML (coll
 describe("Listbox: a pick renders the changed Options only (collection.md 17.8, 17.11)", () => {
   it("single: the store's render has the old and the new Option only; the views of no other; an arrow key renders none", async () => {
     // Profiler, grouped by commit: the store's render after the Root's commit has the changed
-    // Options only; the deferred pass (rule 4) then runs every Option's thin outer part, and no
-    // view. The Options' `className` function counts the views.
+    // Options only; the transition that ends the action (rule 4) runs every Option's thin outer
+    // part, and no view. The Options' `className` function counts the views.
     const commits = new Map<number, Set<string>>();
     const views = new Map<string, number>();
     const Counted = ({ value }: { value: string }) => (

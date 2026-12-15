@@ -16,6 +16,7 @@ import {
   hydrationGate,
 } from "../__tests__/helpers.js";
 import {
+  eventually,
   hydrateLate,
   isHydrated,
   nativeClick,
@@ -111,20 +112,21 @@ async function finish({
  * The same with an open or a close in flight: its transition waits for the boundary, which `act`
  * never resumes (`withRealScheduler`), so the gate opens under the real scheduler.
  */
-async function finishReal({
-  sawFallback,
-  errors,
-  gate,
-}: Awaited<ReturnType<typeof hydrateFiles>>): Promise<void> {
+async function finishReal(
+  { sawFallback, errors, gate }: Awaited<ReturnType<typeof hydrateFiles>>,
+  converged: () => void = () => {},
+): Promise<void> {
   expect(sawFallback()).toBe(false);
   expect(isHydrated(row("src/a"))).toBe(false);
   await withRealScheduler(async () => {
     gate.open();
-    await realTime();
+    await eventually(() => {
+      expect(isHydrated(row("src/a"))).toBe(true);
+      converged();
+    });
   });
   expect(sawFallback()).toBe(false);
   expect(errors).toEqual([]);
-  expect(isHydrated(row("src/a"))).toBe(true);
 }
 
 describe("Tree: a dehydrated boundary in a Group keeps its server HTML (collection.md 17.11)", () => {
@@ -144,32 +146,33 @@ describe("Tree: a dehydrated boundary in a Group keeps its server HTML (collecti
     const h = await hydrateFiles({});
     await withRealScheduler(async () => {
       nativeClick(ind("docs"));
+      await eventually(() => {
+        expect(row("docs")).toHaveAttribute("data-open");
+        expect(row("docs")).toHaveAttribute("data-pending");
+      });
       await realTime();
     });
     // The Row flips at once; the Group opens in the transition, which waits for the boundary
     // (the accepted cost, tree.md 8).
-    expect(row("docs")).toHaveAttribute("data-open");
     expect(row("docs")).toHaveAttribute("data-pending");
     expect(row("docs")).toHaveAttribute("aria-expanded", "false");
-    await finishReal(h);
-    expect(row("docs")).toHaveAttribute("aria-expanded", "true");
-    expect(row("docs")).not.toHaveAttribute("data-pending");
-    expect(screen.getByTestId("group-docs")).toBeInTheDocument();
+    await finishReal(h, () => {
+      expect(row("docs")).toHaveAttribute("aria-expanded", "true");
+      expect(row("docs")).not.toHaveAttribute("data-pending");
+      expect(screen.getByTestId("group-docs")).toBeInTheDocument();
+    });
   });
 
   it("a Row click closes and opens another branch (selectionMode none)", async () => {
     const h = await hydrateFiles({ defaultOpen: ["src", "docs"] });
     await withRealScheduler(async () => {
       nativeClick(row("docs"));
-      await realTime();
-      expect(row("docs")).not.toHaveAttribute("data-open");
+      await eventually(() => expect(row("docs")).not.toHaveAttribute("data-open"));
       expect(h.sawFallback()).toBe(false);
       nativeClick(row("docs"));
-      await realTime();
+      await eventually(() => expect(row("docs")).toHaveAttribute("data-open"));
     });
-    expect(row("docs")).toHaveAttribute("data-open");
-    await finishReal(h);
-    expect(row("docs")).toHaveAttribute("aria-expanded", "true");
+    await finishReal(h, () => expect(row("docs")).toHaveAttribute("aria-expanded", "true"));
   });
 
   it("a pick during the window; its commit and the late Rows' selection once the boundary hydrated", async () => {
@@ -181,19 +184,21 @@ describe("Tree: a dehydrated boundary in a Group keeps its server HTML (collecti
     } as Omit<FilesProps, "gate">);
     await withRealScheduler(async () => {
       nativeClick(row("readme"));
-      await realTime(2);
-      expect(row("readme")).toHaveAttribute("aria-selected", "true");
-      expect(row("readme")).toHaveAttribute("data-pending");
+      await eventually(() => {
+        expect(row("readme")).toHaveAttribute("aria-selected", "true");
+        expect(row("readme")).toHaveAttribute("data-pending");
+      });
       expect(h.sawFallback()).toBe(false);
       d.resolve();
       await realTime();
       // The commit that ends the action waits for the boundary (collection.md 17.11 rule 5).
       expect(row("readme")).toHaveAttribute("data-pending");
     });
-    await finishReal(h);
-    expect(row("readme")).not.toHaveAttribute("data-pending");
-    expect(row("src/a")).toHaveAttribute("aria-selected", "false");
-    expect(row("readme")).toHaveAttribute("aria-selected", "true");
+    await finishReal(h, () => {
+      expect(row("readme")).not.toHaveAttribute("data-pending");
+      expect(row("src/a")).toHaveAttribute("aria-selected", "false");
+      expect(row("readme")).toHaveAttribute("aria-selected", "true");
+    });
   });
 
   it("a rejected open rolls back once the boundary hydrated, without the fallback", async () => {
@@ -205,13 +210,15 @@ describe("Tree: a dehydrated boundary in a Group keeps its server HTML (collecti
     });
     await withRealScheduler(async () => {
       nativeClick(ind("docs"));
+      await eventually(() => expect(row("docs")).toHaveAttribute("data-open"));
       await realTime();
     });
     // The rollback is the action's transition commit: it waits for the boundary.
     expect(row("docs")).toHaveAttribute("data-open");
-    await finishReal(h);
-    expect(row("docs")).not.toHaveAttribute("data-open");
-    expect(row("docs")).toHaveAttribute("aria-expanded", "false");
+    await finishReal(h, () => {
+      expect(row("docs")).not.toHaveAttribute("data-open");
+      expect(row("docs")).toHaveAttribute("aria-expanded", "false");
+    });
   });
 
   it("* opens the sibling branches", async () => {
@@ -221,28 +228,26 @@ describe("Tree: a dehydrated boundary in a Group keeps its server HTML (collecti
       row("readme").dispatchEvent(
         new KeyboardEvent("keydown", { key: "*", bubbles: true, cancelable: true }),
       );
-      await realTime();
+      await eventually(() => expect(row("docs")).toHaveAttribute("data-open"));
     });
-    expect(row("docs")).toHaveAttribute("data-open");
-    await finishReal(h);
-    expect(row("docs")).toHaveAttribute("aria-expanded", "true");
+    await finishReal(h, () => expect(row("docs")).toHaveAttribute("aria-expanded", "true"));
   });
 
   it("closing the branch whose Group holds the boundary", async () => {
     const h = await hydrateFiles({});
     await withRealScheduler(async () => {
       nativeClick(ind("src"));
-      await realTime();
-      expect(row("src")).not.toHaveAttribute("data-open");
+      await eventually(() => expect(row("src")).not.toHaveAttribute("data-open"));
       expect(h.sawFallback()).toBe(false);
       h.gate.open();
-      await realTime();
+      // Closed once the boundary hydrated: its content left with the Group.
+      await eventually(() => {
+        expect(row("src")).toHaveAttribute("aria-expanded", "false");
+        expect(screen.queryByTestId("row-src/a")).toBeNull();
+      });
     });
     expect(h.sawFallback()).toBe(false);
     expect(h.errors).toEqual([]);
-    // Closed once the boundary hydrated: its content left with the Group.
-    expect(row("src")).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByTestId("row-src/a")).toBeNull();
   });
 
   it("function children of a Group creating the boundary: kept on a pick elsewhere", async () => {
@@ -271,9 +276,8 @@ describe("Tree: a dehydrated boundary in a Group keeps its server HTML (collecti
     const h = await hydrateLate(<App gate={fulfilledPromise()} />, <App gate={g.promise} />);
     await withRealScheduler(async () => {
       nativeClick(row("readme"));
-      await realTime(2);
+      await eventually(() => expect(row("readme")).toHaveAttribute("aria-selected", "true"));
     });
-    expect(row("readme")).toHaveAttribute("aria-selected", "true");
     await finishReal({ ...h, gate: g });
   });
 });

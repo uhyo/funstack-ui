@@ -1,6 +1,7 @@
 // Selective hydration with a Suspense boundary kept dehydrated (design/collection.md 17.11): the
 // server renders the boundary's content, the client hydrates a tree in which that content
 // suspends, and the row watches whether React threw the server HTML away for the fallback.
+import { vi } from "vitest";
 import { act } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { hydrateRoot } from "react-dom/client";
@@ -89,6 +90,15 @@ export async function withRealScheduler(body: () => Promise<void>): Promise<void
   } finally {
     env.IS_REACT_ACT_ENVIRONMENT = previous;
   }
+}
+
+/**
+ * Retries `assertion` until it passes, bounded (2 s): for what must happen under the real
+ * scheduler. A row that checks that something has *not* happened yet waits a fixed `realTime`
+ * instead.
+ */
+export async function eventually(assertion: () => void): Promise<void> {
+  await vi.waitFor(assertion, { timeout: 2000, interval: 10 });
 }
 
 /** Real time for React's scheduler to run: `rounds` timeouts of 20 ms. */

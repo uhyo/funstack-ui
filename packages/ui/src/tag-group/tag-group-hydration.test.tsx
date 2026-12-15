@@ -14,6 +14,7 @@ import {
   hydrationGate,
 } from "../__tests__/helpers.js";
 import {
+  eventually,
   hydrateLate,
   isHydrated,
   nativeClick,
@@ -133,16 +134,14 @@ describe("TagGroup: a dehydrated boundary in the List keeps its server HTML (col
     const h = await hydrateLate(<App gate={fulfilledPromise()} />, <App gate={g.promise} />);
     await withRealScheduler(async () => {
       nativeClick(rm("bug"));
-      await realTime(2);
-      expect(tag("bug")).toBeNull();
+      await eventually(() => expect(tag("bug")).toBeNull());
       expect(h.sawFallback()).toBe(false);
       d.resolve();
       g.open();
-      await realTime();
+      await eventually(() => expect(isHydrated(screen.getByText("slow"))).toBe(true));
     });
     expect(h.sawFallback()).toBe(false);
     expect(h.errors).toEqual([]);
-    expect(isHydrated(screen.getByText("slow"))).toBe(true);
   });
 
   it("a removal during the window", async () => {
@@ -168,8 +167,7 @@ describe("TagGroup: a dehydrated boundary in the List keeps its server HTML (col
     });
     await withRealScheduler(async () => {
       nativeClick(rm("docs"));
-      await realTime();
-      expect(tag("docs")).toBeNull();
+      await eventually(() => expect(tag("docs")).toBeNull());
       d.resolve();
       await realTime();
       // The return is rendered in the transition that ends the removal (tag-group.md 8), which
@@ -177,12 +175,13 @@ describe("TagGroup: a dehydrated boundary in the List keeps its server HTML (col
       expect(tag("docs")).toBeNull();
       expect(h.sawFallback()).toBe(false);
       h.gate.open();
-      await realTime();
+      await eventually(() => {
+        expect(tag("docs")).toBeInTheDocument();
+        expect(isHydrated(tag("late1")!)).toBe(true);
+      });
     });
-    expect(tag("docs")).toBeInTheDocument();
     expect(h.sawFallback()).toBe(false);
     expect(h.errors).toEqual([]);
-    expect(isHydrated(tag("late1")!)).toBe(true);
   });
 
   it("two overlapping removals", async () => {
