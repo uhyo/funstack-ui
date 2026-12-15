@@ -24610,3 +24610,21 @@ jsdom:
 
 Browser (three engines): the items of tree.md 13 that are not human tasks; Shift+Tab from a
 Row leaves the Tree; the scroll rule of 17.4 rule 5 in a scrolling tree; the axe run.
+
+## 2026-12-15, #319: Tree, four of the five questions decided
+
+Decided by the user, on the questions of "2026-12-13, #319: Tree (design)". All four are the
+recommendations, so `design/components/tree.md` does not change; it stays **proposed** until
+the fifth is settled.
+
+1. The open state is named `open` / `defaultOpen` / `openChangeAction`, with `data-open`
+   (tree.md 3), not `expanded`.
+2. With selection on, a click on a branch row selects only; the Indicator and the arrow keys
+   open and close (tree.md 5).
+3. No JS-free Tree. The docs show nested `<details>` as the no-JS outline recipe (tree.md 8).
+4. A disabled item can be neither opened, closed nor selected, and stays reachable (tree.md 3).
+
+Open: how the selection mode is spelled (`selectionMode` on Tree against `multiple` on Listbox
+and Combobox and `exclusive` on Accordion and ToggleGroup). The user prefers a three-value
+union and wants the existing components considered too; the options are in
+`memo/architect/319-selection-mode.md`.
