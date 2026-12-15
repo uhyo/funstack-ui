@@ -21,7 +21,7 @@ focus (or an active mark) between the items and, in most of them, holds a select
 | --- | --- | --- | --- |
 | `Listbox` | real focus | single or multiple | list |
 | `Tree` | real focus | none, single or multiple; plus the `open` set | tree |
-| `Grid` (second wave) | real focus | rows | rows and cells |
+| `Grid` | real focus on cells, in its interactive mode only (`design/components/grid.md` 2) | none, single or multiple rows; plus the `sort` | rows; cells are not items |
 | `TagGroup` (designed after Listbox) | none: each remove button is a Tab stop | none in v1 | list; uses 17.5 only |
 | `Combobox`, `MultiSelect` | virtual (`aria-activedescendant`) | as designed | list in a popup |
 
@@ -74,12 +74,18 @@ effect** and unregisters in its cleanup.
    (17.4), whose sequence is the enabled items only (Combobox and MultiSelect skip disabled
    options; `design/components/listbox.md` 5).
 5. **Shapes.** Navigation is a pure function `(sequence, current, key) → target`, one per shape:
-   list (17.7), tree, grid (row and column; with Grid). The **tree** function is the list
+   list (17.7), tree, grid. The **tree** function is the list
    function over the same sequence plus two moves read from each entry's `parent`: "to parent"
    (the entry whose value is the current item's `parent`) and "to first child" (the first entry
    after the current one whose `parent` is the current item). It decides no opening or closing:
    the component asks it for a move only after its own open state said the key is a move
    (`design/components/tree.md` 5).
+6. **A Grid's items are its rows; cells are not registered.** The **grid** function is
+   `(rowCount, columnsOf(row), { row, column }, key) → { row, column }` over numbers, with no
+   DOM in it. The component gives it the registered rows in document order (header rows
+   included, with no value) and reads a row's cells from the row element at the key press
+   (`cells`, with `colSpan` counted). A vertical move keeps the column, clamped to the row's
+   last cell (`design/components/grid.md` 5, 6).
 
 ### 17.4 The active item: two strategies
 
@@ -118,6 +124,11 @@ DOM focus. No `aria-activedescendant`, no `data-active`: the item matches `:focu
    the `focusin` that follows: it only rewrites the container's `tabindex` (rule 2). It keeps
    the range anchor and the last-focused memory. A component that wants "focus left the
    collection" defers the decision past the event, as `useDeferredLeave` does.
+8. **In a Grid the active item is a cell** (`Cell`, `RowHeader`, `ColumnHeader`; all render
+   `tabindex="-1"`), remembered as row value and column index. Cell content stays in the tab
+   order; a focus guard after the table makes the grid one Tab stop from both sides, and focus
+   on a cell's content is "inside the cell", where the Grid takes only Escape and F2
+   (`design/components/grid.md` 6). Rules 1 to 7 apply with "cell" for "item".
 
 **Virtual focus** (Combobox, MultiSelect). DOM focus stays on the input or the trigger; the
 active item is state, `aria-activedescendant` points at it, items show `data-active`. The rules
@@ -154,6 +165,9 @@ data, by an optimistic removal, or by a parent collapsing. Every engine then dro
    sibling, else its parent item, and the same from the parent upward when the parent is gone
    too; the container last. A branch that closes around focus removes every sibling, so focus
    lands on the closed branch's item.
+5. **In a Grid** a row that goes away with focus in it: the cell of the same column in the next
+   row, else in the previous row, else the container. A cell that goes away while its row
+   stays: the row's last cell.
 
 ### 17.6 Selection
 
@@ -170,7 +184,9 @@ data, by an optimistic removal, or by a parent collapsing. Every engine then dro
    appends in document order. Every comparison the library makes is set equality.
 4. **What a pick does.** Single: a click, Space or Enter on an item selects it; picking the
    selected item does nothing. Multiple: a click, Space or Enter **toggles** the item. There is
-   no "click replaces the selection" mode.
+   no "click replaces the selection" mode. In a Grid Enter does not pick (it belongs to the
+   cell), and a click picks only when it is a plain click on the row
+   (`design/components/grid.md` 4).
 5. **Range gestures (multiple only).** The **anchor** is the item of the last plain toggle;
    the **base** is the selection right after that toggle. With no anchor yet, the anchor is the
    item that has focus when the gesture starts and the base is the current selection.
@@ -204,6 +220,9 @@ Section 3.10 rules 1, 2, 3 and 5 apply as written. In addition:
 - **Ctrl+A / Meta+A** is the one modified key a collection takes (an exception to 3.10 rule
   2), and only with multiple selection.
 - **Escape is not handled**: it reaches an enclosing Dialog or Popover.
+- **A Grid** moves in two dimensions (arrows, Home / End in the row, Ctrl+Home / Ctrl+End,
+  PageUp / PageDown by ten rows), has no typeahead and no `loop`, takes Enter and F2 for the
+  cell and Escape only while focus is inside a cell (`design/components/grid.md` 6).
 - **A Tree** adds the horizontal arrows (open, close, to the first child, to the parent;
   mirrored under `rtl`) and `*` (`design/components/tree.md` 5).
 
@@ -248,7 +267,7 @@ the registry has **settled** the container is **busy** (`aria-busy="true"`) and 
 (no `data-empty`, no `Empty`): the server cannot tell a list of items from an empty one, and a
 server-rendered Suspense fallback is then announced as loading. The registry settles at its
 first commit, unless that commit hydrates and the container then holds server content that has
-not registered: an item element (`role="option"`, `treeitem`, a TagGroup's `<li>`) or a `Status`
+not registered: an item element (`role="option"`, `treeitem`, a TagGroup's `<li>`, a Grid's body `<tr>`) or a `Status`
 row (the `data-fsui-status` marker a `Status` renders inside its container, not its
 `role="none"`, which a Tree's Items and the consumer's elements share) with no `Status`
 registered, outside an `<Activity>`-hidden subtree, **inside

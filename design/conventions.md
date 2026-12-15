@@ -3330,6 +3330,7 @@ Every component has a row:
 | Listbox | `fsui-listbox`; `fsui-listbox-select` (a value dispatch that selects: every single-mode dispatch, and in multiple mode one whose `details.added` is non-empty), `fsui-listbox-deselect` (multiple mode: `details.removed` non-empty; a range or a reset may carry both) |
 | TagGroup | `fsui-tag-group`, `fsui-tag-group-remove` (every `removeAction` dispatch) |
 | Tree | `fsui-tree`; `fsui-tree-open` / `fsui-tree-close` (an open dispatch whose `details.added` / `details.removed` is non-empty; `*` and a rollback may carry several values); `fsui-tree-select` / `fsui-tree-deselect` (a value dispatch, as Listbox) |
+| Grid | `fsui-grid`; `fsui-grid-sort` with `fsui-grid-sort-ascending` / `fsui-grid-sort-descending` (a sort dispatch); `fsui-grid-select` / `fsui-grid-deselect` (a value dispatch, as Listbox) |
 | Slider | `fsui-slider`, `fsui-slider-change` (each step), `fsui-slider-commit` (each gesture's commit) |
 | NumberField | `fsui-number-field`, `fsui-number-field-change` (each step), `fsui-number-field-commit` (each gesture's commit) |
 | TextField | `fsui-text-field`, `fsui-text-field-commit` (each `valueCommitAction` run) |
@@ -3977,6 +3978,7 @@ nor removes it.
 | `Listbox.Root` | `V \| null` | `V \| null` (a form reset to no default) | `state.value` |
 | `Listbox.Root selectionMode="multiple"` | `readonly V[]` | `V[]` | `details.added` / `removed`, `state.value` |
 | `Tree.Root` | `open`: `readonly V[]`; `value`: none, `V \| null` or `readonly V[]` by `selectionMode` | `V[]` (open); `V \| null` or `V[]` (value) | `details.added` / `removed`, `state.open`, `state.value` |
+| `Grid.Root` | `sort`: `GridSort \| null`; `value`: none, `V \| null` or `readonly V[]` by `selectionMode` | `GridSort \| null` (sort); `V \| null` or `V[]` (value) | `details.column` / `previous` (sort), `details.added` / `removed` (value), `state.sort`, `state.value` |
 
 A `null` in the consumer's own type is not part of `V`: `value={state}` with `state: Visibility
 | null` infers `V = Visibility`. Not generic: `Slider` (generic over its shape already),

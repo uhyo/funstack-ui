@@ -25086,3 +25086,60 @@ The remaining view transition for an urgently set controlled value is the deferr
 the Root's own committed value (conventions 3.2), as on master. It is not the settled snapshot,
 and it is left as it is.
 
+## 2026-12-16, #319: Grid (design)
+
+`design/components/grid.md` (proposed). Rules: `design/collection.md` 17.1 (Grid row), 17.3
+rule 6 (rows are the items, the grid navigation function), 17.4 rule 8 (the active item is a
+cell), 17.5 rule 5, 17.6 rule 4, 17.7, 17.9 (item element); conventions 5.3 and 9.4.1 rows.
+
+**Decisions** (proposed; the first four are questions for the user):
+
+1. Static is the default mode; `cellNavigation` or a selection mode makes it an ARIA grid. A
+   grid role costs screen-reader users the table reading commands (research 4).
+2. A plain click on a row picks it, as in Listbox and Tree; not from interactive content and
+   not at the end of a text selection. `SelectRow` / `SelectAll` checkboxes are parts.
+3. Enter is the cell's key (press its one button, link or checkbox, else go inside); Space
+   picks. This departs from 17.6 rule 4, because a sortable header and a link cell need Enter.
+4. One sorted column, no "unsorted" step, in v1.
+5. Cells are not registered and subscribe to nothing; the 2D structure is read from the row
+   element's `cells` at the key press. Rejected: registering cells (30,000 registrations for
+   3,000 rows of 10).
+6. Cell content keeps its natural tab order; a focus guard makes the grid one Tab stop.
+   Rejected: writing `tabindex` on the consumer's elements (a scan of every cell, and it
+   fights their props), and `inert` on cell content (hides it from assistive technology).
+   Probed (plain DOM, Chromium 156 and Firefox 157, `memo/architect/probes-grid/`): focusing a
+   guard in the Tab `keydown` makes the browser's own Tab continue from it, out of the grid;
+   `cells` / `cellIndex` work under `role="grid"`. WebKit did not start on the machine.
+7. `Status` takes a required `colSpan`; `Empty` is a sibling after the Table.
+8. The library sorts nothing and ships no announcement text (`announceSort`).
+9. The 17.11 store from the start; the shown sort is the deferred value in context.
+
+**Implementation plan.**
+
+1. `internal/collection/grid-navigation.ts`: the pure function of 17.3 rule 6, with unit rows
+   (edges, `colSpan`, ragged rows, PageUp / PageDown, `rtl`).
+2. Static Grid: parts, `sort` with `useControllableAction`, `SortTrigger`, `aria-sort` from the
+   shown sort, `Status` / `Empty` / settling, `announceSort`. Docs page with the sort example.
+3. Interactive mode: real focus on cells (`useRealFocus` with a cell adapter), the focus guard,
+   inside-a-cell keys, focus repair (17.5 rule 5).
+4. Row selection: store and settled snapshot, range gestures over rows (`range-selection.ts`),
+   `SelectRow`, `SelectAll`, hidden inputs.
+5. Docs: static vs interactive guidance, sticky header and long-table recipes.
+
+**Test plan.**
+
+- jsdom: server HTML of both modes (roles, `tabindex`, `aria-sort`, `aria-selected`); sort
+  cycle, `firstDirection`, optimistic trigger, rollback on rejection, two sorts in a row,
+  `aria-sort` only in the settling commit; every key of grid.md 6 including `colSpan` and
+  header rows; Enter's three cases; Escape / F2 from inside; selection rows of 17.6 over rows,
+  click exclusions, `SelectAll` checked / indeterminate; focus repair for a removed row and a
+  removed column; `Status` busy, `Empty`, settling at hydration; `rowSpan` warning; axe on both
+  modes.
+- Browser, all engines: the focus guard (Tab out, Shift+Tab out, Tab in, Shift+Tab in); a
+  press on a link inside a cell does not pick; text selection does not pick; a keyed reorder
+  on sort keeps focus on the cell; a per-row `<ViewTransition>` animates the sort and a
+  rejected pick; scroll with a sticky header and `scroll-padding-top`; selective hydration: a
+  late `Body` boundary through a pick and a sort; `SelectRow` pressed before hydration.
+- Performance, production build, 3,000 rows of 10 cells: mount, arrow key (no render), pick
+  (changed rows only), sort settle.
+

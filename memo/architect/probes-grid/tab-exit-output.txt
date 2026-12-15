@@ -1,0 +1,15 @@
+# chromium 156.0.8078.4
+Tab from cell c00 -> after
+Shift+Tab from cell c10 -> before
+Tab from link inside c00 (native) -> b0
+Tab from before -> t
+cellIndex of c20 / cells in row 3 / colSpan: 0 / 1 / 2
+table.rows: 4
+# firefox 157.0
+Tab from cell c00 -> after
+Shift+Tab from cell c10 -> before
+Tab from link inside c00 (native) -> b0
+Tab from before -> t
+cellIndex of c20 / cells in row 3 / colSpan: 0 / 1 / 2
+table.rows: 4
+# webkit: cannot start
