@@ -65,7 +65,7 @@ describe("Combobox value types", () => {
   it("multiple: a declared union types `next`, `details.added` / `removed` and the state", () => {
     const el = (
       <Combobox.Root
-        multiple
+        selectionMode="multiple"
         value={many}
         valueChangeAction={(next, details) => {
           expectTypeOf(next).toEqualTypeOf<Fruit[]>();
@@ -84,7 +84,7 @@ describe("Combobox value types", () => {
     );
     function Setter() {
       const [value, setValue] = useState<Fruit[]>([]);
-      return <Combobox.Root multiple value={value} valueChangeAction={setValue} />;
+      return <Combobox.Root selectionMode="multiple" value={value} valueChangeAction={setValue} />;
     }
     void [el, Setter];
   });
@@ -107,7 +107,7 @@ describe("Combobox value types", () => {
     );
     const empty = (
       <Combobox.Root
-        multiple
+        selectionMode="multiple"
         defaultValue={[]}
         valueChangeAction={(next, details) => {
           expectTypeOf(next).toEqualTypeOf<string[]>();
@@ -118,7 +118,7 @@ describe("Combobox value types", () => {
     );
     const arrayLiteral = (
       <Combobox.Root
-        multiple
+        selectionMode="multiple"
         defaultValue={["apple"]}
         valueChangeAction={(next) => expectTypeOf(next).toEqualTypeOf<string[]>()}
       />
@@ -129,22 +129,30 @@ describe("Combobox value types", () => {
   it("an annotated action alone fixes `V`", () => {
     const single = <Combobox.Root defaultValue="apple" valueChangeAction={saveOne} />;
     const multiple = (
-      <Combobox.Root multiple defaultValue={["apple"]} valueChangeAction={saveMany} />
+      <Combobox.Root
+        selectionMode="multiple"
+        defaultValue={["apple"]}
+        valueChangeAction={saveMany}
+      />
     );
     // @ts-expect-error "aple" is not a Fruit
     const outside = <Combobox.Root defaultValue="aple" valueChangeAction={saveOne} />;
     const outsideMany = (
-      // @ts-expect-error "aple" is not a Fruit
-      <Combobox.Root multiple defaultValue={["aple"]} valueChangeAction={saveMany} />
+      <Combobox.Root
+        selectionMode="multiple"
+        defaultValue={["aple"]}
+        // @ts-expect-error "aple" is not a Fruit
+        valueChangeAction={saveMany}
+      />
     );
     void [single, multiple, outside, outsideMany];
   });
 
-  it("`multiple` selects the shape; a list without it is an error", () => {
-    // @ts-expect-error a list needs `multiple`
+  it("`selectionMode` selects the shape; a list without it is an error", () => {
+    // @ts-expect-error a list needs `selectionMode="multiple"`
     const withoutFlag = <Combobox.Root value={many} />;
-    // @ts-expect-error `multiple` takes a list
-    const single = <Combobox.Root multiple value={one} />;
+    // @ts-expect-error multiple mode takes a list
+    const single = <Combobox.Root selectionMode="multiple" value={one} />;
     void [withoutFlag, single];
   });
 
@@ -159,7 +167,9 @@ describe("Combobox value types", () => {
         valueChangeAction={(next) => expectTypeOf(next).toEqualTypeOf<string | null>()}
       />
     );
-    const multipleEmpty = <Combobox.Root multiple allowCustomValue defaultValue={[]} />;
+    const multipleEmpty = (
+      <Combobox.Root selectionMode="multiple" allowCustomValue defaultValue={[]} />
+    );
     const explicitString = <Combobox.Root<string> allowCustomValue />;
     const narrowedWithoutCustom = <Combobox.Root value={one} valueChangeAction={saveOne} />;
     const narrowedFalse = (
@@ -168,8 +178,13 @@ describe("Combobox value types", () => {
     // @ts-expect-error free text is not a Fruit
     const narrowed = <Combobox.Root allowCustomValue value={one} valueChangeAction={saveOne} />;
     const narrowedMany = (
-      // @ts-expect-error free text is not a Fruit
-      <Combobox.Root multiple allowCustomValue value={many} valueChangeAction={saveMany} />
+      <Combobox.Root
+        selectionMode="multiple"
+        // @ts-expect-error free text is not a Fruit
+        allowCustomValue
+        value={many}
+        valueChangeAction={saveMany}
+      />
     );
     // @ts-expect-error free text is not a Fruit
     const explicit = <Combobox.Root<Fruit> allowCustomValue />;
@@ -278,13 +293,17 @@ describe("Combobox value types", () => {
       const [, setValue] = useState<Fruit[]>([]);
       return (
         <>
-          <Combobox.Root multiple valueChangeAction={setValue}>
+          <Combobox.Root selectionMode="multiple" valueChangeAction={setValue}>
             {(state) => {
               expectTypeOf(state.value).toEqualTypeOf<readonly Fruit[]>();
               return null;
             }}
           </Combobox.Root>
-          <Combobox.Root multiple defaultValue={["apple"]} valueChangeAction={setValue}>
+          <Combobox.Root
+            selectionMode="multiple"
+            defaultValue={["apple"]}
+            valueChangeAction={setValue}
+          >
             {(state) => {
               expectTypeOf(state.value).toEqualTypeOf<readonly Fruit[]>();
               return null;
@@ -294,5 +313,51 @@ describe("Combobox value types", () => {
       );
     }
     void Multiple;
+  });
+});
+
+// Conventions 3.1, design 15.2: the deprecated `multiple` alias still compiles and narrows.
+describe("Combobox deprecated `multiple` alias (types)", () => {
+  it("`<Combobox.Root multiple>` narrows `value`, the action and the state to lists", () => {
+    const el = (
+      <Combobox.Root
+        multiple
+        value={many}
+        valueChangeAction={(next, details) => {
+          expectTypeOf(next).toEqualTypeOf<Fruit[]>();
+          expectTypeOf(details).toEqualTypeOf<
+            ComboboxMultipleValueChangeDetails<Fruit> & Rejectable
+          >();
+        }}
+      >
+        {(state) => {
+          expectTypeOf(state.value).toEqualTypeOf<readonly Fruit[]>();
+          return null;
+        }}
+      </Combobox.Root>
+    );
+    function Setter() {
+      const [value, setValue] = useState<string[]>([]);
+      return <Combobox.Root multiple value={value} valueChangeAction={setValue} />;
+    }
+    const untyped = (
+      <Combobox.Root
+        multiple
+        valueChangeAction={(next) => expectTypeOf(next).toEqualTypeOf<string[]>()}
+      />
+    );
+    const both = <Combobox.Root multiple selectionMode="multiple" defaultValue={["jp"]} />;
+    const singleFalse = <Combobox.Root multiple={false} defaultValue="jp" />;
+    void [el, Setter, untyped, both, singleFalse];
+  });
+
+  it('`multiple` with `selectionMode="single"`, or with one value, is an error', () => {
+    // @ts-expect-error `multiple` contradicts `selectionMode="single"`.
+    const contradiction = <Combobox.Root multiple selectionMode="single" />;
+    // @ts-expect-error `multiple` takes a list.
+    const oneValue = <Combobox.Root multiple value={one} />;
+    // @ts-expect-error `multiple={false}` is single mode: no list.
+    const falseList = <Combobox.Root multiple={false} value={many} />;
+    void [contradiction, oneValue, falseList];
   });
 });

@@ -188,12 +188,12 @@ function CountryChips() {
     <section>
       <h3>Multiple: chips, async search, slow saves of the diff</h3>
       <p>
-        <code>multiple</code>: a pick toggles the option, clears the text and keeps the list open.
-        Each chip renders from the optimistic value (an added one is pending until its save settles;
-        a removed one is gone at once and returns if the save fails). The chip text is the option
-        text the library saw, so the async search needs no map. Backspace in the empty input removes
-        the last chip; ArrowLeft at the start moves into the chips (arrows, Home / End, Delete,
-        Escape; a letter types into the input). One hidden input per value.
+        <code>selectionMode="multiple"</code>: a pick toggles the option, clears the text and keeps
+        the list open. Each chip renders from the optimistic value (an added one is pending until
+        its save settles; a removed one is gone at once and returns if the save fails). The chip
+        text is the option text the library saw, so the async search needs no map. Backspace in the
+        empty input removes the last chip; ArrowLeft at the start moves into the chips (arrows, Home
+        / End, Delete, Escape; a letter types into the input). One hidden input per value.
       </p>
       <label className="cb-toggle">
         <input type="checkbox" checked={fail} onChange={(e) => setFail(e.target.checked)} /> Make
@@ -201,7 +201,7 @@ function CountryChips() {
       </label>
       <DemoErrorBoundary className="cb-error-box">
         <Combobox.Root
-          multiple
+          selectionMode="multiple"
           name="countries"
           defaultValue={["jp"]}
           valueChangeAction={async (_next, { added, removed }) => {

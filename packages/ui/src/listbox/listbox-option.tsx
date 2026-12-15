@@ -74,7 +74,7 @@ export interface ListboxOptionProps<V extends string = string> extends Omit<
 /**
  * One choice: `<div role="option" tabindex="-1" aria-selected>`. It takes real focus (a press,
  * the move keys); a click, Space or Enter picks it (single: selects it, nothing when it is
- * already selected; `multiple`: toggles it). `aria-selected` and `data-selected` flip at once,
+ * already selected; multiple mode: toggles it). `aria-selected` and `data-selected` flip at once,
  * and it shows `data-pending` until the change commits (design/components/listbox.md 4).
  *
  * Owned keys (conventions 1.2): `id` (derived from `value`), `role`, `tabIndex` (`-1`),

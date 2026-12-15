@@ -19,8 +19,9 @@ export function MultiSelectPage() {
         option (the WAI-ARIA "select-only combobox" with a multi-select listbox). The platform has
         no styleable multi-select drop-down in any stable engine yet, so this is the library's own
         listbox on a <code>popover="auto"</code>, built on the machinery of{" "}
-        <a href="/components/combobox#multiple">Combobox multiple</a> without the text input. Focus
-        stays on the button; the active option moves with <code>aria-activedescendant</code>.
+        <a href="/components/combobox#multiple">Combobox in multiple mode</a> without the text
+        input. Focus stays on the button; the active option moves with{" "}
+        <code>aria-activedescendant</code>.
       </p>
 
       <Example file="MultiSelectToppings.tsx" css="multi-select.css">
@@ -37,7 +38,7 @@ export function MultiSelectPage() {
           <code>{"<Select.Root multiple>"}</code> is a type error and warns in development. For a
           short list shown in the page, use <a href="/components/checkbox-group">CheckboxGroup</a>;
           to search and show removable chips, use{" "}
-          <a href="/components/combobox#multiple">Combobox multiple</a>.
+          <a href="/components/combobox#multiple">Combobox in multiple mode</a>.
         </p>
       </Callout>
 
@@ -147,7 +148,7 @@ export function MultiSelectPage() {
         <code>MultiSelect</code> (Mantine's is searchable with pills, PrimeReact's shows a
         comma-separated list by default, Carbon's shows a count tag). Radix has no multi-select.
         Chips with remove buttons and a search field are{" "}
-        <a href="/components/combobox#multiple">Combobox multiple</a> here.
+        <a href="/components/combobox#multiple">Combobox in multiple mode</a> here.
       </p>
 
       <h4 id="surroundings-hide">When what is around it hides</h4>

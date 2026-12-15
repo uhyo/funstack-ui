@@ -20,7 +20,7 @@ export interface ComboboxOptionState<V extends string = string> {
   /** `aria-activedescendant` points here (urgent). */
   readonly active: boolean;
   /**
-   * The selection is pending and this option is its optimistic target; with `multiple`, the
+   * The selection is pending and this option is its optimistic target; in multiple mode, the
    * option is being added or removed (its optimistic and committed selection differ).
    */
   readonly pending: boolean;

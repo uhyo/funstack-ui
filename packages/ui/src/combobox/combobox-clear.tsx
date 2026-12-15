@@ -20,9 +20,9 @@ const isDev = process.env.NODE_ENV !== "production";
  * `render`.
  */
 export interface ComboboxClearState {
-  /** Optimistic selection; always `null` with `multiple` (read `values`). */
+  /** Optimistic selection; always `null` in multiple mode (read `values`). */
   readonly value: string | null;
-  /** Optimistic selection as a list: pick order with `multiple`, `[value]` or `[]` otherwise. */
+  /** Optimistic selection as a list: pick order in multiple mode, `[value]` or `[]` otherwise. */
   readonly values: readonly string[];
   /** The text in the input (urgent). */
   readonly inputValue: string;
@@ -67,7 +67,7 @@ export interface ComboboxClearProps extends Omit<
 
 /**
  * The optional button that clears the combobox: `<button type="button" tabindex="-1">`. A click
- * empties the text (urgent) and dispatches `valueChangeAction(null)` (with `multiple`: one change
+ * empties the text (urgent) and dispatches `valueChangeAction(null)` (in multiple mode: one change
  * that removes every value, announced) unless nothing is selected;
  * the input keeps focus. Always rendered: hide it with CSS (`:placeholder-shown`) or `state`.
  * A click while the listbox is open closes it (the platform's light dismiss: the button is

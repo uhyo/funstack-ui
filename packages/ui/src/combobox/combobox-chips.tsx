@@ -73,7 +73,7 @@ export interface ComboboxChipsProps extends Omit<
 }
 
 /**
- * The selected values of `Combobox.Root multiple` as a list: `<div role="list"
+ * The selected values of `Combobox.Root selectionMode="multiple"` as a list: `<div role="list"
  * aria-labelledby={label}>` (no role while empty: an empty list lacks its required children).
  * It holds the chips, not the Input: the box around both is yours. A press in it keeps focus
  * where it is and its click focuses the Input; a focused chip takes the keys of design 15.6
@@ -90,8 +90,8 @@ export function ComboboxChips({ className, style, children, render, ...rest }: C
   useDevWarning(
     !ctx.multiple,
     isDev &&
-      "Combobox.Chips: rendered under a Combobox.Root without `multiple`. Chips show a multiple selection; " +
-        "add `multiple` to the Root.",
+      "Combobox.Chips: rendered under a Combobox.Root not in multiple mode. Chips show a multiple selection; " +
+        'add `selectionMode="multiple"` to the Root.',
   );
   const { chips } = ctx;
   const { chipsRef } = chips;
@@ -233,8 +233,8 @@ export function ComboboxChip({
   useDevWarning(
     !ctx.multiple,
     isDev &&
-      "Combobox.Chip: rendered under a Combobox.Root without `multiple`. Chips show a multiple selection; " +
-        "add `multiple` to the Root.",
+      "Combobox.Chip: rendered under a Combobox.Root not in multiple mode. Chips show a multiple selection; " +
+        'add `selectionMode="multiple"` to the Root.',
   );
   useDevWarning(
     ctx.multiple && !ctx.isSelected(value),
@@ -361,8 +361,8 @@ export function ComboboxChipRemove({
   useDevWarning(
     !ctx.multiple,
     isDev &&
-      "Combobox.ChipRemove: rendered under a Combobox.Root without `multiple`. Chips show a multiple selection; " +
-        "add `multiple` to the Root.",
+      "Combobox.ChipRemove: rendered under a Combobox.Root not in multiple mode. Chips show a multiple selection; " +
+        'add `selectionMode="multiple"` to the Root.',
   );
   const nameWarning = useNameWarning(
     isDev && "Combobox.ChipRemove: the button has no accessible name. Give it an `aria-label`.",

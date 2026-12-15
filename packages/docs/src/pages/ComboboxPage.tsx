@@ -238,7 +238,7 @@ export function ComboboxPage() {
         <code>onInputValueChange</code> that transforms the text it is given (
         <code>{"setText(next.trim())"}</code>, a case change): after a pick the text is then not the
         label the library wrote, and <code>query</code> is the text. The raw text is{" "}
-        <code>state.inputValue</code>. With <code>multiple</code> the text is always the search.
+        <code>state.inputValue</code>. In multiple mode the text is always the search.
       </p>
       <CodeBlock>{`<Combobox.List>
   {({ query }) => countries
@@ -260,12 +260,20 @@ export function ComboboxPage() {
       </p>
 
       <h4 id="multiple">Multiple selection</h4>
+      <Callout title="Renamed: multiple is now selectionMode">
+        <p>
+          <code>{"<Combobox.Root multiple>"}</code> is now{" "}
+          <code>{'<Combobox.Root selectionMode="multiple">'}</code>, the prop every component that
+          holds a selection uses. <code>multiple</code> still works in this beta and logs a
+          development warning; it is marked deprecated in the types and is removed before 1.0.
+        </p>
+      </Callout>
       <Example file="ComboboxTags.tsx" css="combobox.css">
         <ComboboxTags />
       </Example>
       <p>
-        <code>multiple</code> on the Root turns the selection into a list of values (
-        <code>string[]</code>, in pick order) shown as chips. The text is then only a search:
+        <code>selectionMode="multiple"</code> on the Root turns the selection into a list of values
+        (<code>string[]</code>, in pick order) shown as chips. The text is then only a search:
       </p>
       <ul>
         <li>
@@ -338,7 +346,7 @@ export function ComboboxPage() {
       <CodeBlock>{`// Your app's names: "jp" is preselected, so no option has shown it yet.
 const countryNames: Record<string, string> = { jp: "Japan", fr: "France" /* … */ };
 
-<Combobox.Root multiple name="countries" defaultValue={["jp"]} valueChangeAction={saveCountries}>
+<Combobox.Root selectionMode="multiple" name="countries" defaultValue={["jp"]} valueChangeAction={saveCountries}>
   <Combobox.Label>Countries</Combobox.Label>
   <div className="field">                                {/* your box around chips and input */}
     <Combobox.Chips>                                     {/* div[role=list] */}
@@ -390,10 +398,10 @@ if (shownLocale !== locale) {
       <p>
         Remount the Root with a <code>key</code> on the locale where the old name is not yours to
         rewrite: <code>defaultInputValue</code> (read once, at mount), the default content of the
-        chips with <code>multiple</code> (their <code>label</code> is the last text an option
-        showed, the old language until the listbox shows that option again), and the default content
-        of <code>MultiSelect.Value</code> for the same reason. Chips and{" "}
-        <code>MultiSelect.Value</code> that render your own names need no <code>key</code>.
+        chips in multiple mode (their <code>label</code> is the last text an option showed, the old
+        language until the listbox shows that option again), and the default content of{" "}
+        <code>MultiSelect.Value</code> for the same reason. Chips and <code>MultiSelect.Value</code>{" "}
+        that render your own names need no <code>key</code>.
       </p>
       <CodeBlock>{`<Combobox.Root
   key={locale}
@@ -430,30 +438,30 @@ if (shownLocale !== locale) {
       <PropsTable
         rows={[
           {
-            name: "multiple",
-            type: "boolean",
-            default: "false",
+            name: "selectionMode",
+            type: '"single" | "multiple"',
+            default: '"single"',
             description:
-              "`true`: the selection is a list of values shown as chips ([Multiple selection](#multiple)); `value`, `defaultValue`, `valueChangeAction`, `announce` and `children` take the multiple types below. Fixed at mount (development warns on a change).",
+              '`"multiple"`: the selection is a list of values shown as chips ([Multiple selection](#multiple)); `value`, `defaultValue`, `valueChangeAction`, `announce` and `children` take the multiple types below. Fixed at mount (development warns on a change). Renamed: this was the boolean `multiple`, which still works in this beta as a deprecated alias (`multiple` means `selectionMode="multiple"`; `selectionMode` wins when both are given) and logs a development warning; it is removed before 1.0.',
           },
           {
             name: "value",
-            type: "V | null; readonly V[] with multiple",
+            type: "V | null; readonly V[] in multiple mode",
             description:
-              "Controlled selection. `null`: nothing selected. `undefined` means uncontrolled. With `multiple`: `V[]`, `[]` for nothing; the order is the chip order, duplicates are ignored. `V` is the item value type: a declared union you pass is kept, a literal is `string` ([Typed values](/concepts/action-props#typed-values)). With `allowCustomValue`, `V` must be `string`.",
+              "Controlled selection. `null`: nothing selected. `undefined` means uncontrolled. In multiple mode: `V[]`, `[]` for nothing; the order is the chip order, duplicates are ignored. `V` is the item value type: a declared union you pass is kept, a literal is `string` ([Typed values](/concepts/action-props#typed-values)). With `allowCustomValue`, `V` must be `string`.",
           },
           {
             name: "defaultValue",
-            type: "V | null; readonly V[] with multiple",
+            type: "V | null; readonly V[] in multiple mode",
             default: "null",
             description:
-              "Initial selection when uncontrolled; what a form reset returns to. With `multiple`: `V[]`, default `[]`.",
+              "Initial selection when uncontrolled; what a form reset returns to. In multiple mode: `V[]`, default `[]`.",
           },
           {
             name: "valueChangeAction",
-            type: "ChangeAction<V | null, ComboboxValueChangeDetails>; with multiple ChangeAction<V[], ComboboxMultipleValueChangeDetails<V>>",
+            type: "ChangeAction<V | null, ComboboxValueChangeDetails>; in multiple mode ChangeAction<V[], ComboboxMultipleValueChangeDetails<V>>",
             description:
-              "Runs in the Root's transition when the user accepts an option, commits free text, presses Clear, or the form resets. Awaited, with `data-pending` on the Input; the listbox is asked to close in the pick's own event, and with no `openChangeAction` it closes at once; with one (even a synchronous one) the close is a transition and waits for this action ([Accepting an option](#accepting)). A rejection, or a controlled parent that does not adopt the value, rolls the text and the selection back. Without it (uncontrolled), the value is written at once and nothing is pending. May be a Server Function. A `setState` after your own `await` needs `startTransition`. With `multiple`: `ChangeAction<V[], ComboboxMultipleValueChangeDetails<V>>`, called for every change (a pick, a removed chip, Clear, free text, a reset); the listbox does not close; a rejection undoes that change only. " +
+              "Runs in the Root's transition when the user accepts an option, commits free text, presses Clear, or the form resets. Awaited, with `data-pending` on the Input; the listbox is asked to close in the pick's own event, and with no `openChangeAction` it closes at once; with one (even a synchronous one) the close is a transition and waits for this action ([Accepting an option](#accepting)). A rejection, or a controlled parent that does not adopt the value, rolls the text and the selection back. Without it (uncontrolled), the value is written at once and nothing is pending. May be a Server Function. A `setState` after your own `await` needs `startTransition`. In multiple mode: `ChangeAction<V[], ComboboxMultipleValueChangeDetails<V>>`, called for every change (a pick, a removed chip, Clear, free text, a reset); the listbox does not close; a rejection undoes that change only. " +
               ACTION_WAITS,
           },
           {
@@ -467,7 +475,7 @@ if (shownLocale !== locale) {
             type: "string",
             default: '""',
             description:
-              "Initial text when uncontrolled, and the visible input's form-reset target. Single selection: pass the selected option's label together with `defaultValue`. With `multiple` the text is only a search (usually left empty).",
+              "Initial text when uncontrolled, and the visible input's form-reset target. Single selection: pass the selected option's label together with `defaultValue`. In multiple mode the text is only a search (usually left empty).",
           },
           {
             name: "onInputValueChange",
@@ -491,7 +499,7 @@ if (shownLocale !== locale) {
             name: "openChangeAction",
             type: "ChangeAction<boolean, ComboboxOpenChangeDetails>",
             description:
-              'Requests only: awaited for opens and for the closes a part asks for (an accepted option, the Trigger, Alt+ArrowUp; with `multiple`, a chip taking focus while an open is still on its way cancels it). Never called for a dismissal (`onOpenChange`). Runs in the Root\'s transition; may be a Server Function. `details.reason`: `"activate"` (typing, ArrowDown / ArrowUp / Alt+ArrowDown, the Trigger, a click on the input with `openOnClick`, an accepted option, Alt+ArrowUp, the cancel by a focused chip, a foreign `showPopover()`) or `"platform"` (found open on mount, which only script can cause; `event` is `undefined`). ' +
+              'Requests only: awaited for opens and for the closes a part asks for (an accepted option, the Trigger, Alt+ArrowUp; in multiple mode, a chip taking focus while an open is still on its way cancels it). Never called for a dismissal (`onOpenChange`). Runs in the Root\'s transition; may be a Server Function. `details.reason`: `"activate"` (typing, ArrowDown / ArrowUp / Alt+ArrowDown, the Trigger, a click on the input with `openOnClick`, an accepted option, Alt+ArrowUp, the cancel by a focused chip, a foreign `showPopover()`) or `"platform"` (found open on mount, which only script can cause; `event` is `undefined`). ' +
               ACTION_WAITS,
           },
           {
@@ -505,7 +513,7 @@ if (shownLocale !== locale) {
             type: "boolean",
             default: "false",
             description:
-              "Free text is a value (Enter with no active option, focus leaving), dispatched with `details.custom: true`. Otherwise unmatched text reverts when focus leaves. With `multiple`: Enter (prevented, open or closed) and focus leaving add the text as a value (`added: [text]`) and clear it; without it unmatched text is cleared.",
+              "Free text is a value (Enter with no active option, focus leaving), dispatched with `details.custom: true`. Otherwise unmatched text reverts when focus leaves. In multiple mode: Enter (prevented, open or closed) and focus leaving add the text as a value (`added: [text]`) and clear it; without it unmatched text is cleared.",
           },
           {
             name: "autoHighlight",
@@ -528,7 +536,7 @@ if (shownLocale !== locale) {
           },
           {
             name: "announce",
-            type: "(count: number, state: ComboboxRootState) => string | null; ComboboxMultipleRootState with multiple",
+            type: "(count: number, state: ComboboxRootState) => string | null; ComboboxMultipleRootState in multiple mode",
             default: '"No results" / "1 result" / "N results"',
             description:
               "The message `ariaNotify()` announces on the List when the results settle. Override for localisation; return `null` to announce nothing. Ignored where `ariaNotify` is missing.",
@@ -538,13 +546,13 @@ if (shownLocale !== locale) {
             type: "(labels: readonly string[], state: ComboboxMultipleRootState) => string | null",
             default: '"Japan removed" (the labels joined with ", ")',
             description:
-              "`multiple` only. The message `ariaNotify()` announces on the Input when chips are removed outside the listbox (Backspace, Delete, `ChipRemove`, Clear). A label is the Chip's `label`, else the option text the library saw, else the chip's text. Return `null` to announce nothing.",
+              "Multiple mode only. The message `ariaNotify()` announces on the Input when chips are removed outside the listbox (Backspace, Delete, `ChipRemove`, Clear). A label is the Chip's `label`, else the option text the library saw, else the chip's text. Return `null` to announce nothing.",
           },
           {
             name: "name",
             type: "string",
             description:
-              'Renders `<input type="hidden" name>` holding the optimistic value (`""` for `null`), the Root\'s only element. With `multiple`: one hidden input per value, in value order; none named while the selection is empty.',
+              'Renders `<input type="hidden" name>` holding the optimistic value (`""` for `null`), the Root\'s only element. In multiple mode: one hidden input per value, in value order; none named while the selection is empty.',
           },
           {
             name: "form",
@@ -563,13 +571,13 @@ if (shownLocale !== locale) {
             type: "boolean",
             default: "false",
             description:
-              'The selection is shown, focusable and submitted, and cannot be changed, or the enclosing `Field.Root`\'s: the Input renders native `readonly` (its text stays selectable; no `aria-readonly` next to it), the popup never opens (the arrows, Alt+ArrowDown, a click on the Input and the Trigger request nothing; `aria-expanded` stays `"false"`), the Trigger, Clear and every `ChipRemove` are disabled, and nothing dispatches (`allowCustomValue` commits nothing). With `multiple` the chip keys still move focus and Backspace / Delete remove nothing. The hidden inputs are not disabled. When it turns on, an open listbox gets a close request (a controlled `open` parent decides) and edited text goes back to the text of the committed value (with `multiple` the search is cleared), reported to `onInputValueChange` with `"dismiss"`. Escape and Alt+ArrowUp still close a listbox a parent keeps open.',
+              'The selection is shown, focusable and submitted, and cannot be changed, or the enclosing `Field.Root`\'s: the Input renders native `readonly` (its text stays selectable; no `aria-readonly` next to it), the popup never opens (the arrows, Alt+ArrowDown, a click on the Input and the Trigger request nothing; `aria-expanded` stays `"false"`), the Trigger, Clear and every `ChipRemove` are disabled, and nothing dispatches (`allowCustomValue` commits nothing). In multiple mode the chip keys still move focus and Backspace / Delete remove nothing. The hidden inputs are not disabled. When it turns on, an open listbox gets a close request (a controlled `open` parent decides) and edited text goes back to the text of the committed value (in multiple mode the search is cleared), reported to `onInputValueChange` with `"dismiss"`. Escape and Alt+ArrowUp still close a listbox a parent keeps open.',
           },
           {
             name: "children",
-            type: "ReactNode | ((state: ComboboxRootState) => ReactNode); ComboboxMultipleRootState with multiple",
+            type: "ReactNode | ((state: ComboboxRootState) => ReactNode); ComboboxMultipleRootState in multiple mode",
             description:
-              "The parts, or a function of the Root's state (`ComboboxMultipleRootState` with `multiple`).",
+              "The parts, or a function of the Root's state (`ComboboxMultipleRootState` in multiple mode).",
           },
         ]}
       />
@@ -581,7 +589,7 @@ if (shownLocale !== locale) {
           "none: the Root renders no element (no `ref`, `className` or `style`), only the hidden input(s) when `name` is given."
         }
         note={
-          "The props type is `ComboboxRootProps = ComboboxRootSingleProps | ComboboxRootMultipleProps`, discriminated on `multiple`; the props both share are `ComboboxRootBaseProps`. `Partial<ComboboxRootProps>` is not assignable to either member, so a wrapper that spreads one into `Combobox.Root` types it as `Partial<ComboboxRootSingleProps>` (or the multiple one) instead."
+          "The props type is `ComboboxRootProps = ComboboxRootSingleProps | ComboboxRootMultipleProps`, discriminated on `selectionMode`; the props both share are `ComboboxRootBaseProps`. `Partial<ComboboxRootProps>` is not assignable to either member, so a wrapper that spreads one into `Combobox.Root` types it as `Partial<ComboboxRootSingleProps>` (or the multiple one) instead."
         }
       />
       <p>
@@ -603,7 +611,7 @@ if (shownLocale !== locale) {
         listed with <code>openChangeAction</code> and <code>onOpenChange</code> above.
       </p>
       <p>
-        <code>ComboboxMultipleValueChangeDetails</code> (with <code>multiple</code>):{" "}
+        <code>ComboboxMultipleValueChangeDetails</code> (in multiple mode):{" "}
         <code>{"{ reason, added, removed, custom, valid, event }"}</code> (<code>valid</code>:{" "}
         <code>required</code> means at least one value). <code>added</code> lists the values this
         dispatch added, in the order they join; <code>removed</code> the values it removed, in value
@@ -611,10 +619,10 @@ if (shownLocale !== locale) {
         <code>"activate"</code> (a toggled option: the <code>keydown</code> or <code>click</code>; a
         removed chip: the <code>keydown</code> of Backspace or Delete, the <code>click</code> of{" "}
         <code>ChipRemove</code>; Clear; free text: the <code>keydown</code> or <code>focusout</code>
-        ) or <code>"platform"</code> (a form reset, dispatched whole with the diff). With{" "}
-        <code>multiple</code> the library writes the text on typing, a pick (<code>""</code>,{" "}
-        <code>"activate"</code>), Clear, focus leaving and Escape with the listbox closed (
-        <code>""</code>, <code>"dismiss"</code>), a reset and at mount.
+        ) or <code>"platform"</code> (a form reset, dispatched whole with the diff). In multiple
+        mode the library writes the text on typing, a pick (<code>""</code>, <code>"activate"</code>
+        ), Clear, focus leaving and Escape with the listbox closed (<code>""</code>,{" "}
+        <code>"dismiss"</code>), a reset and at mount.
       </p>
 
       <h4>
@@ -646,7 +654,7 @@ if (shownLocale !== locale) {
             name: "required",
             type: "boolean",
             description:
-              "Native: an empty text is `valueMissing`, with the browser's message. With `multiple` it means at least one value: native `required` only while nothing is selected (optimistic), `aria-required` always.",
+              "Native: an empty text is `valueMissing`, with the browser's message. In multiple mode it means at least one value: native `required` only while nothing is selected (optimistic), `aria-required` always.",
           },
           ...stylingProps("ComboboxInputState"),
           renderProp("input", "ComboboxInputState"),
@@ -654,10 +662,10 @@ if (shownLocale !== locale) {
       />
       <PartFacts
         state={
-          "`ComboboxInputState` is `{ value, values, inputValue, open, pending, stale, empty, disabled, readOnly, invalid, required }`. `values` is the optimistic selection as a list (`[value]` or `[]` in single mode); with `multiple`, `value` is always `null`. `empty`: nothing is selected (`data-empty`). `invalid` is `true` while the enclosing `Field.Root` shows an error (`data-invalid`), `false` outside a Field; `required` is the Input's own or the Field's."
+          "`ComboboxInputState` is `{ value, values, inputValue, open, pending, stale, empty, disabled, readOnly, invalid, required }`. `values` is the optimistic selection as a list (`[value]` or `[]` in single mode); in multiple mode, `value` is always `null`. `empty`: nothing is selected (`data-empty`). `invalid` is `true` while the enclosing `Field.Root` shows an error (`data-invalid`), `false` outside a Field; `required` is the Input's own or the Field's."
         }
         owned={
-          '`id`, `type` (`"text"`, or `"search"` when a `render` element says so), `role`, `value`, `autoComplete` (`"off"`), `aria-autocomplete`, `aria-expanded`, `aria-controls` (token-merged; the List id only while the List is rendered), `aria-activedescendant`, `disabled`, `readOnly` (from the Root), `onChange`, `onKeyDown`, `onFocus`, `onBlur`, `onClick`, `onPointerDown`, `data-open`, `data-pending`, `data-empty`, `data-stale`, `data-disabled`, `data-readonly`. Inside a `Field.Root` also `required`, `aria-invalid`, `aria-describedby` (token-merged) and `data-invalid`. With `multiple` also `required` and `aria-required`.'
+          '`id`, `type` (`"text"`, or `"search"` when a `render` element says so), `role`, `value`, `autoComplete` (`"off"`), `aria-autocomplete`, `aria-expanded`, `aria-controls` (token-merged; the List id only while the List is rendered), `aria-activedescendant`, `disabled`, `readOnly` (from the Root), `onChange`, `onKeyDown`, `onFocus`, `onBlur`, `onClick`, `onPointerDown`, `data-open`, `data-pending`, `data-empty`, `data-stale`, `data-disabled`, `data-readonly`. Inside a `Field.Root` also `required`, `aria-invalid`, `aria-describedby` (token-merged) and `data-invalid`. In multiple mode also `required` and `aria-required`.'
         }
         note={
           "`placeholder`, `name` (a second field with the raw text), `aria-describedby`, `onFocusCapture` (to react to focus) and other input props pass through. During a primary mouse or pen press while the listbox is open, the Input's `onPointerUp`, `onMouseUp` and `onDoubleClick` go to the Popup instead (the press is captured to it), and the Input gets pointer and mouse leave (then enter) events. A `render` element must stay an `<input>` of type text or search. `readOnly` is not accepted (a type error): it is the Root's, which also keeps the popup shut and disables the Trigger, Clear and `ChipRemove`."
@@ -691,7 +699,7 @@ if (shownLocale !== locale) {
           "`type` (on a `<button>`), `tabIndex` (`-1`: the input is the one Tab stop), `disabled`, `aria-disabled` (link or component `render`), `onClick`, `onPointerDown`, `onMouseDown`, `data-disabled`, `data-readonly`; the Trigger also `aria-expanded` (only when it is no invoker: a non-button `render`, or while `aria-disabled`), `aria-controls` (token-merged; the List id only while the List is rendered), `popovertarget` (written as an attribute after hydration, only on a `<button>`, while enabled or natively disabled; not while `aria-disabled`), `data-open`, `data-pending`. Owned and never written: `popoverTarget`, `popoverTargetAction`, `commandfor`, `command` (on the Trigger)."
         }
         note={
-          "Both keep focus in the input when pressed and focus it when clicked. The Trigger toggles the listbox; on a `<button>` Trigger a click while it is open keeps it shown until `openChangeAction(false)` settles (a controlled parent that keeps `open` sees no flicker). A Trigger rendered as another element is light-dismissed before its click and warns in development ([Triggers of a popup](/concepts/browser-owned-state#popup-triggers)). Clear empties the text and dispatches `null` unless nothing is selected (with `multiple`: one change removing every value, announced); it is always rendered, so hide it with CSS (`:has(input:placeholder-shown)`) or its state. A click on Clear while the listbox is open closes it (light dismiss: the button is outside the popup)."
+          "Both keep focus in the input when pressed and focus it when clicked. The Trigger toggles the listbox; on a `<button>` Trigger a click while it is open keeps it shown until `openChangeAction(false)` settles (a controlled parent that keeps `open` sees no flicker). A Trigger rendered as another element is light-dismissed before its click and warns in development ([Triggers of a popup](/concepts/browser-owned-state#popup-triggers)). Clear empties the text and dispatches `null` unless nothing is selected (in multiple mode: one change removing every value, announced); it is always rendered, so hide it with CSS (`:has(input:placeholder-shown)`) or its state. A click on Clear while the listbox is open closes it (light dismiss: the button is outside the popup)."
         }
       />
 
@@ -742,7 +750,7 @@ if (shownLocale !== locale) {
       <PartFacts
         state={"`ComboboxListState` is `{ query, stale, empty }`."}
         owned={
-          '`id`, `role` (`"listbox"`), `tabIndex` (`-1`: never a Tab stop, even when it scrolls), `aria-labelledby` (token-merged with yours; only while a `Combobox.Label` is rendered, else the enclosing `Field.Label` while one is mounted), `aria-busy`, `data-stale`, `data-empty`; with `multiple`, `aria-multiselectable` (`"true"`).'
+          '`id`, `role` (`"listbox"`), `tabIndex` (`-1`: never a Tab stop, even when it scrolls), `aria-labelledby` (token-merged with yours; only while a `Combobox.Label` is rendered, else the enclosing `Field.Label` while one is mounted), `aria-busy`, `data-stale`, `data-empty`; in multiple mode, `aria-multiselectable` (`"true"`).'
         }
         note={
           'Without a Label give the List an `aria-label` (development warns otherwise). `aria-busy="true"` is set while the results are stale or loading (a `Status` fallback inside it); `data-empty` when settled with no options.'
@@ -782,7 +790,7 @@ if (shownLocale !== locale) {
       />
       <PartFacts
         state={
-          "`ComboboxOptionState` is `{ value, selected, active, pending, disabled }`; `selected` is optimistic, `active` is virtual focus, `pending` is true on the option being saved (with `multiple`: being added or removed)."
+          "`ComboboxOptionState` is `{ value, selected, active, pending, disabled }`; `selected` is optimistic, `active` is virtual focus, `pending` is true on the option being saved (in multiple mode: being added or removed)."
         }
         owned={
           "`id` (derived from `value`), `role`, `aria-selected`, `aria-disabled`, `onClick`, `onPointerDown`, `onMouseDown`, `onPointerMove`, `data-selected`, `data-active`, `data-pending`, `data-disabled`."
@@ -819,7 +827,7 @@ if (shownLocale !== locale) {
       />
 
       <h4>
-        <code>Combobox.Chips</code> (with <code>multiple</code>)
+        <code>Combobox.Chips</code> (in multiple mode)
       </h4>
       <PropsTable
         rows={[
@@ -838,7 +846,7 @@ if (shownLocale !== locale) {
           '`role` (`"list"`, absent while empty), `aria-labelledby` (the Label, token-merged; absent while empty), `onKeyDown` (the chip keys), `onPointerDown`, `onMouseDown`, `onClick` (a press keeps focus where it is; a click focuses the Input), `onFocus`, `onBlur` (a chip is inside the combobox: focus on it closes the listbox and keeps the text), `data-empty`, `data-pending`, `data-disabled`, `data-readonly`.'
         }
         note={
-          "The list of chips, not the field box: render the Input next to it, in your own element. Under a Root without `multiple` it warns in development and renders empty."
+          "The list of chips, not the field box: render the Input next to it, in your own element. Under a Root not in multiple mode it warns in development and renders empty."
         }
       />
 
@@ -920,18 +928,18 @@ if (shownLocale !== locale) {
           [
             "`data-pending`",
             "Option",
-            "The option the in-flight selection is choosing (with `multiple`: being added or removed).",
+            "The option the in-flight selection is choosing (in multiple mode: being added or removed).",
           ],
           [
             "`data-pending`",
             "Chip, ChipRemove",
-            "With `multiple`: the chip's addition is not committed yet (a removed chip is gone at once).",
+            "In multiple mode: the chip's addition is not committed yet (a removed chip is gone at once).",
           ],
-          ["`data-pending`", "Chips", "With `multiple`: a value action is in flight."],
+          ["`data-pending`", "Chips", "In multiple mode: a value action is in flight."],
           [
             "`data-empty`",
             "Input",
-            "Nothing is selected (optimistic `null`; with `multiple`, no values). A value is selected: `:not([data-empty])`.",
+            "Nothing is selected (optimistic `null`; in multiple mode, no values). A value is selected: `:not([data-empty])`.",
           ],
           ["`data-selected`", "Option", "This option is the optimistic selection."],
           ["`data-active`", "Option", "`aria-activedescendant` points here (keyboard or hover)."],
@@ -941,7 +949,7 @@ if (shownLocale !== locale) {
             "The results shown are for an older text; the List also has `aria-busy`.",
           ],
           ["`data-empty`", "List", "Settled with no options."],
-          ["`data-empty`", "Chips", "With `multiple`: nothing is selected."],
+          ["`data-empty`", "Chips", "In multiple mode: nothing is selected."],
           ["`data-pending`", "Label", "The Root's `pending`."],
           [
             "`data-disabled`",
@@ -997,7 +1005,7 @@ if (shownLocale !== locale) {
           [
             "Escape",
             "listbox closed, text edited",
-            'Reverts the text to the committed value\'s text (the selection\'s label, the committed custom value with `allowCustomValue`, `""` with no selection; with `multiple` the search text is cleared and the chips stay), through `onInputValueChange` with `reason: "dismiss"`; no value is dispatched. The key is consumed: an enclosing Dialog or Popover stays open.',
+            'Reverts the text to the committed value\'s text (the selection\'s label, the committed custom value with `allowCustomValue`, `""` with no selection; in multiple mode the search text is cleared and the chips stay), through `onInputValueChange` with `reason: "dismiss"`; no value is dispatched. The key is consumed: an enclosing Dialog or Popover stays open.',
           ],
           [
             "Escape",
@@ -1017,7 +1025,7 @@ if (shownLocale !== locale) {
           [
             "Read-only",
             "anywhere",
-            "Only Tab, the caret keys, (with `multiple`) the move into the chips, Escape and Alt+ArrowUp (which close a listbox a parent keeps open) work: nothing opens, commits or removes. Every other key is left to the browser (Enter submits a form).",
+            "Only Tab, the caret keys, (in multiple mode) the move into the chips, Escape and Alt+ArrowUp (which close a listbox a parent keeps open) work: nothing opens, commits or removes. Every other key is left to the browser (Enter submits a form).",
           ],
         ]}
       />
@@ -1026,8 +1034,7 @@ if (shownLocale !== locale) {
         and Meta combinations are left alone.
       </p>
       <p>
-        With <code>multiple</code>, in the Input (the chip keys are with{" "}
-        <a href="#props">Combobox.Chip</a>):
+        In multiple mode, in the Input (the chip keys are with <a href="#props">Combobox.Chip</a>):
       </p>
       <Table
         head={["Key", "Where", "Behaviour"]}
@@ -1070,7 +1077,7 @@ if (shownLocale !== locale) {
         announcement is optimistic: if the removal's save fails the chip comes back without a second
         announcement. Localise it with:
       </p>
-      <CodeBlock>{`<Combobox.Root multiple announceRemoved={(labels) => \`\${labels.join("、")}を削除しました\`}>`}</CodeBlock>
+      <CodeBlock>{`<Combobox.Root selectionMode="multiple" announceRemoved={(labels) => \`\${labels.join("、")}を削除しました\`}>`}</CodeBlock>
 
       <h4>Accessibility and announcements</h4>
       <ul>
@@ -1095,14 +1102,14 @@ if (shownLocale !== locale) {
       <BehaviourSection
         id="transition-types"
         summary={
-          'Every value dispatch: `fsui-combobox` and `fsui-combobox-select` (with `multiple`: `-select` when something is added, `fsui-combobox-deselect` when something is removed). Opens and closes: `fsui-combobox` plus `fsui-combobox-open` or `fsui-combobox-close`. A deferred results render carries no type: a string `transition` ignores it, and a map must end with `default: "none"`. These types are public API: key a `transition` map on them, and add them with `addTransitionType` for a controlled change ([Transitions](/concepts/transitions#controlled)). A string `transition` is keyed on an internal per-instance type instead, which this component\'s own dispatch adds.'
+          'Every value dispatch: `fsui-combobox` and `fsui-combobox-select` (in multiple mode: `-select` when something is added, `fsui-combobox-deselect` when something is removed). Opens and closes: `fsui-combobox` plus `fsui-combobox-open` or `fsui-combobox-close`. A deferred results render carries no type: a string `transition` ignores it, and a map must end with `default: "none"`. These types are public API: key a `transition` map on them, and add them with `addTransitionType` for a controlled change ([Transitions](/concepts/transitions#controlled)). A string `transition` is keyed on an internal per-instance type instead, which this component\'s own dispatch adds.'
         }
       />
 
       <BehaviourSection
         id="optimistic-and-pending"
         summary={
-          "The selected value and the open state are optimistic (`data-empty` on the Input, `data-selected` on the Option). `data-pending` is on the Input while a selection or an open is in flight, on the Trigger while an open or close is, and on the Option being chosen. With `multiple` the chips render from the optimistic value: a removed chip disappears at once and returns if its save fails, an added chip has `data-pending` until it is committed. The typed text is urgent, not optimistic (a [fact](/concepts/action-props#fact), reported to `onInputValueChange`)."
+          "The selected value and the open state are optimistic (`data-empty` on the Input, `data-selected` on the Option). `data-pending` is on the Input while a selection or an open is in flight, on the Trigger while an open or close is, and on the Option being chosen. In multiple mode the chips render from the optimistic value: a removed chip disappears at once and returns if its save fails, an added chip has `data-pending` until it is committed. The typed text is urgent, not optimistic (a [fact](/concepts/action-props#fact), reported to `onInputValueChange`)."
         }
       >
         <h4 id="slow-open-change-action">
@@ -1166,8 +1173,8 @@ if (shownLocale !== locale) {
           <code>required</code> on the Input is native.
         </li>
         <li>
-          With <code>multiple</code>: one hidden input per value, so the form posts what same-named
-          checkboxes would (<code>formData.getAll(name)</code>, nothing for an empty selection).{" "}
+          In multiple mode: one hidden input per value, so the form posts what same-named checkboxes
+          would (<code>formData.getAll(name)</code>, nothing for an empty selection).{" "}
           <code>required</code> means at least one value (see{" "}
           <a href="#multiple">Multiple selection</a>). A form reset replaces the whole selection
           with the reset target, even while saves are still running. Inside a{" "}
@@ -1225,7 +1232,7 @@ if (shownLocale !== locale) {
       <p>
         Types: every value dispatch adds <code>fsui-combobox</code> and{" "}
         <code>fsui-combobox-select</code>; opens and closes add <code>fsui-combobox-open</code> /{" "}
-        <code>fsui-combobox-close</code>. With <code>multiple</code>, a value dispatch adds{" "}
+        <code>fsui-combobox-close</code>. In multiple mode, a value dispatch adds{" "}
         <code>fsui-combobox-select</code> when it adds a value and{" "}
         <code>fsui-combobox-deselect</code> when it removes one. Chips have no{" "}
         <code>transition</code> prop: to animate them, wrap each in your own{" "}
@@ -1438,10 +1445,10 @@ const [text, setText] = useState("");
         pick already writes &quot;Zed&quot;, your <code>setText(&quot;Zed&quot;)</code> changes
         nothing, and the new value counts as set alone, so the field is emptied. Make sure the new
         record is in the results your List renders (<code>agents</code> above), so its Option
-        carries the same name. With <code>multiple</code>, replace the picked <code>new:</code>{" "}
-        value with the id in the array you set; the text is the search and was already cleared by
-        the pick, and the chip takes the new Option&apos;s label once it renders (give{" "}
-        <code>Combobox.Chip</code> a name from your data for a record no Option shows).
+        carries the same name. In multiple mode, replace the picked <code>new:</code> value with the
+        id in the array you set; the text is the search and was already cleared by the pick, and the
+        chip takes the new Option&apos;s label once it renders (give <code>Combobox.Chip</code> a
+        name from your data for a record no Option shows).
       </p>
 
       <h3 id="browser-notes">Browser notes</h3>

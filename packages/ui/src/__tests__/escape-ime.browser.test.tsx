@@ -197,7 +197,7 @@ describe("an Escape an inner handler consumed (#192)", () => {
           <Tooltip.Trigger>Save</Tooltip.Trigger>
           <Tooltip.Popup data-testid="tip">Saves the note</Tooltip.Popup>
         </Tooltip.Root>
-        <Combobox.Root multiple defaultValue={["jp", "fr"]}>
+        <Combobox.Root selectionMode="multiple" defaultValue={["jp", "fr"]}>
           <Combobox.Label>Countries</Combobox.Label>
           <Combobox.Chips>
             {({ value }) =>

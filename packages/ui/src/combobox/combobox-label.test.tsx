@@ -850,7 +850,7 @@ describe("Combobox multiple: the text is always the search (#253, design 6.2)", 
     const queries: string[] = [];
     const user = setupUser();
     render(
-      <Combobox.Root multiple defaultValue={["jp"]} defaultInputValue="Ja">
+      <Combobox.Root selectionMode="multiple" defaultValue={["jp"]} defaultInputValue="Ja">
         <Combobox.Label>Country</Combobox.Label>
         <Combobox.Input data-testid="input" />
         <Combobox.Trigger data-testid="trigger" aria-label="Show all" />

@@ -522,7 +522,7 @@ describe("details.valid: Combobox (computed)", () => {
         <Field.Root name="countries" required>
           <Field.Label>Countries</Field.Label>
           <Combobox.Root
-            multiple
+            selectionMode="multiple"
             open
             onOpenChange={noop}
             defaultValue={["jp"]}

@@ -44,7 +44,7 @@ export function ListboxPage() {
       <h3 id="anatomy">Anatomy</h3>
       <CodeBlock>{`import { Listbox } from "@funstack/ui/listbox";
 
-<Listbox.Root multiple name="assignees" defaultValue={["ann"]} valueChangeAction={saveAssignees}>
+<Listbox.Root selectionMode="multiple" name="assignees" defaultValue={["ann"]} valueChangeAction={saveAssignees}>
   <Listbox.Label>Assignees</Listbox.Label>                       {/* div */}
   <Listbox.List>                                                  {/* div role=listbox tabindex=0 */}
     <Suspense fallback={<Listbox.Status>Loading…</Listbox.Status>}>
@@ -92,22 +92,30 @@ export function ListboxPage() {
         Single selection is the default: the value is one string or <code>null</code>. A click,
         Space or Enter on an option that is not selected selects it; on the selected option it does
         nothing, so the user cannot clear a single selection (<code>null</code> comes from your code
-        or a form reset). With <code>multiple</code> (fixed at mount) the value is an array in pick
-        order, and a click, Space or Enter toggles one option. <code>details.added</code> and{" "}
-        <code>details.removed</code> say what changed.
+        or a form reset). With <code>selectionMode="multiple"</code> (fixed at mount) the value is
+        an array in pick order, and a click, Space or Enter toggles one option.{" "}
+        <code>details.added</code> and <code>details.removed</code> say what changed.
       </p>
+      <Callout title="Renamed: multiple is now selectionMode">
+        <p>
+          <code>{"<Listbox.Root multiple>"}</code> is now{" "}
+          <code>{'<Listbox.Root selectionMode="multiple">'}</code>, the prop every component that
+          holds a selection uses. <code>multiple</code> still works in this beta and logs a
+          development warning; it is marked deprecated in the types and is removed before 1.0.
+        </p>
+      </Callout>
       <h4>Ranges</h4>
       <p>
-        With <code>multiple</code>, a plain toggle sets the <em>anchor</em>. Shift+click,
-        Shift+arrow, Shift+Home / End / PageUp / PageDown and Shift+Space then select the options
-        from the anchor to the target, in one dispatch; options that left the range since the last
-        Shift gesture are deselected again unless they were selected before it. Ctrl+A (Meta+A on
-        macOS) selects every enabled option, or deselects them all when all are selected. Disabled
-        options are never added or removed.
+        In multiple mode, a plain toggle sets the <em>anchor</em>. Shift+click, Shift+arrow,
+        Shift+Home / End / PageUp / PageDown and Shift+Space then select the options from the anchor
+        to the target, in one dispatch; options that left the range since the last Shift gesture are
+        deselected again unless they were selected before it. Ctrl+A (Meta+A on macOS) selects every
+        enabled option, or deselects them all when all are selected. Disabled options are never
+        added or removed.
       </p>
       <Callout title="Controlled and updating after the save? Use the diff">
         <p>
-          Overlapping saves can complete out of order. In <code>multiple</code> mode update from{" "}
+          Overlapping saves can complete out of order. In multiple mode update from{" "}
           <code>added</code> / <code>removed</code> rather than from <code>next</code>, as the
           example above does. A form reset (<code>reason: "platform"</code>) replaces the whole
           value: save its <code>next</code> whole.
@@ -121,34 +129,34 @@ export function ListboxPage() {
       <PropsTable
         rows={[
           {
-            name: "multiple",
-            type: "boolean",
-            default: "false",
+            name: "selectionMode",
+            type: '"single" | "multiple"',
+            default: '"single"',
             description:
-              "Several values (an array in pick order) instead of one (`V | null`). Fixed at mount: changing it later logs a development error. It narrows the types of `value`, `defaultValue` and `valueChangeAction`.",
+              '`"multiple"`: several values (an array in pick order) instead of one (`V | null`). Fixed at mount: changing it later logs a development error. It narrows the types of `value`, `defaultValue` and `valueChangeAction`. Renamed: this was the boolean `multiple`, which still works in this beta as a deprecated alias (`multiple` means `selectionMode="multiple"`; `selectionMode` wins when both are given) and logs a development warning; it is removed before 1.0.',
           },
           {
             name: "value",
-            type: "V | null, or readonly V[] with multiple",
+            type: "V | null, or readonly V[] in multiple mode",
             description:
               "Controlled selection; `null` (or `[]`) selects nothing. undefined means uncontrolled. A value with no mounted option is kept. `V` is the option value type: a declared union you pass is kept, a literal is `string` ([Typed values](/concepts/action-props#typed-values)).",
           },
           {
             name: "defaultValue",
-            type: "V | null, or readonly V[] with multiple",
+            type: "V | null, or readonly V[] in multiple mode",
             default: "null, or []",
             description:
               "Initial selection in uncontrolled mode. The latest one is also what a form reset returns to.",
           },
           {
             name: "valueChangeAction",
-            type: "ChangeAction<V | null, ListboxValueChangeDetails>, or ChangeAction<V[], ListboxMultipleValueChangeDetails<V>> with multiple",
+            type: "ChangeAction<V | null, ListboxValueChangeDetails>, or ChangeAction<V[], ListboxMultipleValueChangeDetails<V>> in multiple mode",
             description: (
               <>
                 Runs in the Root's transition whenever the selection changes; sync, async or a
                 Server Function. Rejections reach the nearest Error Boundary and roll that change
                 back. <code>details</code> is <code>{"{ reason, valid }"}</code>, plus{" "}
-                <code>{"{ added, removed }"}</code> with <code>multiple</code> (and the virtual{" "}
+                <code>{"{ added, removed }"}</code> in multiple mode (and the virtual{" "}
                 <code>event</code>): <code>reason</code> is <code>"activate"</code> for a pick, a
                 range or select-all and <code>"platform"</code> for a form reset; <code>valid</code>
                 : the control would be valid with the next value (<code>required</code> and the
@@ -212,7 +220,7 @@ export function ListboxPage() {
       />
       <PartFacts
         state={
-          "`ListboxRootState` is `{ value, pending, disabled, readOnly }`; `value` is the optimistic selection (`V | null`, or `readonly V[]` with `multiple`); `pending` is true while a `valueChangeAction` dispatched through this Root is in flight."
+          "`ListboxRootState` is `{ value, pending, disabled, readOnly }`; `value` is the optimistic selection (`V | null`, or `readonly V[]` in multiple mode); `pending` is true while a `valueChangeAction` dispatched through this Root is in flight."
         }
         owned={"none: the Root renders no element (no `ref`, `className`, `style` or `render`)."}
         note={
@@ -402,11 +410,11 @@ export function ListboxPage() {
           ["Space, Enter", "Pick the focused option. Enter does not submit the form."],
           [
             "Shift + a move key, Shift+Space",
-            "`multiple`: select the range from the anchor. Single: Shift is ignored.",
+            "Multiple mode: select the range from the anchor. Single: Shift is ignored.",
           ],
           [
             "Ctrl+A / Meta+A",
-            "`multiple`: select all, or deselect all when all are selected. Single: not handled.",
+            "Multiple mode: select all, or deselect all when all are selected. Single: not handled.",
           ],
           ["Printable character", "Typeahead: focus moves to the next match; nothing is selected."],
           ["Escape", "Not handled."],
@@ -432,7 +440,7 @@ export function ListboxPage() {
       <BehaviourSection
         id="transition-types"
         summary={
-          "`fsui-listbox` on every dispatch, plus `fsui-listbox-select` when it selects something (every single-mode dispatch, also one to `null`) and `fsui-listbox-deselect` when a `multiple` dispatch removes something (a range or a reset can carry both). No part has a `transition` prop."
+          "`fsui-listbox` on every dispatch, plus `fsui-listbox-select` when it selects something (every single-mode dispatch, also one to `null`) and `fsui-listbox-deselect` when a multiple-mode dispatch removes something (a range or a reset can carry both). No part has a `transition` prop."
         }
       />
 
@@ -487,10 +495,10 @@ export function ListboxPage() {
           <strong>
             <code>name</code>
           </strong>
-          : with <code>multiple</code>, one hidden input per selected value in value order (read
-          them with <code>formData.getAll(name)</code>), and one nameless input while nothing is
-          selected. Single: one hidden input with the value, nameless while the value is{" "}
-          <code>null</code> (nothing is posted).
+          : in multiple mode, one hidden input per selected value in value order (read them with{" "}
+          <code>formData.getAll(name)</code>), and one nameless input while nothing is selected.
+          Single: one hidden input with the value, nameless while the value is <code>null</code>{" "}
+          (nothing is posted).
         </li>
         <li>
           <strong>Form reset</strong> dispatches the target whole with{" "}

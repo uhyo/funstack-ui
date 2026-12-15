@@ -96,10 +96,10 @@ const diff = (from: readonly string[], to: readonly string[]) => ({
 export const listboxMultipleDriver: ValueActionDriver<string[], ListboxMultipleValueChangeDetails> =
   {
     name: "Listbox.Root",
-    label: "Listbox.Root multiple",
+    label: 'Listbox.Root selectionMode="multiple"',
     render: ({ value, defaultValue, changeAction, extra }) => (
       <Listbox.Root
-        multiple
+        selectionMode="multiple"
         name="t"
         {...definedProps({ value, defaultValue, valueChangeAction: changeAction })}
         {...extra}

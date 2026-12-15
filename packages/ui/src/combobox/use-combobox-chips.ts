@@ -6,7 +6,7 @@ import { sortByDocumentOrder } from "../internal/dom-order.js";
 import { removalCandidates, tagText } from "../internal/tag-removal.js";
 import type { ComboboxChipEntry } from "./combobox-context.js";
 
-// The chips of `Combobox.Root multiple` (design/components/combobox.md 15.1, 15.6, 15.7): the
+// The chips of `Combobox.Root selectionMode="multiple"` (design/components/combobox.md 15.1, 15.6, 15.7): the
 // registry of mounted chips and their `ChipRemove` elements, the focus repair when a focused chip
 // unmounts, and the keys of a focused chip.
 

@@ -24,7 +24,7 @@ describe("Listbox transition types", () => {
   it("a range that adds and removes, and a form reset that does both, carry both kinds", async () => {
     render(
       <form data-testid="form">
-        <Listbox.Root multiple defaultValue={["date"]}>
+        <Listbox.Root selectionMode="multiple" defaultValue={["date"]}>
           <Listbox.List aria-label="Fruits">
             {FRUITS.map((v) => (
               <Listbox.Option key={v} value={v} data-testid={v}>

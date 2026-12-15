@@ -1,7 +1,7 @@
 // No directive: pure DOM reads and arithmetic (conventions 7.1).
 //
 // What the removable tags of the library share (design/components/tag-group.md 6 and 10,
-// combobox.md 15.6 and 15.7): `TagGroup.Tag` and the chips of `Combobox.Root multiple`.
+// combobox.md 15.6 and 15.7): `TagGroup.Tag` and the chips of `Combobox.Root selectionMode="multiple"`.
 
 /**
  * The text a tag shows, for the removal announcement (tag-group.md 6, combobox.md 15.7): its

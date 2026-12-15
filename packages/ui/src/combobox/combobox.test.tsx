@@ -1272,16 +1272,16 @@ describe("Combobox", () => {
     // @ts-expect-error `inputValueChangeAction` was renamed `onInputValueChange` (#96), no alias.
     const renamed: ComboboxRootProps = { inputValueChangeAction: () => {} };
     void renamed;
-    // `multiple` (design 15.2): the variant with a list value.
-    const props: ComboboxRootProps = { multiple: true, defaultValue: ["jp"] };
+    // `selectionMode: "multiple"` (design 15.2): the variant with a list value.
+    const props: ComboboxRootProps = { selectionMode: "multiple", defaultValue: ["jp"] };
     void props;
-    // @ts-expect-error a list value needs `multiple`.
+    // @ts-expect-error a list value needs `selectionMode: "multiple"`.
     const listWithoutFlag: ComboboxRootProps = { defaultValue: ["jp"] };
     void listWithoutFlag;
     // @ts-expect-error a single value is not a list.
-    const singleWithFlag: ComboboxRootProps = { multiple: true, defaultValue: "jp" };
+    const singleWithFlag: ComboboxRootProps = { selectionMode: "multiple", defaultValue: "jp" };
     void singleWithFlag;
-    // @ts-expect-error `announceRemoved` is a `multiple` prop.
+    // @ts-expect-error `announceRemoved` is a multiple-mode prop.
     const removedWithoutFlag: ComboboxRootProps = { announceRemoved: () => null };
     void removedWithoutFlag;
   });

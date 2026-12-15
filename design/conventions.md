@@ -1694,7 +1694,8 @@ value type is a union discriminated on it. Which prop depends on what the state 
   `selectionMode="multiple"`. `selectionMode` wins when both are
   given. It stays in the types, marked `@deprecated`, so existing code compiles and editors
   strike it through; the pair `multiple` with `selectionMode="single"` is a type error. A Root
-  that receives `multiple` (any value) warns once in development, naming the new prop. No new
+  that receives `multiple` (any value) warns once in development, naming the new prop (advice,
+  `console.warn`: the Root works as asked, 9.5). No new
   component gets the alias, and it is removed before 1.0.
 
 One accepted exception to the third name (TextField): its triple is `value` / `defaultValue` /
@@ -4127,7 +4128,8 @@ and applies it to every value-bearing Root rather than some.
   settled), and a hydration hazard. It is a `console.warn` when the part still works for its
   users as rendered and the message is advice: a prop that has no effect where it is given
   (`transition` or `keepMounted={false}` in JS-free mode, `orientation` on a ToggleGroup in a
-  Toolbar, `Select.Root multiple`, `id` on a control in a Field), a value the library applies
+  Toolbar, `Select.Root multiple`, `id` on a control in a Field), a deprecated alias that still
+  works (`multiple` on `Combobox.Root` and `Listbox.Root`, 3.1), a value the library applies
   later instead (a refused inline-style value), a call that found nothing left to change
   (`toast.update` of an unknown id), a duplicate that is simply not rendered (a second
   `Toast.Viewport`), or a better pattern for an interaction that degrades without breaking (the

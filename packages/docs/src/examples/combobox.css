@@ -141,7 +141,7 @@
   }
 }
 
-/* Combobox `multiple`: the field box holds the chips and the input; Chips is the list of selected
+/* Combobox in multiple mode: the field box holds the chips and the input; Chips is the list of selected
    values, each Chip a focusable list item (the inline-start arrow at the input's start moves into
    them). A chip whose addition is still being saved carries `data-pending`. The box is named as
    an anchor and made the Popup's default anchor, so the listbox is as wide as it. */

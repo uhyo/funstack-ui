@@ -1,4 +1,4 @@
-// Combobox.Root multiple as seen by the value-action suite (value-action-suite.tsx): a listbox
+// Combobox.Root selectionMode="multiple" as seen by the value-action suite (value-action-suite.tsx): a listbox
 // held open (controlled `open`, so no gesture runs an open transition) over Japan, France and
 // Jamaica, chips for the selection, starting from ["jp"]. The gestures click France (added: the
 // chip is appended, design 15.2), Japan (a pick toggles: removed) and Jamaica. The "update on
@@ -42,10 +42,10 @@ export const comboboxMultipleDriver: ValueActionDriver<
   ComboboxMultipleValueChangeDetails
 > = {
   name: "Combobox.Root",
-  label: "Combobox.Root multiple",
+  label: 'Combobox.Root selectionMode="multiple"',
   render: ({ value, defaultValue, changeAction, extra }) => (
     <Combobox.Root
-      multiple
+      selectionMode="multiple"
       name="c"
       open
       onOpenChange={noop}

@@ -47,7 +47,7 @@ export interface ComboboxOpenChangeDetails extends ActionDetails {
   /**
    * `"activate"`: typing, ArrowDown / ArrowUp / Alt+ArrowDown, the Trigger, a click on the input
    * with `openOnClick`, an accepted option (the close after it), Alt+ArrowUp, a foreign
-   * `showPopover()`; with `multiple`, a chip taking focus while an open is on its way (the cancel).
+   * `showPopover()`; in multiple mode, a chip taking focus while an open is on its way (the cancel).
    * `"dismiss"`: Escape, light dismiss, focus leaving the combobox, another top-layer element.
    * `"platform"`: the popup was found open on mount (only script can cause it).
    */
@@ -76,7 +76,7 @@ export interface ComboboxRootState<V extends string = string> {
   readonly readOnly: boolean;
 }
 
-/** Details passed as the second argument of `valueChangeAction` with `multiple` (design 15.2). */
+/** Details passed as the second argument of `valueChangeAction` in multiple mode (design 15.2). */
 export interface ComboboxMultipleValueChangeDetails<
   V extends string = string,
 > extends ActionDetails {
@@ -101,7 +101,7 @@ export interface ComboboxMultipleValueChangeDetails<
   readonly valid: boolean;
 }
 
-/** State of `Combobox.Root multiple`: as `ComboboxRootState`, with the selection as a list. */
+/** State of `Combobox.Root selectionMode="multiple"`: as `ComboboxRootState`, with the selection as a list. */
 export interface ComboboxMultipleRootState<V extends string = string> extends Omit<
   ComboboxRootState<V>,
   "value"
@@ -125,7 +125,7 @@ export interface ComboboxRootBaseProps {
   inputValue?: string;
   /**
    * Initial input text. Single selection: pass the selected value's label when `defaultValue`
-   * is set (the library never derives the text from the value). With `multiple` the text is only
+   * is set (the library never derives the text from the value). In multiple mode the text is only
    * a search and usually starts empty; the chips show the selection.
    *
    * @defaultValue `""`
@@ -152,7 +152,7 @@ export interface ComboboxRootBaseProps {
   defaultOpen?: boolean;
   /**
    * Requests only: awaited for opens and for the close after an accepted option (or the
-   * Trigger, or Alt+ArrowUp; with `multiple`, the cancel of an open still on its way when a
+   * Trigger, or Alt+ArrowUp; in multiple mode, the cancel of an open still on its way when a
    * chip takes focus). Never called for a dismissal: that goes to `onOpenChange`.
    */
   openChangeAction?: ChangeAction<boolean, ComboboxOpenChangeDetails>;
@@ -171,7 +171,7 @@ export interface ComboboxRootBaseProps {
    * Free text is a value: Enter with no active option, or focus leaving with text that is not
    * the selected option's label, dispatches the text with `details.custom: true` (empty text
    * dispatches `null`). When `false`, unmatched text reverts to the selection's label when focus
-   * leaves. With `multiple`: Enter with no active option (the key prevented, listbox open or
+   * leaves. In multiple mode: Enter with no active option (the key prevented, listbox open or
    * closed) or focus leaving **adds** the text as a value (`added: [text]`, `custom: true`) and
    * clears it; text already selected adds nothing. When `false`, unmatched text is cleared.
    *
@@ -199,14 +199,14 @@ export interface ComboboxRootBaseProps {
   loop?: boolean;
 
   /**
-   * Form participation through a hidden input with this name (value `""` for `null`); with
-   * `multiple`, one hidden input per value (nothing posted for an empty selection).
+   * Form participation through a hidden input with this name (value `""` for `null`); in
+   * multiple mode, one hidden input per value (nothing posted for an empty selection).
    */
   name?: string;
   /** The `form` attribute of the hidden input(s). */
   form?: string;
   /**
-   * Disables the Input, Trigger and Clear (and, with `multiple`, every `ChipRemove`); nothing
+   * Disables the Input, Trigger and Clear (and, in multiple mode, every `ChipRemove`); nothing
    * dispatches for user interaction.
    *
    * @defaultValue `false`
@@ -231,10 +231,13 @@ export interface ComboboxRootBaseProps {
  */
 export interface ComboboxRootSingleProps<V extends string = string> extends ComboboxRootBaseProps {
   /**
-   * `true` switches to multiple selection (see `ComboboxRootMultipleProps`). Fixed at mount.
+   * One value (the default). `"multiple"` switches to a list of values (see
+   * `ComboboxRootMultipleProps`). Fixed at mount.
    *
-   * @defaultValue `false`
+   * @defaultValue `"single"`
    */
+  selectionMode?: "single";
+  /** @deprecated Use `selectionMode`. Removed before 1.0. */
   multiple?: false;
   /** Controlled selection. `null`: nothing selected. `undefined`: uncontrolled. */
   value?: V | null;
@@ -260,14 +263,14 @@ export interface ComboboxRootSingleProps<V extends string = string> extends Comb
    * @defaultValue English: `"No results"`, `"1 result"`, `"N results"`
    */
   announce?: (count: number, state: ComboboxRootState<InferredValue<V>>) => string | null;
-  /** `multiple` only: a type error here (the union's excess-property check would let it through). */
+  /** Multiple mode only: a type error here (the union's excess-property check would let it through). */
   announceRemoved?: never;
   /** The parts, or a function of the Root's state. */
   children?: StateValue<ReactNode, ComboboxRootState<InferredValue<V>>>;
 }
 
 /**
- * Props of `Combobox.Root multiple`: the selection is a list of values shown as chips
+ * Props of `Combobox.Root selectionMode="multiple"`: the selection is a list of values shown as chips
  * (`Combobox.Chips`). A pick toggles the option, clears the text and leaves the listbox open.
  *
  * @see https://ui.funstack.work/components/combobox
@@ -276,7 +279,9 @@ export interface ComboboxRootMultipleProps<
   V extends string = string,
 > extends ComboboxRootBaseProps {
   /** The selection is a list of values, shown as chips. Fixed at mount. */
-  multiple: true;
+  selectionMode: "multiple";
+  /** @deprecated Use `selectionMode="multiple"`. Removed before 1.0. */
+  multiple?: true;
   /**
    * Controlled selection. `[]`: nothing selected. `undefined`: uncontrolled. The order is the
    * chip order; duplicates are ignored.
@@ -317,10 +322,25 @@ export interface ComboboxRootMultipleProps<
 }
 
 /**
- * Props of `Combobox.Root`, discriminated on `multiple`.
+ * The deprecated spelling of the multiple variant, `<Combobox.Root multiple>` (design 15.2):
+ * `multiple: true` required, `selectionMode` optional. Kept through the beta so existing code
+ * compiles (editors strike `multiple` through); not exported under a name of its own.
+ */
+export type ComboboxRootDeprecatedMultipleProps<V extends string = string> = Omit<
+  ComboboxRootMultipleProps<V>,
+  "selectionMode" | "multiple"
+> & {
+  selectionMode?: "multiple";
+  /** @deprecated Use `selectionMode="multiple"`. Removed before 1.0. */
+  multiple: true;
+};
+
+/**
+ * Props of `Combobox.Root`, discriminated on `selectionMode`.
  *
  * @see https://ui.funstack.work/components/combobox
  */
 export type ComboboxRootProps<V extends string = string> =
   | ComboboxRootSingleProps<V>
-  | ComboboxRootMultipleProps<V>;
+  | ComboboxRootMultipleProps<V>
+  | ComboboxRootDeprecatedMultipleProps<V>;

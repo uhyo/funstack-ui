@@ -33,7 +33,7 @@ export function ComboboxTags() {
     <div className="demo-stack">
       <DemoErrorBoundary>
         <Combobox.Root
-          multiple
+          selectionMode="multiple"
           name="languages"
           defaultValue={["ts"]}
           allowCustomValue

@@ -29,6 +29,7 @@ import type {
   ComboboxRootSingleProps,
   ComboboxTriggerProps,
 } from "./index.js";
+import type { ComboboxRootDeprecatedMultipleProps } from "./combobox-root-types.js";
 import { spyHide } from "../__tests__/overlay-helpers.js";
 import {
   Options,
@@ -710,7 +711,7 @@ describe("Combobox alignment rows", () => {
       const onValue = vi.fn();
       render(
         <Combobox.Root
-          multiple
+          selectionMode="multiple"
           open={false}
           onOpenChange={() => {}}
           defaultValue={["jp"]}
@@ -783,7 +784,7 @@ describe("Combobox alignment rows", () => {
   it("disabled submission with multiple: every hidden input, the unnamed one included, is disabled", () => {
     render(
       <form data-testid="form">
-        <Combobox.Root multiple name="c" defaultValue={["jp", "fr"]} disabled>
+        <Combobox.Root selectionMode="multiple" name="c" defaultValue={["jp", "fr"]} disabled>
           <Combobox.Input aria-label="c" />
         </Combobox.Root>
       </form>,
@@ -793,7 +794,7 @@ describe("Combobox alignment rows", () => {
     expect(inputs().every((i) => i.disabled)).toBe(true);
     expect([...new FormData(screen.getByTestId("form") as HTMLFormElement)]).toEqual([]);
     render(
-      <Combobox.Root multiple name="e" defaultValue={[]} disabled>
+      <Combobox.Root selectionMode="multiple" name="e" defaultValue={[]} disabled>
         <Combobox.Input aria-label="e" />
       </Combobox.Root>,
     );
@@ -906,7 +907,7 @@ describe("Combobox alignment rows", () => {
   it("Chips: state.empty equals data-empty", () => {
     let seen: { empty: boolean } | undefined;
     render(
-      <Combobox.Root multiple defaultValue={[]}>
+      <Combobox.Root selectionMode="multiple" defaultValue={[]}>
         <Combobox.Label>Country</Combobox.Label>
         <Combobox.Chips
           data-testid="chips"
@@ -926,9 +927,13 @@ describe("Combobox alignment rows", () => {
     // @ts-expect-error The attribute would block typing while the options still change the value.
     const readOnly: ComboboxInputProps = { readOnly: true };
     const list = ["jp", "fr"] as const;
-    const multiple: ComboboxRootMultipleProps = { multiple: true, value: list, defaultValue: list };
+    const multiple: ComboboxRootMultipleProps = {
+      selectionMode: "multiple",
+      value: list,
+      defaultValue: list,
+    };
     expectTypeOf<ComboboxRootProps>().toEqualTypeOf<
-      ComboboxRootSingleProps | ComboboxRootMultipleProps
+      ComboboxRootSingleProps | ComboboxRootMultipleProps | ComboboxRootDeprecatedMultipleProps
     >();
     expectTypeOf<ComboboxRootSingleProps>().toMatchTypeOf<ComboboxRootBaseProps>();
     expect([readOnly, multiple]).toHaveLength(2);

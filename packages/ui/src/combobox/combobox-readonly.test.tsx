@@ -33,7 +33,7 @@ function Single(props: Partial<ComboboxRootSingleProps>) {
 
 function Multiple(props: Partial<ComboboxRootMultipleProps>) {
   return (
-    <Combobox.Root multiple name="langs" defaultValue={["ts", "rs"]} {...props}>
+    <Combobox.Root selectionMode="multiple" name="langs" defaultValue={["ts", "rs"]} {...props}>
       <Combobox.Label>Languages</Combobox.Label>
       <Combobox.Chips data-testid="chips">
         {(state) =>

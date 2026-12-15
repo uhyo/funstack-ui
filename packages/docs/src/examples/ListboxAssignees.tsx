@@ -52,7 +52,7 @@ export function ListboxAssignees() {
     <div className="demo-stack">
       <DemoErrorBoundary>
         <Listbox.Root
-          multiple
+          selectionMode="multiple"
           name="assignees"
           defaultValue={["bo"]}
           valueChangeAction={async (_next, { added, removed }) => {

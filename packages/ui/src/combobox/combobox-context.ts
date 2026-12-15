@@ -21,11 +21,11 @@ export interface ComboboxContextValue {
     /** `${root}-option-`: an Option's id is this plus `encodeURIComponent(value)`. */
     readonly optionPrefix: string;
   };
-  /** Optimistic selection; always `null` with `multiple` (design 15.2). */
+  /** Optimistic selection; always `null` in multiple mode (design 15.2). */
   readonly value: string | null;
   /** `multiple` at mount (design 15). */
   readonly multiple: boolean;
-  /** Optimistic selection as a list: pick order with `multiple`, `[value]` or `[]` otherwise. */
+  /** Optimistic selection as a list: pick order in multiple mode, `[value]` or `[]` otherwise. */
   readonly values: readonly string[];
   /** `value` is in the optimistic selection (`aria-selected`, `data-selected`). */
   readonly isSelected: (value: string) => boolean;

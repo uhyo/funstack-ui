@@ -22,7 +22,7 @@
   outline-offset: 1px;
 }
 
-/* `multiple`: the chips sit in the field box next to the input (Chips is the list, not the box). */
+/* Multiple mode: the chips sit in the field box next to the input (Chips is the list, not the box). */
 .cb-chips-field {
   flex-wrap: wrap;
   max-inline-size: 32em;
