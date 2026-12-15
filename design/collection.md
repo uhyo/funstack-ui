@@ -226,8 +226,9 @@ Section 3.10 rules 1, 2, 3 and 5 apply as written. In addition:
   needed. The docs give the CSS recipe (`content-visibility: auto` with `contain-intrinsic-size:
   auto <size>` on the items); the library ships no CSS for it (section 12).
 - **A state change renders the items it changes, and no other.** Items subscribe to their own
-  state in the Root's store (17.11); the budget is checked at 3,000 items when a collection is
-  implemented.
+  state in the Root's store (17.11); the transition that ends an action runs every item's thin
+  outer part, and the content of the changed items only. The budget is checked at 3,000 items
+  when a collection is implemented.
 - **JS windowing is not part of the base.** It needs the order, the text and the set size from
   a data model instead of the DOM, and a public way to give that model; it is a separate
   decision (its own issue). The navigation functions of 17.3 rule 5 take a sequence, not the
@@ -329,13 +330,14 @@ So, for a collection whose items are in the server HTML (Listbox, Tree, TagGroup
    (optimistic, pending) or already committed. A rejected action rolls back through the Root's
    next commit, as before. The store is never written during render.
 4. **An item reads the store with `useSyncExternalStore` and a selector for its own value**
-   (`selected`, `open`, `pending` of this item, as primitives), **and the settled snapshot
-   from context**. When the context value is not the store's base, the render is newer than
-   the last publish (the transition that ended an action or replaced the committed value) and
-   the item selects from the context value; otherwise from the store. So an urgent change (a
-   pick, an open, a removal) renders the items whose answer changed and no other, plus one
-   cheap listener call per mounted item; the transition that ends the action runs every item's
-   thin outer part. The **server snapshot** is the store's first value (the Root's first
+   (`selected`, `open`, `pending` of this item, packed into one primitive by a module-level
+   selector that takes the item's value, so its `getSnapshot` keeps its identity), **and the
+   settled snapshot from context**. When the context value is not the store's base, the render is
+   newer than the last publish (the transition that ended an action or replaced the committed
+   value) and the item selects from the context value; otherwise from the store. So an urgent
+   change (a pick, an open, a removal) renders the items whose answer changed and no other, plus
+   one cheap listener call per mounted item; the transition that ends the action runs every
+   item's thin outer part. The **server snapshot** is the store's first value (the Root's first
    render): the server render, the hydration, and a boundary that hydrates late all start from
    it.
 5. **An urgent change shows one synchronous render after the Root's commit**, in the same

@@ -25008,3 +25008,30 @@ Found in the implementation of the previous entry (`dev/320`, jsdom and Chromium
   (Listbox, Tree; `listbox-vt-settle.browser.test.tsx`). The `tag-group.md` 8 rows pass. A pick
   and a rejected pick during the window converge once the boundary hydrates, with no fallback
   and no recoverable error.
+
+## 2026-12-16, #320: measured cost of the store and the settled snapshot (`dev/320`)
+
+Production build (esbuild, `NODE_ENV=production`, Playwright headless, local Linux, React
+19.3.1), median of 6 from the click to the committed state with no `data-pending`, master
+(`9565ad9b`) and `dev/320` built and run side by side on the same machine, two rounds each:
+
+| Case | Chromium master | Chromium dev/320 | Firefox master | Firefox dev/320 |
+| --- | --- | --- | --- | --- |
+| Listbox, 3,000 options, `multiple`, no action (toggle) | 3.6 to 4.3 ms | 2.2 ms | 10 to 15 ms | 9 ms |
+| Listbox, 3,000 options, single, `valueChangeAction` (pick) | 8 to 10 ms | 13 to 19 ms | 18 to 20 ms | 38 to 41 ms |
+| Tree, 2,901 items, single, no action (pick) | 14 to 16 ms | 6.5 to 7 ms | 20 to 21 ms | 9 ms |
+| Tree, open a branch of 99 | 17 to 20 ms | 18 to 24 ms | 33 to 36 ms | 40 to 44 ms |
+| Tree, close it | 17 to 19 ms | 16 to 20 ms | 27 to 31 ms | 36 to 38 ms |
+| Arrow key (both) | 1.2 to 2.1 ms | 1.3 to 1.7 ms | 2 to 4 ms | 3 to 4 ms |
+
+- An urgent change (the optimistic step, the urgent path) renders only the items whose answer
+  changed, and is faster than on master.
+- The transition that ends an action, or opens a branch, changes the settled snapshot in
+  context and runs every item's thin outer part, once (master ran it twice per action). Its
+  `useSyncExternalStore` read then has a new `getSnapshot`, and React adds an effect and a
+  store consistency check per item in a transition render. That is the remaining cost, about
+  20 ms at 3,000 options in Firefox, paid after the optimistic state is shown.
+- With one hook per selector (three per Option, four per Row, inline selectors), the first
+  measurement was 22 ms (Chromium) and 57 to 60 ms (Firefox) for the Listbox pick, and twice
+  master's time for the Tree open. So `useItemState` takes a module-level selector and the
+  item's value, and each item packs its state into one number (17.11 rule 4).
