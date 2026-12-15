@@ -17,6 +17,7 @@ import {
   useTreeStatic,
 } from "./tree-context.js";
 import type {
+  TreeSnapshot,
   TreeItemContextValue,
   TreeItemEntry,
   TreeRowContextValue,
@@ -97,6 +98,24 @@ export interface TreeItemProps<V extends string = string> extends Omit<
  *
  * @see https://ui.funstack.work/components/tree
  */
+const OPENING = 1;
+const SELECTED = 2;
+const SELECTING = 4;
+const DISABLED = 8;
+
+/** A Row's item state, packed into one primitive (collection.md 17.11 rule 4). */
+function rowState(s: TreeSnapshot, value: string): number {
+  const selected = s.selected.has(value);
+  return (
+    (s.open.has(value) ? OPENING : 0) |
+    (selected ? SELECTED : 0) |
+    (s.selectionPending && selected !== s.committed.has(value) ? SELECTING : 0) |
+    (s.disabled ? DISABLED : 0)
+  );
+}
+
+const isOpen = (s: TreeSnapshot, value: string): boolean => s.open.has(value);
+
 export function TreeItem<V extends {} = string>(props: TreeItemProps<V & string>): ReactNode;
 export function TreeItem(props: TreeItemProps) {
   useTreeStatic("Tree.Item");
@@ -224,13 +243,11 @@ export function TreeRow(props: TreeRowProps) {
   // context that changes in the open action's transition only (tree.md 8): every Row's outer
   // part reads it then, and the memoized view below renders again only where it changed.
   const shown = useTreeShown("Tree.Row").has(value);
-  const opening = useTreeItemState(statics, (s) => s.open.has(value));
-  const selected = useTreeItemState(statics, (s) => s.selected.has(value));
-  const selecting = useTreeItemState(
-    statics,
-    (s) => s.selectionPending && s.selected.has(value) !== s.committed.has(value),
-  );
-  const rootDisabled = useTreeItemState(statics, (s) => s.disabled);
+  const bits = useTreeItemState(statics, rowState, value);
+  const opening = (bits & OPENING) !== 0;
+  const selected = (bits & SELECTED) !== 0;
+  const selecting = (bits & SELECTING) !== 0;
+  const rootDisabled = (bits & DISABLED) !== 0;
   // Pending while the optimistic open set and the shown one differ (tree.md 3), or the selection
   // is on its way (collection.md 17.6 rule 7). The shown side is the context's, so the Row stops
   // being pending in the commit that shows its Group, inside the open's view transition.
@@ -417,7 +434,7 @@ export function TreeIndicator({ className, style, children, render, ...rest }: T
   if (row === null) throw new Error("Tree.Indicator must be rendered inside a Tree.Row.");
   // Subscribes itself (collection.md 17.11 rule 7): the Row provides only static facts.
   const statics = useTreeStatic("Tree.Indicator");
-  const open = useTreeItemState(statics, (s) => row.branch && s.open.has(row.value));
+  const open = useTreeItemState(statics, isOpen, row.value) && row.branch;
   const state: TreeIndicatorState = { open, branch: row.branch };
   const libraryProps: ComponentPropsWithRef<"span"> & DataAttributes = {
     "aria-hidden": true,

@@ -173,20 +173,27 @@ export function useSettled<T>(snapshot: T, epoch: number, committed: unknown): S
  * parts whose answer changed. The server snapshot is the Root's first snapshot whatever the
  * context holds, so a boundary that hydrates late matches its server HTML and then takes the
  * current value.
+ *
+ * An item passes a module-level `select` and its own `key` (its value) and packs what it reads
+ * into one primitive: `getSnapshot` then keeps its identity between renders, and React adds no
+ * per-hook effect or consistency check to the render in which every item runs (the transition
+ * that ends an action; measured at 3,000 items).
  */
-export function useItemState<T, S extends SnapshotFields<T>, R>(
+export function useItemState<T, S extends SnapshotFields<T>, K, R>(
   store: CollectionStore<S>,
   settled: SettledSnapshot<T>,
-  select: (snapshot: T) => R,
+  select: (snapshot: T, key: K) => R,
+  key: K,
 ): R {
-  return useSyncExternalStore(
-    store.subscribe,
-    () => {
-      const s = store.get();
-      return select(s.base === settled ? s.snapshot : settled.snapshot);
-    },
-    () => select(store.initial.snapshot),
+  const getSnapshot = useCallback(() => {
+    const s = store.get();
+    return select(s.base === settled ? s.snapshot : settled.snapshot, key);
+  }, [store, settled, select, key]);
+  const getServerSnapshot = useCallback(
+    () => select(store.initial.snapshot, key),
+    [store, select, key],
   );
+  return useSyncExternalStore(store.subscribe, getSnapshot, getServerSnapshot);
 }
 
 /**

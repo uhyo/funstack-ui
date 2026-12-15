@@ -103,12 +103,13 @@ export const ListboxContext = createContext<ListboxContextValue | null>(null);
 export const ListboxSnapshotContext = createContext<SettledSnapshot<ListboxSnapshot> | null>(null);
 
 /** A part's own value of the Listbox's item state (collection.md 17.11 rule 4). */
-export function useListboxItemState<R>(
+export function useListboxItemState<R, K = undefined>(
   context: ListboxContextValue,
-  select: (snapshot: ListboxSnapshot) => R,
+  select: (snapshot: ListboxSnapshot, key: K) => R,
+  key?: K,
 ): R {
   const settled = use(ListboxSnapshotContext)!;
-  return useItemState(context.store, settled, select);
+  return useItemState(context.store, settled, select, key as K);
 }
 
 export function useListboxContext(part: string): ListboxContextValue {

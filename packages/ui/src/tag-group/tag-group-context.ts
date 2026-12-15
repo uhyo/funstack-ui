@@ -92,12 +92,13 @@ export const TagGroupSnapshotContext = createContext<SettledSnapshot<TagGroupSna
 );
 
 /** A part's own value of the TagGroup's item state (collection.md 17.11 rule 4). */
-export function useTagGroupItemState<R>(
+export function useTagGroupItemState<R, K = undefined>(
   context: TagGroupContextValue,
-  select: (snapshot: TagGroupSnapshot) => R,
+  select: (snapshot: TagGroupSnapshot, key: K) => R,
+  key?: K,
 ): R {
   const settled = use(TagGroupSnapshotContext)!;
-  return useItemState(context.store, settled, select);
+  return useItemState(context.store, settled, select, key as K);
 }
 
 /** Provided by `TagGroup.List` (a Tag outside a List warns; an Empty inside warns). */

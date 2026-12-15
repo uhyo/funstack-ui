@@ -17,7 +17,11 @@ import {
   useTagGroupContext,
   useTagGroupItemState,
 } from "./tag-group-context.js";
-import type { TagGroupContextValue, TagGroupTagContextValue } from "./tag-group-context.js";
+import type {
+  TagGroupContextValue,
+  TagGroupSnapshot,
+  TagGroupTagContextValue,
+} from "./tag-group-context.js";
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -76,6 +80,14 @@ export interface TagGroupTagProps<V extends string = string> extends Omit<
  *
  * @see https://ui.funstack.work/components/tag-group
  */
+const REMOVING = 1;
+const DISABLED = 2;
+
+/** A Tag's item state, packed into one primitive (collection.md 17.11 rule 4). */
+function tagState(s: TagGroupSnapshot, value: string): number {
+  return (s.removing.includes(value) ? REMOVING : 0) | (s.disabled ? DISABLED : 0);
+}
+
 export function TagGroupTag<V extends {} = string>(props: TagGroupTagProps<V & string>): ReactNode;
 export function TagGroupTag(props: TagGroupTagProps) {
   const ctx = useTagGroupContext("TagGroup.Tag");
@@ -88,8 +100,9 @@ export function TagGroupTag(props: TagGroupTagProps) {
   // removal renders the removed Tag, and no other; a tag that comes back when its removal ends
   // renders in the commit that ends it (the deferred snapshot).
   const { value } = props;
-  const removing = useTagGroupItemState(ctx, (s) => s.removing.includes(value));
-  const rootDisabled = useTagGroupItemState(ctx, (s) => s.disabled);
+  const bits = useTagGroupItemState(ctx, tagState, value);
+  const removing = (bits & REMOVING) !== 0;
+  const rootDisabled = (bits & DISABLED) !== 0;
   if (removing) return null;
   return <TagView props={props} rootDisabled={rootDisabled} registerTag={ctx.registerTag} />;
 }

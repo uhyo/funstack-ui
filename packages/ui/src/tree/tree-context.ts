@@ -112,12 +112,13 @@ export const TreeShownContext = createContext<ValueSet | null>(null);
 export const TreeSnapshotContext = createContext<SettledSnapshot<TreeSnapshot> | null>(null);
 
 /** A part's own value of the Tree's item state (collection.md 17.11 rule 4). */
-export function useTreeItemState<R>(
+export function useTreeItemState<R, K = undefined>(
   statics: TreeStaticContextValue,
-  select: (snapshot: TreeSnapshot) => R,
+  select: (snapshot: TreeSnapshot, key: K) => R,
+  key?: K,
 ): R {
   const settled = use(TreeSnapshotContext)!;
-  return useItemState(statics.store, settled, select);
+  return useItemState(statics.store, settled, select, key as K);
 }
 
 export function useTreeStatic(part: string): TreeStaticContextValue {
