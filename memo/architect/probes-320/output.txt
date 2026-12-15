@@ -1,0 +1,301 @@
+React 19.3.1, production build
+
+# chromium 156.0.8078.4
+
+## sync-context
+hydrated shell : late=Y fallback=- ctx=0 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
++500ms         : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,1 plain=0 part=undefined owner=undefined pending=- lateRenders=2 errors=1
+fallback ever shown: false | errors: ["Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors a"]
+
+## other-context-sync
+hydrated shell : late=Y fallback=- ctx=0 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=- fallback=Y ctx=0 store=0 late(store,ctx)=undefined,undefined plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
++500ms         : late=- fallback=Y ctx=0 store=0 late(store,ctx)=undefined,undefined plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=0 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=1 errors=0
+fallback ever shown: true | errors: []
+
+## optimistic-context
+hydrated shell : late=Y fallback=- ctx=0 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=Y lateRenders=0 errors=0
++500ms         : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,1 plain=0 part=undefined owner=undefined pending=- lateRenders=2 errors=1
+fallback ever shown: false | errors: ["Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors a"]
+
+## layout-effect-context
+hydrated shell : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
++500ms         : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,1 plain=0 part=undefined owner=undefined pending=- lateRenders=2 errors=1
+fallback ever shown: false | errors: ["Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors a"]
+
+## transition-context
+hydrated shell : late=Y fallback=- ctx=0 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
++500ms         : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,1 plain=0 part=undefined owner=undefined pending=- lateRenders=2 errors=1
+fallback ever shown: false | errors: ["Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors a"]
+
+## plain-transition-context
+hydrated shell : late=Y fallback=- ctx=0 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
++500ms         : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,1 plain=0 part=undefined owner=undefined pending=- lateRenders=2 errors=1
+fallback ever shown: false | errors: ["Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors a"]
+
+## deferred-context
+hydrated shell : late=Y fallback=- ctx=0 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
++500ms         : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,1 plain=0 part=undefined owner=undefined pending=- lateRenders=2 errors=1
+fallback ever shown: false | errors: ["Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors a"]
+
+## store
+hydrated shell : late=Y fallback=- ctx=0 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=Y fallback=- ctx=0 store=1 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
++500ms         : late=Y fallback=- ctx=0 store=1 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=0 store=1 late(store,ctx)=1,0 plain=0 part=undefined owner=undefined pending=- lateRenders=1 errors=0
+fallback ever shown: false | errors: []
+
+## store-in-layout-effect
+hydrated shell : late=Y fallback=- ctx=0 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=Y fallback=- ctx=0 store=1 late(store,ctx)=0,0 plain=1 part=undefined owner=undefined pending=- lateRenders=0 errors=0
++500ms         : late=Y fallback=- ctx=0 store=1 late(store,ctx)=0,0 plain=1 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=0 store=1 late(store,ctx)=1,0 plain=1 part=undefined owner=undefined pending=- lateRenders=1 errors=0
+fallback ever shown: false | errors: []
+
+## plain-state
+hydrated shell : late=Y fallback=- ctx=0 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=Y fallback=- ctx=0 store=0 late(store,ctx)=0,0 plain=1 part=undefined owner=undefined pending=- lateRenders=0 errors=0
++500ms         : late=Y fallback=- ctx=0 store=0 late(store,ctx)=0,0 plain=1 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=0 store=0 late(store,ctx)=0,0 plain=1 part=undefined owner=undefined pending=- lateRenders=1 errors=0
+fallback ever shown: false | errors: []
+
+## sync-context-no-outside-reader
+hydrated shell : late=Y fallback=- ctx=undefined store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=- fallback=Y ctx=undefined store=0 late(store,ctx)=undefined,undefined plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
++500ms         : late=- fallback=Y ctx=undefined store=0 late(store,ctx)=undefined,undefined plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=undefined store=0 late(store,ctx)=0,1 plain=0 part=undefined owner=undefined pending=- lateRenders=1 errors=0
+fallback ever shown: true | errors: []
+
+## sync-context-reader-after
+hydrated shell : late=Y fallback=- ctx=0 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
++500ms         : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,1 plain=0 part=undefined owner=undefined pending=- lateRenders=2 errors=1
+fallback ever shown: false | errors: ["Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors a"]
+
+## optimistic-context-no-outside-reader
+hydrated shell : late=Y fallback=- ctx=undefined store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=- fallback=Y ctx=undefined store=0 late(store,ctx)=undefined,undefined plain=0 part=undefined owner=undefined pending=Y lateRenders=0 errors=0
++500ms         : late=- fallback=Y ctx=undefined store=0 late(store,ctx)=undefined,undefined plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=undefined store=0 late(store,ctx)=0,1 plain=0 part=undefined owner=undefined pending=- lateRenders=1 errors=0
+fallback ever shown: true | errors: []
+
+## layout-effect-context-no-outside-reader
+hydrated shell : late=- fallback=Y ctx=undefined store=0 late(store,ctx)=undefined,undefined plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=- fallback=Y ctx=undefined store=0 late(store,ctx)=undefined,undefined plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
++500ms         : late=- fallback=Y ctx=undefined store=0 late(store,ctx)=undefined,undefined plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=undefined store=0 late(store,ctx)=0,1 plain=0 part=undefined owner=undefined pending=- lateRenders=1 errors=0
+fallback ever shown: true | errors: []
+
+## transition-context-no-outside-reader
+hydrated shell : late=Y fallback=- ctx=undefined store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=Y fallback=- ctx=undefined store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=Y lateRenders=0 errors=0
++500ms         : late=Y fallback=- ctx=undefined store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=Y lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=undefined store=0 late(store,ctx)=0,1 plain=0 part=undefined owner=undefined pending=- lateRenders=1 errors=0
+fallback ever shown: false | errors: []
+
+## deferred-context-no-outside-reader
+hydrated shell : late=Y fallback=- ctx=undefined store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=Y fallback=- ctx=undefined store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
++500ms         : late=Y fallback=- ctx=undefined store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=undefined store=0 late(store,ctx)=0,1 plain=0 part=undefined owner=undefined pending=- lateRenders=1 errors=0
+fallback ever shown: false | errors: []
+
+## part-store
+hydrated shell : late=Y fallback=- ctx=undefined store=undefined late(store,ctx)=0,0 plain=0 part=0 owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=Y fallback=- ctx=undefined store=undefined late(store,ctx)=0,0 plain=0 part=1 owner=undefined pending=- lateRenders=0 errors=0
++500ms         : late=Y fallback=- ctx=undefined store=undefined late(store,ctx)=0,0 plain=0 part=1 owner=undefined pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=undefined store=undefined late(store,ctx)=1,0 plain=0 part=1 owner=undefined pending=- lateRenders=1 errors=0
+fallback ever shown: false | errors: []
+
+## owner-sync-rerender
+hydrated shell : late=Y fallback=- ctx=undefined store=undefined late(store,ctx)=0,0 plain=0 part=undefined owner=0 pending=- lateRenders=0 errors=0
+after action   : late=- fallback=Y ctx=undefined store=undefined late(store,ctx)=undefined,undefined plain=0 part=undefined owner=1 pending=- lateRenders=0 errors=0
++500ms         : late=- fallback=Y ctx=undefined store=undefined late(store,ctx)=undefined,undefined plain=0 part=undefined owner=1 pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=undefined store=undefined late(store,ctx)=0,0 plain=0 part=undefined owner=1 pending=- lateRenders=1 errors=0
+fallback ever shown: true | errors: []
+
+## owner-transition-rerender
+hydrated shell : late=Y fallback=- ctx=undefined store=undefined late(store,ctx)=0,0 plain=0 part=undefined owner=0 pending=- lateRenders=0 errors=0
+after action   : late=Y fallback=- ctx=undefined store=undefined late(store,ctx)=0,0 plain=0 part=undefined owner=0 pending=- lateRenders=0 errors=0
++500ms         : late=Y fallback=- ctx=undefined store=undefined late(store,ctx)=0,0 plain=0 part=undefined owner=0 pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=undefined store=undefined late(store,ctx)=0,0 plain=0 part=undefined owner=1 pending=- lateRenders=2 errors=0
+fallback ever shown: false | errors: []
+
+## optimistic-store
+hydrated shell : late=Y fallback=- ctx=0 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=Y fallback=- ctx=0 store=1 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=Y lateRenders=0 errors=0
++500ms         : late=Y fallback=- ctx=0 store=1 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=0 store=1 late(store,ctx)=1,0 plain=0 part=undefined owner=undefined pending=- lateRenders=1 errors=0
+fallback ever shown: false | errors: []
+
+## optimistic-store-reject
+hydrated shell : late=Y fallback=- ctx=0 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=Y fallback=- ctx=0 store=1 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=Y lateRenders=0 errors=0
++500ms         : late=Y fallback=- ctx=0 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=0 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=1 errors=0
+fallback ever shown: false | errors: []
+
+# firefox 157.0
+
+## sync-context
+hydrated shell : late=Y fallback=- ctx=0 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
++500ms         : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,1 plain=0 part=undefined owner=undefined pending=- lateRenders=2 errors=1
+fallback ever shown: false | errors: ["Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors a"]
+
+## other-context-sync
+hydrated shell : late=Y fallback=- ctx=0 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=- fallback=Y ctx=0 store=0 late(store,ctx)=undefined,undefined plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
++500ms         : late=- fallback=Y ctx=0 store=0 late(store,ctx)=undefined,undefined plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=0 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=1 errors=0
+fallback ever shown: true | errors: []
+
+## optimistic-context
+hydrated shell : late=Y fallback=- ctx=0 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=Y lateRenders=0 errors=0
++500ms         : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,1 plain=0 part=undefined owner=undefined pending=- lateRenders=2 errors=1
+fallback ever shown: false | errors: ["Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors a"]
+
+## layout-effect-context
+hydrated shell : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
++500ms         : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,1 plain=0 part=undefined owner=undefined pending=- lateRenders=2 errors=1
+fallback ever shown: false | errors: ["Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors a"]
+
+## transition-context
+hydrated shell : late=Y fallback=- ctx=0 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
++500ms         : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,1 plain=0 part=undefined owner=undefined pending=- lateRenders=2 errors=1
+fallback ever shown: false | errors: ["Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors a"]
+
+## plain-transition-context
+hydrated shell : late=Y fallback=- ctx=0 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
++500ms         : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,1 plain=0 part=undefined owner=undefined pending=- lateRenders=2 errors=1
+fallback ever shown: false | errors: ["Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors a"]
+
+## deferred-context
+hydrated shell : late=Y fallback=- ctx=0 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
++500ms         : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,1 plain=0 part=undefined owner=undefined pending=- lateRenders=2 errors=1
+fallback ever shown: false | errors: ["Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors a"]
+
+## store
+hydrated shell : late=Y fallback=- ctx=0 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=Y fallback=- ctx=0 store=1 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
++500ms         : late=Y fallback=- ctx=0 store=1 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=0 store=1 late(store,ctx)=1,0 plain=0 part=undefined owner=undefined pending=- lateRenders=1 errors=0
+fallback ever shown: false | errors: []
+
+## store-in-layout-effect
+hydrated shell : late=Y fallback=- ctx=0 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=Y fallback=- ctx=0 store=1 late(store,ctx)=0,0 plain=1 part=undefined owner=undefined pending=- lateRenders=0 errors=0
++500ms         : late=Y fallback=- ctx=0 store=1 late(store,ctx)=0,0 plain=1 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=0 store=1 late(store,ctx)=1,0 plain=1 part=undefined owner=undefined pending=- lateRenders=1 errors=0
+fallback ever shown: false | errors: []
+
+## plain-state
+hydrated shell : late=Y fallback=- ctx=0 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=Y fallback=- ctx=0 store=0 late(store,ctx)=0,0 plain=1 part=undefined owner=undefined pending=- lateRenders=0 errors=0
++500ms         : late=Y fallback=- ctx=0 store=0 late(store,ctx)=0,0 plain=1 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=0 store=0 late(store,ctx)=0,0 plain=1 part=undefined owner=undefined pending=- lateRenders=1 errors=0
+fallback ever shown: false | errors: []
+
+## sync-context-no-outside-reader
+hydrated shell : late=Y fallback=- ctx=undefined store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=- fallback=Y ctx=undefined store=0 late(store,ctx)=undefined,undefined plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
++500ms         : late=- fallback=Y ctx=undefined store=0 late(store,ctx)=undefined,undefined plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=undefined store=0 late(store,ctx)=0,1 plain=0 part=undefined owner=undefined pending=- lateRenders=1 errors=0
+fallback ever shown: true | errors: []
+
+## sync-context-reader-after
+hydrated shell : late=Y fallback=- ctx=0 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
++500ms         : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=1 store=0 late(store,ctx)=0,1 plain=0 part=undefined owner=undefined pending=- lateRenders=2 errors=1
+fallback ever shown: false | errors: ["Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors a"]
+
+## optimistic-context-no-outside-reader
+hydrated shell : late=Y fallback=- ctx=undefined store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=- fallback=Y ctx=undefined store=0 late(store,ctx)=undefined,undefined plain=0 part=undefined owner=undefined pending=Y lateRenders=0 errors=0
++500ms         : late=- fallback=Y ctx=undefined store=0 late(store,ctx)=undefined,undefined plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=undefined store=0 late(store,ctx)=0,1 plain=0 part=undefined owner=undefined pending=- lateRenders=1 errors=0
+fallback ever shown: true | errors: []
+
+## layout-effect-context-no-outside-reader
+hydrated shell : late=- fallback=Y ctx=undefined store=0 late(store,ctx)=undefined,undefined plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=- fallback=Y ctx=undefined store=0 late(store,ctx)=undefined,undefined plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
++500ms         : late=- fallback=Y ctx=undefined store=0 late(store,ctx)=undefined,undefined plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=undefined store=0 late(store,ctx)=0,1 plain=0 part=undefined owner=undefined pending=- lateRenders=1 errors=0
+fallback ever shown: true | errors: []
+
+## transition-context-no-outside-reader
+hydrated shell : late=Y fallback=- ctx=undefined store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=Y fallback=- ctx=undefined store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=Y lateRenders=0 errors=0
++500ms         : late=Y fallback=- ctx=undefined store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=Y lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=undefined store=0 late(store,ctx)=0,1 plain=0 part=undefined owner=undefined pending=- lateRenders=1 errors=0
+fallback ever shown: false | errors: []
+
+## deferred-context-no-outside-reader
+hydrated shell : late=Y fallback=- ctx=undefined store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=Y fallback=- ctx=undefined store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
++500ms         : late=Y fallback=- ctx=undefined store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=undefined store=0 late(store,ctx)=0,1 plain=0 part=undefined owner=undefined pending=- lateRenders=1 errors=0
+fallback ever shown: false | errors: []
+
+## part-store
+hydrated shell : late=Y fallback=- ctx=undefined store=undefined late(store,ctx)=0,0 plain=0 part=0 owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=Y fallback=- ctx=undefined store=undefined late(store,ctx)=0,0 plain=0 part=1 owner=undefined pending=- lateRenders=0 errors=0
++500ms         : late=Y fallback=- ctx=undefined store=undefined late(store,ctx)=0,0 plain=0 part=1 owner=undefined pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=undefined store=undefined late(store,ctx)=1,0 plain=0 part=1 owner=undefined pending=- lateRenders=1 errors=0
+fallback ever shown: false | errors: []
+
+## owner-sync-rerender
+hydrated shell : late=Y fallback=- ctx=undefined store=undefined late(store,ctx)=0,0 plain=0 part=undefined owner=0 pending=- lateRenders=0 errors=0
+after action   : late=- fallback=Y ctx=undefined store=undefined late(store,ctx)=undefined,undefined plain=0 part=undefined owner=1 pending=- lateRenders=0 errors=0
++500ms         : late=- fallback=Y ctx=undefined store=undefined late(store,ctx)=undefined,undefined plain=0 part=undefined owner=1 pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=undefined store=undefined late(store,ctx)=0,0 plain=0 part=undefined owner=1 pending=- lateRenders=1 errors=0
+fallback ever shown: true | errors: []
+
+## owner-transition-rerender
+hydrated shell : late=Y fallback=- ctx=undefined store=undefined late(store,ctx)=0,0 plain=0 part=undefined owner=0 pending=- lateRenders=0 errors=0
+after action   : late=Y fallback=- ctx=undefined store=undefined late(store,ctx)=0,0 plain=0 part=undefined owner=0 pending=- lateRenders=0 errors=0
++500ms         : late=Y fallback=- ctx=undefined store=undefined late(store,ctx)=0,0 plain=0 part=undefined owner=0 pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=undefined store=undefined late(store,ctx)=0,0 plain=0 part=undefined owner=1 pending=- lateRenders=2 errors=0
+fallback ever shown: false | errors: []
+
+## optimistic-store
+hydrated shell : late=Y fallback=- ctx=0 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=Y fallback=- ctx=0 store=1 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=Y lateRenders=0 errors=0
++500ms         : late=Y fallback=- ctx=0 store=1 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=0 store=1 late(store,ctx)=1,0 plain=0 part=undefined owner=undefined pending=- lateRenders=1 errors=0
+fallback ever shown: false | errors: []
+
+## optimistic-store-reject
+hydrated shell : late=Y fallback=- ctx=0 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after action   : late=Y fallback=- ctx=0 store=1 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=Y lateRenders=0 errors=0
++500ms         : late=Y fallback=- ctx=0 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=0 errors=0
+after resolve  : late=Y fallback=- ctx=0 store=0 late(store,ctx)=0,0 plain=0 part=undefined owner=undefined pending=- lateRenders=1 errors=0
+fallback ever shown: false | errors: []
+
+# webkit: cannot start

@@ -225,8 +225,9 @@ Section 3.10 rules 1, 2, 3 and 5 apply as written. In addition:
   tree, typeahead, ranges and select-all then work over real elements, and no `aria-setsize` is
   needed. The docs give the CSS recipe (`content-visibility: auto` with `contain-intrinsic-size:
   auto <size>` on the items); the library ships no CSS for it (section 12).
-- **A selection change must not re-render every item's content.** Items subscribe to their own
-  selected state; the budget is checked at 3,000 items when a collection is implemented.
+- **A state change renders the items it changes, and no other.** Items subscribe to their own
+  state in the Root's store (17.11); the budget is checked at 3,000 items when a collection is
+  implemented.
 - **JS windowing is not part of the base.** It needs the order, the text and the set size from
   a data model instead of the DOM, and a public way to give that model; it is a separate
   decision (its own issue). The navigation functions of 17.3 rule 5 take a sequence, not the
@@ -258,10 +259,8 @@ element there is the consumer's own (a non-option `role="none"` row, a TagGroup'
 and never holds the settling. A client mount scans nothing. It settles once a commit's
 registrations, or a change of the container's subtree, leave no such content. Both checks run
 before paint. What the scan reads (the counts, the settling, the presence of the Label and the
-`Empty`) changes at the first commit of a hydration with no user action, so it must not change a
-React context above the items: a context change that reaches a boundary still dehydrated makes
-React render that boundary on the client, replacing its server HTML with its fallback. The
-container and `Empty` read it from a store instead (Tree; measured in Chromium and Firefox). Residue: a boundary whose server HTML holds only the consumer's own elements
+`Empty`) changes at the first commit of a hydration with no user action; the container and
+`Empty` read it from the Root's store, never from a context (17.11). Residue: a boundary whose server HTML holds only the consumer's own elements
 matching the item selector, and no item, keeps the registry unsettled until it leaves the DOM.
 
 ### 17.10 Layering
@@ -270,3 +269,66 @@ matching the item selector, and no item, keeps the registry unsettled until it l
 flat modules; it does not import `form/` or `overlay/`, and they do not import it. A component
 that needs both (Combobox: a collection in a popup, with hidden inputs) composes them in its own
 folder.
+
+### 17.11 State by subscription, stable contexts
+
+**Why.** React renders a Suspense boundary that is still dehydrated on the client, replacing its
+server HTML with its fallback, when an urgent update reaches it: a context above it changes in
+a synchronous render (an optimistic update, a `setState` in a layout effect, `isPending`), or
+the component that creates the `<Suspense>` element renders again. An update in a transition
+or a deferred render does not do this (React hydrates the boundary first; the transition may
+wait for it). A `useSyncExternalStore` update in another component does not either, and a
+subscriber inside the boundary hydrates with the server snapshot and then takes the current
+one, with no hydration error. Measured with React 19.3.1 in Chromium and Firefox.
+
+So, for a collection whose items are in the server HTML (Listbox, Tree, TagGroup, Grid):
+
+1. **A context provided above the items carries only values that never change, or that change
+   only in a transition or deferred render.** Ids, the mode props fixed at mount, the registry
+   and its registrations, the focus strategy, stable event handlers (reading the latest props
+   through a ref), the store itself. The one changing value allowed is the deferred state a
+   content region renders (a Tree's shown open set): it must stay a context or a prop, so that
+   the region opens in the action's transition, with its types and its `<ViewTransition>`, and
+   keeps old content while new content suspends (3.2). The context value is memoized: a
+   render of the Root that changes none of these provides the same object.
+2. **Everything else is in one store per Root** (`internal/collection/`): the optimistic
+   selection, the optimistic open set, a TagGroup's removing set, the pending values and the
+   Root's `pending`, `disabled` / `readOnly` / `required`, the registry's counts and settling,
+   and the presence of optional parts (Label, `Empty`, `Status`).
+3. **The store is a mirror, not the source of truth.** The Root keeps its state as before
+   (`useControllableAction`, `useOptimistic`, `useTransition`; section 3) and writes what it
+   rendered into the store in a **layout effect** of every commit that changed it. Nothing that
+   was a transition becomes urgent: the store only carries values that were already urgent
+   (optimistic, pending) or already committed. A rejected action rolls back through the Root's
+   next commit, as before. The store is never written during render.
+4. **Parts read the store with `useSyncExternalStore` and a selector for their own value**
+   (`selected`, `open`, `pending` of this item, as primitives), so a change renders the items
+   whose answer changed and no other: a pick is O(changed items), plus one cheap listener call
+   per mounted item. The **server snapshot** is the store's first value (the Root's first
+   render): the server render, the hydration, and a boundary that hydrates late all start from
+   it.
+5. **A subscriber shows a change one synchronous render after the Root's commit**, in the same
+   task, before paint. A part that mounts in the commit that changes its state renders the
+   previous value first and is corrected the same way.
+6. **A part that the store renders again does not call a function `children` again unless its
+   state object changed**, so elements the consumer created there (a `<Suspense>` among them)
+   keep their identity.
+7. **Parts below an item** (a Tree's Indicator) subscribe themselves; the item provides only
+   its value and other static facts to them.
+
+**Not fixable by the library** (documented on the server-rendering guide and the three
+component pages): while a boundary inside a collection is still dehydrated, React replaces its
+server HTML with its fallback when
+
+- the consumer changes its own context above it, or renders the component that creates the
+  `<Suspense>` element again, outside a transition (controlled props set with a plain
+  `setState`; an `onValueChange`-style fact that sets state);
+- the boundary is created in the **Root's** function `children` or function `render`: the
+  Root's state changes on the urgent path by design. Read the state in a part instead, or put
+  the boundary in a memoized component.
+
+Both keep the page correct: the boundary renders on the client when its content is ready.
+
+`Combobox` and `MultiSelect` are not affected in what a user sees (their items are in a popup
+that is closed in the server HTML) and keep their contexts. They may adopt the store later for
+rule 4's cost alone.

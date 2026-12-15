@@ -4736,7 +4736,8 @@ JS-free Root (3.9.11: a Root with it is in library mode).
 
 Moved to `design/collection.md`, same numbers (17.1 what a collection is, 17.2 items, 17.3 the
 registry, 17.4 the active item, 17.5 a focused item that goes away, 17.6 selection, 17.7 keys,
-17.8 async and large collections, 17.9 server rendering, 17.10 layering). In one line: a
+17.8 async and large collections, 17.9 server rendering, 17.10 layering, 17.11 state by
+subscription). In one line: a
 collection's items are JSX parts that register with their Root; an inline collection moves real
 DOM focus between them (one Tab stop, the container), a collection in a popup keeps
 `aria-activedescendant`; a selection change is a `valueChangeAction` request, and with

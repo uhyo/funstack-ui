@@ -349,5 +349,7 @@ As MultiSelect (multi-select.md B.10), with the List in the place of the Trigger
 - VoiceOver (macOS, iOS), NVDA and JAWS: selected state of a focused option in a multiple
   listbox (Chromium 332941738), and the disabled List. A human task.
 - 3,000 options: an arrow key renders no option; a toggle renders the content of the toggled
-  option only, and its remaining cost is one thin context subscriber per option, linear in the
-  number of options (measured: see the #319 CHANGELOG entries).
+  option only (17.11: options read their state from the Root's store).
+- Selective hydration (17.11): a `<Suspense>` inside the List, directly or inside a consumer
+  component, keeps its server HTML at hydration and through a pick, a range and a focus move
+  made before it hydrates.

@@ -235,6 +235,8 @@ Conventions 17.5, with the tag's Remove button as what takes focus:
   leaves the form with the tag, optimistically, and returns with it.
 - **Server HTML** is complete: the list, the tags, the buttons. Before hydration a Remove does
   nothing. There is no JS-free mode.
+- **Tags that hydrate late** (a `<Suspense>` inside the List, or inside a Tag) keep their server
+  HTML through a removal elsewhere: Tags read the removing set from the Root's store (17.11).
 - **`disabled`** (Root or Tag): the Remove is natively disabled, `data-disabled` on it, the
   Tag, the List and the Label.
 

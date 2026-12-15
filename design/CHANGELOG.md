@@ -24847,3 +24847,90 @@ Status's owned keys.
 - The sidebar has a "Collections" group after "Forms", holding Listbox, TagGroup and Tree. The
   Markdown index and `llms.txt` follow the sidebar's order and have no group headings, so they
   need no other change.
+
+## 2026-12-15, #320: collection state by subscription (design)
+
+Rule: `design/collection.md` 17.11 (new), with 17.8 and 17.9 pointing at it; `listbox.md` 10,
+`tree.md` 8 and 11, `tag-group.md` 7. Probes and their output: `memo/architect/probes-320/`
+(React 19.3.1, production build, Chromium 156 and Firefox 157; WebKit did not start on the
+machine).
+
+**What the probes show** (a server-rendered boundary kept dehydrated by a component that
+suspends on the client):
+
+| Update that reaches the boundary | Result |
+| --- | --- |
+| context change in a synchronous render (`setState`, `useOptimistic`, `setState` in a layout effect), no other reader before the boundary | fallback replaces the server HTML |
+| the same in a transition, or through `useDeferredValue` | no fallback; the transition can stay pending until the boundary hydrates |
+| synchronous re-render of the component that creates the `<Suspense>` element | fallback |
+| the same in a transition | no fallback; commits once the boundary has hydrated |
+| `useSyncExternalStore` update, also written from a layout effect, also in a part that wraps the boundary and passes `children` through | no fallback, no error; a reader inside the boundary hydrates and then shows the current value |
+| `useOptimistic` in the Root mirrored to a store in a layout effect; resolve and reject | no fallback; the reader shows the optimistic value, then the committed one (rolled back on reject) |
+| a context reader inside the boundary, context changed before it hydrated | hydration mismatch error (418), boundary regenerated |
+
+With a reader of the same context before the boundary, a synchronous change did not show the
+fallback in the probe (the boundary then failed hydration instead). Not relied on.
+
+**Decisions.**
+
+1. The store mirrors the Root; it does not replace `useOptimistic` / `useControllableAction`.
+   This answers the worry of the Listbox review (a store makes the selection synchronous): only
+   values that are already urgent or already committed go through it.
+2. The deferred state of content regions (Tree's shown set) stays in context. Moving it to a
+   store plus a `useDeferredValue` in each Group was rejected: the Group would open in a render
+   of its own, outside the action's transition, losing the transition types and the string
+   `transition` of 5.1.
+3. `disabled` / `readOnly` / `required` go to the store too: nothing makes a consumer change
+   them in a transition.
+4. Combobox and MultiSelect keep their contexts (closed popup in the server HTML).
+5. TagGroup is affected by reading the code (its context is not memoized and carries the
+   optimistic removing set); not measured. The test plan has its rows.
+
+**Implementation plan.**
+
+1. `internal/collection/use-collection-store.ts`: `createCollectionStore(initial)` (get,
+   `initial`, subscribe, `set` that notifies only on a changed field) and
+   `useCollectionStore(store, selector)` (`useSyncExternalStore`; the selector returns a
+   primitive). It replaces `TreeChrome` and its store in `tree-context.ts`.
+2. Tree: the state context keeps `shown` only, memoized; `open`, `isSelected`, `isPending`, `pending`,
+   `disabled`, chrome go to the store; the key handler joins the static context. Row and
+   Indicator subscribe by value; `TreeRowContext` becomes static. The Root publishes in its
+   existing layout effect.
+3. Listbox: memoized static context; the selection, pending values, `pending`, `empty`,
+   `loading`, `hasLabel`, `hasEmpty`, `disabled`, `readOnly`, `required` go to the store.
+4. TagGroup: the same; `removing`, `pending`, `disabled`, `empty`, `hasLabel`, `hasEmpty`,
+   `hasAction`.
+5. Rule 6: the part-level `resolveStateValue` call memoized on the function and the state
+   fields, in the parts that subscribe (List, Group, `Empty`, items).
+6. Docs: a "Suspense inside a collection and hydration" passage on the server-rendering guide
+   and a line on each of the three component pages, with the two limits of 17.11.
+
+**Test plan.**
+
+- jsdom (server render, hydrate with a boundary that suspends on the client; each row fails
+  when the fallback appears or a recoverable error is reported):
+  - Listbox: hydration alone, boundary directly in the List and inside a consumer component;
+    with and without Label / Empty; then a pick, a Shift range, a rejected pick (rollback),
+    a `disabled` change, each before the boundary resolves; the options inside the boundary
+    show the current selection once it hydrates.
+  - Tree: hydration alone; open, close and pick of a Row outside the boundary; `*`; a rejected
+    open; an Indicator click. The late branch's Rows show the current state after hydrating.
+  - TagGroup: hydration alone (boundary in the List and inside a Tag); a removal, a rejected
+    removal, two overlapping removals.
+  - Function `children` on the List / Group with a boundary created in it: kept (rule 6).
+  - The documented limit: a boundary in the Root's function `children` shows the fallback on a
+    pick (asserted, so a React change is noticed).
+- Browser, all engines: one row per component for hydration alone and one per interaction
+  above (Tree open, close, pick; Listbox pick; TagGroup removal), on real streamed HTML,
+  watching every frame for the fallback; the docs' `TreeFileBrowser` case (pick README.md
+  while `src/` is pending).
+- Existing behaviour that must not move: optimistic feedback in the same frame as the press
+  (no paint between the Root's commit and the subscribers' render); `data-pending` on the
+  item; a Group opening inside the action's view transition with its types; a state change at
+  a transition commit that had no optimistic step (controlled value replaced together with
+  the list) lands inside that view transition's new snapshot (not probed: check first, in
+  step 2).
+- Performance, production build, 3,000 options and the 2,901-item tree: count renders (one per
+  changed item on a pick, none on an arrow key) and record the timings next to the #319
+  numbers.
+

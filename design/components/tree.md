@@ -258,6 +258,12 @@ component. It is then `a[role=treeitem]`, the APG's navigation tree.
 
 - **Server HTML is complete**: roles, levels, `aria-expanded`, the open branches' children,
   `aria-selected`, one Tab stop. Closed branches' children are not in it.
+- **A branch that hydrates late** (a `<Suspense>` in a Group whose content is still loading on
+  the client) keeps its server HTML through an open, a close or a pick elsewhere in the tree
+  (17.11). Rows and Indicators read the optimistic open set and the selection from the Root's
+  store; Groups and `aria-expanded` read the shown set from context, which changes in the open
+  action's transition only. That transition may commit only once the late branch has
+  hydrated; the Row's `data-open` does not wait.
 - **Before hydration** the List takes focus and nothing else happens (17.9). A pointer can
   follow a link Row; the keyboard cannot reach one, because Rows are `tabindex="-1"`. Stated
   cost of one Tab stop.
@@ -382,8 +388,7 @@ style and no custom property for it.
 
 - **Cost follows what is shown.** Closed branches are not mounted, so a tree of 100,000 nodes
   with a few hundred shown costs a few hundred. An arrow key renders nothing (17.4). Opening or
-  selecting renders the content of the Rows it changes only; the per-item subscriber cost of
-  17.8 is linear in the mounted items. The `content-visibility` recipe of 17.8 applies to Rows.
+  selecting renders the Rows it changes only (17.11). The `content-visibility` recipe of 17.8 applies to Rows.
 - **Not in v1:**
   - drag and drop, and JS windowing (their own issues, 17.8);
   - a treegrid: rows with buttons, menus or columns (with Grid);
