@@ -10,7 +10,8 @@ import { recipeStyle, valueRule } from "./inline-style-recipes.js";
 import type { StyleRecipe } from "./inline-style-recipes.js";
 import { FSUI_VALUES_PRECEDENCE } from "./shipped-styles.js";
 
-const subscribe = () => () => {};
+/** The style hook's subscription (nothing changes on the client): exported for a test row. */
+export const subscribeNever = () => () => {};
 const clientSnapshot = () => false;
 const withheldOnServer = () => true;
 const shownOnServer = () => false;
@@ -22,14 +23,19 @@ const shownOnServer = () => false;
  * late withholds until its own hydration and a client mount never withholds). React renders the
  * part once more right after its hydration, with the client snapshot, in the sync lane.
  * `hasStyle: false` (nothing to apply) costs no second render.
+ *
+ * Without a provider or under `"always"` the hook calls `useSyncExternalStore` not at all: the
+ * provider's mode is fixed at mount (placement.md 12.1), and a part cannot change providers
+ * without remounting, so the hook order of a part is the same for its whole life.
  */
 export function useStyleWithheld(hasStyle: boolean): CSPContextValue | null {
   const csp = use(CSPContext);
-  const strict = csp !== null && csp.inlineStyles === "after-hydration" && hasStyle;
+  if (csp === null || csp.inlineStyles !== "after-hydration") return null;
+  // oxlint-disable-next-line react-hooks/rules-of-hooks -- constant per part (see above)
   const withheld = useSyncExternalStore(
-    subscribe,
+    subscribeNever,
     clientSnapshot,
-    strict ? withheldOnServer : shownOnServer,
+    hasStyle ? withheldOnServer : shownOnServer,
   );
   return withheld ? csp : null;
 }

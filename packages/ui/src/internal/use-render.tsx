@@ -70,10 +70,14 @@ export function useRender<Props extends ElementLikeProps, State>(
   const consumerRef = (props as ElementLikeProps).ref;
   const elementRef = isValidElement<ElementLikeProps>(render) ? render.props.ref : undefined;
   // Memoised so that the callback ref keeps its identity across renders and React does not
-  // detach and re-attach the node every time.
+  // detach and re-attach the node every time. On the part's own host element one ref is passed
+  // through as it is and none gives no ref (no wrapper to allocate): only a `render` element or
+  // function can hand the ref to a component that calls it with `null` React-18-style, which a
+  // library cleanup-style callback does not take (conventions 1.4 "Merged refs").
+  const host = render === undefined;
   const mergedRef = useMemo(
-    () => mergeRefs(ref, consumerRef, elementRef),
-    [ref, consumerRef, elementRef],
+    () => elementRefFor(host, ref, consumerRef, elementRef),
+    [host, ref, consumerRef, elementRef],
   );
 
   const element = renderElement<Props, State>({ ...options, render, ref: mergedRef, withheld });
@@ -88,4 +92,15 @@ export function useRender<Props extends ElementLikeProps, State>(
       {element}
     </>
   );
+}
+
+/** The ref of a part's element: the merge, or on a host element the one ref there is (or none). */
+function elementRefFor(
+  host: boolean,
+  own: Ref<unknown> | undefined,
+  consumer: Ref<unknown> | undefined,
+  element: Ref<unknown> | undefined,
+): Ref<unknown> | undefined {
+  if (host && (own == null || consumer == null)) return own ?? consumer ?? undefined;
+  return mergeRefs(own, consumer, element);
 }

@@ -2,9 +2,12 @@
 import { useMemo } from "react";
 import type { ReactNode } from "react";
 import { CSPContext } from "../internal/csp-context.js";
-import type { CSPContextValue } from "../internal/csp-context.js";
+import type { CSPContextValue, InlineStylesMode } from "../internal/csp-context.js";
 import { FSUI_INLINE_PRECEDENCE } from "../internal/shipped-styles.js";
+import { useMountFixed } from "../internal/use-mount-fixed.js";
 import { INLINE_STYLES_HREF, INLINE_STYLES_RULES } from "./inline-styles.js";
+
+const isDev = process.env.NODE_ENV !== "production";
 
 /**
  * Props of `CSPProvider`.
@@ -25,6 +28,9 @@ export interface CSPProviderProps {
    * HTML; React applies it through the CSSOM once the part has hydrated. Meanwhile a stylesheet
    * the provider renders stands in for the constant styles and, with a `nonce`, a rule per part
    * for its values. For a policy without `style-src-attr 'unsafe-inline'`.
+   *
+   * Fixed at mount: the provider keeps the value of its first render, and a later change is
+   * ignored with a development error. Render a new provider (a different `key`) to switch.
    * @defaultValue "always"
    */
   inlineStyles?: "always" | "after-hydration";
@@ -43,7 +49,14 @@ export interface CSPProviderProps {
  *
  * @see https://ui.funstack.work/concepts/content-security-policy
  */
-export function CSPProvider({ nonce, inlineStyles = "always", children }: CSPProviderProps) {
+export function CSPProvider({ nonce, inlineStyles: given, children }: CSPProviderProps) {
+  // Fixed at mount (placement.md 12.1): every part then calls the same hooks for its whole life.
+  const inlineStyles = useMountFixed<InlineStylesMode>(
+    given ?? "always",
+    isDev &&
+      "CSPProvider: `inlineStyles` changed after mount. It is read once; render a new " +
+        "CSPProvider (a different `key`) to switch modes.",
+  );
   const value = useMemo<CSPContextValue>(() => ({ nonce, inlineStyles }), [nonce, inlineStyles]);
   // `children` alone in the default mode: an array child would change the `useId` path of the
   // whole tree, and the default mode's HTML must stay byte-identical.

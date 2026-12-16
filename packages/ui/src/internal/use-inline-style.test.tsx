@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 import { Accordion } from "../accordion/index.js";
 import { Button } from "../button/index.js";
 import { CSPProvider } from "../csp/index.js";
+import { INLINE_STYLES_HREF } from "../csp/inline-styles.js";
 import {
   fulfilledPromise,
   Gate,
@@ -17,6 +18,12 @@ import {
   hydrationGate,
   serializedStyle,
 } from "../__tests__/helpers.js";
+
+const button = (
+  <Button data-testid="b" style={{ color: "red" }}>
+    Save
+  </Button>
+);
 
 const strict = (ui: ReactNode) => <CSPProvider inlineStyles="after-hydration">{ui}</CSPProvider>;
 
@@ -166,5 +173,55 @@ describe("the decision is per part", () => {
         "style",
       ),
     ).toBe("color:red");
+  });
+});
+
+describe("inlineStyles is fixed at mount", () => {
+  const message = "CSPProvider: `inlineStyles` changed after mount";
+  const stylesheet = () => document.querySelector(`style[data-href="${INLINE_STYLES_HREF}"]`);
+
+  it('"always" then "after-hydration": the first value stays, with a development error', () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const result = render(<CSPProvider inlineStyles="always">{button}</CSPProvider>);
+    expect(error).not.toHaveBeenCalled();
+    result.rerender(<CSPProvider inlineStyles="after-hydration">{button}</CSPProvider>);
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(String(error.mock.calls[0]![0])).toContain(message);
+    // Still the default mode: no stand-in stylesheet, the style rendered.
+    expect(stylesheet()).toBeNull();
+    expect(result.getByTestId("b").getAttribute("style")).toBe("color: red;");
+    result.rerender(<CSPProvider inlineStyles="always">{button}</CSPProvider>);
+    result.rerender(<CSPProvider inlineStyles="after-hydration">{button}</CSPProvider>);
+    expect(error).toHaveBeenCalledTimes(1);
+  });
+
+  it('"after-hydration" then "always" after hydration: the first value stays, with a development error', async () => {
+    const result = await hydrateFromServer(strict(button));
+    expect(stylesheet()).not.toBeNull();
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    result.rerender(<CSPProvider inlineStyles="always">{button}</CSPProvider>);
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(String(error.mock.calls[0]![0])).toContain(message);
+    expect(stylesheet()).not.toBeNull();
+    expect(result.getByTestId("b").getAttribute("style")).toBe("color: red;");
+  });
+
+  it("the default (no inlineStyles) is the first value too", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const result = render(<CSPProvider nonce="n">{button}</CSPProvider>);
+    result.rerender(
+      <CSPProvider nonce="n" inlineStyles="after-hydration">
+        {button}
+      </CSPProvider>,
+    );
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(stylesheet()).toBeNull();
+  });
+
+  it("the nonce may still change", () => {
+    const error = vi.spyOn(console, "error");
+    const result = render(<CSPProvider nonce="a">{button}</CSPProvider>);
+    result.rerender(<CSPProvider nonce="b">{button}</CSPProvider>);
+    expect(error).not.toHaveBeenCalled();
   });
 });

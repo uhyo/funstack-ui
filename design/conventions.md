@@ -447,9 +447,10 @@ take `null`) only see real attach and detach transitions:
   still runs. A throwing inner ref leaves the refs before it detached.
 
 So no internal callback ref reaches an element unmerged when that element may be a component:
-`useMergedRefs` wraps even a single callback ref. Only object refs, and the consumer's and render
-element's own refs on a part that has no library ref (`mergeRenderRef`), pass through as they
-are. Calling a ref with `null` is still legal in React 19. Every part with `render` is swept with
+`useMergedRefs` wraps even a single callback ref. Only object refs, the consumer's and render
+element's own refs on a part that has no library ref (`mergeRenderRef`), and the one ref of a
+`useRender` part with no `render` (its own host element, which React calls the React 19 way;
+none gives no ref), pass through as they are. Calling a ref with `null` is still legal in React 19. Every part with `render` is swept with
 such a component in `src/__tests__/render-sweep.test.tsx`; the real react-router `Link` rows are
 in `src/__tests__/old-style-ref.test.tsx`.
 
