@@ -1,6 +1,6 @@
 # Grid
 
-Status: **proposed** (#319, second wave). The fourth component on the collection base
+Status: **accepted** (#319, second wave; decided by the user on 2026-12-16). The fourth component on the collection base
 (`design/collection.md`, conventions 17), after Listbox, TagGroup and Tree.
 
 Inputs: `docs/vision.md`, `design/conventions.md` (3.1, 3.2, 5, 6), `design/collection.md`,

@@ -25143,3 +25143,17 @@ cell), 17.5 rule 5, 17.6 rule 4, 17.7, 17.9 (item element); conventions 5.3 and 
 - Performance, production build, 3,000 rows of 10 cells: mount, arrow key (no render), pick
   (changed rows only), sort settle.
 
+## 2026-12-16, #319: Grid accepted
+
+The user approved the five questions of "2026-12-16, #319: Grid (design)" as recommended:
+
+1. Static is the default mode; `cellNavigation` or a selection mode makes it a grid.
+2. A plain click on a row picks it, except from a control in the row and at the end of a text
+   selection.
+3. Enter is the cell's key (activates its content); Space picks the row.
+4. One sorted column, ascending or descending, with no "unsorted" step in v1.
+5. `Grid.Status` takes a required `colSpan`.
+
+`design/components/grid.md` is accepted. The first check of the implementation is the focus
+guard in WebKit (grid.md 13), which the design probe could not run.
+
