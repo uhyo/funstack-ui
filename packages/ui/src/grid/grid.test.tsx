@@ -131,7 +131,7 @@ afterEach(() => {
 // --- Server HTML and modes (grid.md 2, 7) -----------------------------------------------------------
 
 describe("Grid: the two modes in the server HTML (grid.md 2, 7)", () => {
-  it("static by default: a plain table, aria-sort, busy until settled, no focus guard", () => {
+  it("static by default: a plain table, aria-sort, not busy in the server HTML, no focus guard", () => {
     const host = document.createElement("div");
     host.innerHTML = renderToString(
       <Members defaultSort={{ column: "name", direction: "ascending" }} />,
@@ -139,7 +139,8 @@ describe("Grid: the two modes in the server HTML (grid.md 2, 7)", () => {
     const t = host.querySelector("table")!;
     expect(t).not.toHaveAttribute("role");
     expect(t).not.toHaveAttribute("tabindex");
-    expect(t).toHaveAttribute("aria-busy", "true");
+    // A document table is never busy before a Status registers (grid.md 8).
+    expect(t).not.toHaveAttribute("aria-busy");
     expect(t.nextElementSibling).toBeNull();
     const ths = [...t.querySelectorAll("thead th")];
     expect(ths.map((th) => th.getAttribute("scope"))).toEqual(["col", "col", "col"]);
@@ -1082,7 +1083,7 @@ describe("Grid: focus repair (collection.md 17.5 rule 5)", () => {
 // --- Status, Empty (grid.md 8) -------------------------------------------------------------------
 
 describe("Grid: Status and Empty (grid.md 8)", () => {
-  it("a Status in a Body marks the Table busy; Empty waits; rows that arrive", async () => {
+  it("a Status in a Body marks the Table busy, static too; Empty waits; rows that arrive", async () => {
     const d = deferred<readonly Member[]>();
     const p = Object.assign(d.promise, { status: "pending" }) as Promise<readonly Member[]>;
     function Rows(): ReactNode {

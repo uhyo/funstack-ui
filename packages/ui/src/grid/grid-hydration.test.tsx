@@ -114,25 +114,31 @@ describe("Grid: server rendering and settling (grid.md 8, collection.md 17.9)", 
     expect(row("b")).toHaveAttribute("aria-selected", "true");
   });
 
-  it("an empty server table is not empty until hydrated, then Empty shows", async () => {
-    const ui = (
-      <Grid.Root>
-        <Grid.Table aria-label="x" data-testid="table">
-          <Grid.Body />
-        </Grid.Table>
-        <Grid.Empty data-testid="empty">None</Grid.Empty>
-      </Grid.Root>
-    );
-    const host = document.createElement("div");
-    const { renderToString } = await import("react-dom/server");
-    host.innerHTML = renderToString(ui);
-    expect(host.querySelector("table")).toHaveAttribute("aria-busy", "true");
-    expect(host.querySelector("table")).not.toHaveAttribute("data-empty");
-    expect(host.textContent).not.toContain("None");
-    await hydrateFromServer(ui);
-    expect(screen.getByTestId("empty")).toBeInTheDocument();
-    expect(table()).toHaveAttribute("data-empty");
-  });
+  it.each([{ interactive: false }, { interactive: true }])(
+    "an empty server table is not empty until hydrated, then Empty shows (interactive $interactive)",
+    async ({ interactive }) => {
+      const ui = (
+        <Grid.Root cellNavigation={interactive}>
+          <Grid.Table aria-label="x" data-testid="table">
+            <Grid.Body />
+          </Grid.Table>
+          <Grid.Empty data-testid="empty">None</Grid.Empty>
+        </Grid.Root>
+      );
+      const host = document.createElement("div");
+      const { renderToString } = await import("react-dom/server");
+      host.innerHTML = renderToString(ui);
+      // A static Grid is a document table: never busy before a Status registers (grid.md 8);
+      // an interactive one is busy until its registry settles (collection.md 17.9).
+      if (interactive) expect(host.querySelector("table")).toHaveAttribute("aria-busy", "true");
+      else expect(host.querySelector("table")).not.toHaveAttribute("aria-busy");
+      expect(host.querySelector("table")).not.toHaveAttribute("data-empty");
+      expect(host.textContent).not.toContain("None");
+      await hydrateFromServer(ui);
+      expect(screen.getByTestId("empty")).toBeInTheDocument();
+      expect(table()).toHaveAttribute("data-empty");
+    },
+  );
 
   it("the Table took focus before hydration: it hands focus to the entry cell", async () => {
     await hydrateFromServer(
@@ -154,10 +160,16 @@ describe("Grid: server rendering and settling (grid.md 8, collection.md 17.9)", 
 });
 
 describe("Grid: a dehydrated Body boundary keeps its server HTML (collection.md 17.11)", () => {
-  it.each([{ empty: true }, { empty: false }])("hydration alone (Empty $empty)", async (parts) => {
+  it.each([
+    { empty: true, cellNavigation: false },
+    { empty: false, cellNavigation: false },
+    { empty: true, cellNavigation: true },
+  ])("hydration alone (Empty $empty, cellNavigation $cellNavigation)", async (parts) => {
     const h = await hydrateMembers(parts);
     expect(row("cid")).toBeInTheDocument();
-    expect(table()).toHaveAttribute("aria-busy", "true");
+    // Busy while the boundary holds server HTML in interactive mode only (grid.md 8).
+    if (parts.cellNavigation) expect(table()).toHaveAttribute("aria-busy", "true");
+    else expect(table()).not.toHaveAttribute("aria-busy");
     expect(screen.queryByText("Nobody")).toBeNull();
     await act(async () => h.gate.open());
     await flushTasks(2);

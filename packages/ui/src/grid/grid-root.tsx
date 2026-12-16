@@ -353,7 +353,10 @@ export function GridRoot(publicProps: GridRootProps) {
   const { settled, observeServerContent } = useRegistrySettled(registry, GRID_SERVER_CONTENT);
   const { present: hasEmpty, register: registerEmpty } = usePartPresence();
   const empty = settled && registry.itemCount === 0 && registry.statusCount === 0;
-  const busy = !settled || registry.statusCount > 0;
+  // A static Grid is a document table: busy only while a Status is registered, never in the
+  // server HTML or while the registry settles (collection.md 17.9, grid.md 8). Settling still
+  // gates Empty in both modes.
+  const busy = registry.statusCount > 0 || (interactive && !settled);
 
   // --- Sort (grid.md 3) ----------------------------------------------------------------------
 

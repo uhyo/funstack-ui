@@ -25183,7 +25183,6 @@ Rows for that branch: the mode switch error and that the first value stays; a la
 boundary under `"after-hydration"` still withholds until its own hydration; no provider and
 `"always"` render no second pass; ref identity with one and with two refs.
 
-
 ## 2026-12-16, #319: Grid, implementation notes (`dev/grid`)
 
 - *The focus guard holds in WebKit.* A plain-DOM probe of grid.md 6 (Tab out from a cell,
@@ -25260,3 +25259,14 @@ boundary under `"after-hydration"` still withholds until its own hydration; no p
 - `grid.md` 9: the `display: grid` + `subgrid` layout for `content-visibility` keeps the table
   semantics in Chromium only as far as verified; the docs page now says it is unverified in
   Firefox and Safari.
+
+## 2026-12-16, #319: Grid, design calls A and B applied (`dev/grid`)
+
+- Call A of "Grid review, three design calls": a static Grid's Table renders `aria-busy` only
+  while a `Status` is registered (not in the server HTML, not while the registry settles);
+  settling still gates `Empty` and `data-empty`; interactive mode is unchanged. Rules:
+  `collection.md` 17.9 (the exception), `grid.md` 7 (Table row) and 8 (server HTML). Rows: the
+  static server HTML has no `aria-busy`; an empty server table and a late `Body` boundary in
+  both modes (busy only when interactive); a `Status` in a static Grid marks it busy.
+- Call B: `grid.md` 11 states that `Grid.Row` takes no `onClick` in either mode; the docs page
+  has the clickable-row recipe (a link in a cell, its `::after` stretched over the row).

@@ -207,7 +207,7 @@ Real focus (17.4), with the **cell** as the active item: every `Cell`, `RowHeade
 
 | Part | Static | Interactive adds |
 | --- | --- | --- |
-| Table | `aria-busy` while a `Status` is mounted or the registry has not settled; `aria-describedby` → `Empty` while it renders | `role="grid"`, `tabindex`, `aria-multiselectable="true"` in multiple mode |
+| Table | `aria-busy` while a `Status` is mounted; `aria-describedby` → `Empty` while it renders | `role="grid"`, `tabindex`, `aria-multiselectable="true"` in multiple mode; `aria-busy` also while the registry has not settled |
 | Row | | `aria-selected` on body rows when rows are selectable; `aria-disabled` |
 | ColumnHeader | `scope="col"`, `aria-sort` on the shown sorted column (`"none"` on the other sortable ones) | `tabindex="-1"` |
 | RowHeader, Cell | `scope="row"` on RowHeader | `tabindex="-1"` |
@@ -226,7 +226,7 @@ The implicit roles do the rest: `tr` is a row, `th` a column or row header, and 
 - **Server HTML** is complete in both modes. A static Grid is a plain table and is fully
   readable without JS. Before hydration an interactive Grid's Table takes focus and nothing
   else happens (17.9). The registry settles as 17.9 says, with a body `tr` as the item
-  element.
+  element. A static Grid's server HTML has no `aria-busy`.
 - **State by subscription from the start** (17.11): Rows read `selected`, `pending` and
   `disabled` from the Root's store and the settled snapshot; `SortTrigger`, `SelectRow` and
   `SelectAll` subscribe themselves; the shown sort is the one deferred value in context (as a
@@ -292,6 +292,8 @@ Each is its own issue; the design keeps them possible.
   "inside a cell"); there is no edit / commit API.
 - **Multi-column sort, an "unsorted" step, a `rowAction`** (a row's one action is a link or a
   button in a cell, reached with Enter).
+  A clickable row is a link in a cell, stretched over the row with CSS (docs recipe);
+  `Grid.Row` takes no `onClick` in either mode.
 - **`required`** for the selection, typeahead.
 
 ## 12. Async walkthroughs

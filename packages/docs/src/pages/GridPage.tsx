@@ -128,6 +128,20 @@ export function GridPage() {
         submitted as one hidden input per selected row, and a form reset puts the default back.
       </p>
 
+      <h3 id="clickable-rows">Clickable rows</h3>
+      <p>
+        <code>Grid.Row</code> takes no <code>onClick</code>: a click that only a pointer can make
+        leaves keyboard and screen-reader users out. When a row stands for a page, put a link in one
+        cell (the name, usually) and stretch its hit area over the row with CSS. The link stays the
+        one thing assistive technology announces and Enter follows, and in an interactive grid a
+        press on it does not pick the row.
+      </p>
+      <CodeBlock language="css">{`.grid tbody tr { position: relative; }        /* the containing block of the link's ::after */
+.row-link::after { content: ""; position: absolute; inset: 0; }
+.grid tbody tr :is(button, input, a:not(.row-link)) {
+  position: relative; z-index: 1;              /* other controls in the row stay on top */
+}`}</CodeBlock>
+
       <h3 id="sticky-header">Sticky header</h3>
       <p>
         CSS only: make the header cells sticky inside your scroller, and give the scroller a{" "}
@@ -259,7 +273,7 @@ export function GridPage() {
           "`GridTableState` is `{ empty, pending, disabled }`; `empty`: no body row is mounted and nothing is loading."
         }
         owned={
-          '`role="grid"`, `tabIndex` (`0`; the library writes `-1` while a cell has focus), `aria-multiselectable` (interactive mode); `aria-busy` (while a Status is mounted, and in the server HTML until hydration), `aria-describedby` (the Empty while it renders; token-merged), `onKeyDown`, `data-empty`, `data-pending`, `data-disabled`. `onFocus` and `onBlur` are yours.'
+          '`role="grid"`, `tabIndex` (`0`; the library writes `-1` while a cell has focus), `aria-multiselectable` (interactive mode); `aria-busy` (while a Status is mounted; in interactive mode also in the server HTML until hydration), `aria-describedby` (the Empty while it renders; token-merged), `onKeyDown`, `data-empty`, `data-pending`, `data-disabled`. `onFocus` and `onBlur` are yours.'
         }
         note={
           "In interactive mode it renders an empty `<span>` right after the `<table>`, the focus guard that makes Shift+Tab into the grid land on a cell. In development an interactive Table with no accessible name logs a warning."
@@ -586,7 +600,7 @@ export function GridPage() {
       <BehaviourSection
         id="before-hydration"
         summary={
-          "The server HTML is a complete table: the rows, `aria-sort`, `aria-selected`, the checkboxes' state, and in interactive mode the grid role with one Tab stop. A SortTrigger does nothing before hydration (render links in the headers if sorting must work without JavaScript); a SelectRow pressed before hydration is put back to the selection. Until hydration, and while a Suspense boundary in a Body still holds server HTML, the Table is `aria-busy` and never `data-empty`; such a boundary keeps its server rows through a pick or a sort elsewhere in the Grid."
+          "The server HTML is a complete table: the rows, `aria-sort`, `aria-selected`, the checkboxes' state, and in interactive mode the grid role with one Tab stop. A SortTrigger does nothing before hydration (render links in the headers if sorting must work without JavaScript); a SelectRow pressed before hydration is put back to the selection. Until hydration, and while a Suspense boundary in a Body still holds server HTML, the Table is never `data-empty` (and, in interactive mode, `aria-busy`; a static table is a document and is busy only while a Status shows); such a boundary keeps its server rows through a pick or a sort elsewhere in the Grid."
         }
       />
     </DocPage>
