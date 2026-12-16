@@ -125,6 +125,10 @@ interface CSPProviderProps {
 }
 ```
 
+`inlineStyles` is **fixed at mount**: the provider keeps the value of its first render, and a
+later change is ignored with a development error. A part can then skip the hydration check
+below for its whole life when the mode is `"always"` or there is no provider.
+
 **The rule.** Under `inlineStyles="after-hydration"`, **the element a library part renders has
 no `style` prop in a server render nor in the hydration render, and the same `style` as in the
 default mode in every other render.** So the server HTML has no `style` attribute from the
@@ -301,7 +305,9 @@ would itself be reported as a violation.
   `useSyncExternalStore(noop, () => false, () => mode === "after-hydration" && hasStyle)`
   (`hasStyle`: the part has library entries or a `style` prop or a `render` element, so a part
   with nothing to apply does not render twice), and renders either the `style` or the
-  `data-fsui-style` tokens.
+  `data-fsui-style` tokens. The hook subscribes only under `"after-hydration"`: without a
+  provider, or under `"always"`, it calls no `useSyncExternalStore` (the mode is fixed at
+  mount, so the branch never changes for a mounted part).
 - **Every client part takes the decision from that one hook.** A part that returns `null`
   before it renders (`Avatar.Image`, `Avatar.Fallback`: a function `render` must not run then)
   cannot go through the render hook; it calls the decision hook itself, before the early

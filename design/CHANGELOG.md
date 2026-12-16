@@ -25157,3 +25157,29 @@ The user approved the five questions of "2026-12-16, #319: Grid (design)" as rec
 `design/components/grid.md` is accepted. The first check of the implementation is the focus
 guard in WebKit (grid.md 13), which the design probe could not run.
 
+## 2026-12-16, #319: Grid review, three design calls
+
+**A. A static Grid is never busy before a `Status` registers.** Its server HTML carried
+`aria-busy="true"` until hydration (the 17.9 settling), so with JS off or failing a document
+table stayed busy for good. In static mode the Table renders `aria-busy` only while a `Status`
+is registered; settling still gates `Empty` and `data-empty`. Interactive mode is unchanged.
+Rules: `collection.md` 17.9, `grid.md` 7 and 8 (applied on `dev/grid`).
+
+**B. `Grid.Row` keeps owning `onClick` in both modes.** A row click with no keyboard path is
+not something the library should make easy, the vision has no `onClick`-style props, and a
+type that depends on the mode is not worth it. The docs recipe for a clickable row is a link
+in a cell, stretched over the row with CSS. A `rowAction` stays deferred (`grid.md` 11).
+
+**C. Shared mount cost** (review measurement: 3,000 by 10 Grid, 184 to 129 ms in Chromium with
+all of it). Approved, on a branch of its own after Grid merges, with before and after numbers:
+
+- `CSPProvider`'s `inlineStyles` is fixed at mount (`placement.md` 12.1); the style hook then
+  calls `useSyncExternalStore` only under `"after-hydration"`. Public change: a provider whose
+  `inlineStyles` changed after mount used to follow it; now it does not (development error).
+- `useRender` returns the one ref when only one is defined, and copies no props layer when
+  there is no `render` element. Internal, no rule changes.
+
+Rows for that branch: the mode switch error and that the first value stays; a late-hydrating
+boundary under `"after-hydration"` still withholds until its own hydration; no provider and
+`"always"` render no second pass; ref identity with one and with two refs.
+
