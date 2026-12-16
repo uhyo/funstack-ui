@@ -74,7 +74,7 @@ members.map((m) => (
 | `Cell` | `td` | |
 | `SortTrigger` | `button` | Inside a `ColumnHeader` with `column`. A press requests the sort (section 3). |
 | `SelectRow` | `input type="checkbox"` | Inside a body Row: shows and toggles that row's selection. The consumer gives its accessible name (dev warning when missing). |
-| `SelectAll` | `input type="checkbox"` | Multiple mode only: checked when every enabled row is selected, `indeterminate` when some are. A press is select-all (17.6 rule 5). Name from the consumer. |
+| `SelectAll` | `input type="checkbox"` | Multiple mode only (elsewhere it renders disabled, with a dev warning): checked when every enabled row is selected, `indeterminate` when some are. A press is select-all (17.6 rule 5). Name from the consumer. Unchecked in the server HTML (the enabled rows are known once they registered); its state follows a change of the rows one render after the commit that made it. |
 | `Status` | `tr` > `td` | The Suspense fallback inside a `Body`. `colSpan` is required: the server cannot count columns. Marks the Table busy (17.8). |
 | `Empty` | `div` | A sibling after the Table. Renders its children when no body Row is mounted and nothing is loading (17.9). |
 
@@ -135,7 +135,7 @@ sortChangeAction?: (next: GridSort | null, details: GridSortChangeDetails) => vo
 
 `selectionMode: "none" | "single" | "multiple"`, default `"none"`, fixed at mount (3.1), with
 `value` / `defaultValue` / `valueChangeAction` and `name` / `form` (hidden inputs, as
-`listbox.md` 7 without `required`). The items are the body Rows. 17.6 applies as written, with
+`listbox.md` 7 without `required`; a Grid does not join a `Field`). The items are the body Rows. 17.6 applies as written, with
 these points:
 
 - **A pick**: Space on any cell of the row, a click on the row, or its `SelectRow` checkbox.
@@ -147,13 +147,15 @@ these points:
 - **Ranges** (multiple): Shift+ArrowUp / ArrowDown (and Shift+PageUp / PageDown), Shift+click,
   Shift+Space, a Shift+click on a `SelectRow`; Ctrl+A / Meta+A and `SelectAll`. Anchor, base
   and one dispatch per gesture as 17.6 rule 5. Shift+ArrowLeft / ArrowRight only move.
-- **Shown as**: `aria-selected="true"` / `"false"` on every enabled body Row, `data-selected`,
+- **Shown as**: `aria-selected="true"` / `"false"` on every body Row (a disabled one too, with
+  `aria-disabled`, as Tree), `data-selected`,
   `data-pending` on a Row whose optimistic and committed selection differ (17.6 rule 7).
 - **Disabled** (Root or Row): never picked, never in a range; its cells are still reachable.
 
 ## 5. Cells are not items
 
-A Grid registers its **Rows** (17.3), header rows included (without a value). Cells register
+A Grid registers its **Rows** (17.3), header rows included (without a value). The navigation
+sequence is the `Head` rows, the body rows, then the `Foot` rows, each in document order. Cells register
 nothing: a cell is addressed as (row, column index) read from the row element's `cells` at the
 key press, as 3.10 reads DOM items. So a table of 3,000 rows and 10 columns has 3,000
 registrations, and a `Cell` subscribes to nothing.
@@ -206,7 +208,7 @@ Real focus (17.4), with the **cell** as the active item: every `Cell`, `RowHeade
 | Part | Static | Interactive adds |
 | --- | --- | --- |
 | Table | `aria-busy` while a `Status` is mounted or the registry has not settled; `aria-describedby` → `Empty` while it renders | `role="grid"`, `tabindex`, `aria-multiselectable="true"` in multiple mode |
-| Row | | `aria-selected` on enabled body rows when rows are selectable; `aria-disabled` |
+| Row | | `aria-selected` on body rows when rows are selectable; `aria-disabled` |
 | ColumnHeader | `scope="col"`, `aria-sort` on the shown sorted column (`"none"` on the other sortable ones) | `tabindex="-1"` |
 | RowHeader, Cell | `scope="row"` on RowHeader | `tabindex="-1"` |
 | Status | `data-fsui-status` on the `tr` | |
@@ -256,7 +258,7 @@ interface GridRootBaseProps {
   sortChangeAction?: (next: GridSort | null, details: GridSortChangeDetails) => void | Promise<void>;
   announceSort?: (sort: GridSort | null, columnLabel: string, state: GridRootState) => string | null;
   disabled?: boolean;
-  dir?: "ltr" | "rtl";
+  // no `dir`: the direction is the Table's computed CSS `direction` (direction-locale.md)
   children?: ReactNode | ((state: GridRootState) => ReactNode);
 }
 // GridRootNoneProps: selectionMode?: "none"; no value props

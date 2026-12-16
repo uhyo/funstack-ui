@@ -25183,3 +25183,58 @@ Rows for that branch: the mode switch error and that the first value stays; a la
 boundary under `"after-hydration"` still withholds until its own hydration; no provider and
 `"always"` render no second pass; ref identity with one and with two refs.
 
+
+## 2026-12-16, #319: Grid, implementation notes (`dev/grid`)
+
+- *The focus guard holds in WebKit.* A plain-DOM probe of grid.md 6 (Tab out from a cell,
+  Shift+Tab out from the Table, Tab in, Shift+Tab in through the guard) passed in Chromium,
+  Firefox and WebKit on CI before the Grid was built (run 49699653330); the Grid's own rows in
+  `grid.browser.test.tsx` replace it.
+- Clarifications made in `grid.md` while implementing:
+  - section 10: no `dir` prop. The direction is the Table's computed CSS `direction`, as
+    everywhere else (direction-locale.md); the summary had listed a prop by mistake.
+  - sections 4 and 7: `aria-selected` is on every body Row when rows are selectable, a
+    disabled one too (with `aria-disabled`), as Tree; "enabled rows" was a slip.
+  - section 4: a Grid does not join a `Field` (`name` / `form` and the form reset only).
+  - section 2 (`SelectAll`): it renders disabled with a dev warning outside multiple mode; it
+    is unchecked in the server HTML, since the enabled rows are known once registered; it
+    reads the rows from a store published after the commit that changed them, so its state
+    follows one render later.
+  - section 5: the navigation sequence is the `Head` rows, the body rows, then the `Foot`
+    rows, whatever the source order of the sections.
+- *The sort ViewTransition claim of grid.md 9 holds* in Chromium and Firefox (WebKit in CI):
+  with a consumer `<ViewTransition>` keyed per Row around the `<tr>`, a sort reorders the
+  rows inside one view transition whose types include `fsui-grid`, `fsui-grid-sort` and
+  `fsui-grid-sort-ascending`, and a moved row has its own `::view-transition-group` and
+  `::view-transition-new` image (`border-collapse: collapse` included). The consumer must
+  set its sort state inside the transition: after an `await` in `sortChangeAction` that is a
+  `startTransition(() => setSort(next))`, or the reorder is an urgent update outside the view
+  transition. A rejected pick's rollback is in the captured new state.
+- *Measured* (3,000 rows of 10 cells, `selectionMode="multiple"`). Production build (esbuild,
+  `NODE_ENV=production`, Playwright headless, local Linux, React 19.3.1), median of 6, each
+  round on a fresh mount:
+
+  | Case | Chromium | Firefox |
+  | --- | --- | --- |
+  | Mount, plain `table` / `td` of the same size | 32 ms | 72 ms |
+  | Mount, Grid | 200 ms | 446 ms |
+  | First arrow key after mount (sorts the registry once) | 20 ms | 4 ms |
+  | Later arrow keys | 0.5 to 1 ms | 2 to 4 ms |
+  | Pick, first after mount, to the commit with no `data-pending` | 64 to 70 ms | 55 to 69 ms |
+  | Pick, warm (10 in a row, Chromium) | 21 to 44 ms | |
+  | Sort (one keyed reverse of 3,000 rows), to the settled commit | 288 ms | 488 ms |
+  | The same reverse of a plain React table in a transition | 208 ms | 292 ms |
+
+  An arrow key renders no Row; a pick renders the picked Row only (the browser row checks
+  both). A warm pick is mostly React propagating the settled snapshot's context change through
+  about 33,000 fibers (`propagateContextChanges`) and every Row's thin outer part (the #320
+  cost, ten times the fibers of a 3,000-option Listbox because of the cells). The first arrow
+  pays one `compareDocumentPosition` sort of 3,000 sibling `tr`s in Chromium. Mount is about
+  six times a plain table: 30,000 `Cell` components with their hooks.
+- Mutation checks (jsdom, `grid.test.tsx`, `grid-hydration.test.tsx`, `grid-suites.test.tsx`,
+  `grid-navigation.test.ts`): `Head` rows left out of the sequence, 4 rows fail; F2 not
+  entering, 1; Enter focusing instead of pressing, 2; Escape not returning to the cell, 2;
+  Shift+Tab from a cell leaving forward, 1; repair to column 0, 2; Shift+Arrow range off, 1;
+  range anchor not kept, 1; the SortTrigger's optimistic-vs-shown pending term dropped, 1
+  (a row added for it: the previously sorted column's trigger); server rows not scanned
+  (settling), 2.
