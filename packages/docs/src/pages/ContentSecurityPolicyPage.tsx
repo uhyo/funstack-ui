@@ -208,6 +208,12 @@ export function ContentSecurityPolicyPage() {
           a second render per styled part and your own <code>style</code> before hydration.
         </li>
         <li>
+          <strong>Fixed at mount.</strong> The provider keeps the <code>inlineStyles</code> of its
+          first render; a later change is ignored with a development error. To switch, render a new
+          provider (a different <code>key</code>), which remounts the tree below it. The nonce may
+          change.
+        </li>
+        <li>
           <code>side={"{null}"}</code> keeps its meaning in both modes (your stylesheet owns
           placement). No part has an opt-out of its own: the switch is the only one.
         </li>
@@ -520,7 +526,8 @@ renderToReadableStream(<App nonce={nonce} />, { nonce: { script: nonce, style: n
                 <code>"after-hydration"</code>: never in server-rendered HTML; React applies it
                 through the CSSOM once the part has hydrated, and the provider renders the stand-in
                 stylesheet meanwhile (<a href="#inline-styles-after-hydration">above</a>). For a
-                policy without <code>style-src-attr 'unsafe-inline'</code>.
+                policy without <code>style-src-attr 'unsafe-inline'</code>. Fixed at mount: a later
+                change is ignored with a development error.
               </>
             ),
           },
