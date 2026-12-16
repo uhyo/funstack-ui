@@ -242,6 +242,24 @@ describe("Grid: sort (grid.md 3)", () => {
     expect(table()).not.toHaveAttribute("data-pending");
   });
 
+  it("a press on another column: the previous column's trigger loses data-sort at once, pending until settled", async () => {
+    const user = setupUser();
+    const d = deferred();
+    render(
+      <Members
+        defaultSort={{ column: "name", direction: "ascending" }}
+        sortChangeAction={() => d.promise}
+      />,
+    );
+    await user.click(trigger("joined"));
+    expect(trigger("name")).not.toHaveAttribute("data-sort");
+    expect(trigger("name")).toHaveAttribute("data-pending");
+    expect(head(1)).toHaveAttribute("aria-sort", "ascending");
+    await act(async () => d.resolve());
+    expect(trigger("name")).not.toHaveAttribute("data-pending");
+    expect(head(1)).toHaveAttribute("aria-sort", "none");
+  });
+
   it("two sorts in a row flip from the optimistic value; the last wins", async () => {
     const user = setupUser();
     const first = deferred();
