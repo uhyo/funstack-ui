@@ -433,7 +433,7 @@ export function renderElement<Props extends ElementLikeProps, State>(
 
   const { ignoresNow } = options;
 
-  const merge = (elementProps: Record<string, unknown>): Record<string, unknown> => {
+  const merge = (elementProps: Record<string, unknown> | undefined): Record<string, unknown> => {
     const merged = mergeProps(partProps, elementProps, controlled, mergeOptions);
     // Rule 5: an unavailable element that is not natively disabled is no invoker.
     if (mergeOptions.soleOnClick) {
@@ -456,7 +456,7 @@ export function renderElement<Props extends ElementLikeProps, State>(
     const { ref: _ignored, ...elementProps } = render.props as Record<string, unknown>;
     return cloneElement(render, merge(elementProps) as Partial<Props>);
   }
-  const resolved = merge({}) as unknown as Props;
+  const resolved = merge(undefined) as unknown as Props;
   if (typeof render === "function") {
     return render(resolved, state);
   }

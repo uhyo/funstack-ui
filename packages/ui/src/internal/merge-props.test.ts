@@ -28,6 +28,26 @@ describe("mergeProps", () => {
     });
   });
 
+  it("without a render element (undefined) gives what an empty element layer gives, in a new object", () => {
+    const part = { "aria-label": "part", className: "a", style: { color: "red" }, onClick() {} };
+    const library = { role: "button", className: "b", "data-open": undefined };
+    const result = mergeProps(part, undefined, library);
+    expect(result).toEqual(mergeProps(part, {}, library));
+    expect(result).not.toBe(part);
+    expect(part).toEqual({
+      "aria-label": "part",
+      className: "a",
+      style: { color: "red" },
+      onClick: part.onClick,
+    });
+    const sole = { soleOnClick: true };
+    const disabled = { "aria-disabled": true, onClick() {} };
+    const owned = { "aria-disabled": undefined, onClick: () => {} };
+    expect(mergeProps(disabled, undefined, owned, sole)).toEqual(
+      mergeProps(disabled, {}, owned, sole),
+    );
+  });
+
   it("keeps a library-controlled attribute even when the element sets it", () => {
     const result = mergeProps<Record<string, unknown>>(
       { "data-open": "part", name: "part" },

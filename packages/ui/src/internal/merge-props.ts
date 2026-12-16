@@ -279,7 +279,8 @@ function layer(under: AnyProps, over: AnyProps, overFirst: boolean, owned: boole
 
 /**
  * Merges the props for a part's element in the order of conventions 1.2: the part's pass-through
- * props, then the `render` element's props, then the library-controlled attributes on top.
+ * props, then the `render` element's props (`undefined` without one), then the
+ * library-controlled attributes on top.
  *
  * - The `render` element wins over pass-through props (`aria-label`, `data-*` from the part's own
  *   props, `type`, ...); the library-controlled attributes (`role`, computed `aria-*` state, id
@@ -306,15 +307,19 @@ function layer(under: AnyProps, over: AnyProps, overFirst: boolean, owned: boole
  */
 export function mergeProps<P extends AnyProps>(
   partProps: P,
-  elementProps: AnyProps,
+  elementProps: AnyProps | undefined,
   libraryProps: AnyProps = {},
   options: MergeOptions = {},
 ): P {
   const sole = options.soleOnClick === true;
   const part = sole ? withoutOnClick(partProps) : partProps;
-  const element = sole ? withoutOnClick(elementProps) : elementProps;
-  // The render element's handlers and tokens come first in both layers.
-  const result = layer(layer(part, element, true, false), libraryProps, false, true);
+  // The render element's handlers and tokens come first in both layers. No element (`undefined`)
+  // skips its layer, which would only copy `part` (`layer` never mutates `under`).
+  const base =
+    elementProps === undefined
+      ? part
+      : layer(part, sole ? withoutOnClick(elementProps) : elementProps, true, false);
+  const result = layer(base, libraryProps, false, true);
   for (const key of OUTER_MARKS) {
     if (sole && key in libraryProps && libraryProps[key] === undefined && part[key] !== undefined) {
       result[key] = part[key];

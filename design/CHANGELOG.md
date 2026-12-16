@@ -25270,3 +25270,45 @@ boundary under `"after-hydration"` still withholds until its own hydration; no p
   both modes (busy only when interactive); a `Status` in a static Grid marks it busy.
 - Call B: `grid.md` 11 states that `Grid.Row` takes no `onClick` in either mode; the docs page
   has the clickable-row recipe (a link in a cell, its `::after` stretched over the row).
+
+## 2026-12-16, #321: shared per-part cost (Grid review call C), implementation notes
+
+Implements call C of "2026-12-16, #319: Grid review, three design calls".
+
+- **P1.** `CSPProvider` keeps the `inlineStyles` of its first render (`useMountFixed`); a later
+  change is ignored with a development error (`placement.md` 12.1, already stated there). The
+  style hook (`internal/use-inline-style.tsx`) returns `null` before `useSyncExternalStore`
+  without a provider or under `"always"`; a part cannot change its nearest provider without
+  remounting, so its hook order is constant. Public change (release notes, **Breaking**): a
+  provider whose `inlineStyles` changed after mount used to follow it. Docs: the CSP page
+  ("Fixed at mount" item and the props table) and the prop's JSDoc.
+- **P2.** `useRender` passes one ref through on the part's own host element (no `render`), and
+  none gives no ref; with two refs, or a `render` element or function (a component there may call
+  the ref with `null`), it keeps the memoised `mergeRefs`. `conventions.md` 1.4 "Merged refs"
+  now lists that case among the refs that pass through.
+- **P4.** `mergeProps` takes `undefined` for "no render element" and skips that layer, which only
+  copied the part's props; `renderElement` passes `undefined` instead of `{}`.
+
+Rows: `internal/use-inline-style.test.tsx` "inlineStyles is fixed at mount" (both directions
+keep the first value with one error; the default counts as a first value; the nonce may change);
+the late-boundary row there is unchanged and green; `internal/use-inline-style-hooks.test.tsx`
+(isolated, mocks React's `useSyncExternalStore`: no provider and `"always"` make no style
+subscription and hydrate a styled part in one render; `"after-hydration"` subscribes);
+`internal/use-render.test.tsx` (ref identity: one ref and none on a host element, two refs merged
+and stable, a `render` element or function keeps the merge for one ref);
+`internal/merge-props.test.ts` (`undefined` element equals `{}`, new object, part untouched).
+
+Production-build bench (esbuild minified, `NODE_ENV=production`, Playwright headless; medians of
+6 rounds, three alternating runs of the before and after bundles on the same machine):
+
+| | Chromium before | after | Firefox before | after |
+| --- | --- | --- | --- | --- |
+| Grid 3,000 by 10, mount | 199, 194, 191 | 140, 145, 143 | 453, 416, 431 | 336, 309, 445 |
+| Grid, pick (no action) | 73, 75, 71 | 74, 71, 70 | 60, 49, 55 | 62, 52, 53 |
+| Grid, sort (per click) | 301, 303, 299 | 291, 297, 289 | 497, 477, 498 | 424, 351, 430 |
+| Grid, first arrow | 1.7, 1.9, 2.3 | 1.7, 2.8, 2.8 | 4, 3, 4 | 4, 3, 4 |
+| Listbox 3,000 mount (8 rounds) | 32, 40, 33 | 28, 28, 34 | 96, 107, 115 | 88, 92, 101 |
+
+Grid mount is about 27% faster in Chromium and about 20% in Firefox (one Firefox run of 445 was
+noise: its rounds ranged 307 to 555); sort is a little faster; pick and arrow are unchanged
+(within noise). In ms.
