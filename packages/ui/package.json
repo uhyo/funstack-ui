@@ -47,6 +47,7 @@
     "./event-log": "./dist/event-log/index.mjs",
     "./field": "./dist/field/index.mjs",
     "./form": "./dist/form/index.mjs",
+    "./grid": "./dist/grid/index.mjs",
     "./hover-card": "./dist/hover-card/index.mjs",
     "./listbox": "./dist/listbox/index.mjs",
     "./menu": "./dist/menu/index.mjs",

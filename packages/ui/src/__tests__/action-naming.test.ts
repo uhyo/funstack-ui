@@ -220,6 +220,23 @@ type PublicProps = {
   TreeGroupProps: UI.TreeGroupProps;
   TreeStatusProps: UI.TreeStatusProps;
   TreeEmptyProps: UI.TreeEmptyProps;
+  GridRootProps: UI.GridRootProps;
+  GridRootBaseProps: UI.GridRootBaseProps;
+  GridRootNoneProps: UI.GridRootNoneProps;
+  GridRootSingleProps: UI.GridRootSingleProps;
+  GridRootMultipleProps: UI.GridRootMultipleProps;
+  GridTableProps: UI.GridTableProps;
+  GridCaptionProps: UI.GridCaptionProps;
+  GridSectionProps: UI.GridSectionProps;
+  GridRowProps: UI.GridRowProps;
+  GridColumnHeaderProps: UI.GridColumnHeaderProps;
+  GridRowHeaderProps: UI.GridRowHeaderProps;
+  GridCellProps: UI.GridCellProps;
+  GridSortTriggerProps: UI.GridSortTriggerProps;
+  GridSelectRowProps: UI.GridSelectRowProps;
+  GridSelectAllProps: UI.GridSelectAllProps;
+  GridStatusProps: UI.GridStatusProps;
+  GridEmptyProps: UI.GridEmptyProps;
   NavigationMenuItemProps: UI.NavigationMenuItemProps;
   NavigationMenuLinkProps: UI.NavigationMenuLinkProps;
   NavigationMenuListProps: UI.NavigationMenuListProps;
@@ -422,6 +439,23 @@ const listedKeys = {
   TreeGroupProps: true,
   TreeStatusProps: true,
   TreeEmptyProps: true,
+  GridRootProps: true,
+  GridRootBaseProps: true,
+  GridRootNoneProps: true,
+  GridRootSingleProps: true,
+  GridRootMultipleProps: true,
+  GridTableProps: true,
+  GridCaptionProps: true,
+  GridSectionProps: true,
+  GridRowProps: true,
+  GridColumnHeaderProps: true,
+  GridRowHeaderProps: true,
+  GridCellProps: true,
+  GridSortTriggerProps: true,
+  GridSelectRowProps: true,
+  GridSelectAllProps: true,
+  GridStatusProps: true,
+  GridEmptyProps: true,
   NavigationMenuItemProps: true,
   NavigationMenuLinkProps: true,
   NavigationMenuListProps: true,

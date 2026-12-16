@@ -1,0 +1,75 @@
+.gd-demo {
+  --gd-accent: #2563eb;
+}
+/* Sticky header recipe: the scroller holds the table; scroll-padding-top keeps a focused cell
+   out from under the header. */
+.gd-scroller {
+  max-inline-size: 40rem;
+  max-block-size: 12rem;
+  overflow: auto;
+  scroll-padding-top: 2.5rem;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+}
+.gd-table {
+  border-collapse: collapse;
+  inline-size: 100%;
+}
+.gd-table caption {
+  text-align: start;
+  font-weight: 600;
+  padding: 4px 8px;
+}
+.gd-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: Canvas;
+  border-block-end: 1px solid #ccc;
+}
+.gd-table th,
+.gd-table td {
+  padding: 6px 8px;
+  text-align: start;
+}
+.gd-table :is(td, th):focus-visible {
+  outline: 2px solid var(--gd-accent);
+  outline-offset: -2px;
+}
+.gd-table:focus-visible {
+  outline: 2px solid var(--gd-accent);
+}
+.gd-table[data-pending] tbody {
+  opacity: 0.6;
+  transition: opacity 0.2s 0.1s;
+}
+.gd-row[data-selected] {
+  background: color-mix(in srgb, var(--gd-accent) 18%, transparent);
+}
+.gd-row[data-pending] {
+  cursor: progress;
+}
+.gd-row[data-disabled] {
+  color: GrayText;
+}
+.gd-check {
+  inline-size: 2rem;
+}
+.gd-sort {
+  all: unset;
+  cursor: pointer;
+  font-weight: 600;
+}
+.gd-sort:focus-visible {
+  outline: 2px solid var(--gd-accent);
+}
+.gd-pending {
+  color: GrayText;
+}
+.gd-log {
+  font-size: 0.85em;
+  color: GrayText;
+}
+::view-transition-group(*) {
+  animation-duration: 0.25s;
+}

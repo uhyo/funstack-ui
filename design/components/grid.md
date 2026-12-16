@@ -68,13 +68,13 @@ members.map((m) => (
 | `Table` | `table` | The container: `role="grid"` and the one Tab stop in interactive mode (section 2). Carries `data-pending`, `data-empty`, `aria-busy`. Renders the focus guard after itself in interactive mode (section 6). |
 | `Caption` | `caption` | The table's name, natively. Optional; otherwise `aria-label` / `aria-labelledby` on the Table. |
 | `Head`, `Body`, `Foot` | `thead`, `tbody`, `tfoot` | Rows in `Head` and `Foot` take no `value` and are never selected. Several `Body` parts are allowed. |
-| `Row` | `tr` | In a `Body`: `value` (required, string), `disabled`, `label`. The selection item. |
+| `Row` | `tr` | In a `Body`: `value` (required, string), `disabled`. The selection item. No `label` in v1: there is no typeahead to read it. |
 | `ColumnHeader` | `th scope="col"` | `column`: the column's id, required to sort by it. Carries `aria-sort`. |
 | `RowHeader` | `th scope="row"` | The cell that names the row. |
 | `Cell` | `td` | |
 | `SortTrigger` | `button` | Inside a `ColumnHeader` with `column`. A press requests the sort (section 3). |
 | `SelectRow` | `input type="checkbox"` | Inside a body Row: shows and toggles that row's selection. The consumer gives its accessible name (dev warning when missing). |
-| `SelectAll` | `input type="checkbox"` | Multiple mode only: checked when every enabled row is selected, `indeterminate` when some are. A press is select-all (17.6 rule 5). Name from the consumer. |
+| `SelectAll` | `input type="checkbox"` | Multiple mode only (elsewhere it renders disabled, with a dev warning): checked when every enabled row is selected, `indeterminate` when some are. A press is select-all (17.6 rule 5). Name from the consumer. Unchecked in the server HTML (the enabled rows are known once they registered); its state follows a change of the rows one render after the commit that made it. |
 | `Status` | `tr` > `td` | The Suspense fallback inside a `Body`. `colSpan` is required: the server cannot count columns. Marks the Table busy (17.8). |
 | `Empty` | `div` | A sibling after the Table. Renders its children when no body Row is mounted and nothing is loading (17.9). |
 
@@ -135,7 +135,7 @@ sortChangeAction?: (next: GridSort | null, details: GridSortChangeDetails) => vo
 
 `selectionMode: "none" | "single" | "multiple"`, default `"none"`, fixed at mount (3.1), with
 `value` / `defaultValue` / `valueChangeAction` and `name` / `form` (hidden inputs, as
-`listbox.md` 7 without `required`). The items are the body Rows. 17.6 applies as written, with
+`listbox.md` 7 without `required`; a Grid does not join a `Field`). The items are the body Rows. 17.6 applies as written, with
 these points:
 
 - **A pick**: Space on any cell of the row, a click on the row, or its `SelectRow` checkbox.
@@ -147,13 +147,15 @@ these points:
 - **Ranges** (multiple): Shift+ArrowUp / ArrowDown (and Shift+PageUp / PageDown), Shift+click,
   Shift+Space, a Shift+click on a `SelectRow`; Ctrl+A / Meta+A and `SelectAll`. Anchor, base
   and one dispatch per gesture as 17.6 rule 5. Shift+ArrowLeft / ArrowRight only move.
-- **Shown as**: `aria-selected="true"` / `"false"` on every enabled body Row, `data-selected`,
+- **Shown as**: `aria-selected="true"` / `"false"` on every body Row (a disabled one too, with
+  `aria-disabled`, as Tree), `data-selected`,
   `data-pending` on a Row whose optimistic and committed selection differ (17.6 rule 7).
 - **Disabled** (Root or Row): never picked, never in a range; its cells are still reachable.
 
 ## 5. Cells are not items
 
-A Grid registers its **Rows** (17.3), header rows included (without a value). Cells register
+A Grid registers its **Rows** (17.3), header rows included (without a value). The navigation
+sequence is the `Head` rows, the body rows, then the `Foot` rows, each in document order. Cells register
 nothing: a cell is addressed as (row, column index) read from the row element's `cells` at the
 key press, as 3.10 reads DOM items. So a table of 3,000 rows and 10 columns has 3,000
 registrations, and a `Cell` subscribes to nothing.
@@ -205,8 +207,8 @@ Real focus (17.4), with the **cell** as the active item: every `Cell`, `RowHeade
 
 | Part | Static | Interactive adds |
 | --- | --- | --- |
-| Table | `aria-busy` while a `Status` is mounted or the registry has not settled; `aria-describedby` → `Empty` while it renders | `role="grid"`, `tabindex`, `aria-multiselectable="true"` in multiple mode |
-| Row | | `aria-selected` on enabled body rows when rows are selectable; `aria-disabled` |
+| Table | `aria-busy` while a `Status` is mounted; `aria-describedby` → `Empty` while it renders | `role="grid"`, `tabindex`, `aria-multiselectable="true"` in multiple mode; `aria-busy` also while the registry has not settled |
+| Row | | `aria-selected` on body rows when rows are selectable; `aria-disabled` |
 | ColumnHeader | `scope="col"`, `aria-sort` on the shown sorted column (`"none"` on the other sortable ones) | `tabindex="-1"` |
 | RowHeader, Cell | `scope="row"` on RowHeader | `tabindex="-1"` |
 | Status | `data-fsui-status` on the `tr` | |
@@ -224,7 +226,7 @@ The implicit roles do the rest: `tr` is a row, `th` a column or row header, and 
 - **Server HTML** is complete in both modes. A static Grid is a plain table and is fully
   readable without JS. Before hydration an interactive Grid's Table takes focus and nothing
   else happens (17.9). The registry settles as 17.9 says, with a body `tr` as the item
-  element.
+  element. A static Grid's server HTML has no `aria-busy`.
 - **State by subscription from the start** (17.11): Rows read `selected`, `pending` and
   `disabled` from the Root's store and the settled snapshot; `SortTrigger`, `SelectRow` and
   `SelectAll` subscribe themselves; the shown sort is the one deferred value in context (as a
@@ -242,7 +244,8 @@ The implicit roles do the rest: `tr` is a row, `th` a column or row header, and 
   scroller). Docs recipe, with the `scroll-padding-top` note of section 6.
 - **Long tables**: every row in the DOM (17.8). `content-visibility: auto` does not apply to
   table boxes, so the docs recipe lays the table out with `display: grid` and `subgrid` rows
-  first; the table semantics survive that (research 4).
+  first; the table semantics survive that in Chromium (research 4; not verified in Firefox
+  and WebKit, and the docs say so).
 
 ## 10. Props and types (summary)
 
@@ -256,7 +259,7 @@ interface GridRootBaseProps {
   sortChangeAction?: (next: GridSort | null, details: GridSortChangeDetails) => void | Promise<void>;
   announceSort?: (sort: GridSort | null, columnLabel: string, state: GridRootState) => string | null;
   disabled?: boolean;
-  dir?: "ltr" | "rtl";
+  // no `dir`: the direction is the Table's computed CSS `direction` (direction-locale.md)
   children?: ReactNode | ((state: GridRootState) => ReactNode);
 }
 // GridRootNoneProps: selectionMode?: "none"; no value props
@@ -289,6 +292,8 @@ Each is its own issue; the design keeps them possible.
   "inside a cell"); there is no edit / commit API.
 - **Multi-column sort, an "unsorted" step, a `rowAction`** (a row's one action is a link or a
   button in a cell, reached with Enter).
+  A clickable row is a link in a cell, stretched over the row with CSS (docs recipe);
+  `Grid.Row` takes no `onClick` in either mode.
 - **`required`** for the selection, typeahead.
 
 ## 12. Async walkthroughs

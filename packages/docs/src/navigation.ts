@@ -71,6 +71,7 @@ export const componentNavItems: NavItem[] = [
   { path: "/components/listbox", label: "Listbox", group: "Collections" },
   { path: "/components/tag-group", label: "TagGroup", group: "Collections" },
   { path: "/components/tree", label: "Tree", group: "Collections" },
+  { path: "/components/grid", label: "Grid", group: "Collections" },
   { path: "/components/progress", label: "Progress", group: "Output" },
   { path: "/components/meter", label: "Meter", group: "Output" },
   { path: "/components/avatar", label: "Avatar", group: "Output" },

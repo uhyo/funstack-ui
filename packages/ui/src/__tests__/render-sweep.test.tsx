@@ -30,6 +30,7 @@ import { Menu } from "../menu/index.js";
 import { Listbox } from "../listbox/index.js";
 import { TagGroup } from "../tag-group/index.js";
 import { Tree } from "../tree/index.js";
+import { Grid } from "../grid/index.js";
 import { Menubar } from "../menubar/index.js";
 import { Meter } from "../meter/index.js";
 import { MultiSelect } from "../multi-select/index.js";
@@ -164,6 +165,20 @@ const RENDER_PARTS: Record<RenderPart, true> = {
   "Tree.Group": true,
   "Tree.Status": true,
   "Tree.Empty": true,
+  "Grid.Table": true,
+  "Grid.Caption": true,
+  "Grid.Head": true,
+  "Grid.Body": true,
+  "Grid.Foot": true,
+  "Grid.Row": true,
+  "Grid.ColumnHeader": true,
+  "Grid.RowHeader": true,
+  "Grid.Cell": true,
+  "Grid.SortTrigger": true,
+  "Grid.SelectRow": true,
+  "Grid.SelectAll": true,
+  "Grid.Status": true,
+  "Grid.Empty": true,
   "NavigationMenu.Root": true,
   "NavigationMenu.List": true,
   "NavigationMenu.Item": true,
@@ -736,6 +751,47 @@ const TREES: readonly SweepTree[] = [
         <Tree.List />
         <Tree.Empty render={r("Tree.Empty", "div")}>No files</Tree.Empty>
       </Tree.Root>
+    ),
+  },
+  {
+    name: "Grid (with rows)",
+    ui: (r) => (
+      <Grid.Root selectionMode="multiple">
+        <Grid.Table render={r("Grid.Table", "table")}>
+          <Grid.Caption render={r("Grid.Caption", "caption")}>Members</Grid.Caption>
+          <Grid.Head render={r("Grid.Head", "thead")}>
+            <Grid.Row render={r("Grid.Row", "tr")}>
+              <Grid.ColumnHeader render={r("Grid.ColumnHeader", "th")}>
+                <Grid.SelectAll render={r("Grid.SelectAll", "input")} aria-label="All" />
+              </Grid.ColumnHeader>
+              <Grid.ColumnHeader column="name">
+                <Grid.SortTrigger render={r("Grid.SortTrigger", "button")}>Name</Grid.SortTrigger>
+              </Grid.ColumnHeader>
+            </Grid.Row>
+          </Grid.Head>
+          <Grid.Body render={r("Grid.Body", "tbody")}>
+            <Grid.Status colSpan={2} render={r("Grid.Status", "tr")} />
+            <Grid.Row value="a">
+              <Grid.Cell render={r("Grid.Cell", "td")}>
+                <Grid.SelectRow render={r("Grid.SelectRow", "input")} aria-label="Select A" />
+              </Grid.Cell>
+              <Grid.RowHeader render={r("Grid.RowHeader", "th")}>A</Grid.RowHeader>
+            </Grid.Row>
+          </Grid.Body>
+          <Grid.Foot render={r("Grid.Foot", "tfoot")} />
+        </Grid.Table>
+      </Grid.Root>
+    ),
+  },
+  {
+    name: "Grid (empty)",
+    ui: (r) => (
+      <Grid.Root>
+        <Grid.Table aria-label="Members">
+          <Grid.Body />
+        </Grid.Table>
+        <Grid.Empty render={r("Grid.Empty", "div")}>No members</Grid.Empty>
+      </Grid.Root>
     ),
   },
   {
@@ -1489,6 +1545,25 @@ const UNAVAILABLE_ROWS: readonly UnavailableRow[] = [
     ui: (a) => tree(a, "root"),
   },
   {
+    part: "Grid.SortTrigger",
+    sources: ALL,
+    ui: (a) => (
+      <Grid.Root disabled={a.owner} sortChangeAction={a.action}>
+        <Grid.Table aria-label="Members">
+          <Grid.Head>
+            <Grid.Row>
+              <Grid.ColumnHeader column="name">
+                <Grid.SortTrigger disabled={a.disabled} render={a.render} {...a.pass}>
+                  Name
+                </Grid.SortTrigger>
+              </Grid.ColumnHeader>
+            </Grid.Row>
+          </Grid.Head>
+        </Grid.Table>
+      </Grid.Root>
+    ),
+  },
+  {
     part: "MultiSelect.Option",
     tag: "div",
     sources: OWN,
@@ -1585,6 +1660,9 @@ const UNAVAILABLE_PARTS: Record<DisabledPart, "row" | { readonly exempt: string 
   },
   "TagGroup.Remove": "row",
   "Tree.Root": { exempt: "owner: the Tree.Row rows (Root disabled)" },
+  "Grid.Root": { exempt: "owner: the Grid.SortTrigger rows (Root disabled)" },
+  "Grid.SortTrigger": "row",
+  "Grid.Row": { exempt: "a <tr>: no element form that a click activates; picks are grid.test.tsx" },
   "Tree.Item": { exempt: "owner: the Tree.Row rows (Item disabled)" },
   "NavigationMenu.Trigger": "row",
   "NumberField.Root": { exempt: "owner: the Increment and Decrement rows" },

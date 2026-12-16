@@ -265,7 +265,9 @@ is no JS-free mode for a collection.
 Items register in layout effects, so the server render and the hydrating one count none. Until
 the registry has **settled** the container is **busy** (`aria-busy="true"`) and **not empty**
 (no `data-empty`, no `Empty`): the server cannot tell a list of items from an empty one, and a
-server-rendered Suspense fallback is then announced as loading. The registry settles at its
+server-rendered Suspense fallback is then announced as loading. A static Grid is the exception:
+a document table is never busy before a `Status` registers (`design/components/grid.md` 8). The
+registry settles at its
 first commit, unless that commit hydrates and the container then holds server content that has
 not registered: an item element (`role="option"`, `treeitem`, a TagGroup's `<li>`, a Grid's body `<tr>`) or a `Status`
 row (the `data-fsui-status` marker a `Status` renders inside its container, not its
