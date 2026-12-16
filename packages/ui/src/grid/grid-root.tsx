@@ -1,5 +1,14 @@
 "use client";
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import type { ReactNode, RefObject } from "react";
 import { createActionDetails } from "../internal/action/action-details.js";
 import {
@@ -15,7 +24,10 @@ import {
   useCollectionRegistry,
   useRegistrySettled,
 } from "../internal/collection/use-collection-registry.js";
-import type { ServerContentSelectors } from "../internal/collection/use-collection-registry.js";
+import type {
+  CollectionItemEntry,
+  ServerContentSelectors,
+} from "../internal/collection/use-collection-registry.js";
 import {
   createCollectionStore,
   useCollectionStoreMirror,
@@ -452,7 +464,7 @@ export function GridRoot(publicProps: GridRootProps) {
   const pressFocus = useRef<string | null>(null);
 
   /** The body rows as the range gestures see them, in document order. */
-  const sequence = () => registry.ordered();
+  const sequence = () => focus.bodyItems();
 
   /** A plain pick of an enabled row (17.6 rule 4). */
   const pick = (value: string, event: Event): void => {
@@ -633,9 +645,23 @@ export function GridRoot(publicProps: GridRootProps) {
     hasEmpty,
   });
 
-  // The enabled body rows for `SelectAll`: read from the registry after a commit that changed
-  // the rows (a registration re-renders the Root), or when a Row's `disabled` changed in place.
+  // The enabled body rows for `SelectAll`: read from the registry after every commit that
+  // registered or unregistered a body row (a version bumped by each, so a swap of as many rows
+  // counts too), or when a Row's `disabled` changed in place.
   const [rowsStore] = useState(() => createCollectionStore<GridRowsState>({ enabled: NO_VALUES }));
+  const [rowsVersion, bumpRows] = useReducer((n: number) => n + 1, 0);
+  const focusRegisterRow = focus.registerRow;
+  const registerRow = useCallback(
+    (value: string, entry: CollectionItemEntry) => {
+      const unregister = focusRegisterRow(value, entry);
+      if (multiple) bumpRows();
+      return () => {
+        unregister();
+        if (multiple) bumpRows();
+      };
+    },
+    [focusRegisterRow, multiple],
+  );
   const publishRows = useCallback(() => {
     if (!multiple) return;
     const enabled: string[] = [];
@@ -644,7 +670,7 @@ export function GridRoot(publicProps: GridRootProps) {
     if (previous.length === enabled.length && previous.every((v, i) => v === enabled[i])) return;
     rowsStore.set({ enabled });
   }, [multiple, registry.items, rowsStore]);
-  useLayoutEffect(publishRows, [publishRows, registry.itemCount]);
+  useLayoutEffect(publishRows, [publishRows, rowsVersion]);
 
   // Stable: the Table reads the latest handler.
   const latestKeyDown = useLatest(keyDown);
@@ -672,7 +698,7 @@ export function GridRoot(publicProps: GridRootProps) {
       selectionMode,
       interactive,
       focus,
-      registerRow: focus.registerRow,
+      registerRow,
       registerSectionRow: focus.registerSectionRow,
       rowsChanged: publishRows,
       registerStatus: registry.registerStatus,
@@ -689,6 +715,7 @@ export function GridRoot(publicProps: GridRootProps) {
       selectionMode,
       interactive,
       focus,
+      registerRow,
       publishRows,
       registry.registerStatus,
       registerEmpty,

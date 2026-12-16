@@ -1,7 +1,6 @@
 "use client";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
-import { compareDocumentOrder } from "../dom-order.js";
 import { cellIndexAt } from "./grid-navigation.js";
 import { focusElement, matchesFocusVisible, useFocusRepair } from "./use-focus-repair.js";
 import type {
@@ -46,6 +45,8 @@ export interface GridFocus {
    * rows. Handlers only.
    */
   readonly rows: () => readonly GridNavRow[];
+  /** The registered body rows in document order (one walk of `table.rows`). Handlers only. */
+  readonly bodyItems: () => readonly CollectionItem[];
   /** The value of a registered body row element, or `null`. */
   readonly valueOfRow: (row: Element) => string | null;
   /** The cell of this grid that `target` is or is inside, or `null`. */
@@ -154,22 +155,43 @@ export function useGridFocus({ registry, isSelected }: GridFocusOptions): GridFo
     [sectionRows],
   );
 
+  /**
+   * The registered rows in one walk of `table.rows`, which lists the `thead` rows, the `tbody`
+   * rows in document order, then the `tfoot` rows (grid.md 5): no document-order sort. Status
+   * rows, rows of nested tables and rows not (or no longer) registered are left out.
+   */
   const rows = useCallback((): readonly GridNavRow[] => {
-    const head: HTMLTableRowElement[] = [];
-    const foot: HTMLTableRowElement[] = [];
-    for (const [element, section] of sectionRows) {
-      if (section === "foot") foot.push(element);
-      else head.push(element);
+    const table = containerRef.current;
+    if (!(table instanceof HTMLTableElement)) return [];
+    const list: GridNavRow[] = [];
+    for (const row of table.rows) {
+      const value = rowValues.get(row);
+      if (value !== undefined && items.get(value)?.element === row)
+        list.push({ element: row, value });
+      else if (sectionRows.has(row)) list.push({ element: row, value: null });
     }
-    head.sort(compareDocumentOrder);
-    foot.sort(compareDocumentOrder);
-    const list: GridNavRow[] = head.map((element) => ({ element, value: null }));
-    for (const item of ordered()) {
-      list.push({ element: item.element as HTMLTableRowElement, value: item.value });
-    }
-    for (const element of foot) list.push({ element, value: null });
     return list;
-  }, [ordered, sectionRows]);
+  }, [items, rowValues, sectionRows]);
+
+  const bodyItems = useCallback((): readonly CollectionItem[] => {
+    const table = containerRef.current;
+    if (!(table instanceof HTMLTableElement)) return ordered();
+    const list: CollectionItem[] = [];
+    for (const row of table.rows) {
+      const value = rowValues.get(row);
+      if (value === undefined) continue;
+      const entry = items.get(value);
+      if (entry === undefined || entry.element !== row) continue;
+      list.push({
+        value,
+        element: row,
+        label: entry.label,
+        disabled: entry.disabled,
+        parent: entry.parent,
+      });
+    }
+    return list;
+  }, [items, ordered, rowValues]);
 
   const valueOfRow = useCallback((row: Element) => rowValues.get(row) ?? null, [rowValues]);
 
@@ -203,7 +225,7 @@ export function useGridFocus({ registry, isSelected }: GridFocusOptions): GridFo
         if (cell !== null) return cell;
       }
     }
-    const body: readonly CollectionItem[] = ordered();
+    const body = bodyItems();
     const selected = isSelected.current;
     const chosen = body.find((item) => selected(item.value)) ?? body[0];
     if (chosen !== undefined) {
@@ -215,7 +237,7 @@ export function useGridFocus({ registry, isSelected }: GridFocusOptions): GridFo
       if (cell !== null) return cell;
     }
     return null;
-  }, [items, ordered, rows, sectionRows, isSelected]);
+  }, [items, bodyItems, rows, sectionRows, isSelected]);
 
   /** Focus on the Table (or the guard) goes on to the entry cell (17.4 rules 2 to 4). */
   const handOver = useCallback(
@@ -399,6 +421,7 @@ export function useGridFocus({ registry, isSelected }: GridFocusOptions): GridFo
       registerRow,
       registerSectionRow,
       rows,
+      bodyItems,
       valueOfRow,
       cellOf,
       focusCell,
@@ -411,6 +434,7 @@ export function useGridFocus({ registry, isSelected }: GridFocusOptions): GridFo
       registerRow,
       registerSectionRow,
       rows,
+      bodyItems,
       valueOfRow,
       cellOf,
       focusCell,

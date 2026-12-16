@@ -189,8 +189,11 @@ export function createGridKeyDown({
       // Enter belongs to the cell (grid.md 6); it never submits an enclosing form.
       event.preventDefault();
       const inside = focusablesIn(cell);
-      if (inside.length === 1 && isPressable(inside[0]!)) {
-        inside[0]!.click();
+      // Only elements in the tab order count: a `tabindex="-1"` helper does not make the cell
+      // hold two elements.
+      const tabbable = inside.filter((element) => element.tabIndex >= 0);
+      if (tabbable.length === 1 && isPressable(tabbable[0]!)) {
+        tabbable[0]!.click();
         return;
       }
       inside[0]?.focus();

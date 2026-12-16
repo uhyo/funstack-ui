@@ -25238,3 +25238,25 @@ boundary under `"after-hydration"` still withholds until its own hydration; no p
   range anchor not kept, 1; the SortTrigger's optimistic-vs-shown pending term dropped, 1
   (a row added for it: the previously sorted column's trigger); server rows not scanned
   (settling), 2.
+
+## 2026-12-16, #319: Grid, review fixes (`dev/grid`)
+
+- `SelectAll` read the enabled rows only when the number of body rows changed, so a page swap
+  of as many rows (or index-keyed rows taking new values in place) left it showing the old
+  page's state, and a press dispatched a select-all that looked like nothing. The Root now
+  republishes after every commit that registers or unregisters a body row (a version bumped by
+  each registration and its cleanup, multiple mode only), and still when a Row's `disabled`
+  changes in place. Rows for both cases added.
+- The navigation sequence (`grid.md` 5) and the body order behind ranges, select-all and the
+  entry cell come from one walk of `table.rows` (the `thead` rows, the `tbody` rows in order,
+  the `tfoot` rows) mapped through the registered rows, instead of a document-order sort of the
+  registry: the first arrow key after mount went from 20 ms to 1.6 ms in Chromium at 3,000
+  rows × 10 cells (production build, median of 6; Firefox 4 → 3 ms; mount, pick and sort
+  unchanged within noise). Focus repair on a removal still uses the registry's order.
+- Enter presses a cell's content only when the cell holds exactly one element in the tab order
+  that is a button, link or checkbox: a `tabindex="-1"` element beside it no longer counts.
+- `Grid.Row`'s `label` is removed (`grid.md` 2): nothing read it in v1. It returns with
+  typeahead.
+- `grid.md` 9: the `display: grid` + `subgrid` layout for `content-visibility` keeps the table
+  semantics in Chromium only as far as verified; the docs page now says it is unverified in
+  Firefox and Safari.

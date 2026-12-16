@@ -68,7 +68,7 @@ members.map((m) => (
 | `Table` | `table` | The container: `role="grid"` and the one Tab stop in interactive mode (section 2). Carries `data-pending`, `data-empty`, `aria-busy`. Renders the focus guard after itself in interactive mode (section 6). |
 | `Caption` | `caption` | The table's name, natively. Optional; otherwise `aria-label` / `aria-labelledby` on the Table. |
 | `Head`, `Body`, `Foot` | `thead`, `tbody`, `tfoot` | Rows in `Head` and `Foot` take no `value` and are never selected. Several `Body` parts are allowed. |
-| `Row` | `tr` | In a `Body`: `value` (required, string), `disabled`, `label`. The selection item. |
+| `Row` | `tr` | In a `Body`: `value` (required, string), `disabled`. The selection item. No `label` in v1: there is no typeahead to read it. |
 | `ColumnHeader` | `th scope="col"` | `column`: the column's id, required to sort by it. Carries `aria-sort`. |
 | `RowHeader` | `th scope="row"` | The cell that names the row. |
 | `Cell` | `td` | |
@@ -244,7 +244,8 @@ The implicit roles do the rest: `tr` is a row, `th` a column or row header, and 
   scroller). Docs recipe, with the `scroll-padding-top` note of section 6.
 - **Long tables**: every row in the DOM (17.8). `content-visibility: auto` does not apply to
   table boxes, so the docs recipe lays the table out with `display: grid` and `subgrid` rows
-  first; the table semantics survive that (research 4).
+  first; the table semantics survive that in Chromium (research 4; not verified in Firefox
+  and WebKit, and the docs say so).
 
 ## 10. Props and types (summary)
 

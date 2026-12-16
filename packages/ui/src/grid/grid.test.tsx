@@ -6,7 +6,7 @@
 // ranges, SelectRow, SelectAll, the form), focus repair, Status / Empty, render counts and the
 // development warnings. The value-action conformance of the sort and both selection modes:
 // grid-suites.test.tsx. Hydration: grid-hydration.test.tsx. Browser-only rows: grid.browser.test.tsx.
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Profiler, Suspense, startTransition, use, useState } from "react";
 import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
@@ -642,6 +642,30 @@ describe("Grid: Enter, F2, Escape and the inside of a cell (grid.md 6)", () => {
     expect(at("ha")).toHaveAttribute("aria-sort", "ascending");
   });
 
+  it("Enter presses a cell's one tabbable button even beside a tabindex=-1 element", () => {
+    const onPress = vi.fn();
+    render(
+      <Grid.Root cellNavigation>
+        <Grid.Table aria-label="x">
+          <Grid.Body>
+            <Grid.Row value="a">
+              <Grid.Cell data-testid="mixed">
+                <span tabIndex={-1}>Hint</span>
+                <button type="button" onClick={() => onPress("mixed")}>
+                  Go
+                </button>
+              </Grid.Cell>
+            </Grid.Row>
+          </Grid.Body>
+        </Grid.Table>
+      </Grid.Root>,
+    );
+    act(() => screen.getByTestId("mixed").focus());
+    key("Enter");
+    expect(onPress).toHaveBeenCalledWith("mixed");
+    expect(active()).toBe(screen.getByTestId("mixed"));
+  });
+
   it("Enter otherwise moves focus into the cell; nothing in a text cell", () => {
     const onPress = vi.fn();
     render(<Cells onPress={onPress} />);
@@ -878,6 +902,80 @@ describe("Grid: row selection (grid.md 4)", () => {
     // The disabled row stays selected.
     expect(selectedRows()).toEqual(["m0"]);
     expect(all.checked).toBe(false);
+  });
+
+  it("SelectAll follows a page swap of as many rows (keyed, and index-keyed rows changing value)", async () => {
+    const user = setupUser();
+    const page1 = MEMBERS.slice(0, 2);
+    const page2 = MEMBERS.slice(2, 4);
+    const calls: { added: readonly string[]; removed: readonly string[] }[] = [];
+    const action = (_next: string[], d: GridMultipleValueChangeDetails) => {
+      calls.push({ added: d.added, removed: d.removed });
+    };
+    const { rerender } = render(
+      <Members selectionMode="multiple" members={page1} valueChangeAction={action} />,
+    );
+    const all = () => screen.getByTestId("all") as HTMLInputElement;
+    await user.click(all());
+    expect(all().checked).toBe(true);
+    rerender(<Members selectionMode="multiple" members={page2} valueChangeAction={action} />);
+    expect(all().checked).toBe(false);
+    expect(all().indeterminate).toBe(false);
+    await user.click(all());
+    expect(calls.at(-1)).toEqual({ added: ["m2", "m3"], removed: [] });
+    expect(all().checked).toBe(true);
+
+    // Index-keyed rows: the same elements take new values in place.
+    function Paged({ members }: { members: readonly Member[] }): ReactNode {
+      return (
+        <Grid.Root selectionMode="multiple" defaultValue={["m0", "m1"]}>
+          <Grid.Table aria-label="Paged">
+            <Grid.Head>
+              <Grid.Row>
+                <Grid.ColumnHeader>
+                  <Grid.SelectAll aria-label="Select all" data-testid="paged-all" />
+                </Grid.ColumnHeader>
+              </Grid.Row>
+            </Grid.Head>
+            <Grid.Body>
+              {members.map((m, i) => (
+                <Grid.Row key={i} value={m.id}>
+                  <Grid.Cell>{m.name}</Grid.Cell>
+                </Grid.Row>
+              ))}
+            </Grid.Body>
+          </Grid.Table>
+        </Grid.Root>
+      );
+    }
+    cleanup();
+    const paged = render(<Paged members={page1} />);
+    const pagedAll = () => screen.getByTestId("paged-all") as HTMLInputElement;
+    expect(pagedAll().checked).toBe(true);
+    paged.rerender(<Paged members={page2} />);
+    expect(pagedAll().checked).toBe(false);
+  });
+
+  it("SelectAll follows a Row's `disabled` changing in place", () => {
+    const { rerender } = render(
+      <Members
+        selectionMode="multiple"
+        members={MEMBERS.slice(0, 3)}
+        defaultValue={["m0", "m1"]}
+      />,
+    );
+    const all = () => screen.getByTestId("all") as HTMLInputElement;
+    expect(all().indeterminate).toBe(true);
+    rerender(
+      <Members
+        selectionMode="multiple"
+        members={MEMBERS.slice(0, 3)}
+        defaultValue={["m0", "m1"]}
+        disabledRows={["m2"]}
+      />,
+    );
+    expect(all().checked).toBe(true);
+    expect(all().indeterminate).toBe(false);
   });
 
   it("a disabled Root picks nothing; cells stay reachable", async () => {

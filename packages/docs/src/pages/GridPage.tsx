@@ -296,12 +296,6 @@ export function GridPage() {
               "Required in a Body (a development warning without one): the value this row stands for, unique within the Grid. Head and Foot rows take none.",
           },
           {
-            name: "label",
-            type: "string",
-            default: "the row's text",
-            description: "The row's text. Renders nothing.",
-          },
-          {
             name: "disabled",
             type: "boolean",
             default: "false",
@@ -552,10 +546,13 @@ export function GridPage() {
 
       <h3 id="long-tables">Long tables</h3>
       <p>
-        Every row is rendered. At 3,000 rows of 10 cells an arrow key renders nothing and a pick
-        renders the picked row only; mounting costs several times a plain table of the same size.{" "}
-        <code>content-visibility: auto</code> does not apply to table rows; lay the table out with{" "}
-        <code>display: grid</code> and <code>subgrid</code> rows first if you need it.
+        Every row is rendered. At 3,000 rows of 10 cells an arrow key renders no row, and a pick
+        re-renders only the picked Row's view; mounting costs several times a plain table of the
+        same size. <code>content-visibility: auto</code> does not apply to table rows. Laying the
+        table out with <code>display: grid</code> and <code>subgrid</code> rows so that it does
+        keeps the table semantics in Chromium; this is not verified in Firefox and Safari, where
+        changing the <code>display</code> of table elements has dropped their table semantics
+        before. Check with your screen readers before you rely on it.
       </p>
 
       <BehaviourSection

@@ -52,12 +52,6 @@ export interface GridRowProps<V extends string = string> extends Omit<
    */
   value?: V;
   /**
-   * The row's text. Renders nothing.
-   *
-   * @defaultValue the row's trimmed `textContent` at that moment
-   */
-  label?: string;
-  /**
    * The row is never selected (`aria-disabled` in interactive mode); its cells stay reachable
    * with the keys.
    *
@@ -184,7 +178,6 @@ const RowView = memo(function RowView({
 }: RowViewProps): ReactNode {
   const {
     value: _value,
-    label,
     disabled: disabledProp = false,
     className,
     style,
@@ -209,30 +202,34 @@ const RowView = memo(function RowView({
     };
   }, []);
 
-  // Registration (collection.md 17.3): once per element and value, so a changed `label` or
-  // `disabled` of the focused row is not a removal (17.5). Updated in place.
+  // Registration (collection.md 17.3): once per element and value, so a changed `disabled` of
+  // the focused row is not a removal (17.5). Updated in place.
   useLayoutEffect(() => {
     const element = elementRef.current;
     if (element === null) return;
     if (value === null) return registerSectionRow(element, section);
-    const entry: CollectionItemEntry = { element, label, disabled: ownDisabled, parent: null };
+    const entry: CollectionItemEntry = {
+      element,
+      label: undefined,
+      disabled: ownDisabled,
+      parent: null,
+    };
     entryRef.current = entry;
     const unregister = registerRow(value, entry);
     return () => {
       unregister();
       if (entryRef.current === entry) entryRef.current = null;
     };
-    // `label` and `disabled` are written below without a new registration.
+    // `disabled` is written below without a new registration.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [registerRow, registerSectionRow, value, section]);
   useLayoutEffect(() => {
     const entry = entryRef.current;
     if (entry === null) return;
     const changed = entry.disabled !== ownDisabled;
-    entry.label = label;
     entry.disabled = ownDisabled;
     if (changed) rowsChanged();
-  }, [label, ownDisabled, rowsChanged]);
+  }, [ownDisabled, rowsChanged]);
 
   const rowContext = useMemo<GridRowContextValue>(
     () => ({ value, section, disabled: ownDisabled }),
