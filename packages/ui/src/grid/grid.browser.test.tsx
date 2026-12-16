@@ -218,6 +218,8 @@ describe("Grid (browser)", () => {
 
     it("dragging to select text in a cell does not pick", async () => {
       render(<Members />);
+      // Real pointer input lands outside any act scope.
+      leaveActEnvironment();
       const target = cell("m4", 2);
       const box = target.getBoundingClientRect();
       await mouse.down(box.left + 2, box.top + box.height / 2);
