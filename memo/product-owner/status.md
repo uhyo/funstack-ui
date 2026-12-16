@@ -663,3 +663,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-16 0.1.0-beta.22 RELEASED (#320). arch-319 designing Grid (wave 2 of #319).
 2026-12-16 Grid design approved (5 recs). dev-grid implementing on dev/grid; WebKit focus-guard probe first.
 2026-12-16 Grid merged (60428e8a); #319 closed (collection plan complete). Next: #321 shared perf (dev), then release beta.23 (ask user).
+2026-12-16 #321 merged (0d2f4760), closed. Unreleased: Grid, #321 (breaking inlineStyles). Next: ask user — release beta.23.
