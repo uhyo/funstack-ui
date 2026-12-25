@@ -224,7 +224,9 @@ export function EventLogPage() {
       </p>
       <p>These are not logged:</p>
       <ul>
-        <li>The value of a form control, a Tabs or an Accordion.</li>
+        <li>The value of a form control, a Toggle, a ToggleGroup or a Tabs.</li>
+        <li>The selection in a Listbox, a Tree or a Grid.</li>
+        <li>What opens in an Accordion, a Collapsible or a Tree.</li>
         <li>
           A Tooltip or a Toast. For a toast, log in its <code>onClose</code>.
         </li>

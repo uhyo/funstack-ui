@@ -352,7 +352,7 @@ export function BrowserOwnedStatePage() {
       </p>
       <p>
         A disabled Trigger that stays focusable, with <code>aria-disabled</code>, is not an invoker
-        either. Nothing can open its popup.
+        either. The browser cannot open the popup from it.
       </p>
       <h4>Two kinds of open state on a Trigger</h4>
       <p>

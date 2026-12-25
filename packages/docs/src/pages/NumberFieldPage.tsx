@@ -71,7 +71,7 @@ export function NumberFieldPage() {
         rows={[
           [
             "Called",
-            'On every step: a typed number when it is committed, each key press, each repeat of a held button and each wheel event. Also for a form reset and a number typed before hydration. After a failed save, it is called with the old number and `reason: "dismiss"` (uncontrolled only).',
+            'On every step: a typed number when it is committed, each key press, each repeat of a held button and each wheel event. Also for a form reset and a number typed before hydration. It is also called with `reason: "dismiss"` when the saved number comes back: after a failed save of an uncontrolled field, or when a kept draft is dropped.',
             "Once at the end: when the user leaves the field or presses Enter after typing, and at the release of a held button. Also for each key press and each wheel event, a form reset and a number typed before hydration.",
           ],
           [
@@ -515,7 +515,7 @@ export function NumberFieldPage() {
           [
             "`data-readonly`",
             "every part",
-            "The `readOnly` of the Root, or the Field's. `:read-only` matches only the Input.",
+            "The `readOnly` of the Root, or the Field's. Do not use `:read-only`, which matches every element that is not editable.",
           ],
           ["`data-invalid`", "Root, Label, Input", "Inside a Field that shows an error."],
           [

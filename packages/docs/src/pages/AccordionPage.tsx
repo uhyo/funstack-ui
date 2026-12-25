@@ -109,7 +109,7 @@ export function AccordionPage() {
             name: "valueChangeAction",
             type: "ChangeAction<V[] | V | null, AccordionValueChangeDetails<V>>",
             description:
-              'Runs in the Root\'s transition when items open or close. May be a Server Function. `next` is an array of the open items, in document order. `details.added` and `details.removed` are the items that this change opened and closed. For example, with `exclusive`, opening B while A is open has `added: ["b"]` and `removed: ["a"]`. `details.reason` is `"activate"` or `"platform"`. Selects library mode. ' +
+              'Runs in the Root\'s transition when items open or close. May be a Server Function. `next` is an array of the open items, in document order. With `exclusive`, it is one value or `null`. `details.added` and `details.removed` are the items that this change opened and closed. For example, with `exclusive`, opening B while A is open has `added: ["b"]` and `removed: ["a"]`. `details.reason` is `"activate"` or `"platform"`. Selects library mode. ' +
               ACTION_WAITS,
           },
           {

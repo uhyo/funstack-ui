@@ -197,7 +197,7 @@ export function ListboxPage() {
             type: "boolean",
             default: "false",
             description:
-              "A value must be selected before the form can be submitted. Renders `aria-required` on the List. See [Forms](#forms).",
+              "A value must be selected before the form can be submitted. Renders `aria-required` on the List. The `required` of the enclosing Field has the same effect. See [Forms](#forms).",
           },
           {
             name: "disabled",
@@ -262,7 +262,7 @@ export function ListboxPage() {
           "`ListboxListState` is `{ empty, pending, disabled, readOnly, invalid, required, orientation }`. `empty` means that there is no option and nothing is loading. `invalid` is `true` while the enclosing `Field.Root` shows an error."
         }
         owned={
-          "`id`, `role`, `tabIndex`, `aria-multiselectable`, `aria-orientation`, `aria-labelledby` and `aria-describedby` (both merged with yours), `aria-busy`, `aria-required`, `aria-readonly`, `aria-disabled`, `aria-invalid`, `onKeyDown`, and the data attributes below."
+          "`id`, `role`, `tabIndex`, `aria-multiselectable`, `aria-orientation`, `aria-labelledby` and `aria-describedby` (both merged with yours), `aria-busy`, `aria-required`, `aria-readonly`, `aria-disabled`, `onKeyDown`, and the data attributes below. Inside a Field also `aria-invalid`."
         }
         note={
           "In development, a List with no accessible name logs a warning. Name it with a `Label`, a `Field.Label`, `aria-label` or `aria-labelledby`."

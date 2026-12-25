@@ -453,7 +453,10 @@ export function TreePage() {
             "Enter, Space",
             'Opens or closes a branch with `selectionMode="none"`. Otherwise, selects the item. On a link Row, follows the link.',
           ],
-          ["*", "Opens every closed branch on the level of the focused item, in one dispatch."],
+          [
+            "*",
+            "Opens the focused item and its siblings, as far as they are closed branches. The action is called once.",
+          ],
           [
             "Shift + a move key, Shift+Space",
             'With `selectionMode="multiple"`, selects the range from the anchor (the last item that was picked), across levels.',
@@ -475,9 +478,9 @@ export function TreePage() {
           it to handle a key yourself.
         </li>
         <li>
-          If the focused item is removed, the focus moves to the next item on its level, or else to
-          the previous one, or else to the item one level up, or else to the List. If a branch
-          closes around the focused item, the focus moves to the Row of that branch.
+          If the focused item is removed, the focus moves to its next sibling, or else to the
+          previous one, or else to the item one level up, or else to the List. If a branch closes
+          around the focused item, the focus moves to the Row of that branch.
         </li>
         <li>
           Assistive technology hears a change through <code>aria-expanded</code> on the focused Row.

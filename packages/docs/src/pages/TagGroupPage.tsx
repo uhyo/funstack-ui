@@ -106,6 +106,10 @@ export function TagGroupPage() {
         </li>
       </ul>
       <p>
+        A tag that shows again is mounted again, so React state inside it is lost. Keep state that
+        must survive outside the Tag.
+      </p>
+      <p>
         The user can remove several tags without waiting. A tag whose removal failed shows again
         when all of the removals have settled.
       </p>

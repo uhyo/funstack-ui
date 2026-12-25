@@ -419,7 +419,7 @@ export function MenuPage() {
           {
             name: "checked",
             type: "boolean",
-            description: "Controlled checked state. undefined means uncontrolled.",
+            description: "Controlled checked state. `undefined` means uncontrolled.",
           },
           {
             name: "defaultChecked",
@@ -583,7 +583,7 @@ export function MenuPage() {
           [
             "`data-pending`",
             "Item, CheckboxItem, RadioItem, RadioGroup",
-            "On an item, its `action` or change action is running. On an Item that closes the menu, until the menu has closed. On the RadioGroup, a selection is pending.",
+            "On an item, its `action` or change action is running. On an Item that closes the menu, it stays until the menu has closed. On the RadioGroup, a selection is pending.",
           ],
           [
             "`aria-disabled`",
@@ -738,7 +738,7 @@ export function MenuPage() {
       <BehaviourSection
         id="optimistic-and-pending"
         summary={
-          "The `data-open` of the Trigger and the `data-checked` of the items are optimistic. The items themselves follow the committed open state.\n\nAn Item is a [pure trigger](/concepts/pending-and-optimistic#pure-trigger). It has `data-pending` from the click until the menu has closed. A second activation is ignored, or runs again with `closeOnActivate={false}`."
+          "The `data-open` of the Trigger and the `data-checked` of the items are optimistic. The items themselves follow the committed open state.\n\nAn Item is a [pure trigger](/concepts/pending-and-optimistic#pure-trigger). It has `data-pending` from the click until the menu has closed, and a second activation meanwhile is ignored. With `closeOnActivate={false}`, it has `data-pending` until its action has settled, and a second activation runs the action again."
         }
       >
         <h4 id="slow-open-change-action">

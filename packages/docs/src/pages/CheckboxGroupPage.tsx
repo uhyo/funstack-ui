@@ -148,7 +148,7 @@ export function CheckboxGroupPage() {
             name: "value",
             type: "readonly V[]",
             description:
-              "Controlled checked values; `[]` checks nothing. undefined means uncontrolled. The order does not matter, and duplicates are ignored ([Several values](/concepts/action-props#multiple-values)). `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
+              "Controlled checked values; `[]` checks nothing. `undefined` means uncontrolled. The order does not matter, and duplicates are ignored ([Several values](/concepts/action-props#multiple-values)). `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
           },
           {
             name: "defaultValue",
@@ -175,7 +175,8 @@ export function CheckboxGroupPage() {
             name: "required",
             type: "boolean",
             default: "false",
-            description: "At least one enabled Item must be checked. See [Forms](#forms).",
+            description:
+              "At least one enabled Item must be checked. The `required` of the enclosing Field has the same effect. See [Forms](#forms).",
           },
           {
             name: "disabled",
@@ -330,7 +331,8 @@ export function CheckboxGroupPage() {
       <p>
         The combination that comes back is the last partial one that the group <em>committed</em>,
         including the one at mount. A state that was only pending and then rolled back does not
-        count. If there is such a combination, a user who wants to check everything clicks twice.
+        count. If there is such a combination and nothing is checked, a user who wants to check
+        everything clicks twice.
       </p>
       <p>
         <strong>A Parent leaves disabled Items alone.</strong> A click never changes an Item with

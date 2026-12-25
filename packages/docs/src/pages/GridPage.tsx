@@ -112,7 +112,8 @@ export function GridPage() {
       </p>
       <p>
         To tell screen reader users about the new order, return a text from{" "}
-        <code>announceSort</code>.
+        <code>announceSort</code>. It is announced with <code>ariaNotify</code> (Chrome 141, Firefox
+        150, Safari 27). In a browser without it, nothing is announced.
       </p>
       <Callout title="After an await">
         <p>

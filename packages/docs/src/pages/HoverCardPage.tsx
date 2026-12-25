@@ -196,7 +196,7 @@ export function HoverCardPage() {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, HoverCardOpenChangeDetails>",
             description:
-              'Called with `false` when the card has closed: the user left it, pressed Escape or pressed outside. `details.reason` is `"dismiss"`. Called synchronously, outside any transition, and not awaited. In controlled mode, set your state directly in it (`onOpenChange={setOpen}`), without `startTransition` or `flushSync`. It may return a promise. A rejection goes to `reportError`. Without an `openChangeAction`, hover and focus do not open a controlled card: open it from your own state. A warning is logged in development.',
+              'Called with `false` when the card has closed: the user left it, pressed Escape or pressed outside. With `experimental_hint`, another popover or a dialog that opens closes it too. `details.reason` is `"dismiss"`. Called synchronously, outside any transition, and not awaited. In controlled mode, set your state directly in it (`onOpenChange={setOpen}`), without `startTransition`, `await` or `flushSync`. It may return a promise. A rejection goes to `reportError`. Without an `openChangeAction`, hover and focus do not open a controlled card: open it from your own state. A warning is logged in development.',
           },
           {
             name: "delay",

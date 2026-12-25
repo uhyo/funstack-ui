@@ -64,7 +64,7 @@ export function TabsPage() {
             name: "value",
             type: "V | null",
             description:
-              "Controlled selected value. null selects nothing; undefined means uncontrolled. `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
+              "Controlled selected value. `null` selects nothing, and `undefined` means uncontrolled. `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
           },
           {
             name: "defaultValue",

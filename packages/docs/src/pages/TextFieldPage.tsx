@@ -125,7 +125,7 @@ export function TextFieldPage() {
           ],
           [
             "No change",
-            "If the draft is equal to the saved text, nothing is committed. If the field becomes `disabled` or `readOnly`, the draft is dropped.",
+            "If the draft is equal to the saved text, or to the text that is being saved, nothing is committed. If the field becomes `disabled` or `readOnly`, the draft is dropped.",
           ],
           [
             "Escape",

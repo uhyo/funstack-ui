@@ -23,7 +23,7 @@ export function ActionPropsPage() {
         you may expect <code>onClick</code> or <code>onChange</code>.
       </p>
       <p>
-        A few components also have an{" "}
+        Some components, such as every popup that you can control, also have an{" "}
         <a href="#handlers">
           <code>on*</code> handler
         </a>
@@ -102,7 +102,7 @@ export function ActionPropsPage() {
           <code>defaultPressed</code> and <code>pressedChangeAction</code>.
         </p>
       </ConceptExample>
-      <p>Two kinds of props do not follow this pattern:</p>
+      <p>Some props do not follow this pattern:</p>
       <ul>
         <li>
           <strong>A part that performs a task instead of changing a state</strong> has a single prop
@@ -115,6 +115,12 @@ export function ActionPropsPage() {
           <strong>A state that only your code decides</strong> has a controlled prop alone, with no
           default and no action. For example, a Checkbox never changes its{" "}
           <code>indeterminate</code> state by itself, so there is nothing to dispatch.
+        </li>
+        <li>
+          <strong>An action for a moment that is not a change of a state</strong> has a name of its
+          own. For example, <code>valueCommitAction</code> of a Slider runs when the user has
+          finished a change, and <code>removeAction</code> of a TagGroup when the user removes a
+          tag.
         </li>
       </ul>
       <p>
@@ -236,7 +242,7 @@ const [visibility, setVisibility] = useState<Visibility>("team");
         </li>
         <li>
           ToggleGroup and Accordion with <code>exclusive</code> dispatch <code>null</code> when the
-          user releases or closes the only item.
+          user releases the pressed item or closes the open one.
         </li>
         <li>
           Combobox dispatches <code>null</code> when the user clears it.
@@ -454,7 +460,7 @@ type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: De
           ],
           [
             '`"dismiss"`',
-            'The component closed without one of its parts asking for it. Usually the user dismissed it: Escape, Android back, a click outside, or the dismiss gesture of a screen reader. It is also the reason when a script closed it, when another popup replaced it, or when focus left it. On an overlay, most of these are [facts](#fact) and are reported to `onOpenChange`. The exception is the Close part of a [Toast](/components/toast): it has this reason too, because it only means "go away".',
+            'The component closed without one of its parts asking for it. Usually the user dismissed it: Escape, Android back, a click outside, or the dismiss gesture of a screen reader. It is also the reason when a script closed it, when another popup replaced it, or when focus left it. The Close part of a [Toast](/components/toast) is an exception: it has this reason too, because it only means "go away". On an overlay, most dismissals are [facts](#fact) and are reported to `onOpenChange`.',
             "The browser's `close` event for a dialog, or `beforetoggle` event for a popover. For a Toast, the click or `keydown`.",
           ],
           [
@@ -1144,7 +1150,8 @@ useEffect(() => {
           and an <code>AlertDialog.Action</code> keeps the dialog open.
         </li>
         <li>
-          A popup whose <code>openChangeAction</code> rejected stays as it was, open or closed.
+          A popup whose <code>openChangeAction</code> called <code>reject()</code> stays as it was,
+          open or closed.
         </li>
         <li>
           No Error Boundary appears, <code>reportError</code> is not called and{" "}
@@ -1264,11 +1271,20 @@ useEffect(() => {
         <code>AbortController</code> in a ref and abort it in your action.
       </p>
       <p>
-        A component whose value is a set of items commits each change on its own instead. These are
-        CheckboxGroup, and ToggleGroup and Accordion without <code>exclusive</code>. When every
+        A component whose value is a set of items commits each change on its own instead. When every
         overlapping action has settled, the changes whose actions resolved are applied in the order
-        they were made. A change whose action rejected is left out.
+        they were made. A change whose action rejected is left out. These components do this:
       </p>
+      <ul>
+        <li>CheckboxGroup and MultiSelect.</li>
+        <li>
+          ToggleGroup and Accordion without <code>exclusive</code>.
+        </li>
+        <li>
+          Combobox, Listbox, Tree and Grid with <code>{'selectionMode="multiple"'}</code>.
+        </li>
+        <li>The open branches of a Tree.</li>
+      </ul>
       <p>
         For example, the user checks A and then B. If saving A fails and saving B succeeds, an
         uncontrolled group ends with only B checked. The action for B still received{" "}

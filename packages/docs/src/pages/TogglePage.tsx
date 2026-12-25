@@ -41,7 +41,7 @@ export function TogglePage() {
           {
             name: "pressed",
             type: "boolean",
-            description: "Controlled pressed state. undefined means uncontrolled.",
+            description: "Controlled pressed state. `undefined` means uncontrolled.",
           },
           {
             name: "defaultPressed",

@@ -176,7 +176,7 @@ export function DialogPage() {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, DialogOpenChangeDetails>",
             description:
-              'Called with `false` when the dialog has closed without a request: Escape, Android back, assistive technology, a script, or a click outside with `lightDismiss`. `details.reason` is `"dismiss"`. Called synchronously, outside any transition, and not awaited. In controlled mode, set your state directly in it (`onOpenChange={setOpen}`), without `startTransition` or `await`. If you keep `open`, the dialog is shown again at once. It may return a promise. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it also reports a close by a part, with `reason: "activate"` ([nothing waits](/concepts/action-props#urgent-open)). Selects library mode.',
+              'Called with `false` when the dialog has closed without a request: Escape, Android back, assistive technology, a script, or a click outside with `lightDismiss`. `details.reason` is `"dismiss"`, and `details.returnValue` is the one of the browser, which is `""` for Escape. Called synchronously, outside any transition, and not awaited. In controlled mode, set your state directly in it (`onOpenChange={setOpen}`), without `startTransition` or `await`. If you keep `open`, the dialog is shown again at once. It may return a promise. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it also reports a close by a part, with `reason: "activate"` ([nothing waits](/concepts/action-props#urgent-open)). Selects library mode.',
           },
           {
             name: "modal",
@@ -689,7 +689,7 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
       <BehaviourSection
         id="before-hydration"
         summary={
-          'In JS-free mode, everything works for a modal dialog except `initialFocus`, `lightDismiss` and a Close with an `action`. A `Dialog.Form` with a Server Function is submitted by the browser. A non-modal dialog needs JavaScript to open.\n\nIn library mode, the Trigger opens the dialog, but the content is not in the HTML. At hydration, `openChangeAction(true)` is called once with `reason: "platform"`, and the content appears.'
+          'In JS-free mode, everything works for a modal dialog except `initialFocus`, `lightDismiss` and a Close with an `action`. A `Dialog.Form` with a Server Function is submitted by the browser. The close after its action works only after hydration. A non-modal dialog needs JavaScript to open.\n\nIn library mode, the Trigger opens the dialog, but the content is not in the HTML. At hydration, `openChangeAction(true)` is called once with `reason: "platform"`, and the content appears.'
         }
       >
         <h4>

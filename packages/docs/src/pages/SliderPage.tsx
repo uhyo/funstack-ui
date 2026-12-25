@@ -151,7 +151,7 @@ export function SliderPage() {
             name: "value",
             type: "number | readonly number[]",
             description:
-              "Controlled value: one number, or one per thumb in ascending order. undefined means uncontrolled.",
+              "Controlled value: one number, or one per thumb in ascending order. `undefined` means uncontrolled.",
           },
           {
             name: "defaultValue",

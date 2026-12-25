@@ -101,7 +101,7 @@ export function CheckboxPage() {
           {
             name: "checked",
             type: "boolean",
-            description: "Controlled checked state. undefined means uncontrolled.",
+            description: "Controlled checked state. `undefined` means uncontrolled.",
           },
           {
             name: "defaultChecked",

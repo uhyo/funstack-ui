@@ -94,7 +94,7 @@ export function CollapsiblePage() {
             name: "open",
             type: "boolean",
             description:
-              "Controlled open state. undefined means uncontrolled. Selects library mode.",
+              "Controlled open state. `undefined` means uncontrolled. Selects library mode.",
           },
           {
             name: "defaultOpen",

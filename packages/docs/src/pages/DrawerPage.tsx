@@ -336,8 +336,9 @@ export function DrawerPage() {
       <p>
         The same as <code>Dialog.Form</code>, <code>Dialog.Title</code> and{" "}
         <code>Dialog.Description</code>. <code>DrawerFormState</code> is{" "}
-        <code>{"{ pending }"}</code>, and the Title and the Description receive the Popup's state.
-        See <a href="/components/dialog#props">the Dialog props</a>.
+        <code>{"{ pending }"}</code>, and the state of the Title and the Description is{" "}
+        <code>{"{ open, modal }"}</code>. See{" "}
+        <a href="/components/dialog#props">the Dialog props</a>.
       </p>
 
       <h3 id="data-attributes">Data attributes</h3>

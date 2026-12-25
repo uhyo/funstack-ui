@@ -92,7 +92,7 @@ export function SelectPage() {
             name: "value",
             type: "V",
             description:
-              'Controlled value. undefined means uncontrolled. `""` selects the placeholder option. `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).',
+              'Controlled value. `undefined` means uncontrolled. `""` selects the placeholder option. `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).',
           },
           {
             name: "defaultValue",

@@ -396,7 +396,8 @@ if (shownLocale !== locale) {
 >`}</CodeBlock>
       <p>
         The new Root starts with its <code>defaultValue</code>, so pass the saved selection there.
-        When the options show the new names, the text in the field follows.
+        When the options have the new names, the text in the field changes to the new name the next
+        time the user leaves the field.
       </p>
 
       <h4 id="surroundings-hide">When what is around it hides</h4>
@@ -554,7 +555,7 @@ if (shownLocale !== locale) {
             type: "boolean",
             default: "false",
             description:
-              "The user cannot change the selection, but can focus the Input and copy its text, and the value is submitted. The listbox never opens. The Trigger, the Clear and every `ChipRemove` are disabled. The `readOnly` of the enclosing `Field.Root` has the same effect. If you turn it on while the listbox is open, the listbox closes and an edited text is undone.",
+              "The user cannot change the selection, but can focus the Input and copy its text, and the value is submitted. The listbox never opens. The Trigger, the Clear and every `ChipRemove` are disabled. The `readOnly` of the enclosing `Field.Root` has the same effect. If you turn it on while the listbox is open, the listbox closes and an edited text is undone. If you control `open`, your code decides whether the listbox closes.",
           },
           {
             name: "children",
@@ -653,7 +654,7 @@ if (shownLocale !== locale) {
           '`ComboboxInputState` is `{ value, values, inputValue, open, pending, stale, empty, disabled, readOnly, invalid, required }`. `values` is the optimistic selection as an array. With `selectionMode="multiple"`, `value` is always `null`. `empty` means that nothing is selected. `invalid` is `true` while the enclosing `Field.Root` shows an error, and always `false` outside a Field. `required` is the prop or the Field\'s.'
         }
         owned={
-          "`id`, `type`, `role`, `value`, `autoComplete`, `aria-autocomplete`, `aria-expanded`, `aria-controls` and `aria-describedby` (both merged with yours), `aria-activedescendant`, `aria-invalid`, `aria-required`, `required` (inside a Field or with several values), `disabled`, `readOnly`, `onChange`, `onKeyDown`, `onFocus`, `onBlur`, `onClick`, `onPointerDown`, and the data attributes below."
+          '`id`, `type`, `role`, `value`, `autoComplete`, `aria-autocomplete`, `aria-expanded`, `aria-controls` and `aria-describedby` (both merged with yours), `aria-activedescendant`, `disabled`, `readOnly`, `onChange`, `onKeyDown`, `onFocus`, `onBlur`, `onClick`, `onPointerDown`, and the data attributes below. Inside a Field also `required` and `aria-invalid`. With `selectionMode="multiple"` also `required` and `aria-required`.'
         }
         note={
           "Other input props pass through, such as `placeholder` and `onFocusCapture`. A `name` here submits the text as a second field. `readOnly` is a prop of the Root. A `render` element must be an `<input>` of type `text` or `search`. While the listbox is open, a mouse press on the Input sends its `onPointerUp`, `onMouseUp` and `onDoubleClick` to the Popup instead."
@@ -832,7 +833,7 @@ if (shownLocale !== locale) {
           "`role`, `aria-labelledby` (the Label's id, merged with yours), `onKeyDown`, `onPointerDown`, `onMouseDown`, `onClick`, `onFocus`, `onBlur`, `data-empty`, `data-pending`, `data-disabled`, `data-readonly`."
         }
         note={
-          'Render the Input next to it, in an element of your own. Without `selectionMode="multiple"`, it renders nothing and logs a warning in development.'
+          'Render the Input next to it, in an element of your own. Without `selectionMode="multiple"`, it renders an empty element and logs a warning in development.'
         }
       />
 

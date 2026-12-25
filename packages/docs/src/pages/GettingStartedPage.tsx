@@ -197,6 +197,25 @@ export function FavoriteButton({ postId, initial }: { postId: string; initial: b
         .
       </p>
 
+      <h3 id="development-messages">Development messages</h3>
+      <p>
+        In development, the library checks how you use it and logs messages. There are two levels:
+      </p>
+      <ul>
+        <li>
+          <code>console.error</code> means that something is broken for your users, such as a
+          control without an accessible name or an invalid value. Fix these.
+        </li>
+        <li>
+          <code>console.warn</code> is advice. The component still works. For example, you passed a
+          prop that has no effect there.
+        </li>
+      </ul>
+      <p>
+        If your test suite fails on <code>console.error</code>, it can let the warnings through. In
+        these docs, "a warning is logged" can mean either level.
+      </p>
+
       <h3>What the components share</h3>
       <p>These props mean the same on every component that has them:</p>
       <Table

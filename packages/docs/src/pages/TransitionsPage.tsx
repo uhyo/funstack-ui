@@ -655,9 +655,9 @@ useEffect(() => {
           It never calls <code>document.startViewTransition</code>.
         </li>
         <li>
-          It uses <code>flushSync</code>, which can make React skip a running view transition, in
-          one place only: Enter on a closed Combobox. The form is submitted in the same event, so
-          the value must be committed at once.
+          While a view transition runs, it does not call <code>flushSync</code>, which can make
+          React skip the transition. The exception is Enter in a Combobox whose listbox is closed.
+          The form is submitted in the same event, so the value must be committed at once.
         </li>
         <li>
           Nothing animates on first paint, because hydration is not a transition.{" "}

@@ -218,7 +218,7 @@ export function MultiSelectPage() {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, MultiSelectOpenChangeDetails>",
             description:
-              'Called with `false` when the listbox has closed without a request. `details.reason` is `"dismiss"` for Escape, a click outside, leaving the Trigger, another popup or a script. It is `"activate"` for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). Called synchronously and not awaited. In controlled mode, set your state directly in it (`onOpenChange={setOpen}`), without `flushSync`. It may return a promise. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it also reports a close by the Trigger, with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
+              'Called with `false` when the listbox has closed without a request. `details.reason` is `"dismiss"` for Escape, a click outside, leaving the Trigger, another popup or a script. It is `"activate"` for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). Called synchronously and not awaited. In controlled mode, set your state directly in it (`onOpenChange={setOpen}`), without `startTransition`, `await` or `flushSync`. It may return a promise. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it also reports a close by the Trigger, with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
           },
           {
             name: "loop",
@@ -257,7 +257,7 @@ export function MultiSelectPage() {
             type: "boolean",
             default: "false",
             description:
-              'The user cannot change the selection, but can focus the Trigger, and the selection is submitted. The listbox never opens. The `readOnly` of the enclosing `Field.Root` has the same effect. Renders `aria-readonly="true"` and `data-readonly`. `required` has no effect. If you turn it on while the listbox is open, the listbox closes.',
+              'The user cannot change the selection, but can focus the Trigger, and the selection is submitted. The listbox never opens. The `readOnly` of the enclosing `Field.Root` has the same effect. Renders `aria-readonly="true"` and `data-readonly`. `required` has no effect. If you turn it on while the listbox is open, the listbox closes. If you control `open`, your code decides whether it closes.',
           },
           {
             name: "children",
@@ -324,7 +324,7 @@ export function MultiSelectPage() {
           "`MultiSelectTriggerState` is `{ value, open, pending, disabled, readOnly, invalid, required }`. `value` and `open` are optimistic. `invalid` is `true` while the enclosing `Field.Root` shows an error, and always `false` outside a Field."
         }
         owned={
-          "`id`, `type`, `role`, `disabled`, `aria-expanded`, `aria-controls` and `aria-describedby` (both merged with yours), `aria-activedescendant`, `aria-required`, `aria-readonly`, `aria-invalid`, `form`, `popoverTarget`, `popoverTargetAction`, `commandfor`, `command`, `onClick`, `onKeyDown`, `onFocus`, `onBlur`, and the data attributes below."
+          "`id`, `type`, `role`, `disabled`, `aria-expanded`, `aria-controls` and `aria-describedby` (both merged with yours), `aria-activedescendant`, `aria-required`, `aria-readonly`, `form`, `popoverTarget`, `popoverTargetAction`, `commandfor`, `command`, `onClick`, `onKeyDown`, `onFocus`, `onBlur`, and the data attributes below. Inside a Field also `aria-invalid`."
         }
         note={
           "A `render` element must be a `<button>`. Otherwise, a warning is logged in development. With `required`, there is also a hidden `<select>` after the button, which blocks the submit."

@@ -104,8 +104,13 @@ export function SuspensePage() {
   </Suspense>
 </Tabs.Panel>`}</CodeBlock>
         <p>
-          This shows the fallback only on the first load. To get it on every switch, give the
-          boundary a key: <code>{"<Suspense key={tab}>"}</code>.
+          An unselected panel unmounts by default. The boundary is therefore new on every switch,
+          and shows its fallback each time.
+        </p>
+        <p>
+          A boundary that stays mounted shows its fallback only on the first load. This is the case
+          for a boundary that several tabs share. To get the fallback on every switch there, give
+          the boundary a key: <code>{"<Suspense key={tab}>"}</code>.
         </p>
       </ConceptExample>
 
