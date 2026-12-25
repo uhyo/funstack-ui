@@ -315,7 +315,8 @@ requests, `onOpenChange` hears facts and is only ever called with `false`.
 | --- | --- | --- | --- | --- |
 | Interest in the Trigger, after `delay` (JS path) | `openChangeAction` | `true` | `"activate"` | the `pointerenter` `PointerEvent` or the `focus` `FocusEvent` |
 | Interest in the Trigger (flagged path) | `openChangeAction` | `true` | `"activate"` | the `beforetoggle` `ToggleEvent` (`source` is the Trigger) |
-| A foreign open: script `showPopover()`, a consumer's own invoker button | `openChangeAction` | `true` | `"activate"` | the `beforetoggle` `ToggleEvent` |
+| A foreign open by a consumer's own invoker button (conventions 3.9.18) | `openChangeAction` | `true` | `"activate"` | the `beforetoggle` `ToggleEvent` (`source` is the button) |
+| A foreign open with no invoker behind it: script `showPopover()` | `openChangeAction` | `true` | `"platform"` | the `beforetoggle` `ToggleEvent` (`source` is `null`) |
 | Lost interest, Escape or a press while the open is still pending | `openChangeAction` | `false` | `"dismiss"` | the `pointerleave`, `blur`, `focusout`, `loseinterest`, `keydown` or `pointerdown` event |
 | Lost interest while shown | **`onOpenChange`** | `false` | `"dismiss"` | the event that began the close delay (`pointerleave`, `blur`, `focusout`; `pointerup` after a drag); `loseinterest` on the flagged path |
 | Escape while shown | **`onOpenChange`** | `false` | `"dismiss"` | the `keydown` |

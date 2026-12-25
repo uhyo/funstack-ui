@@ -1,7 +1,9 @@
 # #325: a script opens or closes an overlay (investigation and proposal)
 
-Status: **proposal, nothing decided**. No rule and no library code was changed. The user decides
-A and B below.
+Status: **decided (2026-12-25)**: the user approved A2 and B1. The rules are in
+`design/overlay-open-state.md` 3.9.18 and the `design/CHANGELOG.md` entry of #325, which also
+settles the cases this note left unprobed (`probes-325/probe-325b.browser.test.tsx`,
+`output-b.txt`). What follows is the proposal as it was written.
 
 Probe: `memo/architect/probes-325/` (`probe-325.browser.test.tsx`, the condensed `output.txt`,
 `diff325.py`, the script that compared engines and components). The probe ran the real

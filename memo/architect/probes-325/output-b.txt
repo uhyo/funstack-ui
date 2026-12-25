@@ -1,0 +1,19 @@
+Output of probe-325b.browser.test.tsx: Chromium 160 and Firefox 162 (Playwright, local), identical. WebKit not run.
+
+P325b|popover|script show during a pending open|action(true,activate,click source=n/a)|during: shown=false, after: shown=true
+P325b|popover|script show during a pending close|(no call) / second call (show() or togglePopover(true)) ok|during: shown=true, after: shown=false
+P325b|popover|script hide then show in one task|handler(false,dismiss,beforetoggle source=null)|after: shown=false
+P325b|dialog|script show during a pending open|action(true,activate,click source=n/a)|during: shown=true, after: shown=true
+P325b|dialog|script show during a pending close|(no call) / second call (show() or togglePopover(true)) THROWN InvalidStateError|during: shown=true, after: shown=false
+P325b|dialog|script hide then show in one task|handler(false,dismiss,close source=n/a)|after: shown=false
+P325b|popover in closed popover keepMounted=true|script show: (no call) => inner shown=true modal=false rendered=false|then the outer Trigger: outer-action(true,activate,click source=n/a) ; inner-action(true,platform,no event) => outer shown=true inner shown=true rendered=true
+P325b|popover in closed popover keepMounted=false|inner Popup not in the DOM
+P325b|dialog in closed popover keepMounted=true|script show: (no call) => inner shown=true modal=true rendered=false|then the outer Trigger: outer-action(true,activate,click source=n/a) ; inner-action(true,platform,no event) => outer shown=true inner shown=true rendered=true
+P325b|dialog in closed popover keepMounted=false|inner Popup not in the DOM
+P325b|popover in closed dialog keepMounted=true|script show: (no call) => inner shown=true modal=false rendered=false|then the outer Trigger: outer-action(true,activate,click source=n/a) ; inner-action(true,platform,no event) => outer shown=true inner shown=true rendered=true
+P325b|popover in closed dialog keepMounted=false|inner Popup not in the DOM
+P325b|dialog in closed dialog keepMounted=true|script show: (no call) => inner shown=true modal=true rendered=false|then the outer Trigger: outer-action(true,activate,click source=n/a) ; inner-action(true,platform,no event) => outer shown=true inner shown=true rendered=true
+P325b|dialog in closed dialog keepMounted=false|inner Popup not in the DOM
+P325b|popover shadow invoker popoverTargetElement|button.popoverTargetElement reads popup|open: action(true,activate,beforetoggle source=host) [beforetoggle:source=host beforetoggle:source=trigger] shown=true|close: handler(false,dismiss,beforetoggle source=host) [beforetoggle:source=host]
+P325b|popover shadow invoker commandForElement|button.commandForElement reads popup|open: action(true,activate,beforetoggle source=host) [command:source=host beforetoggle:source=host beforetoggle:source=trigger] shown=true|close: handler(false,activate,command source=host) [command:source=host beforetoggle:source=host]
+P325b|dialog shadow invoker commandForElement|button.commandForElement reads popup|open: action(true,activate,command source=host) [command:source=host beforetoggle:source=null] shown=true|close: (no call) []

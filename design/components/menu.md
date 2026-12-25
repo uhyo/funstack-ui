@@ -373,7 +373,8 @@ context-menu Root and each submenu Root have the same `openChangeAction` / `onOp
 | Trigger click, Enter / Space / ArrowDown / ArrowUp on the Trigger, while closed | `openChangeAction` | `true` | `"activate"` |
 | `ContextTrigger`: `contextmenu`, long-press, Shift+F10 / the Menu key (`context-menu.md` 2) | `openChangeAction` | `true` | `"activate"` |
 | `SubmenuTrigger`: click, ArrowRight, Enter, hover after `delay` | `openChangeAction` (the submenu's Root) | `true` | `"activate"` |
-| A foreign open (invoker button, script) | `openChangeAction` | `true` | `"activate"` |
+| A foreign open by a consumer's invoker button (conventions 3.9.18) | `openChangeAction` | `true` | `"activate"` |
+| A foreign open with no invoker behind it: script `showPopover()` | `openChangeAction` | `true` | `"platform"` |
 | Found open at hydration | `openChangeAction` | `true` | `"platform"` |
 | Item activation with `closeOnActivate`, after the item's `action` | `openChangeAction` (the **root** Root) | `false` | `"activate"` |
 | Trigger click while open | `openChangeAction` | `false` | `"activate"` |

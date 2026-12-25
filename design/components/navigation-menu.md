@@ -229,7 +229,8 @@ Popover's table (popover.md 2.8) applies to each Item. This component's rows:
 
 | Cause | Channel | `next` | `reason` |
 | --- | --- | --- | --- |
-| Trigger click while closed; a foreign open | `openChangeAction` | `true` | `"activate"` |
+| Trigger click while closed; a foreign open by an invoker button | `openChangeAction` | `true` | `"activate"` |
+| A script's `showPopover()` on the panel (conventions 3.9.18) | `openChangeAction` | `true` | `"platform"` |
 | Trigger click while open | `openChangeAction` | `false` | `"activate"` |
 | A followed Link inside the Popup | `openChangeAction` | `false` | `"activate"` |
 | Focus leaving the Item while the open is pending | `openChangeAction` | `false` | `"dismiss"` |

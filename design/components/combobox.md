@@ -763,7 +763,7 @@ capture (5.4).
 | Trigger click | toggle against `intended()` (3.3: the press is not a light dismiss, so nothing changed since the user looked); the input is focused | `"activate"` |
 | Pointer click in the input with `openOnClick` | `requestOpen`. Not for the click of a press that light dismissed the listbox (a click on the input's `<label>` while open: the press is outside the popup, the listbox closes as a `"dismiss"` fact, and the click the browser forwards to the input opens nothing; conventions 3.9.2.2). A label click while closed opens | `"activate"` |
 | Focus arriving in the input | nothing (APG; `openOnClick` is the pointer-only variant) | |
-| Foreign `showPopover()` / invoker | cancelled at `beforetoggle`, routed through `requestOpen` (Popover 2.2) | `"activate"` |
+| A foreign invoker button; a script's `showPopover()` | cancelled at `beforetoggle`, routed through `requestOpen` (Popover 2.2, conventions 3.9.18) | `"activate"` for the invoker, `"platform"` for the script |
 | Mount with the popup already open | `"platform"` (Popover 2.4; only script can cause it here) | `"platform"` |
 
 The Popup's children mount in the open commit. If they suspend (an async search with the
@@ -968,8 +968,8 @@ dismisses; conventions 3.9).
 
 | Cause | Channel | `next` | `reason` |
 | --- | --- | --- | --- |
-| Typing; ArrowDown / ArrowUp / Alt+ArrowDown while closed; Trigger click while closed; a pointer click in the input with `openOnClick`; a foreign open | `openChangeAction` | `true` | `"activate"` |
-| Found open at mount (only script can cause it here) | `openChangeAction` | `true` | `"platform"` |
+| Typing; ArrowDown / ArrowUp / Alt+ArrowDown while closed; Trigger click while closed; a pointer click in the input with `openOnClick`; a foreign open by an invoker button | `openChangeAction` | `true` | `"activate"` |
+| A script's `showPopover()` (conventions 3.9.18); found open at mount (only script can cause it here) | `openChangeAction` | `true` | `"platform"` |
 | The close of an accepted option (requested in the pick's event; it does not wait for `valueChangeAction`); re-accepting the selected option; Trigger click while open; Alt+ArrowUp; in multiple mode, a chip taking focus while an open is requested but not shown (the cancel of 15.6) | `openChangeAction` | `false` | `"activate"` |
 | Escape while open | **`onOpenChange`** | `false` | `"dismiss"` |
 | Focus leaving the input to outside the popup (the library's immediate `hidePopover()`) | **`onOpenChange`** | `false` | `"dismiss"` |

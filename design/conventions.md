@@ -684,21 +684,25 @@ exposes `reason` uses exactly these values and no synonyms:
 
 | `reason` | Meaning | `details.event` |
 | --- | --- | --- |
-| `"activate"` | The user acted on a trigger part: click, Enter/Space, or focus in an automatic-activation mode; or showed interest in it (hover or keyboard focus held for a delay: an interest-opened popover, a HoverCard). | The native `MouseEvent`, `KeyboardEvent` or `FocusEvent` (`type` is `"focusin"` for React's `onFocus`); for interest, the `pointerenter` / `focus` event or the `beforetoggle` of the platform's interest show. For native checkbox and radio inputs it is always the `click` `PointerEvent`, including Space and radio arrow keys, because React's `onChange` for them is click-driven. |
-| `"platform"` | The state changed in the browser and the library saw no user event for it. That is a change the browser made (find-in-page or a text fragment through `beforematch` or a `<details>` `toggle`; a form reset; restored or autofilled form state; a link into a closed `<details>`) and also anything the user did before the page was hydrated: the library finds the result at mount (mount reconciliation, 3.5) and cannot tell which it was, so it says what it knows. The reason names what the library observed, not who caused the change. | The platform event (`reset`, `toggle`, `beforematch`), or `undefined` for mount reconciliation. |
+| `"activate"` | The user acted on a trigger part: click, Enter/Space, or focus in an automatic-activation mode; or showed interest in it (hover or keyboard focus held for a delay: an interest-opened popover, a HoverCard). For an overlay, also an open or a close asked for by a consumer's own invoker button that names the popup (3.9.18). | The native `MouseEvent`, `KeyboardEvent` or `FocusEvent` (`type` is `"focusin"` for React's `onFocus`); for interest, the `pointerenter` / `focus` event or the `beforetoggle` of the platform's interest show. For native checkbox and radio inputs it is always the `click` `PointerEvent`, including Space and radio arrow keys, because React's `onChange` for them is click-driven. |
+| `"platform"` | The state changed in the browser and the library saw no user event for it. That is a change the browser made (find-in-page or a text fragment through `beforematch` or a `<details>` `toggle`; a form reset; restored or autofilled form state; a link into a closed `<details>`) and also anything the user did before the page was hydrated: the library finds the result at mount (mount reconciliation, 3.5) and cannot tell which it was, so it says what it knows. Also a script's own call on the element: `details.open = true` on a disclosure, `form.reset()`, and an overlay asked to open with no invoker behind it (`showPopover()`, `showModal()`, `show()`; 3.9.18). The reason names what the library observed, not who caused the change. | The platform event (`reset`, `toggle`, `beforematch`; the cancelled `beforetoggle` of an overlay's open), or `undefined` for mount reconciliation. |
 | `"dismiss"` | The user closed the component **without acting on one of its parts**: Escape, Android back, an assistive-technology dismiss gesture, light dismiss (outside click); also a close no user caused through this component: script calling `hidePopover()`, another top-layer element (an unrelated `auto` popover, a modal dialog) hiding the popover, focus leaving the component (Tab out of a menu), a right- or middle-click outside a menu, a popover or a navigation panel (the library's own immediate close, since click-based light dismiss ignores those buttons; 3.9.17), the pointer leaving a hover-opened submenu, lost interest (the pointer or focus leaving a HoverCard or an interest-opened popover), or a parent overlay closing (a submenu when its menu closes). A close through a part **that carries a decision** (`Dialog.Close`, a Form submit) is `"activate"`; `Toast.Close`, which only ever means "go away" (the same as Escape), is `"dismiss"`, so a toast's `onClose` can tell "acted on the content" (its Action part, `"activate"`) from everything else. | The platform's `close` or closing `beforetoggle` event (3.9.2.1); the click or keydown for Toast. |
 | `"timeout"` | The library's own timer closed the component: no user gesture and no platform event. Toast's auto-dismiss is the only user; the Undo-window pattern (`design/components/toast.md` 9.3) relies on it being distinct from `"dismiss"`. | `undefined` |
 
-**For an overlay's open, `"activate"` does not promise that a user event was seen.** In
-library mode every open the library did not start itself is cancelled at the popup's
-`beforetoggle` (a `<dialog>`: at the `command` event) and routed through the Root as a request
-with `reason: "activate"` (3.9; `design/components/popover.md` 2.2 and 7): a consumer's own
-invoker button, an interest show, and on a popover-based overlay (Popover, Menu, Combobox,
-MultiSelect, NavigationMenu, HoverCard) also a script's `showPopover()`, which the library does
-not tell from an invoker. `details.event` is then the cancelled `beforetoggle` or `command`
-event, not a click or key event. So `reason` on an open says "an open was asked for after the
-page was hydrated" (`"activate"`) or "the popup was found open at mount" (`"platform"`); code
-that needs a user gesture checks `details.event`.
+**For an overlay's open, `reason` says whether an element asked for it.** In library mode
+every open the library did not start itself is cancelled (at the popup's `beforetoggle`; a
+dialog's `show-modal` command at the `command` event) and routed through the Root as a request
+(3.9.18). It is `"activate"` when an element that names the popup was behind it: a part, a
+consumer's own invoker button (`popovertarget`, `commandfor`, `interestfor`), interest. It is
+`"platform"` when none was: a script's `showPopover()`, `togglePopover()`, `showModal()` or
+`show()`, and a popup found open at mount. So `"activate"` on an overlay means what it means
+everywhere, "a control was used", and code that counts it counts no script. Two limits, both
+the platform's: a script that clicks an invoker, or passes one as `source`, is that invoker's
+activation; and `"activate"` still does not promise a pointer or key event in `details.event`
+(an invoker's open carries the cancelled `beforetoggle` or the `command` event). The close
+side has no such split: a script's `hidePopover()` or `close()` fires the event Escape fires,
+so it is `"dismiss"` with every other close no part asked for. Each direction has one "no
+element asked" value, `"platform"` to open and `"dismiss"` to close.
 
 **Channel and `reason` are independent** (3.9.2).
 On an overlay Root the channel says whether the library held the change (`openChangeAction`, a
@@ -2560,7 +2564,7 @@ control joins a Field through `useFieldControl`.
 
 ### 3.9 Overlay open state: requests and facts
 
-Moved to `design/overlay-open-state.md`, same numbers (3.9.1 to 3.9.17). In one line: an
+Moved to `design/overlay-open-state.md`, same numbers (3.9.1 to 3.9.18). In one line: an
 overlay Root's `open` has two channels, requests through `openChangeAction` (a transition,
 awaited, can be refused) and facts through `onOpenChange` (a dismissal the browser performed:
 adopted urgently, never pending, superseding every request in flight).
@@ -4717,7 +4721,8 @@ HTML (the content is in it), the markup, `state.open` (`false`), the props types
 
    | Change | `reason` |
    | --- | --- |
-   | An open, whatever caused it: the Trigger, another invoker, interest, a script's `showPopover()` / `showModal()` | `"activate"` (library mode routes each of these as an `"activate"` request) |
+   | An open by an element that names the popup: the Trigger (an invoker button here), another invoker, interest; the non-modal Dialog Trigger's own `show()` | `"activate"` (library mode routes or dispatches each of these as an `"activate"` request) |
+   | An open with no such element: a script's `showPopover()`, `showModal()` or `show()` (3.9.18 item 3, read from the open's `ToggleEvent.source`) | `"platform"` (library mode routes it as a `"platform"` request) |
    | The popup found open when the Popup mounts (opened before hydration) | `"platform"` |
    | A close by an invoker button (the Trigger of a popover pressed again, a Close part, a `popovertarget` / `commandfor` button of the consumer's), by a `method="dialog"` form, or by a Close part after its own `action` settled | `"activate"` |
    | Every other close: Escape, light dismiss, lost interest, focus leaving a navigation panel, another popover or a modal dialog hiding it, a script, the layer or boundary around it hiding (3.9.16.6) | `"dismiss"` |
@@ -4726,7 +4731,10 @@ HTML (the content is in it), the markup, `state.open` (`false`), the props types
    the `submit` of a `method="dialog"` form (both recorded in JS-free mode for Dialog), and the
    closing `ToggleEvent.source` of a popover (a `popovertarget` button; an `interestfor` source
    is a lost-interest hide, a dismissal). Escape, light dismiss and a script are not told
-   apart: all are `"dismiss"`, as in library mode.
+   apart: all are `"dismiss"`, as in library mode. An open's reason is read from the `source`
+   of its `toggle` event (`namesPopup`, with the `command` record of 3.9.18 item 4); the
+   non-modal Dialog Trigger records `"activate"` before its own `show()`, whose event has no
+   `source`.
 3. **Logged once per change, at the event that tells it.** The entry is emitted in the Popup's
    listener of the platform event, and only when the state it tells differs from the state
    last logged for this element (closed, for a new element), so no change is logged twice.

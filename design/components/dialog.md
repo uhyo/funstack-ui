@@ -133,7 +133,7 @@ committed content. One anatomy, two modes, chosen by the Root's props (research,
 | | JS-free mode | Library mode |
 | --- | --- | --- |
 | Selected when | Root has none of `open`, `defaultOpen`, `openChangeAction`, `onOpenChange` | Root has any of them |
-| Open | Browser: `command="show-modal"` | Library: Trigger click intercepted, dispatch inside the Root's transition, `showModal()` in a layout effect of the commit that mounts the content |
+| Open | Browser: `command="show-modal"` | Library: Trigger click intercepted, dispatch inside the Root's transition, `showModal()` in a layout effect of the commit that mounts the content; a foreign `show-modal` command and a script's `showModal()` / `show()` cancelled and routed the same way (2.2) |
 | Close by a part (Close, Form, foreign close command, controlled `open={false}`) | Browser | Library: click / submit / command intercepted, dispatch inside the Root's transition, `close(returnValue)` in a layout effect of the commit that ends it (2.3) |
 | Dismissal (Escape, back, AT dismiss, light dismiss) | Browser | Browser; a fact: committed `false` urgently and `onOpenChange(false)` called from the `close` event (2.7) |
 | Content | Always mounted | Rendered from committed `open`; unmounted while closed unless `keepMounted` |
@@ -251,6 +251,25 @@ A second interception site covers invokers the library did not render: the Popup
 mode, cancels `show-modal` from any source and dispatches the same way with the `CommandEvent` as
 `details.event`. A consumer's own `<button commandfor={id} command="show-modal">` therefore goes
 through the library too. (`show-modal` is the only open command; there is no `show`.)
+
+A third site covers a script (#325, conventions 3.9.18): the Popup's `beforetoggle` listener
+cancels, in library mode, every opening `beforetoggle` of a show the library did not start (a
+marker set around its own `showModal()` / `show()`, as `usePopoverPopup` has around
+`showPopover()`) and dispatches the same way, with the `ToggleEvent` as `details.event` and
+`reason: "platform"`: `showModal()` and `show()` take no `source`, so no element is behind
+them. The event is cancelable and honoured for both methods in Chromium, Firefox and WebKit.
+**The Root's `modal` decides how the dialog then opens, not the method the script called**:
+`show()` on a modal Dialog, an AlertDialog or a Drawer opens it modal. The script's call
+returns with the dialog closed; it opens when the action has settled and the content has
+committed. The `show-modal` command keeps its own listener (it never reaches `beforetoggle`),
+so its `details.event` stays the `CommandEvent`. Everything else about such an open (asked
+for while something is pending, inside a layer that is not shown, a veto, a Root without an
+action, focus return, the event log) is conventions 3.9.18.
+
+**The `open` attribute is not routed, because nothing fires for it.** A dialog the apply
+effect finds open without having shown it or found it at mount is closed by the library, and
+one it finds closed without a close is shown again, each with a development error (2.5,
+conventions 3.9.18).
 
 What the user sees while the open is pending:
 
@@ -456,6 +475,15 @@ the dialog at once):
   `close(returnValue)`, inside the same cut when `transition` is set, with the part's value, `""` for a controlled close; not
   `requestClose()`: the veto point was `openChangeAction`. Then return focus if the close commit
   unmounted the focused content (6.2).
+- before the decision, when no close is under way: compare the Popup's record of the element
+  (`known`: set by the library's show and by a dialog found open at mount or at a reveal,
+  cleared at the closing `beforetoggle`) with `dialog.open` (#325, conventions 3.9.18). Open
+  and not known: a script wrote the `open` attribute. The library closes it (`close()` with
+  the `libraryClose` marker, reported to nobody) and, once that close's event has come,
+  decides from committed state, so a dialog that a Trigger click adopted meanwhile is shown
+  again by the Root's `modal`, with initial focus. Closed and known: a script removed the
+  attribute. The record ends and the decision below shows the dialog again when committed
+  state is `true`. Each logs its development error once per Popup.
 - after every commit, in flight or not: forget "content had focus" while the dialog is shown
   (content that left while open is not a close), and release a `held` that nothing else will
   release (4.4).
@@ -601,6 +629,7 @@ opening reset it, 8.2).
 | Cause | Channel | `next` | `reason` | `returnValue` |
 | --- | --- | --- | --- | --- |
 | Trigger click; a foreign `show-modal` command (cancelled, routed) | `openChangeAction` | `true` | `"activate"` | `undefined` |
+| A script's `showModal()` / `show()` (cancelled at `beforetoggle`, routed; 2.2) | `openChangeAction` | `true` | `"platform"` | `undefined` |
 | Found open at hydration (2.4) | `openChangeAction` | `true` | `"platform"` | `undefined` |
 | `Dialog.Close`, after its own `action` if it has one | `openChangeAction` | `false` | `"activate"` | the Close's `value` |
 | `Dialog.Form` without a function `action`, or any `method="dialog"` submit inside the Popup | `openChangeAction` | `false` | `"activate"` | the submitter's `value` |
@@ -609,7 +638,7 @@ opening reset it, 8.2).
 | Escape, Android back, an assistive-technology dismiss (the platform's close request; the JS `keydown` baseline of a non-modal dialog) | **`onOpenChange`** | `false` | `"dismiss"` | `""` |
 | Light dismiss: `lightDismiss` (JS baseline or native `closedby="any"`), including a Trigger click on an open non-modal `lightDismiss` dialog, and a right- or middle-click outside (7) | **`onOpenChange`** | `false` | `"dismiss"` | `""` |
 | Script `dialog.close(v)` / `requestClose(v)`; `form.submit()` on a `method="dialog"` form; a `submit` whose propagation the consumer stopped | **`onOpenChange`** | `false` | `"dismiss"` | `dialog.returnValue` |
-| Controlled prop change; re-open of a refused fact; removal from the document (no `close` event) | none | | | |
+| Controlled prop change; re-open of a refused fact; removal from the document (no `close` event); the `open` attribute written or removed by a script (no event; the library undoes it, 2.5) | none | | | |
 
 `cancel` is the consumer's pass-through hook for the platform's close request, with the
 platform's once-per-activation rule.
@@ -1332,6 +1361,11 @@ remember an element inside the hidden popover and its close would leave focus on
    held focus when it went away; the apply effect, right after `close()`, then applies the
    Popover 6.2 rule: focus is on `<body>` or inside the dialog → focus the Trigger if connected,
    else blur. Cleared whenever the content unmounts while the dialog stays open.
+
+A dialog opened with no Trigger (a script's `showModal()` routed through the Root, a
+controlled `open` set by the app) follows the same rule: focus returns to what was focused
+when the library showed it, and the Trigger is only the fallback of gap 1 (conventions 3.9.18
+item 10).
 
 No `returnFocus` prop in v0; a consumer who needs a specific target focuses it in
 `openChangeAction(false)`.

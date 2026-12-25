@@ -150,7 +150,7 @@ is Chromium-only (Chromium places the popup after its `source` wherever it is in
 | | JS-free mode | Library mode |
 | --- | --- | --- |
 | Selected when | Root has none of `open`, `defaultOpen`, `openChangeAction`, `onOpenChange` | Root has any of them |
-| Open | Browser: the Trigger's `popovertarget` | Library: Trigger click intercepted, dispatch inside the Root's transition, `showPopover({ source: trigger })` in a layout effect of the commit that mounts the content; foreign opens cancelled at `beforetoggle` and routed the same way |
+| Open | Browser: the Trigger's `popovertarget` | Library: Trigger click intercepted, dispatch inside the Root's transition, `showPopover({ source: trigger })` in a layout effect of the commit that mounts the content; foreign opens (an invoker button, a script) cancelled at `beforetoggle` and routed the same way (conventions 3.9.18) |
 | Close by a part (Trigger, Close) | Browser: `popovertarget` / `command="hide-popover"` | Library: click intercepted, dispatch `false`, `hidePopover()` in the apply effect after the action settles |
 | Close by dismissal (Escape, light dismiss, foreign invoker, script) | Browser | Browser; a fact: committed `false` urgently and `onOpenChange(false)` called from the closing `beforetoggle` |
 | Content | Always mounted | Rendered from committed `open`; unmounted while closed unless `keepMounted` |
@@ -256,10 +256,16 @@ dialog focusing steps run against fully rendered content.
 fires for every way a popover can open: a consumer's own `<button commandfor={id}
 command="show-popover">`, a script `showPopover()`, anything. The Popup listens natively and, in
 library mode, cancels every open it did not start itself (a flag set around the library's own
-`showPopover()` call) and dispatches `true` with the `ToggleEvent` as `details.event` and
-`reason: "activate"`. One listener covers what Dialog needed a `command` listener for, with no
-list of commands to maintain. (`ToggleEvent.source` is the invoker when there was one: Chrome
-140, Firefox 145, Safari 26.5.)
+`showPopover()` call) and dispatches `true` with the `ToggleEvent` as `details.event`. The
+`reason` says whether an element asked (conventions 3.9.18 item 3): `"activate"` when the
+event's `source` names the popup (a `popovertarget`, `commandfor` or `interestfor` element;
+`ToggleEvent.source`: Chrome 140, Firefox 145, Safari 26.5) or the Popup heard that open's
+`show-popover` / `toggle-popover` `command` event, `"platform"` otherwise (a script's
+`showPopover()` / `togglePopover()`). One listener covers every way a popover opens, with no
+list of commands to maintain; Dialog routes its script opens the same way (`dialog.md` 2.2).
+What happens when the open is asked for while something is pending, inside a layer that is not
+shown, from a shadow tree, on a Root that refuses or has no action, and where focus returns,
+is conventions 3.9.18, for every overlay.
 
 What the user sees while the open is pending:
 
@@ -549,7 +555,8 @@ For `Popover.Root`:
 | Cause | Channel | `next` | `reason` | `details.event` |
 | --- | --- | --- | --- | --- |
 | Trigger click while closed | `openChangeAction` | `true` | `"activate"` | `click` |
-| A foreign open: a consumer's invoker button, script `showPopover()`, interest (cancelled at `beforetoggle`, routed through the library) | `openChangeAction` | `true` | `"activate"` | `beforetoggle` `ToggleEvent` |
+| A foreign open by an element that names the popup: a consumer's invoker button (`popovertarget`, `commandfor`), interest (cancelled at `beforetoggle`, routed through the library; conventions 3.9.18) | `openChangeAction` | `true` | `"activate"` | `beforetoggle` `ToggleEvent` (`source` is the element) |
+| A foreign open with no such element: script `showPopover()` / `togglePopover()` (cancelled and routed the same way) | `openChangeAction` | `true` | `"platform"` | `beforetoggle` `ToggleEvent` (`source` is `null`, or an element that does not name the popup) |
 | `<button>` Trigger click while open | `openChangeAction` | `false` | `"activate"` | `click` |
 | `Popover.Close`, after its own `action` if it has one | `openChangeAction` | `false` | `"activate"` | `click` |
 | Lost interest while the interest open is still pending | `openChangeAction` | `false` | `"dismiss"` | `loseinterest` |
@@ -1237,6 +1244,11 @@ would focus an inner Trigger that sits inside a now-hidden outer popup. With the
 library only fills the platform's gap: Escape, ArrowLeft-style programmatic closes and foreign
 invokers in a nested popover, and the "opener removed while open" case Dialog 6.2 also covers.
 Menu applies the same rule to submenus (research, "Focus").
+
+An open no Trigger was used for (a script's `showPopover()`, a controlled `open` set by the
+app) returns focus by the same rule: the platform restores the element that was focused when
+the library showed the popup, and the Trigger is only the fallback of rule 2 (conventions
+3.9.18 item 10).
 
 No `returnFocus` prop in v0; a consumer who needs a specific target focuses it in
 `openChangeAction(false)` (after its own `await`, with the usual `startTransition` wrap for any

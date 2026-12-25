@@ -25447,3 +25447,147 @@ Rules only; no behaviour changes.
 - **Conventions 3.1: a Slider with several thumbs is named as not a set.** Its value is an
   array too, but a tuple: one number per Thumb, position is the thumb's `index`, ascending.
   The set rules (set comparison, emitted order, `added` / `removed`) do not apply to it.
+
+## 2026-12-25, #325: an open the library did not start (decided by the user)
+
+Investigation and probes: `memo/architect/325-notes.md`, `memo/architect/probes-325/`. This
+entry replaces the first bullet of the entry above (a script's `showPopover()` is an
+`"activate"` request) and closes its two open points.
+
+### Decisions
+
+- **A. An overlay's open with no invoker behind it is `"platform"`.** `"activate"` on an open
+  means an element that names the popup asked: a part, a consumer's `popovertarget` /
+  `commandfor` / `interestfor` button, interest. A script's `showPopover()`,
+  `togglePopover()`, `showModal()` or `show()` is `"platform"`, with the cancelled
+  `beforetoggle` as `details.event`. A script's close stays `"dismiss"`: its event is the one
+  Escape fires, in every engine. Rejected: keeping `"activate"` (analytics on it counts
+  scripts, and the overlays were the one place where a script's change was not `"platform"`),
+  and a new reason (it could only be reported for an open).
+- **B. A script's `showModal()` / `show()` on a library-mode Dialog, AlertDialog or Drawer is
+  routed as a request**, as a popover's `showPopover()` always was: cancelled at the opening
+  `beforetoggle` (cancelable and honoured for both methods in Chromium 160, Firefox 162 and
+  Playwright's WebKit). The Root's `modal` decides how it opens. Rejected: cancelling with a
+  development error (a Dialog would refuse what a Popover accepts), adopting it as a fact
+  (`onOpenChange` is never called with `true`), leaving it (an empty dialog outside library
+  state, and an AlertDialog that could end up open and not modal).
+- **The `open` attribute stays unsupported**: no engine fires an event for it. The library
+  undoes what it finds at the Popup's next commit, with a development error.
+
+### Rules changed
+
+- `design/overlay-open-state.md`: new **3.9.18**, the one place for the rule: the routing,
+  the `reason` test, the `command` record, and what happens while something is pending, on a
+  veto, without an action, inside a layer that is not shown, from a shadow tree, for focus,
+  for the event log, in JS-free mode, and for the `open` attribute. 3.9.2 and 3.9.12 point to
+  it.
+- `design/conventions.md` 2.2: the `"activate"` and `"platform"` rows of the vocabulary, and
+  the paragraph on an overlay's open, rewritten. 16.6 item 2: a JS-free open with no invoker
+  logs `"platform"` (the row used to say library mode routes a script's `showModal()`, which
+  it did not).
+- `design/components/popover.md` 2 (mode table), 2.2 (foreign opens), 2.8 (the foreign-open
+  row split in two), 6.2. `design/components/dialog.md` 2 (mode table), 2.2 (the third
+  interception site), 2.5 (the apply effect's check of the `open` attribute), 2.7 (two rows),
+  6.2. The cause tables of `menu.md` 2.4, `combobox.md` 5.1 and 5.6, `hover-card.md` 2.5,
+  `navigation-menu.md` 3.3.
+
+### Settled beyond what was asked
+
+Each is in 3.9.18; listed here because the user approved A and B in general terms.
+
+- **The test for "an invoker is behind it" is strict**: the event's `source` must name the
+  popup. A script's `showPopover({ source: someOtherElement })` is `"platform"`; a script
+  that passes an invoker, or clicks one, is `"activate"`.
+- **Shadow trees.** `source` is retargeted, so an invoker in a shadow tree below the popup's
+  arrives as its host. A `commandfor` button there stays `"activate"` through a new `command`
+  record; a `popovertarget` or `interestfor` button there is `"platform"` on an open, as it
+  already is `"dismiss"` on a close. Measured in Chromium and Firefox
+  (`probes-325/output-b.txt`).
+- **Dropped opens.** A script's open while an open is already intended, and one in the same
+  task as a hide that is a fact, are cancelled and dropped. Both are what the popover parts do
+  today (measured).
+- **A Popup hidden by a boundary hears nothing** (its ref is detached): the browser performs
+  the show, and the reveal treats it as a popup found open at mount. Unchanged, now written
+  down.
+- **The JS-free event log changes with A**: an open with no invoker logs `"platform"` there
+  too, because 16.6 item 2 gives a JS-free change library mode's reason. Nothing else about
+  JS-free mode changes.
+- **The attribute is undone, not only reported.** A dialog found open by the attribute is
+  closed by the library before it decides, so a Trigger click that adopted it shows it again
+  properly instead of leaving a modal Dialog non-modal.
+
+### Implementation plan
+
+1. `internal/overlay/invokers.ts`: `namesPopup(source, popup)` (`popoverTargetElement`,
+   `commandForElement`, `interestForElement`, each read only where the property exists), and
+   `closedByPopoverTarget` expressed with it where that keeps its meaning.
+2. `internal/overlay/use-popover-popup.ts`: in `onBeforeToggle`'s routed branch,
+   `requestOpen(event, reason)` with `"activate"` when `namesPopup(eventSource(toggle),
+   element)` or the `command` record is set, else `"platform"`. `onCommand`: a `show-popover` /
+   `toggle-popover` at a hidden popup sets the record (consumed by the opening `beforetoggle`,
+   cleared by one `setTimeout(0)`). `interest.noteOpen` and `allowOpen` are unchanged.
+3. `dialog/dialog-popup.tsx`: an `opening` marker around the show inside `openDialog` (every
+   library show goes through it). `onBeforeToggle`, library mode, `newState === "open"`, marker
+   not set: `preventDefault()`, `requestOpen(event, "platform")` (through the same reason
+   helper), and none of the opening's bookkeeping (`nextOpenGeneration`, the `returnValue`
+   reset), which belongs to a show that happens. The `command` listener is unchanged.
+4. The `known` record and the two attribute rows of 3.9.18 in the dialog's apply path, with
+   the two development errors (`useDevWarning`-style, once per Popup). `openDialog`'s
+   "`element.open` already" branch is now this case.
+5. JS-free event log: the open's reason from the `toggle` event's `source` in
+   `use-popover-popup.ts` and `dialog-popup.tsx`; `dialog-trigger.tsx` records `"activate"`
+   before its own `show()`.
+6. Shims: `__tests__/dialog-shim.ts` gives `beforetoggle` / `toggle` a `source` (`null`, or
+   the command's button) and honours a cancelled opening `beforetoggle` for `show()` too;
+   `__tests__/popover-shim.ts` already carries `source`.
+7. Doc comments on the details types (`internal/types.ts`, the `*-root.tsx` files that list
+   their reasons) and the docs site: the Popover, Dialog, AlertDialog, Drawer, Menu, Combobox,
+   MultiSelect, HoverCard and NavigationMenu pages, the event-log page, and the agent skill
+   where it describes `reason`.
+
+No public type changes. A changeset note for the beta: `reason` of a script's open, and a
+script's `showModal()` no longer opening synchronously.
+
+### Test plan
+
+jsdom, in the shared suite (`__tests__/overlay-open-state-suite.tsx`), for all nine owners,
+uncontrolled and controlled:
+
+- A script's open (`showPopover()`; `showModal()` and `show()` for the dialog family) is
+  cancelled and dispatched as `(true, { reason: "platform" })` with the `beforetoggle` as
+  `details.event`; the library then shows the popup once. Replaces today's foreign-open row
+  for the popover family.
+- An invoker's open is `"activate"`: `popovertarget` and `commandfor` + `show-popover` for the
+  popover family (new row), `show-modal` for the dialog family (today's row, unchanged).
+- `showPopover({ source })`: `"activate"` when the source names the popup, `"platform"` when
+  it does not.
+- A script's open while an open is pending: one call, one event-log entry. In the same task
+  as a script's hide: the fact only, the popup closed.
+- A controlled Root that refuses `true`, an action that rejects, `details.reject()`: nothing
+  shown, `onOpenChange` not called, the Trigger without `data-open` afterwards.
+- No `openChangeAction`, uncontrolled: shown after the urgent write, a request entry in the
+  event log. Controlled with `onOpenChange` only: dropped, the development error, no entry.
+- Event log: `reason: "platform"` in library mode and in JS-free mode for a script's open;
+  `"activate"` for an invoker's in both.
+- Dialog family only: `show()` on a modal Root opens it with `showModal()`; `showModal()` on
+  `modal={false}` opens it with `show()`; the `open` attribute written (closed, the error;
+  with a Trigger click before the next commit: shown again modal) and removed (shown again,
+  the error); no error for a dialog found open at mount, for a step out or for any library
+  show.
+
+Browser, all three engines:
+
+- The cancel is honoured by the real `<dialog>`: after a script's `showModal()` and `show()`
+  the dialog is closed when the call returns, then opens modal with its content and initial
+  focus inside; Escape then reports one `"dismiss"` fact.
+- Focus return: a button runs the script and keeps focus; after the routed open and Escape,
+  focus is on that button, not on the Trigger. Popover and Dialog.
+- Shadow tree: a `commandfor` button in a shadow root below the popup opens it as
+  `"activate"`; a `popovertarget` button there (`popoverTargetElement`) opens it as
+  `"platform"`. Popover.
+- A script's open of an inner Popover and an inner Dialog in a closed `keepMounted` layer:
+  no call, then `(true, "platform")` with no event when the layer opens, both shown.
+- Chromium (`supportsInterestFor`): an `interestfor` button opens as `"activate"`.
+
+WebKit was not run for the shadow-tree and hidden-layer rows before this entry; those browser
+rows are where it is checked.

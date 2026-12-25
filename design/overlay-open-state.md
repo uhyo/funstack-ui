@@ -95,8 +95,9 @@ no one to ask).
 
 **Channel and `reason` are independent.** The channel says whether the library held the change;
 `reason` (2.2) says what the user did. Most facts are `"dismiss"` and most requests
-`"activate"`; `"platform"` is always a request (3.9.12) on a Root with a callback (in the event
-log, a JS-free popup found open at mount is a `"platform"` fact, conventions 16.6). The
+`"activate"`; `"platform"` is always a request (3.9.12, 3.9.18: a popup found open at mount,
+and an open with no invoker behind it) on a Root with a callback (in the event log, a JS-free
+popup found open at mount or opened by a script is a `"platform"` fact, conventions 16.6). The
 crossovers:
 
 | Channel | `reason` | Where |
@@ -647,7 +648,9 @@ request although the browser opened the popup first, because the library can rol
 hides an empty popup) and the DOM is the optimistic state, the reasoning that keeps
 pre-hydration input on form controls an action. Every open goes through one channel, so
 load-on-open code in the action runs for all of them. Consequence: **`onOpenChange` is only
-ever called with `false`.**
+ever called with `false`.** An open asked for after hydration by something other than a part
+(an invoker button, a script) is a request for the same reason, cancelled before the browser
+performs it (3.9.18).
 
 ### 3.9.13 The development warning
 
@@ -1179,3 +1182,128 @@ implementation; each Popup installs it while shown (its `whileShown`).
   out with nothing recorded (3.9.16.5) and bring it back with the Popover. The facts come in the
   order of 3.9.16.2.1: the Popover's inside the press, the Dialog's at its `close` (`dialog.md`
   7). AlertDialog has no light dismiss.
+
+### 3.9.18 An open the library did not start
+
+Something other than a part can ask a popup to open: a consumer's own invoker button
+(`popovertarget`, `commandfor`, `interestfor`), or a script calling `showPopover()`,
+`togglePopover()`, `showModal()` or `show()` on the element (#325). **In library mode every
+such open is cancelled and routed through the Root as a request**, on all nine owners: the
+Popup cancels the opening `beforetoggle` of every show it did not start itself and calls
+`requestOpen`. The event is cancelable, and honoured, for a popover and for a `<dialog>`
+(`showModal()` and `show()`) in Chromium, Firefox and WebKit
+(`memo/architect/probes-325/`). The library's own show is recognised by a marker set around the
+call, never by its `source`.
+
+```tsx
+<Dialog.Root open={open} openChangeAction={setOpen} onOpenChange={setOpen}>
+  <Dialog.Popup ref={popup}>…</Dialog.Popup>
+</Dialog.Root>
+
+popup.current.showModal();
+// The call returns with the dialog closed. openChangeAction(true, { reason: "platform" }) is
+// called; when the parent has adopted `true` and the content has rendered, the library
+// shows the dialog itself.
+```
+
+1. **It is a request like a Trigger's.** `openChangeAction(true, details)` is called in the
+   Root's transition and awaited; the Trigger shows `data-open` and `data-pending`; the
+   content mounts in the commit that adopts `true`; the library's own show follows in that
+   commit's layout effect. The script's call has returned long before, with the popup still
+   closed: `:popover-open` and `dialog.open` are `false` on the next line.
+2. **The Root decides how it is shown, not the caller.** A dialog opens with `showModal()` or
+   `show()` by the Root's `modal`: `show()` on an AlertDialog asks for the alert dialog, which
+   opens modal, and `showModal()` on a `modal={false}` Dialog opens it non-modal. A popover is
+   shown with the Root's `source` (the Trigger; an interest open keeps the element with
+   interest, `popover.md` 2.9), not with the `source` the script passed.
+3. **`reason` says whether an element asked** (conventions 2.2):
+
+   | The open | `reason` | `details.event` |
+   | --- | --- | --- |
+   | The event's `source` **names the popup**: an element whose `popoverTargetElement`, `commandForElement` or `interestForElement` is the popup (`namesPopup` in `internal/overlay/invokers.ts`, the test the close side uses, `popover.md` 2.3). A consumer's invoker button, by a real click or a script's `.click()`; interest; a script that passes such an element as `source` | `"activate"` | the cancelled `beforetoggle` |
+   | A `commandfor` button whose `show-popover` / `toggle-popover` `command` event the Popup heard for this open (below) | `"activate"` | the cancelled `beforetoggle` |
+   | A `show-modal` command on a dialog (cancelled at its `command` event, `dialog.md` 2.2) | `"activate"` | the `CommandEvent` |
+   | Anything else: `source` is `null` (a script's call without `source`; `showModal()` and `show()` take none), or is an element that does not name the popup | `"platform"` | the cancelled `beforetoggle` |
+
+   The library cannot say "a script did it", and the docs do not: a script that clicks an
+   invoker or passes one as `source` is that element's activation, to the platform as well
+   (`isTrusted` is `true` on every `beforetoggle`). What it reports is whether an element that
+   names the popup was behind the open.
+4. **The `command` record.** A popover part's `command` listener, which records the cause of a
+   close while the popup is shown, also records an open: a `show-popover` or `toggle-popover`
+   command at a hidden popup marks the next opening `beforetoggle` as an invoker's. The
+   `command` event fires before it in the same task, in every engine. The mark is consumed by
+   that `beforetoggle` and cleared by a `setTimeout(0)` otherwise (a command another listener
+   prevented). It exists for the shadow-tree case of item 9; elsewhere the `source` test
+   already answers.
+5. **While something is pending or under way** (measured for the popover parts,
+   `probes-325/output-b.txt`; a dialog follows the same Root logic):
+
+   | When the script asks | What happens |
+   | --- | --- |
+   | An open is already intended (a Trigger's or a routed open's request is pending) | cancelled and dropped: no second call, no event-log entry. The pending open is the open. `togglePopover()` there is a show too, so a script cannot cancel a pending open through the element; a Trigger click or the `open` prop can |
+   | A part's close is pending (the popup is still shown) | nothing reaches the library: the platform fires no event for a show of a shown popover or of an open dialog (`show()` on a dialog open as modal throws `InvalidStateError`, the platform's own). The close goes on |
+   | In the same task as a hide that is a fact (`hidePopover()` then `showPopover()`; `close()` then `showModal()`) | cancelled and dropped: the Root is asked while it still intends `true`. The fact is told and the popup ends closed. A script that wants it open again asks from a later task |
+   | After a dismissal's fact, before its `toggle` / `close` event | routed. The apply effect shows the popup once that hide is over (`awaitingClose`, as for any open asked for there) |
+
+6. **A controlled Root that does not adopt `true`** (a veto), or an action that rejects or
+   calls `details.reject()`: nothing is shown and nothing more is told. The Trigger's
+   `data-open` and `data-pending` go away with the transition, as for a vetoed Trigger open
+   (`popover.md` 4.3, `dialog.md` 4.3). `onOpenChange` is not called: nothing was open.
+7. **A Root with no `openChangeAction`.** Uncontrolled (`defaultOpen` or `onOpenChange`
+   only): the urgent path of conventions 2.3. Committed `true` is written urgently in the
+   `beforetoggle` listener, the content follows in the deferred render, and the popup is shown
+   in that commit, after the script's call returned. Controlled with `onOpenChange` only
+   (3.9.14): the open is dropped with `requestOpen`'s development error, as a Trigger's is.
+8. **Inside a layer that is not shown.**
+
+   | The Popup | What happens |
+   | --- | --- |
+   | Mounted with its listeners, in a library layer that is opening or not shown yet | routed. Committed `true`; the popup is shown right after the layer's show (`nested-popups.md` 1) |
+   | Hidden by a boundary: the `keepMounted` content of a closed layer, a hidden `<Activity>`, a Suspense fallback. Its ref is detached, so the Popup hears nothing | not routed: the browser performs the show. Nothing is rendered (the subtree is `display: none`), and a modal dialog still makes the page inert. At the reveal the Popup finds it open and treats it as a popup found open at mount (3.9.12): `openChangeAction(true, { reason: "platform", event: undefined })`, and the layer's show brings it back with it. Not supported: open a popup inside a closed layer through its `open` prop |
+   | Not mounted (the default mounting of a closed layer) | there is no element |
+
+9. **Shadow trees.** `ToggleEvent.source` and `CommandEvent.source` are retargeted against the
+   popup. An invoker in the popup's own tree (the document, or the same shadow root) is
+   itself. An invoker inside a shadow tree below the popup's tree (a button in a custom
+   element, wired with `popoverTargetElement` / `commandForElement`) arrives as its host,
+   which names nothing. So, as on the close side (`popover.md` 2.3): a `commandfor` button
+   there is `"activate"` through the `command` record of item 4, and a dialog's `show-modal`
+   through its `command` listener; a `popovertarget` or `interestfor` button there is
+   `"platform"` on an open, as it is `"dismiss"` on a close. The open and the close work
+   either way.
+10. **Focus.** The routed open is the library's show, with its initial focus (`popover.md`
+    6.1, `dialog.md` 6.1). On close the platform returns focus to the element that was
+    focused **when the library showed the popup**, which is where the script left it, not the
+    Trigger: no Trigger was used, and none is focused. The fallbacks of `popover.md` 6.2 and
+    `dialog.md` 6.2 are unchanged: when that element is gone (or focus ends on `<body>` from
+    inside), the registered Trigger is focused if there is one, else the active element is
+    blurred.
+11. **The event log** (conventions 16): one `"request"` entry where `openChangeAction` is or
+    would be called, `value: true`, with the `reason` of item 3. An open that is dropped
+    (item 5, item 7's controlled Root) has no entry, as every dropped request (16.2 item 2).
+    A vetoed or rejected open has its entry: a request entry is an attempt.
+12. **JS-free mode is unchanged.** Nothing is intercepted there: the browser shows the popup,
+    synchronously, as the script asked (`show()` opens an AlertDialog non-modal; that is the
+    script's doing). Only the event log's `reason` follows item 3 (conventions 16.6).
+13. **A script's close needs no rule of its own.** `hidePopover()`, `close(v)` and
+    `requestClose(v)` are facts with `"dismiss"` (3.9.2), and stay so: their closing event is
+    the one Escape fires (`source: null`, trusted), so the library cannot put them anywhere
+    else.
+
+**The `open` attribute of a `<dialog>` is not a way to open or close one.** No engine fires an
+event when a script writes or removes it, so it cannot be routed, and removing it from a modal
+dialog leaves the page inert (`dialog.md` 2.5). The Popup keeps a record of what it knows of
+the element (`known`: shown by the library, or found open at mount or at a reveal; cleared at
+the closing `beforetoggle`). The apply effect compares it with `dialog.open` before it
+decides, when no close is under way:
+
+| Found | The library | Development error (once per Popup) |
+| --- | --- | --- |
+| Open, not known: the attribute was written | closes it with its own `close()` (the `libraryClose` marker: reported to nobody), then decides again from committed state. Committed `false`: it stays closed. Committed `true` (a Trigger click adopted the open meanwhile): it is shown again properly, by the Root's `modal`, with initial focus | ``Dialog.Popup: the dialog was opened by writing its `open` attribute. The library did not open it and has closed it. Open a Dialog through the `open` prop, a Trigger or `showModal()`.`` |
+| Closed, known: the attribute was removed | ends its record and decides from committed state: `true` shows it again (today's behaviour) | ``Dialog.Popup: the dialog's `open` attribute was removed. That hides a dialog without closing it (a modal one keeps the page inert). Close a Dialog through the `open` prop, a Close part, `close()` or `requestClose()`.`` |
+
+The check runs when the Popup commits, not when the attribute changes: until then the DOM is
+what the script made it. An engine that closes the dialog when the attribute is removed
+(Chromium has a flag for it) fires the closing events, and the second row is then an ordinary
+`"dismiss"` fact.
