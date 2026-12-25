@@ -676,3 +676,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-25 #325 A+B approved. arch-325 landing design; then dev-325 implements (breaking: reason platform for script opens).
 2026-12-25 #325 design landed (373b093c); dev-325 implementing on dev/325, then review.
 2026-12-25 #325 merged (0c7a4806, reviewed). Unreleased: #325 (BREAKING; full text in memo/developer/issue-325.md). Next: ask user - release beta.25.
+2026-12-25 0.1.0-beta.25 RELEASED (#325, breaking). Next: ask user (#293, #234, or a deferred collection feature).
