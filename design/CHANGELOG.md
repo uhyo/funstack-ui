@@ -25406,3 +25406,20 @@ Rows for the two gaps of `memo/reviewer/review-270-a4.md`, and a bug one of them
 - **Correction** to "2026-12-05, #270 A4": `quietNextShow` has two kinds of writer, not three: a
   fact hide (`reportFact`) and the apply effect's quiet show (a blocked show puts it back, #307).
   HoverCard's `quietShow` is applied where the flag is read and never sets it.
+
+## 2026-12-25, #279: the apply effect's decision is a pure function (`dev/279`)
+
+Rank 5 of `memo/architect/refactor-audit-2.md`, deferred from #270. No behaviour change. Changed:
+`internal-hooks.md` (the module map).
+
+- `internal/overlay/apply-decision.ts` `decideApply(facts)` gives `"show"`, `"queue"`,
+  `"step-out"`, `"hide"` or `"nothing"` for the committed open, the close reported since, settled,
+  shown, `awaitingClose`, the enclosing layer shown and `hiddenByLayerShow`. Its table test covers
+  all 128 combinations, each by exactly one row.
+- The apply effect, the queued show and the `rejoin`, which each restated part of the condition,
+  ask it. The effect asks twice in one place, after a step out (the audit's stop rule allows one
+  such place).
+- The queued show passes `settled: true`, as before: it never re-read it, since a change of it
+  re-runs the effect, which cancels the entry.
+- Not in the function: the quietness of a show (it depends on who shows the popup, and the
+  `rejoin` needs it for a shown popup too), the walks after the decision, and every effect.
