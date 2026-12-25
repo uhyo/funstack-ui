@@ -674,3 +674,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-25 User approved #325 investigation + proposal: arch-325.
 2026-12-25 #325 proposal ready (7b4a3378); WAITING for user on A (platform) and B (route as request).
 2026-12-25 #325 A+B approved. arch-325 landing design; then dev-325 implements (breaking: reason platform for script opens).
+2026-12-25 #325 design landed (373b093c); dev-325 implementing on dev/325, then review.
