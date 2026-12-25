@@ -328,7 +328,7 @@ export function NavigationMenuPage() {
             type: "boolean",
             default: "false",
             description:
-              "Never opens. Native `disabled` on a `<button>`; with a link or component `render` in library mode, `aria-disabled` (still focusable). A click runs no `onClick`, a `render` element's included, and is cancelled; a `render` element's `disabled` disables the part too ([unavailable parts](/concepts/render#unavailable)).",
+              "Never opens. Native `disabled` on a `<button>`; with a link or component `render` in library mode, `aria-disabled` (still focusable). A click does nothing and runs no `onClick`. A `disabled` on the `render` element works too ([unavailable parts](/concepts/render#unavailable)).",
           },
           ...functionProps(
             "NavigationMenuTriggerState",
@@ -485,7 +485,7 @@ export function NavigationMenuPage() {
       <BehaviourSection
         id="transition-types"
         summary={
-          "Library mode: `fsui-navigation-menu` plus `fsui-navigation-menu-open` or `fsui-navigation-menu-close` for the Trigger's toggle and a followed Link's close. Dismissals are facts and start no transition. JS-free mode starts none. These types are public API: key a `transition` map on them, and add them with `addTransitionType` for a controlled change ([Transitions](/concepts/transitions#controlled)). A string `transition` is keyed on an internal per-instance type instead, which this component's own dispatch adds."
+          "Library mode: `fsui-navigation-menu` plus `fsui-navigation-menu-open` or `fsui-navigation-menu-close` for the Trigger's toggle and a followed Link's close. Dismissals are facts and start no transition. JS-free mode starts none. Use these types in a `transition` map, and add them with `addTransitionType` for a [controlled change](/concepts/transitions#controlled)."
         }
       >
         <Callout kind="note" title="With a router's view transitions">

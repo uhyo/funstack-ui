@@ -403,7 +403,7 @@ export function DrawerPage() {
       <BehaviourSection
         id="transition-types"
         summary={
-          "Library mode tags an open with `fsui-drawer` plus `fsui-drawer-open`, a Close or Form close with `fsui-drawer` plus `fsui-drawer-close`. Not Dialog's types: a drawer slides where a dialog fades, so a page-level `:active-view-transition-type()` rule can tell them apart. A swipe, Escape and a backdrop press are facts and carry none. These types are public API: key a `transition` map on them, and add them with `addTransitionType` for a controlled change ([Transitions](/concepts/transitions#controlled)). A string `transition` is keyed on an internal per-instance type instead, which this component's own dispatch adds."
+          "Library mode tags an open with `fsui-drawer` plus `fsui-drawer-open`, a Close or Form close with `fsui-drawer` plus `fsui-drawer-close`. Not Dialog's types: a drawer slides where a dialog fades, so a page-level `:active-view-transition-type()` rule can tell them apart. A swipe, Escape and a backdrop press are facts and carry none. Use these types in a `transition` map, and add them with `addTransitionType` for a [controlled change](/concepts/transitions#controlled)."
         }
       />
 

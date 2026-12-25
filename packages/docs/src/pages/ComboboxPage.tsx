@@ -448,7 +448,7 @@ if (shownLocale !== locale) {
             name: "value",
             type: "V | null; readonly V[] in multiple mode",
             description:
-              "Controlled selection. `null`: nothing selected. `undefined` means uncontrolled. In multiple mode: `V[]`, `[]` for nothing; the order is the chip order, duplicates are ignored. `V` is the item value type: a declared union you pass is kept, a literal is `string` ([Typed values](/concepts/action-props#typed-values)). With `allowCustomValue`, `V` must be `string`.",
+              "Controlled selection. `null`: nothing selected. `undefined` means uncontrolled. In multiple mode: `V[]`, `[]` for nothing; the order is the chip order, duplicates are ignored. `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values). With `allowCustomValue`, `V` must be `string`.",
           },
           {
             name: "defaultValue",
@@ -564,7 +564,7 @@ if (shownLocale !== locale) {
             type: "boolean",
             default: "false",
             description:
-              "Disables the Input, Trigger and Clear (and every `ChipRemove`); nothing dispatches for user interaction. A disabled Combobox (this prop or the Field's) is not submitted: the hidden input(s) are `disabled` too. A form reset still reaches it. A click on a disabled control runs no `onClick`, a `render` element's included ([unavailable parts](/concepts/render#unavailable)).",
+              "Disables the Input, Trigger and Clear (and every `ChipRemove`); nothing dispatches for user interaction. A disabled Combobox (this prop or the Field's) is not submitted: the hidden input(s) are `disabled` too. A form reset still reaches it. A click on it runs no `onClick` ([unavailable parts](/concepts/render#unavailable)).",
           },
           {
             name: "readOnly",
@@ -662,7 +662,7 @@ if (shownLocale !== locale) {
       />
       <PartFacts
         state={
-          "`ComboboxInputState` is `{ value, values, inputValue, open, pending, stale, empty, disabled, readOnly, invalid, required }`. `values` is the optimistic selection as a list (`[value]` or `[]` in single mode); in multiple mode, `value` is always `null`. `empty`: nothing is selected (`data-empty`). `invalid` is `true` while the enclosing `Field.Root` shows an error (`data-invalid`), `false` outside a Field; `required` is the Input's own or the Field's."
+          "`ComboboxInputState` is `{ value, values, inputValue, open, pending, stale, empty, disabled, readOnly, invalid, required }`. `values` is the optimistic selection as a list (`[value]` or `[]` in single mode); in multiple mode, `value` is always `null`. `empty`: nothing is selected (`data-empty`). `invalid` is `true` while the enclosing `Field.Root` shows an error, and always `false` outside a Field; `required` is the Input's own or the Field's."
         }
         owned={
           '`id`, `type` (`"text"`, or `"search"` when a `render` element says so), `role`, `value`, `autoComplete` (`"off"`), `aria-autocomplete`, `aria-expanded`, `aria-controls` (token-merged; the List id only while the List is rendered), `aria-activedescendant`, `disabled`, `readOnly` (from the Root), `onChange`, `onKeyDown`, `onFocus`, `onBlur`, `onClick`, `onPointerDown`, `data-open`, `data-pending`, `data-empty`, `data-stale`, `data-disabled`, `data-readonly`. Inside a `Field.Root` also `required`, `aria-invalid`, `aria-describedby` (token-merged) and `data-invalid`. In multiple mode also `required` and `aria-required`.'
@@ -682,7 +682,7 @@ if (shownLocale !== locale) {
             type: "boolean",
             default: "false",
             description:
-              "Native `disabled`; the Root's `disabled` applies too. With a link or component `render`, `aria-disabled=\"true\"` instead. A click runs no `onClick`, a `render` element's included, and is cancelled; a `render` element's `disabled` disables the part too ([unavailable parts](/concepts/render#unavailable)).",
+              'Native `disabled`; the Root\'s `disabled` applies too. With a link or component `render`, `aria-disabled="true"` instead. A click does nothing and runs no `onClick`. A `disabled` on the `render` element works too ([unavailable parts](/concepts/render#unavailable)).',
           },
           ...functionProps(
             "ComboboxTriggerState | ComboboxClearState",
@@ -766,7 +766,7 @@ if (shownLocale !== locale) {
             name: "value",
             type: "V",
             description:
-              "Required and unique within the Combobox; the option's id is derived from it, so it keeps its id across result sets. `V` is `string` unless you pass a type argument, which checks the value ([Typed values](/concepts/action-props#typed-values)).",
+              "Required and unique within the Combobox; the option's id is derived from it, so it keeps its id across result sets. Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-props#typed-values)).",
           },
           {
             name: "label",
@@ -779,7 +779,7 @@ if (shownLocale !== locale) {
             type: "boolean",
             default: "false",
             description:
-              "`aria-disabled`: shown, skipped by the arrow keys, never accepted. A click runs no `onClick`, a `render` element's included, and is cancelled; a `render` element's `disabled` disables the part too ([unavailable parts](/concepts/render#unavailable)).",
+              "`aria-disabled`: shown, skipped by the arrow keys, never accepted. A click does nothing and runs no `onClick`. A `disabled` on the `render` element works too ([unavailable parts](/concepts/render#unavailable)).",
           },
           ...functionProps(
             "ComboboxOptionState",
@@ -859,7 +859,7 @@ if (shownLocale !== locale) {
             name: "value",
             type: "V",
             description:
-              "Required: a value of the selection (development warns otherwise). `V` is `string` unless you pass a type argument, which checks the value ([Typed values](/concepts/action-props#typed-values)).",
+              "Required: a value of the selection (development warns otherwise). Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-props#typed-values)).",
           },
           {
             name: "label",
@@ -1102,7 +1102,7 @@ if (shownLocale !== locale) {
       <BehaviourSection
         id="transition-types"
         summary={
-          'Every value dispatch: `fsui-combobox` and `fsui-combobox-select` (in multiple mode: `-select` when something is added, `fsui-combobox-deselect` when something is removed). Opens and closes: `fsui-combobox` plus `fsui-combobox-open` or `fsui-combobox-close`. A deferred results render carries no type: a string `transition` ignores it, and a map must end with `default: "none"`. These types are public API: key a `transition` map on them, and add them with `addTransitionType` for a controlled change ([Transitions](/concepts/transitions#controlled)). A string `transition` is keyed on an internal per-instance type instead, which this component\'s own dispatch adds.'
+          'Every value dispatch: `fsui-combobox` and `fsui-combobox-select` (in multiple mode: `-select` when something is added, `fsui-combobox-deselect` when something is removed). Opens and closes: `fsui-combobox` plus `fsui-combobox-open` or `fsui-combobox-close`. A deferred results render carries no type: a string `transition` ignores it, and a map must end with `default: "none"`. Use these types in a `transition` map, and add them with `addTransitionType` for a [controlled change](/concepts/transitions#controlled).'
         }
       />
 

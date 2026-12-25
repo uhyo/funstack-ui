@@ -397,7 +397,7 @@ export function PopoverPage() {
             type: "boolean",
             default: "false",
             description:
-              'Native `disabled`: a disabled button is not an invoker and never dispatches. Owned, so a `render` element cannot re-enable it. In library mode with a link or component `render`, `aria-disabled="true"` instead (the element stays focusable). A host link is `aria-disabled` in every mode (it cannot be natively disabled), and its click is cancelled. Inside a [`Toolbar.Root`](/components/toolbar), in every mode, a disabled Trigger is `aria-disabled="true"` instead: it stays focusable and in the arrow-key sequence, renders no invoker attribute, and its click is cancelled. A click runs no `onClick`, a `render` element\'s included, and is cancelled; a `render` element\'s `disabled` disables the part too ([unavailable parts](/concepts/render#unavailable)).',
+              'Native `disabled`: a disabled button is not an invoker and never dispatches. Owned, so a `render` element cannot re-enable it. In library mode with a link or component `render`, `aria-disabled="true"` instead (the element stays focusable). A host link is `aria-disabled` in every mode (it cannot be natively disabled), and its click is cancelled. Inside a [`Toolbar.Root`](/components/toolbar), in every mode, a disabled Trigger is `aria-disabled="true"` instead: it stays focusable and in the arrow-key sequence, renders no invoker attribute, and its click is cancelled. A click does nothing and runs no `onClick`. A `disabled` on the `render` element works too ([unavailable parts](/concepts/render#unavailable)).',
           },
           ...functionProps(
             "PopoverTriggerState",
@@ -566,7 +566,7 @@ export function PopoverPage() {
             type: "boolean",
             default: "false",
             description:
-              "Native `disabled`; owned, so a `render` element cannot re-enable it. With a link or component `render` where the Close handles the click (library mode, or with `action`), `aria-disabled=\"true\"` instead (the element stays focusable). A host link is `aria-disabled` in every mode (it cannot be natively disabled), and its click is cancelled. A click runs no `onClick`, a `render` element's included, and is cancelled; a `render` element's `disabled` disables the part too ([unavailable parts](/concepts/render#unavailable)).",
+              'Native `disabled`; owned, so a `render` element cannot re-enable it. With a link or component `render` where the Close handles the click (library mode, or with `action`), `aria-disabled="true"` instead (the element stays focusable). A host link is `aria-disabled` in every mode (it cannot be natively disabled), and its click is cancelled. A click does nothing and runs no `onClick`. A `disabled` on the `render` element works too ([unavailable parts](/concepts/render#unavailable)).',
           },
           ...functionProps("PopoverCloseState"),
           renderProp("button", "PopoverCloseState"),
@@ -716,7 +716,7 @@ export function PopoverPage() {
       <BehaviourSection
         id="transition-types"
         summary={
-          "Library mode: `fsui-popover` plus `fsui-popover-open` or `fsui-popover-close`; a controlled change carries none unless you add them, and a dismissal starts no transition at all. JS-free mode starts no transitions. These types are public API: key a `transition` map on them, and add them with `addTransitionType` for a controlled change ([Transitions](/concepts/transitions#controlled)). A string `transition` is keyed on an internal per-instance type instead, which this component's own dispatch adds."
+          "Library mode: `fsui-popover` plus `fsui-popover-open` or `fsui-popover-close`; a controlled change carries none unless you add them, and a dismissal starts no transition at all. JS-free mode starts no transitions. Use these types in a `transition` map, and add them with `addTransitionType` for a [controlled change](/concepts/transitions#controlled)."
         }
       >
         <h4>ViewTransition: an exit in every engine</h4>

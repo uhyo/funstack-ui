@@ -142,7 +142,7 @@ export function TreePage() {
             name: "open",
             type: "readonly V[]",
             description:
-              "Controlled open branches. undefined means uncontrolled. A value with no mounted branch is kept. `V` is the item value type: a declared union you pass is kept, a literal is `string` ([Typed values](/concepts/action-props#typed-values)).",
+              "Controlled open branches. undefined means uncontrolled. A value with no mounted branch is kept. `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
           },
           {
             name: "defaultOpen",

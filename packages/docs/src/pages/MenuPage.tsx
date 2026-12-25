@@ -21,7 +21,7 @@ const itemRows = (state: string, closeDefault: string, closeNote: string) => [
     type: "boolean",
     default: "false",
     description:
-      "Renders `aria-disabled=\"true\"` and `data-disabled`, never the native attribute: a disabled item stays focusable (the APG) and is reached by the arrow keys and typeahead, but never activates. A click runs no `onClick`, a `render` element's included, and is cancelled; a `render` element's `disabled` disables the part too ([unavailable parts](/concepts/render#unavailable)).",
+      'Renders `aria-disabled="true"` and `data-disabled`, never the native attribute: a disabled item stays focusable (the APG) and is reached by the arrow keys and typeahead, but never activates. A click does nothing and runs no `onClick`. A `disabled` on the `render` element works too ([unavailable parts](/concepts/render#unavailable)).',
   },
   {
     name: "label",
@@ -365,7 +365,7 @@ export function MenuPage() {
             type: "boolean",
             default: "false",
             description:
-              "Native `disabled`. Owned, so a `render` element cannot re-enable it. With a link or component `render`, and inside a `Menubar` or a [`Toolbar.Root`](/components/toolbar), `aria-disabled=\"true\"` instead (the element stays focusable and, in a Toolbar, in the arrow-key sequence); a click, Enter and the arrow keys do not open. A click runs no `onClick`, a `render` element's included, and is cancelled; a `render` element's `disabled` disables the part too ([unavailable parts](/concepts/render#unavailable)).",
+              'Native `disabled`. Owned, so a `render` element cannot re-enable it. With a link or component `render`, and inside a `Menubar` or a [`Toolbar.Root`](/components/toolbar), `aria-disabled="true"` instead (the element stays focusable and, in a Toolbar, in the arrow-key sequence); a click, Enter and the arrow keys do not open. A click does nothing and runs no `onClick`. A `disabled` on the `render` element works too ([unavailable parts](/concepts/render#unavailable)).',
           },
           ...functionProps("MenuTriggerState", "Rendered from optimistic state; must not suspend."),
           renderProp("button", "MenuTriggerState"),
@@ -513,7 +513,7 @@ export function MenuPage() {
             name: "value",
             type: "V | null",
             description:
-              "Controlled value; null selects nothing, undefined means uncontrolled. `V` is the item value type: a declared union you pass is kept, a literal is `string` ([Typed values](/concepts/action-props#typed-values)).",
+              "Controlled value; null selects nothing, undefined means uncontrolled. `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
           },
           {
             name: "defaultValue",
@@ -549,7 +549,7 @@ export function MenuPage() {
             name: "value",
             type: "V",
             description:
-              "Required. The value this item selects. `V` is `string` unless you pass a type argument, which checks the value ([Typed values](/concepts/action-props#typed-values)).",
+              "Required. The value this item selects. Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-props#typed-values)).",
           },
           ...itemRows(
             "MenuRadioItemState",
@@ -591,7 +591,7 @@ export function MenuPage() {
             type: "boolean",
             default: "false",
             description:
-              "`aria-disabled`: focusable, never opens. Not the native attribute (it is an item). A click runs no `onClick`, a `render` element's included, and is cancelled; a `render` element's `disabled` disables the part too ([unavailable parts](/concepts/render#unavailable)).",
+              "`aria-disabled`: focusable, never opens. Not the native attribute (it is an item). A click does nothing and runs no `onClick`. A `disabled` on the `render` element works too ([unavailable parts](/concepts/render#unavailable)).",
           },
           {
             name: "label",
@@ -800,7 +800,7 @@ export function MenuPage() {
       <BehaviourSection
         id="transition-types"
         summary={
-          "Opens and closes: `fsui-menu` plus `fsui-menu-open` or `fsui-menu-close` (a submenu's too). A CheckboxItem: `fsui-menu` plus `fsui-menu-check` or `fsui-menu-uncheck`. A RadioGroup: `fsui-menu` plus `fsui-menu-select`. These types are public API: key a `transition` map on them, and add them with `addTransitionType` for a controlled change ([Transitions](/concepts/transitions#controlled)). A string `transition` is keyed on an internal per-instance type instead, which this component's own dispatch adds."
+          "Opens and closes: `fsui-menu` plus `fsui-menu-open` or `fsui-menu-close` (a submenu's too). A CheckboxItem: `fsui-menu` plus `fsui-menu-check` or `fsui-menu-uncheck`. A RadioGroup: `fsui-menu` plus `fsui-menu-select`. Use these types in a `transition` map, and add them with `addTransitionType` for a [controlled change](/concepts/transitions#controlled)."
         }
       />
 

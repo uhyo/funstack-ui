@@ -520,7 +520,7 @@ toast({ title: "Link copied" });`}</CodeBlock>
             type: "boolean",
             default: "false",
             description:
-              "Never runs the action. Native `disabled`; owned, so a `render` element cannot re-enable it. With a link or component `render`, `aria-disabled=\"true\"` instead and the click is cancelled (a link does not navigate). A click runs no `onClick`, a `render` element's included, and is cancelled; a `render` element's `disabled` disables the part too ([unavailable parts](/concepts/render#unavailable)).",
+              'Never runs the action. Native `disabled`; owned, so a `render` element cannot re-enable it. With a link or component `render`, `aria-disabled="true"` instead and the click is cancelled (a link does not navigate). A click does nothing and runs no `onClick`. A `disabled` on the `render` element works too ([unavailable parts](/concepts/render#unavailable)).',
           },
           ...functionProps("ToastActionState", "Default: `toast.action.label`."),
           renderProp("button", "ToastActionState"),
@@ -548,7 +548,7 @@ toast({ title: "Link copied" });`}</CodeBlock>
             type: "boolean",
             default: "false",
             description:
-              "Never closes. Native `disabled`; owned, so a `render` element cannot re-enable it. With a link or component `render`, `aria-disabled=\"true\"` instead and the click is cancelled (a link does not navigate). A click runs no `onClick`, a `render` element's included, and is cancelled; a `render` element's `disabled` disables the part too ([unavailable parts](/concepts/render#unavailable)).",
+              'Never closes. Native `disabled`; owned, so a `render` element cannot re-enable it. With a link or component `render`, `aria-disabled="true"` instead and the click is cancelled (a link does not navigate). A click does nothing and runs no `onClick`. A `disabled` on the `render` element works too ([unavailable parts](/concepts/render#unavailable)).',
           },
           ...functionProps("ToastCloseState"),
           renderProp("button", "ToastCloseState"),

@@ -309,7 +309,7 @@ export function AlertDialogPage() {
             type: "boolean",
             default: "false",
             description:
-              "Native `disabled`; owned. A disabled Cancel is not the focus target: the next enabled one is. A click runs no `onClick`, a `render` element's included, and is cancelled; a `render` element's `disabled` disables the part too ([unavailable parts](/concepts/render#unavailable)).",
+              "Native `disabled`; owned. A disabled Cancel is not the focus target: the next enabled one is. A click does nothing and runs no `onClick`. A `disabled` on the `render` element works too ([unavailable parts](/concepts/render#unavailable)).",
           },
           {
             name: "action",
@@ -382,7 +382,7 @@ export function AlertDialogPage() {
             type: "boolean",
             default: "false",
             description:
-              "Never runs or closes. Native `disabled`; owned. A click runs no `onClick`, a `render` element's included, and is cancelled; a `render` element's `disabled` disables the part too ([unavailable parts](/concepts/render#unavailable)).",
+              "Never runs or closes. Native `disabled`; owned. A click does nothing and runs no `onClick`. A `disabled` on the `render` element works too ([unavailable parts](/concepts/render#unavailable)).",
           },
           ...functionProps(
             "AlertDialogActionState",
@@ -494,7 +494,7 @@ export function AlertDialogPage() {
       <BehaviourSection
         id="transition-types"
         summary={
-          "Dialog's, not an AlertDialog set: library mode tags an open with `fsui-dialog` plus `fsui-dialog-open`, a Cancel, Action or Form close with `fsui-dialog` plus `fsui-dialog-close`; Escape is a fact and carries none. To tell an alert dialog's open from a dialog's in a transition map, add your own type with `addTransitionType` in `openChangeAction`. These types are public API: key a `transition` map on them, and add them with `addTransitionType` for a controlled change ([Transitions](/concepts/transitions#controlled)). A string `transition` needs neither: it is keyed on an internal per-instance type and animates this alert dialog alone."
+          "Dialog's, not an AlertDialog set: library mode tags an open with `fsui-dialog` plus `fsui-dialog-open`, a Cancel, Action or Form close with `fsui-dialog` plus `fsui-dialog-close`; Escape is a fact and carries none. To tell an alert dialog's open from a dialog's in a transition map, add your own type with `addTransitionType` in `openChangeAction`. Use these types in a `transition` map, and add them with `addTransitionType` for a [controlled change](/concepts/transitions#controlled). A string `transition` needs neither: it is keyed on an internal per-instance type and animates this alert dialog alone."
         }
       />
 

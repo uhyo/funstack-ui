@@ -174,7 +174,7 @@ export function MultiSelectPage() {
             name: "value",
             type: "readonly V[]",
             description:
-              "Controlled selection. `[]`: nothing selected. `undefined` means uncontrolled. Duplicates are ignored. `V` is the item value type: a declared union you pass is kept, a literal is `string` ([Typed values](/concepts/action-props#typed-values)).",
+              "Controlled selection. `[]`: nothing selected. `undefined` means uncontrolled. Duplicates are ignored. `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
           },
           {
             name: "defaultValue",
@@ -244,7 +244,7 @@ export function MultiSelectPage() {
             type: "boolean",
             default: "false",
             description:
-              "Disables the Trigger natively; nothing opens or dispatches. A disabled MultiSelect (this prop or the Field's) is not submitted: every hidden input is `disabled` too, as a disabled native `<select>` posts nothing. A form reset still reaches it. A click on a disabled control runs no `onClick`, a `render` element's included ([unavailable parts](/concepts/render#unavailable)).",
+              "Disables the Trigger natively; nothing opens or dispatches. A disabled MultiSelect (this prop or the Field's) is not submitted: every hidden input is `disabled` too, as a disabled native `<select>` posts nothing. A form reset still reaches it. A click on it runs no `onClick` ([unavailable parts](/concepts/render#unavailable)).",
           },
           {
             name: "readOnly",
@@ -308,7 +308,7 @@ export function MultiSelectPage() {
             type: "boolean",
             default: "false",
             description:
-              "Native `disabled`; the Root's `disabled` applies too. A click runs no `onClick`, a `render` element's included, and is cancelled; a `render` element's `disabled` disables the part too ([unavailable parts](/concepts/render#unavailable)).",
+              "Native `disabled`; the Root's `disabled` applies too. A click does nothing and runs no `onClick`. A `disabled` on the `render` element works too ([unavailable parts](/concepts/render#unavailable)).",
           },
           ...functionProps(
             "MultiSelectTriggerState",
@@ -319,7 +319,7 @@ export function MultiSelectPage() {
       />
       <PartFacts
         state={
-          "`MultiSelectTriggerState` is `{ value, open, pending, disabled, readOnly, invalid, required }`; `value` and `open` are optimistic, `pending` is the Root's; `invalid` is `true` while the enclosing `Field.Root` shows an error (`data-invalid`), `false` outside a Field; `required` is the Root's or the Field's (`data-required`: a button has no `:required`)."
+          "`MultiSelectTriggerState` is `{ value, open, pending, disabled, readOnly, invalid, required }`; `value` and `open` are optimistic, `pending` is the Root's; `invalid` is `true` while the enclosing `Field.Root` shows an error, and always `false` outside a Field; `required` is the Root's or the Field's (`data-required`: a button has no `:required`)."
         }
         owned={
           '`id`, `type` (`"button"`), `role` (`"combobox"`), `disabled`, `aria-expanded` (the shown listbox), `aria-controls` (token-merged; the List id only while the List is rendered), `aria-activedescendant`, `aria-required`, `aria-readonly` (while read-only), `popovertarget` (written as an attribute after hydration), `form` (from the Root), `onClick`, `onKeyDown`, `onFocus`, `onBlur`, `data-open`, `data-pending`, `data-disabled`, `data-readonly`, `data-required`; inside a `Field.Root` also `aria-invalid`, `aria-describedby` (token-merged) and `data-invalid`. Owned and never written: `popoverTarget`, `popoverTargetAction`, `commandfor`, `command`.'
@@ -424,7 +424,7 @@ export function MultiSelectPage() {
             name: "value",
             type: "V",
             description:
-              "Required and unique within the MultiSelect; the option's id is derived from it. `V` is `string` unless you pass a type argument, which checks the value ([Typed values](/concepts/action-props#typed-values)).",
+              "Required and unique within the MultiSelect; the option's id is derived from it. Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-props#typed-values)).",
           },
           {
             name: "label",
@@ -437,7 +437,7 @@ export function MultiSelectPage() {
             type: "boolean",
             default: "false",
             description:
-              "`aria-disabled`: shown, skipped by the keys and typeahead, never toggled. A click runs no `onClick`, a `render` element's included, and is cancelled; a `render` element's `disabled` disables the part too ([unavailable parts](/concepts/render#unavailable)).",
+              "`aria-disabled`: shown, skipped by the keys and typeahead, never toggled. A click does nothing and runs no `onClick`. A `disabled` on the `render` element works too ([unavailable parts](/concepts/render#unavailable)).",
           },
           ...functionProps(
             "MultiSelectOptionState",
@@ -590,7 +590,7 @@ export function MultiSelectPage() {
       <BehaviourSection
         id="transition-types"
         summary={
-          "Every value dispatch: `fsui-multi-select`, plus `fsui-multi-select-select` when something is added and `fsui-multi-select-deselect` when something is removed (a reset can carry both). Opens and closes: `fsui-multi-select` plus `fsui-multi-select-open` or `fsui-multi-select-close`. These types are public API: key a `transition` map on them, and add them with `addTransitionType` for a controlled change ([Transitions](/concepts/transitions#controlled)). A string `transition` is keyed on an internal per-instance type instead, which this component's own dispatch adds."
+          "Every value dispatch: `fsui-multi-select`, plus `fsui-multi-select-select` when something is added and `fsui-multi-select-deselect` when something is removed (a reset can carry both). Opens and closes: `fsui-multi-select` plus `fsui-multi-select-open` or `fsui-multi-select-close`. Use these types in a `transition` map, and add them with `addTransitionType` for a [controlled change](/concepts/transitions#controlled)."
         }
       />
 

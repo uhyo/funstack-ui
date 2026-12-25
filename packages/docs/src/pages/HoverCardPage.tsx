@@ -430,7 +430,7 @@ export function HoverCardPage() {
       <BehaviourSection
         id="transition-types"
         summary={
-          "`fsui-hover-card` plus `fsui-hover-card-open` for an open, and `fsui-hover-card-close` for the cancel of an open that has not appeared. Every close of a shown card is a fact and starts no transition. These types are public API: key a `transition` map on them, and add them with `addTransitionType` for a controlled change ([Transitions](/concepts/transitions#controlled)). A string `transition` is keyed on an internal per-instance type instead, which this component's own dispatch adds."
+          "`fsui-hover-card` plus `fsui-hover-card-open` for an open, and `fsui-hover-card-close` for the cancel of an open that has not appeared. Every close of a shown card is a fact and starts no transition. Use these types in a `transition` map, and add them with `addTransitionType` for a [controlled change](/concepts/transitions#controlled)."
         }
       >
         <p>
