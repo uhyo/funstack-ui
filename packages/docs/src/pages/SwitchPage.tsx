@@ -14,10 +14,10 @@ export function SwitchPage() {
       description="An on/off switch rendered as a native <input type=checkbox role=switch>: optimistic checked state, data-pending while checkedChangeAction runs, native form participation."
     >
       <p className="page-intro">
-        An on/off switch (WAI-ARIA Switch pattern, HTML checkbox variant). It is a real{" "}
-        <code>&lt;input type="checkbox" role="switch"&gt;</code>: the DOM <code>checked</code> is
-        the optimistic state, the input carries <code>data-pending</code> while{" "}
-        <code>checkedChangeAction</code> runs, and it takes part in forms like any checkbox.
+        A Switch is an on/off control that follows the WAI-ARIA Switch pattern. It is a real{" "}
+        <code>{'<input type="checkbox" role="switch">'}</code>, so it takes part in forms like any
+        checkbox. It shows the new state at once, and carries <code>data-pending</code> while{" "}
+        <code>checkedChangeAction</code> runs.
       </p>
 
       <Example file="SwitchSettings.tsx" css="switch.css">
@@ -34,12 +34,21 @@ export function SwitchPage() {
   Email notifications
 </label>`}</CodeBlock>
       <p>
-        One plain component, no parts. It renders a single void element, so there is no Thumb: the
-        input is the track and <code>::before</code> the thumb (<code>appearance: none</code>), or
-        hide the input with a clip and style a sibling through <code>label:has(:checked)</code>.
-        There is no Label part either: your <code>&lt;label&gt;</code> (wrapping, or{" "}
-        <code>htmlFor</code> with an <code>id</code>) names it and forwards clicks, before hydration
-        too.
+        A Switch is a single <code>{"<input>"}</code>, so it has no Thumb and no Label part. You can
+        style it in two ways:
+      </p>
+      <ul>
+        <li>
+          With <code>appearance: none</code>, the input is the track and <code>::before</code> is
+          the thumb.
+        </li>
+        <li>
+          Hide the input with a clip, and style a sibling through <code>label:has(:checked)</code>.
+        </li>
+      </ul>
+      <p>
+        Name it with your own <code>{"<label>"}</code>, either around it or with{" "}
+        <code>htmlFor</code>. A click on the label toggles the Switch, before hydration too.
       </p>
 
       <h3 id="props">Props</h3>
@@ -55,7 +64,7 @@ export function SwitchPage() {
             type: "boolean",
             default: "false",
             description:
-              "Initial checked state in uncontrolled mode. Also what a form reset returns to: the latest value is mirrored into the input's `defaultChecked`.",
+              "Initial checked state in uncontrolled mode. A form reset returns to the latest value of this prop.",
           },
           {
             name: "checkedChangeAction",
@@ -89,7 +98,7 @@ export function SwitchPage() {
             type: "boolean",
             default: "false",
             description:
-              "The library's read-only, or the enclosing `Field.Root`'s: the switch stays focusable and submitted, and a click, Space or a label click changes nothing (the click is cancelled, so no `input` or `change` fires) and dispatches nothing. Rendered as `aria-readonly=\"true\"` and `data-readonly`, never the HTML attribute (which does not apply to a checkbox input). Native `required` is not rendered while read-only, so a locked box never blocks a submission. A click made before hydration is undone at mount. `disabled` wins when both are set.",
+              'The switch stays focusable and is submitted, but the user cannot change it: a click or Space does nothing and dispatches nothing. The `readOnly` of the enclosing `Field.Root` has the same effect. Rendered as `aria-readonly="true"` and `data-readonly`, because HTML has no read-only checkbox. While read-only, `required` is not rendered, so the switch never blocks a submission. A click before hydration is undone at mount. `disabled` wins when both are set.',
           },
           {
             name: "value",
@@ -107,13 +116,13 @@ export function SwitchPage() {
       />
       <PartFacts
         state={
-          "`SwitchState` is `{ checked, pending, disabled, readOnly, invalid }`; `checked` is optimistic; `invalid` is `true` while the enclosing `Field.Root` shows an error (`data-invalid`), `false` outside a Field."
+          "`SwitchState` is `{ checked, pending, disabled, readOnly, invalid }`. `checked` is optimistic. `invalid` is `true` while the enclosing `Field.Root` shows an error, and always `false` outside a Field."
         }
         owned={
-          "`type`, `role`, `checked`, `defaultChecked`, `disabled`, `aria-readonly` (while read-only), `data-checked`, `data-pending`, `data-disabled`, `data-readonly`; `aria-checked` and `readOnly` are removed, and `required` while read-only; `onChange` is merged (a `render` element's own handler runs first). Inside a `Field.Root` also `id`, `name`, `required`, `aria-invalid`, `aria-describedby` and `data-invalid`, and `disabled` / `name` / `required` default from the Field."
+          "`type`, `role`, `checked`, `defaultChecked`, `disabled`, `aria-readonly` (while read-only), `data-checked`, `data-pending`, `data-disabled`, `data-readonly`; `aria-checked` and `readOnly` are removed, and `required` while read-only; `onChange` is merged, and the handler of a `render` element runs first. Inside a `Field.Root` also `id`, `name`, `required`, `aria-invalid`, `aria-describedby` and `data-invalid`, and `disabled` / `name` / `required` default from the Field."
         }
         note={
-          "Every other `<input>` prop passes through (`name`, `required`, `form`, `id`, `autoFocus`, ...). A `render` element's own `onChange` or `onClick` runs first. `readOnly` is the library's prop (above), not the HTML attribute. There is no `transition` prop: animate the flip with CSS on `:checked`. In development a switch with no accessible name (no `<label>`, `aria-label` or `aria-labelledby`) logs a warning."
+          "Every other `<input>` prop passes through, such as `name`, `required`, `form`, `id` and `autoFocus`. There is no `transition` prop: animate the change with CSS on `:checked`. In development, a switch with no accessible name logs a warning. Name it with a `<label>`, `aria-label` or `aria-labelledby`."
         }
       />
 
@@ -125,7 +134,7 @@ export function SwitchPage() {
             "`data-checked`",
             "Switch",
             "`:checked`",
-            "Optimistic checked state. Identical, because the DOM holds the optimistic value.",
+            "Optimistic checked state. The two always agree.",
           ],
           ["`data-pending`", "Switch", "–", "`checkedChangeAction` is in flight."],
           [
@@ -150,8 +159,8 @@ export function SwitchPage() {
         ]}
       />
       <p>
-        Data attributes are still emitted so that a wrapper can use them; on a wrapper,{" "}
-        <code>:has(:checked)</code> works without JavaScript.
+        A wrapper around the Switch can use <code>:has(:checked)</code>, which works without
+        JavaScript.
       </p>
 
       <h3 id="keyboard-and-aria">Keyboard and ARIA</h3>
@@ -170,16 +179,15 @@ export function SwitchPage() {
       />
       <ul>
         <li>
-          The library installs no key handler. Every activation reaches it as a native{" "}
+          The library installs no key handler, because the browser turns every activation into a{" "}
           <code>click</code>.
         </li>
         <li>
-          <code>role="switch"</code> on a checkbox input is allowed by ARIA in HTML.{" "}
-          <code>aria-checked</code> is never set (it is forbidden on native inputs): the native
-          checked state is the ARIA state, and since it is the optimistic value, assistive
-          technology hears the flip at once.
+          Assistive technology hears the change at once, because it reads the native checked state,
+          which is the optimistic value. The Switch never sets <code>aria-checked</code>, which is
+          not allowed on a native input.
         </li>
-        <li>Keep the label stable: the state is already conveyed.</li>
+        <li>Keep the label the same in both states. The state is already announced.</li>
         <li>
           The input is not disabled while pending. A second click reverses the first; the latest
           wins.
@@ -189,40 +197,37 @@ export function SwitchPage() {
       <BehaviourSection
         id="transition-types"
         summary={
-          "`fsui-switch` plus `fsui-switch-check` or `fsui-switch-uncheck`, the kinds of every `checked` state (Checkbox, CheckboxGroup, `Menu.CheckboxItem`). There is no `transition` prop: a consumer's own `<ViewTransition>` keys a type map on them."
+          "`fsui-switch`, with `fsui-switch-check` or `fsui-switch-uncheck`. The Switch has no `transition` prop. Use the types in a map on your own `<ViewTransition>`."
         }
       />
 
       <BehaviourSection
         id="optimistic-and-pending"
         summary={
-          "The native input renders the optimistic state, so `:checked` and `data-checked` change at the click and assistive technology hears it at once. `data-pending` is on the Switch while `checkedChangeAction` is in flight. Animate the flip with CSS on `:checked`; your own `<ViewTransition>` around content next to the Switch can animate the commit that ends the action."
+          "`:checked` and `data-checked` change at the click, and assistive technology hears the new state at once. `data-pending` is on the Switch while `checkedChangeAction` runs. Animate the change with CSS on `:checked`."
         }
       >
-        <h4>Walkthrough</h4>
+        <h4>What happens on a click</h4>
         <ol>
           <li>
-            Click: the browser flips the input; the Switch dispatches{" "}
-            <code>checkedChangeAction(next, {'{ reason: "activate" }'})</code> in its transition;{" "}
-            <code>data-checked</code> and <code>data-pending</code> update in the same frame.
+            The user clicks. The browser changes the input, and the Switch calls{" "}
+            <code>{'checkedChangeAction(next, { reason: "activate" })'}</code>.{" "}
+            <code>data-checked</code> and <code>data-pending</code> change at the same time.
           </li>
           <li>
-            Resolve: uncontrolled, the value is committed; controlled, the parent's{" "}
-            <code>checked</code> decides. <code>data-pending</code> goes.
+            If the action resolves, <code>data-pending</code> goes away. An uncontrolled Switch
+            commits the value. A controlled one shows your <code>checked</code>.
           </li>
           <li>
-            Reject: the optimistic value reverts, React writes the old <code>checked</code> back to
-            the input, and the error reaches the nearest Error Boundary (the "Beta features" row
-            above).
+            If it rejects, the input shows the old value again, and the error reaches the nearest
+            Error Boundary. The "Beta features" row above does this.
           </li>
         </ol>
         <p>
-          The input shows the optimistic value because react-dom restores a controlled input after
-          every event (<a href="/concepts/browser-owned-state#native-inputs">Native inputs</a>). So{" "}
-          <code>details.event.preventDefault()</code> is not a veto: it makes the browser undo the
-          click after React has rendered it, and the input disagrees with <code>data-checked</code>{" "}
-          while the action is pending (development warning). To veto, use controlled mode and do not{" "}
-          <a href="/concepts/action-props#adopt">adopt</a> the value.
+          Do not call <code>details.event.preventDefault()</code> to veto a change. The browser
+          would undo the click, and the input would then disagree with <code>data-checked</code>{" "}
+          while the action is pending. In development, this logs a warning. To veto, use controlled
+          mode and do not <a href="/concepts/action-props#adopt">adopt</a> the value.
         </p>
       </BehaviourSection>
 
@@ -234,29 +239,28 @@ export function SwitchPage() {
       <BehaviourSection
         id="browser-owned-state"
         summary={
-          'A native `<input>`: the browser flips it before any JavaScript runs. A form reset and clicks before hydration reach `checkedChangeAction` with `reason: "platform"`.'
+          'The browser changes a native `<input>` before any JavaScript runs. A form reset and clicks before hydration reach `checkedChangeAction` with `reason: "platform"`.'
         }
       >
         <h4 id="the-platform-paths">
           The <a href="/concepts/browser-owned-state#platform-path">platform paths</a>
         </h4>
         <p>
-          The library owns <code>checked</code>, but the browser can still change it on its own.
-          Both cases reach <code>checkedChangeAction</code> with <code>reason: "platform"</code>:
+          The browser can change the Switch without a click that the library hears. Both cases reach{" "}
+          <code>checkedChangeAction</code> with <code>{'reason: "platform"'}</code>:
         </p>
         <ul>
           <li>
-            <strong>Form reset:</strong> a reset button, <code>form.reset()</code>, or React's
-            automatic reset after a successful <code>&lt;form action&gt;</code>. Uncontrolled, the
-            reset target is the latest <code>defaultChecked</code> (so a form re-rendered with saved
-            data resets to it, as in the example). Controlled, the browser resets to the mount-time
-            value and the change is offered to the parent, which adopts it or not; the input then
-            follows the parent.
+            <strong>A form reset</strong>, from a reset button, from <code>form.reset()</code> or
+            from React's automatic reset after a successful <code>{"<form action>"}</code>. An
+            uncontrolled Switch returns to the latest <code>defaultChecked</code>, so a form that
+            was re-rendered with saved data resets to that data. For a controlled Switch, the action
+            receives the value that it had when it mounted, and you decide whether to adopt it.
           </li>
           <li>
-            <strong>Clicks before hydration</strong> (and Firefox restoring form state on reload):
-            the server-rendered input works natively; on hydration the Switch finds the DOM differs
-            from its state and dispatches once, with no event.
+            <strong>A click before hydration</strong>, or form state that Firefox restored on
+            reload. When the Switch hydrates, it finds that the DOM differs from its state and
+            dispatches once, with no event.
           </li>
         </ul>
       </BehaviourSection>
@@ -264,7 +268,7 @@ export function SwitchPage() {
       <BehaviourSection
         id="before-hydration"
         summary={
-          'A native checkbox: clicking, Space, labels, `required` and form submission work. On hydration a changed value is reconciled with one `checkedChangeAction` call (`reason: "platform"`).'
+          'Clicking, Space, labels, `required` and form submission work, because it is a native checkbox. If the user changed the Switch before hydration, it calls `checkedChangeAction` once, with `reason: "platform"`.'
         }
       >
         <h4>Plain HTML</h4>
@@ -278,22 +282,34 @@ export function SwitchPage() {
   Email notifications
 </label>`}</CodeBlock>
         <p>
-          <code>role="switch"</code> gives switch semantics in every engine. To draw it as a switch,
-          set <code>appearance: none</code> and style it on <code>:checked</code>,{" "}
-          <code>:disabled</code> and <code>:focus-visible</code>. The HTML <code>switch</code>{" "}
-          attribute only changes the look: it draws a native switch in Safari 17.4+ and nowhere else
-          (not in Chrome or Firefox, and not yet in the HTML standard). If you add it, write{" "}
-          <code>switch=""</code>: react-dom drops <code>true</code> for an attribute it does not
-          know, and <code>@types/react</code> does not type it.
+          <code>{'role="switch"'}</code> gives it the semantics of a switch in every engine. To draw
+          it as a switch, set <code>appearance: none</code>, and style it on <code>:checked</code>,{" "}
+          <code>:disabled</code> and <code>:focus-visible</code>.
         </p>
         <p>
-          Compared with <code>&lt;Switch&gt;</code>, the plain input has no{" "}
-          <code>checkedChangeAction</code>, so no transition, <code>data-pending</code> or rollback
-          on rejection; no <code>data-checked</code> / <code>data-disabled</code>; no React state
-          that tracks it (clicks before hydration and form resets live only in the DOM); and no{" "}
-          <a href="/components/field">Field</a> integration (the Field's id, label, description,
-          invalid and required state must be wired by hand).
+          The HTML <code>switch</code> attribute changes only the look, and only in Safari 17.4 and
+          later. If you add it, write <code>{'switch=""'}</code>, because React drops{" "}
+          <code>true</code> for an attribute that it does not know. <code>@types/react</code> has no
+          type for it.
         </p>
+        <p>
+          Compared with <code>{"<Switch>"}</code>, the native input lacks the following:
+        </p>
+        <ul>
+          <li>
+            <code>checkedChangeAction</code>, so there is no transition, no{" "}
+            <code>data-pending</code> and no rollback.
+          </li>
+          <li>
+            <code>data-checked</code> and <code>data-disabled</code>. Use <code>:checked</code> and{" "}
+            <code>:disabled</code>.
+          </li>
+          <li>React state. A change by the user is only in the DOM.</li>
+          <li>
+            The integration with <a href="/components/field">Field</a>. You must connect the id,
+            label, description and error by hand.
+          </li>
+        </ul>
       </BehaviourSection>
 
       <h3 id="forms">Forms</h3>
@@ -301,14 +317,14 @@ export function SwitchPage() {
         <SwitchForm />
       </Example>
       <p>
-        A Switch with a <code>name</code> posts <code>name=value</code> when checked, exactly like a
-        checkbox. No change action is needed for that.
+        A Switch with a <code>name</code> posts <code>name=value</code> when it is checked, like a
+        checkbox. It needs no action for that.
       </p>
 
       <h4>Server Functions and forms</h4>
       <p>
         The Switch's own action and the{" "}
-        <a href="/concepts/action-props#form-channel">form channel</a> are independent. A Server
+        <a href="/concepts/action-props#form-channel">form's action</a> are independent. A Server
         Component can use either, or both on the same Switch:
       </p>
       <CodeBlock>{`// Autosave on change: a per-switch action with data-pending.
@@ -333,8 +349,8 @@ export function SwitchPage() {
         ]}
       />
       <p>
-        "Submit on change" is{" "}
-        <code>checkedChangeAction={"{() => formRef.current?.requestSubmit()}"}</code>.
+        To submit the form on every change, use{" "}
+        <code>{"checkedChangeAction={() => formRef.current?.requestSubmit()}"}</code>.
       </p>
       <p>
         A Switch with no action and no <code>checked</code> is a working native input before

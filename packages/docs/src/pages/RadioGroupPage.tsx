@@ -15,12 +15,10 @@ export function RadioGroupPage() {
       description="A radio group of native <input type=radio> in a <fieldset>: native keyboard and forms, an async valueChangeAction, optimistic checked state and data-pending."
     >
       <p className="page-intro">
-        A radio group (WAI-ARIA Radio Group pattern, native radio variant): a{" "}
-        <code>&lt;fieldset&gt;</code> of real <code>&lt;input type="radio"&gt;</code> elements. The
-        platform supplies the single Tab stop, arrow keys (wrapping, and swapped under{" "}
-        <code>direction: rtl</code>, except in Safari), forms and validation. The library adds one
-        thing: the checked value is changed through <code>valueChangeAction</code> in a transition,
-        with optimistic feedback and <code>data-pending</code>.
+        A RadioGroup is a <code>{"<fieldset>"}</code> of real <code>{'<input type="radio">'}</code>{" "}
+        elements. It follows the WAI-ARIA Radio Group pattern. The browser provides the single Tab
+        stop, the arrow keys, forms and validation. The library adds <code>valueChangeAction</code>,
+        which runs in a transition, with optimistic feedback and <code>data-pending</code>.
       </p>
 
       <Example file="RadioGroupTheme.tsx" css="radio-group.css">
@@ -44,23 +42,22 @@ export function RadioGroupPage() {
       <ul>
         <li>
           <strong>
-            Root is a <code>&lt;fieldset role="radiogroup"&gt;</code>
-          </strong>
-          : the legend names it, <code>disabled</code> reaches every radio natively, and it finds
-          the form for resets. A <code>render</code> element must stay a{" "}
-          <code>&lt;fieldset&gt;</code>.
+            Root is a <code>{'<fieldset role="radiogroup">'}</code>.
+          </strong>{" "}
+          Its <code>{"<legend>"}</code> names it, and its <code>disabled</code> reaches every radio.
+          A <code>render</code> element must also be a <code>{"<fieldset>"}</code>.
         </li>
         <li>
           <strong>
-            Label is the <code>&lt;legend&gt;</code>
-          </strong>{" "}
-          and must be the Root's first child. Its function children receive the Root's state, so a
-          group-level pending indicator goes there.
+            Label is the <code>{"<legend>"}</code>
+          </strong>
+          , and must be the first child of the Root. Its <code>children</code> function receives the
+          Root's state, so it is a good place for a pending indicator.
         </li>
         <li>
-          <strong>Item is the radio itself</strong>, a void element. There is no Indicator part:
-          style the input with <code>appearance: none</code> and <code>::before</code>, or use{" "}
-          <code>accent-color</code>. Each Item's text label is your own <code>&lt;label&gt;</code>.
+          <strong>Item is the radio itself.</strong> There is no Indicator part: style the input
+          with <code>appearance: none</code> and <code>::before</code>, or use{" "}
+          <code>accent-color</code>. The text of each Item is your own <code>{"<label>"}</code>.
         </li>
       </ul>
 
@@ -74,14 +71,14 @@ export function RadioGroupPage() {
             name: "value",
             type: "V | null",
             description:
-              "Controlled checked value; `null` checks nothing. undefined means uncontrolled. `V` is the item value type: a declared union you pass is kept, a literal is `string` ([Typed values](/concepts/action-props#typed-values)).",
+              "Controlled checked value; `null` checks nothing. undefined means uncontrolled. `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
           },
           {
             name: "defaultValue",
             type: "V | null",
             default: "null",
             description:
-              "Initial value in uncontrolled mode. Also what a form reset returns to: the latest value is mirrored into the radios' `defaultChecked`. An unchecked group is the HTML default, so leaving both out is fine.",
+              "Initial value in uncontrolled mode. A form reset returns to the latest value of this prop. You can leave out both this and `value`: nothing is then checked, as in HTML.",
           },
           {
             name: "valueChangeAction",
@@ -127,7 +124,7 @@ export function RadioGroupPage() {
             type: "boolean",
             default: "false",
             description:
-              'The checked radio stays checked, or the enclosing `Field.Root`\'s: every radio stays focusable and the group is submitted, but no click, Space, label or arrow checks another radio (each click is cancelled, so no `input` or `change` fires) and nothing dispatches. The arrows still move focus, and the checked radio stays the Tab stop. Renders `aria-readonly="true"` on the radiogroup (the radios have no such state) and `data-readonly` on every part; native `required` is not rendered. A radio checked before hydration is unchecked again at mount.',
+              'The user cannot change the group, but every radio stays focusable and the group is submitted. A click or Space does nothing and dispatches nothing. The arrow keys move focus only. The `readOnly` of the enclosing `Field.Root` has the same effect. Renders `aria-readonly="true"` on the Root and `data-readonly` on every part. `required` is not rendered. A change made before hydration is undone at mount.',
           },
           {
             name: "form",
@@ -143,13 +140,13 @@ export function RadioGroupPage() {
       />
       <PartFacts
         state={
-          "`RadioGroupRootState` is `{ value, pending, disabled, invalid, required, readOnly }`; `value` is optimistic; `invalid` is `true` while the enclosing `Field.Root` shows an error (`data-invalid`), `false` outside a Field; `required` is the prop or the Field's."
+          "`RadioGroupRootState` is `{ value, pending, disabled, invalid, required, readOnly }`. `value` is optimistic. `invalid` is `true` while the enclosing `Field.Root` shows an error, and always `false` outside a Field. `required` is the prop or the Field's."
         }
         owned={
           '`role` (`"radiogroup"`), `aria-required`, `aria-readonly` (while read-only), `disabled`, `form`, `data-pending`, `data-disabled`, `data-readonly`. Inside a `Field.Root` also `aria-labelledby`, `aria-describedby`, `aria-invalid` and `data-invalid`.'
         }
         note={
-          "Other fieldset props pass through (`aria-label` for a group without a Label, for example). In development a group with no accessible name (no `Label`, `Field.Label`, `aria-label` or `aria-labelledby`) logs a warning. A disabled group (its own prop or the Field's) is not submitted."
+          "Other fieldset props pass through, such as `aria-label` for a group without a Label. In development, a group with no accessible name logs a warning. Name it with a `Label`, a `Field.Label`, `aria-label` or `aria-labelledby`. A disabled group is not submitted."
         }
       />
 
@@ -176,7 +173,7 @@ export function RadioGroupPage() {
             name: "value",
             type: "V",
             description:
-              "Required. The value this radio checks, unique within the Root; submitted as the form value. `V` is `string` unless you pass a type argument, which checks the value ([Typed values](/concepts/action-props#typed-values)).",
+              "Required. The value this radio checks, unique within the Root; submitted as the form value. Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-props#typed-values)).",
           },
           {
             name: "disabled",
@@ -197,10 +194,10 @@ export function RadioGroupPage() {
           "`RadioGroupItemState` is `{ value, checked, pending, disabled, readOnly }`; `checked` is optimistic, `pending` is true on the radio the user is waiting on, and `disabled` includes `Root disabled`."
         }
         owned={
-          "`type`, `name`, `value`, `checked`, `defaultChecked` (never rendered), `disabled`, `form`, `required` (not rendered while read-only), `readOnly` (removed), `data-checked`, `data-pending`, `data-disabled`, `data-readonly`; `onChange` is merged (a `render` element's own handler runs first)."
+          "`type`, `name`, `value`, `checked`, `defaultChecked` (never rendered), `disabled`, `form`, `required` (not rendered while read-only), `readOnly` (removed), `data-checked`, `data-pending`, `data-disabled`, `data-readonly`; `onChange` is merged, and the handler of a `render` element runs first."
         }
         note={
-          "`id` and other input props pass through. `readOnly` is not accepted (a type error): read-only is the Root's, and one choice that cannot be picked is `disabled`. There is no `transition` prop: animate the check with CSS on `:checked`."
+          "`id` and other input props pass through. `readOnly` belongs to the Root. For one choice that cannot be picked, use `disabled`. There is no `transition` prop: animate the check with CSS on `:checked`."
         }
       />
 
@@ -253,7 +250,7 @@ export function RadioGroupPage() {
 .group[data-pending] { cursor: progress; }`}</CodeBlock>
 
       <h3 id="keyboard-and-aria">Keyboard and ARIA</h3>
-      <p>Everything here is the browser's; the library installs no key handler.</p>
+      <p>The browser handles all keys. The library installs no key handler.</p>
       <Table
         head={["Key", "Behaviour", "Dispatches"]}
         rows={[
@@ -283,28 +280,26 @@ export function RadioGroupPage() {
       />
       <ul>
         <li>
-          No Home/End (not in the APG Radio Group pattern) and no <code>orientation</code> prop:
-          native radios honour all four arrows whatever the layout.
+          There is no <code>orientation</code> prop, because native radios respond to all four arrow
+          keys in any layout. Home and End do nothing.
         </li>
         <li>
-          Safari (WebKit) neither wraps at the ends of the group nor mirrors ArrowLeft / ArrowRight
-          under RTL: Right and Down always go to the next radio in document order, Left and Up to
-          the previous one, and a press past the end does nothing (and dispatches nothing). This is
-          the platform's behaviour; the library deliberately adds no key handler to change it (see{" "}
-          <a href="/concepts/direction-and-locales">Direction and locales</a>).
+          Safari differs in two ways: the arrow keys do not wrap at the ends of the group, and
+          ArrowLeft and ArrowRight do not swap in an RTL page. This is how native radios behave
+          there, so the library does not change it. See{" "}
+          <a href="/concepts/direction-and-locales#engine-differences">Direction and locales</a>.
         </li>
         <li>
-          The checked state assistive technology reads is the optimistic one, so a new choice is
-          announced at once. A rollback is silent; add an <code>aria-live</code> region if a slow
-          action may fail.
+          Assistive technology hears the optimistic state, so a new choice is announced at once. A
+          rollback is silent, so add an <code>aria-live</code> region if a slow action may fail.
         </li>
         <li>
-          The library never moves focus, not even on rollback: focus stays on the radio the user
-          reached, and the checked radio is the group's Tab stop again.
+          The library never moves focus. After a rollback, focus stays on the radio that the user
+          reached, and the checked radio is the Tab stop again.
         </li>
         <li>
-          No <code>aria-checked</code> (forbidden on native inputs) and no <code>tabindex</code>{" "}
-          (the browser does the roving).
+          The library sets no <code>aria-checked</code>, which is not allowed on a native input, and
+          no <code>tabindex</code>.
         </li>
       </ul>
       <Example file="RadioGroupRtl.tsx" css="radio-group.css">
@@ -314,39 +309,40 @@ export function RadioGroupPage() {
       <BehaviourSection
         id="transition-types"
         summary={
-          "`fsui-radio-group` (no kind: every change checks one radio). No part has a `transition` prop: a consumer's own `<ViewTransition>` around dependent content keys a type map on it."
+          "`fsui-radio-group`. No part has a `transition` prop. Use the types in a map on your own `<ViewTransition>`."
         }
       />
 
       <BehaviourSection
         id="optimistic-and-pending"
         summary={
-          "The checked radio is the optimistic value, rendered into the native inputs. `data-pending` is on the Root while `valueChangeAction` is in flight, and on the Item being checked. Animate the check with CSS on `:checked`; your own `<ViewTransition>` around dependent content animates the commit that settles an action or rolls it back."
+          "The checked radio is the optimistic value. `data-pending` is on the Root while `valueChangeAction` runs, and on the Item that is being checked. Animate the check with CSS on `:checked`."
         }
       >
-        <h4>Walkthrough</h4>
+        <h4>What happens on a click</h4>
         <ol>
           <li>
-            Click Dark (or arrow to it): the browser checks it and unchecks the old radio; the group
-            dispatches <code>valueChangeAction("dark", {'{ reason: "activate" }'})</code> in the
-            Root's transition. The Root and the Dark radio get <code>data-pending</code>.
-          </li>
-          <li>Resolve: the value is committed (uncontrolled) and the attributes go.</li>
-          <li>
-            Reject: the optimistic value reverts, React writes <code>checked</code> back to the old
-            radio, and the error reaches the nearest Error Boundary.
+            The user clicks Dark. The browser checks it and unchecks the old radio. The group calls{" "}
+            <code>{'valueChangeAction("dark", { reason: "activate" })'}</code>, and the Root and the
+            Dark radio get <code>data-pending</code>.
           </li>
           <li>
-            Arrow keys pressed quickly dispatch once per press; only the latest dispatch commits.
-            For a preference that needs no wait, do not return the promise (
-            <code>{"(next) => { void save(next); }"}</code>), or leave the value to the form submit.
+            If the action resolves, an uncontrolled group commits the value, and{" "}
+            <code>data-pending</code> goes away.
+          </li>
+          <li>
+            If it rejects, the old radio is checked again, and the error reaches the nearest Error
+            Boundary.
+          </li>
+          <li>
+            If the user presses arrow keys quickly, each press dispatches, and only the latest value
+            is committed. If a save need not make the UI wait, do not return its promise:{" "}
+            <code>{"(next) => { void save(next); }"}</code>.
           </li>
         </ol>
         <p>
-          The radios show the optimistic value because react-dom restores controlled inputs after
-          every event (<a href="/concepts/browser-owned-state#native-inputs">Native inputs</a>), so{" "}
-          <code>details.event.preventDefault()</code> is not a veto; a controlled parent vetoes by
-          not adopting the value.
+          <code>details.event.preventDefault()</code> does not veto the change. To veto, use
+          controlled mode and do not <a href="/concepts/action-props#adopt">adopt</a> the value.
         </p>
       </BehaviourSection>
 
@@ -358,14 +354,14 @@ export function RadioGroupPage() {
       <BehaviourSection
         id="browser-owned-state"
         summary={
-          'Native radios: the browser checks one before any JavaScript runs. A form reset and clicks before hydration are dispatched with `reason: "platform"`, once per group.'
+          'The browser checks a native radio before any JavaScript runs. A form reset and clicks before hydration are dispatched with `reason: "platform"`, once for the whole group.'
         }
       />
 
       <BehaviourSection
         id="before-hydration"
         summary={
-          'Native radios: clicking, Space, arrow keys between radios, labels, `required` and form submission work. On hydration a changed value is reconciled with one `valueChangeAction` call (`reason: "platform"`).'
+          'Clicking, Space, arrow keys, labels, `required` and form submission work, because these are native radios. If the user changed the choice before hydration, the group calls `valueChangeAction` once, with `reason: "platform"`.'
         }
       >
         <h4>Plain HTML</h4>
@@ -385,15 +381,25 @@ export function RadioGroupPage() {
 </fieldset>`}</CodeBlock>
         <p>
           The browser still provides the single Tab stop, the arrow keys, <code>required</code> and
-          submission. For a required group, do what the Root does: put <code>required</code> on
-          every radio and <code>aria-required="true"</code> on the fieldset, so the radiogroup
-          itself is announced as required. Compared with <code>RadioGroup</code>, every radio needs
-          the shared <code>name</code> written out, and there is no <code>valueChangeAction</code>,
-          so no transition, <code>data-pending</code> or rollback on rejection; no{" "}
-          <code>data-checked</code> / <code>data-disabled</code> (use <code>:checked</code> and{" "}
-          <code>:disabled</code>); no React state that tracks it (clicks before hydration and form
-          resets live only in the DOM); and no <a href="/components/field">Field</a> integration.
+          submission. Write the shared <code>name</code> on every radio. For a required group, also
+          write <code>required</code> on every radio and <code>{'aria-required="true"'}</code> on
+          the fieldset.
         </p>
+        <p>
+          Compared with <code>RadioGroup</code>, the native markup lacks the following:
+        </p>
+        <ul>
+          <li>
+            An action, so there is no transition, no <code>data-pending</code> and no rollback.
+          </li>
+          <li>
+            Data attributes. Use <code>:checked</code> and <code>:disabled</code>.
+          </li>
+          <li>React state. A change by the user is only in the DOM.</li>
+          <li>
+            The integration with <a href="/components/field">Field</a>.
+          </li>
+        </ul>
       </BehaviourSection>
 
       <h3 id="forms">Forms</h3>
@@ -402,23 +408,21 @@ export function RadioGroupPage() {
       </Example>
       <ul>
         <li>
-          With a real <code>name</code> the group posts the checked value; <code>required</code>{" "}
-          blocks the submit until a radio is checked and every radio matches{" "}
-          <code>:user-invalid</code> after the attempt.
+          With a <code>name</code>, the group posts the checked value. <code>required</code> blocks
+          the submit until a radio is checked. After the attempt, every radio matches{" "}
+          <code>:user-invalid</code>.
         </li>
         <li>
-          <strong>Form reset</strong> (the Reset button, <code>form.reset()</code>, or React's
-          automatic reset after the action succeeds) is one dispatch for the whole group, with{" "}
-          <code>reason: "platform"</code> and the <code>reset</code> event. Uncontrolled, the target
-          is the latest <code>defaultValue</code> (here the ordered size). Controlled, the
-          mount-time value is offered to the parent, which adopts it or not. A disabled group is
-          reset too, since the form's author reset it.
+          <strong>A form reset</strong> is one dispatch for the whole group, with{" "}
+          <code>{'reason: "platform"'}</code> and the <code>reset</code> event. An uncontrolled
+          group returns to the latest <code>defaultValue</code>, which is the ordered size in this
+          example. For a controlled group, the action receives the value that it had when it
+          mounted, and you decide whether to adopt it. A disabled group is reset too.
         </li>
         <li>
-          <strong>Clicks before hydration</strong> (and Firefox restoring form state on reload) work
-          natively; on hydration the Root finds the checked radio differs from its state and
-          dispatches once, with no event. Items that hydrate later, inside a Suspense boundary,
-          trigger one more check.
+          <strong>A click before hydration</strong>, or form state that Firefox restored on reload,
+          is dispatched once, with no event, when the group hydrates. Items inside a Suspense
+          boundary that hydrates later are checked when they hydrate.
         </li>
       </ul>
 
@@ -432,9 +436,9 @@ export function RadioGroupPage() {
   <SubmitButton />
 </form>`}</CodeBlock>
       <p>
-        The <a href="/concepts/action-props#form-channel">two channels</a> are independent and may
-        be combined. An action-less group is a working native radio group before hydration and with
-        JavaScript off.
+        The group's action and the <a href="/concepts/action-props#form-channel">form's action</a>{" "}
+        are independent, and you can use both. A group without an action works before hydration and
+        without JavaScript.
       </p>
     </DocPage>
   );

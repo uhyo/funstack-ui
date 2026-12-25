@@ -16,13 +16,15 @@ export function SliderPage() {
       description="A slider on a visually hidden native <input type=range> per thumb: every step a transition, each gesture saved once with rollback, multi-thumb, vertical and RTL."
     >
       <p className="page-intro">
-        A slider (WAI-ARIA Slider and Slider (Multi-Thumb) patterns): a control for a continuous
-        value. Each thumb is a styleable element containing a visually hidden native{" "}
-        <code>&lt;input type="range"&gt;</code>, so the role, the value and bounds, every key (RTL
-        mirroring included), labels, forms and <code>disabled</code> are the platform's. The library
-        adds the styleable thumb and track, pointer dragging, several thumbs that cannot cross, and
-        the asynchronous half: a drag produces many <strong>steps</strong> and one{" "}
-        <strong>commit</strong>.
+        A Slider lets the user choose a number, or a range with several thumbs. It follows the
+        WAI-ARIA Slider patterns. Each thumb contains a visually hidden{" "}
+        <code>{'<input type="range">'}</code>, so the browser provides the role, the keys, labels
+        and forms.
+      </p>
+      <p>
+        The library adds a thumb and a track that you can style, dragging, and several thumbs that
+        cannot cross. It also separates the many <strong>steps</strong> of a drag from its one{" "}
+        <strong>commit</strong>, so that a drag saves once.
       </p>
 
       <Example file="SliderVolume.tsx" css="slider.css">
@@ -43,10 +45,10 @@ export function SliderPage() {
   </Slider.Track>
 </Slider.Root>`}</CodeBlock>
       <p>
-        The parts ship no styles, and the Thumb's span is empty, so nothing is visible until your
-        CSS sizes the parts and places them from the custom properties. The least CSS for a
-        horizontal slider, left to right (under <code>direction: rtl</code> the Thumb&apos;s{" "}
-        <code>translate</code> is <code>50% -50%</code>; class names are yours):
+        The parts ship no styles, so nothing is visible until your CSS sizes and places them. The
+        library publishes the positions as custom properties. This is the least CSS for a horizontal
+        slider, with class names of your own. For an RTL page, the Thumb's <code>translate</code> is{" "}
+        <code>50% -50%</code>.
       </p>
       <CodeBlock language="css">{`.track { position: relative; block-size: 6px; background: #ddd; }
 .fill  { position: absolute; inset-block: 0; background: royalblue;
@@ -55,44 +57,42 @@ export function SliderPage() {
          translate: -50% -50%; inline-size: 16px; block-size: 16px; border-radius: 50%; background: royalblue; }`}</CodeBlock>
       <ul>
         <li>
-          <strong>One Thumb per value</strong>, chosen by an explicit <code>index</code> (default{" "}
-          <code>0</code>). <code>value</code> / <code>defaultValue</code> is a number for one thumb
-          or an array (ascending) for several; the shape is fixed at mount.
+          <strong>One Thumb per value.</strong> Its <code>index</code> says which value it edits,
+          and defaults to <code>0</code>. For one thumb, <code>value</code> is a number. For
+          several, it is an array in ascending order. This cannot change after mount.
         </li>
         <li>
-          <strong>Thumb renders two elements</strong>: the styled <code>span</code> (
-          <code>ref</code>, <code>className</code>, <code>render</code>) and, inside it, the native
-          input (<code>inputRef</code>), which is the focusable element with role{" "}
-          <code>slider</code>. <code>aria-label</code>, <code>aria-labelledby</code>,{" "}
+          <strong>A Thumb renders two elements</strong>: a styled <code>span</code> and, inside it,
+          the native input. <code>ref</code>, <code>className</code> and <code>render</code> apply
+          to the <code>span</code>, and <code>inputRef</code> to the input. The input takes the
+          focus, and it receives <code>aria-label</code>, <code>aria-labelledby</code>,{" "}
           <code>aria-describedby</code>, <code>name</code>, <code>form</code> and{" "}
-          <code>autoFocus</code> are forwarded to the input.
+          <code>autoFocus</code>.
         </li>
         <li>
-          <strong>Several thumbs</strong> make the Root a <code>role="group"</code> named by the
-          Label; each thumb needs its own name (<code>aria-label="Minimum price"</code>). A thumb's
-          native <code>min</code> / <code>max</code> are its neighbours' values (plus{" "}
-          <code>minStepsBetweenThumbs × step</code>), so thumbs cannot cross with the pointer, the
-          keys or Home / End, and PageUp / PageDown step 10 % of that narrower range. The value is
-          typed <code>readonly number[]</code>; the actions receive a fresh <code>number[]</code>{" "}
-          each call, so a Server Function typed <code>(next: number[])</code> fits.
+          <strong>Several thumbs need several names.</strong> The Root is then a{" "}
+          <code>{'role="group"'}</code> that the Label names, and each thumb needs its own name,
+          such as <code>{'aria-label="Minimum price"'}</code>. Thumbs cannot cross: the bounds of
+          each thumb are the values of its neighbours, moved in by{" "}
+          <code>minStepsBetweenThumbs</code>.
         </li>
         <li>
-          <strong>Nothing is positioned by the library.</strong> It publishes{" "}
-          <code>--slider-value</code> on each Thumb and <code>--slider-start</code>,{" "}
-          <code>--slider-end</code>, <code>--slider-value-&lt;i&gt;</code> on the Root (inherited);
-          your CSS places the fill and the thumbs (see <code>slider.css</code> above).
+          <strong>Your CSS places the thumbs and the fill.</strong> Use <code>--slider-value</code>{" "}
+          on each Thumb, and <code>--slider-start</code>, <code>--slider-end</code> and{" "}
+          <code>{"--slider-value-<i>"}</code> on the Root. See <code>slider.css</code> above.
         </li>
         <li>
-          The default value is the platform's: the midpoint, snapped to <code>step</code> (Base UI
-          and Radix default to <code>min</code>).
+          <strong>The default value is the midpoint</strong>, snapped to <code>step</code>, as for a
+          native range input.
         </li>
       </ul>
 
       <h3 id="how-it-works">How it works</h3>
       <h4>Two actions: steps and commits</h4>
       <p>
-        A <strong>step</strong> is one value change; a <strong>commit</strong> here is the gesture's
-        save through <code>valueCommitAction</code>, not React's{" "}
+        A drag consists of many steps and one commit, and each has its own action. A{" "}
+        <strong>step</strong> is one change of the value. The <strong>commit</strong> is the save at
+        the end of the gesture. It is not React's{" "}
         <a href="/concepts/transitions#commit">render commit</a>.
       </p>
       <Table
@@ -100,45 +100,45 @@ export function SliderPage() {
         rows={[
           [
             "Called",
-            'On every step: the press, each pointer move and the release position, each key press, a form reset, a value found at hydration, and the revert after a failed save (`reason: "dismiss"`, uncontrolled).',
+            'On every step: the press, each pointer move and each key press. Also for a form reset and for a value found at hydration. If a save of an uncontrolled slider fails, it is called once more with the old value and `reason: "dismiss"`.',
             "Once per gesture: pointer release, each key press, a form reset, a value found at hydration.",
           ],
           [
-            "Lane",
-            "A transition of its own: a controlled parent's `setValue(next)` in the synchronous prefix renders interruptibly.",
+            "Runs in",
+            "A transition of its own. If you set your state in it, React can interrupt that render for the next step.",
             "The Root's commit transition, with `useOptimistic`.",
           ],
           [
             "Pending",
-            "`data-pending` while a step is in flight (including the Suspense wait of what it renders). Without a `valueChangeAction` a step starts no transition and is never pending.",
+            "`data-pending` while a step's action runs, including a Suspense wait. Without a `valueChangeAction`, a step is never pending.",
             "`data-pending` on the Root and the moved thumb until the save settles.",
           ],
           [
             "Uncontrolled state",
             "Not written.",
-            "Written when it resolves; reverts to the value before the gesture if it rejects.",
+            "Written when the action resolves. If it rejects, the slider returns to the value before the gesture.",
           ],
           [
             "Meant for",
-            "Adopting the value in a controlled parent, a live preview, cheap synchronous work.",
+            "Setting your state in controlled mode, a live preview, and cheap synchronous work.",
             "Saving: a Server Function, a fetch, `requestSubmit()`.",
           ],
         ]}
       />
       <Callout title="The save goes in valueCommitAction">
         <p>
-          A drag is dozens of steps, and an awaited action holds every transition in the app (
-          <a href="/concepts/action-props#pending-actions-hold-transitions">Action props</a>). Keep{" "}
-          <code>valueChangeAction</code> cheap and put the network call in{" "}
-          <code>valueCommitAction</code>, which runs once per gesture.
+          Keep <code>valueChangeAction</code> cheap, and put the network call in{" "}
+          <code>valueCommitAction</code>. A drag has dozens of steps, and an awaited action{" "}
+          <a href="/concepts/action-props#pending-actions-hold-transitions">
+            holds every transition in the app
+          </a>
+          . The commit runs once per gesture.
         </p>
       </Callout>
       <p>
-        The thumb under the pointer is <strong>urgent</strong>: it moves in the same event, while a
-        controlled parent's update and the save run in transitions. What the thumbs show is the
-        value the gesture reached while a pointer is captured or anything is in flight, and the
-        optimistic value otherwise, so the thumb never snaps back between two moves, and slides back
-        only when a save fails or a controlled parent does not adopt the value.
+        The thumb moves in the same event as the pointer, whatever your actions do. It never jumps
+        back between two moves. It slides back only when a save fails, or when you do not adopt the
+        value of a controlled slider.
       </p>
 
       <h3 id="props">Props</h3>
@@ -158,7 +158,7 @@ export function SliderPage() {
             type: "number | readonly number[]",
             default: "midpoint",
             description:
-              "Initial value in uncontrolled mode; also the form-reset target (the latest value). Default `min + (max - min) / 2`, snapped to `step`.",
+              "Initial value in uncontrolled mode. The default is `min + (max - min) / 2`, snapped to `step`. A form reset returns to the latest value of this prop.",
           },
           {
             name: "valueChangeAction",
@@ -205,7 +205,7 @@ export function SliderPage() {
             name: "getAriaValueText",
             type: "(value: number, index: number) => string",
             description:
-              "`aria-valuetext` for each thumb, from the value it shows. For values whose number alone is not meaningful.",
+              "Returns the `aria-valuetext` of each thumb from its value. Use it when the number alone does not say enough.",
           },
           {
             name: "name",
@@ -223,14 +223,14 @@ export function SliderPage() {
             type: "boolean",
             default: "false",
             description:
-              "Disables every input (not submitted) and the pointer. An ancestor `<fieldset disabled>` does the same (the pointer reads the inputs' `:disabled`), but `data-disabled` and `state.disabled` stay this prop's.",
+              "Disables every input and the pointer. The values are not submitted. An ancestor `<fieldset disabled>` does the same, but does not set `data-disabled` and `state.disabled`.",
           },
           {
             name: "readOnly",
             type: "boolean",
             default: "false",
             description:
-              "Every input stays focusable and is submitted, and nothing steps or commits, or the enclosing `Field.Root`'s: the pointer does nothing, the keys that move a range (the arrows, Home, End, Page Up, Page Down, with a modifier too) are cancelled, and a native change that arrives anyway (an assistive technology's increment) is written back. Renders `aria-readonly=\"true\"` on every input and `data-readonly` on every part. Turning it on during a drag ends the stepping: the gesture commits where it stopped. A key pressed before hydration is undone at mount.",
+              'The user cannot change the slider, but every input stays focusable and is submitted. The pointer and the keys do nothing. The `readOnly` of the enclosing `Field.Root` has the same effect. Renders `aria-readonly="true"` on every input and `data-readonly` on every part. If you turn it on during a drag, the drag ends and commits its current value. A change made before hydration is undone at mount.',
           },
           ...functionProps(
             "SliderRootState<T>",
@@ -241,13 +241,13 @@ export function SliderPage() {
       />
       <PartFacts
         state={
-          "`SliderRootState<T>` is `{ value, values, pending, dragging, orientation, disabled, readOnly, invalid, min, max, step }`; `invalid` is `true` while the enclosing `Field.Root` shows an error (`data-invalid` on the Root and the Thumbs), `false` outside a Field; `T` is `number` or `readonly number[]`, inferred from `value` / `defaultValue`; `value` is the shown value and `values` the same as an array."
+          "`SliderRootState<T>` is `{ value, values, pending, dragging, orientation, disabled, readOnly, invalid, min, max, step }`. `value` is the value that the slider shows, a number or an array like the prop, and `values` is always an array. `invalid` is `true` while the enclosing `Field.Root` shows an error, and always `false` outside a Field."
         }
         owned={
           '`role` (`"group"` with several thumbs), `aria-labelledby` (the Label\'s id while a Label is mounted and there are several thumbs; merged with yours), `data-pending`, `data-dragging`, `data-orientation`, `data-disabled`, `data-readonly`, and the `--slider-*` custom properties in `style` (your entries win).'
         }
         note={
-          'Details are `{ reason, thumb, valid, event }`: `valid` is `true` unless the Field\'s `validate` rejects the value (a range is never invalid natively; see [details.valid](/components/field#details-valid)); `reason` is `"activate"`, `"platform"` (a form reset, a value found at hydration) or `"dismiss"` (the revert after a failed save, steps only), and `thumb` the index that moved (`null` on platform paths and the revert). There is no `transition` prop on any part.'
+          'Details are `{ reason, thumb, valid, event }`. `reason` is `"activate"`, `"platform"` for a form reset or a value found at hydration, or `"dismiss"` for the step after a failed save. `thumb` is the index of the thumb that moved, or `null` if the user did not move one. `valid` is `false` only if the Field\'s `validate` rejects the value ([details.valid](/components/field#details-valid)). No part has a `transition` prop.'
         }
       />
 
@@ -278,7 +278,7 @@ export function SliderPage() {
             name: "aria-label, aria-labelledby, aria-describedby",
             type: "string",
             description:
-              "Forwarded to the input. Every thumb of a multi-thumb slider needs a name, and a single thumb needs one from these, a `Slider.Label` or a `Field.Label` (development warnings).",
+              "Forwarded to the input. Every thumb needs a name. A single thumb can also get it from a `Slider.Label` or a `Field.Label`. In development, a missing name logs a warning.",
           },
           {
             name: "inputRef",
@@ -292,7 +292,7 @@ export function SliderPage() {
           },
           ...functionProps(
             "SliderThumbState",
-            "Rendered inside the styled element, next to the input (an icon, a value bubble).",
+            "Rendered inside the styled element, next to the input. For example, an icon or a bubble with the value.",
           ),
           renderProp("span", "SliderThumbState"),
         ]}
@@ -304,7 +304,7 @@ export function SliderPage() {
         owned={
           "on the styled element: `onPointerDown`, `data-index`, `data-orientation`, `data-dragging`, `data-pending`, `data-disabled`, `data-readonly`, and `--slider-value` / `touch-action` in `style` (your entries win). On the input: every attribute (`type`, `min`, `max`, `step`, `value`, `aria-valuetext`, `aria-readonly`, …) except `aria-label`, `aria-labelledby`, `aria-describedby`, `name`, `form` and `autoFocus`, which are yours."
         }
-        note={"A `render` element never touches the input."}
+        note={"A `render` element replaces the styled `span`, never the input."}
       />
 
       <h4>
@@ -321,7 +321,7 @@ export function SliderPage() {
           "Track: `onPointerDown`, `data-orientation`, `data-dragging`, `data-disabled`, `data-readonly`, and `touch-action` in `style` (your entry wins); Indicator: `data-orientation`, `data-dragging`, `data-disabled`, `data-readonly`."
         }
         note={
-          "A press on the Track moves the nearest thumb, focuses its input and starts dragging it; its box is the reference for the pointer maths. When two thumbs share a value (stacked), the one that can move toward the pointer moves, whichever of them was pressed; a press exactly on the value lets the first move decide. The commit uses the release position. The Indicator renders no position: place it from `--slider-start` / `--slider-end`."
+          "A press on the Track moves the nearest thumb, focuses its input and starts a drag. If two thumbs have the same value, the one that can follow the pointer moves. Place the Indicator with `--slider-start` and `--slider-end`."
         }
       />
 
@@ -337,7 +337,7 @@ export function SliderPage() {
           "`id`, `htmlFor`, `data-disabled`, `data-readonly`, `data-pending`, `data-dragging`, `data-orientation`, `data-invalid` (the Root's)."
         }
         note={
-          "The Label must stay a `<label>` with one thumb (it names the input through `for`); with several thumbs the Root is named by the Label's id. Its state is not tied to the Root's value type: `value` is typed `number | readonly number[]`; narrow it with `<Slider.Label<number>>` or read `values`."
+          "With one thumb, the Label must stay a `<label>`, because it names the input through `for`. With several, it names the Root. The type of its state's `value` is `number | readonly number[]`. To narrow it, write `<Slider.Label<number>>`, or read `values`."
         }
       />
 
@@ -360,7 +360,7 @@ export function SliderPage() {
         state={"`SliderValueState` is the Root's state plus `index`."}
         owned={"none."}
         note={
-          "The Value is a plain `span`, not `<output>`: a live region that updates on every step would chatter, and the slider already exposes its value. Narrow `value` with `<Slider.Value<number>>` or read `values`."
+          "The Value is a plain `span` and not an `<output>`, because a live region would announce every step. The slider already exposes its value. To narrow the type of `value`, write `<Slider.Value<number>>`, or read `values`."
         }
       />
 
@@ -371,7 +371,7 @@ export function SliderPage() {
           [
             "`data-pending`",
             "Root",
-            "A step (with a `valueChangeAction`) or commit is in flight. Even a synchronous step action makes each pointer move a short pending render; for a spinner use `[data-pending]:not([data-dragging])`.",
+            "The action of a step or of a commit is running. Even a synchronous step action makes it flash on each pointer move, so for a spinner use `[data-pending]:not([data-dragging])`.",
           ],
           ["`data-pending`", "Thumb", "The Root is pending and this is the thumb that moved."],
           ["`data-pending`", "Label", "The Root's `pending`."],
@@ -396,25 +396,25 @@ export function SliderPage() {
 
       <h3 id="keyboard-and-aria">Keyboard and ARIA</h3>
       <p>
-        Every key is the browser's, except ArrowLeft / ArrowRight on vertical and on RTL sliders,
-        which the library normalises.
+        The browser handles the keys. The exception is ArrowLeft and ArrowRight on vertical sliders
+        and in RTL pages, where the browsers differ and the library handles them.
       </p>
       <Table
         head={["Key", "Horizontal", "Vertical"]}
         rows={[
           [
             "ArrowRight / ArrowUp",
-            "+ step (ArrowRight is − step under `direction: rtl`, by the library).",
+            "+ step (− step for ArrowRight under `direction: rtl`).",
             "+ step (ArrowRight by the library).",
           ],
           [
             "ArrowLeft / ArrowDown",
-            "− step (ArrowLeft is + step under `direction: rtl`, by the library).",
+            "− step (+ step for ArrowLeft under `direction: rtl`).",
             "− step (ArrowLeft by the library).",
           ],
           [
             "PageUp / PageDown",
-            "± 10 % of the thumb's range, step-aligned: with several thumbs, of its neighbour-limited range (between its neighbours), not the whole slider's.",
+            "± 10 % of the thumb's range, snapped to `step`. With several thumbs, the range ends at the neighbours.",
             "Same.",
           ],
           ["Home / End", "The thumb's min / max (its neighbour with several thumbs).", "Same."],
@@ -428,37 +428,33 @@ export function SliderPage() {
       />
       <ul>
         <li>
-          Each key press is one step and one commit. Firefox decreases a vertical range on
-          ArrowRight; the library handles ArrowLeft / ArrowRight on vertical sliders so every engine
-          follows the APG (Right increases). Under RTL (the input's computed <code>direction</code>)
-          the track is mirrored, so ArrowLeft increases; Chromium and Firefox mirror a native range,
-          Safari does not, so the library handles these two keys there as well. Left-to-right
-          horizontal keys stay native. Set the direction with <code>dir</code> on the page, a
-          container or the Root; there is no provider (
-          <a href="/concepts/direction-and-locales">Direction and locales</a>).
+          Each key press is one step and one commit. In every browser, ArrowRight increases the
+          value of a vertical slider, and in an RTL page it decreases a horizontal one. Set the
+          direction with <code>dir</code>: see{" "}
+          <a href="/concepts/direction-and-locales">Direction and locales</a>.
         </li>
         <li>
-          No <code>aria-valuemin</code>, <code>aria-valuemax</code>, <code>aria-valuenow</code> or{" "}
-          <code>aria-orientation</code>: the native <code>min</code>, <code>max</code>, value and
-          writing mode provide them (Chromium even lets the ARIA ones override the real values).
+          The library sets no <code>aria-valuemin</code>, <code>aria-valuemax</code>,{" "}
+          <code>aria-valuenow</code> or <code>aria-orientation</code>, because the native input
+          already provides them.
         </li>
         <li>
-          A pointer press focuses the input without a focus ring, as on a native range; the page
-          still scrolls along the other axis (<code>touch-action</code>).
+          A press focuses the input without a focus ring, as on a native range. On a touch screen,
+          the page still scrolls along the other axis.
         </li>
       </ul>
 
       <BehaviourSection
         id="transition-types"
         summary={
-          "A step: `fsui-slider` plus `fsui-slider-change`. A gesture's save (`valueCommitAction`): `fsui-slider` plus `fsui-slider-commit`. No part takes a `transition` prop; use the types in your own boundaries."
+          "A step has `fsui-slider` and `fsui-slider-change`. A commit has `fsui-slider` and `fsui-slider-commit`. No part has a `transition` prop. Use the types in a map on your own `<ViewTransition>`."
         }
       />
 
       <BehaviourSection
         id="optimistic-and-pending"
         summary={
-          "The thumb under the pointer is urgent. The thumbs show the value the gesture reached while a pointer is captured or anything is in flight, and the optimistic value otherwise. `data-pending` is on the Root while a step (with a `valueChangeAction`) or commit is in flight, and on the thumb that moved."
+          "The thumb moves with the pointer at once, and then shows the optimistic value until the save has settled. `data-pending` is on the Root while the action of a step or of a commit runs, and on the thumb that moved."
         }
       />
 
@@ -470,14 +466,14 @@ export function SliderPage() {
       <BehaviourSection
         id="browser-owned-state"
         summary={
-          'Native range inputs: keyboard changes and a form reset are the browser\'s; a reset is dispatched as one step and one commit with `reason: "platform"`.'
+          'The browser changes a native range input for a key or a form reset. A reset is dispatched as one step and one commit, with `reason: "platform"`.'
         }
       />
 
       <BehaviourSection
         id="before-hydration"
         summary={
-          'The inputs are focusable and the keys change them; the visible thumb catches up at hydration, with one `"platform"` step and commit. The pointer does nothing yet. For a slider that needs no JavaScript, see [Plain HTML](#plain-html).'
+          "The inputs are focusable and the keys change them. The visible thumb catches up at hydration, with one step and one commit. The pointer does nothing until then. For a slider that needs no JavaScript, see [Plain HTML](#plain-html)."
         }
       >
         <h4 id="plain-html">Plain HTML</h4>
@@ -491,44 +487,51 @@ export function SliderPage() {
   <input type="range" name="volume" min={0} max={100} step={1} defaultValue={settings.volume} />
 </label>`}</CodeBlock>
         <p>
-          Compared with <code>Slider</code>, it has one thumb and no Track, Range, Thumb or Value
-          parts: its track and thumb are styled only through engine-specific pseudo-elements (
-          <code>::-webkit-slider-thumb</code>, <code>::-moz-range-thumb</code>, ...), and only
-          Firefox has one for the filled range (<code>::-moz-range-progress</code>). It also has no{" "}
-          <code>valueChangeAction</code> / <code>valueCommitAction</code> (no transition per step,
-          no single save per gesture with rollback, no <code>data-pending</code>), no{" "}
-          <code>data-dragging</code>, other data attributes or <code>--slider-value</code>, no
-          library handling of vertical and RTL arrow keys, and no{" "}
-          <a href="#inside-a-field">Field</a> integration.
+          Compared with <code>Slider</code>, the native input lacks the following:
         </p>
+        <ul>
+          <li>
+            Several thumbs, and parts to style. You style its track and thumb through
+            pseudo-elements that differ between browsers.
+          </li>
+          <li>
+            The two actions, so there is no transition, no save per gesture, no{" "}
+            <code>data-pending</code> and no rollback.
+          </li>
+          <li>
+            <code>data-dragging</code>, the other data attributes and <code>--slider-value</code>.
+          </li>
+          <li>Arrow keys that work the same in every browser for vertical and RTL sliders.</li>
+          <li>
+            The integration with <a href="#inside-a-field">Field</a>.
+          </li>
+        </ul>
       </BehaviourSection>
 
       <h3 id="forms">Forms</h3>
       <ul>
         <li>
-          Each thumb posts its value: <code>volume=73</code>, or{" "}
-          <code>price=100&amp;price=300</code> with one Root <code>name</code>. A range has no
-          native constraint and nothing is <code>required</code>; a Field's <code>validate</code>{" "}
-          can make it invalid (<a href="#inside-a-field">Inside a Field</a>).
+          Each thumb posts its value, such as <code>volume=73</code>. With one <code>name</code> on
+          the Root, several thumbs post <code>{"price=100&price=300"}</code>. A range input is never
+          invalid by itself, but a Field's <code>validate</code> can reject its value: see{" "}
+          <a href="#inside-a-field">Inside a Field</a>.
         </li>
         <li>
-          <strong>Form reset</strong> works although react-dom keeps a controlled input's{" "}
-          <code>value</code> attribute equal to its current value: the library writes the reset
-          target into each input's <code>defaultValue</code> during the <code>reset</code> event,
-          then dispatches one step and one commit with <code>reason: "platform"</code>.
-          Uncontrolled, the target is the latest <code>defaultValue</code>; controlled, the
-          mount-time value is offered to the parent.
+          <strong>A form reset</strong> dispatches one step and one commit, with{" "}
+          <code>{'reason: "platform"'}</code>. An uncontrolled slider returns to the latest{" "}
+          <code>defaultValue</code>. For a controlled slider, the actions receive the value that it
+          had when it mounted, and you decide whether to adopt it.
         </li>
         <li>
-          <strong>Before hydration</strong> the inputs are focusable and the keys change them (the
-          visible thumb catches up at hydration, with one <code>"platform"</code> step and commit);
-          the pointer does nothing yet. For a slider that needs no JavaScript at all, see{" "}
-          <a href="#plain-html">Plain HTML</a>.
+          <strong>Before hydration</strong>, only the keys work: see{" "}
+          <a href="#before-hydration">Before hydration</a>.
         </li>
         <li>
-          Pointer gestures fire no native <code>input</code> / <code>change</code> events, so a{" "}
-          <code>&lt;form onChange&gt;</code> listener sees keyboard changes only, and not ArrowLeft
-          / ArrowRight on vertical or RTL sliders (handled from the <code>keydown</code>).
+          <strong>
+            A drag fires no native <code>input</code> or <code>change</code> events.
+          </strong>{" "}
+          A <code>{"<form onChange>"}</code> listener hears only the keys that the browser handles,
+          so use the actions instead.
         </li>
       </ul>
       <CodeBlock>{`// Submit on release:
@@ -549,33 +552,31 @@ export function SliderPage() {
       </Example>
       <ul>
         <li>
-          A Slider inside a <code>Field.Root</code> is the Field's control with no new prop.{" "}
-          <strong>One thumb</strong>: its input takes the Field's control id, so{" "}
-          <code>Field.Label</code>'s <code>for</code> names it, and the Field's description and
-          error describe it. <strong>Several thumbs</strong>: the Root (<code>role="group"</code>)
-          is named by <code>Field.Label</code> through <code>aria-labelledby</code> and described by
-          the Field; each thumb still needs its own <code>aria-label</code>.
+          A Slider inside a <code>Field.Root</code> connects to the Field by itself. With{" "}
+          <strong>one thumb</strong>, <code>Field.Label</code> names its input, and the Field's
+          description and error describe it. With <strong>several thumbs</strong>, they name and
+          describe the Root, and each thumb still needs its own <code>aria-label</code>.
         </li>
         <li>
-          <code>name</code> and <code>disabled</code> default from the Field. <code>validate</code>
-          's <code>value</code> is the first thumb's; read every thumb with{" "}
-          <code>formData.getAll(name)</code>. <code>Field.Root required</code> has no effect (a
-          range is never empty) and logs a development warning.
+          <code>name</code> and <code>disabled</code> come from the Field unless you set them.{" "}
+          <code>validate</code> receives the first thumb's value. Read all thumbs with{" "}
+          <code>formData.getAll(name)</code>. The Field's <code>required</code> has no effect,
+          because a range is never empty, and logs a warning in development.
         </li>
         <li>
-          An error sets <code>aria-invalid="true"</code> on every thumb's input (never on the group)
-          and <code>data-invalid</code> on the Root and every Thumb. The message lives in the first
-          thumb's custom validity, so a blocked submission focuses the first thumb.
+          An error sets <code>{'aria-invalid="true"'}</code> on every thumb's input, and{" "}
+          <code>data-invalid</code> on the Root and every Thumb. A blocked submission focuses the
+          first thumb.
         </li>
         <li>
-          A drag and the library-handled keys fire no native events, so the Slider tells the Field
-          at each <strong>commit</strong> (the release, or the key press): <code>validate</code>{" "}
-          re-runs and a shown server error is dismissed, as typing would. A rolled-back save or a
-          form reset re-runs <code>validate</code> but does not dismiss a server error.
+          The Field validates at each <strong>commit</strong>, not at each step. A commit also
+          removes a server error that the Field shows. A rollback or a form reset validates again,
+          but keeps the server error.
         </li>
         <li>
-          The <a href="/concepts/action-props#form-channel">two channels</a> stay separate: the
-          Slider's own save is its <code>data-pending</code>, the form's submission is the Field's.
+          The Slider's save and the{" "}
+          <a href="/concepts/action-props#form-channel">form's submission</a> are separate. The
+          Slider's <code>data-pending</code> shows the first, and the Field's shows the second.
         </li>
       </ul>
     </DocPage>

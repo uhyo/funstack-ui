@@ -86,7 +86,9 @@ export function PartFacts({ state, owned, note }: { state: string; owned: string
           <dd>{inline(owned)}</dd>
         </div>
       </dl>
-      {note !== undefined && <p>{inline(note)}</p>}
+      {note?.split("\n\n").map((paragraph) => (
+        <p key={paragraph}>{inline(paragraph)}</p>
+      ))}
     </>
   );
 }

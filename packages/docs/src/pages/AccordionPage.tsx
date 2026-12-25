@@ -15,17 +15,13 @@ export function AccordionPage() {
       description="An accordion built on <details>/<summary>: no JavaScript when you need no state; actions, optimistic data-open and Suspense-friendly panels when you do."
     >
       <p className="page-intro">
-        Built on <code>&lt;details&gt;</code> and <code>&lt;summary&gt;</code>. Without value props
-        its behaviour needs no JavaScript (the parts still ship as client modules; see{" "}
-        <a href="/concepts/server-components">Server Components</a>); with them it becomes a regular{" "}
-        <a href="/concepts/pending-and-optimistic#state-owner">state owner</a> with actions,
-        optimistic <code>data-open</code> and Suspense-friendly panels.
+        An Accordion is a set of items that open and close, built on <code>{"<details>"}</code> and{" "}
+        <code>{"<summary>"}</code>. It has two modes. If you pass no value props, the browser does
+        all the work, and the items open without JavaScript. If you do, the Accordion holds the open
+        state itself, with an action, optimistic state and content that may suspend.
       </p>
       <p>
-        For one disclosure on its own, use <a href="/components/collapsible">Collapsible</a>: the
-        same <code>&lt;details&gt;</code> base without the wrapper, with its own <code>open</code> /{" "}
-        <code>openChangeAction</code>. An <code>Accordion.Item</code> outside any Root still works
-        as a JS-free disclosure, but it has no library mode.
+        For a single item, use <a href="/components/collapsible">Collapsible</a>.
       </p>
 
       <Example file="AccordionFaq.tsx" css="accordion.css">
@@ -48,14 +44,13 @@ export function AccordionPage() {
   </Accordion.Item>
 </Accordion.Root>`}</CodeBlock>
       <p>
-        There is no Header part: the only valid place for a heading is inside the{" "}
-        <code>&lt;summary&gt;</code>, so put it in the Trigger. If you use <code>render</code>, the
-        Item must still render a <code>&lt;details&gt;</code> and the Trigger a{" "}
-        <code>&lt;summary&gt;</code> (development warning otherwise).
+        Put a heading inside the Trigger, because a <code>{"<summary>"}</code> is the only valid
+        place for it. If you use <code>render</code>, the Item must still render a{" "}
+        <code>{"<details>"}</code> and the Trigger a <code>{"<summary>"}</code>.
       </p>
 
       <h3 id="how-it-works">How it works</h3>
-      <h4>Two modes</h4>
+      <h4 id="two-modes">Two modes</h4>
       <Table
         head={["", "JS-free mode", "Library mode"]}
         rows={[
@@ -65,7 +60,7 @@ export function AccordionPage() {
             "Root has any of them",
           ],
           ["Open state owner", "the browser", "React (committed state)"],
-          ["Initial open", "`Item defaultOpen`", "`Root defaultValue` / `value`"],
+          ["Which item is open at first", "`Item defaultOpen`", "`Root defaultValue` / `value`"],
           ["`exclusive`", "native `<details name>` group", "the library keeps at most one value"],
           [
             "`data-open`, `data-pending`",
@@ -82,8 +77,8 @@ export function AccordionPage() {
         ]}
       />
       <p>
-        See <a href="/concepts/browser-owned-state">Browser-owned state</a> for the reasoning.
-        Switching modes after mount is not supported.
+        The mode is fixed when the Accordion mounts. See{" "}
+        <a href="/concepts/browser-owned-state#two-modes">Browser-owned state</a> for the reasoning.
       </p>
 
       <h3 id="props">Props</h3>
@@ -97,13 +92,13 @@ export function AccordionPage() {
             type: "boolean",
             default: "false",
             description:
-              "At most one item open. Also decides the value type: `V | null` when exclusive, `V[]` otherwise. Fixed at mount: a later change is ignored (development warning).",
+              "At most one item is open. The value is then `V | null` instead of `V[]`. Fixed at mount.",
           },
           {
             name: "value",
             type: "readonly V[]  |  V | null (exclusive)",
             description:
-              "Controlled open items. undefined means uncontrolled; [] or null means none open. Selects library mode. `V` is the item value type: a declared union you pass is kept, a literal is `string` ([Typed values](/concepts/action-props#typed-values)).",
+              "Controlled open items. `[]` or `null` means that none is open. Selects library mode. `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
           },
           {
             name: "defaultValue",
@@ -131,14 +126,14 @@ export function AccordionPage() {
             type: "boolean",
             default: "false",
             description:
-              'Disables every item: Triggers get aria-disabled="true" and never toggle. A click on a disabled control runs no `onClick`, a `render` element\'s included ([unavailable parts](/concepts/render#unavailable)).',
+              'Disables every item: Triggers get aria-disabled="true" and never toggle. A click on it runs no `onClick` ([unavailable parts](/concepts/render#unavailable)).',
           },
           {
             name: "loop",
             type: "boolean",
             default: "true",
             description:
-              "ArrowDown on the last Trigger moves to the first and ArrowUp on the first to the last. With false the arrows stop at the ends.",
+              "ArrowDown on the last Trigger moves to the first, and ArrowUp on the first to the last. With `false`, the arrow keys stop at the ends.",
           },
           {
             name: "experimental_interpolateSize",
@@ -158,7 +153,7 @@ export function AccordionPage() {
       />
       <PartFacts
         state={
-          "`AccordionRootState` is `{ value, pending, disabled }`; `value` is the optimistic open items in document order, always an array (one entry at most with `exclusive`), and `[]` in JS-free mode."
+          "`AccordionRootState` is `{ value, pending, disabled }`. `value` is the optimistic list of open items, in document order. It is always an array, also with `exclusive`. In JS-free mode it is `[]`."
         }
         owned={"`onKeyDown`, `data-pending`, `data-disabled`."}
       />
@@ -172,27 +167,27 @@ export function AccordionPage() {
             name: "value",
             type: "V",
             description:
-              "Required in both modes. Identifies the item in the Root's value. `V` is `string` unless you pass a type argument, which checks the value ([Typed values](/concepts/action-props#typed-values)).",
+              "Required in both modes. Identifies the item in the Root's value. Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-props#typed-values)).",
           },
           {
             name: "defaultOpen",
             type: "boolean",
             default: "false",
             description:
-              "JS-free mode only: renders the initial open attribute. Ignored in library mode (development warning).",
+              "In JS-free mode, whether the item starts open. Ignored in library mode, with a warning in development.",
           },
           {
             name: "disabled",
             type: "boolean",
             default: "false",
             description:
-              "The Trigger gets aria-disabled and never toggles. Enforced by a click handler, so in JS-free mode it does not hold before hydration. A click on a disabled control runs no `onClick`, a `render` element's included ([unavailable parts](/concepts/render#unavailable)).",
+              "The Trigger gets aria-disabled and never toggles. Enforced by a click handler, so in JS-free mode it does not hold before hydration. A click on it runs no `onClick` ([unavailable parts](/concepts/render#unavailable)).",
           },
           {
             name: "transition",
             type: "ViewTransitionClass",
             description:
-              'Library mode only. The class of the `<ViewTransition>` around the `<details>`. A string animates this item\'s own opens and closes (the commit that ends the action) and its own mount and unmount ([only as the top of what is inserted or removed](/concepts/transitions#mount-unmount)); the other items are not named and cross-fade with the page. To make them slide, give every Item the map `{ "fsui-accordion-open": "auto", "fsui-accordion-close": "auto", default: "none" }` and keep the string on the Panel ([recipe](/concepts/transitions#siblings)). A controlled `value` you change in your own transition needs a map keyed on `fsui-accordion-open` / `-close` plus `addTransitionType`. A type map is React\'s: it names every Item that has it and that a commit with its types reaches, and each plays the class; end it with `default: "none"` ([Type maps](/concepts/transitions#type-maps)).',
+              'In library mode, the class of the `<ViewTransition>` around the `<details>`. A string animates this item\'s own opens and closes and its own [mount and unmount](/concepts/transitions#mount-unmount). To make the other items slide too, use [the recipe](#move-siblings). To animate a controlled change that you make in your own transition, use a map ([recipe](/concepts/transitions#controlled)). End every map with `default: "none"` ([Type maps](/concepts/transitions#type-maps)).',
           },
           ...functionProps("AccordionItemState"),
           renderProp("details", "AccordionItemState"),
@@ -200,7 +195,7 @@ export function AccordionPage() {
       />
       <PartFacts
         state={
-          "`AccordionItemState` is `{ value, open, pending, disabled }`; `open` is optimistic, and `false` in JS-free mode (the browser owns it and React holds no value; style with `:open`)."
+          "`AccordionItemState` is `{ value, open, pending, disabled }`. `open` is optimistic. In JS-free mode it is always `false`, so style with `:open` instead."
         }
         owned={
           "`open`, `name`, `suppressHydrationWarning`, `data-open`, `data-pending`, `data-disabled`, and `onToggle` in library mode."
@@ -225,7 +220,7 @@ export function AccordionPage() {
           "`aria-disabled`, `data-open`, `data-pending`, `data-disabled`, and `onClick` in library mode (and on disabled items)."
         }
         note={
-          "Links and form controls inside the summary keep their own behaviour and do not toggle the item. No `transition` prop: everything the Trigger renders is optimistic, and the Item's boundary covers it; animate `data-open` with CSS. Use `disabled` on the Item or Root, not `aria-disabled`."
+          "Links and form controls inside the Trigger keep their own behaviour and do not toggle the item. To disable a Trigger, use `disabled` on the Item or the Root. There is no `transition` prop: animate `data-open` with CSS."
         }
       />
 
@@ -238,11 +233,11 @@ export function AccordionPage() {
             name: "transition",
             type: "ViewTransitionClass",
             description:
-              "Library mode only. The class of the `<ViewTransition>` around the panel's `div`. A string animates content that mounts or changes in this item's own opens and closes, and the Panel's own mount and unmount ([only as the top of what is inserted or removed](/concepts/transitions#mount-unmount)); a control inside the Panel and another item's change start none. A type map is React's: it names every Panel that has it and that a commit with its types reaches, and each plays the class; end it with `default: \"none\"` ([Type maps](/concepts/transitions#type-maps)).",
+              "In library mode, the class of the `<ViewTransition>` around the panel's `div`. A string animates content that changes when this item opens or closes, and the Panel's own [mount and unmount](/concepts/transitions#mount-unmount). End every map with `default: \"none\"` ([Type maps](/concepts/transitions#type-maps)).",
           },
           ...functionProps(
             "AccordionPanelState",
-            "Always mounted. The function form receives committed open: use it to mount content lazily.",
+            "Always mounted. The function form receives the committed `open`. Use it to mount the content only when the item is open.",
           ),
           renderProp("div", "AccordionPanelState"),
         ]}
@@ -253,7 +248,7 @@ export function AccordionPage() {
         }
         owned={"`data-disabled`."}
         note={
-          'Panels have no `keepMounted`: closed content is always in the DOM, which keeps it searchable. A popup open inside a panel that closes (a Popover, Dialog) leaves the screen with it, still open and with no `onOpenChange`, and is shown again without moving focus when the panel opens (a modal Dialog takes focus); a popup held open by focus or the pointer (a Menu, a Combobox or MultiSelect listbox, a NavigationMenu panel, a HoverCard) closes instead, with a `"dismiss"` ([Which popups come back](/components/popover#which-come-back)); one open on mount inside a closed panel is shown when the panel opens. A popup in JS-free mode inside it is closed with it.'
+          "A Panel has no `keepMounted`, because closed content is always in the DOM, where find-in-page can reach it. An open popup inside it is hidden together with it. Which popups come back when it opens again depends on the kind of popup: see [Which popups come back](/components/popover#which-come-back)."
         }
       />
 
@@ -304,74 +299,73 @@ export function AccordionPage() {
           [
             "Any of these with Alt, Ctrl or Meta, or already default-prevented",
             "Trigger",
-            "Not handled: the key is the browser's (Ctrl+Home scrolls the page).",
+            "Not handled: the key is the browser's. For example, Ctrl+Home scrolls the page.",
           ],
         ]}
       />
       <ul>
         <li>
-          The summary's disclosure role and expanded state are native. No <code>aria-*</code> is
-          added except <code>aria-disabled</code>.
+          The role and the expanded state of the Trigger are native. The library adds no{" "}
+          <code>aria-*</code> except <code>aria-disabled</code>.
         </li>
         <li>
-          HTML forbids <code>aria-expanded</code> on a summary, so assistive technology hears the
-          committed state; <code>data-open</code> is visual only. For an audible pending state,
-          render an <code>aria-live</code> region from the Trigger's state.
+          Assistive technology hears the committed state, because HTML does not allow{" "}
+          <code>aria-expanded</code> on a <code>{"<summary>"}</code>. <code>data-open</code> is only
+          visual. For a pending state that is announced, render an <code>aria-live</code> region
+          from the Trigger's state.
         </li>
         <li>
-          Disabled Triggers stay focusable and the arrow keys reach them, so they are announced as
-          unavailable. Focus never moves on open or close.
+          A disabled Trigger stays focusable, and the arrow keys reach it, so it is announced as
+          unavailable. Focus never moves when an item opens or closes.
         </li>
       </ul>
 
       <BehaviourSection
         id="transition-types"
         summary={
-          "Library mode: `fsui-accordion`, plus `fsui-accordion-open` when the change opened an item (`details.added` is non-empty) and `fsui-accordion-close` when it closed one (`details.removed` is non-empty); an exclusive switch carries both. JS-free mode starts no transitions. These types are public API: key a `transition` map on them, and add them with `addTransitionType` for a controlled change ([Transitions](/concepts/transitions#controlled)). A string `transition` is keyed on an internal per-instance type instead, which this component's own dispatch adds."
+          "In library mode, `fsui-accordion`, with `fsui-accordion-open` if an item opened and `fsui-accordion-close` if one closed. With `exclusive`, one change can have both. JS-free mode has no transitions. Use these types in a `transition` map, and add them with `addTransitionType` for a [controlled change](/concepts/transitions#controlled)."
         }
       />
 
       <BehaviourSection
         id="optimistic-and-pending"
         summary={
-          "Library mode: the Item and Trigger show the optimistic open state (`data-open`) and `data-pending` while their open state is changing; the Root carries `data-pending` while an action is in flight. The `<details>` element (`:open`, and what assistive technology hears) and the Panel's function child follow the committed state. JS-free mode has no optimistic or pending state."
+          "In library mode, the Item and the Trigger show the optimistic state in `data-open`, and carry `data-pending` while it is changing. The Root carries `data-pending` while an action runs. The `<details>` element itself, and with it `:open`, follows the committed state.\n\nJS-free mode has no optimistic or pending state."
         }
       >
-        <h4 id="async-walkthrough">Walkthrough (library mode)</h4>
+        <h4 id="async-walkthrough">What happens on a click in library mode</h4>
         <Example file="AccordionThreads.tsx" css="accordion.css">
           <AccordionThreads />
         </Example>
         <ol>
           <li>
-            Click a Trigger: the click is intercepted, the chevron flips (<code>data-open</code>),
-            the item and Trigger get <code>data-pending</code>, and{" "}
+            The user clicks a Trigger. The chevron turns, because <code>data-open</code> changes at
+            once. The Item and the Trigger get <code>data-pending</code>, and{" "}
             <code>
-              valueChangeAction(next, {'{ reason: "activate", added: [item], removed: [] }'})
+              {'valueChangeAction(next, { reason: "activate", added: [item], removed: [] })'}
             </code>{" "}
             runs.
           </li>
           <li>
-            The commit renders the Panel's function child with <code>open: true</code>; the replies
-            suspend, so React holds the commit. The <code>&lt;details&gt;</code> stays closed.
+            The Panel's function child renders with <code>open: true</code>. In this example its
+            content suspends, so the item stays closed.
           </li>
           <li>
-            The data arrives: the item opens with its content in one commit, and{" "}
-            <code>data-pending</code> goes.
+            When the data arrives, the item opens with its content, and <code>data-pending</code>{" "}
+            goes away.
           </li>
           <li>
-            If the action rejects, <code>data-open</code> reverts, the item never opens, and the
-            error goes to the nearest Error Boundary.
+            If the action rejects, <code>data-open</code> goes back, the item never opens, and the
+            error reaches the nearest Error Boundary.
           </li>
         </ol>
         <Callout title="Find-in-page in library mode">
           <p>
-            The browser opens a closed item when find-in-page or a text fragment matches its
-            content. The Accordion dispatches that as <code>reason: "platform"</code> with the{" "}
-            <code>toggle</code> event. If a controlled parent does not adopt the change, the item is
-            closed again when the action settles. Disabled items are re-closed without dispatching.
-            A reveal while the item's close is pending is dispatched too; a match in content that is
-            still open while its close is pending changes nothing the browser reports, so the close
-            commits and hides it.
+            The browser opens a closed item when find-in-page or a text fragment finds its content.
+            The Accordion dispatches this with <code>{'reason: "platform"'}</code> and the{" "}
+            <code>toggle</code> event. If you do not adopt the change in controlled mode, the item
+            closes again when the action has settled. A disabled item closes again without a
+            dispatch.
           </p>
         </Callout>
       </BehaviourSection>
@@ -379,21 +373,21 @@ export function AccordionPage() {
       <BehaviourSection
         id="suspense"
         summary={
-          "The Panel is always mounted; its function child receives the committed `open`, which is how you mount content lazily. If that content suspends, the item stays closed with the Trigger pending until the content is ready, then opens. Trigger content must not suspend."
+          "In library mode, an item whose content suspends stays closed, with its Trigger pending, until the content is ready. To mount the content only when the item is open, give the Panel a function child, which receives the committed `open`. The content of a Trigger must not suspend."
         }
       />
 
       <BehaviourSection
         id="browser-owned-state"
         summary={
-          'JS-free mode: the browser owns every `<details open>`, and `exclusive` is the native `name` group; style with `:open` and animate with `::details-content`. Library mode: open state is library-owned, but the browser can still open a closed item (find-in-page, a text fragment, a click before hydration). That is dispatched with `reason: "platform"`, and the committed state is re-applied once the action settles.'
+          'In JS-free mode, the browser owns every `<details open>`, and `exclusive` uses the native `name` attribute. Style with `:open`, and animate with `::details-content`.\n\nIn library mode, the library owns the open state, but the browser can still open an item, for example through find-in-page. The Accordion dispatches that with `reason: "platform"`. When the action has settled, the DOM shows the committed state.'
         }
       />
 
       <BehaviourSection
         id="before-hydration"
         summary={
-          'JS-free mode: everything: open and close, Enter and Space, the `exclusive` group (`<details name>`), find-in-page, CSS animation. Hydration only adds arrow-key navigation and `disabled`. Library mode: the native toggle; items opened before hydration are reconciled on mount with one `valueChangeAction` call (`reason: "platform"`).'
+          'In JS-free mode, everything works except arrow keys and `disabled`. In library mode, items also open and close. When the Accordion hydrates, it calls `valueChangeAction` once for the items that the user changed, with `reason: "platform"`.'
         }
       />
 
@@ -408,15 +402,15 @@ export function AccordionPage() {
   <Accordion.Item value="a" transition="grow">...</Accordion.Item>
 </Accordion.Root>`}</CodeBlock>
       <p>
-        Use either the <code>transition</code> prop or a <code>::details-content</code> CSS
-        transition for a given change, not both. The string animates the item that opened or closed
-        only: the items below it are not named and cross-fade to their new place with the page.
+        For one change, use either the <code>transition</code> prop or a CSS transition on{" "}
+        <code>::details-content</code>, not both. A string animates only the item that opened or
+        closed. The items below it cross-fade to their new place with the page.
       </p>
       <h4 id="move-siblings">Slide the other items with the change</h4>
       <p>
-        To make the items below travel, name every Item with a map that uses <code>"auto"</code>{" "}
-        (the browser&apos;s move and resize) and keep the string on the Panel, which animates the
-        changed item&apos;s content alone:
+        To make the items below slide, give every Item a map with <code>{'"auto"'}</code>, which is
+        the browser's own move and resize. Keep the string on the Panel, where it animates only the
+        content of the changed item:
       </p>
       <CodeBlock>{`const move = { "fsui-accordion-open": "auto", "fsui-accordion-close": "auto", default: "none" };
 
@@ -425,9 +419,9 @@ export function AccordionPage() {
   <Accordion.Panel transition="fade">...</Accordion.Panel>
 </Accordion.Item>`}</CodeBlock>
       <p>
-        A map with a class of your own that has motion makes every Item play it, changed or not, so
-        keep maps to <code>"auto"</code> here. Every named Item takes no clicks while the view
-        transition runs (<a href="/concepts/transitions#input">Input during a view transition</a>).
+        Do not use a class with motion of your own in the Item's map, because every Item would play
+        it, also those that did not change. While the animation runs, the Items{" "}
+        <a href="/concepts/transitions#input">take no clicks</a>.
       </p>
     </DocPage>
   );

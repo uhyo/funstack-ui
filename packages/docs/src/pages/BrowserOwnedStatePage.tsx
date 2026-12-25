@@ -437,7 +437,7 @@ export function BrowserOwnedStatePage() {
         </li>
       </ul>
 
-      <h3>State that only your code decides</h3>
+      <h3 id="consumer-owned">State that only your code decides</h3>
       <p>
         Some state is decided by your code alone. The component has no default and no action for it,
         and only writes your value to the DOM. A click by the user may clear such a state in the

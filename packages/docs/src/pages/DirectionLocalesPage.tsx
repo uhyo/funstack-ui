@@ -2,9 +2,6 @@ import { CodeBlock } from "../components/CodeBlock.js";
 import { Callout } from "../components/Callout.js";
 import { DocPage } from "../components/DocPage.js";
 import { Table } from "../components/Tables.js";
-import { GITHUB_URL } from "../navigation.js";
-
-const issue = (n: number) => `${GITHUB_URL}/issues/${n}`;
 
 export function DirectionLocalesPage() {
   return (

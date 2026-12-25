@@ -15,9 +15,10 @@ export function TabsPage() {
       description="Tabs with optimistic selection, committed panels that may suspend, automatic or manual activation, an anchor-positioned indicator, and find-in-page support."
     >
       <p className="page-intro">
-        The WAI-ARIA Tabs pattern. Tabs and the indicator show the optimistic selection; panels show
-        the committed one, so a panel that suspends keeps the current panel on screen while the
-        selected tab shows <code>data-pending</code>.
+        A Tabs shows one of several panels, and follows the WAI-ARIA Tabs pattern. The tabs show the
+        optimistic selection, so a click takes effect at once. The panels show the committed one. If
+        a panel suspends, the current panel stays on screen while the new tab shows{" "}
+        <code>data-pending</code>.
       </p>
 
       <Example file="TabsSuspending.tsx" css="tabs.css">
@@ -39,20 +40,18 @@ export function TabsPage() {
   <Tabs.Panel value="billing">...</Tabs.Panel>
 </Tabs.Root>`}</CodeBlock>
       <p>
-        The Indicator ships no styles and is an empty span. The library sets its{" "}
-        <code>position-anchor</code> to the selected Tab; your CSS positions it against that Tab
-        with CSS Anchor Positioning. The least CSS for an underline (class names are yours):
+        The Indicator is an empty span without styles. The library anchors it to the selected Tab,
+        and your CSS places it there with CSS Anchor Positioning. This is the least CSS for an
+        underline, with class names of your own:
       </p>
       <CodeBlock language="css">{`.list { position: relative; display: flex; }
 .indicator { position: absolute; bottom: 0; left: anchor(left); width: anchor-size(width);
              height: 3px; background: royalblue; }`}</CodeBlock>
       <p>
-        Ids and <code>aria-controls</code> / <code>aria-labelledby</code> are wired from{" "}
-        <code>value</code>; Tabs and Panels do not need to be registered or kept in the same order.
-        A Tab names its Panel in <code>aria-controls</code> only while that Panel is mounted: an
-        unselected Panel is not rendered by default, and during a pending switch the newly selected
-        Tab names its Panel from the commit that mounts it. Give the List an accessible name (
-        <code>aria-label</code> or <code>aria-labelledby</code>).
+        Give the List an accessible name with <code>aria-label</code> or{" "}
+        <code>aria-labelledby</code>. The library connects each Tab to its Panel through{" "}
+        <code>value</code>, so you need not keep them in the same order. A Tab names its Panel in{" "}
+        <code>aria-controls</code> only while that Panel is mounted.
       </p>
 
       <h3 id="props">Props</h3>
@@ -65,14 +64,14 @@ export function TabsPage() {
             name: "value",
             type: "V | null",
             description:
-              "Controlled selected value. null selects nothing; undefined means uncontrolled. `V` is the item value type: a declared union you pass is kept, a literal is `string` ([Typed values](/concepts/action-props#typed-values)).",
+              "Controlled selected value. null selects nothing; undefined means uncontrolled. `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
           },
           {
             name: "defaultValue",
             type: "V | null",
             default: "null",
             description:
-              "Initial value in uncontrolled mode. A development warning fires when neither value nor defaultValue is passed; pass defaultValue={null} to start empty on purpose.",
+              "Initial value in uncontrolled mode. To start with nothing selected, pass `null`. In development, a Tabs with neither `value` nor `defaultValue` logs a warning.",
           },
           {
             name: "valueChangeAction",
@@ -99,7 +98,7 @@ export function TabsPage() {
             type: '"automatic" | "manual"',
             default: '"automatic"',
             description:
-              "automatic: selection follows focus. manual: arrow keys only move focus; Enter, Space or click selects.",
+              "With `automatic`, moving focus with an arrow key selects the tab. With `manual`, arrow keys only move focus, and Enter, Space or a click selects.",
           },
           {
             name: "loop",
@@ -112,7 +111,7 @@ export function TabsPage() {
             type: "boolean",
             default: "false",
             description:
-              "Disables every Tab (still focusable, never dispatches). A click on a disabled control runs no `onClick`, a `render` element's included ([unavailable parts](/concepts/render#unavailable)).",
+              "Disables every Tab (still focusable, never dispatches). A click on it runs no `onClick` ([unavailable parts](/concepts/render#unavailable)).",
           },
           ...functionProps("TabsRootState"),
           renderProp("div", "TabsRootState"),
@@ -164,14 +163,14 @@ export function TabsPage() {
             name: "value",
             type: "V",
             description:
-              "Required. The value this tab selects; unique within the Root. `V` is `string` unless you pass a type argument, which checks the value ([Typed values](/concepts/action-props#typed-values)).",
+              "Required. The value this tab selects; unique within the Root. Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-props#typed-values)).",
           },
           {
             name: "disabled",
             type: "boolean",
             default: "false",
             description:
-              "Focusable but inert: aria-disabled=\"true\", never dispatches. A click runs no `onClick`, a `render` element's included, and is cancelled; a `render` element's `disabled` disables the part too ([unavailable parts](/concepts/render#unavailable)).",
+              'Focusable but inert: aria-disabled="true", never dispatches. A click does nothing and runs no `onClick`. A `disabled` on the `render` element works too ([unavailable parts](/concepts/render#unavailable)).',
           },
           ...functionProps("TabsTabState", "Rendered from optimistic state; must not suspend."),
           renderProp("button", "TabsTabState"),
@@ -183,7 +182,7 @@ export function TabsPage() {
           '`role` (`"tab"`), `type` (on a `<button>`), `id`, `aria-selected`, `aria-controls` (token-merged; the Panel id only while a Panel with that `value` is mounted), `aria-disabled`, `tabIndex`, `focusgroupstart` (on the selected Tab with the flag, removed otherwise), `onClick`, `onKeyDown`, `onFocus`, `data-selected`, `data-pending`, `data-disabled`, `data-orientation`, and `anchor-name` in `style` for the Indicator (your `style` wins).'
         }
         note={
-          "No `transition` prop: everything a Tab renders is optimistic. Animate the selection with a CSS `transition` on `[data-selected]`; to animate a tab's content when the action settles, wrap it in your own `<ViewTransition>` keyed on `fsui-tabs`."
+          "There is no `transition` prop, because everything that a Tab renders is optimistic. Animate the selection with a CSS `transition` on `[data-selected]`. To animate what changes when the action ends, wrap the content of the Tab in your own `<ViewTransition>` with a map on `fsui-tabs`."
         }
       />
 
@@ -196,7 +195,7 @@ export function TabsPage() {
             name: "value",
             type: "V",
             description:
-              "Required. The tab this panel belongs to. `V` is `string` unless you pass a type argument, which checks the value ([Typed values](/concepts/action-props#typed-values)).",
+              "Required. The tab this panel belongs to. Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-props#typed-values)).",
           },
           {
             name: "keepMounted",
@@ -223,7 +222,7 @@ export function TabsPage() {
             name: "transition",
             type: "ViewTransitionClass",
             description:
-              'The class of the Panel\'s `<ViewTransition>`; without it no boundary is rendered. A string animates this Tabs\' own switches and the Panel\'s own mount, unmount and `<Activity>` reveal (whatever caused them; [only as the top of what is inserted or removed](/concepts/transitions#mount-unmount)); not another Tabs, not an unrelated transition, not content that changes inside. A controlled `value` you change in your own transition needs a map keyed on `fsui-tabs` plus `addTransitionType("fsui-tabs")` ([recipe](/concepts/transitions#controlled)) for a `keepMounted="until-found"` Panel. A type map is React\'s: it names every Panel that has it and that a commit with its types reaches, and each plays the class; end it with `default: "none"` ([Type maps](/concepts/transitions#type-maps)).',
+              "The class of the Panel's `<ViewTransition>`. A string animates the switches of this Tabs and the Panel's own [mount and unmount](/concepts/transitions#mount-unmount). To animate a controlled change that you make in your own transition, use a map ([recipe](/concepts/transitions#controlled)). End every map with `default: \"none\"` ([Type maps](/concepts/transitions#type-maps)).",
           },
           ...functionProps("TabsPanelState"),
           renderProp("div", "TabsPanelState"),
@@ -237,7 +236,7 @@ export function TabsPage() {
           '`role` (`"tabpanel"`), `id`, `aria-labelledby` (token-merged), `hidden`, `data-selected`, `data-orientation`, `data-disabled`.'
         }
         note={
-          "Panels get `tabIndex={0}` by default (APG); pass `tabIndex={-1}` when the panel starts with focusable content."
+          "A Panel has `tabIndex={0}` by default. Pass `tabIndex={-1}` if it starts with focusable content."
         }
       />
 
@@ -255,7 +254,7 @@ export function TabsPage() {
           "`aria-hidden`, `hidden`, `data-selected`, `data-pending`, `data-orientation`, and `position-anchor` in `style`."
         }
         note={
-          "A decorative span that follows the optimistic tab. Give it `position: absolute` and `anchor()` insets in CSS, and a CSS `transition` on them to slide. It must come after the Tabs inside the List."
+          "A decorative span that follows the optimistic tab. Give it `position: absolute` and `anchor()` insets in CSS. A CSS `transition` on the insets makes it slide. It must come after the Tabs inside the List."
         }
       />
 
@@ -263,11 +262,7 @@ export function TabsPage() {
       <Table
         head={["Attribute", "On", "Meaning"]}
         rows={[
-          [
-            "`data-pending`",
-            "Root",
-            "A selection is in flight (including a suspending panel's wait).",
-          ],
+          ["`data-pending`", "Root", "An action is running, or a panel is suspending."],
           ["`data-pending`", "Tab", "This tab is the one the user is waiting on."],
           ["`data-pending`", "Indicator", "Mirrors the Root."],
           ["`data-selected`", "Tab, Indicator", "Optimistic selection (immediate)."],
@@ -283,9 +278,8 @@ export function TabsPage() {
 .tabs[data-pending] .panel { opacity: 0.6; transition: opacity 150ms 150ms; }
 .indicator { position: absolute; left: anchor(left); width: anchor-size(width); transition: left 200ms, width 200ms; }`}</CodeBlock>
       <p>
-        The Indicator is an empty <code>&lt;span&gt;</code>: without <code>anchor-size()</code> (or
-        another width) it has no width and draws nothing. In development an absolutely positioned
-        Indicator with no width or height logs a <code>console.warn</code> naming the fix.
+        An Indicator needs a width or a height, for example from <code>anchor-size()</code>. Without
+        one, it draws nothing. In development, the library logs a warning.
       </p>
 
       <h3 id="keyboard-and-aria">Keyboard and ARIA</h3>
@@ -307,27 +301,27 @@ export function TabsPage() {
           [
             "Enter / Space",
             "Tab",
-            "Selects the focused Tab (the only way to select by keyboard in manual mode).",
+            'Selects the focused Tab. With `activationMode="manual"`, this is the only way to select with the keyboard.',
           ],
           [
             "Tab",
             "Tab",
-            "Leaves the list: the selected Tab is the only Tab stop (roving `tabindex`), and the Panel is next.",
+            "Leaves the list for the Panel. The selected Tab is the only Tab stop of the list.",
           ],
         ]}
       />
       <ul>
         <li>
-          In automatic mode, moving focus between tabs selects. Focus entering the list from outside
-          never selects.
+          With <code>{'activationMode="automatic"'}</code>, moving focus between tabs selects. Focus
+          that enters the list from outside never does.
         </li>
         <li>
           Disabled tabs are focusable with arrow keys (<code>aria-disabled</code>), but never
           selected.
         </li>
         <li>
-          With no selection (<code>null</code>, or a value that matches no tab), the List itself is
-          the Tab stop and hands focus to the first enabled tab.
+          If nothing is selected, the List itself is the Tab stop, and passes the focus to the first
+          enabled tab.
         </li>
         <li>
           <code>aria-selected</code> follows the optimistic selection. <code>aria-orientation</code>{" "}
@@ -342,52 +336,63 @@ export function TabsPage() {
       <BehaviourSection
         id="transition-types"
         summary={
-          "`fsui-tabs` plus `fsui-tabs-next` or `fsui-tabs-prev`: the DOM order of the new tab relative to the committed one. Only `fsui-tabs` when the order cannot be determined (no committed tab, or a value with no rendered Tab). These types are public API: key a `transition` map on them, and add them with `addTransitionType` for a controlled change ([Transitions](/concepts/transitions#controlled)). A string `transition` is keyed on an internal per-instance type instead, which this component's own dispatch adds."
+          "`fsui-tabs`, with `fsui-tabs-next` or `fsui-tabs-prev` for the direction from the committed tab to the new one, in DOM order. There is no direction if no tab was selected before. Use these types in a `transition` map, and add them with `addTransitionType` for a [controlled change](/concepts/transitions#controlled)."
         }
       />
 
       <BehaviourSection
         id="optimistic-and-pending"
         summary={
-          "Tab and Indicator show the optimistic selection (`aria-selected`, `data-selected`); Panels show the committed one. `data-pending` is on the Root, on the Tab that is the optimistic selection, and mirrored on the Indicator; never on a Panel."
+          "The Tab and the Indicator show the optimistic selection, and the Panels show the committed one. `data-pending` is on the Root, on the Tab that the user is waiting for, and on the Indicator. It is never on a Panel."
         }
       >
-        <h4>Walkthrough</h4>
+        <h4>What happens on a switch</h4>
         <Example file="TabsSaved.tsx" css="tabs.css">
           <TabsSaved />
         </Example>
         <ol>
           <li>
-            Select Billing: the tab and indicator move immediately, the Root and the Billing tab get{" "}
-            <code>data-pending</code>, the Profile panel stays.
+            The user selects Billing. The tab and the indicator change at once, and the Root and the
+            Billing tab get <code>data-pending</code>. The Profile panel stays.
           </li>
           <li>
-            The save resolves: the Billing panel replaces Profile in one commit, sliding by the{" "}
-            <code>fsui-tabs-next</code> type.
+            If the save resolves, the Billing panel replaces the Profile panel in one commit, and
+            slides because of the <code>fsui-tabs-next</code> type.
           </li>
           <li>
-            The save rejects: the selection rolls back to the committed tab and the error reaches
+            If the save rejects, the selection goes back to the committed tab, and the error reaches
             the Error Boundary.
           </li>
           <li>
-            Selecting another tab while one is pending replaces the intent; clicking the committed
-            tab again is a real dispatch that cancels the pending switch.
+            If the user selects another tab in the meantime, the latest one wins. A click on the
+            committed tab cancels the pending switch.
           </li>
         </ol>
         <Callout title="Automatic activation and slow actions">
           <p>
-            With <code>activationMode="automatic"</code>, every arrow key press dispatches. Prefer{" "}
-            <code>"manual"</code> when the action awaits a server round trip, or do not return the
-            promise (<code>{"(next) => { void save(next); }"}</code>).
+            With <code>{'activationMode="automatic"'}</code>, every arrow key press runs the action.
+            If the action waits for a server, use <code>{'"manual"'}</code>, or do not return the
+            promise: <code>{"(next) => { void save(next); }"}</code>.
           </p>
         </Callout>
+        <p>Whether a switch waits for other pending actions in the app depends on the props:</p>
+        <ul>
+          <li>
+            <strong>
+              Uncontrolled, without a <code>valueChangeAction</code>
+            </strong>
+            : it does not wait.
+          </li>
+          <li>
+            <strong>
+              Controlled, or with a <code>valueChangeAction</code>
+            </strong>
+            : the Tab changes at once, but the Panel switches only when all pending actions have
+            settled. The Root has <code>data-pending</code> until then.
+          </li>
+        </ul>
         <p>
-          Without a <code>valueChangeAction</code> (uncontrolled), a switch does not wait for an
-          action pending elsewhere in the app: the Tab moves at once and the Panel follows in a
-          deferred render, which still keeps the old Panel while the new one suspends. With a{" "}
-          <code>valueChangeAction</code>, or controlled, a switch also waits for any other action
-          pending in the app: the Tab moves at once, the Root shows <code>data-pending</code>, and
-          the Panel switches when that action settles. See{" "}
+          See{" "}
           <a href="/concepts/action-props#pending-actions-hold-transitions">
             Pending actions hold other transitions
           </a>
@@ -398,21 +403,21 @@ export function TabsPage() {
       <BehaviourSection
         id="suspense"
         summary={
-          "A newly selected Panel that suspends keeps the current Panel on screen until it is ready, while the new Tab is already selected and pending. A `<Suspense>` inside the Panel shows its fallback instead. Tab content must not suspend."
+          "If a newly selected Panel suspends, the current Panel stays on screen until the new one is ready. To show a fallback instead, put a `<Suspense>` inside the Panel. The content of a Tab must not suspend."
         }
       />
 
       <BehaviourSection
         id="browser-owned-state"
         summary={
-          'Selection is library-owned. With `keepMounted="until-found"`, find-in-page or a text fragment can reveal a hidden panel; that is dispatched with `reason: "platform"`, and if a controlled parent refuses, the panel is hidden again once the action settles.'
+          'The library owns the selection. With `keepMounted="until-found"`, the browser\'s find-in-page can reveal a hidden panel. The Tabs dispatches that with `reason: "platform"`. If you do not adopt it in controlled mode, the panel is hidden again.'
         }
       />
 
       <BehaviourSection
         id="before-hydration"
         summary={
-          'Markup and ARIA. With `keepMounted="until-found"`, hidden panels are in the HTML (as plain `hidden`; find-in-page reaches them after hydration). Switching tabs needs JavaScript.'
+          'The markup and ARIA are there, but switching tabs needs JavaScript. With `keepMounted="until-found"`, the hidden panels are in the HTML, and find-in-page reaches them after hydration.'
         }
       />
 
@@ -423,29 +428,25 @@ export function TabsPage() {
   ...
 </Tabs.Root>`}</CodeBlock>
       <p>
-        A controlled <code>value</code> that matches no tab is allowed (a sub-route without a tab):
-        nothing is selected and a development warning explains it.
+        A controlled <code>value</code> may match no tab, for example on a sub-route without one.
+        Nothing is then selected, and a warning is logged in development.
+      </p>
+      <p>Whether a switch animates depends on how your router renders a navigation.</p>
+      <p>
+        <strong>React Router</strong> renders it in a transition. The Tab changes at once with{" "}
+        <code>data-pending</code>, and the Panel switches when the new route renders. A pending
+        action elsewhere holds it. This is different with <code>{"useTransitions={false}"}</code>:
+        see <a href="/concepts/react-router#use-transitions">React Router</a>.
       </p>
       <p>
-        Whether the Panel&apos;s <code>transition</code> animates a switch, and whether a pending
-        action holds it, depends on how the router renders a navigation. A router that keeps its
-        state in an external store (TanStack Router) renders every navigation urgently: the Tab
-        switches in a synchronous commit and the Panel in the deferred render that follows, and
-        nothing holds either. The deferred commit starts a view transition around the Panel switch,
-        but its types are not reliable: none for Back and Forward, and for a click only sometimes
-        the direction. A class on the map&apos;s <code>default</code> animates every switch; a map
-        keyed on the direction types alone animates nothing dependable. With such a router, use a{" "}
-        <code>default</code> class, leave <code>transition</code> off the Panels, or mirror the
-        value into React state (
-        <a href="/concepts/transitions#tanstack-router">Worked example: TanStack Router</a>).
+        <strong>TanStack Router</strong> renders it urgently, because its state is outside React. A
+        pending action does not hold the switch, but the{" "}
+        <a href="/concepts/transitions#transition-types">transition types</a> are not reliable. Use
+        a class on the <code>default</code> entry of the map, leave <code>transition</code> off the
+        Panels, or copy the value into React state: see{" "}
+        <a href="/concepts/transitions#tanstack-router">the worked example</a>.
       </p>
-      <p>
-        React Router 8 hands a navigation&apos;s new route to React in <code>startTransition</code>{" "}
-        unless the router has <code>{"useTransitions={false}"}</code> (
-        <a href="/concepts/react-router#use-transitions">React Router</a>). With the prop left out
-        or <code>true</code>, the Tab shows the new value at once with <code>data-pending</code>,
-        and the Panel switches when the new route renders, which a save pending elsewhere holds.
-      </p>
+
       <h4>Tabs as links</h4>
       <CodeBlock>{`<Tabs.Tab value="docs" render={<a href="/docs" />}>Docs</Tabs.Tab>`}</CodeBlock>
       <h4>Preserved panels and find-in-page</h4>

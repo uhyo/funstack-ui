@@ -162,7 +162,8 @@ export function TransitionsPage() {
       </p>
       <p>
         The rule covers only the first mount. If a Suspense boundary or an{" "}
-        <code>{"<Activity>"}</code> hides a mounted Popup and reveals it again, the reveal starts a view transition, unless a DOM element around the Popup is revealed with it.
+        <code>{"<Activity>"}</code> hides a mounted Popup and reveals it again, the reveal starts a
+        view transition, unless a DOM element around the Popup is revealed with it.
       </p>
       <ConceptExample component="Button" href="/components/button">
         <p>

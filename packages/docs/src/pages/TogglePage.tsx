@@ -15,9 +15,9 @@ export function TogglePage() {
       description="A two-state button with an async pressedChangeAction, optimistic aria-pressed and data-pending."
     >
       <p className="page-intro">
-        A two-state button (WAI-ARIA Button pattern, toggle variant). The pressed state flips
-        optimistically and the button carries <code>data-pending</code> while{" "}
-        <code>pressedChangeAction</code> runs.
+        A Toggle is a two-state button. It follows the toggle variant of the WAI-ARIA Button
+        pattern. The pressed state changes at once when the user clicks, and the button carries{" "}
+        <code>data-pending</code> while <code>pressedChangeAction</code> runs.
       </p>
 
       <Example file="ToggleFavorite.tsx" css="toggle.css">
@@ -68,7 +68,7 @@ export function TogglePage() {
             type: "boolean",
             default: "false",
             description:
-              'Never dispatches. Native `disabled` on a `<button>`; with a link or component `render`, `aria-disabled="true"` instead (the element stays focusable). Inside a Toolbar `aria-disabled="true"` on every element, so the Toggle stays in the arrow sequence. A click runs no `onClick`, a `render` element\'s included, and is cancelled; a `render` element\'s `disabled` disables the part too ([unavailable parts](/concepts/render#unavailable)).',
+              'Never dispatches, and a click runs no `onClick`. A `<button>` gets native `disabled`. A link or a component `render`, and any Toggle inside a Toolbar, gets `aria-disabled="true"` instead and stays focusable. A `disabled` on the `render` element works too ([unavailable parts](/concepts/render#unavailable)).',
           },
           ...functionProps("ToggleState", "Rendered from optimistic state; must not suspend."),
           renderProp("button", "ToggleState"),
@@ -80,7 +80,7 @@ export function TogglePage() {
           "`aria-pressed`, `disabled`, `aria-disabled` (inside a Toolbar, or a link or component `render`), `onClick`, `data-pressed`, `data-pending`, `data-disabled`."
         }
         note={
-          'Every other `<button>` prop passes through; `type` defaults to `"button"` and a `render` element\'s own `type` wins. No `transition` prop: everything a Toggle renders is optimistic (see Optimistic and pending). No `readOnly` either: a Toggle is not a form control and the `button` role has no read-only state; a toggle the user may not change is `disabled` (focusable inside a Toolbar).'
+          'Every other `<button>` prop passes through. `type` defaults to `"button"`, and the `type` of a `render` element wins. There is no `transition` prop, because everything that a Toggle renders is optimistic. There is no `readOnly` either, because a button has no read-only state. Use `disabled` for a toggle that the user may not change.'
         }
       />
 
@@ -116,8 +116,8 @@ export function TogglePage() {
           <code>"mixed"</code>, and follows the optimistic state.
         </li>
         <li>
-          Keep the accessible name stable: the label should not change with the pressed state (swap
-          an icon, not the text).
+          Keep the accessible name the same in both states. For example, change an icon and not the
+          text.
         </li>
         <li>
           The button is not disabled while pending. A second click while pending reverses the first,
@@ -133,31 +133,37 @@ export function TogglePage() {
       <BehaviourSection
         id="optimistic-and-pending"
         summary={
-          "`aria-pressed` and `data-pressed` follow the optimistic state; `data-pending` is on the Toggle while `pressedChangeAction` is in flight. Animate the pressed flip with a CSS transition on `[data-pressed]`. The Toggle has no `transition` prop; to animate the commit that ends the action (for example a spinner turning back into an icon), wrap the content in your own `<ViewTransition>` keyed on the `fsui-toggle` types."
+          "`aria-pressed` and `data-pressed` follow the optimistic state. `data-pending` is on the Toggle while `pressedChangeAction` runs. Animate the pressed state with a CSS transition on `[data-pressed]`.\n\nThe Toggle has no `transition` prop. To animate what changes when the action ends, such as a spinner that turns back into an icon, wrap the content in your own `<ViewTransition>` with a map on the `fsui-toggle` types."
         }
       >
-        <h4>Walkthrough</h4>
+        <h4>What happens on a click</h4>
         <ol>
           <li>
-            Click: <code>aria-pressed</code> and <code>data-pressed</code> flip at once,{" "}
-            <code>data-pending</code> appears, <code>pressedChangeAction(true, details)</code> runs.
+            The user clicks. <code>aria-pressed</code> and <code>data-pressed</code> change at once,{" "}
+            <code>data-pending</code> appears, and <code>pressedChangeAction(true, details)</code>{" "}
+            runs.
           </li>
           <li>
-            Resolve: in uncontrolled mode the value is committed; <code>data-pending</code> goes. In
-            controlled mode the parent's <code>pressed</code> decides.
+            If the action resolves, <code>data-pending</code> goes away. An uncontrolled Toggle
+            commits the value. A controlled one shows your <code>pressed</code>.
           </li>
           <li>
-            Reject: the pressed state rolls back and the error reaches the nearest Error Boundary.
+            If it rejects, the pressed state rolls back and the error reaches the nearest Error
+            Boundary.
           </li>
           <li>
-            Click again while pending: the next value is the opposite of the <em>optimistic</em>{" "}
-            value, so the second click undoes the first. Only the latest dispatch commits.
+            If the user clicks again while the action is pending, the second click undoes the first,
+            because the next value is the opposite of the <em>optimistic</em> one. Only the latest
+            value is committed.
           </li>
         </ol>
         <Example file="ToggleErrors.tsx">
           <ToggleErrors />
         </Example>
-        <p>The left Toggle catches its errors inline; the right one lets them reach a boundary.</p>
+        <p>
+          The first Toggle catches its errors and shows them inline. The second lets them reach a
+          boundary.
+        </p>
       </BehaviourSection>
 
       <BehaviourSection
@@ -179,10 +185,9 @@ export function TogglePage() {
 
       <h3 id="recipes">Recipes</h3>
       <p>
-        Several toggles that share one value (text styles, an alignment choice) are a{" "}
-        <a href="/components/toggle-group">ToggleGroup</a>: one Tab stop, arrow keys between the
-        items, and a set value with <code>added</code> / <code>removed</code> in the action's
-        details.
+        Use a <a href="/components/toggle-group">ToggleGroup</a> for several toggles that share one
+        value, such as text styles or an alignment choice. It has one Tab stop, and arrow keys move
+        between the items.
       </p>
       <h4>Controlled, local state</h4>
       <CodeBlock>{`const [muted, setMuted] = useState(false);
@@ -196,9 +201,9 @@ export function TogglePage() {
 </Toggle>`}</CodeBlock>
       <Callout title="Disabling while pending">
         <p>
-          The library does not do it (native <code>disabled</code> would drop keyboard focus). Use{" "}
-          <code>.toggle[data-pending] {"{ pointer-events: none }"}</code>, or add{" "}
-          <code>aria-busy</code> yourself.
+          The library does not disable a pending Toggle, because native <code>disabled</code> would
+          drop the keyboard focus. To block clicks yourself, use{" "}
+          <code>{".toggle[data-pending] { pointer-events: none }"}</code>.
         </p>
       </Callout>
     </DocPage>

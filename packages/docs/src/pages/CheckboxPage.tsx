@@ -15,11 +15,10 @@ export function CheckboxPage() {
       description="A native <input type=checkbox> with an async checkedChangeAction, optimistic checked state, a controlled indeterminate state and native form participation."
     >
       <p className="page-intro">
-        A checkbox (WAI-ARIA Checkbox pattern, two-state and mixed). It renders a real{" "}
-        <code>&lt;input type="checkbox"&gt;</code> and behaves like{" "}
-        <a href="/components/switch">Switch</a>: optimistic <code>checked</code> in the DOM,{" "}
-        <code>data-pending</code> while <code>checkedChangeAction</code> runs, native forms. It adds
-        a controlled <code>indeterminate</code> state for "select all" parents.
+        A Checkbox is a real <code>{'<input type="checkbox">'}</code> that follows the WAI-ARIA
+        Checkbox pattern. Like a <a href="/components/switch">Switch</a>, it shows the new state at
+        once, carries <code>data-pending</code> while <code>checkedChangeAction</code> runs, and
+        works in native forms. It adds an <code>indeterminate</code> state for "select all" boxes.
       </p>
 
       <Example file="CheckboxSelectAll.tsx" css="checkbox.css">
@@ -36,52 +35,64 @@ export function CheckboxPage() {
   Done
 </label>`}</CodeBlock>
       <p>
-        One plain component rendering one <code>&lt;input&gt;</code>. No Indicator part: draw the
-        check and the dash on the input with <code>appearance: none</code> and <code>::before</code>{" "}
-        (any SVG works through <code>mask-image</code>), use <code>accent-color</code> to recolour
-        the native box, or hide the input with a clip and style a sibling through{" "}
-        <code>label:has(:checked)</code>. The label is your own <code>&lt;label&gt;</code>.
+        A Checkbox is one <code>{"<input>"}</code>, with no part for the check mark. You can style
+        it in three ways:
+      </p>
+      <ul>
+        <li>
+          Draw the check and the dash on the input with <code>appearance: none</code> and{" "}
+          <code>::before</code>. Any SVG works through <code>mask-image</code>.
+        </li>
+        <li>
+          Recolour the native box with <code>accent-color</code>.
+        </li>
+        <li>
+          Hide the input with a clip, and style a sibling through <code>label:has(:checked)</code>.
+        </li>
+      </ul>
+      <p>
+        The label is your own <code>{"<label>"}</code>.
       </p>
 
       <h3 id="how-it-works">How it works</h3>
       <h4 id="indeterminate">Indeterminate</h4>
       <p>
-        Mixed is derived state: a "select all" parent computes it from its rows, which is why it is
-        controlled-only and has no action. Clicking a mixed box dispatches <code>!checked</code>, so
-        the usual unchecked + mixed box becomes checked (the APG's mixed to checked), exactly what
-        the browser does to the DOM.
+        You compute the <code>indeterminate</code> state yourself, so it has a controlled prop and
+        no action. For example, a "select all" box is indeterminate when only some rows are
+        selected. A click on an indeterminate box dispatches <code>!checked</code>. The usual box,
+        unchecked and indeterminate, therefore becomes checked, as in the browser.
       </p>
+      <p>In the example above, this happens on a click:</p>
       <ol>
         <li>
-          Click the mixed "Select all": the browser checks the box and clears its{" "}
-          <code>indeterminate</code> property. The Checkbox dispatches <code>true</code> and, while
-          pending, renders <code>indeterminate && !pending</code>: the attribute, the property and{" "}
-          <code>:indeterminate</code> all agree that the dash is gone.
+          The user clicks the indeterminate "Select all". The browser checks the box and clears the
+          dash. The Checkbox dispatches <code>true</code>, and hides the dash as long as the action
+          is pending.
         </li>
         <li>
-          Resolve: the parent adopts the selection, so <code>checked</code> is <code>true</code> and{" "}
-          <code>indeterminate</code> <code>false</code>.
+          If the action resolves, you adopt the selection, so <code>checked</code> is{" "}
+          <code>true</code> and <code>indeterminate</code> is <code>false</code>.
         </li>
         <li>
-          Reject (tick "Make the next save fail"): the optimistic value reverts and, since the
-          parent still says mixed, the dash comes back on settle.
+          If it rejects, the optimistic value rolls back. Your state still says indeterminate, so
+          the dash comes back. To see this, tick "Make the next save fail".
         </li>
       </ol>
       <p>
-        In the example the parent box derives from the rows' <em>optimistic</em> selection (
-        <code>useOptimistic</code>), so it never claims "all" while a row's uncheck is still saving.
-        Anything else that reads a selection set from <code>checkedChangeAction</code> (a count, a
-        bulk action) should read the optimistic selection too, or it lags while any action is
-        pending (
-        <a href="/concepts/action-props#held-local-state">State that other UI reads at once</a>).
-        For a group with a select-all parent, use{" "}
-        <a href="/components/checkbox-group">CheckboxGroup</a>, which packages this pattern.
+        Compute the "select all" box from the <em>optimistic</em> selection of the rows, as the
+        example does with <code>useOptimistic</code>. It then never claims "all" while a row's
+        change is still saving. The same is true of other UI that reads the selection, such as a
+        count: see{" "}
+        <a href="/concepts/action-props#held-local-state">State that other UI reads at once</a>.
       </p>
       <p>
-        Before hydration the DOM property cannot be set, and <code>aria-checked="mixed"</code> is
-        forbidden on native inputs, so a mixed box is announced as unchecked until hydration.{" "}
-        <code>data-indeterminate</code> is in the server HTML, so CSS can draw the dash from the
-        start.
+        <a href="/components/checkbox-group">CheckboxGroup</a> has this pattern built in.
+      </p>
+      <p>
+        Before hydration, an indeterminate box is announced as unchecked. Only JavaScript can set
+        the state, and <code>{'aria-checked="mixed"'}</code> is not allowed on a native input.{" "}
+        <code>data-indeterminate</code> is in the server HTML, so your CSS can draw the dash from
+        the start.
       </p>
 
       <h3 id="props">Props</h3>
@@ -97,7 +108,7 @@ export function CheckboxPage() {
             type: "boolean",
             default: "false",
             description:
-              "Initial checked state in uncontrolled mode. Also what a form reset returns to: the latest value is mirrored into the input's `defaultChecked`.",
+              "Initial checked state in uncontrolled mode. A form reset returns to the latest value of this prop.",
           },
           {
             name: "indeterminate",
@@ -142,7 +153,7 @@ export function CheckboxPage() {
             type: "boolean",
             default: "false",
             description:
-              "The library's read-only, or the enclosing `Field.Root`'s: the checkbox stays focusable and submitted, and a click, Space or a label click changes nothing (the click is cancelled, so no `input` or `change` fires) and dispatches nothing. Rendered as `aria-readonly=\"true\"` and `data-readonly`, never the HTML attribute (which does not apply to a checkbox input). Native `required` is not rendered while read-only, so a locked box never blocks a submission. A click made before hydration is undone at mount. `disabled` wins when both are set.",
+              'The checkbox stays focusable and is submitted, but the user cannot change it: a click or Space does nothing and dispatches nothing. The `readOnly` of the enclosing `Field.Root` has the same effect. Rendered as `aria-readonly="true"` and `data-readonly`, because HTML has no read-only checkbox. While read-only, `required` is not rendered, so the box never blocks a submission. A click before hydration is undone at mount. `disabled` wins when both are set.',
           },
           {
             name: "value",
@@ -160,13 +171,13 @@ export function CheckboxPage() {
       />
       <PartFacts
         state={
-          "`CheckboxState` is `{ checked, indeterminate, pending, disabled, readOnly, invalid }`; `checked` is optimistic, `indeterminate` is already `indeterminate && !pending`, and `invalid` is `true` while the enclosing `Field.Root` shows an error (`data-invalid`), `false` outside a Field."
+          "`CheckboxState` is `{ checked, indeterminate, pending, disabled, readOnly, invalid }`. `checked` is optimistic. `indeterminate` is `false` while pending. `invalid` is `true` while the enclosing `Field.Root` shows an error, and always `false` outside a Field."
         }
         owned={
-          "`type`, `checked`, `defaultChecked`, `indeterminate` (the property is set), `disabled`, `aria-readonly` (while read-only), `data-checked`, `data-indeterminate`, `data-pending`, `data-disabled`, `data-readonly`; `aria-checked` and `readOnly` are removed, and `required` while read-only; `onChange` is merged (a `render` element's own handler runs first). Inside a `Field.Root` also `id`, `name`, `required`, `aria-invalid`, `aria-describedby` and `data-invalid`, and `disabled` / `name` / `required` default from the Field."
+          "`type`, `checked`, `defaultChecked`, `indeterminate` (the property is set), `disabled`, `aria-readonly` (while read-only), `data-checked`, `data-indeterminate`, `data-pending`, `data-disabled`, `data-readonly`; `aria-checked` and `readOnly` are removed, and `required` while read-only; `onChange` is merged, and the handler of a `render` element runs first. Inside a `Field.Root` also `id`, `name`, `required`, `aria-invalid`, `aria-describedby` and `data-invalid`, and `disabled` / `name` / `required` default from the Field."
         }
         note={
-          "Other `<input>` props pass through, including `role`. `readOnly` is the library's prop (above), not the HTML attribute. There is no `transition` prop: animate the check with CSS on `:checked`. In development a checkbox with no accessible name (no `<label>`, `aria-label` or `aria-labelledby`) logs a warning."
+          "Other `<input>` props pass through, including `role`. There is no `transition` prop: animate the check with CSS on `:checked`. In development, a checkbox with no accessible name logs a warning. Name it with a `<label>`, `aria-label` or `aria-labelledby`."
         }
       />
 
@@ -178,13 +189,13 @@ export function CheckboxPage() {
             "`data-checked`",
             "Checkbox",
             "`:checked`",
-            "Optimistic checked state. Identical, with one engine exception (below).",
+            "Optimistic checked state. The two always agree, with [one exception in Chromium](#checked-while-indeterminate).",
           ],
           [
             "`data-indeterminate`",
             "Checkbox",
             "`:indeterminate`",
-            "Mixed state, suspended while pending. Only the attribute works before hydration; `:indeterminate` also matches radios in an empty group.",
+            "The box is indeterminate. It is off while pending. Only the attribute works before hydration. `:indeterminate` also matches radios in an empty group.",
           ],
           ["`data-pending`", "Checkbox", "–", "`checkedChangeAction` is in flight."],
           [
@@ -208,13 +219,16 @@ export function CheckboxPage() {
           ["–", "Checkbox", "`:required`, `:focus-visible`", "Platform only; no attribute."],
         ]}
       />
-      <Callout kind="warning" title="Chromium and :checked while indeterminate">
+      <Callout
+        kind="warning"
+        id="checked-while-indeterminate"
+        title="Chromium and :checked while indeterminate"
+      >
         <p>
           Chromium does not match <code>:checked</code> on a box that is both checked and
-          indeterminate (Firefox does). If a box can be <code>checked</code> and{" "}
-          <code>indeterminate</code> at once, select on <code>[data-checked]</code>, as the example
-          stylesheet does. The recommended "select all" representation is unchecked + mixed, which
-          avoids the case.
+          indeterminate. Firefox does. If a box can be both at once, select on{" "}
+          <code>[data-checked]</code>, as the example stylesheet does. A "select all" box that is
+          unchecked and indeterminate avoids the problem.
         </p>
       </Callout>
 
@@ -251,23 +265,30 @@ export function CheckboxPage() {
       <BehaviourSection
         id="transition-types"
         summary={
-          "`fsui-checkbox` plus `fsui-checkbox-check` or `fsui-checkbox-uncheck`. There is no `transition` prop: a consumer's own `<ViewTransition>` keys a type map on them."
+          "`fsui-checkbox`, with `fsui-checkbox-check` or `fsui-checkbox-uncheck`. The Checkbox has no `transition` prop. Use the types in a map on your own `<ViewTransition>`."
         }
       />
 
       <BehaviourSection
         id="optimistic-and-pending"
         summary={
-          "The native input renders the optimistic state, so `:checked` and `data-checked` change at the click and assistive technology hears it at once. `data-pending` is on the Checkbox while `checkedChangeAction` is in flight. Animate the check with CSS on `:checked`; your own `<ViewTransition>` around content next to the Checkbox can animate the commit that ends the action."
+          "`:checked` and `data-checked` change at the click, and assistive technology hears the new state at once. `data-pending` is on the Checkbox while `checkedChangeAction` runs. Animate the check with CSS on `:checked`."
         }
       >
         <p>
-          Exactly as <a href="/components/switch">Switch</a>: the DOM shows the optimistic value (
-          <a href="/concepts/browser-owned-state#native-inputs">Native inputs</a>), a rejection
-          writes the old value back and reaches the Error Boundary, the latest of overlapping clicks
-          wins, the box is never disabled while pending, and{" "}
-          <code>details.event.preventDefault()</code> is not a veto (use controlled mode).
+          A Checkbox behaves like a <a href="/components/switch">Switch</a>:
         </p>
+        <ul>
+          <li>
+            If the action rejects, the box shows the old value again, and the error reaches the
+            Error Boundary.
+          </li>
+          <li>If clicks overlap, the latest one wins. The box is never disabled while pending.</li>
+          <li>
+            <code>details.event.preventDefault()</code> does not veto the change. Use controlled
+            mode for that.
+          </li>
+        </ul>
         <CodeBlock>{`// Autosave with a Server Function, from a Server Component
 <Checkbox
   defaultChecked={task.done}
@@ -284,14 +305,14 @@ export function CheckboxPage() {
       <BehaviourSection
         id="browser-owned-state"
         summary={
-          'A native `<input>`: the browser flips it before any JavaScript runs. A form reset and clicks before hydration are dispatched with `reason: "platform"`. `indeterminate` is consumer-owned and mirrored: the library writes the DOM property after every commit and stops while an action is pending, because the browser clears it on the click.'
+          'The browser changes a native `<input>` before any JavaScript runs. A form reset and clicks before hydration are dispatched with `reason: "platform"`. `indeterminate` is [decided by your code alone](/concepts/browser-owned-state#consumer-owned): the library writes it to the DOM after every commit, except while an action is pending.'
         }
       />
 
       <BehaviourSection
         id="before-hydration"
         summary={
-          'A native checkbox: clicking, Space, labels, `required` and form submission work. On hydration a changed value is reconciled with one `checkedChangeAction` call (`reason: "platform"`). An `indeterminate` box is drawn from `data-indeterminate` but announced as unchecked until hydration.'
+          'Clicking, Space, labels, `required` and form submission work, because it is a native checkbox. If the user changed the box before hydration, the Checkbox calls `checkedChangeAction` once, with `reason: "platform"`. An indeterminate box is announced as unchecked until hydration.'
         }
       >
         <h4>Plain HTML</h4>
@@ -305,14 +326,23 @@ export function CheckboxPage() {
   I accept the terms
 </label>`}</CodeBlock>
         <p>
-          Compared with <code>&lt;Checkbox&gt;</code>, it has no <code>checkedChangeAction</code>,
-          so no transition, <code>data-pending</code> or rollback on rejection; no{" "}
-          <code>data-checked</code> / <code>data-disabled</code> (use <code>:checked</code> and{" "}
-          <code>:disabled</code>); no React state that tracks it (clicks before hydration and form
-          resets live only in the DOM); and no <a href="/components/field">Field</a> integration. It
-          cannot be mixed: <code>indeterminate</code> is a DOM property with no HTML attribute, so
-          only script can set it.
+          Compared with <code>{"<Checkbox>"}</code>, the native input lacks the following:
         </p>
+        <ul>
+          <li>
+            <code>checkedChangeAction</code>, so there is no transition, no{" "}
+            <code>data-pending</code> and no rollback.
+          </li>
+          <li>
+            <code>data-checked</code> and <code>data-disabled</code>. Use <code>:checked</code> and{" "}
+            <code>:disabled</code>.
+          </li>
+          <li>React state. A change by the user is only in the DOM.</li>
+          <li>
+            The integration with <a href="/components/field">Field</a>.
+          </li>
+          <li>The indeterminate state, which only JavaScript can set.</li>
+        </ul>
       </BehaviourSection>
 
       <h3 id="forms">Forms</h3>
@@ -320,24 +350,23 @@ export function CheckboxPage() {
         <CheckboxForm />
       </Example>
       <p>
-        Without change actions the boxes are native form controls: <code>name</code>,{" "}
-        <code>value</code> and <code>required</code> pass through, <code>:user-invalid</code> marks
-        the unchecked required box after a submit attempt, and a reset (the Reset button, or React's
-        automatic reset after the action succeeds) restores <code>defaultChecked</code>.
+        Without an action, the boxes are native form controls. <code>name</code>, <code>value</code>{" "}
+        and <code>required</code> pass through. After a submit attempt, <code>:user-invalid</code>{" "}
+        matches a required box that is unchecked. A reset restores <code>defaultChecked</code>, also
+        React's automatic reset after the action succeeded.
       </p>
       <ul>
         <li>
-          <strong>Form reset</strong> and <strong>clicks before hydration</strong> are the two
-          <a href="/concepts/browser-owned-state#platform-path">platform paths</a>. Both call{" "}
-          <code>checkedChangeAction</code> with <code>reason: "platform"</code>; a controlled parent
-          is offered the reset value and decides. Details on the{" "}
-          <a href="/components/switch">Switch</a> page.
+          A <strong>form reset</strong> and <strong>clicks before hydration</strong> call{" "}
+          <code>checkedChangeAction</code> with <code>{'reason: "platform"'}</code>. In controlled
+          mode, your action decides whether to adopt the reset. See{" "}
+          <a href="/components/switch#the-platform-paths">Switch</a> for the details.
         </li>
         <li>
-          <code>checkedChangeAction={"{serverFn}"}</code> and{" "}
-          <code>&lt;form action={"{serverFn}"}&gt;</code> are{" "}
-          <a href="/concepts/action-props#form-channel">independent channels</a>. A mixed box still
-          posts its value when checked.
+          <code>{"checkedChangeAction={serverFn}"}</code> and{" "}
+          <code>{"<form action={serverFn}>"}</code> are{" "}
+          <a href="/concepts/action-props#form-channel">independent</a>. An indeterminate box still
+          posts its value when it is checked.
         </li>
       </ul>
     </DocPage>
