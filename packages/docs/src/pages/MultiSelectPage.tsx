@@ -211,7 +211,7 @@ export function MultiSelectPage() {
             name: "openChangeAction",
             type: "ChangeAction<boolean, MultiSelectOpenChangeDetails>",
             description:
-              'Called with `true` when the listbox is asked to open, and with `false` for the Trigger or Alt+ArrowUp. Runs in the Root\'s transition. Never called for a dismissal, which `onOpenChange` reports. `details.reason` is `"activate"`, or `"platform"` for a listbox that a script had opened before hydration. ' +
+              'Called with `true` when the listbox is asked to open, and with `false` for the Trigger or Alt+ArrowUp. Runs in the Root\'s transition. Never called for a dismissal, which `onOpenChange` reports. `details.reason` is `"activate"`, or `"platform"` for a listbox that a script opens with `showPopover()`, before or after hydration. ' +
               ACTION_WAITS,
           },
           {

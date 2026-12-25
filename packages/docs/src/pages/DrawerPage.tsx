@@ -210,7 +210,7 @@ export function DrawerPage() {
             name: "openChangeAction",
             type: "ChangeAction<boolean, DrawerOpenChangeDetails>",
             description:
-              "Called with `true` for the Trigger, and with `false` for a Close, a Form or a close command of your own button. `details.returnValue` is the `value` of the part. Runs in the Root's transition, and the drawer opens or closes when it has resolved. A rejection reaches the nearest Error Boundary above the Root. Never called for a swipe, Escape or a press on the backdrop. To keep a controlled drawer open, keep `open`. May be a Server Function. Selects library mode. " +
+              'Called with `true` for the Trigger, a `show-modal` button of your own or [a script](/components/dialog#scripts), and with `false` for a Close, a Form or a close command of your own button. `details.reason` is `"activate"`, or `"platform"` for a script and for a drawer that was already open at hydration. `details.returnValue` is the `value` of the part. Runs in the Root\'s transition, and the drawer opens or closes when it has resolved. A rejection reaches the nearest Error Boundary above the Root. Never called for a swipe, Escape or a press on the backdrop. To keep a controlled drawer open, keep `open`. May be a Server Function. Selects library mode. ' +
               ACTION_WAITS,
           },
           {

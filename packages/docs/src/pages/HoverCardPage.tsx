@@ -122,6 +122,12 @@ export function HoverCardPage() {
             "`undefined`",
           ],
           [
+            "Script `showPopover()`",
+            "`openChangeAction(true)`",
+            '`"platform"`',
+            "the opening `beforetoggle` event",
+          ],
+          [
             "Script `hidePopover()`; with `experimental_hint`, the browser's light dismiss or another hint",
             "`onOpenChange(false)`",
             '`"dismiss"`',
@@ -229,7 +235,7 @@ export function HoverCardPage() {
       />
       <PartFacts
         state={
-          '`HoverCardRootState` is `{ open, pending, disabled }`. `open` is optimistic. `HoverCardOpenChangeDetails` is `{ reason, event }`. `reason` is `"activate"` for an open, `"dismiss"` for every close, and `"platform"` for a card that was open at hydration.'
+          '`HoverCardRootState` is `{ open, pending, disabled }`. `open` is optimistic. `HoverCardOpenChangeDetails` is `{ reason, event }`. `reason` is `"activate"` for an open by the user, `"dismiss"` for every close, and `"platform"` for a card that a script opened or that was open at hydration.'
         }
         owned={"none: the Root renders no element (no `ref`, `className` or `style`)."}
       />

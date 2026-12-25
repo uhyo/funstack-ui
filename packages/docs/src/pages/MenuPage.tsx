@@ -247,7 +247,7 @@ export function MenuPage() {
             name: "openChangeAction",
             type: "ChangeAction<boolean, MenuOpenChangeDetails>",
             description:
-              'Called with `true` when the menu is asked to open, and with `false` when a part closes it: the Trigger, an item, or ArrowLeft in a submenu. Runs in the Root\'s transition. The menu opens when the action has resolved and the items are ready, and a close waits for it too. The Trigger has `data-pending` meanwhile. Never called for a dismissal, which `onOpenChange` reports. `details.reason` is `"activate"`. It is `"dismiss"` when the pointer leaves a submenu, and `"platform"` for a menu that was already open at hydration. May be a Server Function. ' +
+              'Called with `true` when the menu is asked to open, and with `false` when a part closes it: the Trigger, an item, or ArrowLeft in a submenu. Runs in the Root\'s transition. The menu opens when the action has resolved and the items are ready, and a close waits for it too. The Trigger has `data-pending` meanwhile. Never called for a dismissal, which `onOpenChange` reports. `details.reason` is `"activate"`. It is `"dismiss"` when the pointer leaves a submenu, and `"platform"` for a menu that a script opens or that was already open at hydration. May be a Server Function. ' +
               ACTION_WAITS,
           },
           {

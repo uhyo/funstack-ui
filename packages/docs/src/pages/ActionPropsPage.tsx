@@ -455,8 +455,8 @@ type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: De
           ],
           [
             '`"platform"`',
-            "The state changed in the browser, and the library saw no event of the user for it. Examples are a form reset, the browser's find-in-page, and a click before hydration.",
-            "The browser's event (`beforematch`, `toggle` or `reset`). `undefined` for a change found at mount.",
+            "The state changed in the browser, and the library saw no event of the user for it. Examples are a form reset, the browser's find-in-page, a click before hydration, and a script that calls `showPopover()` or `showModal()` on a popup.",
+            "The browser's event (`beforematch`, `toggle`, `reset`, or `beforetoggle` for a popup). `undefined` for a change found at mount.",
           ],
           [
             '`"dismiss"`',
@@ -496,10 +496,18 @@ type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: De
   }}
 />`}</CodeBlock>
       <p>
-        For the open state of a popup, <code>{'"activate"'}</code> means only that something asked
-        for the open after hydration. This can also be a script that calls{" "}
-        <code>showPopover()</code>. If your code needs a click or a key press, check{" "}
-        <code>details.event</code>.
+        When a popup opens, the reason says whether an element asked for it. It is{" "}
+        <code>{'"activate"'}</code> for the Trigger, and for your own button that opens the popup
+        with <code>popovertarget</code>, <code>commandfor</code> or <code>interestfor</code>. It is{" "}
+        <code>{'"platform"'}</code> for a script that calls <code>showPopover()</code>,{" "}
+        <code>showModal()</code> or <code>show()</code>. You can therefore count the opens with{" "}
+        <code>{'"activate"'}</code> to know how often the controls are used. The exception is a
+        script that clicks such a button or passes it as the <code>source</code> of{" "}
+        <code>showPopover()</code>, which counts as the button.
+      </p>
+      <p>
+        When a popup closes, a script has the reason <code>{'"dismiss"'}</code>, because the browser
+        reports <code>hidePopover()</code> and <code>close()</code> as it reports Escape.
       </p>
       <p>
         A component uses only the reasons that can happen to it. Its page lists them with its change

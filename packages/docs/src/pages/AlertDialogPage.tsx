@@ -222,7 +222,7 @@ export function AlertDialogPage() {
             name: "openChangeAction",
             type: "ChangeAction<boolean, AlertDialogOpenChangeDetails>",
             description:
-              "Called with `true` for the Trigger, and with `false` for a Cancel, an Action, a Form or a close command of your own button. `details.returnValue` is the `value` of the part. Runs in the Root's transition, and the dialog opens or closes when it has resolved. A rejection reaches the nearest Error Boundary above the Root. Never called for Escape. To keep a controlled dialog open, keep `open`. May be a Server Function. Selects library mode. " +
+              'Called with `true` for the Trigger, a `show-modal` button of your own or [a script](/components/dialog#scripts), and with `false` for a Cancel, an Action, a Form or a close command of your own button. A script always opens it modal, with `show()` too. `details.reason` is `"activate"`, or `"platform"` for a script and for a dialog that was already open at hydration. `details.returnValue` is the `value` of the part. Runs in the Root\'s transition, and the dialog opens or closes when it has resolved. A rejection reaches the nearest Error Boundary above the Root. Never called for Escape. To keep a controlled dialog open, keep `open`. May be a Server Function. Selects library mode. ' +
               ACTION_WAITS,
           },
           {
