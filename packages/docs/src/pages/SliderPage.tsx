@@ -100,8 +100,8 @@ export function SliderPage() {
         rows={[
           [
             "Called",
-            'On every step: the press, each pointer move and each key press. Also for a form reset and for a value found at hydration. If a save of an uncontrolled slider fails, it is called once more with the old value and `reason: "dismiss"`.',
-            "Once per gesture: pointer release, each key press, a form reset, a value found at hydration.",
+            'On every step: the press, each pointer move and each key press. Also for a form reset and for a change made before hydration. If a save of an uncontrolled slider fails, it is called once more with the old value and `reason: "dismiss"`.',
+            "Once at the end: the release of the pointer, or each key press. Also for a form reset and for a change made before hydration.",
           ],
           [
             "Runs in",
@@ -247,7 +247,7 @@ export function SliderPage() {
           '`role` (`"group"` with several thumbs), `aria-labelledby` (the Label\'s id while a Label is mounted and there are several thumbs; merged with yours), `data-pending`, `data-dragging`, `data-orientation`, `data-disabled`, `data-readonly`, and the `--slider-*` custom properties in `style` (your entries win).'
         }
         note={
-          'Details are `{ reason, thumb, valid, event }`. `reason` is `"activate"`, `"platform"` for a form reset or a value found at hydration, or `"dismiss"` for the step after a failed save. `thumb` is the index of the thumb that moved, or `null` if the user did not move one. `valid` is `false` only if the Field\'s `validate` rejects the value ([details.valid](/components/field#details-valid)). No part has a `transition` prop.'
+          'Details are `{ reason, thumb, valid, event }`. `reason` is `"activate"`, `"platform"` for a form reset or a change made before hydration, or `"dismiss"` for the step after a failed save. `thumb` is the index of the thumb that moved, or `null` if the user did not move one. `valid` is `false` only if the Field\'s `validate` rejects the value ([details.valid](/components/field#details-valid)). No part has a `transition` prop.'
         }
       />
 

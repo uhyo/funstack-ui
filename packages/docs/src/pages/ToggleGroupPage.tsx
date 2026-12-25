@@ -49,7 +49,7 @@ export function ToggleGroupPage() {
           [
             "`ToggleGroup.Root`",
             '`<div role="group">`',
-            "Owns the value, the transition and the roving focus.",
+            "Has the value and the transition, and moves the focus with the arrow keys.",
           ],
           [
             "`ToggleGroup.Item`",
@@ -157,7 +157,7 @@ export function ToggleGroupPage() {
           "`ToggleGroupRootState` is `{ value, pending, disabled, orientation }`. `value` is the optimistic set. It is always an array in document order, also with `exclusive`."
         }
         owned={
-          '`role` (`"group"`), `data-orientation`, `data-pending`, `data-disabled`, `focusgroup` (the token list standalone with the flag, removed otherwise); standalone (outside a Toolbar) also the roving-focus handlers `onKeyDown`, `onFocus`, `onBlur`, `onPointerDown`.'
+          '`role` (`"group"`), `data-orientation`, `data-pending`, `data-disabled`, `focusgroup`. Outside a Toolbar also `onKeyDown`, `onFocus`, `onBlur`, `onPointerDown`.'
         }
         note={"Every other `<div>` prop passes through."}
       />
@@ -190,7 +190,7 @@ export function ToggleGroupPage() {
           "`ToggleGroupItemState` is `{ value, pressed, pending, disabled, orientation }`; `value` is the Item's own `value` prop."
         }
         owned={
-          '`aria-pressed`, `disabled`, `aria-disabled` (inside a Toolbar, or a link or component `render`), `onClick`, `tabIndex` (the roving focus writes it), `data-pressed`, `data-pending`, `data-disabled`, `data-orientation`, and `focusgroupstart` (on the first pressed Item while the Root renders `focusgroup`, removed otherwise). `type` defaults to `"button"`; a `render` element\'s own wins.'
+          '`aria-pressed`, `disabled`, `aria-disabled` (inside a Toolbar, or a link or component `render`), `onClick`, `tabIndex`, `data-pressed`, `data-pending`, `data-disabled`, `data-orientation`, and `focusgroupstart` (on the first pressed Item while the Root renders `focusgroup`, removed otherwise). `type` defaults to `"button"`; a `render` element\'s own wins.'
         }
         note={
           "There is no `transition` prop, because everything that an Item renders is optimistic. Animate the press with CSS on `[data-pressed]`. To animate what changes when the action ends, wrap the content in your own `<ViewTransition>` with a map on the `fsui-toggle-group` types."

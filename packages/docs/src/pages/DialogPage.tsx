@@ -99,7 +99,7 @@ export function DialogPage() {
             "the Trigger dispatches in a transition, and the dialog opens in the commit that has the content",
           ],
           [
-            "Close by a part (Close, Form, a foreign close command, controlled `open={false}`)",
+            "Close by a part (Close, Form, a close command of your own button, controlled `open={false}`)",
             "the browser",
             "the part dispatches in a transition, and the dialog closes in the commit that ends it",
           ],
@@ -567,7 +567,7 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
         <ul>
           <li>
             <strong>What animates:</strong> a close by a <code>Dialog.Close</code>, a{" "}
-            <code>Dialog.Form</code> or a foreign close command. Also a controlled{" "}
+            <code>Dialog.Form</code> or a close command of your own button. Also a controlled{" "}
             <code>{"open={false}"}</code> with the map and the type above.
           </li>
           <li>

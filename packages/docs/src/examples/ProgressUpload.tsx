@@ -16,7 +16,7 @@ export function ProgressUpload() {
   const [pending, startUpload] = useTransition();
 
   const upload = () => {
-    // Reset before the action, outside it: a write in its synchronous prefix would be held.
+    // Reset before the action, outside it: an update before the first `await` would wait for the end.
     setSize(null);
     setSent(0);
     startUpload(async () => {
