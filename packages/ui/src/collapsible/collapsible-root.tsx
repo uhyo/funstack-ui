@@ -63,9 +63,10 @@ export interface CollapsibleRootState {
 export interface CollapsibleOpenChangeDetails extends ActionDetails {
   /**
    * The shared vocabulary (conventions 2.2); Collapsible dispatches two of its values.
-   * `"activate"`: the user activated the Trigger. `"platform"`: the browser changed `open` itself
-   * (find-in-page, a text fragment, a click before hydration); `event` is then the `toggle`
-   * event, or `undefined` when the mismatch was found on mount.
+   * `"activate"`: the user activated the Trigger. `"platform"`: `open` changed in the browser with
+   * no user event the library saw (find-in-page, a link or text fragment into the content, a
+   * click before hydration); `event` is then the `toggle` event, or `undefined` when the
+   * mismatch was found on mount.
    */
   readonly reason: ChangeReason;
 }
@@ -99,8 +100,8 @@ export interface CollapsibleRootProps extends Omit<
    * async (also a Server Function). Rejections reach the nearest Error Boundary. Selects library
    * mode.
    *
-   * Also called with `details.reason === "platform"` when the browser opened or closed the
-   * `<details>` itself (find-in-page, a click before hydration). The revealed content stays
+   * Also called with `details.reason === "platform"` when the `<details>` was opened or closed
+   * with no user event the library saw (find-in-page, a click before hydration). The revealed content stays
    * visible while the action runs; if a controlled parent does not adopt the change, committed
    * state is re-applied to the DOM (closed again) once the action settles. A rejection goes to the
    * Error Boundary like any other.

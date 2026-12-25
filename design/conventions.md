@@ -685,7 +685,7 @@ exposes `reason` uses exactly these values and no synonyms:
 | `reason` | Meaning | `details.event` |
 | --- | --- | --- |
 | `"activate"` | The user acted on a trigger part: click, Enter/Space, or focus in an automatic-activation mode; or showed interest in it (hover or keyboard focus held for a delay: an interest-opened popover, a HoverCard). | The native `MouseEvent`, `KeyboardEvent` or `FocusEvent` (`type` is `"focusin"` for React's `onFocus`); for interest, the `pointerenter` / `focus` event or the `beforetoggle` of the platform's interest show. For native checkbox and radio inputs it is always the `click` `PointerEvent`, including Space and radio arrow keys, because React's `onChange` for them is click-driven. |
-| `"platform"` | The browser changed the state: find-in-page or a text fragment (`beforematch`, `<details>` `toggle`), form reset, or interaction before hydration reconciled at mount. Never a user gesture. | The platform event, or `undefined` for mount reconciliation. |
+| `"platform"` | The state changed in the browser and the library saw no user event for it. That is a change the browser made (find-in-page or a text fragment through `beforematch` or a `<details>` `toggle`; a form reset; restored or autofilled form state; a link into a closed `<details>`) and also anything the user did before the page was hydrated: the library finds the result at mount (mount reconciliation, 3.5) and cannot tell which it was, so it says what it knows. The reason names what the library observed, not who caused the change. | The platform event (`reset`, `toggle`, `beforematch`), or `undefined` for mount reconciliation. |
 | `"dismiss"` | The user closed the component **without acting on one of its parts**: Escape, Android back, an assistive-technology dismiss gesture, light dismiss (outside click); also a close no user caused through this component: script calling `hidePopover()`, another top-layer element (an unrelated `auto` popover, a modal dialog) hiding the popover, focus leaving the component (Tab out of a menu), a right- or middle-click outside a menu, a popover or a navigation panel (the library's own immediate close, since click-based light dismiss ignores those buttons; 3.9.17), the pointer leaving a hover-opened submenu, lost interest (the pointer or focus leaving a HoverCard or an interest-opened popover), or a parent overlay closing (a submenu when its menu closes). A close through a part **that carries a decision** (`Dialog.Close`, a Form submit) is `"activate"`; `Toast.Close`, which only ever means "go away" (the same as Escape), is `"dismiss"`, so a toast's `onClose` can tell "acted on the content" (its Action part, `"activate"`) from everything else. | The platform's `close` or closing `beforetoggle` event (3.9.2.1); the click or keydown for Toast. |
 | `"timeout"` | The library's own timer closed the component: no user gesture and no platform event. Toast's auto-dismiss is the only user; the Undo-window pattern (`design/components/toast.md` 9.3) relies on it being distinct from `"dismiss"`. | `undefined` |
 
@@ -710,7 +710,7 @@ V[]` and `removed: readonly V[]` (`V` is the item value type, `string` by defaul
 multi-item trigger and a platform path, and a controlled "update on success" parent can apply
 it as a functional update instead of writing the whole set (section 2.5). **Every set-valued
 component uses it, with no other shape**: CheckboxGroup, ToggleGroup, Accordion, MultiSelect,
-Combobox in multiple mode. A component with an `exclusive` mode (ToggleGroup, Accordion) reports
+Combobox, Listbox, Tree (`value` and `open`) and Grid in multiple mode. A component with an `exclusive` mode (ToggleGroup, Accordion) reports
 the diff in that mode too, and there it names the item the change **implicitly** closed or
 released: a switch from A to B is `added: ["b"]`, `removed: ["a"]`. A platform dispatch that
 carries several changes at once (mount reconciliation, a form reset) lists them all.
@@ -1668,9 +1668,26 @@ and `defaultX`. **Every controllable state warns, the urgent ones included** (`O
 and the two urgent owners.
 
 **A set-valued prop accepts a readonly array**: `value` / `defaultValue` (Accordion,
-CheckboxGroup, ToggleGroup, MultiSelect, Combobox in multiple mode) and `CheckboxGroup.Parent`'s
-`values` are typed `readonly string[]`, so an `as const` list or a value read from a `State`
-type-checks. The action still receives a fresh, mutable `string[]`.
+CheckboxGroup, ToggleGroup, MultiSelect, and Combobox, Listbox, Tree and Grid in multiple mode),
+`Tree.Root`'s `open` / `defaultOpen` and `CheckboxGroup.Parent`'s `values` are typed
+`readonly V[]`, so an `as const` list or a value read from a `State` type-checks. The action
+still receives a fresh, mutable `V[]`. The shape is an array everywhere, in and out, never a
+`Set`: the order is visible in some components (chips, the posted form entries), an array
+survives `JSON.stringify`, and one shape serves every component.
+
+**The order of a set-valued value is never part of its meaning to the library.** Every
+comparison the library makes is a set comparison, duplicates are ignored, and a controlled
+parent may pass the values in any order. The array the library **emits** (`next`,
+`state.value`, `details.added`, `details.removed`) has a defined order, one of two:
+
+| Family | Components | Emitted order |
+| --- | --- | --- |
+| A **group** of items the Root reads from the DOM | Accordion, ToggleGroup, CheckboxGroup | **Document order** of the Items, read when the dispatch is made; a value with no Item comes last. `state.value` uses the order as of the Root's last render, and the value's own order in the server render and the first client render. It is the order native checkboxes post in. |
+| A **collection** (section 17) | Listbox, Combobox, MultiSelect, Tree (`value` and `open`), Grid | **The value's own order**: the order of `value` / `defaultValue`, then each new value appended (pick order; for `open`, the order the branches opened). A range, select-all or `*` appends its values in document order. `details.removed` is in value order. A form reset gives the reset target's order. It is the chip order and the order of the hidden inputs, so of `formData.getAll(name)`. |
+
+A consumer who needs another order sorts the array. For membership tests over a large value
+(a row asking "am I selected?" in a list of thousands), build `new Set(value)` once rather than
+calling `value.includes` per item.
 
 **One or many: a selection names its mode; independent items have `exclusive`.** A component
 that holds either one value or a set says which with one Root prop, fixed at mount, and the

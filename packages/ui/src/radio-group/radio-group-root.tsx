@@ -30,9 +30,10 @@ const isDev = process.env.NODE_ENV !== "production";
 export interface RadioGroupValueChangeDetails extends ActionDetails {
   /**
    * `"activate"`: the user checked a radio (click, Space, label click, or an arrow key, all of
-   * which arrive as a native `click`). `"platform"`: the browser changed the checked radio
-   * itself: a form reset (`details.event` is the `reset` event), or a click before hydration /
-   * Firefox form-state restoration found at mount (`details.event` is `undefined`).
+   * which arrive as a native `click`). `"platform"`: the checked radio changed with no
+   * user event the library saw: a form reset (`details.event` is the `reset` event), or a value
+   * found at mount (`details.event` is `undefined`), which a click before hydration or the
+   * browser restoring the form may have caused.
    */
   readonly reason: ChangeReason;
   /**

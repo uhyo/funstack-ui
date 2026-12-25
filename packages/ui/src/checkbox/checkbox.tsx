@@ -39,9 +39,9 @@ export interface CheckboxState {
 export interface CheckboxCheckedChangeDetails extends ActionDetails {
   /**
    * `"activate"`: the user toggled the box (click, Space, label click); `event` is the native
-   * `click` event. `"platform"`: the browser changed the value itself: a form reset (`event` is
-   * the `reset` event) or a click before hydration / Firefox form-state restoration found on
-   * mount (`event` is `undefined`).
+   * `click` event. `"platform"`: the value changed with no user event the library saw: a form
+   * reset (`event` is the `reset` event), or a value found at mount (`event` is `undefined`),
+   * which a click before hydration or the browser restoring the form may have caused.
    */
   readonly reason: ChangeReason;
   /**

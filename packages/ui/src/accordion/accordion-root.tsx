@@ -63,9 +63,10 @@ export interface AccordionRootState<V extends string = string> {
 export interface AccordionValueChangeDetails<V extends string = string> extends ActionDetails {
   /**
    * The shared vocabulary (conventions 2.2); Accordion dispatches two of its values.
-   * `"activate"`: the user activated a Trigger. `"platform"`: the browser changed `open` itself
-   * (find-in-page, a text fragment, a click before hydration); `event` is then the `toggle`
-   * event, or `undefined` when the mismatch was found on mount.
+   * `"activate"`: the user activated a Trigger. `"platform"`: `open` changed in the browser with
+   * no user event the library saw (find-in-page, a link or text fragment into the content, a
+   * click before hydration); `event` is then the `toggle` event, or `undefined` when the
+   * mismatch was found on mount.
    */
   readonly reason: ChangeReason;
   /** The items this change opened. */
@@ -141,8 +142,8 @@ export interface AccordionRootMultipleProps<
    * Called with the next open items on every change. Runs inside the Root's transition; may be
    * sync or async (also a Server Function). Rejections reach the nearest Error Boundary.
    *
-   * May also be called with `details.reason === "platform"` when the browser opened an item
-   * itself (find-in-page, a click before hydration); committed state is re-applied to the DOM
+   * May also be called with `details.reason === "platform"` when an item was opened with
+   * no user event the library saw (find-in-page, a click before hydration); committed state is re-applied to the DOM
    * once the action settles.
    *
    * Persist `details.added` / `details.removed` rather than `next`: `next` is the intended set
@@ -178,7 +179,8 @@ export interface AccordionRootExclusiveProps<
   /**
    * Called with the next open item (or `null`) on every change, inside the Root's transition; may
    * be sync or async (also a Server Function). Rejections reach the nearest Error Boundary. Also
-   * called with `details.reason === "platform"` when the browser opened an item itself.
+   * called with `details.reason === "platform"` when an item was opened with no user event
+   * the library saw (find-in-page, a click before hydration).
    *
    * Persist `next`: the value is single-valued, so the latest dispatch wins and `next` is the
    * whole intended value. `details.added` / `details.removed` say what changed (a switch from A

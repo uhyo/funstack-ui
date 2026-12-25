@@ -25336,3 +25336,50 @@ again, after Listbox, Tree, TagGroup, Grid, Meter, `selectionMode` and `CSPProvi
   mount-fixed case as always an error.
 - **Consumers.** No release note: nothing changed level. The notes of 0.1.0-beta.7 list the
   messages that moved.
+
+## 2026-12-25, #267: `"platform"` redefined; multiple values stay arrays, with one order rule
+
+Two decisions by the user on the architect's proposals (`memo/architect/267-notes.md`), from
+the feedback in #267. No behaviour changes; rules and comments only.
+
+- **`"platform"` stays the reason of a change found at mount; its definition changes**
+  (conventions 2.2, the reason table; the `ChangeReason` JSDoc in `internal/types.ts`; the
+  `reason` JSDoc of Checkbox, Switch, RadioGroup, CheckboxGroup, Accordion and Collapsible).
+  Old: "The browser changed the state ... Never a user gesture", which contradicted its own
+  list (an interaction before hydration is a user gesture). New: the state changed in the
+  browser and the library saw no user event for it; the reason names what the library
+  observed, not who caused the change.
+  - The user's first preference was `"activate"` for a change made before hydration. Not
+    taken, because at mount the library has a DOM state and no event, and the same state has
+    causes that are not the user. Measured in Chromium and Firefox: a closed `<details>` is
+    open after loading a URL whose fragment or text fragment points into it; Firefox restores
+    `checked` and typed text on reload. Assumed, not tested: autofill; WebKit.
+  - Options not taken: `"activate"` for the overlays only (always true there, but "before
+    hydration" would have two answers); a fifth reason.
+- **A multiple value stays `readonly V[]` in and a fresh `V[]` out, in all eight components;
+  no `Set`** (conventions 3.1). The user had suggested `Set` / `ReadonlySet`. Reasons for the
+  array: a `Set` also iterates in an order, so the order question stays wherever the app
+  renders the value or a form posts it; the order is visible in Combobox chips, MultiSelect's
+  Trigger and `formData.getAll`; `JSON.stringify` turns a `Set` into `{}` with no type error,
+  and the library tells consumers to persist `details.added` / `details.removed`. Measured:
+  React Flight carries a `Set` both ways (`react-server-dom` 19.3.1), so serialisation to a
+  Server Function was not the obstacle; 3,000 `includes` calls on a 3,000-item value take
+  15.9 ms against 0.2 ms for `Set.has` (Node), which is why 3.1 now says to build
+  `new Set(value)` for lookups. Accepting `Iterable<V>` was rejected: a string is an
+  `Iterable<string>`.
+- **The order rule** (conventions 3.1, new paragraph and table): order is never part of the
+  value's meaning to the library; the emitted arrays are in document order for a group
+  (Accordion, ToggleGroup, CheckboxGroup) and in the value's own order, new values appended,
+  for a collection (Listbox, Combobox, MultiSelect, Tree `value` and `open`, Grid). This
+  records what the code does; the proposal's wording ("document order for independent
+  toggles") was wrong for `Tree.Root`'s `open`, which is appended in the order the branches
+  opened. Verified per component: `sortByOrder` / `useItemOrder` in the three group Roots
+  with their tests (`accordion.test.tsx` "lists open items in document order",
+  `toggle-group.test.tsx` "next in document order", `checkbox-group.test.tsx` "Root state
+  value is in document order"); `useMultipleSelection` (an insertion-ordered `Set`, `[...next]`)
+  in Combobox, MultiSelect, Listbox, Tree and Grid, with `listbox.test.tsx` "next is in pick
+  order" and `combobox-multiple.browser.test.tsx` "in pick order"; `Tree.Root`'s open set
+  (`applyPatch` on a `Set`, `[...next]`), checked with a throwaway row (open "docs" then "src"
+  gives `["docs", "src"]`). No test pins the order of Tree `open` or of Grid's `value`.
+- The lists of set-valued components in 2.2 and 3.1 now include Listbox, Tree and Grid.
+- The agent skill (`skills/funstack-ui-knowledge/SKILL.md`) states both rules in one line.
