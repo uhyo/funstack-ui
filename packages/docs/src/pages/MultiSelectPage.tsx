@@ -15,13 +15,9 @@ export function MultiSelectPage() {
       description="A select-only combobox with a multi-select listbox: a button that shows the selection, options that load on open inside Suspense, a pick that toggles with an optimistic selection and the option pending, the open state as actions and facts, forms and required."
     >
       <p className="page-intro">
-        A button that shows what is selected and opens a listbox in which each pick toggles one
-        option (the WAI-ARIA "select-only combobox" with a multi-select listbox). The platform has
-        no styleable multi-select drop-down in any stable engine yet, so this is the library's own
-        listbox on a <code>popover="auto"</code>, built on the machinery of{" "}
-        <a href="/components/combobox#multiple">Combobox in multiple mode</a> without the text
-        input. Focus stays on the button; the active option moves with{" "}
-        <code>aria-activedescendant</code>.
+        A MultiSelect is a button that shows what is selected, and opens a listbox in which the user
+        can pick several options. It follows the WAI-ARIA "select-only combobox" pattern. The focus
+        stays on the button while the arrow keys move through the list.
       </p>
 
       <Example file="MultiSelectToppings.tsx" css="multi-select.css">
@@ -29,17 +25,33 @@ export function MultiSelectPage() {
       </Example>
 
       <Callout title="Select or MultiSelect">
-        <p>
-          <a href="/components/select">Select</a> is the browser's own control, a real{" "}
-          <code>{"<select>"}</code> that works without JavaScript. MultiSelect is the library's,
-          because the browser has no multi-select drop-down yet. It needs JavaScript (nothing opens
-          before hydration), and in exchange it can do what a native select cannot: a controlled
-          open, options that load when it opens, a view transition on the popup.{" "}
-          <code>{"<Select.Root multiple>"}</code> is a type error and warns in development. For a
-          short list shown in the page, use <a href="/components/checkbox-group">CheckboxGroup</a>;
-          to search and show removable chips, use{" "}
-          <a href="/components/combobox#multiple">Combobox in multiple mode</a>.
-        </p>
+        <p>There are four similar components:</p>
+        <ul>
+          <li>
+            <strong>
+              <a href="/components/select">Select</a>
+            </strong>{" "}
+            is for one value. It is a native <code>{"<select>"}</code> that works without
+            JavaScript.
+          </li>
+          <li>
+            <strong>MultiSelect</strong> is for several values. No browser has a drop-down for this
+            that you can style, so it needs JavaScript.
+          </li>
+          <li>
+            <strong>
+              <a href="/components/checkbox-group">CheckboxGroup</a>
+            </strong>{" "}
+            is for a short list that is always visible.
+          </li>
+          <li>
+            <strong>
+              <a href="/components/combobox#multiple">Combobox</a>
+            </strong>{" "}
+            with <code>{'selectionMode="multiple"'}</code> has a text field to search and chips that
+            the user can remove.
+          </li>
+        </ul>
       </Callout>
 
       <BehaviourIndex />
@@ -65,58 +77,52 @@ export function MultiSelectPage() {
 </MultiSelect.Root>`}</CodeBlock>
       <ul>
         <li>
-          <strong>The Trigger is the combobox.</strong> A <code>{"<button>"}</code> with{" "}
-          <code>role="combobox"</code>: the one Tab stop, named by the Label (its content is its{" "}
-          <em>value</em>, so it needs a Label or an <code>aria-label</code>; development warns).
-          Keep its content non-interactive: a button may not contain buttons, which is why there are
-          no removable chips here.
+          <strong>Trigger is the button.</strong> Its content is the value, not the name, so it
+          needs a Label or an <code>aria-label</code>. Without one, a warning is logged in
+          development. It must not contain other buttons, so there are no chips here.
         </li>
         <li>
-          <strong>Value shows what you render.</strong> The library keeps no item list and the
-          options are not rendered while the listbox is closed, so for a preselected value it does
-          not know a name until the option was seen once (never in the server HTML). Pass function{" "}
-          <code>children</code> with your own names, as above. While the selection is empty it shows{" "}
-          <code>placeholder</code> when you give one, whatever <code>children</code> is (a function
-          is not called), so the function needs no empty branch: <code>children</code> describes the
-          selection, <code>placeholder</code> its absence. Without children it shows the labels it
-          has seen joined with <code>", "</code> (the raw value for one it has not). After a
-          language switch those are the old names until the listbox shows the options again: render
-          your own names, or remount the Root with <code>key={"{locale}"}</code>.
+          <p>
+            <strong>Value shows the selection.</strong> Give it a function with your own names, as
+            above, and a <code>placeholder</code> for an empty selection. The function is not called
+            while the selection is empty.
+          </p>
+          <p>
+            Without a function, it shows the labels of the options, joined with commas. It knows a
+            label only when the option has been rendered once, so a preselected value first shows as
+            the raw value. After a change of the language, give the Root a{" "}
+            <code>{"key={locale}"}</code>, or use your own names.
+          </p>
         </li>
         <li>
-          <strong>Popup and List are separate</strong> because a listbox may contain only options
-          and groups: <code>Empty</code> and a hint <code>Status</code> go in the Popup, outside the
-          List. A <code>Status</code> inside the List (the Suspense fallback) marks it as loading:{" "}
-          <code>aria-busy="true"</code>, <code>Empty</code> hidden, and the first active option set
-          once the options arrive.
+          <strong>Popup and List are separate</strong>, because a listbox may contain only options
+          and groups. Put <code>Empty</code> and a hint in a <code>Status</code> in the Popup,
+          outside the List. A <code>Status</code> inside the List is the Suspense fallback. While it
+          shows, the List is <code>aria-busy</code> and <code>Empty</code> stays hidden.
         </li>
         <li>
-          <strong>No portal, no positioner.</strong> The Popup is shown with{" "}
-          <code>{"showPopover({ source: trigger })"}</code>: the Trigger is its implicit anchor, and
-          after hydration it is the popup's{" "}
-          <a href="/concepts/browser-owned-state#popup-triggers">invoker</a> (every click
-          cancelled), so pressing it while the listbox is open closes it as a request instead of a
-          light dismiss.
+          <strong>There is no portal and no positioner.</strong> The Trigger is the anchor of the
+          Popup.
         </li>
       </ul>
 
       <h3 id="how-it-works">How it works</h3>
       <h4>A pick toggles</h4>
       <p>
-        Enter or Space on the active option, or a click, toggles it: <code>aria-selected</code>,{" "}
-        <code>data-selected</code>, the hidden inputs and the Value change at once (optimistic), the
-        option shows <code>data-pending</code> until its change commits, and the listbox{" "}
-        <strong>stays open</strong> for the next pick. There is no no-op pick: a selected option is
-        removed. A rejection rolls back that one change; the listbox, the active option and focus do
-        not move.
+        Enter, Space or a click toggles an option. The option and the Value change at once, and the
+        option has <code>data-pending</code> until its change is saved. The listbox{" "}
+        <strong>stays open</strong> for the next pick. If the action rejects, only that change is
+        undone.
       </p>
       <p>
-        The value is a set in <strong>pick order</strong>, under the set rules of CheckboxGroup:
-        each dispatch is one change, with <code>details.added</code> and{" "}
-        <code>details.removed</code>; picks made while an earlier save runs stack, and only the
-        changes whose action resolved are kept. Persist the diff, not <code>next</code>, which can
-        contain a change that fails later. A controlled "update on success" parent applies the diff
-        as a functional update:
+        The value is an array, in the order in which the user picked the options. Each dispatch is
+        one change, with <code>details.added</code> and <code>details.removed</code>. The user can
+        pick while an earlier save runs, and only the changes whose action resolved are kept.
+      </p>
+      <p>
+        Save the difference, not <code>next</code>, which may contain a change that fails later. If
+        you update your state after an <code>await</code>, apply the difference with a functional
+        update:
       </p>
       <CodeBlock>{`<MultiSelect.Root value={toppings} valueChangeAction={async (_next, { added, removed }) => {
   await saveToppings({ added, removed });
@@ -125,42 +131,41 @@ export function MultiSelectPage() {
   );
 }}>`}</CodeBlock>
       <p>
-        The order is the order of the picks (and of <code>value</code> / <code>defaultValue</code>),
-        which is also the order of <code>formData.getAll(name)</code>. A native{" "}
-        <code>{"<select multiple>"}</code> posts in list order instead; to show the list order, sort
-        in Value's function, where you have your list.
+        <code>formData.getAll(name)</code> has the values in the same order. A native{" "}
+        <code>{"<select multiple>"}</code> submits them in the order of the list. To show them in
+        that order, sort them in Value's function.
       </p>
 
       <h4>Opening and closing</h4>
       <p>
-        Opening is a request: <code>openChangeAction(true)</code>, awaited, with the Trigger{" "}
-        <code>data-pending</code> while it runs. A click on the Trigger while open, and Alt+ArrowUp,
-        close the same way. Escape, a click outside, focus leaving the Trigger and another popover
-        or a dialog opening are facts, reported to <code>onOpenChange(false)</code> with{" "}
-        <code>reason: "dismiss"</code>. A pick never closes the listbox.
+        An open is a request, which calls <code>openChangeAction(true)</code>. The Trigger has{" "}
+        <code>data-pending</code> while it runs. A click on the Trigger and Alt+ArrowUp close the
+        listbox in the same way. A pick never closes it.
+      </p>
+      <p>
+        Escape, a click outside, leaving the Trigger and another popup are facts, which{" "}
+        <code>onOpenChange(false)</code> reports with <code>{'reason: "dismiss"'}</code>.
       </p>
 
-      <h4 id="prior-art">Prior art</h4>
+      <h4 id="prior-art">If you come from another library</h4>
       <p>
-        Headless UI makes the same split: its <code>Select</code> is a thin wrapper around the
-        native element, and the custom one that takes <code>multiple</code> is <code>Listbox</code>,
-        which stays open while you pick. Mantine, PrimeReact and Carbon name the component{" "}
-        <code>MultiSelect</code> (Mantine's is searchable with pills, PrimeReact's shows a
-        comma-separated list by default, Carbon's shows a count tag). Radix has no multi-select.
-        Chips with remove buttons and a search field are{" "}
-        <a href="/components/combobox#multiple">Combobox in multiple mode</a> here.
+        In Headless UI, the similar component is a <code>Listbox</code> with <code>multiple</code>.
+        Mantine, PrimeReact and Carbon have a component with the name <code>MultiSelect</code>.
+        Mantine's has a search and pills, like a{" "}
+        <a href="/components/combobox#multiple">Combobox</a> with{" "}
+        <code>{'selectionMode="multiple"'}</code> here. Radix has no such component.
       </p>
 
       <h4 id="surroundings-hide">When what is around it hides</h4>
       <p>
-        Focus on the Trigger holds the listbox open, so it does not come back with its surroundings.
-        When the Dialog, Drawer or Popover it is in closes (<code>keepMounted</code> or not), an
-        Accordion or Collapsible panel around it closes, a tab switches away, a{" "}
-        <code>&lt;Suspense&gt;</code> fallback is shown again over it or an{" "}
-        <code>&lt;Activity&gt;</code> hides it, an open listbox closes: its Root gets{" "}
-        <code>onOpenChange(false, {'{ reason: "dismiss" }'})</code> once, and the listbox is still
-        closed when they come back. A controlled Root whose parent keeps <code>open</code> refuses
-        the close and is shown again with them, without moving focus. See{" "}
+        An open listbox closes when something around it hides, because the focus on the Trigger
+        holds it open. Examples are a Dialog that closes, an Accordion panel, a tab, and a{" "}
+        <code>{"<Suspense>"}</code> that shows its fallback again.
+      </p>
+      <p>
+        The Root calls <code>{'onOpenChange(false, { reason: "dismiss" })'}</code> once, and the
+        listbox is still closed when its surroundings come back. If you keep the <code>open</code>{" "}
+        of a controlled Root, it is shown again with them, without moving the focus. See{" "}
         <a href="/components/popover#which-come-back">Which popups come back</a>.
       </p>
 
@@ -174,14 +179,14 @@ export function MultiSelectPage() {
             name: "value",
             type: "readonly V[]",
             description:
-              "Controlled selection. `[]`: nothing selected. `undefined` means uncontrolled. Duplicates are ignored. `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
+              "Controlled selection. `[]` selects nothing, and `undefined` means uncontrolled. Duplicates are ignored. `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
           },
           {
             name: "defaultValue",
             type: "readonly V[]",
             default: "[]",
             description:
-              "Initial selection when uncontrolled; what a form reset returns to (the latest value).",
+              "Initial selection in uncontrolled mode. A form reset returns to the latest value of this prop.",
           },
           {
             name: "valueChangeAction",
@@ -194,13 +199,13 @@ export function MultiSelectPage() {
             name: "open",
             type: "boolean",
             description:
-              "Controlled open state. `undefined` means uncontrolled. Pass `onOpenChange` too (development warns).",
+              "Controlled open state. `undefined` means uncontrolled. Pass `onOpenChange` too. Without it, a warning is logged in development.",
           },
           {
             name: "defaultOpen",
             type: "boolean",
             default: "false",
-            description: "Initial open state; opens after hydration.",
+            description: "Initial open state. The listbox opens after hydration.",
           },
           {
             name: "openChangeAction",
@@ -213,45 +218,46 @@ export function MultiSelectPage() {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, MultiSelectOpenChangeDetails>",
             description:
-              'Facts only: the listbox was closed without the library closing it on request. Always `false`. `details.reason`: `"dismiss"` (Escape, a click outside, focus leaving the Trigger, another popover or a dialog opening, script) or `"activate"` (a [foreign invoker](/concepts/browser-owned-state#foreign-invoker): a `popovertarget` / `commandfor` button of yours that toggles the listbox). Called synchronously in the browser\'s closing `beforetoggle` event, while the listbox is still shown, outside any transition, and not awaited; do not call `flushSync` in it. In controlled mode set state directly here (`onOpenChange={setOpen}`). May return a promise; a rejection or a throw goes to `reportError`. On a controlled Root with no `openChangeAction`, also a part\'s close (the Trigger while open): the library performs it at once and calls this with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)). Also when what is around it hides ([When what is around it hides](#surroundings-hide)): for a container the library closes, that call runs inside React\'s commit, where a `flushSync` makes React warn.',
+              'Called with `false` when the listbox has closed without a request. `details.reason` is `"dismiss"` for Escape, a click outside, leaving the Trigger, another popup or a script. It is `"activate"` for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). Called synchronously and not awaited. In controlled mode, set your state directly in it (`onOpenChange={setOpen}`), without `flushSync`. It may return a promise. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it also reports a close by the Trigger, with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
           },
           {
             name: "loop",
             type: "boolean",
             default: "false",
-            description: "ArrowDown / ArrowUp wrap from the last option to the first and back.",
+            description:
+              "ArrowDown on the last option moves to the first, and ArrowUp on the first option to the last.",
           },
           {
             name: "name",
             type: "string",
             description:
-              'One `<input type="hidden" name>` per value, in value order (`formData.getAll(name)`); nothing posted for an empty selection.',
+              "Submits the selection: one hidden input for each value, and nothing for an empty selection. Read them with `formData.getAll(name)`.",
           },
           {
             name: "form",
             type: "string",
-            description: "The `form` attribute of the hidden inputs and of the validity element.",
+            description: "The `id` of the form that the hidden inputs belong to.",
           },
           {
             name: "required",
             type: "boolean",
             default: "false",
             description:
-              "At least one value: a hidden validity element blocks the submit while the optimistic selection is empty, and the Trigger has `aria-required`. The browser shows no bubble: show the message with `Field.Error` ([Forms](#forms)).",
+              "At least one value must be selected before the form can be submitted. The browser shows no message, so show yours with a `Field.Error` ([Forms](#forms)). Renders `aria-required` on the Trigger.",
           },
           {
             name: "disabled",
             type: "boolean",
             default: "false",
             description:
-              "Disables the Trigger natively; nothing opens or dispatches. A disabled MultiSelect (this prop or the Field's) is not submitted: every hidden input is `disabled` too, as a disabled native `<select>` posts nothing. A form reset still reaches it. A click on it runs no `onClick` ([unavailable parts](/concepts/render#unavailable)).",
+              "Native `disabled` on the Trigger. The selection is not submitted. A form reset still works. The `disabled` of the enclosing `Field.Root` has the same effect.",
           },
           {
             name: "readOnly",
             type: "boolean",
             default: "false",
             description:
-              'The selection is shown, focusable and submitted, and cannot be changed, or the enclosing `Field.Root`\'s: the Trigger stays an enabled button with `aria-readonly="true"` and `data-readonly`, the popup never opens (a press, Enter, Space, the arrows and typeahead request nothing; `aria-expanded` stays `"false"`), and nothing dispatches. The hidden inputs are not disabled, and the validity element\'s `required` is not rendered: a read-only MultiSelect never blocks a submission. When it turns on, an open listbox gets a close request (a controlled `open` parent decides); Escape and Alt+ArrowUp still close a listbox a parent keeps open.',
+              'The user cannot change the selection, but can focus the Trigger, and the selection is submitted. The listbox never opens. The `readOnly` of the enclosing `Field.Root` has the same effect. Renders `aria-readonly="true"` and `data-readonly`. `required` has no effect. If you turn it on while the listbox is open, the listbox closes.',
           },
           {
             name: "children",
@@ -262,21 +268,19 @@ export function MultiSelectPage() {
       />
       <PartFacts
         state={
-          "`MultiSelectRootState` is `{ value, activeValue, open, pending, disabled, readOnly, required }`; `value` (pick order) and `open` are optimistic; `pending` covers the value and the open transitions; `required` is the prop or the Field's."
+          "`MultiSelectRootState` is `{ value, activeValue, open, pending, disabled, readOnly, required }`. `value` and `open` are optimistic. `pending` is `true` while either is pending. `required` is the prop or the Field's."
         }
         owned={
-          "none: the Root renders no element (no `ref`, `className` or `style`), only the hidden inputs when `name` is given."
+          "none: the Root renders no element (no `ref`, `className` or `style`), only the hidden inputs."
         }
       />
       <p>
-        <code>MultiSelectValueChangeDetails</code>:{" "}
-        <code>{"{ reason, added, removed, valid, event }"}</code>. <code>valid</code>: the selection
-        would be valid (<code>required</code>: not empty, and the Field's <code>validate</code> for
-        the next set; see <a href="/components/field#details-valid">details.valid</a>).{" "}
-        <code>reason</code> is <code>"activate"</code> for a pick (<code>event</code> is the{" "}
-        <code>keydown</code> or <code>click</code>) and <code>"platform"</code> for a form reset (
-        the <code>reset</code> event; it can add and remove at once). <code>added</code> is in the
-        order the values join, <code>removed</code> in value order.
+        <code>MultiSelectValueChangeDetails</code> is{" "}
+        <code>{"{ reason, added, removed, valid, event }"}</code>. <code>reason</code> is{" "}
+        <code>{'"activate"'}</code> for a pick and <code>{'"platform"'}</code> for a form reset,
+        which can add and remove at once. <code>valid</code> checks <code>required</code> and the
+        Field's <code>validate</code> for the next selection (
+        <a href="/components/field#details-valid">details.valid</a>).
       </p>
 
       <h4>
@@ -289,12 +293,10 @@ export function MultiSelectPage() {
         ]}
       />
       <PartFacts
-        state={
-          "`MultiSelectLabelState` is `{ disabled, readOnly, pending }`, the Root's; the Label renders them as `data-disabled`, `data-readonly` and `data-pending`."
-        }
+        state={"`MultiSelectLabelState` is `{ disabled, readOnly, pending }`, the Root's."}
         owned={"`id`, `htmlFor`, `onClick`."}
         note={
-          "A `<label for>` of the Trigger whose click focuses the Trigger without opening the listbox, as a label on a `<select>` does. Its id also names the List, only while a Label is mounted. Inside a `Field.Root`, `Field.Label` takes its role and does the same."
+          "A `<label>` for the Trigger, which also names the List. A click on it focuses the Trigger, but does not open the listbox. Inside a `Field.Root`, use `Field.Label` instead."
         }
       />
 
@@ -308,24 +310,24 @@ export function MultiSelectPage() {
             type: "boolean",
             default: "false",
             description:
-              "Native `disabled`; the Root's `disabled` applies too. A click does nothing and runs no `onClick`. A `disabled` on the `render` element works too ([unavailable parts](/concepts/render#unavailable)).",
+              "Native `disabled`. The Root's `disabled` applies too. A click does nothing and runs no `onClick`. A `disabled` on the `render` element works too ([unavailable parts](/concepts/render#unavailable)).",
           },
           ...functionProps(
             "MultiSelectTriggerState",
-            "Non-interactive content, usually a `MultiSelect.Value` and a decorative `aria-hidden` icon. Rendered from optimistic state; must not suspend.",
+            "Content without controls, usually a `MultiSelect.Value` and an icon with `aria-hidden`. Rendered from optimistic state. Must not suspend.",
           ),
           renderProp("button", "MultiSelectTriggerState"),
         ]}
       />
       <PartFacts
         state={
-          "`MultiSelectTriggerState` is `{ value, open, pending, disabled, readOnly, invalid, required }`; `value` and `open` are optimistic, `pending` is the Root's; `invalid` is `true` while the enclosing `Field.Root` shows an error, and always `false` outside a Field; `required` is the Root's or the Field's (`data-required`: a button has no `:required`)."
+          "`MultiSelectTriggerState` is `{ value, open, pending, disabled, readOnly, invalid, required }`. `value` and `open` are optimistic. `invalid` is `true` while the enclosing `Field.Root` shows an error, and always `false` outside a Field."
         }
         owned={
-          '`id`, `type` (`"button"`), `role` (`"combobox"`), `disabled`, `aria-expanded` (the shown listbox), `aria-controls` (token-merged; the List id only while the List is rendered), `aria-activedescendant`, `aria-required`, `aria-readonly` (while read-only), `popovertarget` (written as an attribute after hydration), `form` (from the Root), `onClick`, `onKeyDown`, `onFocus`, `onBlur`, `data-open`, `data-pending`, `data-disabled`, `data-readonly`, `data-required`; inside a `Field.Root` also `aria-invalid`, `aria-describedby` (token-merged) and `data-invalid`. Owned and never written: `popoverTarget`, `popoverTargetAction`, `commandfor`, `command`.'
+          "`id`, `type`, `role`, `disabled`, `aria-expanded`, `aria-controls` and `aria-describedby` (both merged with yours), `aria-activedescendant`, `aria-required`, `aria-readonly`, `aria-invalid`, `form`, `popoverTarget`, `popoverTargetAction`, `commandfor`, `command`, `onClick`, `onKeyDown`, `onFocus`, `onBlur`, and the data attributes below."
         }
         note={
-          "With `required` it renders the validity element right after itself: a visually hidden one-option `<select>` with no name. A `render` element must stay a `<button>` (development warns). `ref` goes to the button."
+          "A `render` element must be a `<button>`. Otherwise, a warning is logged in development. With `required`, there is also a hidden `<select>` after the button, which blocks the submit."
         }
       />
 
@@ -338,7 +340,7 @@ export function MultiSelectPage() {
             name: "placeholder",
             type: "ReactNode",
             description:
-              "Shown while the selection is empty, instead of `children` (a function `children` is not called then). `null` counts as not given; without it, `children` renders the empty selection too.",
+              "Shown instead of `children` while nothing is selected. `null` counts as not given.",
           },
           ...stylingProps("MultiSelectValueState"),
           {
@@ -346,20 +348,18 @@ export function MultiSelectPage() {
             type: "ReactNode | ((state: MultiSelectValueState) => ReactNode)",
             default: 'the labels joined with ", "',
             description:
-              "The summary, usually a function of `{ value }` with your own names. Not used while the selection is empty and `placeholder` is given. `labels[i]` is the text of the option for `value[i]` as the library last saw it, `undefined` if it never saw one. The default shows the raw value for an `undefined` label: a preselected value or one set from outside reads as its raw value until the listbox has shown its option, and always in the server HTML. Must not suspend.",
+              "The content, usually a function of `{ value }` with your own names. `labels[i]` is the text of the option for `value[i]`, or `undefined` if that option has never been rendered. The default shows the raw value for it, and always in the server HTML. Must not suspend.",
           },
           renderProp("span", "MultiSelectValueState"),
         ]}
       />
       <PartFacts
         state={
-          "`MultiSelectValueState` is `{ value, labels, empty, disabled, readOnly }`; `value` is optimistic; `empty` is `value.length === 0`."
+          "`MultiSelectValueState` is `{ value, labels, empty, disabled, readOnly }`. `value` is optimistic. `empty` means that nothing is selected."
         }
-        owned={
-          "`data-empty` (while the selection is empty, the library's one word for it: there is no `data-placeholder`), `data-disabled`, `data-readonly`."
-        }
+        owned={"`data-empty`, `data-disabled`, `data-readonly`."}
         note={
-          "Optional: any Trigger content rendered from the Trigger's state works. A function cannot come from a Server Component; render the Trigger's content from a client component, or use the default content."
+          "Optional. The Trigger can render any content from its own state. A Server Component cannot pass a function here, so render this part from a Client Component, or use the default content."
         }
       />
 
@@ -373,25 +373,23 @@ export function MultiSelectPage() {
             type: "boolean",
             default: "false",
             description:
-              "`false`: the children render only while open. `true`: they stay mounted in a hidden `<Activity>`.",
+              "With `false`, the children are mounted only while the listbox is open. With `true`, they stay mounted in a hidden `<Activity>`.",
           },
           {
             name: "transition",
             type: "ViewTransitionClass",
             description:
-              "The class of the `<ViewTransition>` around the popup element; without it no boundary is rendered. A string animates this MultiSelect's own opens and closes that the library dispatched (the Trigger, the keys) and its own mount and unmount ([only as the top of what is inserted or removed](/concepts/transitions#mount-unmount)), in all engines; nothing else (not another MultiSelect, not an unrelated transition, not content that changes inside). A value dispatch that keeps the popup open starts none. A controlled `open` you change in your own transition needs a map keyed on `fsui-multi-select-open` / `fsui-multi-select-close` plus `addTransitionType` ([recipe](/concepts/transitions#controlled)). A type map is React's: it names every MultiSelect that has it and that a commit with its types reaches, and each plays the class; end it with `default: \"none\"` ([Type maps](/concepts/transitions#type-maps)). Dismissals animate with CSS only. Keep it static. A closed Popup renders its element one commit after its mount, before paint, so placing it starts no view transition and its `ref` is still empty in the mount effects of the component that renders it ([two-step mount](/concepts/transitions#closed-popups)).",
+              "The class of the `<ViewTransition>` around the popup. A string animates this MultiSelect's own opens and closes and its own [mount and unmount](/concepts/transitions#mount-unmount). A pick starts no view transition. Dismissals animate with CSS only. To animate a controlled `open` that you change in your own transition, use a map with `fsui-multi-select-open` and `fsui-multi-select-close` ([recipe](/concepts/transitions#controlled)). End every map with `default: \"none\"` ([Type maps](/concepts/transitions#type-maps)). Keep the value static, because changing it remounts the popup. The popup's CSS transitions are off while its own view transition runs ([details](/concepts/transitions#css-exit)).",
           },
           ...functionProps("MultiSelectPopupState"),
           renderProp("div", "MultiSelectPopupState"),
         ]}
       />
       <PartFacts
-        state={"`MultiSelectPopupState` is `{ open }` (committed)."}
-        owned={
-          '`id`, `popover` (`"auto"`), `tabIndex` (`-1`: never a Tab stop, even when it scrolls), `onPointerDown` and `onMouseDown` (a press anywhere in it keeps focus on the Trigger); no role.'
-        }
+        state={"`MultiSelectPopupState` is `{ open }`, the committed state."}
+        owned={"`id`, `popover`, `tabIndex`, `onPointerDown`, `onMouseDown`."}
         note={
-          "Inline style `position-area: self-block-end span-self-inline-end; position-try-fallbacks: flip-block; min-width: anchor-size(width)` places it below the Trigger (above when it does not fit), at least as wide; your `style` wins per property. A `render` element must stay a `<div>`."
+          "The library places it below the Trigger, or above if it does not fit, and at least as wide as the Trigger. Your `style` wins. A `render` element must be a `<div>`. A closed Popup renders its element one commit after its mount, so a `ref` to it is still empty in your mount effects ([two-step mount](/concepts/transitions#closed-popups))."
         }
       />
 
@@ -402,7 +400,7 @@ export function MultiSelectPage() {
         rows={[
           ...functionProps(
             "MultiSelectListState",
-            "The Options and Groups, under your own `<Suspense>` for options that load on open.",
+            "The Options and Groups, under your own `<Suspense>` if they load when the listbox opens.",
           ),
           renderProp("div", "MultiSelectListState"),
         ]}
@@ -410,9 +408,11 @@ export function MultiSelectPage() {
       <PartFacts
         state={"`MultiSelectListState` is `{ empty }`."}
         owned={
-          '`id`, `role` (`"listbox"`), `tabIndex` (`-1`: never a Tab stop, even when it scrolls), `aria-multiselectable` (`"true"`), `aria-labelledby` (token-merged; the Label, else the enclosing `Field.Label` while one is mounted; absent with neither), `aria-busy` (while a `Status` is mounted inside it), `data-empty`.'
+          "`id`, `role`, `tabIndex`, `aria-multiselectable`, `aria-labelledby` (the Label's id, merged with yours), `aria-busy`, `data-empty`."
         }
-        note={"Without a Label give the List an `aria-label` (development warns otherwise)."}
+        note={
+          "Without a Label, give the List an `aria-label`. Otherwise, a warning is logged in development."
+        }
       />
 
       <h4>
@@ -424,20 +424,20 @@ export function MultiSelectPage() {
             name: "value",
             type: "V",
             description:
-              "Required and unique within the MultiSelect; the option's id is derived from it. Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-props#typed-values)).",
+              "Required. Unique within the MultiSelect. Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-props#typed-values)).",
           },
           {
             name: "label",
             type: "string",
             description:
-              "The text for typeahead and for Value's labels. Default: the option's trimmed text at that moment. Renders nothing.",
+              "The text for typeahead and for Value's `labels`. Never rendered. The default is the text of the option.",
           },
           {
             name: "disabled",
             type: "boolean",
             default: "false",
             description:
-              "`aria-disabled`: shown, skipped by the keys and typeahead, never toggled. A click does nothing and runs no `onClick`. A `disabled` on the `render` element works too ([unavailable parts](/concepts/render#unavailable)).",
+              "The option is shown, but the keys skip it, and it cannot be picked. Renders `aria-disabled`. A click does nothing and runs no `onClick`. A `disabled` on the `render` element works too ([unavailable parts](/concepts/render#unavailable)).",
           },
           ...functionProps(
             "MultiSelectOptionState",
@@ -448,12 +448,14 @@ export function MultiSelectPage() {
       />
       <PartFacts
         state={
-          "`MultiSelectOptionState` is `{ value, selected, active, pending, disabled }`; `selected` is optimistic, `active` is virtual focus, `pending` is true while this option is being added or removed."
+          "`MultiSelectOptionState` is `{ value, selected, active, pending, disabled }`. `selected` is optimistic. `active` is `true` for the option that the arrow keys or the pointer have reached. `pending` is `true` while this option is being added or removed."
         }
         owned={
-          "`id` (derived from `value`), `role`, `aria-selected` (on every option), `aria-disabled`, `onClick`, `onPointerDown`, `onMouseDown`, `onPointerMove`, `data-selected`, `data-active`, `data-pending`, `data-disabled`."
+          "`id`, `role`, `aria-selected`, `aria-disabled`, `onClick`, `onPointerDown`, `onMouseDown`, `onPointerMove`, `data-selected`, `data-active`, `data-pending`, `data-disabled`."
         }
-        note={"Never focused, no `tabindex`; hovering makes it active."}
+        note={
+          "An option never takes the focus, which stays on the Trigger. The pointer makes it active."
+        }
       />
 
       <h4>
@@ -464,7 +466,7 @@ export function MultiSelectPage() {
         rows={[
           ...functionProps(
             "{} (Empty: MultiSelectListState)",
-            "Content. Empty renders only when the List has no options and none are loading.",
+            "Content. Empty renders only when there is no option and none are loading.",
           ),
           {
             name: "render",
@@ -476,11 +478,9 @@ export function MultiSelectPage() {
       />
       <PartFacts
         state={"none (Empty: `MultiSelectListState`)."}
-        owned={
-          'Group: `role` (`"group"`), `aria-labelledby` (while a GroupLabel is mounted); GroupLabel: `id`; Status: `role` (`"none"` inside the List, `"status"` in the Popup).'
-        }
+        owned={"Group: `role`, `aria-labelledby`. GroupLabel: `id`. Status: `role`."}
         note={
-          "`Group` is named by the `GroupLabel` inside it. `Status` inside the List (as a Suspense fallback) marks the List as loading; in the Popup it is a plain hint."
+          "The `GroupLabel` names its `Group`. A `Status` inside the List is the Suspense fallback, and marks the List as loading. In the Popup, it is only a hint."
         }
       />
 
@@ -488,16 +488,8 @@ export function MultiSelectPage() {
       <Table
         head={["Attribute", "On", "Meaning"]}
         rows={[
-          [
-            "`data-open`",
-            "Trigger",
-            "Optimistic open state. `aria-expanded` follows the shown listbox instead.",
-          ],
-          [
-            "`data-pending`",
-            "Trigger",
-            "A value or an open transition is in flight (the Root's `pending`).",
-          ],
+          ["`data-open`", "Trigger", "The optimistic open state."],
+          ["`data-pending`", "Trigger", "A change of the value or of the open state is pending."],
           ["`data-pending`", "Option", "This option is being added or removed."],
           ["`data-selected`", "Option", "In the optimistic selection."],
           ["`data-active`", "Option", "`aria-activedescendant` points here (keyboard or hover)."],
@@ -519,12 +511,12 @@ export function MultiSelectPage() {
           [
             "Enter / Space / ArrowDown / Alt+ArrowDown",
             "listbox closed",
-            "Opens with the first selected option active, else the first enabled one.",
+            "Opens the listbox. The first selected option is active, or else the first enabled one.",
           ],
           [
             "ArrowUp",
             "listbox closed",
-            "Opens with the first selected option active, else the last one.",
+            "Opens the listbox. The first selected option is active, or else the last enabled one.",
           ],
           ["Home / End", "listbox closed", "Opens with the first / last enabled option active."],
           [
@@ -535,7 +527,7 @@ export function MultiSelectPage() {
           [
             "ArrowDown / ArrowUp",
             "listbox open",
-            "Next / previous enabled option; stops at the ends (wraps with `loop`).",
+            "Next or previous enabled option. Wraps with `loop`.",
           ],
           ["Home / End", "listbox open", "First / last enabled option."],
           ["PageDown / PageUp", "listbox open", "Ten options forward / back."],
@@ -543,82 +535,73 @@ export function MultiSelectPage() {
           [
             "A printable character",
             "listbox open",
-            "Typeahead: the active option moves to the next option starting with the typed text (500 ms buffer; a repeated letter cycles). A Space while you are typing is part of the text.",
+            "Typeahead: the next option that starts with the typed text becomes active. Characters typed within 500 ms belong together, and a Space among them is part of the text. The same letter again goes to the next match.",
           ],
           ["Alt+ArrowUp", "listbox open", "Closes; nothing is toggled."],
           [
             "Escape",
             "listbox open",
-            "The platform closes the listbox; focus stays. A second Escape reaches an enclosing Dialog or Popover.",
+            "Closes the listbox. A second Escape closes the Dialog or Popover around it.",
           ],
           [
             "Tab / Shift+Tab",
             "listbox open",
-            "Focus moves on and the listbox closes. Tab never toggles the active option.",
+            "Moves on and closes the listbox. Tab never toggles the active option.",
           ],
           [
             "Every key but Tab, Escape and Alt+ArrowUp",
             "read-only",
-            "Nothing: the listbox does not open. Escape and Alt+ArrowUp close one a controlled parent keeps open.",
+            "Nothing: the listbox does not open.",
           ],
         ]}
       />
       <p>
-        Disabled options are skipped. Ctrl and Meta combinations are left alone. Shift+arrow range
-        selection and Ctrl+A (the optional multi-select keys of the APG listbox) are not in v1.
+        The keys skip disabled options. Combinations with Ctrl or Meta are left alone. There is no
+        selection of a range with Shift, and no Ctrl+A.
       </p>
       <ul>
         <li>
-          The Trigger is <code>role="combobox"</code> with <code>aria-expanded</code>,{" "}
-          <code>aria-controls</code> (the List, only while it is rendered: not while closed),{" "}
-          <code>aria-activedescendant</code> and, with <code>required</code>,{" "}
-          <code>aria-required</code>. Its text content is the combobox's value for assistive
-          technology; give decorative icons <code>aria-hidden</code>.
+          The Trigger is a <code>{'role="combobox"'}</code>, and points to the active option with{" "}
+          <code>aria-activedescendant</code>. Its text is the value that assistive technology reads,
+          so give icons <code>aria-hidden</code>.
         </li>
         <li>
-          The List is <code>aria-multiselectable</code>, every option carries{" "}
-          <code>aria-selected</code>; a toggle is heard through that state under{" "}
-          <code>aria-activedescendant</code>, so nothing extra is announced.
-        </li>
-        <li>
-          The Trigger is the popup's invoker after hydration and still renders{" "}
-          <code>aria-expanded</code> from the shown listbox: the <code>combobox</code> role requires
-          the state, and before hydration the button is not an invoker yet.
+          A screen reader hears a pick through the <code>aria-selected</code> of the active option.
         </li>
       </ul>
 
       <BehaviourSection
         id="transition-types"
         summary={
-          "Every value dispatch: `fsui-multi-select`, plus `fsui-multi-select-select` when something is added and `fsui-multi-select-deselect` when something is removed (a reset can carry both). Opens and closes: `fsui-multi-select` plus `fsui-multi-select-open` or `fsui-multi-select-close`. Use these types in a `transition` map, and add them with `addTransitionType` for a [controlled change](/concepts/transitions#controlled)."
+          "A change of the value has `fsui-multi-select` with `fsui-multi-select-select` if something was added, and `fsui-multi-select-deselect` if something was removed. An open or a close has `fsui-multi-select` with `fsui-multi-select-open` or `fsui-multi-select-close`. Use these types in a `transition` map, and add them with `addTransitionType` for a [controlled change](/concepts/transitions#controlled)."
         }
       />
 
       <BehaviourSection
         id="optimistic-and-pending"
         summary={
-          "The selection and the open state are optimistic: an option's `aria-selected` and `data-selected`, the Value and the hidden inputs change at once, and come back if the save fails. `data-pending` is on the Trigger while a value or an open transition is in flight, and on each option whose change is not committed yet (one being added and one being removed)."
+          "The selection and the open state are optimistic. The option, the Value and the hidden inputs change at once, and change back if the save fails. The Trigger has `data-pending` while either is pending, and an option until its change is saved."
         }
       />
 
       <BehaviourSection
         id="suspense"
         summary={
-          "Put the boundary inside the List and the popup opens at once with your `MultiSelect.Status` fallback (the List is `aria-busy`); the first selected option becomes active when the options arrive. With the boundary outside the Popup, React holds the open instead and the Trigger shows `data-pending`. Option and Value content must not suspend."
+          "If the options load, put a `<Suspense>` inside the List, with a `MultiSelect.Status` as its fallback. The listbox then opens at once. With the boundary outside the Popup, the listbox opens when the options are ready, and the Trigger has `data-pending` until then. The content of an Option and of the Value must not suspend."
         }
       />
 
       <BehaviourSection
         id="browser-owned-state"
         summary={
-          'The listbox is a popover: Escape, a click outside and another popover or a dialog opening are the browser\'s. Focus leaving the Trigger is closed by the library at once, which it cannot hold either. Either way it is a fact: `onOpenChange(false)` with `reason: "dismiss"`, nothing pending. A form reset is reported as a `"platform"` value change.'
+          'Escape, a click outside, another popup and leaving the Trigger close the listbox at once. Each is a fact, which `onOpenChange` reports with `reason: "dismiss"`. A form reset is a change of the value with `reason: "platform"`.'
         }
       />
 
       <BehaviourSection
         id="before-hydration"
         summary={
-          "The server HTML has the hidden inputs of the default selection, the Trigger with its Value content and the empty popover. Before hydration nothing opens; a form submitted then posts the default selection, and `required` is already enforced by the server-rendered validity element."
+          "The server HTML has the Trigger with its Value, and the hidden inputs, so a form submits the default selection, and `required` works. The listbox does not open."
         }
       />
 
@@ -628,40 +611,42 @@ export function MultiSelectPage() {
       </Example>
       <ul>
         <li>
-          <code>name</code> on the Root posts one entry per value, in pick order (
-          <code>formData.getAll(name)</code>), nothing for an empty selection.
-        </li>
-        <li>
-          <code>required</code> means at least one value. Neither a button nor a hidden input can
-          take part in constraint validation, so the Trigger renders a hidden one-option{" "}
-          <code>{"<select>"}</code> after itself that is <code>required</code> exactly while the
-          optimistic selection is empty (removing the last value marks it at once, a rollback
-          un-marks it). A submit with nothing selected is blocked and focus moves to the Trigger.
+          <strong>
+            <code>name</code> on the Root
+          </strong>{" "}
+          submits one entry for each value, in the order of the picks, and nothing for an empty
+          selection. Read them with <code>formData.getAll(name)</code>.
         </li>
         <li>
           <strong>
-            The message is <code>Field.Error</code>'s.
+            <code>required</code>
           </strong>{" "}
-          The browser's bubble is turned off: it would point at the hidden element, and in Firefox
-          it stays over the place where the listbox opens and takes the clicks meant for the first
-          options. Wrap the MultiSelect in a <a href="/components/field">Field.Root</a> with a{" "}
-          <code>Field.Error</code>, as above; <code>Field.Label</code> then names it and focuses it
-          without opening the listbox. Outside a Field a blocked submit only moves focus.
+          means at least one value. If nothing is selected, the submit is blocked and the focus
+          moves to the Trigger. For this, the Trigger renders a visually hidden{" "}
+          <code>{"<select>"}</code> after itself.
         </li>
         <li>
-          A form reset (the Reset button, <code>form.reset()</code>, React's reset after a form
-          action) dispatches the reset target whole with <code>reason: "platform"</code>:
-          uncontrolled, the latest <code>defaultValue</code>; controlled, the mount-time{" "}
-          <code>value</code>. It works without <code>name</code> as well.
+          <strong>The browser shows no message</strong>, so show it with a <code>Field.Error</code>.
+          Put the MultiSelect in a <a href="/components/field">Field.Root</a>, as in the example
+          above. The <code>Field.Label</code> then names it. Outside a Field, a blocked submit only
+          moves the focus.
         </li>
         <li>
-          Inside a <code>Field.Root</code>, <code>validate</code> gets the first value; read the
-          others from <code>formData.getAll(name)</code>. <code>name</code>, <code>disabled</code>{" "}
-          and <code>required</code> default from the Field.
+          <strong>A form reset</strong> calls <code>valueChangeAction</code> with{" "}
+          <code>{'reason: "platform"'}</code>. An uncontrolled MultiSelect returns to the latest{" "}
+          <code>defaultValue</code>. For a controlled one, the action receives the{" "}
+          <code>value</code> that it had when it mounted.
         </li>
         <li>
-          A disabled MultiSelect (its <code>disabled</code> or the Field's) is not submitted, as a
-          disabled native select posts nothing: the hidden inputs are <code>disabled</code> too.
+          <strong>
+            Inside a <code>Field.Root</code>
+          </strong>
+          , <code>validate</code> receives the first value. Read the others with{" "}
+          <code>formData.getAll(name)</code>. <code>name</code>, <code>disabled</code> and{" "}
+          <code>required</code> can come from the Field.
+        </li>
+        <li>
+          <strong>A disabled MultiSelect</strong> is not submitted, like a disabled native select.
         </li>
       </ul>
 
@@ -683,37 +668,29 @@ export function MultiSelectPage() {
 .listbox:popover-open { opacity: 1; }
 @starting-style { .listbox:popover-open { opacity: 0; } }`}</CodeBlock>
       <p>
-        Put the scroll on the List (<code>[role="listbox"]</code>) or on the Popup. Both are{" "}
-        <code>tabindex="-1"</code>: Tab from the Trigger goes on to the next field and closes the
-        listbox, though Chromium and Firefox make a scrolling element with no focusable content a
-        Tab stop, and axe reports no <code>scrollable-region-focusable</code> for either. A
-        scrolling element of your own inside the Popup (a wrapper around the List) is yours: give it{" "}
-        <code>tabIndex={"{-1}"}</code> too, or Tab stops on it first (the listbox closes when focus
-        then leaves it). The active option is scrolled into view either way.
+        Make the List (<code>{'[role="listbox"]'}</code>) or the Popup scroll. Tab from the Trigger
+        then still moves on to the next field. If you put a scroll container of your own inside the
+        Popup, give it <code>{"tabIndex={-1}"}</code>. Otherwise it becomes a Tab stop in Chromium
+        and Firefox. The active option is scrolled into view in every case.
       </p>
       <p>
-        <code>transition</code> on the Popup animates the library's own opens and closes with a view
-        transition; dismissals are the CSS above. The library turns the popup's CSS transitions off
-        for the moment of its own show and hide while a view transition runs (
+        A <code>transition</code> on the Popup animates the opens and closes by the library with a
+        view transition. The CSS above animates the dismissals. The two do not collide (
         <a href="/concepts/transitions#css-exit">A popup with a CSS exit and a view transition</a>).
       </p>
 
       <h3 id="browser-notes">Browser notes</h3>
       <ul>
         <li>
-          Inside a Dialog or a Popover the listbox nests in the top layer: the first Escape closes
-          the listbox, the next the outer overlay. Inside a <code>Menu.Popup</code> it is not
-          supported.
+          <strong>Inside other popups.</strong> A MultiSelect works inside a Dialog or a Popover.
+          The first Escape closes the listbox, and the next one closes the outer popup. A
+          MultiSelect inside a <code>Menu.Popup</code> is not supported.
         </li>
         <li>
-          Safari: a WebKit bug (302008) can hang a page that opens a popover with position fallbacks
-          inside another popover. Inside a Popover or Dialog in Safari, turn the flip off:{" "}
-          <code>{'style={{ positionTryFallbacks: "none" }}'}</code> on{" "}
+          <strong>Safari.</strong> A WebKit bug (302008) can hang a page that opens a popover with
+          position fallbacks inside another popover. If a MultiSelect inside a Popover or a Dialog
+          has this problem, pass <code>{'style={{ positionTryFallbacks: "none" }}'}</code> to{" "}
           <code>MultiSelect.Popup</code>.
-        </li>
-        <li>
-          WebKit does not focus a button on a mouse press; the Trigger focuses itself on click, so
-          the keys work after a click in every engine.
         </li>
       </ul>
     </DocPage>
