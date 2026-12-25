@@ -1,0 +1,954 @@
+Output of probe-325.browser.test.tsx (#325), condensed. One line per row:
+  P325|<component>|<mode>|<state before>|<operation>|<calls>|<state after>
+"action" is openChangeAction, "handler" is onOpenChange. Dialog rows list one step per line.
+
+Engines: Chromium 160 (Playwright headless shell, local), Firefox 162 (Playwright, local),
+WebKit (Playwright's build, UA "Version/27.2", GitHub Actions runs 51745274839 and 51747691008
+on the deleted branch dev/325-probe; it has `closedby`, so it is ahead of some Safari releases).
+
+Left out because they are equal to what is kept (compared by script, per engine):
+- Menu, HoverCard, Combobox, MultiSelect, NavigationMenu: every library-mode row equals Popover's,
+  except HoverCard's Escape, whose details.event is the keydown (its Escape is JS).
+- AlertDialog, Drawer: every row equals Dialog's.
+- JS-free rows of Popover (no call, the browser's own show and hide) and the JS-free Dialog rows
+  that start from an open dialog.
+- controlled rows: equal to the uncontrolled ones but for the `committed` text.
+- Dialog keepMounted: equal to Dialog but `content=hidden` where Dialog has `content=absent`.
+
+
+===== chromium ===== (claims above checked: 0 exceptions)
+
+P325|platform|support|"source" in ToggleEvent.prototype=true showPopover.length=0 showModal.length=0 CommandEvent=true interestfor=true closedBy=true requestClose=true UA=Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.8195.19 Safari/537.36
+P325|platform|showPopover()|p.beforetoggle:open[cancelable=true,source=null,trusted=true] p.toggle:open[cancelable=false,source=null,trusted=true]|p=true d.open=false d:modal=false
+P325|platform|hidePopover()|p.beforetoggle:closed[cancelable=false,source=null,trusted=true] p.toggle:closed[cancelable=false,source=null,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|showPopover({source:plain})|p.beforetoggle:open[cancelable=true,source=rplain,trusted=true] p.toggle:open[cancelable=false,source=rplain,trusted=true]|p=true d.open=false d:modal=false
+P325|platform|togglePopover({source:plain}) [close]|p.beforetoggle:closed[cancelable=false,source=null,trusted=true] p.toggle:closed[cancelable=false,source=null,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|togglePopover({source:pt}) [open, script names the invoker]|p.beforetoggle:open[cancelable=true,source=rpt,trusted=true] p.toggle:open[cancelable=false,source=rpt,trusted=true]|p=true d.open=false d:modal=false
+P325|platform|togglePopover() [close]|p.beforetoggle:closed[cancelable=false,source=null,trusted=true] p.toggle:closed[cancelable=false,source=null,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|pt.click() script [open]|p.beforetoggle:open[cancelable=true,source=rpt,trusted=true] p.toggle:open[cancelable=false,source=rpt,trusted=true]|p=true d.open=false d:modal=false
+P325|platform|pt.click() script [close]|p.beforetoggle:closed[cancelable=false,source=rpt,trusted=true] p.toggle:closed[cancelable=false,source=rpt,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|pt real click [open]|p.beforetoggle:open[cancelable=true,source=rpt,trusted=true] p.toggle:open[cancelable=false,source=rpt,trusted=true]|p=true d.open=false d:modal=false
+P325|platform|pt real click [close]|p.beforetoggle:closed[cancelable=false,source=rpt,trusted=true] p.toggle:closed[cancelable=false,source=rpt,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|cf real click [open]|p.command[cancelable=true,source=rcf,trusted=true] p.beforetoggle:open[cancelable=true,source=rcf,trusted=true] p.toggle:open[cancelable=false,source=rcf,trusted=true]|p=true d.open=false d:modal=false
+P325|platform|cf real click [close]|p.command[cancelable=true,source=rcf,trusted=true] p.beforetoggle:closed[cancelable=false,source=rcf,trusted=true] p.toggle:closed[cancelable=false,source=rcf,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|cf.click() script [open]|p.command[cancelable=true,source=rcf,trusted=true] p.beforetoggle:open[cancelable=true,source=rcf,trusted=true] p.toggle:open[cancelable=false,source=rcf,trusted=true]|p=true d.open=false d:modal=false
+P325|platform|Escape [close]|p.beforetoggle:closed[cancelable=false,source=null,trusted=true] p.toggle:closed[cancelable=false,source=null,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|dialog.showModal()|d.beforetoggle:open[cancelable=true,source=null,trusted=true] d.toggle:open[cancelable=false,source=null,trusted=true]|p=false d.open=true d:modal=true
+P325|platform|dialog.close('v')|d.beforetoggle:closed[cancelable=false,source=null,trusted=true] d.toggle:closed[cancelable=false,source=null,trusted=true] d.close[cancelable=false,source=n/a,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|dialog.show()|d.beforetoggle:open[cancelable=true,source=null,trusted=true] d.toggle:open[cancelable=false,source=null,trusted=true]|p=false d.open=true d:modal=false
+P325|platform|dialog.requestClose('r')|d.cancel[cancelable=true,source=n/a,trusted=true] d.beforetoggle:closed[cancelable=false,source=null,trusted=true] d.toggle:closed[cancelable=false,source=null,trusted=true] d.close[cancelable=false,source=n/a,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|dialog.setAttribute('open')||p=false d.open=true d:modal=false
+P325|platform|dialog.removeAttribute('open')||p=false d.open=false d:modal=false
+P325|platform|dialog show-modal command, real click|d.command[cancelable=true,source=rdcf,trusted=true] d.beforetoggle:open[cancelable=true,source=rdcf,trusted=true] d.toggle:open[cancelable=false,source=rdcf,trusted=true]|p=false d.open=true d:modal=true
+P325|platform|dialog close command, script click|d.command[cancelable=true,source=rdclose,trusted=true] d.beforetoggle:closed[cancelable=false,source=rdclose,trusted=true] d.toggle:closed[cancelable=false,source=rdclose,trusted=true] d.close[cancelable=false,source=n/a,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|dialog.showModal() then removeAttribute('open')|d.beforetoggle:open[cancelable=true,source=null,trusted=true] d.toggle:open[cancelable=false,source=null,trusted=true]|p=false d.open=false d:modal=true
+P325|platform|dialog.showModal() again after the attribute removal|d.beforetoggle:open[cancelable=true,source=null,trusted=true] d.toggle:open[cancelable=false,source=null,trusted=true]|p=false d.open=true d:modal=true
+P325|platform|dialog.close()|d.beforetoggle:closed[cancelable=false,source=null,trusted=true] d.toggle:closed[cancelable=false,source=null,trusted=true] d.close[cancelable=false,source=n/a,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|dialog.showModal() with beforetoggle.preventDefault()|d.beforetoggle:open[cancelable=true,source=null,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|dialog.show() with beforetoggle.preventDefault()|d.beforetoggle:open[cancelable=true,source=null,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|dialog show-modal command with beforetoggle.preventDefault()|d.command[cancelable=true,source=rdcf,trusted=true] d.beforetoggle:open[cancelable=true,source=rdcf,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|dialog.setAttribute('open') with beforetoggle.preventDefault()||p=false d.open=true d:modal=false
+P325|platform|showPopover() with beforetoggle.preventDefault()|p.beforetoggle:open[cancelable=true,source=null,trusted=true]|p=false d.open=false d:modal=false
+P325|Popover|uncontrolled|closed|script showPopover()|action(true,reason=activate,event=beforetoggle(source=null,trusted=true,prevented=true))|shown=true committed=- content=true
+P325|Popover|uncontrolled|closed|script showPopover({source: a plain button})|action(true,reason=activate,event=beforetoggle(source=plain,trusted=true,prevented=true))|shown=true committed=- content=true
+P325|Popover|uncontrolled|closed|script showPopover({source: the Trigger})|action(true,reason=activate,event=beforetoggle(source=trigger,trusted=true,prevented=true))|shown=true committed=- content=true
+P325|Popover|uncontrolled|closed|script togglePopover()|action(true,reason=activate,event=beforetoggle(source=null,trusted=true,prevented=true))|shown=true committed=- content=true
+P325|Popover|uncontrolled|closed|script togglePopover({source: a plain button})|action(true,reason=activate,event=beforetoggle(source=plain,trusted=true,prevented=true))|shown=true committed=- content=true
+P325|Popover|uncontrolled|closed|invoker popovertarget, real click|action(true,reason=activate,event=beforetoggle(source=foreign,trusted=true,prevented=true))|shown=true committed=- content=true
+P325|Popover|uncontrolled|closed|invoker popovertarget, script .click()|action(true,reason=activate,event=beforetoggle(source=foreign,trusted=true,prevented=true))|shown=true committed=- content=true
+P325|Popover|uncontrolled|closed|invoker commandfor show-popover, real click|action(true,reason=activate,event=beforetoggle(source=foreign,trusted=true,prevented=true))|shown=true committed=- content=true
+P325|Popover|uncontrolled|closed|interest (interestfor button, real hover)|action(true,reason=activate,event=beforetoggle(source=foreign,trusted=true,prevented=true))|shown=true committed=- content=true
+P325|Popover|uncontrolled|open|script hidePopover()|handler(false,reason=dismiss,event=beforetoggle(source=null,trusted=true,prevented=false))|shown=false committed=- content=false
+P325|Popover|uncontrolled|open|script togglePopover()|handler(false,reason=dismiss,event=beforetoggle(source=null,trusted=true,prevented=false))|shown=false committed=- content=false
+P325|Popover|uncontrolled|open|script togglePopover({source: a plain button})|handler(false,reason=dismiss,event=beforetoggle(source=null,trusted=true,prevented=false))|shown=false committed=- content=false
+P325|Popover|uncontrolled|open|invoker popovertarget, script .click()|handler(false,reason=activate,event=beforetoggle(source=foreign,trusted=true,prevented=false))|shown=false committed=- content=false
+P325|Popover|uncontrolled|open|invoker commandfor hide-popover, script .click()|handler(false,reason=activate,event=command(source=foreign,trusted=true,prevented=false))|shown=false committed=- content=false
+P325|Popover|uncontrolled|open|Escape (real key)|handler(false,reason=dismiss,event=beforetoggle(source=null,trusted=true,prevented=false))|shown=false committed=- content=false
+P325|Dialog|jsfree|closed|script showModal(), then rerender|
+    script showModal(): (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Escape (real key): (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue=""
+    Trigger, script click: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+P325|Dialog|jsfree|closed|script showModal(), then escape|
+    script showModal(): (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Escape (real key): (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue=""
+    Trigger, script click: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+P325|Dialog|jsfree|closed|script showModal(), then trigger|
+    script showModal(): (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Trigger, script click: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Escape (real key): (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue=""
+    Trigger, script click: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+P325|Dialog|jsfree|closed|script show(), then rerender|
+    script show(): (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Escape (real key): (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+    Trigger, script click: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue="x"
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+P325|Dialog|jsfree|closed|script show(), then escape|
+    script show(): (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Escape (real key): (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+    Trigger, script click: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue="x"
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+P325|Dialog|jsfree|closed|script show(), then trigger|
+    script show(): (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Trigger, script click: (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Escape (real key): (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+    Trigger, script click: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue="x"
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+P325|Dialog|jsfree|closed|script setAttribute('open'), then rerender|
+    script setAttribute('open'): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=visible focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=false committed=- trigger[data-open]=false content=visible focus=trigger returnValue=""
+    Escape (real key): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=visible focus=trigger returnValue=""
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+    Trigger, script click: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue="x"
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+P325|Dialog|jsfree|closed|script setAttribute('open'), then escape|
+    script setAttribute('open'): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=visible focus=trigger returnValue=""
+    Escape (real key): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=visible focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=false committed=- trigger[data-open]=false content=visible focus=trigger returnValue=""
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+    Trigger, script click: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue="x"
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+P325|Dialog|jsfree|closed|script setAttribute('open'), then trigger|
+    script setAttribute('open'): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=visible focus=trigger returnValue=""
+    Trigger, script click: (no call) => open=true :modal=false committed=- trigger[data-open]=false content=visible focus=trigger returnValue=""
+    Escape (real key): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=visible focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=false committed=- trigger[data-open]=false content=visible focus=trigger returnValue=""
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+    Trigger, script click: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue="x"
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+P325|Dialog|jsfree|closed|invoker commandfor show-modal, real click, then rerender|
+    invoker commandfor show-modal, real click: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Escape (real key): (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=foreign returnValue=""
+    Trigger, script click: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=foreign returnValue="x"
+P325|Dialog|uncontrolled|closed|script showModal(), then rerender|
+    script showModal(): (no call) => open=true :modal=true committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|closed|script showModal(), then escape|
+    script showModal(): (no call) => open=true :modal=true committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    Escape (real key): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|closed|script showModal(), then trigger|
+    script showModal(): (no call) => open=true :modal=true committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=dialog returnValue=""
+    Escape (real key): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|closed|script show(), then rerender|
+    script show(): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|closed|script show(), then escape|
+    script show(): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    Escape (real key): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|closed|script show(), then trigger|
+    script show(): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=dialog returnValue=""
+    Escape (real key): (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=dialog returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=dialog returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|closed|script setAttribute('open'), then rerender|
+    script setAttribute('open'): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|closed|script setAttribute('open'), then escape|
+    script setAttribute('open'): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Escape (real key): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|closed|script setAttribute('open'), then trigger|
+    script setAttribute('open'): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=trigger returnValue=""
+    Escape (real key): (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=trigger returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|closed|invoker commandfor show-modal, real click, then rerender|
+    invoker commandfor show-modal, real click: action(true,reason=activate,event=command(source=foreign,trusted=true,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Escape (real key): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=foreign returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=foreign returnValue="x"
+P325|Dialog|uncontrolled|open|script close('v'), then rerender|
+    Trigger click (real): action(true,reason=activate,event=click(source=n/a,trusted=true,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    script close('v'): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="v") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="v"
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="v"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|open|script close('v'), then escape|
+    Trigger click (real): action(true,reason=activate,event=click(source=n/a,trusted=true,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    script close('v'): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="v") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="v"
+    Escape (real key): (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="v"
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="v"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|open|script close('v'), then trigger|
+    Trigger click (real): action(true,reason=activate,event=click(source=n/a,trusted=true,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    script close('v'): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="v") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="v"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Escape (real key): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|open|script requestClose('r'), then rerender|
+    Trigger click (real): action(true,reason=activate,event=click(source=n/a,trusted=true,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    script requestClose('r'): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="r") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="r"
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="r"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|open|script requestClose('r'), then escape|
+    Trigger click (real): action(true,reason=activate,event=click(source=n/a,trusted=true,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    script requestClose('r'): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="r") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="r"
+    Escape (real key): (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="r"
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="r"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|open|script requestClose('r'), then trigger|
+    Trigger click (real): action(true,reason=activate,event=click(source=n/a,trusted=true,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    script requestClose('r'): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="r") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="r"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Escape (real key): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="r") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="r"
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="r"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|open|script removeAttribute('open'), then rerender|
+    Trigger click (real): action(true,reason=activate,event=click(source=n/a,trusted=true,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    script removeAttribute('open'): (no call) => open=false :modal=true committed=- trigger[data-open]=true content=hidden focus=body returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Escape (real key): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|open|script removeAttribute('open'), then escape|
+    Trigger click (real): action(true,reason=activate,event=click(source=n/a,trusted=true,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    script removeAttribute('open'): (no call) => open=false :modal=true committed=- trigger[data-open]=true content=hidden focus=body returnValue=""
+    Escape (real key): (no call) => open=false :modal=true committed=- trigger[data-open]=true content=hidden focus=body returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|open|script removeAttribute('open'), then trigger|
+    Trigger click (real): action(true,reason=activate,event=click(source=n/a,trusted=true,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    script removeAttribute('open'): (no call) => open=false :modal=true committed=- trigger[data-open]=true content=hidden focus=body returnValue=""
+    Trigger, script click: (no call) => open=false :modal=true committed=- trigger[data-open]=true content=hidden focus=body returnValue=""
+    Escape (real key): (no call) => open=false :modal=true committed=- trigger[data-open]=true content=hidden focus=body returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|open|invoker commandfor close, script .click() from inside, then rerender|
+    Trigger click (real): action(true,reason=activate,event=click(source=n/a,trusted=true,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    invoker commandfor close, script .click() from inside: action(false,reason=activate,event=command(source=,trusted=true,prevented=true),returnValue="c") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="c"
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="c"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog modal={false}|uncontrolled|closed|script showModal(), then rerender|
+    script showModal(): (no call) => open=true :modal=true committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog modal={false}|uncontrolled|closed|script showModal(), then escape|
+    script showModal(): (no call) => open=true :modal=true committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    Escape (real key): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog modal={false}|uncontrolled|closed|script showModal(), then trigger|
+    script showModal(): (no call) => open=true :modal=true committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=dialog returnValue=""
+    Escape (real key): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog modal={false}|uncontrolled|closed|script show(), then rerender|
+    script show(): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog modal={false}|uncontrolled|closed|script show(), then escape|
+    script show(): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    Escape (real key): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog modal={false}|uncontrolled|closed|script show(), then trigger|
+    script show(): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=dialog returnValue=""
+    Escape (real key): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog modal={false}|uncontrolled|closed|script setAttribute('open'), then rerender|
+    script setAttribute('open'): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog modal={false}|uncontrolled|closed|script setAttribute('open'), then escape|
+    script setAttribute('open'): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Escape (real key): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog modal={false}|uncontrolled|closed|script setAttribute('open'), then trigger|
+    script setAttribute('open'): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=trigger returnValue=""
+    Escape (real key): (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=trigger returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog modal={false}|uncontrolled|closed|invoker commandfor show-modal, real click, then rerender|
+    invoker commandfor show-modal, real click: action(true,reason=activate,event=command(source=foreign,trusted=true,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Escape (real key): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=foreign returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=foreign returnValue="x"
+
+===== firefox ===== (claims above checked: 0 exceptions)
+
+P325|platform|support|"source" in ToggleEvent.prototype=true showPopover.length=0 showModal.length=0 CommandEvent=true interestfor=false closedBy=true requestClose=true UA=Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0
+P325|platform|showPopover()|p.beforetoggle:open[cancelable=true,source=null,trusted=true] p.toggle:open[cancelable=false,source=null,trusted=true]|p=true d.open=false d:modal=false
+P325|platform|hidePopover()|p.beforetoggle:closed[cancelable=false,source=null,trusted=true] p.toggle:closed[cancelable=false,source=null,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|showPopover({source:plain})|p.beforetoggle:open[cancelable=true,source=rplain,trusted=true] p.toggle:open[cancelable=false,source=rplain,trusted=true]|p=true d.open=false d:modal=false
+P325|platform|togglePopover({source:plain}) [close]|p.beforetoggle:closed[cancelable=false,source=null,trusted=true] p.toggle:closed[cancelable=false,source=null,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|togglePopover({source:pt}) [open, script names the invoker]|p.beforetoggle:open[cancelable=true,source=rpt,trusted=true] p.toggle:open[cancelable=false,source=rpt,trusted=true]|p=true d.open=false d:modal=false
+P325|platform|togglePopover() [close]|p.beforetoggle:closed[cancelable=false,source=null,trusted=true] p.toggle:closed[cancelable=false,source=null,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|pt.click() script [open]|p.beforetoggle:open[cancelable=true,source=rpt,trusted=true] p.toggle:open[cancelable=false,source=rpt,trusted=true]|p=true d.open=false d:modal=false
+P325|platform|pt.click() script [close]|p.beforetoggle:closed[cancelable=false,source=rpt,trusted=true] p.toggle:closed[cancelable=false,source=rpt,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|pt real click [open]|p.beforetoggle:open[cancelable=true,source=rpt,trusted=true] p.toggle:open[cancelable=false,source=rpt,trusted=true]|p=true d.open=false d:modal=false
+P325|platform|pt real click [close]|p.beforetoggle:closed[cancelable=false,source=rpt,trusted=true] p.toggle:closed[cancelable=false,source=rpt,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|cf real click [open]|p.command[cancelable=true,source=rcf,trusted=true] p.beforetoggle:open[cancelable=true,source=rcf,trusted=true] p.toggle:open[cancelable=false,source=rcf,trusted=true]|p=true d.open=false d:modal=false
+P325|platform|cf real click [close]|p.command[cancelable=true,source=rcf,trusted=true] p.beforetoggle:closed[cancelable=false,source=rcf,trusted=true] p.toggle:closed[cancelable=false,source=rcf,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|cf.click() script [open]|p.command[cancelable=true,source=rcf,trusted=true] p.beforetoggle:open[cancelable=true,source=rcf,trusted=true] p.toggle:open[cancelable=false,source=rcf,trusted=true]|p=true d.open=false d:modal=false
+P325|platform|Escape [close]|p.beforetoggle:closed[cancelable=false,source=null,trusted=true] p.toggle:closed[cancelable=false,source=null,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|dialog.showModal()|d.beforetoggle:open[cancelable=true,source=null,trusted=true] d.toggle:open[cancelable=false,source=null,trusted=true]|p=false d.open=true d:modal=true
+P325|platform|dialog.close('v')|d.beforetoggle:closed[cancelable=false,source=null,trusted=true] d.toggle:closed[cancelable=false,source=null,trusted=true] d.close[cancelable=false,source=n/a,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|dialog.show()|d.beforetoggle:open[cancelable=true,source=null,trusted=true] d.toggle:open[cancelable=false,source=null,trusted=true]|p=false d.open=true d:modal=false
+P325|platform|dialog.requestClose('r')|d.cancel[cancelable=true,source=n/a,trusted=true] d.beforetoggle:closed[cancelable=false,source=null,trusted=true] d.toggle:closed[cancelable=false,source=null,trusted=true] d.close[cancelable=false,source=n/a,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|dialog.setAttribute('open')||p=false d.open=true d:modal=false
+P325|platform|dialog.removeAttribute('open')||p=false d.open=false d:modal=false
+P325|platform|dialog show-modal command, real click|d.command[cancelable=true,source=rdcf,trusted=true] d.beforetoggle:open[cancelable=true,source=rdcf,trusted=true] d.toggle:open[cancelable=false,source=rdcf,trusted=true]|p=false d.open=true d:modal=true
+P325|platform|dialog close command, script click|d.command[cancelable=true,source=rdclose,trusted=true] d.beforetoggle:closed[cancelable=false,source=rdclose,trusted=true] d.toggle:closed[cancelable=false,source=rdclose,trusted=true] d.close[cancelable=false,source=n/a,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|dialog.showModal() then removeAttribute('open')|d.beforetoggle:open[cancelable=true,source=null,trusted=true] d.toggle:open[cancelable=false,source=null,trusted=true]|p=false d.open=false d:modal=true
+P325|platform|dialog.showModal() again after the attribute removal|d.beforetoggle:open[cancelable=true,source=null,trusted=true] d.toggle:open[cancelable=false,source=null,trusted=true]|p=false d.open=true d:modal=true
+P325|platform|dialog.close()|d.beforetoggle:closed[cancelable=false,source=null,trusted=true] d.toggle:closed[cancelable=false,source=null,trusted=true] d.close[cancelable=false,source=n/a,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|dialog.showModal() with beforetoggle.preventDefault()|d.beforetoggle:open[cancelable=true,source=null,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|dialog.show() with beforetoggle.preventDefault()|d.beforetoggle:open[cancelable=true,source=null,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|dialog show-modal command with beforetoggle.preventDefault()|d.command[cancelable=true,source=rdcf,trusted=true] d.beforetoggle:open[cancelable=true,source=rdcf,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|dialog.setAttribute('open') with beforetoggle.preventDefault()||p=false d.open=true d:modal=false
+P325|platform|showPopover() with beforetoggle.preventDefault()|p.beforetoggle:open[cancelable=true,source=null,trusted=true]|p=false d.open=false d:modal=false
+P325|Popover|uncontrolled|closed|script showPopover()|action(true,reason=activate,event=beforetoggle(source=null,trusted=true,prevented=true))|shown=true committed=- content=true
+P325|Popover|uncontrolled|closed|script showPopover({source: a plain button})|action(true,reason=activate,event=beforetoggle(source=plain,trusted=true,prevented=true))|shown=true committed=- content=true
+P325|Popover|uncontrolled|closed|script showPopover({source: the Trigger})|action(true,reason=activate,event=beforetoggle(source=trigger,trusted=true,prevented=true))|shown=true committed=- content=true
+P325|Popover|uncontrolled|closed|script togglePopover()|action(true,reason=activate,event=beforetoggle(source=null,trusted=true,prevented=true))|shown=true committed=- content=true
+P325|Popover|uncontrolled|closed|script togglePopover({source: a plain button})|action(true,reason=activate,event=beforetoggle(source=plain,trusted=true,prevented=true))|shown=true committed=- content=true
+P325|Popover|uncontrolled|closed|invoker popovertarget, real click|action(true,reason=activate,event=beforetoggle(source=foreign,trusted=true,prevented=true))|shown=true committed=- content=true
+P325|Popover|uncontrolled|closed|invoker popovertarget, script .click()|action(true,reason=activate,event=beforetoggle(source=foreign,trusted=true,prevented=true))|shown=true committed=- content=true
+P325|Popover|uncontrolled|closed|invoker commandfor show-popover, real click|action(true,reason=activate,event=beforetoggle(source=foreign,trusted=true,prevented=true))|shown=true committed=- content=true
+P325|Popover|uncontrolled|open|script hidePopover()|handler(false,reason=dismiss,event=beforetoggle(source=null,trusted=true,prevented=false))|shown=false committed=- content=false
+P325|Popover|uncontrolled|open|script togglePopover()|handler(false,reason=dismiss,event=beforetoggle(source=null,trusted=true,prevented=false))|shown=false committed=- content=false
+P325|Popover|uncontrolled|open|script togglePopover({source: a plain button})|handler(false,reason=dismiss,event=beforetoggle(source=null,trusted=true,prevented=false))|shown=false committed=- content=false
+P325|Popover|uncontrolled|open|invoker popovertarget, script .click()|handler(false,reason=activate,event=beforetoggle(source=foreign,trusted=true,prevented=false))|shown=false committed=- content=false
+P325|Popover|uncontrolled|open|invoker commandfor hide-popover, script .click()|handler(false,reason=activate,event=command(source=foreign,trusted=true,prevented=false))|shown=false committed=- content=false
+P325|Popover|uncontrolled|open|Escape (real key)|handler(false,reason=dismiss,event=beforetoggle(source=null,trusted=true,prevented=false))|shown=false committed=- content=false
+P325|Dialog|jsfree|closed|script showModal(), then rerender|
+    script showModal(): (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Escape (real key): (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue=""
+    Trigger, script click: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+P325|Dialog|jsfree|closed|script showModal(), then escape|
+    script showModal(): (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Escape (real key): (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue=""
+    Trigger, script click: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+P325|Dialog|jsfree|closed|script showModal(), then trigger|
+    script showModal(): (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Trigger, script click: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Escape (real key): (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue=""
+    Trigger, script click: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+P325|Dialog|jsfree|closed|script show(), then rerender|
+    script show(): (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Escape (real key): (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+    Trigger, script click: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue="x"
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+P325|Dialog|jsfree|closed|script show(), then escape|
+    script show(): (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Escape (real key): (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+    Trigger, script click: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue="x"
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+P325|Dialog|jsfree|closed|script show(), then trigger|
+    script show(): (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Trigger, script click: (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Escape (real key): (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+    Trigger, script click: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue="x"
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+P325|Dialog|jsfree|closed|script setAttribute('open'), then rerender|
+    script setAttribute('open'): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=visible focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=false committed=- trigger[data-open]=false content=visible focus=trigger returnValue=""
+    Escape (real key): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=visible focus=trigger returnValue=""
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+    Trigger, script click: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue="x"
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+P325|Dialog|jsfree|closed|script setAttribute('open'), then escape|
+    script setAttribute('open'): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=visible focus=trigger returnValue=""
+    Escape (real key): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=visible focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=false committed=- trigger[data-open]=false content=visible focus=trigger returnValue=""
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+    Trigger, script click: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue="x"
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+P325|Dialog|jsfree|closed|script setAttribute('open'), then trigger|
+    script setAttribute('open'): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=visible focus=trigger returnValue=""
+    Trigger, script click: (no call) => open=true :modal=false committed=- trigger[data-open]=false content=visible focus=trigger returnValue=""
+    Escape (real key): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=visible focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=false committed=- trigger[data-open]=false content=visible focus=trigger returnValue=""
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+    Trigger, script click: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue="x"
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+P325|Dialog|jsfree|closed|invoker commandfor show-modal, real click, then rerender|
+    invoker commandfor show-modal, real click: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Escape (real key): (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=foreign returnValue=""
+    Trigger, script click: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=foreign returnValue="x"
+P325|Dialog|uncontrolled|closed|script showModal(), then rerender|
+    script showModal(): (no call) => open=true :modal=true committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|closed|script showModal(), then escape|
+    script showModal(): (no call) => open=true :modal=true committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    Escape (real key): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|closed|script showModal(), then trigger|
+    script showModal(): (no call) => open=true :modal=true committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=dialog returnValue=""
+    Escape (real key): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|closed|script show(), then rerender|
+    script show(): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|closed|script show(), then escape|
+    script show(): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    Escape (real key): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|closed|script show(), then trigger|
+    script show(): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=dialog returnValue=""
+    Escape (real key): (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=dialog returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=dialog returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|closed|script setAttribute('open'), then rerender|
+    script setAttribute('open'): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|closed|script setAttribute('open'), then escape|
+    script setAttribute('open'): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Escape (real key): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|closed|script setAttribute('open'), then trigger|
+    script setAttribute('open'): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=trigger returnValue=""
+    Escape (real key): (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=trigger returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|closed|invoker commandfor show-modal, real click, then rerender|
+    invoker commandfor show-modal, real click: action(true,reason=activate,event=command(source=foreign,trusted=true,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Escape (real key): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=foreign returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=foreign returnValue="x"
+P325|Dialog|uncontrolled|open|script close('v'), then rerender|
+    Trigger click (real): action(true,reason=activate,event=click(source=n/a,trusted=true,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    script close('v'): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="v") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="v"
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="v"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|open|script close('v'), then escape|
+    Trigger click (real): action(true,reason=activate,event=click(source=n/a,trusted=true,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    script close('v'): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="v") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="v"
+    Escape (real key): (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="v"
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="v"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|open|script close('v'), then trigger|
+    Trigger click (real): action(true,reason=activate,event=click(source=n/a,trusted=true,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    script close('v'): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="v") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="v"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Escape (real key): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|open|script requestClose('r'), then rerender|
+    Trigger click (real): action(true,reason=activate,event=click(source=n/a,trusted=true,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    script requestClose('r'): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="r") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="r"
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="r"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|open|script requestClose('r'), then escape|
+    Trigger click (real): action(true,reason=activate,event=click(source=n/a,trusted=true,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    script requestClose('r'): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="r") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="r"
+    Escape (real key): (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="r"
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="r"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|open|script requestClose('r'), then trigger|
+    Trigger click (real): action(true,reason=activate,event=click(source=n/a,trusted=true,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    script requestClose('r'): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="r") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="r"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Escape (real key): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|open|script removeAttribute('open'), then rerender|
+    Trigger click (real): action(true,reason=activate,event=click(source=n/a,trusted=true,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    script removeAttribute('open'): (no call) => open=false :modal=true committed=- trigger[data-open]=true content=hidden focus=body returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Escape (real key): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|open|script removeAttribute('open'), then escape|
+    Trigger click (real): action(true,reason=activate,event=click(source=n/a,trusted=true,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    script removeAttribute('open'): (no call) => open=false :modal=true committed=- trigger[data-open]=true content=hidden focus=body returnValue=""
+    Escape (real key): (no call) => open=false :modal=true committed=- trigger[data-open]=true content=hidden focus=body returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|open|script removeAttribute('open'), then trigger|
+    Trigger click (real): action(true,reason=activate,event=click(source=n/a,trusted=true,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    script removeAttribute('open'): (no call) => open=false :modal=true committed=- trigger[data-open]=true content=hidden focus=body returnValue=""
+    Trigger, script click: (no call) => open=false :modal=true committed=- trigger[data-open]=true content=hidden focus=body returnValue=""
+    Escape (real key): (no call) => open=false :modal=true committed=- trigger[data-open]=true content=hidden focus=body returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|open|invoker commandfor close, script .click() from inside, then rerender|
+    Trigger click (real): action(true,reason=activate,event=click(source=n/a,trusted=true,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    invoker commandfor close, script .click() from inside: action(false,reason=activate,event=command(source=,trusted=true,prevented=true),returnValue="c") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="c"
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="c"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog modal={false}|uncontrolled|closed|script showModal(), then rerender|
+    script showModal(): (no call) => open=true :modal=true committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog modal={false}|uncontrolled|closed|script showModal(), then escape|
+    script showModal(): (no call) => open=true :modal=true committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    Escape (real key): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog modal={false}|uncontrolled|closed|script showModal(), then trigger|
+    script showModal(): (no call) => open=true :modal=true committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=dialog returnValue=""
+    Escape (real key): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog modal={false}|uncontrolled|closed|script show(), then rerender|
+    script show(): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog modal={false}|uncontrolled|closed|script show(), then escape|
+    script show(): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    Escape (real key): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog modal={false}|uncontrolled|closed|script show(), then trigger|
+    script show(): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=dialog returnValue=""
+    Escape (real key): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog modal={false}|uncontrolled|closed|script setAttribute('open'), then rerender|
+    script setAttribute('open'): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog modal={false}|uncontrolled|closed|script setAttribute('open'), then escape|
+    script setAttribute('open'): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Escape (real key): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog modal={false}|uncontrolled|closed|script setAttribute('open'), then trigger|
+    script setAttribute('open'): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=trigger returnValue=""
+    Escape (real key): (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=trigger returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog modal={false}|uncontrolled|closed|invoker commandfor show-modal, real click, then rerender|
+    invoker commandfor show-modal, real click: action(true,reason=activate,event=command(source=foreign,trusted=true,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Escape (real key): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=foreign returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=foreign returnValue="x"
+
+===== webkit ===== (claims above checked: 0 exceptions)
+
+P325|platform|support|"source" in ToggleEvent.prototype=true showPopover.length=0 showModal.length=0 CommandEvent=true interestfor=false closedBy=true requestClose=true UA=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15
+P325|platform|showPopover()|p.beforetoggle:open[cancelable=true,source=null,trusted=true] p.toggle:open[cancelable=false,source=null,trusted=true]|p=true d.open=false d:modal=false
+P325|platform|hidePopover()|p.beforetoggle:closed[cancelable=false,source=null,trusted=true] p.toggle:closed[cancelable=false,source=null,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|showPopover({source:plain})|p.beforetoggle:open[cancelable=true,source=rplain,trusted=true] p.toggle:open[cancelable=false,source=rplain,trusted=true]|p=true d.open=false d:modal=false
+P325|platform|togglePopover({source:plain}) [close]|p.beforetoggle:closed[cancelable=false,source=rplain,trusted=true] p.toggle:closed[cancelable=false,source=rplain,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|togglePopover({source:pt}) [open, script names the invoker]|p.beforetoggle:open[cancelable=true,source=rpt,trusted=true] p.toggle:open[cancelable=false,source=rpt,trusted=true]|p=true d.open=false d:modal=false
+P325|platform|togglePopover() [close]|p.beforetoggle:closed[cancelable=false,source=null,trusted=true] p.toggle:closed[cancelable=false,source=null,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|pt.click() script [open]|p.beforetoggle:open[cancelable=true,source=rpt,trusted=true] p.toggle:open[cancelable=false,source=rpt,trusted=true]|p=true d.open=false d:modal=false
+P325|platform|pt.click() script [close]|p.beforetoggle:closed[cancelable=false,source=rpt,trusted=true] p.toggle:closed[cancelable=false,source=rpt,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|pt real click [open]|p.beforetoggle:open[cancelable=true,source=rpt,trusted=true] p.toggle:open[cancelable=false,source=rpt,trusted=true]|p=true d.open=false d:modal=false
+P325|platform|pt real click [close]|p.beforetoggle:closed[cancelable=false,source=rpt,trusted=true] p.toggle:closed[cancelable=false,source=rpt,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|cf real click [open]|p.command[cancelable=true,source=rcf,trusted=true] p.beforetoggle:open[cancelable=true,source=rcf,trusted=true] p.toggle:open[cancelable=false,source=rcf,trusted=true]|p=true d.open=false d:modal=false
+P325|platform|cf real click [close]|p.command[cancelable=true,source=rcf,trusted=true] p.beforetoggle:closed[cancelable=false,source=rcf,trusted=true] p.toggle:closed[cancelable=false,source=rcf,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|cf.click() script [open]|p.command[cancelable=true,source=rcf,trusted=true] p.beforetoggle:open[cancelable=true,source=rcf,trusted=true] p.toggle:open[cancelable=false,source=rcf,trusted=true]|p=true d.open=false d:modal=false
+P325|platform|Escape [close]|p.beforetoggle:closed[cancelable=false,source=null,trusted=true] p.toggle:closed[cancelable=false,source=null,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|dialog.showModal()|d.beforetoggle:open[cancelable=true,source=null,trusted=true] d.toggle:open[cancelable=false,source=null,trusted=true]|p=false d.open=true d:modal=true
+P325|platform|dialog.close('v')|d.beforetoggle:closed[cancelable=false,source=null,trusted=true] d.toggle:closed[cancelable=false,source=null,trusted=true] d.close[cancelable=false,source=n/a,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|dialog.show()|d.beforetoggle:open[cancelable=true,source=null,trusted=true] d.toggle:open[cancelable=false,source=null,trusted=true]|p=false d.open=true d:modal=false
+P325|platform|dialog.requestClose('r')|d.cancel[cancelable=true,source=n/a,trusted=true] d.beforetoggle:closed[cancelable=false,source=null,trusted=true] d.toggle:closed[cancelable=false,source=null,trusted=true] d.close[cancelable=false,source=n/a,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|dialog.setAttribute('open')||p=false d.open=true d:modal=false
+P325|platform|dialog.removeAttribute('open')||p=false d.open=false d:modal=false
+P325|platform|dialog show-modal command, real click|d.command[cancelable=true,source=rdcf,trusted=true] d.beforetoggle:open[cancelable=true,source=rdcf,trusted=true] d.toggle:open[cancelable=false,source=rdcf,trusted=true]|p=false d.open=true d:modal=true
+P325|platform|dialog close command, script click|d.command[cancelable=true,source=rdclose,trusted=true] d.beforetoggle:closed[cancelable=false,source=rdclose,trusted=true] d.toggle:closed[cancelable=false,source=rdclose,trusted=true] d.close[cancelable=false,source=n/a,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|dialog.showModal() then removeAttribute('open')|d.beforetoggle:open[cancelable=true,source=null,trusted=true] d.toggle:open[cancelable=false,source=null,trusted=true]|p=false d.open=false d:modal=true
+P325|platform|dialog.showModal() again after the attribute removal|d.beforetoggle:open[cancelable=true,source=null,trusted=true] d.toggle:open[cancelable=false,source=null,trusted=true]|p=false d.open=true d:modal=true
+P325|platform|dialog.close()|d.beforetoggle:closed[cancelable=false,source=null,trusted=true] d.toggle:closed[cancelable=false,source=null,trusted=true] d.close[cancelable=false,source=n/a,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|dialog.showModal() with beforetoggle.preventDefault()|d.beforetoggle:open[cancelable=true,source=null,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|dialog.show() with beforetoggle.preventDefault()|d.beforetoggle:open[cancelable=true,source=null,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|dialog show-modal command with beforetoggle.preventDefault()|d.command[cancelable=true,source=rdcf,trusted=true] d.beforetoggle:open[cancelable=true,source=rdcf,trusted=true]|p=false d.open=false d:modal=false
+P325|platform|dialog.setAttribute('open') with beforetoggle.preventDefault()||p=false d.open=true d:modal=false
+P325|platform|showPopover() with beforetoggle.preventDefault()|p.beforetoggle:open[cancelable=true,source=null,trusted=true]|p=false d.open=false d:modal=false
+P325|Popover|uncontrolled|closed|script showPopover()|action(true,reason=activate,event=beforetoggle(source=null,trusted=true,prevented=true))|shown=true committed=- content=true
+P325|Popover|uncontrolled|closed|script showPopover({source: a plain button})|action(true,reason=activate,event=beforetoggle(source=plain,trusted=true,prevented=true))|shown=true committed=- content=true
+P325|Popover|uncontrolled|closed|script showPopover({source: the Trigger})|action(true,reason=activate,event=beforetoggle(source=trigger,trusted=true,prevented=true))|shown=true committed=- content=true
+P325|Popover|uncontrolled|closed|script togglePopover()|action(true,reason=activate,event=beforetoggle(source=null,trusted=true,prevented=true))|shown=true committed=- content=true
+P325|Popover|uncontrolled|closed|script togglePopover({source: a plain button})|action(true,reason=activate,event=beforetoggle(source=plain,trusted=true,prevented=true))|shown=true committed=- content=true
+P325|Popover|uncontrolled|closed|invoker popovertarget, real click|action(true,reason=activate,event=beforetoggle(source=foreign,trusted=true,prevented=true))|shown=true committed=- content=true
+P325|Popover|uncontrolled|closed|invoker popovertarget, script .click()|action(true,reason=activate,event=beforetoggle(source=foreign,trusted=true,prevented=true))|shown=true committed=- content=true
+P325|Popover|uncontrolled|closed|invoker commandfor show-popover, real click|action(true,reason=activate,event=beforetoggle(source=foreign,trusted=true,prevented=true))|shown=true committed=- content=true
+P325|Popover|uncontrolled|open|script hidePopover()|handler(false,reason=dismiss,event=beforetoggle(source=null,trusted=true,prevented=false))|shown=false committed=- content=false
+P325|Popover|uncontrolled|open|script togglePopover()|handler(false,reason=dismiss,event=beforetoggle(source=null,trusted=true,prevented=false))|shown=false committed=- content=false
+P325|Popover|uncontrolled|open|script togglePopover({source: a plain button})|handler(false,reason=dismiss,event=beforetoggle(source=plain,trusted=true,prevented=false))|shown=false committed=- content=false
+P325|Popover|uncontrolled|open|invoker popovertarget, script .click()|handler(false,reason=activate,event=beforetoggle(source=foreign,trusted=true,prevented=false))|shown=false committed=- content=false
+P325|Popover|uncontrolled|open|invoker commandfor hide-popover, script .click()|handler(false,reason=activate,event=command(source=foreign,trusted=true,prevented=false))|shown=false committed=- content=false
+P325|Popover|uncontrolled|open|Escape (real key)|handler(false,reason=dismiss,event=beforetoggle(source=null,trusted=true,prevented=false))|shown=false committed=- content=false
+P325|Dialog|jsfree|closed|script showModal(), then rerender|
+    script showModal(): (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Escape (real key): (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue=""
+    Trigger, script click: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+P325|Dialog|jsfree|closed|script showModal(), then escape|
+    script showModal(): (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Escape (real key): (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue=""
+    Trigger, script click: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+P325|Dialog|jsfree|closed|script showModal(), then trigger|
+    script showModal(): (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Trigger, script click: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Escape (real key): (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue=""
+    Trigger, script click: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+P325|Dialog|jsfree|closed|script show(), then rerender|
+    script show(): (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Escape (real key): (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+    Trigger, script click: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue="x"
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+P325|Dialog|jsfree|closed|script show(), then escape|
+    script show(): (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Escape (real key): (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+    Trigger, script click: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue="x"
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+P325|Dialog|jsfree|closed|script show(), then trigger|
+    script show(): (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Trigger, script click: (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Escape (real key): (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+    Trigger, script click: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue="x"
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+P325|Dialog|jsfree|closed|script setAttribute('open'), then rerender|
+    script setAttribute('open'): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=visible focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=false committed=- trigger[data-open]=false content=visible focus=trigger returnValue=""
+    Escape (real key): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=visible focus=trigger returnValue=""
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+    Trigger, script click: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue="x"
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+P325|Dialog|jsfree|closed|script setAttribute('open'), then escape|
+    script setAttribute('open'): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=visible focus=trigger returnValue=""
+    Escape (real key): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=visible focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=false committed=- trigger[data-open]=false content=visible focus=trigger returnValue=""
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+    Trigger, script click: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue="x"
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+P325|Dialog|jsfree|closed|script setAttribute('open'), then trigger|
+    script setAttribute('open'): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=visible focus=trigger returnValue=""
+    Trigger, script click: (no call) => open=true :modal=false committed=- trigger[data-open]=false content=visible focus=trigger returnValue=""
+    Escape (real key): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=visible focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=false committed=- trigger[data-open]=false content=visible focus=trigger returnValue=""
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+    Trigger, script click: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue="x"
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=trigger returnValue="x"
+P325|Dialog|jsfree|closed|invoker commandfor show-modal, real click, then rerender|
+    invoker commandfor show-modal, real click: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Escape (real key): (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=foreign returnValue=""
+    Trigger, script click: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=hidden focus=foreign returnValue="x"
+P325|Dialog|uncontrolled|closed|script showModal(), then rerender|
+    script showModal(): (no call) => open=true :modal=true committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|closed|script showModal(), then escape|
+    script showModal(): (no call) => open=true :modal=true committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    Escape (real key): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|closed|script showModal(), then trigger|
+    script showModal(): (no call) => open=true :modal=true committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=dialog returnValue=""
+    Escape (real key): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|closed|script show(), then rerender|
+    script show(): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|closed|script show(), then escape|
+    script show(): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    Escape (real key): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|closed|script show(), then trigger|
+    script show(): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=dialog returnValue=""
+    Escape (real key): (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=dialog returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=dialog returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|closed|script setAttribute('open'), then rerender|
+    script setAttribute('open'): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|closed|script setAttribute('open'), then escape|
+    script setAttribute('open'): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Escape (real key): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|closed|script setAttribute('open'), then trigger|
+    script setAttribute('open'): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=trigger returnValue=""
+    Escape (real key): (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=trigger returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|closed|invoker commandfor show-modal, real click, then rerender|
+    invoker commandfor show-modal, real click: action(true,reason=activate,event=command(source=foreign,trusted=true,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Escape (real key): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=foreign returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=foreign returnValue="x"
+P325|Dialog|uncontrolled|open|script close('v'), then rerender|
+    Trigger click (real): action(true,reason=activate,event=click(source=n/a,trusted=true,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    script close('v'): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="v") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="v"
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="v"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|open|script close('v'), then escape|
+    Trigger click (real): action(true,reason=activate,event=click(source=n/a,trusted=true,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    script close('v'): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="v") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="v"
+    Escape (real key): (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="v"
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="v"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|open|script close('v'), then trigger|
+    Trigger click (real): action(true,reason=activate,event=click(source=n/a,trusted=true,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    script close('v'): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="v") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="v"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Escape (real key): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|open|script requestClose('r'), then rerender|
+    Trigger click (real): action(true,reason=activate,event=click(source=n/a,trusted=true,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    script requestClose('r'): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="r") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="r"
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="r"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|open|script requestClose('r'), then escape|
+    Trigger click (real): action(true,reason=activate,event=click(source=n/a,trusted=true,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    script requestClose('r'): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="r") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="r"
+    Escape (real key): (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="r"
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="r"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|open|script requestClose('r'), then trigger|
+    Trigger click (real): action(true,reason=activate,event=click(source=n/a,trusted=true,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    script requestClose('r'): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="r") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="r"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Escape (real key): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|open|script removeAttribute('open'), then rerender|
+    Trigger click (real): action(true,reason=activate,event=click(source=n/a,trusted=true,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    script removeAttribute('open'): (no call) => open=false :modal=true committed=- trigger[data-open]=true content=hidden focus=body returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Escape (real key): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|open|script removeAttribute('open'), then escape|
+    Trigger click (real): action(true,reason=activate,event=click(source=n/a,trusted=true,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    script removeAttribute('open'): (no call) => open=false :modal=true committed=- trigger[data-open]=true content=hidden focus=body returnValue=""
+    Escape (real key): (no call) => open=false :modal=true committed=- trigger[data-open]=true content=hidden focus=body returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|open|script removeAttribute('open'), then trigger|
+    Trigger click (real): action(true,reason=activate,event=click(source=n/a,trusted=true,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    script removeAttribute('open'): (no call) => open=false :modal=true committed=- trigger[data-open]=true content=hidden focus=body returnValue=""
+    Trigger, script click: (no call) => open=false :modal=true committed=- trigger[data-open]=true content=hidden focus=body returnValue=""
+    Escape (real key): (no call) => open=false :modal=true committed=- trigger[data-open]=true content=hidden focus=body returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog|uncontrolled|open|invoker commandfor close, script .click() from inside, then rerender|
+    Trigger click (real): action(true,reason=activate,event=click(source=n/a,trusted=true,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    invoker commandfor close, script .click() from inside: action(false,reason=activate,event=command(source=,trusted=true,prevented=true),returnValue="c") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="c"
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="c"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog modal={false}|uncontrolled|closed|script showModal(), then rerender|
+    script showModal(): (no call) => open=true :modal=true committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog modal={false}|uncontrolled|closed|script showModal(), then escape|
+    script showModal(): (no call) => open=true :modal=true committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    Escape (real key): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog modal={false}|uncontrolled|closed|script showModal(), then trigger|
+    script showModal(): (no call) => open=true :modal=true committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=true committed=- trigger[data-open]=true content=visible focus=dialog returnValue=""
+    Escape (real key): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog modal={false}|uncontrolled|closed|script show(), then rerender|
+    script show(): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog modal={false}|uncontrolled|closed|script show(), then escape|
+    script show(): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    Escape (real key): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog modal={false}|uncontrolled|closed|script show(), then trigger|
+    script show(): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=dialog returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=dialog returnValue=""
+    Escape (real key): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog modal={false}|uncontrolled|closed|script setAttribute('open'), then rerender|
+    script setAttribute('open'): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog modal={false}|uncontrolled|closed|script setAttribute('open'), then escape|
+    script setAttribute('open'): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Escape (real key): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog modal={false}|uncontrolled|closed|script setAttribute('open'), then trigger|
+    script setAttribute('open'): (no call) => open=true :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=trigger returnValue=""
+    Escape (real key): (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=trigger returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=trigger returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=trigger returnValue="x"
+P325|Dialog modal={false}|uncontrolled|closed|invoker commandfor show-modal, real click, then rerender|
+    invoker commandfor show-modal, real click: action(true,reason=activate,event=command(source=foreign,trusted=true,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    an unrelated re-render of the Popup: (no call) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Escape (real key): handler(false,reason=dismiss,event=close(source=n/a,trusted=true,prevented=false),returnValue="") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=foreign returnValue=""
+    Trigger, script click: action(true,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue=undefined) => open=true :modal=false committed=- trigger[data-open]=true content=visible focus=in-dialog(close) returnValue=""
+    Close part, script click: action(false,reason=activate,event=click(source=n/a,trusted=false,prevented=true),returnValue="x") => open=false :modal=false committed=- trigger[data-open]=false content=absent focus=foreign returnValue="x"
