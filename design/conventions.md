@@ -689,6 +689,17 @@ exposes `reason` uses exactly these values and no synonyms:
 | `"dismiss"` | The user closed the component **without acting on one of its parts**: Escape, Android back, an assistive-technology dismiss gesture, light dismiss (outside click); also a close no user caused through this component: script calling `hidePopover()`, another top-layer element (an unrelated `auto` popover, a modal dialog) hiding the popover, focus leaving the component (Tab out of a menu), a right- or middle-click outside a menu, a popover or a navigation panel (the library's own immediate close, since click-based light dismiss ignores those buttons; 3.9.17), the pointer leaving a hover-opened submenu, lost interest (the pointer or focus leaving a HoverCard or an interest-opened popover), or a parent overlay closing (a submenu when its menu closes). A close through a part **that carries a decision** (`Dialog.Close`, a Form submit) is `"activate"`; `Toast.Close`, which only ever means "go away" (the same as Escape), is `"dismiss"`, so a toast's `onClose` can tell "acted on the content" (its Action part, `"activate"`) from everything else. | The platform's `close` or closing `beforetoggle` event (3.9.2.1); the click or keydown for Toast. |
 | `"timeout"` | The library's own timer closed the component: no user gesture and no platform event. Toast's auto-dismiss is the only user; the Undo-window pattern (`design/components/toast.md` 9.3) relies on it being distinct from `"dismiss"`. | `undefined` |
 
+**For an overlay's open, `"activate"` does not promise that a user event was seen.** In
+library mode every open the library did not start itself is cancelled at the popup's
+`beforetoggle` (a `<dialog>`: at the `command` event) and routed through the Root as a request
+with `reason: "activate"` (3.9; `design/components/popover.md` 2.2 and 7): a consumer's own
+invoker button, an interest show, and on a popover-based overlay (Popover, Menu, Combobox,
+MultiSelect, NavigationMenu, HoverCard) also a script's `showPopover()`, which the library does
+not tell from an invoker. `details.event` is then the cancelled `beforetoggle` or `command`
+event, not a click or key event. So `reason` on an open says "an open was asked for after the
+page was hydrated" (`"activate"`) or "the popup was found open at mount" (`"platform"`); code
+that needs a user gesture checks `details.event`.
+
 **Channel and `reason` are independent** (3.9.2).
 On an overlay Root the channel says whether the library held the change (`openChangeAction`, a
 request) or not (`onOpenChange`, a fact); `reason` says what the user did. Most facts are
@@ -1684,6 +1695,12 @@ parent may pass the values in any order. The array the library **emits** (`next`
 | --- | --- | --- |
 | A **group** of items the Root reads from the DOM | Accordion, ToggleGroup, CheckboxGroup | **Document order** of the Items, read when the dispatch is made; a value with no Item comes last. `state.value` uses the order as of the Root's last render, and the value's own order in the server render and the first client render. It is the order native checkboxes post in. |
 | A **collection** (section 17) | Listbox, Combobox, MultiSelect, Tree (`value` and `open`), Grid | **The value's own order**: the order of `value` / `defaultValue`, then each new value appended (pick order; for `open`, the order the branches opened). A range, select-all or `*` appends its values in document order. `details.removed` is in value order. A form reset gives the reset target's order. It is the chip order and the order of the hidden inputs, so of `formData.getAll(name)`. |
+
+**Not a set: a Slider with several thumbs.** Its `value` / `defaultValue` is also a
+`readonly number[]`, but a tuple, not a set: one number per `Slider.Thumb`, the position is the
+thumb's `index`, the values are in ascending order, and the action receives the whole array in
+that order. None of this paragraph's rules apply to it (no set comparison, no `added` /
+`removed`); `design/components/slider.md` has its rules.
 
 A consumer who needs another order sorts the array. For membership tests over a large value
 (a row asking "am I selected?" in a list of thousands), build `new Set(value)` once rather than
