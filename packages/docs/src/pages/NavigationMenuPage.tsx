@@ -15,24 +15,27 @@ export function NavigationMenuPage() {
       description="A site's main navigation: a row of links and buttons that open panels of more links, built on the Popover API. It needs no JavaScript; a panel whose content loads on open is a transition."
     >
       <p className="page-intro">
-        A site header: a row of links, some of which are buttons that open a panel of more links. It
-        is the <strong>disclosure</strong> pattern, not a menu: no <code>menu</code> roles, no arrow
-        keys, Tab moves through everything. Each panel is a <code>{"<div popover>"}</code> next to
-        its <code>{"<button popovertarget>"}</code>, so the browser gives the toggle, the expanded
-        state, Escape, light dismiss and one open panel at a time with{" "}
-        <strong>no JavaScript</strong>: the default NavigationMenu works before and without
-        hydration, and its links are in the server HTML. After hydration the library closes a panel
-        when focus leaves it and when one of its links is followed. A panel whose content is worth
-        loading late opts into library mode, where opening is a transition.
+        A NavigationMenu is the main navigation of a site: a row of links, and of buttons that open
+        panels with more links. It is <strong>not a menu</strong> for assistive technology. It has
+        no arrow keys, and Tab moves through everything.
+      </p>
+      <p>
+        By default, it needs <strong>no JavaScript</strong>. The browser opens and closes the
+        panels, and all the links are in the server HTML. After hydration, a panel also closes when
+        the focus leaves it or when the user follows one of its links.
+      </p>
+      <p>
+        If the content of a panel should load only when it opens, use library mode, where the open
+        is a transition.
       </p>
 
       <Example file="NavigationMenuSite.tsx" css="navigation-menu.css">
         <NavigationMenuSite />
       </Example>
       <p>
-        This example is a Server Component. Open a panel and press Tab: focus enters the panel's
-        links, and leaving the last one closes it. Opening the other panel closes the first one;
-        Escape and a click outside close it too. The links point at sections of this page.
+        This example is a Server Component. Open a panel and press Tab: the focus enters the links
+        of the panel, and the panel closes when you leave the last one. Another panel, Escape or a
+        click outside closes it too. The links point to sections of this page.
       </p>
 
       <BehaviourIndex />
@@ -58,48 +61,45 @@ export function NavigationMenuPage() {
 </NavigationMenu.Root>`}</CodeBlock>
       <ul>
         <li>
-          <strong>Render the Popup immediately after its Trigger</strong>, in the same Item. Every
-          engine then puts the panel's links right after the Trigger in the Tab order (Safari only
-          when the two are adjacent). Development warns otherwise. One Trigger and one Popup per
-          Item.
+          <strong>Render the Popup immediately after its Trigger</strong>, in the same Item, so that
+          its links come next in the Tab order. Otherwise, a warning is logged in development. An
+          Item has one Trigger and one Popup.
         </li>
         <li>
-          <strong>The Item owns the open state</strong>, with the props of a{" "}
-          <a href="/components/popover">Popover.Root</a>. There is no state on the Root: the
-          platform keeps the panels exclusive, because sibling <code>auto</code> popovers close each
-          other.
+          <strong>The Item owns the open state</strong>, with the same props as a{" "}
+          <a href="/components/popover">Popover.Root</a>. The Root has none. The browser keeps only
+          one panel open at a time.
         </li>
         <li>
-          <strong>Root and List are structure</strong>: the <code>nav</code> landmark (name it when
-          the page has more than one) and a list with an explicit <code>role="list"</code>, which
-          keeps its list semantics in Safari under <code>list-style: none</code>. Neither has a{" "}
-          <code>"use client"</code> directive; Item, Trigger, Popup and Link are client components
-          with serialisable props, so the whole navigation can be written in a Server Component.
+          <strong>Root and List are structure</strong>: the <code>{"<nav>"}</code> landmark, which
+          needs a name if the page has more than one, and a list. A Server Component can render the
+          whole navigation.
         </li>
         <li>
-          An Item with only a Link in it is a plain <code>li</code>: a top-level entry.
+          <strong>An Item with only a Link</strong> is a top-level link.
         </li>
       </ul>
 
       <h3 id="how-it-works">How it works</h3>
       <p>
-        An Item with none of <code>open</code>, <code>defaultOpen</code>,{" "}
-        <code>openChangeAction</code> and <code>onOpenChange</code> runs in{" "}
-        <strong>JS-free mode</strong>: the browser toggles the panel and the content is always
-        mounted. Any of them selects <strong>library mode</strong>: the Trigger's click is a
-        request, the content mounts on open, and the closes the browser performs are facts. With{" "}
-        <code>openChangeAction</code> the request is awaited in the Item&apos;s transition; without
-        it, it is written at once and nothing waits (a controlled Item without{" "}
-        <code>openChangeAction</code> drops an open; see <code>onOpenChange</code>). The mode is
-        fixed at mount, and the two can be mixed in one navigation.
+        An Item without <code>open</code>, <code>defaultOpen</code>, <code>openChangeAction</code>{" "}
+        and <code>onOpenChange</code> is in <strong>JS-free mode</strong>: the browser opens and
+        closes the panel, and its content is always mounted.
       </p>
+      <p>
+        Any of these props selects <strong>library mode</strong>. The content is then mounted when
+        the panel opens. A click on the Trigger is a request, which waits for{" "}
+        <code>openChangeAction</code>. A dismissal by the browser is a fact, which{" "}
+        <code>onOpenChange</code> reports.
+      </p>
+      <p>The mode is fixed at mount. One navigation can have Items in both modes.</p>
       <Table
         head={["Close", "Who", "Library mode channel", "`reason`"]}
         rows={[
           [
             "Trigger click while open",
             "the browser (JS-free); the library (library mode)",
-            "`openChangeAction(false)`, awaited with the panel still shown",
+            "`openChangeAction(false)`. The panel stays until it has settled",
             '`"activate"`',
           ],
           [
@@ -118,7 +118,7 @@ export function NavigationMenuPage() {
           [
             "A right- or middle-click outside the panel and its Trigger, in every engine (Chromium's light dismiss alone would leave the panel open)",
             "the library, after hydration",
-            "`onOpenChange(false)`, `details.event` the `contextmenu` or `pointerdown`",
+            "`onOpenChange(false)`",
             '`"dismiss"`',
           ],
           [
@@ -130,34 +130,31 @@ export function NavigationMenuPage() {
           [
             "Focus leaving the Item (Tab past the last link)",
             "the library, after hydration",
-            "`onOpenChange(false)`; while the open is still pending, `openChangeAction(false)`",
+            "`onOpenChange(false)`, or `openChangeAction(false)` if the open is still pending",
             '`"dismiss"`',
           ],
           ["Controlled `open={false}`", "the library", "none", "–"],
         ]}
       />
       <p>
-        Under an <a href="/concepts/event-log">EventLogProvider</a> the reasons above are logged in
-        both modes; in JS-free mode as facts after hydration, the panel&apos;s opens included.
+        An <a href="/concepts/event-log">EventLogProvider</a> logs these reasons in both modes. In
+        JS-free mode, it also logs each open, after hydration.
       </p>
       <ul>
         <li>
-          <strong>Opens on a click only</strong> (Enter and Space are the native click), never on
-          hover: touch has no hover, and a button that opens on hover and toggles on click closes
-          the panel under a user who hovers and then clicks. A hover preview is a{" "}
-          <a href="/components/hover-card">HoverCard</a>.
+          <strong>A panel opens on a click only</strong>, never on hover. A touch screen has no
+          hover. With both, a user who hovers and then clicks would close the panel by accident. For
+          a preview on hover, use a <a href="/components/hover-card">HoverCard</a>.
         </li>
         <li>
-          <strong>Focus leaving the Item</strong> to an element outside it closes the panel at once
-          (a null <code>relatedTarget</code>, such as a window blur, closes nothing). Without it, a
-          keyboard user who tabs past a panel would leave it open over the page. It needs the
-          hydrated component; before hydration a panel stays open until Escape, a click outside or
-          another panel.
+          <strong>A panel closes when the focus leaves its Item.</strong> Otherwise, a keyboard user
+          who tabs past a panel would leave it open over the page. Before hydration, the panel stays
+          open until Escape, a click outside or another panel.
         </li>
         <li>
-          <strong>Use JS-free mode for a site's navigation.</strong> Library mode is for a panel
-          whose content is worth loading late (recently viewed pages, an account panel) or whose
-          open state the app needs to know.
+          <strong>Use JS-free mode for the navigation of a site.</strong> Use library mode for a
+          panel whose content should load late, such as an account panel, or when your app must know
+          the open state.
         </li>
       </ul>
 
@@ -166,51 +163,43 @@ export function NavigationMenuPage() {
 <NavigationMenu.Link render={<RouterLink to="/analytics" />}>Analytics</NavigationMenu.Link>`}</CodeBlock>
       <ul>
         <li>
-          <strong>Following a Link inside a panel closes the panel</strong>: a click with the
-          primary button and no modifier key. With a client-side router the navigation keeps the{" "}
-          <code>nav</code> mounted, and a click inside a popover is not a light dismiss, so the
-          panel would otherwise stay over the new page. A Ctrl-, Cmd-, Shift- or Alt-click (new tab,
-          new window, download) and a middle click leave it open, so several links can be opened
-          from one panel. The link's own attributes are not read: a plain click on a{" "}
-          <code>target="_blank"</code> or a <code>download</code> link closes the panel too.{" "}
-          <code>closeOnActivate={"{false}"}</code> opts a link out.
+          <strong>A click on a Link in a panel closes the panel.</strong> Without this, the panel
+          would stay open over the new page of a client-side router. A click with Ctrl, Cmd, Shift
+          or Alt and a middle click leave the panel open, so the user can open several links from
+          it. With <code>{"closeOnActivate={false}"}</code>, a link never closes the panel.
         </li>
         <li>
-          <strong>The panel closes right away, not with the new page.</strong> In library mode the
-          close is a request that settles as soon as <code>openChangeAction(false)</code> does; with
-          a router that renders the next page in a transition (FUNSTACK Router, for one), the panel
-          is gone before a page that loads its data commits, in a commit (and, with{" "}
-          <code>transition</code>, a view transition) of its own. In JS-free mode it is a{" "}
-          <code>hidePopover()</code> in the click.
+          <strong>The panel closes at once, not with the new page.</strong> In library mode, it
+          closes when <code>openChangeAction(false)</code> has settled. If the router waits for the
+          data of the new page, the panel is already closed by then.
         </li>
         <li>
-          The close listener is attached to the element, so <code>onClick</code> stays yours and a
-          router link's own click handling runs untouched (also when it prevents the default). When
-          the panel closes, the browser returns focus from the link to the Trigger; where focus goes
-          after the navigation is the router's business.
+          <strong>
+            Your own <code>onClick</code> works
+          </strong>
+          , and so does the click handling of a router link. When the panel closes, the focus
+          returns to the Trigger. After that, the router decides where it goes.
         </li>
         <li>
-          <strong>The current page</strong> is the native <code>aria-current="page"</code>, which
-          you set (the library does not know the URL) and style with{" "}
-          <code>[aria-current="page"]</code>. A router link that sets it itself works through{" "}
-          <code>render</code>.
+          <strong>Mark the current page</strong> with <code>{'aria-current="page"'}</code>, and
+          style <code>{'[aria-current="page"]'}</code>. The library does not know the URL. Many
+          router links set this attribute themselves.
         </li>
         <li>
-          A Link outside a panel renders an <code>{"<a>"}</code> and nothing else.
+          <strong>A Link outside a panel</strong> is an ordinary <code>{"<a>"}</code>.
         </li>
       </ul>
 
       <h4 id="surroundings-hide">When what is around it hides</h4>
       <p>
-        Focus in the Item holds the panel open, so it does not come back with its surroundings. When
-        the Dialog, Drawer or Popover it is in closes (<code>keepMounted</code> or not), an
-        Accordion or Collapsible panel around it closes, a tab switches away, a{" "}
-        <code>&lt;Suspense&gt;</code> fallback is shown again over it or an{" "}
-        <code>&lt;Activity&gt;</code> hides it, an open panel closes: its Root gets{" "}
-        <code>onOpenChange(false, {'{ reason: "dismiss" }'})</code> once, and the panel is still
-        closed when they come back. A controlled Root whose parent keeps <code>open</code> refuses
-        the close and is shown again with them, without moving focus. In JS-free mode the panel is
-        hidden with them, which closes it. See{" "}
+        An open panel closes when something around it hides, because the focus in its Item holds it
+        open. Examples are a Dialog that closes, an Accordion panel, a tab, and a{" "}
+        <code>{"<Suspense>"}</code> that shows its fallback again.
+      </p>
+      <p>
+        The Item calls <code>{'onOpenChange(false, { reason: "dismiss" })'}</code> once, and the
+        panel is still closed when its surroundings come back. If you keep the <code>open</code> of
+        a controlled Item, it is shown again with them, without moving the focus. See{" "}
         <a href="/components/popover#which-come-back">Which popups come back</a>.
       </p>
 
@@ -229,7 +218,7 @@ export function NavigationMenuPage() {
         owned={
           "none: every `<nav>` prop passes through. Name it with `aria-label` or `aria-labelledby`."
         }
-        note={'No `"use client"`: it reads no context and calls no hook.'}
+        note={"Not a Client Component."}
       />
 
       <h4>
@@ -244,7 +233,7 @@ export function NavigationMenuPage() {
       <PartFacts
         state={"`NavigationMenuListState` is empty."}
         owned={'none. `role="list"` is a default you can override.'}
-        note={'No `"use client"`.'}
+        note={"Not a Client Component."}
       />
 
       <h4>
@@ -256,7 +245,7 @@ export function NavigationMenuPage() {
             name: "open",
             type: "boolean",
             description:
-              "Controlled open state of this Item's panel. Pass `onOpenChange` too: the browser closes the panel without asking (development warns).",
+              "Controlled open state of this Item's panel. Pass `onOpenChange` too, because the browser closes the panel without asking. Without it, a warning is logged in development.",
           },
           {
             name: "defaultOpen",
@@ -308,14 +297,12 @@ export function NavigationMenuPage() {
       />
       <PartFacts
         state={
-          '`NavigationMenuItemState` is `{ open, pending }`; `open` is optimistic, both are `false` in JS-free mode. `NavigationMenuOpenChangeDetails` is `{ reason }` plus the virtual `event`: `"activate"` for the Trigger and a followed Link, `"dismiss"` for everything else, `"platform"` for a panel found open at hydration.'
+          '`NavigationMenuItemState` is `{ open, pending }`. `open` is optimistic. Both are `false` in JS-free mode. `NavigationMenuOpenChangeDetails` is `{ reason, event }`. `reason` is `"activate"` for the Trigger and a followed Link, `"platform"` for a panel that was open at hydration, and `"dismiss"` for everything else.'
         }
         owned={
-          "`data-open` (optimistic) and `data-pending` on the `<li>`, in library mode only; JS-free mode renders neither (style the open Item with `:has(:popover-open)`)."
+          "In library mode, `data-open` and `data-pending`. In JS-free mode, style the open Item with `:has(:popover-open)`."
         }
-        note={
-          "The focus-leave listener is attached through the `ref`, so `onBlur` stays yours. Every `li` prop passes through."
-        }
+        note={"Every `<li>` prop passes through, including `onBlur`."}
       />
 
       <h4>
@@ -328,7 +315,7 @@ export function NavigationMenuPage() {
             type: "boolean",
             default: "false",
             description:
-              "Never opens. Native `disabled` on a `<button>`; with a link or component `render` in library mode, `aria-disabled` (still focusable). A click does nothing and runs no `onClick`. A `disabled` on the `render` element works too ([unavailable parts](/concepts/render#unavailable)).",
+              "Never opens the panel. Native `disabled`. A link or a component `render` in library mode gets `aria-disabled` instead, and stays focusable. A click does nothing and runs no `onClick`. A `disabled` on the `render` element works too ([unavailable parts](/concepts/render#unavailable)).",
           },
           ...functionProps(
             "NavigationMenuTriggerState",
@@ -337,16 +324,16 @@ export function NavigationMenuPage() {
           renderProp(
             "button",
             "NavigationMenuTriggerState",
-            "It should stay a `<button>`: only a button is a `popovertarget` invoker (another element works only in library mode).",
+            "Keep a `<button>`. Another element works only in library mode.",
           ),
         ]}
       />
       <PartFacts
         state={
-          "`NavigationMenuTriggerState` is `{ open, pending, disabled }` (Popover.Trigger's). In JS-free mode `state.open` is `false` (React holds no value) while `data-open` follows the panel, written from its `toggle` event."
+          "`NavigationMenuTriggerState` is `{ open, pending, disabled }`. In JS-free mode `state.open` is always `false`, but `data-open` follows the panel after hydration."
         }
         owned={
-          "`type`, `disabled`, `popoverTarget`, `aria-expanded` (never rendered on a button: the browser exposes the panel's state on its invoker), `onClick` in library mode, `data-open`, `data-pending`, `data-disabled`; `commandfor`, `command` and `popoverTargetAction` are not accepted."
+          "`type`, `disabled`, `popoverTarget`, `aria-expanded`, `onClick` (in library mode), `data-open`, `data-pending`, `data-disabled`. `commandfor`, `command` and `popoverTargetAction` are not accepted."
         }
       />
 
@@ -360,42 +347,42 @@ export function NavigationMenuPage() {
             type: '"top" | "bottom" | "left" | "right" | "inline-start" | "inline-end" | null',
             default: '"bottom"',
             description:
-              "Placement against the Trigger through inline `position-area`, with `position-try-fallbacks` flipping it when it does not fit. `null` renders no placement (and no `data-side` / `data-align`), for a full-width panel your stylesheet places.",
+              "The side of the Trigger. The browser flips it when the panel does not fit. With `null`, the library places nothing and renders no `data-side` and no `data-align`. Use this for a full-width panel that your CSS places.",
           },
           {
             name: "align",
             type: '"start" | "center" | "end"',
             default: '"start"',
             description:
-              "Alignment along the side; `start` / `end` are inline-relative on a top or bottom side (mirrored in RTL).",
+              "The alignment along the side. On the top or the bottom, `start` and `end` follow the direction of the text.",
           },
           {
             name: "keepMounted",
             type: "boolean",
             default: "false",
             description:
-              "Library mode: keep the children rendered inside a hidden `<Activity>` while the panel is closed. Ignored in JS-free mode, where they are always mounted.",
+              "In library mode, keeps the children in a hidden `<Activity>` while the panel is closed. Ignored in JS-free mode, where they are always mounted.",
           },
           {
             name: "transition",
             type: "ViewTransitionClass",
             description:
-              "Library mode only. The class of the `<ViewTransition>` around the panel; without it no boundary is rendered. A string animates its own Item's opens and closes that the library dispatched (the Trigger, a followed Link) and its own mount and unmount ([only as the top of what is inserted or removed](/concepts/transitions#mount-unmount)), in all engines; nothing else (not another panel, not an unrelated transition, not content that changes inside). A controlled `open` you change in your own transition needs a map keyed on `fsui-navigation-menu-open` / `fsui-navigation-menu-close` plus `addTransitionType` ([recipe](/concepts/transitions#controlled)). A type map is React's: it names every panel that has it and that a commit with its types reaches, and each plays the class; end it with `default: \"none\"` ([Type maps](/concepts/transitions#type-maps)). Dismissals animate with CSS only.  Keep it static: changing it remounts the popup. Any value, `\"none\"` included, makes a mount or `<Activity>` reveal of the Popup inside a transition run the page cross-fade; a plain open does not. While a view transition runs, the popup's CSS transitions are cut for the library's own show or hide (a `@keyframes` animation is not, and a dismissal keeps its CSS exit).",
+              "In library mode, the class of the `<ViewTransition>` around the panel. A string animates the opens and closes by the Trigger or a Link of this Item, and the panel's own [mount and unmount](/concepts/transitions#mount-unmount). Dismissals animate with CSS only. To animate a controlled `open` that you change in your own transition, use a map with `fsui-navigation-menu-open` and `fsui-navigation-menu-close` ([recipe](/concepts/transitions#controlled)). End every map with `default: \"none\"` ([Type maps](/concepts/transitions#type-maps)). Keep the value static, because changing it remounts the popup. The popup's CSS transitions are off while its own view transition runs ([details](/concepts/transitions#css-exit)).",
           },
           ...functionProps(
             "NavigationMenuPopupState",
-            "The panel's links. In library mode they render from committed state and may suspend.",
+            "The links of the panel. In library mode, they may suspend.",
           ),
           renderProp("div", "NavigationMenuPopupState"),
         ]}
       />
       <PartFacts
         state={
-          "`NavigationMenuPopupState` is `{ open, side, align }`; `open` is committed (`false` in JS-free mode; `:popover-open` is the DOM truth); `side` / `align` are where the browser placed the panel while it is shown, your props otherwise."
+          "`NavigationMenuPopupState` is `{ open, side, align }`. `open` is the committed state. In JS-free mode it is always `false`, so style with `:popover-open` instead. While the panel is shown, `side` and `align` say where the browser placed it. Otherwise they are your props."
         }
-        owned={'`id`, `popover` (`"auto"`), `data-side` / `data-align` (unless `side` is `null`).'}
+        owned={"`id`, `popover`, `data-side`, `data-align`."}
         note={
-          "No role: the disclosure pattern's panel is a plain region, and a `<div popover>` moves no focus when it opens. Pass `aria-label` and a `role` for a named region. `onToggle` and `onBeforeToggle` are not accepted; use a `ref`."
+          "The panel has no role, and takes no focus when it opens. For a region with a name, pass `aria-label` and a `role`. `onToggle` and `onBeforeToggle` are not accepted: use a `ref`."
         }
       />
 
@@ -409,7 +396,7 @@ export function NavigationMenuPage() {
             type: "boolean",
             default: "true",
             description:
-              "Inside a Popup: following the link (primary button, no modifier key) closes the panel. Ignored outside a Popup.",
+              "Inside a Popup, a click on the link closes the panel. Ignored outside a Popup.",
           },
           ...functionProps("NavigationMenuLinkState"),
           renderProp(
@@ -421,29 +408,29 @@ export function NavigationMenuPage() {
       />
       <PartFacts
         state={"`NavigationMenuLinkState` is empty."}
-        owned={"none: every anchor prop passes through, `onClick` and `aria-current` included."}
+        owned={"none: every anchor prop passes through, including `onClick` and `aria-current`."}
       />
 
       <h3 id="data-attributes">Data attributes</h3>
       <Table
         head={["Attribute", "On", "Meaning"]}
         rows={[
-          ["`:popover-open`", "Popup", "The panel is shown (DOM truth, every mode)."],
+          ["`:popover-open`", "Popup", "The panel is shown, in both modes."],
           [
             "`data-open`",
             "Trigger",
-            "Library mode: optimistic open state. JS-free mode: kept from the panel's `toggle` after hydration (use `:has(+ :popover-open)` before it).",
+            "In library mode, the optimistic open state. In JS-free mode, whether the panel is open, after hydration. Before hydration, use `:has(+ :popover-open)`.",
           ],
-          ["`data-pending`", "Trigger", "Library mode: an open or a close is in flight."],
-          ["`data-open`", "Item", "Library mode: optimistic open state of its panel."],
-          ["`data-pending`", "Item", "Library mode: an open or a close is in flight."],
+          ["`data-pending`", "Trigger", "In library mode, an open or a close is pending."],
+          ["`data-open`", "Item", "In library mode, the optimistic open state of its panel."],
+          ["`data-pending`", "Item", "In library mode, an open or a close is pending."],
           ["`data-disabled`", "Trigger", "The `disabled` prop."],
           [
             "`data-side`, `data-align`",
             "Popup",
-            "While shown: where the browser placed the panel (after any flip). Otherwise the requested placement. Absent with `side={null}`.",
+            "While shown, where the browser placed the panel, after any flip. Otherwise the placement that you asked for. Absent with `side={null}`.",
           ],
-          ['`[aria-current="page"]`', "Link", "Yours: the current page's link."],
+          ['`[aria-current="page"]`', "Link", "Set by you: the link of the current page."],
         ]}
       />
 
@@ -454,7 +441,7 @@ export function NavigationMenuPage() {
           [
             "Tab / Shift+Tab",
             "anywhere",
-            "The document's order: a Trigger, then its open panel's links, then the next entry. Tab past the last link closes the panel behind.",
+            "Moves through a Trigger, the links of its open panel, and then the next entry. Tab past the last link closes the panel.",
           ],
           ["Enter / Space", "Trigger", "Toggles the panel; focus stays on the Trigger."],
           ["Enter", "Link", "Follows it; the panel closes."],
@@ -467,35 +454,37 @@ export function NavigationMenuPage() {
       />
       <ul>
         <li>
-          <strong>Opening moves no focus</strong>: the user who pressed Enter on "Products" is still
-          on it, and Tab enters the panel. There is no <code>initialFocus</code>.
+          <strong>Opening moves no focus.</strong> A user who presses Enter on "Products" stays on
+          it, and Tab enters the panel. There is no <code>initialFocus</code>.
         </li>
         <li>
-          <strong>No arrow keys</strong>, so the keyboard works the same before and after hydration.
-          The Trigger has no <code>aria-expanded</code> and no <code>aria-controls</code>: every
-          engine exposes the popover's expanded state on its <code>popovertarget</code> invoker.
+          <strong>There are no arrow keys</strong>, so the keyboard works in the same way before and
+          after hydration. The browser exposes the expanded state of the Trigger, so there is no{" "}
+          <code>aria-expanded</code>.
         </li>
         <li>
-          <strong>Not a menu</strong>: no <code>menu</code> / <code>menuitem</code> roles. The WAI
-          ARIA Authoring Practices recommend the disclosure pattern for site navigation; an
-          application menu of commands is a <a href="/components/menu">Menu</a>.
+          <strong>
+            There are no <code>menu</code> roles.
+          </strong>{" "}
+          The WAI-ARIA Authoring Practices recommend this disclosure pattern for site navigation.
+          For a menu of commands, use a <a href="/components/menu">Menu</a>.
         </li>
       </ul>
 
       <BehaviourSection
         id="transition-types"
         summary={
-          "Library mode: `fsui-navigation-menu` plus `fsui-navigation-menu-open` or `fsui-navigation-menu-close` for the Trigger's toggle and a followed Link's close. Dismissals are facts and start no transition. JS-free mode starts none. Use these types in a `transition` map, and add them with `addTransitionType` for a [controlled change](/concepts/transitions#controlled)."
+          "In library mode, an open or a close by the Trigger or a Link has `fsui-navigation-menu` with `fsui-navigation-menu-open` or `fsui-navigation-menu-close`. A dismissal starts no transition, and neither does JS-free mode. Use these types in a `transition` map, and add them with `addTransitionType` for a [controlled change](/concepts/transitions#controlled)."
         }
       >
         <Callout kind="note" title="With a router's view transitions">
           <p>
-            A Link's close and a router's navigation are two transitions that commit separately.
-            Where the router adds its own transition type (FUNSTACK Router's <code>navigation</code>
-            ) before it awaits the navigation, React may attach that type to the panel's close
-            commit, the next transition to commit, and the page's commit then has none. If your page
-            animation matches on that type, give the panel no <code>transition</code>. The router
-            side is tracked in <a href="https://github.com/uhyo/funstack-ui/issues/189">#189</a>.
+            The close of the panel and the navigation of the router are two transitions. If the
+            router adds its own transition type, React may attach that type to the close of the
+            panel instead of the new page. FUNSTACK Router does this with its{" "}
+            <code>navigation</code> type. If your page animation depends on such a type, give the
+            panel no <code>transition</code>. The issue is tracked in{" "}
+            <a href="https://github.com/uhyo/funstack-ui/issues/189">#189</a>.
           </p>
         </Callout>
       </BehaviourSection>
@@ -503,22 +492,23 @@ export function NavigationMenuPage() {
       <BehaviourSection
         id="optimistic-and-pending"
         summary={
-          "Library mode: from the click the Trigger has `data-open` (optimistic) and `data-pending`; the panel is hidden until `openChangeAction(true)` resolves and its content has rendered. A close through the Trigger or a Link keeps the panel shown until `openChangeAction(false)` settles. Dismissals pend nothing."
+          "In library mode, the Trigger gets `data-open` and `data-pending` on the click. The panel opens when `openChangeAction(true)` has resolved and its content has rendered. When the Trigger or a Link closes the panel, it stays until `openChangeAction(false)` has settled. A dismissal is never pending."
         }
       >
         <Example file="NavigationMenuRecent.tsx" css="navigation-menu.css">
           <NavigationMenuRecent />
         </Example>
         <p>
-          The first open of "Recent" waits 1.5 s for its pages: the Trigger shows a spinner, and the
-          other panel stays open meanwhile. Tab away before it appears and the open is cancelled.
+          The first open of "Recent" waits 1.5 s for its pages. The Trigger shows a spinner, and the
+          other panel stays open meanwhile. If you press Tab before the panel appears, the open is
+          cancelled.
         </p>
       </BehaviourSection>
 
       <BehaviourSection
         id="suspense"
         summary={
-          "Library mode: the Popup's children render from committed state, so content that suspends holds the open, with `data-pending` on the Trigger, and the panel appears complete. In JS-free mode nothing suspends on open: the content is part of the page and streams with it."
+          "In library mode, a panel whose content suspends opens when the content is complete, and the Trigger has `data-pending` until then. In JS-free mode, the content is part of the page, so an open never waits."
         }
       >
         <CodeBlock>{`<NavigationMenu.Item openChangeAction={(open) => { if (open) preloadRecent(); }}>
@@ -532,14 +522,14 @@ export function NavigationMenuPage() {
       <BehaviourSection
         id="browser-owned-state"
         summary={
-          "Each panel is an `auto` popover: the browser owns Escape, light dismiss and one panel at a time, and in JS-free mode the whole open state. In library mode a close the browser performs is a fact for `onOpenChange`; the focus-leave close is shaped the same way."
+          "The browser owns Escape, light dismiss and the rule that one panel is open at a time. In JS-free mode, it owns the whole open state. In library mode, `onOpenChange` reports each dismissal, also the one when the focus leaves the Item."
         }
       />
 
       <BehaviourSection
         id="before-hydration"
         summary={
-          "JS-free mode works completely before hydration and without JavaScript: open, close, Escape, light dismiss, one panel at a time, the Tab order, placement and CSS animation. Missing until hydration: the focus-leave close and the Link close. A library-mode Trigger pressed before hydration opens an empty panel, which fills when the page hydrates."
+          "In JS-free mode, everything works except two closes: when the focus leaves the Item, and when the user follows a Link. In library mode, a click on the Trigger opens an empty panel, and its content appears at hydration."
         }
       />
 
@@ -555,16 +545,15 @@ export function NavigationMenuPage() {
       <CodeBlock>{`<NavigationMenu.Popup side={null} className="mega-panel">…</NavigationMenu.Popup>`}</CodeBlock>
       <CodeBlock language="css">{`.mega-panel { position: fixed; inset-inline: 0; top: anchor(bottom); margin: 0; }`}</CodeBlock>
       <p>
-        The implicit anchor (the Trigger) still applies. On small screens, put the same links in a
-        different component, such as a <a href="/components/drawer">Drawer</a> or a{" "}
+        The Trigger is still the anchor of the panel. For small screens, put the same links in
+        another component, such as a <a href="/components/drawer">Drawer</a> or a{" "}
         <a href="/components/collapsible">Collapsible</a>.
       </p>
       <h4>With a router</h4>
       <p>
-        Render the router&apos;s link component through <code>render</code>. Its click then
-        navigates on the client, and the Link part still closes the panel. With <code>href</code>{" "}
-        alone the element is a plain <code>&lt;a&gt;</code>, and the browser loads a new document.
-        React Router:
+        Render the link component of your router through <code>render</code>. A click then navigates
+        on the client, and still closes the panel. With <code>href</code> alone, the browser loads a
+        new document. For example, with React Router:
       </p>
       <CodeBlock>{`import { Link, useLocation } from "react-router";
 
@@ -582,16 +571,14 @@ function NavLink({ to, children }) {
 
       <h3 id="not-included">Not included</h3>
       <ul>
-        <li>Opening on hover; arrow keys, Home and End between the top-level entries.</li>
+        <li>Opening on hover, or arrow keys, Home and End between the top-level entries.</li>
         <li>
-          A shared viewport that resizes between panels, an indicator under the active Trigger, an
-          arrow, and a Root-level <code>value</code> naming the open Item: all need a Root-level
-          owner. Moving from one panel to another is a dismissal and an open on two Items, so no
-          single commit morphs one into the other.
+          A shared area that resizes from one panel to the next, an indicator under the active
+          Trigger, an arrow, or a <code>value</code> on the Root that names the open Item.
         </li>
-        <li>Nested flyouts (a panel inside a panel).</li>
+        <li>A panel inside a panel.</li>
         <li>
-          A <code>current</code> prop on Link: use <code>aria-current="page"</code>.
+          A <code>current</code> prop on Link. Use <code>{'aria-current="page"'}</code>.
         </li>
       </ul>
     </DocPage>

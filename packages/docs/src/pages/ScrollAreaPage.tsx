@@ -12,20 +12,21 @@ export function ScrollAreaPage() {
       description="There is no ScrollArea part: a native scroller with scrollbar-width, scrollbar-color and scrollbar-gutter, edge fades from a scroll-driven animation, and a Tab stop for content with nothing focusable. A recipe, run in Chromium, Firefox and WebKit."
     >
       <p className="page-intro">
-        FUNSTACK UI has no ScrollArea part, by decision. A ScrollArea in other libraries hides the
-        native scrollbar and draws one out of <code>div</code>s, because restyling a scrollbar once
-        needed a different hack per engine. Today the standard properties work in all three engines,
-        the fades at the edges are a scroll-driven animation, and the one gap a native scroller
-        still has (keyboard access in Safari) is an attribute. This page is the recipe: plain CSS
-        and HTML, no JavaScript, no part.
+        FUNSTACK UI has no ScrollArea part. Other libraries hide the native scrollbar and draw their
+        own, because styling a scrollbar once needed a different hack in each browser. Today,
+        standard CSS properties do this in every browser.
+      </p>
+      <p>
+        This page shows how to style a native scroll container, add fades at its edges, and make it
+        work with the keyboard. It needs only CSS and HTML.
       </p>
 
       <Example file="ScrollAreaNotes.tsx" css="scroll-area.css">
         <ScrollAreaNotes />
       </Example>
       <p>
-        This example is a Server Component with no library code in it. Scroll either list: the fade
-        at an edge appears once there is content beyond it.
+        This example is a Server Component without any library code. Scroll either list. A fade
+        appears at an edge when there is more content beyond it.
       </p>
 
       <h3 id="scrollbar">The scrollbar</h3>
@@ -48,28 +49,31 @@ export function ScrollAreaPage() {
       />
       <ul>
         <li>
-          <code>scrollbar-gutter: stable</code> reserves the bar&apos;s space where scrollbars take
-          space (classic scrollbars on Windows and most Linux desktops), so the content does not
-          shift when it starts to overflow. Where scrollbars overlay the content (macOS by default,
-          mobile) it reserves nothing.
+          <strong>
+            <code>scrollbar-gutter: stable</code>
+          </strong>{" "}
+          reserves the space of the scrollbar, so the content does not shift when it starts to
+          overflow. It has no effect where scrollbars lie over the content, as on macOS by default
+          and on phones.
         </li>
         <li>
-          The user&apos;s settings keep working: "always show scroll bars", the system scrollbar
-          size, forced colours. A drawn bar loses all three.
+          <strong>The settings of the user keep working</strong>, such as "always show scroll bars",
+          the size of the scrollbar and forced colours.
         </li>
         <li>
-          <code>thin</code> is the only size: its pixels, and the thumb&apos;s shape, are the
-          engine&apos;s.
+          <strong>
+            <code>thin</code> is the only size.
+          </strong>{" "}
+          The browser decides about the exact width and the shape of the thumb.
         </li>
       </ul>
 
       <h4 id="webkit-scrollbar">A rounded thumb in Chromium and desktop Safari</h4>
       <p>
-        <code>::-webkit-scrollbar</code> and its relatives still exist in Chromium and desktop
-        Safari (not in Firefox; iOS honours only <code>display: none</code>), and give the thumb a
-        radius and an inset. Chromium ignores them as soon as <code>scrollbar-width</code> or{" "}
-        <code>scrollbar-color</code> is not <code>auto</code>, so choose one or the other per
-        engine:
+        <code>::-webkit-scrollbar</code> gives the thumb rounded corners and an inset, in Chromium
+        and in Safari on the desktop. Firefox does not have it. Chromium ignores it if{" "}
+        <code>scrollbar-width</code> or <code>scrollbar-color</code> is set, so use one or the other
+        in each browser:
       </p>
       <CodeBlock language="css">{`.scroll-area::-webkit-scrollbar { inline-size: 10px; block-size: 10px; }
 .scroll-area::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 5px; background: var(--thumb) padding-box; }
@@ -79,21 +83,16 @@ export function ScrollAreaPage() {
   .scroll-area { scrollbar-width: thin; scrollbar-color: var(--thumb) transparent; }
 }`}</CodeBlock>
       <p>
-        The pseudo-elements are non-standard: forced colours and the user&apos;s scrollbar settings
-        do not reach a thumb drawn with them either. <strong>iOS Safari</strong> matches the
-        selector (so the <code>@supports not selector(…)</code> block does not apply there) but
-        honours only <code>display: none</code> on it, so iOS gets neither the drawn thumb nor the
-        standard properties: its overlay scrollbar stays the system&apos;s. If you want{" "}
-        <code>scrollbar-color</code> on iOS, use the standard properties everywhere instead.
+        This has two disadvantages. Forced colours and the user's scrollbar settings do not apply to
+        such a thumb. On iOS, neither the thumb nor the standard properties have an effect, so the
+        scrollbar keeps the look of the system. If you want <code>scrollbar-color</code> on iOS, use
+        the standard properties everywhere.
       </p>
 
       <h3 id="edge-fades">Edge fades</h3>
       <p>
-        A fade at an edge that has more content beyond it, with no script: a scroll-driven animation
-        moves two registered lengths that a mask gradient uses. When nothing overflows the timeline
-        is inactive, the lengths keep their initial <code>0px</code>, and no fade is drawn. Each
-        fade grows over the first (and last) <code>2rem</code> of scrolling, whatever the length of
-        the content.
+        A scroll-driven animation draws the fades, without a script. Each fade grows over the first
+        or the last <code>2rem</code> of scrolling. If nothing overflows, there is no fade.
       </p>
       <CodeBlock language="css">{`@property --scroll-fade-start { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @property --scroll-fade-end   { syntax: "<length>"; inherits: false; initial-value: 0px; }
@@ -121,105 +120,87 @@ export function ScrollAreaPage() {
       />
       <ul>
         <li>
-          Keep the <code>@supports</code>. In an engine without scroll timelines the animations
-          would run once on the document clock and keep their end values: a permanent fade over the
+          <strong>
+            Keep the <code>@supports</code>.
+          </strong>{" "}
+          Without it, a browser that has no scroll-driven animations shows a permanent fade over the
           top of the content.
         </li>
         <li>
-          The mask also fades the ends of a classic scrollbar, which is part of the masked box. If
-          that matters, put the scroller inside a wrapper and draw the fades as overlays in the
-          wrapper&apos;s background colour, driven by a named timeline (<code>scroll-timeline</code>{" "}
-          on the scroller, <code>timeline-scope</code> on the wrapper; <code>timeline-scope</code>{" "}
-          is Chrome 116, Firefox 159, Safari 26). That variant is a sketch: the browser test below
-          does not run it.
+          <strong>The fades also cover the ends of a scrollbar</strong> that takes space. If this
+          matters, wrap the scroll container, and draw the fades as overlays in the wrapper's
+          background colour. Drive them with a named timeline: <code>scroll-timeline</code> on the
+          scroll container and <code>timeline-scope</code> on the wrapper (Chrome 116, Firefox 159,
+          Safari 26). We have not tested this variant.
         </li>
         <li>
-          The fade is a mask, not motion: <code>prefers-reduced-motion</code> needs nothing here.
+          <strong>You need no rule for reduced motion</strong>, because a fade does not move.
         </li>
       </ul>
 
       <h3 id="keyboard">Keyboard access</h3>
       <p>
-        A keyboard user scrolls a scroller by focusing something inside it. When the content has
-        nothing focusable (text, images), Chrome (since 132, per the update note in Chrome&apos;s{" "}
-        <a href="https://developer.chrome.com/blog/keyboard-focusable-scrollers">
-          Keyboard focusable scrollers
-        </a>{" "}
-        post: first announced for 130, then pushed back) and Firefox make the scroller itself a Tab
-        stop; <strong>Safari does not</strong> (WebKit bug 277290), so there the content is out of
-        reach. Make such a scroller focusable, and give it a role and a name so that the Tab stop is
-        announced as something:
+        A keyboard user scrolls a container by focusing something inside it. If it contains only
+        text or images, Chrome and Firefox make the container itself a Tab stop.{" "}
+        <strong>Safari does not</strong> (WebKit bug 277290), so the user cannot reach the content
+        there. Make such a container focusable, and give it a role and a name:
       </p>
       <CodeBlock language="html">{`<!-- Only when the content has nothing focusable. -->
 <div class="scroll-area" tabindex="0" role="region" aria-label="Release notes">…</div>`}</CodeBlock>
       <ul>
         <li>
-          Once focused, the arrow keys and Page Up / Page Down scroll it, in every engine (the
-          browser&apos;s own scrolling keys; no script).
+          When it has the focus, the arrow keys, Page Up and Page Down scroll it in every browser.
         </li>
         <li>
-          Give it a visible focus ring, but <strong>not on the scroller itself</strong> when it has
-          the edge fades: the mask fades its own outline away at an edge with content beyond it.
-          Draw the ring on a frame around it instead:
+          Do not put a focus ring <strong>on the container itself</strong> if it has the edge fades,
+          because they also cover its outline. Draw the ring on a frame around it instead:
           <CodeBlock language="css">{`.scroll-area:focus-visible { outline: none; }
 .scroll-frame:has(> .scroll-area:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }`}</CodeBlock>
         </li>
         <li>
-          Do not add it when the content has links, buttons or fields: Tab reaches them and the
-          browser scrolls each into view, and the extra Tab stop is noise.
+          Do not do this if the content has links, buttons or fields. The browser scrolls to each of
+          them when the user presses Tab, so the extra Tab stop is only in the way.
         </li>
         <li>
-          <code>role="region"</code> with a name makes it a landmark. For a scroller that is a minor
-          part of the page, <code>role="group"</code> with the same name avoids adding to the
-          landmark list.
-        </li>
-        <li>
-          Whether the content has something focusable is a decision about your content, which you
-          make better than a measuring script would. That is why this is not a part that adds{" "}
-          <code>tabindex</code> when it overflows.
+          <code>{'role="region"'}</code> with a name makes the container a landmark. For a minor
+          part of the page, use <code>{'role="group"'}</code> instead.
         </li>
       </ul>
 
       <h3 id="why-no-part">Why there is no part</h3>
-      <p>What a native scroller still cannot do:</p>
+      <p>A native scrollbar cannot do two things:</p>
       <ul>
-        <li>a thumb shape (radius, inset, exact thickness) in Firefox and on iOS;</li>
         <li>
-          an overlay scrollbar that takes no layout space on a platform whose scrollbars are
-          classic, or one that hides until hover there.
+          The shape of the thumb (corners, inset, exact width) cannot be styled in Firefox and on
+          iOS.
+        </li>
+        <li>
+          On a system whose scrollbars take space, they cannot lie over the content or hide until
+          the user hovers.
         </li>
       </ul>
-      <p>What a drawn scrollbar costs:</p>
+      <p>A scrollbar that a library draws has other disadvantages:</p>
       <ul>
         <li>
-          the user&apos;s settings stop applying ("always show scroll bars", scrollbar size, forced
-          colours, where a <code>div</code> thumb is a background colour that disappears);
+          The settings of the user no longer apply: "always show scroll bars", the size, and forced
+          colours.
         </li>
         <li>
-          a small pointer target unless you size it, and track clicks and drag behaviour that are
-          reimplemented, never quite native;
+          The pointer target is small, and clicks and drags on it never work quite like the native
+          ones.
         </li>
-        <li>script on every scroll and resize to place and size the thumb;</li>
-        <li>nothing for assistive technology: every library that draws one hides it from it.</li>
+        <li>A script must run on every scroll and resize.</li>
+        <li>Assistive technology gains nothing. Libraries hide the drawn scrollbar from it.</li>
       </ul>
       <p>
-        And there is nothing asynchronous in it: no state the library would own, no action, nothing
-        pending. If you need a drawn bar anyway, a dedicated scrollbar library is a better home for
-        it than a headless kit.
+        There is also nothing asynchronous in a scrollbar, so this library has nothing to add. If
+        you need a drawn scrollbar, use a library that is made for it.
       </p>
 
       <Callout title="Checked in three engines">
         <p>
-          The stylesheet of the example above is run by a browser test in Chromium, Firefox and
-          WebKit (<code>scroll-area-recipe.browser.test.tsx</code> in the repository): the computed
-          scrollbar properties, a gutter that is reserved before the content overflows where the bar
-          takes space, the fade lengths at the top, in the middle and at the bottom, no fade without
-          overflow, no fade at all in an engine without scroll timelines, the focusable region
-          scrolled with the arrow keys and Page Down, and its focus ring on the frame. The Firefox
-          the test runs (Playwright's build, 157) hides every scrollbar and predates scroll
-          timelines, so there it checks the no-gutter and no-fade branches; the fade branch was run
-          in it once with the feature&apos;s preference on. The <code>::-webkit-scrollbar</code> and
-          overlay variants above are not run.
+          The stylesheet of the example above is tested in Chromium, Firefox and WebKit. The{" "}
+          <code>::-webkit-scrollbar</code> variant and the overlay variant are not.
         </p>
       </Callout>
     </DocPage>

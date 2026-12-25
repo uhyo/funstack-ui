@@ -16,10 +16,10 @@ export function ContentSecurityPolicyPage() {
       description='What a strict style-src needs for FUNSTACK UI: the SHA-256 of the shipped stylesheets (STYLE_SHA256) or a nonce through CSPProvider, and for server-rendered inline styles either style-src-attr or CSPProvider inlineStyles="after-hydration"; and the nonce form React Router, TanStack Start, Next.js and FUNSTACK Static give React.'
     >
       <p className="page-intro">
-        FUNSTACK UI ships no visual CSS, but it does use inline styles for placement and a few tiny
-        functional stylesheets. Under a <code>style-src</code> that lists nonces or hashes instead
-        of <code>'unsafe-inline'</code>, here is what each needs. Everything is exported from{" "}
-        <code>@funstack/ui/csp</code> (and the root entry).
+        FUNSTACK UI ships no visual CSS, but it uses inline styles to place popups, and a few small
+        stylesheets. A Content Security Policy with nonces or hashes instead of{" "}
+        <code>'unsafe-inline'</code> can block both. This page shows what to allow. Everything on it
+        is exported from <code>@funstack/ui/csp</code> and from the root entry.
       </p>
 
       <h3>What the library puts in the page</h3>
@@ -29,17 +29,17 @@ export function ContentSecurityPolicyPage() {
           [
             "Inline `style` set on the client",
             "the point of a context menu, `position-area` after an update",
-            "Allowed: React writes the `style` prop through the CSSOM, which CSP does not govern.",
+            "Allowed. CSP does not apply to styles that a script sets.",
           ],
           [
             "Inline `style` in server-rendered HTML",
             "`position-area` of an anchored popup, Tooltip's `interest-delay-*`",
-            "Blocked without `style-src-attr 'unsafe-inline'` (as for every library that renders inline styles), and in practice for good: see below. Or switch them off with `inlineStyles=\"after-hydration\"`.",
+            "Blocked without `style-src-attr 'unsafe-inline'`, also after hydration (see below). You can switch these styles off with `inlineStyles=\"after-hydration\"`.",
           ],
           [
             "Hoisted `<style>` elements",
             "the stylesheets below",
-            "Blocked unless the text matches a `'sha256-…'` source or the element carries your nonce.",
+            "Blocked, unless your policy has the hash of the stylesheet or the element has your nonce.",
           ],
         ]}
       />
@@ -47,8 +47,8 @@ export function ContentSecurityPolicyPage() {
       <h3 id="server-rendered-inline-styles">Inline styles in server-rendered HTML</h3>
       <p>
         A policy without <code>style-src-attr 'unsafe-inline'</code> blocks every <code>style</code>{" "}
-        attribute in the HTML: the browser reports one violation per attribute and applies none of
-        its declarations. What it leaves in the DOM differs by engine:
+        attribute in the HTML. The browser reports one violation for each attribute, and applies
+        none of its declarations. The attribute itself differs between browsers:
       </p>
       <Table
         head={["", "Chromium", "Firefox"]}
@@ -66,43 +66,39 @@ export function ContentSecurityPolicyPage() {
           [
             "Hydration (development)",
             "silent",
-            "React reports an attribute mismatch (“A tree hydrated but some attributes … didn't match”) listing every style entry of every such element, and patches nothing",
+            "React reports a mismatch (“A tree hydrated but some attributes … didn't match”), and changes nothing",
           ],
           ["After hydration", "nothing applied, ever, unless a value changes", "the same"],
         ]}
       />
       <p>
-        React writes a style property through the CSSOM only when its value changes between two
-        renders, so a blocked property whose value never changes (a popup's{" "}
-        <code>position-area</code> for a fixed <code>side</code>, a hidden control's styles) is
-        never applied, and one that does change (a slider's value) is applied from its first change
-        on; only that property, not the rest of the attribute. Parts that first render on the client
-        are not affected.
+        Hydration does not repair this. React sets a style property only when its value changes
+        between two renders. A property whose value never changes, such as the{" "}
+        <code>position-area</code> of a popup, is therefore never applied. One that changes, such as
+        the value of a slider, is applied from its first change on. A part that first renders on the
+        client is not affected.
       </p>
       <p>
-        When you count violations: WebKit also reports one <code>style-src-attr</code> violation for
-        every <code>&lt;select&gt;</code> in such a page, one with no <code>style</code> attribute
-        included. That one is the engine's, with or without FUNSTACK UI, and neither way below
-        removes it.
+        If you count violations: WebKit also reports one for every <code>{"<select>"}</code> in such
+        a page. This is not caused by FUNSTACK UI, and neither solution below removes it.
       </p>
-      <p>Two ways out:</p>
+      <p>There are two solutions:</p>
       <ul>
         <li>
-          allow <code>style-src-attr 'unsafe-inline'</code> (inline styles cannot load anything; a
-          common choice next to a nonce for <code>&lt;style&gt;</code> elements), or
+          Allow <code>style-src-attr 'unsafe-inline'</code>. Inline styles cannot load anything, so
+          many sites combine this with a nonce for <code>{"<style>"}</code> elements.
         </li>
         <li>
-          keep the attribute strict and render{" "}
+          Keep the attribute blocked, and render{" "}
           <a href="#inline-styles-after-hydration">
             <code>{'<CSPProvider inlineStyles="after-hydration">'}</code>
           </a>
-          , which keeps every library <code>style</code> out of the server HTML.
+          . No <code>style</code> of the library is then in the server HTML.
         </li>
       </ul>
       <p>
-        Without either, these parts lose their inline <code>style</code> wherever they are in your
-        server-rendered HTML. A <code>style</code> prop of your own does not help: it ends up in the
-        same blocked attribute.
+        Without either, these parts lose their inline <code>style</code> in server-rendered HTML.
+        Your own <code>style</code> prop does not help, because it is in the same attribute.
       </p>
       <Table
         head={["Part", "Inline style", "Blocked"]}
@@ -110,7 +106,7 @@ export function ContentSecurityPolicyPage() {
           [
             "`Tooltip.Popup`, `HoverCard.Popup`, `Popover.Popup`, `Menu.Popup`, `NavigationMenu.Popup`, unless `side={null}`",
             "`position-area`, `position-try-fallbacks`",
-            "The popup is not placed next to its trigger. With `side={null}` the part renders none, and the placement is your stylesheet's.",
+            "The popup is not placed next to its trigger. With `side={null}`, your own CSS places it, so nothing is lost.",
           ],
           [
             "`Combobox.Popup`, `MultiSelect.Popup`",
@@ -181,55 +177,53 @@ export function ContentSecurityPolicyPage() {
 </CSPProvider>`}</CodeBlock>
       <p>
         <strong>
-          No library part then renders a <code>style</code> attribute in server-rendered HTML, nor
-          in the render that hydrates it.
+          No part of the library then renders a <code>style</code> attribute in the server HTML.
         </strong>{" "}
-        Right after a part has hydrated it renders once more and React applies its{" "}
-        <code>style</code> through the CSSOM, which no policy governs. From then on the page is the
-        default mode's page: nothing to block, nothing for Firefox to empty, nothing to mismatch,
-        and no CSS of yours required.
+        Right after a part has hydrated, it renders once more and sets its style, which no policy
+        blocks. From then on, the page is the same as without the switch, and you need no CSS for
+        this.
       </p>
       <ul>
         <li>
-          <strong>Per part.</strong> A part inside a Suspense boundary that hydrates late waits for
-          its own hydration; a part that first renders on the client (a popup's content, a toast, a{" "}
-          <code>createRoot</code> app) applies its style in its first commit.
+          <strong>Each part does this on its own.</strong> A part in a Suspense boundary that
+          hydrates late waits for that. A part that first renders on the client has its style at
+          once.
         </li>
         <li>
-          <strong>Your own style is withheld too</strong>: the <code>style</code> prop of a part and
-          the <code>style</code> of a <code>render</code> element. The policy would block them in
-          the HTML anyway; withheld, they arrive at hydration and keep winning over the library's
-          entries. A function-form <code>render</code> receives <code>props.style</code> as{" "}
+          <strong>
+            Your own <code>style</code> waits too
+          </strong>
+          , on a part and on a <code>render</code> element. The policy would block it in the HTML
+          anyway. A <code>render</code> function receives <code>props.style</code> as{" "}
           <code>undefined</code> until then.
         </li>
         <li>
-          <strong>Opt-in.</strong> A nonce alone does not turn it on: with{" "}
-          <code>style-src-attr 'unsafe-inline'</code> there is nothing to gain, and the switch costs
-          a second render per styled part and your own <code>style</code> before hydration.
+          <strong>A nonce alone does not turn it on.</strong> The switch has a cost: a second render
+          for each part with a style, and no <code>style</code> of yours before hydration. With{" "}
+          <code>style-src-attr 'unsafe-inline'</code>, you do not need it.
         </li>
         <li>
-          <strong>Fixed at mount.</strong> The provider keeps the <code>inlineStyles</code> of its
-          first render; a later change is ignored with a development error. To switch, render a new
-          provider (a different <code>key</code>), which remounts the tree below it. The nonce may
-          change.
+          <strong>It is fixed at mount.</strong> A later change of <code>inlineStyles</code> is
+          ignored, and logs an error in development. To switch, give the provider another{" "}
+          <code>key</code>. The nonce may change.
         </li>
         <li>
-          <code>side={"{null}"}</code> keeps its meaning in both modes (your stylesheet owns
-          placement). No part has an opt-out of its own: the switch is the only one.
+          <strong>It applies to every part.</strong> You cannot turn it off for one.{" "}
+          <code>{"side={null}"}</code> means the same as before.
         </li>
         <li>
-          <code>Separator</code>, <code>NavigationMenu.Root</code> and{" "}
-          <code>NavigationMenu.List</code> have no library style and read no context: a{" "}
-          <code>style</code> you pass them is rendered as given.
+          <strong>Three parts have no style of the library</strong>: <code>Separator</code>,{" "}
+          <code>NavigationMenu.Root</code> and <code>NavigationMenu.List</code>. Your own{" "}
+          <code>style</code> on them is rendered as usual.
         </li>
       </ul>
 
       <h4>Before hydration: the stand-in stylesheet</h4>
       <p>
-        Between the first paint and hydration a hidden control would show, a JS-free popup could be
-        opened unplaced, and an OTP field would show its input. So while a part withholds its style
-        it names its constant styles in a <code>data-fsui-style</code> attribute, and the provider
-        renders one stylesheet, <code>@funstack/ui/inline-styles</code>, that applies them:
+        Without any style, a hidden control would be visible until hydration, and a popup would open
+        in the wrong place. The provider therefore renders one stylesheet,{" "}
+        <code>@funstack/ui/inline-styles</code>, that applies the constant styles until then. It
+        matches a <code>data-fsui-style</code> attribute on the parts:
       </p>
       <CodeBlock language="html">{`<!-- default mode -->
 <input type="number" aria-hidden="true" tabindex="-1" style="position:absolute;width:1px;…">
@@ -240,20 +234,20 @@ export function ContentSecurityPolicyPage() {
 <dialog popover="auto" data-fsui-style="area-bottom flip">`}</CodeBlock>
       <ul>
         <li>
-          The attribute is there exactly while the style is withheld; the render that applies the
-          style removes it. The default mode never renders it.
+          <strong>The attribute goes away</strong> when the part applies its own style.
         </li>
         <li>
-          Every declaration is <code>!important</code>: it stands in for an inline style, which
-          beats your stylesheet too. Your <code>style</code> override of the same property takes
-          effect at hydration.
+          <strong>
+            Every declaration is <code>!important</code>
+          </strong>
+          , because it replaces an inline style. Your own <code>style</code> for the same property
+          takes effect at hydration.
         </li>
         <li>
-          The stylesheet's text is constant: its hash is the{" "}
-          <code>"@funstack/ui/inline-styles"</code> entry of <code>STYLE_SHA256</code>, and with a
-          nonce the provider puts the nonce on it. It is rendered whether or not the page uses a
-          part with a recipe (about 3.5 kB in <code>&lt;head&gt;</code>), so the hash does not
-          depend on the page. Blocked, it costs only the window before hydration.
+          <strong>You must allow this stylesheet too</strong>, by its hash (
+          <code>{'"@funstack/ui/inline-styles"'}</code> in <code>STYLE_SHA256</code>) or by the
+          nonce of the provider. It is about 3.5 kB, and is the same on every page. If it is
+          blocked, only the time before hydration is affected.
         </li>
       </ul>
       <Table
@@ -310,10 +304,9 @@ export function ContentSecurityPolicyPage() {
 
       <h4 id="values-before-hydration">Values: a rule per part, with a nonce</h4>
       <p>
-        A value (a slider's percentage, a tab's anchor name) is in no constant stylesheet. With a{" "}
-        <code>nonce</code> on the provider, a part that withholds values renders them as one rule of
-        its own, keyed by an id it adds to <code>data-fsui-style</code>, in a nonce'd hoisted{" "}
-        <code>&lt;style&gt;</code>:
+        A value, such as the percentage of a slider, differs from page to page, so it cannot be in
+        that stylesheet. If the provider has a <code>nonce</code>, each part with such a value
+        renders it in a small <code>{"<style>"}</code> of its own, with that nonce:
       </p>
       <CodeBlock language="html">{`<head>
   <style nonce="…" data-precedence="fsui-values" data-href="fsui-v-_R_6_ fsui-v-_R_a_">
@@ -324,28 +317,29 @@ export function ContentSecurityPolicyPage() {
 <div class="slider" data-fsui-style="_R_6_">…</div>`}</CodeBlock>
       <ul>
         <li>
-          The values are in the first paint, also inside a Suspense boundary that streams after the
-          shell (React writes its rule next to the boundary and moves it into{" "}
-          <code>&lt;head&gt;</code> before revealing it). Nothing suspends on it.
+          <strong>The first paint has the values</strong>, also inside a Suspense boundary that
+          streams later.
         </li>
         <li>
-          React never removes a hoisted style, so the rules stay for the life of the document, one
-          per server-rendered instance. They match nothing after hydration, because the part's id
-          token is gone: a value that changes or disappears later is the inline style's alone.
+          <strong>The rules stay in the document</strong>, one for each part, because React never
+          removes such a style. They match nothing after hydration.
         </li>
         <li>
-          Only what the library builds goes into the rule (property names it spells, values it
-          formats); your own <code>style</code> never does, it waits for hydration.
+          <strong>
+            Your own <code>style</code> is not in these rules.
+          </strong>{" "}
+          It waits for hydration.
         </li>
         <li>
-          Without a nonce there are no value rules: their text differs per page, so no hash could
-          allow it. Under a hash-based policy (a static site) the values arrive at hydration.
+          <strong>Without a nonce, there are no such rules.</strong> Their text differs from page to
+          page, so a hash cannot allow them. With a policy based on hashes, as on a static site, the
+          values are applied at hydration.
         </li>
         <li>
-          The client's <code>CSPProvider</code> needs the same nonce as the server's: without it (an
-          empty or missing nonce in the browser) every value part logs a hydration attribute
-          mismatch for its <code>data-fsui-style</code>. Hand the nonce to the client as{" "}
-          <a href="/concepts/react-router#csp-nonce">A CSP nonce from middleware</a> does.
+          <strong>The browser needs the same nonce as the server.</strong> Otherwise React logs a
+          hydration mismatch for <code>data-fsui-style</code>.{" "}
+          <a href="/concepts/react-router#csp-nonce">A CSP nonce from middleware</a> shows how to
+          pass the nonce to the client.
         </li>
       </ul>
       <Table
@@ -381,11 +375,11 @@ export function ContentSecurityPolicyPage() {
 
       <h4 id="browser-only-parts">Under a hash-based policy: a browser-only boundary</h4>
       <p>
-        If a value part must not be seen with its <code>var()</code> fallbacks on a page that has no
-        nonce, render it only in the browser. React 19.3's <code>browser()</code>, read with{" "}
-        <code>use()</code> in a client component, makes the server render the nearest Suspense
-        boundary's fallback and leaves the content to the browser, which renders it with its inline
-        style in its first commit:
+        On a page without a nonce, a slider or a progress bar shows your <code>var()</code>{" "}
+        fallbacks until hydration. If this is not acceptable, render the part only in the browser.
+        Read React 19.3's <code>browser()</code> with <code>use()</code> in a Client Component. The
+        server then renders the fallback of the nearest Suspense boundary, and the browser renders
+        the part with its style:
       </p>
       <CodeBlock>{`"use client";
 import { Suspense, use } from "react";
@@ -406,28 +400,27 @@ export function Upload({ value }: { value: number }) {
     </Suspense>
   );
 }`}</CodeBlock>
-      <p>The costs, which is why the library does not do this itself:</p>
+      <p>This has a cost, so the library does not do it for you:</p>
       <ul>
         <li>
-          It needs a Suspense boundary: without one the server render fails. The boundary also
-          catches anything else that suspends inside it.
+          <strong>It needs a Suspense boundary.</strong> Without one, the server render fails. The
+          boundary also catches anything else that suspends in it.
         </li>
         <li>
-          The part's markup leaves the server HTML: its label, its form value and any interaction
-          that works before hydration. The server calls <code>onBrowserBailout</code>, not{" "}
-          <code>onError</code>.
+          <strong>The part is not in the server HTML</strong>, including its label and its form
+          value. It does nothing before hydration. The server calls <code>onBrowserBailout</code>,
+          not <code>onError</code>.
         </li>
         <li>
-          The boundary is client-rendered, not hydrated: the fallback is swapped for the content.
+          <strong>The user sees the fallback first</strong>, and then the content.
         </li>
       </ul>
 
       <h3 id="shipped-stylesheets">The shipped stylesheets and their hashes</h3>
       <p>
-        Each is a constant string rendered as a React hoisted <code>&lt;style&gt;</code> (one per
-        page, deduplicated by its <code>href</code>), only by the part that needs it. Their base64
-        SHA-256 is exported as <code>STYLE_SHA256</code>, keyed by <code>href</code>; a test
-        recomputes it from the CSS, so it cannot drift from what the parts render.
+        Each stylesheet is a constant string that React puts in <code>{"<head>"}</code> once per
+        page, and only if a part needs it. <code>STYLE_SHA256</code> has the hash of each, by its{" "}
+        <code>href</code>.
       </p>
       <Table
         head={["href", "Rendered by", "When", "style-src source"]}
@@ -461,17 +454,16 @@ Content-Security-Policy: style-src 'self' ${menuHash} ${tooltipHash} ${inlineHas
 
 const styleSources = Object.values(STYLE_SHA256).map((hash) => \`'sha256-\${hash}'\`);`}</CodeBlock>
       <p>
-        Hashes need no code and suit static sites (FUNSTACK Static's output, a CDN): the values only
-        change with a library release, so compute the header from <code>STYLE_SHA256</code> at build
-        time rather than copying them.
+        Hashes suit static sites, because they need no code on the server. They change only with a
+        release of the library. Build the header from <code>STYLE_SHA256</code> instead of copying
+        the values.
       </p>
 
       <h3>Nonces: CSPProvider</h3>
       <p>
-        With a per-response nonce, render <code>{"<CSPProvider nonce>"}</code> once around the app.
-        Every part that renders a hoisted <code>&lt;style&gt;</code> puts the nonce on it. It is the
-        library's only provider, and its prop is serialisable, so a Server Component layout that
-        knows the nonce renders it directly.
+        With a nonce for each response, render <code>{"<CSPProvider nonce>"}</code> once around the
+        app. Every stylesheet of the library then gets the nonce. A layout that is a Server
+        Component can render the provider directly.
       </p>
       <CodeBlock>{`import { CSPProvider } from "@funstack/ui/csp";
 
@@ -483,28 +475,33 @@ export function Layout({ nonce, children }: { nonce: string; children: React.Rea
 renderToReadableStream(<App nonce={nonce} />, { nonce: { script: nonce, style: nonce } });`}</CodeBlock>
       <Callout kind="warning" title="Pass the same value as React's nonce.style">
         <p>
-          During server rendering React (19.3) checks a hoisted <code>&lt;style&gt;</code> against
-          the <code>nonce: {"{ style }"}</code> render option:
+          During server rendering, React checks the nonce of each such <code>{"<style>"}</code>{" "}
+          against its <code>{"nonce: { style }"}</code> option:
         </p>
         <ul>
-          <li>Same value on the element and the option: written with the nonce.</li>
           <li>
-            <strong>
-              If you pass <code>nonce.style</code>, render <code>{"<CSPProvider>"}</code> with the
-              same value; without it React drops the rule
-            </strong>{" "}
-            (the element has no nonce), and so does a different value.
+            <strong>The same value in both places:</strong> React writes the stylesheet with the
+            nonce.
           </li>
           <li>
-            No <code>nonce</code> option, or the string form <code>nonce: "…"</code> (scripts only):
-            the rule is written <strong>without</strong> a nonce, so a nonce policy blocks it in the
-            browser.
+            <strong>
+              Only <code>nonce.style</code>, or a different value in the provider:
+            </strong>{" "}
+            React drops the stylesheet. So if you pass <code>nonce.style</code>, always render{" "}
+            <code>{"<CSPProvider>"}</code> with the same value.
+          </li>
+          <li>
+            <strong>
+              No <code>nonce</code> option, or a string <code>{'nonce: "…"'}</code>, which is for
+              scripts only:
+            </strong>{" "}
+            React writes the stylesheet <strong>without</strong> a nonce, so your policy blocks it.
           </li>
         </ul>
         <p>
-          This matters for the stylesheets that render on the server (the tooltip rule, the stand-in
-          and the value rules of <code>inlineStyles="after-hydration"</code>); the menu stylesheet
-          is only ever inserted on the client.
+          This concerns the stylesheets that render on the server: the tooltip rule, and the two of{" "}
+          <code>{'inlineStyles="after-hydration"'}</code>. The menu stylesheet is only inserted on
+          the client.
         </p>
       </Callout>
       <PropsTable
@@ -513,7 +510,7 @@ renderToReadableStream(<App nonce={nonce} />, { nonce: { script: nonce, style: n
             name: "nonce",
             type: "string",
             description:
-              'The nonce of your `style-src`, forwarded as the `nonce` of every library `<style>`. Use the value you pass as React\'s `nonce.style`. Under `inlineStyles="after-hydration"` it also enables the value rules.',
+              'The nonce of your `style-src`, for every `<style>` of the library. Use the value that you pass as React\'s `nonce.style`. With `inlineStyles="after-hydration"`, it also allows [the values](#values-before-hydration) before hydration.',
           },
           {
             name: "inlineStyles",
@@ -539,47 +536,39 @@ renderToReadableStream(<App nonce={nonce} />, { nonce: { script: nonce, style: n
         ]}
       />
       <p>
-        The library does not read a <code>&lt;meta property="csp-nonce"&gt;</code> on its own: the
-        server render needs the value in props anyway. <strong>Vite does read it</strong>: with Vite
-        and a per-response nonce (React Router framework mode), render{" "}
-        <code>{'<meta property="csp-nonce" nonce={nonce} />'}</code> in your{" "}
-        <code>&lt;head&gt;</code> (TanStack Start renders a meta of its own:{" "}
-        <a href="#tanstack-start">see below</a>). Vite puts that nonce on the{" "}
-        <code>&lt;style&gt;</code> elements its development server injects and, in a production
-        build, on the <code>&lt;link&gt;</code> elements it inserts to preload a dynamic{" "}
-        <code>import()</code>, so it is needed in builds too.
+        The library does not read a <code>{'<meta property="csp-nonce">'}</code>, but{" "}
+        <strong>Vite does</strong>. If you use Vite with a nonce for each response, render{" "}
+        <code>{'<meta property="csp-nonce" nonce={nonce} />'}</code> in your <code>{"<head>"}</code>
+        . Vite then puts the nonce on the <code>{"<style>"}</code> elements of its development
+        server, and on the <code>{"<link>"}</code> elements that preload a dynamic{" "}
+        <code>import()</code> in a build. (TanStack Start renders a meta of its own:{" "}
+        <a href="#tanstack-start">see below</a>.)
       </p>
       <p>
-        Vite reads the meta's <code>nonce</code> attribute, never its <code>content</code> (Vite
-        8.4): its development client reads the element's <code>nonce</code> property once, when it
-        loads, and the preload helper reads the property, then <code>getAttribute("nonce")</code>,
-        on every dynamic <code>import()</code> that preloads. Both take the first{" "}
-        <code>meta[property=csp-nonce]</code> in the document.
+        Vite reads the <code>nonce</code> attribute of that element, not its <code>content</code>{" "}
+        (Vite 8.4). It uses the first <code>meta[property=csp-nonce]</code> in the document.
       </p>
       <p>
-        <strong>The nonce must stay the document's for its whole life.</strong> The policy that
-        allows it came with the document's response; a new nonce that reaches{" "}
-        <code>CSPProvider</code> later (a loader that returns it and runs again on revalidation)
-        puts on every new library <code>&lt;style&gt;</code> a nonce the page does not allow.
-        Produce it once per document and do not revalidate the loader that returns it:{" "}
-        <a href="/concepts/react-router#csp-nonce">A CSP nonce from middleware</a> shows the React
-        Router setup.
+        <strong>Keep the same nonce for the whole life of the document</strong>, because the policy
+        came with the document's response. If a loader returns a new nonce when it runs again, the
+        browser blocks every stylesheet that is added after that.{" "}
+        <a href="/concepts/react-router#csp-nonce">A CSP nonce from middleware</a> shows how to
+        avoid this in React Router.
       </p>
 
       <h4 id="framework-nonce">What your framework passes to React</h4>
       <p>
-        The library's server-rendered <code>&lt;style&gt;</code> elements get a nonce only if React
-        receives the object form, <code>{"nonce: { script, style }"}</code>. Your framework calls
-        React's server renderer, so it decides which form React gets. Check it before you rely on
-        the value rules or the stand-in stylesheet. Two signs that it passes a string or nothing:
+        The stylesheets get a nonce during server rendering only if React receives the object form,{" "}
+        <code>{"nonce: { script, style }"}</code>. Your framework calls React's server renderer, so
+        it decides this. Two signs show that it passes a string or nothing:
       </p>
       <ul>
         <li>
-          In the page source, a <code>{'<style data-precedence="fsui-…">'}</code> without a{" "}
+          In the page source, a <code>{'<style data-precedence="fsui-…">'}</code> has no{" "}
           <code>nonce</code> attribute.
         </li>
         <li>
-          On the server, React's development build logs "React encountered a style tag with{" "}
+          On the server, the development build of React logs "React encountered a style tag with{" "}
           <code>precedence</code> … it will only include a nonce attributes if you also provide the
           same style nonce value as a render option."
         </li>
@@ -599,12 +588,12 @@ renderToReadableStream(<App nonce={nonce} />, { nonce: { script: nonce, style: n
           ],
           [
             "Next.js App Router (16.4)",
-            "A string: the nonce it reads from the request's `Content-Security-Policy` header (`script-src`, else `default-src`). There is no server entry to replace.",
-            "Allow the stylesheets by hash: every `STYLE_SHA256` entry in `style-src`. Render `CSPProvider` without `nonce`: there are no value rules then, and the values arrive at hydration. With a `nonce`, the value rules would be written without it and blocked.",
+            "A string: the nonce from the request's `Content-Security-Policy` header (`script-src`, or else `default-src`). You cannot replace the server entry.",
+            "Allow the stylesheets by hash: every `STYLE_SHA256` entry in `style-src`. Render `CSPProvider` without a `nonce`. The values are then applied at hydration.",
           ],
           [
             "FUNSTACK Static (1.3)",
-            "Nothing: the build pre-renders static HTML, and its dev server passes no nonce either.",
+            "Nothing. The build renders static HTML.",
             "Hashes ([above](#shipped-stylesheets)). A static page has no per-response nonce.",
           ],
           [
@@ -617,22 +606,18 @@ renderToReadableStream(<App nonce={nonce} />, { nonce: { script: nonce, style: n
 
       <h4 id="tanstack-start">Worked example: TanStack Start</h4>
       <p>
-        TanStack Start's default stream handler passes the string, so the library's{" "}
-        <code>&lt;style&gt;</code> elements lose the nonce. Replace the handler in{" "}
-        <code>src/server.ts</code>, the file Start uses as its server entry when it exists. The
-        handler below is the default one with the object form, including its cleanup when the render
-        fails (<code>router.serverSsr?.cleanup()</code>). Among other things, it leaves out:
+        The default stream handler of TanStack Start passes a string, so the stylesheets of the
+        library lose the nonce. Replace the handler in <code>src/server.ts</code>, which Start uses
+        as its server entry if it exists. The handler below is the default one with the object form.
+        Among other things, it leaves out:
       </p>
       <ul>
-        <li>waiting for the whole page when the request comes from a bot;</li>
+        <li>waiting for the whole page when the request comes from a bot</li>
         <li>
-          the <code>renderToPipeableStream</code> fallback for runtimes without web streams;
+          the <code>renderToPipeableStream</code> fallback for runtimes without web streams
         </li>
-        <li>tearing the renderer down when the request is aborted;</li>
-        <li>
-          the <code>onError</code> filter that ignores errors after an abort (React's default{" "}
-          <code>onError</code> logs them instead).
-        </li>
+        <li>stopping the renderer when the request is aborted</li>
+        <li>the filter that ignores errors after an abort</li>
       </ul>
       <p>
         Compare it with <code>renderRouterToStream</code> in{" "}
@@ -679,13 +664,10 @@ const handler = defineHandlerCallback(async ({ request, router, responseHeaders 
 
 export default createServerEntry({ fetch: createStartHandler(handler) });`}</CodeBlock>
       <p>
-        The nonce itself is the router's <code>ssr.nonce</code>. Create it on the server, once per
-        request, where the router is created; the browser needs no code for it. When{" "}
-        <code>ssr.nonce</code> is set, TanStack's <code>HeadContent</code> renders{" "}
-        <code>{'<meta property="csp-nonce" content={nonce}>'}</code>, and Start's hydration sets the
-        browser router's <code>options.ssr</code> from that meta's <code>content</code>. So{" "}
-        <code>useRouter().options.ssr?.nonce</code> is the same value on both sides, and the
-        client's <code>CSPProvider</code> gets the server's nonce:
+        The nonce itself is the router's <code>ssr.nonce</code>. Create it on the server, once for
+        each request, where you create the router. TanStack renders it into the page and restores it
+        in the browser. So <code>useRouter().options.ssr?.nonce</code> is the same on both sides,
+        and you can pass it to <code>CSPProvider</code>:
       </p>
       <CodeBlock>{`// src/router.tsx
 export function getRouter() {
@@ -700,39 +682,36 @@ export function getRouter() {
 const nonce = useRouter().options.ssr?.nonce ?? "";
 <CSPProvider nonce={nonce} inlineStyles="after-hydration">{children}</CSPProvider>`}</CodeBlock>
       <p>
-        That meta is TanStack's, not the one Vite reads. Vite reads <code>nonce</code>, and this
-        meta has only <code>content</code>, so the <code>&lt;style&gt;</code> and{" "}
-        <code>&lt;link&gt;</code> elements Vite inserts carry no nonce. A second meta of your own,{" "}
-        <code>{'<meta property="csp-nonce" nonce={nonce} />'}</code> before <code>HeadContent</code>
-        , does not reliably help: Vite takes the first one, and in TanStack Start 1.170 yours is
-        first in the server HTML but TanStack's is first after hydration. So let the policy allow
-        what Vite inserts without the nonce. Link your stylesheets (
-        <code>import css from "./styles.css?url"</code> in a route's <code>links</code>) and allow
-        them with <code>style-src 'self'</code>. The JavaScript modules Vite preloads are admitted
-        by <code>'strict-dynamic'</code> in <code>script-src</code>. This page's TanStack setup was
-        checked with{" "}
-        <code>{"script-src 'nonce-…' 'strict-dynamic'; style-src 'self' 'nonce-…'"}</code>, the{" "}
-        <code>STYLE_SHA256</code> hashes and <code>style-src-attr 'none'</code>: no violation in
-        Chromium or Firefox, in development or in a production build.
+        TanStack's own <code>{'<meta property="csp-nonce">'}</code> has a <code>content</code> but
+        no <code>nonce</code> attribute, so Vite finds no nonce in it. A second meta of your own
+        does not reliably help, because Vite uses the first one, and the order changes at hydration
+        (TanStack Start 1.170).
+      </p>
+      <p>
+        Therefore, let the policy allow what Vite inserts without the nonce. Link your stylesheets (
+        <code>{'import css from "./styles.css?url"'}</code> in a route's <code>links</code>) and
+        allow them with <code>style-src 'self'</code>. Allow the modules that Vite preloads with{" "}
+        <code>'strict-dynamic'</code> in <code>script-src</code>. A complete policy is{" "}
+        <code>script-src 'nonce-…' 'strict-dynamic'; style-src 'self' 'nonce-…'</code> with the{" "}
+        <code>STYLE_SHA256</code> hashes and <code>style-src-attr 'none'</code>.
       </p>
 
       <h3>If a stylesheet is blocked</h3>
       <ul>
         <li>
-          <strong>Menu point rules</strong>: a context menu still opens at the pointer, but it never
-          flips at the viewport edges.
+          <strong>Menu</strong>: a context menu still opens at the pointer, but it never flips at
+          the edges of the window.
         </li>
         <li>
-          <strong>Tooltip skip-delay rule</strong>: on Chromium's native path (
-          <code>experimental_interestFor</code>) the next tooltip waits its <code>delay</code>{" "}
-          instead of opening at once (the Trigger's <code>var(--fsui-tooltip-warm, 0)</code> falls
-          back to <code>0</code>, not to the browser's own delay). The JS path does not use the
-          stylesheet.
+          <strong>Tooltip</strong>: with <code>experimental_interestFor</code> in Chromium, the next
+          tooltip waits for its <code>delay</code> instead of opening at once.
         </li>
         <li>
-          <strong>Inline-style stand-in</strong> (<code>inlineStyles="after-hydration"</code>):
-          until a part hydrates, its constant styles are missing (a hidden control shows, a JS-free
-          popup opens unplaced); from hydration on nothing differs.
+          <strong>
+            <code>{'inlineStyles="after-hydration"'}</code>
+          </strong>
+          : until a part hydrates, a hidden control is visible, and a popup opens in the wrong
+          place. After that, nothing differs.
         </li>
       </ul>
     </DocPage>
