@@ -35,10 +35,10 @@ import {
   showWithFocus,
 } from "../internal/overlay/overlay-show.js";
 import { useApplyOpenState } from "../internal/overlay/use-apply-open-state.js";
-import { eventSource } from "../internal/overlay/invokers.js";
+import { eventSource, markInvokerOpen, openReason } from "../internal/overlay/invokers.js";
 import { useTransitionBoundary } from "../internal/transition-boundary.js";
 import { dataAttr } from "../internal/data-attr.js";
-import type { RenderProp, StateValue } from "../internal/types.js";
+import type { ChangeReason, RenderProp, StateValue } from "../internal/types.js";
 import { paragraphBreakMessage } from "../internal/paragraph-break.js";
 import { useElementCheck } from "../internal/use-element-check.js";
 import { useClosedDisplayCheck } from "../internal/overlay/closed-display-check.js";
@@ -219,7 +219,10 @@ function valueOf(element: unknown): string {
  * In library mode the children render from the deferred committed state (conventions 3.2), so
  * content that suspends keeps the dialog closed (and the Trigger pending) until it is ready,
  * whether the open was a transition or an urgent write; `showModal()` runs in the layout
- * effect of the commit that mounted them. A close a part asks for (Close, a `method="dialog"`
+ * effect of the commit that mounted them. An open the library did not start (a foreign
+ * `show-modal` button, a script's `showModal()` or `show()` on the element) is cancelled and
+ * becomes a request too: `openChangeAction(true)`, with `reason: "platform"` when no element asked,
+ * and the Root's `modal` decides how the dialog opens. A close a part asks for (Close, a `method="dialog"`
  * submit, a Form's settle close, a foreign close command) is cancelled and goes through the
  * Root: `openChangeAction(false)` is awaited and `close(returnValue)` runs in the layout effect
  * of the commit that ends it, inside the view transition if `transition` is set. A dismissal
@@ -307,6 +310,17 @@ export function useDialogPopup(
   // also while a part's close is in flight) and `quietNextShow` (conventions 3.9.4), as
   // usePopoverPopup's.
   const [flags] = useState(createPopupFlags);
+  // The library's own `showModal()` / `show()` is running and its opening `beforetoggle`, which is
+  // let through, has not fired. Cleared there, not at the end of the call: a focus handler inside
+  // it can call `showModal()` itself, and that open is a script's.
+  const opening = useRef(false);
+  // JS-free mode: the reason of the current open, taken at its `beforetoggle` for the event log's
+  // entry at the `toggle` (conventions 16.6 item 2).
+  const openedBy = useRef<ChangeReason>("platform");
+  // The element while the library knows it to be open: shown by it, or found open at mount or at
+  // a reveal; `null` from the closing `beforetoggle` on. What disagrees with `dialog.open` was
+  // done by writing or removing the `open` attribute, which fires nothing (conventions 3.9.18).
+  const known = useRef<HTMLDialogElement | null>(null);
   // Re-renders the Popup so its apply effect runs again (a re-open the close's wait skipped).
   const [, decideAgain] = useReducer((n: number) => n + 1, 0);
   // Whether the Popup is mounted, for the #159 replay and the show held for a popover's hide.
@@ -345,6 +359,27 @@ export function useDialogPopup(
   );
   // A closed dialog shown by an author `display` (conventions 9.5, #284).
   const checkDisplay = useClosedDisplayCheck(part);
+  const attributeWarned = useRef({ written: false, removed: false });
+  const warnOpenAttribute = (what: "written" | "removed", message: string | false): void => {
+    if (message === false || attributeWarned.current[what]) return;
+    attributeWarned.current[what] = true;
+    console.error(message);
+  };
+  // Closes a dialog a script opened by writing the attribute, reported to nobody. Its `close`
+  // event commits the Popup again when committed `open` is `true`: the dialog is then shown
+  // properly.
+  const undoOpenAttribute = (element: HTMLDialogElement): void => {
+    warnOpenAttribute(
+      "written",
+      isDev &&
+        `${part}: the dialog was opened by writing its \`open\` attribute. The library did not ` +
+          "open it and has closed it. Open it through the `open` prop, a Trigger or " +
+          "`showModal()`.",
+    );
+    flags.markLibraryClose();
+    element.close();
+  };
+
   // --- Opening -----------------------------------------------------------------------------
 
   // `false`: held, not shown (conventions 3.9.2.3).
@@ -365,12 +400,13 @@ export function useDialogPopup(
     // they are hidden, so no hide of theirs holds the show.
     hidePopoversForDialogShow(element);
     // A handler removed the dialog (nothing to show; its replacement decides in its own effect,
-    // and `quietNextShow` stays for it, as for a held show) or opened it itself: that counts as
-    // this show, which takes the flag as every show does.
+    // and `quietNextShow` stays for it, as for a held show).
     if (!element.isConnected) return false;
+    // Or wrote its `open` attribute (its `showModal()` would have been cancelled): undone, and
+    // shown by the commit after that close.
     if (element.open) {
-      flags.takeQuiet();
-      return true;
+      undoOpenAttribute(element);
+      return false;
     }
     // A refused re-open of a non-modal dialog never moves focus (#156): no initial focus target,
     // and the dialog is `inert` for the duration of `show()`, so the dialog focusing steps focus
@@ -391,8 +427,15 @@ export function useDialogPopup(
       // 5.1).
       show: () =>
         withCssTransitionCut(element, transition !== undefined, () => {
-          if (modal) element.showModal();
-          else element.show();
+          opening.current = true;
+          try {
+            if (modal) element.showModal();
+            else element.show();
+          } finally {
+            opening.current = false;
+            // Not when a listener cancelled the show or a focus handler closed the dialog.
+            known.current = element.open ? element : null;
+          }
         }),
     });
     return true;
@@ -402,6 +445,9 @@ export function useDialogPopup(
   // Runs before the apply effect; the dispatch makes the apply effect wait for it.
   const reconcileOnMount = useEffectEvent(() => {
     const element = popupRef.current;
+    // Also run by an `<Activity>` reveal: what happened to the dialog while the Popup was hidden
+    // was not heard, so what it is now is what is known.
+    known.current = element !== null && element.open ? element : null;
     if (element === null || !element.open) return;
     // An opening starts at `""` (#305): the pre-hydration show ran before the `beforetoggle`
     // listener below could reset a value a pre-hydration close left.
@@ -412,10 +458,35 @@ export function useDialogPopup(
     if (isLibrary) reconcileOnMount();
   }, [isLibrary]);
 
+  // The `open` attribute written or removed by hand (conventions 3.9.18), compared at every commit
+  // of the Popup before the apply effect decides, unless a close is under way: `open` then says
+  // nothing yet. The undone open ends with its `close` event, which decides again.
+  useLayoutEffect(() => {
+    const element = popupRef.current;
+    if (!isLibrary || element === null || !element.isConnected || flags.awaitingClose()) return;
+    if (element.open && known.current !== element) {
+      undoOpenAttribute(element);
+    } else if (!element.open && known.current === element) {
+      // Committed open: the apply effect below shows it again. Committed closed: `close()` does
+      // nothing without the attribute, and a modal dialog would keep the page inert, so it is put
+      // back for the apply effect to close the dialog. Still known until then (the show can be
+      // held, and committed `open` end meanwhile).
+      if (!ctx.deferred) element.setAttribute("open", "");
+      warnOpenAttribute(
+        "removed",
+        isDev &&
+          `${part}: the dialog's \`open\` attribute was removed. That hides a dialog without ` +
+            "closing it (a modal one keeps the page inert). Close it through the `open` prop, " +
+            `${namespace}.${role === "alertdialog" ? "Cancel" : "Close"}, ` +
+            "`close()` or `requestClose()`.",
+      );
+    }
+  });
+
   // The apply effect (design 2.5), shared with usePopoverPopup. Keep this call right after mount
-  // reconciliation (as there): layout effects run in call order, and at mount the
-  // reconciliation's dispatch must come first, so that the first apply sees it in flight and
-  // waits. Opens on the user's dispatch, `defaultOpen`, a controlled parent, the re-open of a
+  // reconciliation (as there) and the attribute check: layout effects run in call order, and at
+  // mount the reconciliation's dispatch must come first, so that the first apply sees it in flight
+  // and waits. Opens on the user's dispatch, `defaultOpen`, a controlled parent, the re-open of a
   // dismissal a controlled parent refused; closes after a part-initiated close settled, a
   // controlled close, or a refused pre-hydration open.
   const layer = useApplyOpenState(ctx, {
@@ -485,8 +556,13 @@ export function useDialogPopup(
     if (element === null || event.target !== element || event.defaultPrevented) return;
     const command = commandOf(event);
     if (command === "show-modal") {
-      // A foreign invoker (design 2.2): opening goes through the library in library mode.
-      if (!isLibrary) return;
+      // A foreign invoker (design 2.2): opening goes through the library in library mode. In
+      // JS-free mode the browser opens the dialog, for the event log an invoker's open also when
+      // the button is in a shadow tree (conventions 3.9.18 item 9).
+      if (!isLibrary) {
+        if (!element.open) markInvokerOpen(element);
+        return;
+      }
       event.preventDefault();
       ctx.requestOpen(event, "activate");
     } else if (command === "request-close" || command === "close") {
@@ -566,11 +642,6 @@ export function useDialogPopup(
     // The library's own `close()` is no fact.
     exit.afterClose(element, echo);
 
-    // If the dialog was shown again while this close waited for its event, that show did not
-    // reset `returnValue` (#305). Read this close's value first, then reset it for the new opening.
-    const returnValue = element.returnValue;
-    if (element.open) element.returnValue = "";
-
     if (echo) {
       // A re-open committed while this event was outstanding (`open={false}`, then `true` within
       // a task): the apply effect skipped its show for the wait and nothing else re-renders the
@@ -584,7 +655,7 @@ export function useDialogPopup(
     // A fact, also while a part's close is in flight: it supersedes that request (committed
     // `false` now) and `onOpenChange(false)` is called (conventions 3.9.5, dialog.md 2.7). An
     // intent recorded without an event falls back to this `close` (`recordedEventWins: false`).
-    reportFact(ctx, flags, intent, event, false, returnValue);
+    reportFact(ctx, flags, intent, event, false, element.returnValue);
   };
 
   // `element`: the one the listener is on (`currentTarget`), not `popupRef`'s: a kept listener
@@ -612,7 +683,7 @@ export function useDialogPopup(
   const onToggle = (event: Event): void => {
     const element = popupRef.current;
     if (element === null || event.target !== element || isLibrary || !element.open) return;
-    logShownIfChanged(ctx.logShown, element, true, "activate");
+    logShownIfChanged(ctx.logShown, element, true, openedBy.current);
   };
 
   // JS-free mode: a dialog open when its element attaches was opened before hydration (16.6
@@ -628,6 +699,7 @@ export function useDialogPopup(
     // An open does not end a close (as Popover's): the close's `close` event still comes, HTML
     // queues it whatever follows, and nothing reads the flag while the dialog is shown (#159).
     if (newState === "closed") {
+      known.current = null;
       flags.beginClose();
       // What already runs inside is not the exit.
       exit.recordBaseline(element);
@@ -635,20 +707,30 @@ export function useDialogPopup(
       const active = element.ownerDocument.activeElement;
       focusWasInside.current = active !== null && element.contains(active);
     }
-    // Every native open counts as a new opening (design 3.4, as Popover 14.1): foreign,
-    // pre-hydration and JS-free opens too, so a Close action from an earlier opening skips its
-    // close. Counted here, synchronously inside `showModal()` / `show()`, not at the queued
-    // `toggle`: an action settling between the open and that task would otherwise still see the
-    // old generation and close the new open.
+    // An open the library did not start (a script's `showModal()` or `show()`) is routed through
+    // the Root (design 2.2, conventions 3.9.18): the Root's `modal` decides how it is shown.
+    const own = opening.current;
+    if (newState === "open") opening.current = false;
+    if (newState === "open" && isLibrary && !own) {
+      event.preventDefault();
+      ctx.requestOpen(event, openReason(event, element));
+      return;
+    }
+    // Every open the browser performs counts as a new opening (design 3.4, as Popover 14.1),
+    // JS-free ones too, so a Close action from an earlier opening skips its close. Counted here,
+    // synchronously inside `showModal()` / `show()`, not at the queued `toggle`: an action settling
+    // between the open and that task would otherwise still see the old generation and close the
+    // new open.
     if (newState === "open") {
       ctx.nextOpenGeneration();
       contentProbe.forget();
       // Every opening starts at `returnValue === ""` (#305, design 8.2): the browser keeps the
       // value of the last `close(v)` across a show, and a later dismissal (which writes none)
-      // would report it again. Not while a close still waits for its `close` event: that event's
-      // fact reads its value first, and `handleClose` resets it then. JS-free mode leaves it to
-      // the browser (no library report reads it).
-      if (isLibrary && !flags.awaitingClose()) element.returnValue = "";
+      // would report it again. JS-free mode leaves it to the browser (no library report reads
+      // it). No close waits for its event here: the library shows nothing then, and a script's
+      // show, also one inside the library's own (a focus handler's), was cancelled above.
+      if (isLibrary) element.returnValue = "";
+      else openedBy.current = openReason(event, element);
     }
   };
 
@@ -705,21 +787,25 @@ export function useDialogPopup(
       element.addEventListener("close", closeListener);
       // The document, or the shadow root the dialog lives in (`submit` does not cross it).
       const root = element.getRootNode();
-      const listeners: [EventTarget, string, EventListener][] = [
+      const listeners: [EventTarget, string, EventListener, capture?: boolean][] = [
         [element, "command", (event) => handlers.current.onCommand(event)],
         // Bubble phase on the root node: after React's root listener (the consumer's `onSubmit`).
         [root, "submit", (event) => handlers.current.onSubmit(event)],
-        [element, "beforetoggle", (event) => handlers.current.onBeforeToggle(event)],
+        // Capture: before every other listener of the element, whatever the order they were added
+        // in (a new merged ref adds this one again), so that they see a routed open as cancelled.
+        [element, "beforetoggle", (event) => handlers.current.onBeforeToggle(event), true],
         [element, "toggle", (event) => handlers.current.onToggle(event)],
       ];
-      for (const [target, type, listener] of listeners) target.addEventListener(type, listener);
+      for (const [target, type, listener, capture] of listeners) {
+        target.addEventListener(type, listener, capture);
+      }
       handlers.current.logAtAttach(element);
       // The element for what needs a render or reads props (the modal registration, the name
       // warning, the dismissals below, the JS-free `autofocus`).
       setDialog(element);
       return () => {
-        for (const [target, type, listener] of listeners) {
-          target.removeEventListener(type, listener);
+        for (const [target, type, listener, capture] of listeners) {
+          target.removeEventListener(type, listener, capture);
         }
         // A close waits for its event: the listener stays to hear it (a dismissal's fact, the
         // end of the wait and of an echo's marker).

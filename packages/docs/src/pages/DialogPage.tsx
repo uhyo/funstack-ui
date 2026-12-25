@@ -147,6 +147,48 @@ export function DialogPage() {
         in development.
       </p>
 
+      <h4 id="scripts">A script that opens or closes the dialog</h4>
+      <p>
+        To open a dialog from your code, set the controlled <code>open</code>. A script can also
+        call the methods of the <code>{"<dialog>"}</code> element. In JS-free mode, the browser runs
+        them as usual. In library mode, they work like this:
+      </p>
+      <ul>
+        <li>
+          <p>
+            <strong>
+              <code>showModal()</code> and <code>show()</code> are requests.
+            </strong>{" "}
+            <code>openChangeAction(true)</code> is called with <code>{'reason: "platform"'}</code>.
+            The dialog is still closed when the call returns, and opens when the action has resolved
+            and the content is ready. If you control <code>open</code> without an{" "}
+            <code>openChangeAction</code>, the dialog does not open, and an error is logged in
+            development.
+          </p>
+          <p>
+            The <code>modal</code> prop decides how the dialog opens, and not the method. For
+            example, <code>show()</code> on a dialog with the default <code>modal</code> opens it
+            modal.
+          </p>
+        </li>
+        <li>
+          <strong>
+            <code>close()</code> and <code>requestClose()</code> are dismissals.
+          </strong>{" "}
+          <code>onOpenChange(false)</code> is called with <code>{'reason: "dismiss"'}</code> and the{" "}
+          <code>returnValue</code> that the script passed. A <code>showModal()</code> or{" "}
+          <code>show()</code> right after <code>close()</code> in the same task is ignored, and the
+          dialog stays closed.
+        </li>
+        <li>
+          <strong>
+            The <code>open</code> attribute is not supported.
+          </strong>{" "}
+          Do not write or remove it, because the browser sends no event for it. The library undoes
+          the change the next time the dialog renders, and logs an error in development.
+        </li>
+      </ul>
+
       <h3 id="props">Props</h3>
       <h4>
         <code>Dialog.Root</code>
@@ -169,7 +211,7 @@ export function DialogPage() {
             name: "openChangeAction",
             type: "ChangeAction<boolean, DialogOpenChangeDetails>",
             description:
-              "Called with `true` for the Trigger, and with `false` for a `Dialog.Close`, a `Dialog.Form` or a close command of your own button. `details.returnValue` is the `value` of the button. Runs in the Root's transition, and the dialog opens or closes when it has resolved and the content is ready. A rejection reaches the nearest Error Boundary above the Root. Never called for a dismissal, which `onOpenChange` reports. To keep a controlled dialog open, keep `open`. May be a Server Function. Selects library mode. " +
+              'Called with `true` for the Trigger, a `show-modal` button of your own or [a script](#scripts), and with `false` for a `Dialog.Close`, a `Dialog.Form` or a close command of your own button. `details.reason` is `"activate"`, or `"platform"` for a script and for a dialog that was already open at hydration. `details.returnValue` is the `value` of the button. Runs in the Root\'s transition, and the dialog opens or closes when it has resolved and the content is ready. A rejection reaches the nearest Error Boundary above the Root. Never called for a dismissal, which `onOpenChange` reports. To keep a controlled dialog open, keep `open`. May be a Server Function. Selects library mode. ' +
               ACTION_WAITS,
           },
           {

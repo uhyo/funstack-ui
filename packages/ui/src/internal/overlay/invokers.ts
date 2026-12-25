@@ -1,11 +1,13 @@
 // No directive: DOM reads and listeners only (conventions 7.1). The platform's invoker
-// relationship between a button and a popover, as the overlays read it.
+// relationship between an element and a popup, as the overlays read it.
+import type { ChangeReason } from "../types.js";
 
-/** An invoker button's IDL; absent where the engine lacks the Popover API or Invoker Commands. */
+/** An invoker's IDL; absent where the engine lacks the Popover API, Invoker Commands or interest. */
 interface InvokerButton {
   readonly popoverTargetElement?: Element | null;
   readonly commandForElement?: Element | null;
   readonly command?: string;
+  readonly interestForElement?: Element | null;
 }
 
 /**
@@ -18,16 +20,54 @@ export function eventSource(event: Event): Element | null {
 }
 
 /**
+ * Whether `source` (a `ToggleEvent.source`) is an element that names `popup`: through
+ * `popovertarget`, `commandfor` or `interestfor`, whatever the action or command (conventions
+ * 3.9.18). An invoker inside a shadow tree below the popup's tree is retargeted to its host and
+ * names nothing.
+ */
+export function namesPopup(source: Element | null, popup: Element): boolean {
+  if (source === null) return false;
+  const invoker = source as InvokerButton;
+  return (
+    invoker.popoverTargetElement === popup ||
+    invoker.commandForElement === popup ||
+    invoker.interestForElement === popup
+  );
+}
+
+// The popups whose next opening `beforetoggle` belongs to an invoker the event's `source` may not
+// show (conventions 3.9.18 item 4).
+const invokerOpens = new WeakSet<Element>();
+
+/**
+ * Marks the next opening `beforetoggle` of `popup` as an invoker's: called at the `command` event
+ * of a show command, which fires before it in the same task (an invoker in a shadow tree, whose
+ * `source` arrives as the host), and by the JS-free non-modal Dialog Trigger before its own
+ * `show()` (no `source`). Consumed by `openReason`; dropped a timer task later (a command another
+ * listener prevented).
+ */
+export function markInvokerOpen(popup: Element): void {
+  invokerOpens.add(popup);
+  setTimeout(() => invokerOpens.delete(popup), 0);
+}
+
+/**
+ * The reason of an open the library did not start, at its opening `beforetoggle`: `"activate"`
+ * when an element that names the popup is behind it, else `"platform"` (conventions 3.9.18 item
+ * 3). Consumes the mark of `markInvokerOpen`.
+ */
+export function openReason(event: Event, popup: Element): ChangeReason {
+  const marked = invokerOpens.delete(popup);
+  return marked || namesPopup(eventSource(event), popup) ? "activate" : "platform";
+}
+
+/**
  * Whether the `ToggleEvent.source` of a close is a `popovertarget` invoker of `popup`. A
  * `commandfor` or `interestfor` invoker sets `source` too (Chromium's lost-interest hide, a
  * dismissal), and so names no `popovertarget` here.
  */
 export function closedByPopoverTarget(event: ToggleEvent, popup: HTMLElement): boolean {
-  const source = eventSource(event);
-  return (
-    (source instanceof HTMLButtonElement || source instanceof HTMLInputElement) &&
-    source.popoverTargetElement === popup
-  );
+  return (eventSource(event) as InvokerButton | null)?.popoverTargetElement === popup;
 }
 
 /** The `<input>` types HTML counts as buttons: the ones `popovertarget` applies to. */

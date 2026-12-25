@@ -1386,6 +1386,43 @@ describe("Flagged path (experimental_interestFor)", () => {
     act(() => popup().showPopover());
     await task();
     expect(action).toHaveBeenCalledTimes(1);
+    expect(action.mock.calls[0]?.[1].reason).toBe("platform");
+  });
+
+  // The rows every other overlay has in overlay-foreign-open-suite.tsx (#325, conventions 3.9.18).
+  describe.each([
+    ["uncontrolled", { defaultOpen: false }],
+    ["controlled", { open: false, onOpenChange: () => {} }],
+  ] as const)("an open the library did not start (%s)", (mode, root) => {
+    it.each([
+      ["a script's showPopover()", () => popup().showPopover(), "platform"],
+      ["a script's togglePopover()", () => void popup().togglePopover(), "platform"],
+      [
+        "a popovertarget button",
+        () => {
+          const button = document.createElement("button");
+          button.setAttribute("popovertarget", popup().id);
+          document.body.append(button);
+          button.click();
+          button.remove();
+        },
+        "activate",
+      ],
+    ])("%s is cancelled and routed", async (_, open, reason) => {
+      const action = vi.fn();
+      await renderAsync(<Harness root={{ ...root, openChangeAction: action }} />);
+      act(() => {
+        open();
+        expect(isPopoverOpen(popup())).toBe(false);
+      });
+      await task();
+      expect(action).toHaveBeenCalledTimes(1);
+      const [next, details] = action.mock.calls[0]!;
+      expect([next, details.reason, details.event.type]).toEqual([true, reason, "beforetoggle"]);
+      expect(details.event.defaultPrevented).toBe(true);
+      // The controlled parent of this row adopts nothing.
+      expect(isPopoverOpen(popup())).toBe(mode === "uncontrolled");
+    });
   });
 
   it("a render element without interestForElement keeps the JS path under the flag", async () => {

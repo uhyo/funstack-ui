@@ -1610,20 +1610,13 @@ library surfaces it as `details.returnValue` (on the request and on the fact) an
 The browser keeps `returnValue` across a show (HTML's `show()` / `showModal()` do not touch it;
 the same in Chromium, Firefox and WebKit), so in library mode every opening starts at `""`: the
 Popup sets `returnValue = ""` in the opening `beforetoggle` (every show: the library's, the
-re-show of a refused fact or a step out, a foreign one) and at mount reconciliation (a show
-before hydration). While an earlier close still waits for its `close` event (a show inside that
-wait), the reset waits too: the `close` listener reads that close's value first, then resets it
-if the dialog is open again. JS-free mode leaves `returnValue` to the browser (nothing of the
+re-show of a refused fact or a step out) and at mount reconciliation (a show
+before hydration). No show runs while an earlier close still waits for its `close` event (the
+library's waits for it, 2.5; a script's is cancelled, 2.2, also one that a focus handler makes
+inside the library's own `showModal()`: only the first opening `beforetoggle` of that call is let
+through), so the `close` listener always reads that close's own value. JS-free mode leaves `returnValue` to the browser (nothing of the
 library reads it). Without the reset, a dismissal after a close with a value would report that
 value again (#305).
-
-Accepted limitation: several closes and shows of one dialog in one task (script calls) share one
-`returnValue`, and each `close` event reads it only when it runs. In `close("a"); showModal();
-close("b"); showModal()` with a controlled parent that refuses both facts, the first fact reports
-`"b"` (the platform overwrote `"a"`), and the second reports `""`, not `"b"`: the first event's
-reset (the dialog is open again) erases the value before the second event reads it. And in
-`close("a"); showModal(); close()`, the second fact reports `"a"`, not `""`. A fix would need a
-queue of values taken at each opening inside a wait; it is not worth it for script bursts.
 
 ---
 

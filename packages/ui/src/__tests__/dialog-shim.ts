@@ -9,6 +9,9 @@
 //   mode; dispatch a cancelable `beforetoggle` synchronously; set `open`; mark the element modal
 //   (`matches(":modal")`); queue `toggle`; run a minimal focusing step (`[autofocus]` descendant,
 //   else the first focusable descendant, else the dialog; nothing for an `inert` dialog, #156).
+//   A cancelled `beforetoggle` leaves the dialog closed, with no other effect (#325).
+// - `beforetoggle` and `toggle` carry `source`: the button of a `show-modal`, `close` or
+//   `request-close` command, `null` for a script's call (which takes no source).
 // - `close(v)`: a non-cancelable `beforetoggle` synchronously, removes `open` and the modal mark,
 //   sets `returnValue` when `v` is given, restores focus to the element focused at open (for a
 //   non-modal dialog only when focus is inside), queues `toggle` and `close` as tasks.
@@ -39,9 +42,15 @@ const FOCUSABLE =
   "button:not([disabled]), input:not([disabled]), select:not([disabled]), " +
   "textarea:not([disabled]), a[href], [tabindex]:not([tabindex='-1'])";
 
-function toggleEvent(type: string, oldState: string, newState: string, cancelable: boolean): Event {
-  const event = new Event(type, { cancelable });
-  return Object.assign(event, { oldState, newState });
+function toggleEvent(
+  type: "beforetoggle" | "toggle",
+  newState: "open" | "closed",
+  source: Element | null,
+): Event {
+  // Only an opening `beforetoggle` is cancelable.
+  const event = new Event(type, { cancelable: type === "beforetoggle" && newState === "open" });
+  const oldState = newState === "open" ? "closed" : "open";
+  return Object.assign(event, { oldState, newState, source });
 }
 
 function queue(element: HTMLDialogElement, event: Event): void {
@@ -58,7 +67,7 @@ function focusingSteps(dialog: HTMLDialogElement): void {
   target.focus();
 }
 
-function open(dialog: HTMLDialogElement, modal: boolean): void {
+function open(dialog: HTMLDialogElement, modal: boolean, source: Element | null = null): void {
   if (dialog.open) {
     if (modalDialogs.has(dialog) === modal) return;
     throw new DOMException("The dialog is already open in the other mode.", "InvalidStateError");
@@ -66,19 +75,23 @@ function open(dialog: HTMLDialogElement, modal: boolean): void {
   if (!dialog.isConnected) {
     throw new DOMException("The dialog is not connected.", "InvalidStateError");
   }
-  const before = toggleEvent("beforetoggle", "closed", "open", true);
+  const before = toggleEvent("beforetoggle", "open", source);
   dialog.dispatchEvent(before);
   if (before.defaultPrevented || dialog.open) return;
   previousFocus.set(dialog, dialog.ownerDocument.activeElement);
   dialog.setAttribute("open", "");
   if (modal) modalDialogs.add(dialog);
-  queue(dialog, toggleEvent("toggle", "closed", "open", false));
+  queue(dialog, toggleEvent("toggle", "open", source));
   focusingSteps(dialog);
 }
 
-function close(dialog: HTMLDialogElement, returnValue: string | undefined): void {
+function close(
+  dialog: HTMLDialogElement,
+  returnValue: string | undefined,
+  source: Element | null = null,
+): void {
   if (!dialog.open) return;
-  dialog.dispatchEvent(toggleEvent("beforetoggle", "open", "closed", false));
+  dialog.dispatchEvent(toggleEvent("beforetoggle", "closed", source));
   if (!dialog.open) return;
   const wasModal = modalDialogs.has(dialog);
   dialog.removeAttribute("open");
@@ -91,15 +104,19 @@ function close(dialog: HTMLDialogElement, returnValue: string | undefined): void
   if (previous instanceof HTMLElement && previous.isConnected && (wasModal || focusInside)) {
     previous.focus();
   }
-  queue(dialog, toggleEvent("toggle", "open", "closed", false));
+  queue(dialog, toggleEvent("toggle", "closed", source));
   queue(dialog, new Event("close"));
 }
 
-function requestClose(dialog: HTMLDialogElement, returnValue: string | undefined): void {
+function requestClose(
+  dialog: HTMLDialogElement,
+  returnValue: string | undefined,
+  source: Element | null = null,
+): void {
   if (!dialog.open) return;
   const cancel = new Event("cancel", { cancelable: true });
   dialog.dispatchEvent(cancel);
-  if (!cancel.defaultPrevented) close(dialog, returnValue);
+  if (!cancel.defaultPrevented) close(dialog, returnValue, source);
 }
 
 /** Whether the shim considers `dialog` modal (jsdom only). Same as `matches(":modal")`. */
@@ -165,11 +182,11 @@ if (typeof HTMLDialogElement !== "undefined" && !("showModal" in HTMLDialogEleme
     run: (target, command, button) => {
       const dialog = target as HTMLDialogElement;
       if (command === "show-modal") {
-        if (!dialog.open) dialog.showModal();
+        if (!dialog.open) open(dialog, true, button);
       } else if (!dialog.open) {
         // `close` / `request-close` at a closed dialog: nothing.
-      } else if (command === "close") dialog.close(button.value);
-      else if (command === "request-close") dialog.requestClose(button.value);
+      } else if (command === "close") close(dialog, button.value, button);
+      else if (command === "request-close") requestClose(dialog, button.value, button);
     },
   });
   installInvokerShim();

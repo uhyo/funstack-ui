@@ -5,6 +5,7 @@ import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { registerTrigger } from "../internal/overlay/trigger-ref.js";
 import { hidePopoversForDialogShow } from "../internal/overlay/dialog-show-hides.js";
+import { markInvokerOpen } from "../internal/overlay/invokers.js";
 import { useToolbarContext } from "../internal/toolbar-context.js";
 import { useElementCheck } from "../internal/use-element-check.js";
 import { availability, disabledButton, rendersButton, useRender } from "../internal/use-render.js";
@@ -214,7 +215,10 @@ export function useDialogTrigger(
     if (dialog === null || dialog.open || wasOpen || !dialog.isConnected) return;
     // What `show()` would hide, hidden first with events (conventions 3.9.2.4, #311).
     hidePopoversForDialogShow(dialog);
-    if (!dialog.open && dialog.isConnected) dialog.show();
+    if (dialog.open || !dialog.isConnected) return;
+    // The event log's reason (conventions 16.6): `show()` has no `source` to name this Trigger.
+    markInvokerOpen(dialog);
+    dialog.show();
   };
 
   const libraryProps: ComponentPropsWithRef<"button"> & DataAttributes = {

@@ -9,7 +9,8 @@ import type {
 /**
  * Details passed as the second argument of `openChangeAction` and `onOpenChange`: Dialog's.
  * `reason` is `"activate"` for the Trigger, a Close or a Form; `"dismiss"` for Escape, a press
- * on the backdrop and a swipe (a swipe's `details.event` is its `pointerup`).
+ * on the backdrop and a swipe (a swipe's `details.event` is its `pointerup`); `"platform"` for a
+ * script's `showModal()` or `show()` and for a drawer found open on mount.
  */
 export type DrawerOpenChangeDetails = DialogOpenChangeDetails;
 

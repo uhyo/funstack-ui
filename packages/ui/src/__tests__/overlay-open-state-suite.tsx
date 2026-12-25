@@ -44,6 +44,7 @@ import { EventLogProvider } from "../event-log/index.js";
 import type { EventLogEntry } from "../event-log/index.js";
 import { spyHide, spyShow } from "./overlay-helpers.js";
 import { describeOverlayEventLog } from "./overlay-event-log-suite.js";
+import { describeOverlayForeignOpen } from "./overlay-foreign-open-suite.js";
 
 /**
  * `"static"`: no open-state props, JS-free mode (Dialog, Popover). `"urgent"`: `defaultOpen` and
@@ -310,13 +311,14 @@ export interface OverlayOpenStateConfig<D extends OverlayDetailsLike> {
    */
   readonly popoverTarget: boolean;
   /**
-   * An open the library did not start (Dialog: a `show-modal` command; Popover: a script's
-   * `showPopover()`), run inside `act`. Returns the event the library cancels and passes as
-   * `details.event`.
+   * The opens the library did not start (conventions 3.9.18), run inside `act`: `byScript` with no
+   * element behind them (`showPopover()`; `showModal()`, `show()`), `byInvoker` through a
+   * consumer's own button that names the popup.
    */
-  readonly foreignOpen: () => Event;
-  /** `foreignOpen` itself calls the spied open method (Popover's `showPopover()`). */
-  readonly foreignOpenCallsOpen: boolean;
+  readonly foreignOpens: {
+    readonly byScript: readonly [ForeignOpen, ...ForeignOpen[]];
+    readonly byInvoker: readonly [ForeignOpen, ...ForeignOpen[]];
+  };
   /** Opens the server-rendered popup the way a click before hydration did. */
   readonly openBeforeHydration: (popup: HTMLElement) => void | Promise<void>;
   /** The open call's arguments for a controlled `open={true}` without a Trigger. */
@@ -343,6 +345,49 @@ export interface OverlayOpenStateConfig<D extends OverlayDetailsLike> {
   };
 }
 
+/** One way to open the popup that is not the library's. */
+export interface ForeignOpen {
+  /** Names the row (`"showModal()"`). */
+  readonly name: string;
+  readonly open: () => void;
+  /** The `type` of the event the library cancels and passes as `details.event`. */
+  readonly event: "beforetoggle" | "command";
+}
+
+/** Clicks a consumer's own button with these attributes, next to the overlay, from a script. */
+function clickInvoker(attributes: Record<string, string>): void {
+  const button = document.createElement("button");
+  button.type = "button";
+  for (const [name, value] of Object.entries(attributes)) button.setAttribute(name, value);
+  document.body.append(button);
+  button.click();
+  button.remove();
+}
+
+/** The driver fields Dialog, AlertDialog and Drawer share for a foreign open. */
+export const dialogForeignOpens: OverlayOpenStateConfig<OverlayDetailsLike>["foreignOpens"] = {
+  byScript: [
+    {
+      name: "showModal()",
+      open: () => screen.getByTestId<HTMLDialogElement>("popup").showModal(),
+      event: "beforetoggle",
+    },
+    {
+      name: "show()",
+      open: () => screen.getByTestId<HTMLDialogElement>("popup").show(),
+      event: "beforetoggle",
+    },
+  ],
+  byInvoker: [
+    {
+      name: "a show-modal button",
+      open: () =>
+        clickInvoker({ commandfor: screen.getByTestId("popup").id, command: "show-modal" }),
+      event: "command",
+    },
+  ],
+};
+
 /** The driver fields Popover and Menu share: a `popover` popup opened by a toggling Trigger. */
 export function popoverLikeDriver<D extends OverlayDetailsLike>(): Omit<
   OverlayOpenStateConfig<D>,
@@ -359,14 +404,33 @@ export function popoverLikeDriver<D extends OverlayDetailsLike>(): Omit<
     detailsKeys: ["reason"],
     triggerToggles: true,
     popoverTarget: true,
-    // A script's showPopover(): cancelled at `beforetoggle`, which is the dispatched event.
-    foreignOpen: () => {
-      let before!: Event;
-      popup().addEventListener("beforetoggle", (event) => (before = event), { once: true });
-      popup().showPopover();
-      return before;
+    foreignOpens: {
+      byScript: [
+        { name: "showPopover()", open: () => popup().showPopover(), event: "beforetoggle" },
+        {
+          name: "togglePopover()",
+          open: () => void popup().togglePopover(),
+          event: "beforetoggle",
+        },
+      ],
+      byInvoker: [
+        {
+          name: "a popovertarget button",
+          open: () => clickInvoker({ popovertarget: popup().id }),
+          event: "beforetoggle",
+        },
+        {
+          name: "a show-popover button",
+          open: () => clickInvoker({ commandfor: popup().id, command: "show-popover" }),
+          event: "beforetoggle",
+        },
+        {
+          name: "a toggle-popover button",
+          open: () => clickInvoker({ commandfor: popup().id, command: "toggle-popover" }),
+          event: "beforetoggle",
+        },
+      ],
     },
-    foreignOpenCallsOpen: true,
     // A click before hydration ran the `popovertarget` toggle natively; its `toggle` task ran too.
     openBeforeHydration: async (element) => {
       element.showPopover();
@@ -511,27 +575,6 @@ export function describeOverlayOpenState<D extends OverlayDetailsLike>(
           await flushTasks(2);
         });
       }
-
-      it("a foreign open is cancelled and dispatched with its event", async () => {
-        const action = vi.fn<Action>();
-        const open = spyOpen();
-        render(<Harness mode={mode} action={action} />);
-        let event!: Event;
-        await act(async () => {
-          event = config.foreignOpen();
-        });
-        expect(event.defaultPrevented).toBe(true);
-        expect(action).toHaveBeenCalledTimes(1);
-        const [next, details] = action.mock.calls[0]!;
-        expect(next).toBe(true);
-        expect(details.reason).toBe("activate");
-        expect(details.event).toBe(event);
-        await flushTasks(2);
-        expect(isOpen()).toBe(true);
-        // The library's own open (after the foreign call itself, where that is one).
-        expect(open).toHaveBeenCalledTimes(config.foreignOpenCallsOpen ? 2 : 1);
-        expect(open).toHaveBeenLastCalledWith(...config.openArgs());
-      });
     });
 
     renderBoth("async action", (mode) => {
@@ -2152,5 +2195,6 @@ export function describeOverlayOpenState<D extends OverlayDetailsLike>(
       expect(open).toHaveBeenCalledTimes(1);
     });
   });
+  describeOverlayForeignOpen(config);
   describeOverlayEventLog(config);
 }

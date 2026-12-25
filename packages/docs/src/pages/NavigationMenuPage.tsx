@@ -275,7 +275,7 @@ export function NavigationMenuPage() {
       />
       <PartFacts
         state={
-          '`NavigationMenuItemState` is `{ open, pending }`. `open` is optimistic. Both are `false` in JS-free mode. `NavigationMenuOpenChangeDetails` is `{ reason, event }`. `reason` is `"activate"` for the Trigger and a followed Link, `"platform"` for a panel that was open at hydration, and `"dismiss"` for everything else.'
+          '`NavigationMenuItemState` is `{ open, pending }`. `open` is optimistic. Both are `false` in JS-free mode. `NavigationMenuOpenChangeDetails` is `{ reason, event }`. `reason` is `"activate"` for the Trigger and a followed Link, `"platform"` for a panel that a script opened or that was open at hydration, and `"dismiss"` for everything else.'
         }
         owned={
           "In library mode, `data-open` and `data-pending`. In JS-free mode, style the open Item with `:has(:popover-open)`."

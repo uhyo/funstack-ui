@@ -173,7 +173,12 @@ export function PopoverPage() {
             <code>{"<button popovertarget>"}</code>, a{" "}
             <code>{'<button commandfor command="show-popover">'}</code> and a script that calls{" "}
             <code>showPopover()</code>. <code>details.event</code> is then the{" "}
-            <code>ToggleEvent</code>.
+            <code>ToggleEvent</code>. <code>details.reason</code> is <code>{'"activate"'}</code> for
+            a button, and <code>{'"platform"'}</code> for a script.
+          </p>
+          <p>
+            The popover is still closed when the script's <code>showPopover()</code> returns. It
+            opens when the action has resolved and the content is ready.
           </p>
           <p>
             A close by one of them has already happened, so it is a fact.{" "}
@@ -311,7 +316,7 @@ export function PopoverPage() {
             name: "openChangeAction",
             type: "ChangeAction<boolean, PopoverOpenChangeDetails>",
             description:
-              'Called with `true` for the Trigger, and with `false` for the Trigger or a Close. Runs in the Root\'s transition, and the popover opens or closes when it has resolved and the content is ready. A rejection reaches the nearest Error Boundary above the Root. Never called for a dismissal, which `onOpenChange` reports. `details.reason` is `"activate"`. It is `"platform"` for a popover that was already open at hydration, and `"dismiss"` if the pointer leaves an `interestfor` button before the popover has opened. May be a Server Function. Selects library mode. ' +
+              'Called with `true` for the Trigger, and with `false` for the Trigger or a Close. Runs in the Root\'s transition, and the popover opens or closes when it has resolved and the content is ready. A rejection reaches the nearest Error Boundary above the Root. Never called for a dismissal, which `onOpenChange` reports. `details.reason` is `"activate"`. It is `"platform"` for a popover that a script opens or that was already open at hydration, and `"dismiss"` if the pointer leaves an `interestfor` button before the popover has opened. May be a Server Function. Selects library mode. ' +
               ACTION_WAITS,
           },
           {

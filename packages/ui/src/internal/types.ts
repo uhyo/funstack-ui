@@ -89,7 +89,8 @@ export type UrgentHandler<Details extends ActionDetails = ActionDetails> = (
  * `<Component><State>ChangeDetails` that exposes `reason` declares it with this type.
  *
  * - `"activate"`: the user acted on a trigger part (click, Enter/Space, label click, focus in an
- *   automatic-activation mode). `details.event` is the native event.
+ *   automatic-activation mode), or on the app's own invoker button of a popup. `details.event` is
+ *   the native event.
  * - `"dismiss"`: the user closed the component without acting on one of its parts: Escape,
  *   Android back, an assistive-technology dismiss gesture, or a click outside (light dismiss);
  *   also a close nobody caused through the component (script, another top-layer element, focus
@@ -100,8 +101,10 @@ export type UrgentHandler<Details extends ActionDetails = ActionDetails> = (
  * - `"platform"`: the state changed in the browser and the library saw no user event for it. A
  *   change the browser made (find-in-page, a form reset, restored or autofilled form state, a
  *   link into a closed section), and also anything the user did before the page was hydrated:
- *   the library finds the result at mount and cannot tell which it was. `details.event` is the
- *   platform's own event (`reset`, `toggle`, `beforematch`), or `undefined` at mount.
+ *   the library finds the result at mount and cannot tell which it was. Also an overlay asked to
+ *   open with no element behind it: a script's `showPopover()`, `showModal()` or `show()`
+ *   (conventions 3.9.18). `details.event` is the platform's own event (`reset`, `toggle`,
+ *   `beforematch`, the cancelled `beforetoggle` of an overlay's open), or `undefined` at mount.
  * - `"timeout"`: the library's own timer closed the component; no user gesture and no platform
  *   event (`event` is `undefined`). Toast's auto-dismiss is the only user.
  */

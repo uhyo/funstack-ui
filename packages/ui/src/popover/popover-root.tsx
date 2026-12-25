@@ -22,8 +22,9 @@ export interface PopoverOpenChangeDetails extends ActionDetails {
    * `"dismiss"`: the user closed the popover without a part: Escape, Android back, an assistive-
    * technology dismiss gesture, a click outside, a right- or middle-click outside (`event` is its
    * `contextmenu` or `pointerdown`); or script / another top-layer element hid it.
-   * `"platform"`: the popover was found open on mount (opened before hydration); `event` is
-   * `undefined`.
+   * `"platform"`: a script asked for the open with `showPopover()` (`event` is the cancelled
+   * `beforetoggle`), or the popover was found open on mount (opened before hydration; `event` is
+   * `undefined`).
    */
   readonly reason: ChangeReason;
 }

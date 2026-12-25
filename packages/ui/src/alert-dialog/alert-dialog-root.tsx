@@ -9,7 +9,9 @@ import type {
 /**
  * Details passed as the second argument of `openChangeAction` and `onOpenChange`: Dialog's.
  * `reason` is `"activate"` for the Trigger, a Cancel, an Action or a Form; `"dismiss"` for
- * Escape, Android back or an assistive-technology dismiss (there is no light dismiss).
+ * Escape, Android back or an assistive-technology dismiss (there is no light dismiss);
+ * `"platform"` for a script's `showModal()` or `show()` (it always opens modal) and for a dialog
+ * found open on mount.
  */
 export type AlertDialogOpenChangeDetails = DialogOpenChangeDetails;
 

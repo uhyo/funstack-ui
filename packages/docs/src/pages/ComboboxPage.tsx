@@ -482,7 +482,7 @@ if (shownLocale !== locale) {
             name: "openChangeAction",
             type: "ChangeAction<boolean, ComboboxOpenChangeDetails>",
             description:
-              'Called with `true` when the listbox is asked to open, for example by typing. Called with `false` when a part closes it: a picked option, the Trigger or Alt+ArrowUp. Runs in the Root\'s transition. Never called for a dismissal, which `onOpenChange` reports. `details.reason` is `"activate"`, or `"platform"` for a listbox that a script had opened before hydration. May be a Server Function. ' +
+              'Called with `true` when the listbox is asked to open, for example by typing. Called with `false` when a part closes it: a picked option, the Trigger or Alt+ArrowUp. Runs in the Root\'s transition. Never called for a dismissal, which `onOpenChange` reports. `details.reason` is `"activate"`, or `"platform"` for a listbox that a script opens with `showPopover()`, before or after hydration. May be a Server Function. ' +
               ACTION_WAITS,
           },
           {

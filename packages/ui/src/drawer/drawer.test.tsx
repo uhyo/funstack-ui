@@ -24,7 +24,6 @@ import {
   swipePointer,
 } from "../__tests__/drawer-harness.js";
 import type { DrawerActionFn } from "../__tests__/drawer-harness.js";
-import { dispatchCommand } from "../__tests__/dialog-shim.js";
 import {
   deferred,
   expectNotPending,
@@ -34,7 +33,10 @@ import {
   silenceErrors,
 } from "../__tests__/helpers.js";
 import { describeOverlayClosePart } from "../__tests__/overlay-close-part-suite.js";
-import { describeOverlayOpenState } from "../__tests__/overlay-open-state-suite.js";
+import {
+  describeOverlayOpenState,
+  dialogForeignOpens,
+} from "../__tests__/overlay-open-state-suite.js";
 import { Dialog } from "../dialog/index.js";
 import { Drawer } from "./index.js";
 import { describeStrictStyle } from "../__tests__/strict-style-suite.js";
@@ -71,8 +73,7 @@ describeOverlayOpenState<DrawerOpenChangeDetails>({
   detailsKeys: ["reason", "returnValue"],
   triggerToggles: false,
   popoverTarget: false,
-  foreignOpen: () => dispatchCommand(popup(), "show-modal", screen.getByTestId("elsewhere")),
-  foreignOpenCallsOpen: false,
+  foreignOpens: dialogForeignOpens,
   openBeforeHydration: (element) => element.setAttribute("open", ""),
   controlledOpenArgs: [],
   controlledCloseArgs: [""],

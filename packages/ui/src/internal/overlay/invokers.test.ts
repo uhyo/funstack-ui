@@ -1,7 +1,14 @@
 // The foreign invoker press guard (conventions 3.5, #126) on plain DOM. The jsdom invoker shim
 // reflects the IDL it reads; the component rows are in menu.test.tsx and combobox.test.tsx.
-import { afterEach, describe, expect, it } from "vitest";
-import { isPopoverInvoker, listenInvokerPresses } from "./invokers.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  closedByPopoverTarget,
+  isPopoverInvoker,
+  listenInvokerPresses,
+  markInvokerOpen,
+  namesPopup,
+  openReason,
+} from "./invokers.js";
 
 function setup() {
   const popup = document.createElement("div");
@@ -134,6 +141,61 @@ describe("isPopoverInvoker: HTML's invoker relationship", () => {
     loose.setAttribute("popovertarget", "popup");
     document.body.append(loose);
     expect(isPopoverInvoker(loose, popup)).toBe(true);
+  });
+});
+
+// #325, conventions 3.9.18
+describe("namesPopup, openReason", () => {
+  const opening = (source: Element | null) => Object.assign(new Event("beforetoggle"), { source });
+
+  it("an element whose popovertarget, commandfor or interestfor is the popup", () => {
+    const { popup } = setup();
+    const interest = button({});
+    Object.defineProperty(interest, "interestForElement", { value: popup });
+    for (const source of [
+      button({ popovertarget: "popup" }),
+      inputButton("button"),
+      button({ commandfor: "popup", command: "--anything" }),
+      interest,
+    ]) {
+      expect(namesPopup(source, popup)).toBe(true);
+      expect(openReason(opening(source), popup)).toBe("activate");
+    }
+  });
+
+  it("not no source, a plain element, or an invoker of another popup", () => {
+    const { popup } = setup();
+    for (const source of [null, button({}), document.body, button({ popovertarget: "other" })]) {
+      expect(namesPopup(source, popup)).toBe(false);
+      expect(openReason(opening(source), popup)).toBe("platform");
+    }
+  });
+
+  it("a mark names one open of one popup, and lapses a timer task later", () => {
+    vi.useFakeTimers();
+    try {
+      const { popup } = setup();
+      const other = document.getElementById("other")!;
+      markInvokerOpen(popup);
+      expect(openReason(opening(null), other)).toBe("platform");
+      expect(openReason(opening(null), popup)).toBe("activate");
+      expect(openReason(opening(null), popup)).toBe("platform");
+      markInvokerOpen(popup);
+      vi.advanceTimersByTime(0);
+      expect(openReason(opening(null), popup)).toBe("platform");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a close names only popovertarget: a commandfor or interestfor source is no Close", () => {
+    const { popup } = setup();
+    const close = (source: Element | null) => opening(source) as unknown as ToggleEvent;
+    expect(closedByPopoverTarget(close(button({ popovertarget: "popup" })), popup)).toBe(true);
+    expect(
+      closedByPopoverTarget(close(button({ commandfor: "popup", command: "hide-popover" })), popup),
+    ).toBe(false);
+    expect(closedByPopoverTarget(close(null), popup)).toBe(false);
   });
 });
 

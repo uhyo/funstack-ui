@@ -137,7 +137,7 @@ export function EventLogPage() {
         rows={[
           [
             '`"request"`',
-            'Every open, and every close that a part asks for, whether or not there is an `openChangeAction`. Also a popup found open at hydration, with `reason: "platform"`, and a dismissal that the library itself holds, with `reason: "dismiss"`.',
+            'Every open, and every close that a part asks for, whether or not there is an `openChangeAction`. Also a popup that a script opens or that is found open at hydration, with `reason: "platform"`, and a dismissal that the library itself holds, with `reason: "dismiss"`.',
             "`true` or `false`",
           ],
           [
@@ -203,10 +203,8 @@ export function EventLogPage() {
       <Table
         head={["Change", "reason"]}
         rows={[
-          [
-            "An open: the Trigger, another invoker, interest, a script's `showPopover()` / `showModal()`",
-            '`"activate"`',
-          ],
+          ["An open by the Trigger, by your own invoker, or by interest", '`"activate"`'],
+          ["An open by a script: `showPopover()`, `showModal()` or `show()`", '`"platform"`'],
           ["The popup found open when it hydrates (opened before)", '`"platform"`'],
           [
             'A close by a button: the Trigger, a Close part, a NavigationMenu Link that the user followed, your own invoker, or a `method="dialog"` form',

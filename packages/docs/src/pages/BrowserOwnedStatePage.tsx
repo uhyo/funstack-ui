@@ -383,14 +383,22 @@ export function BrowserOwnedStatePage() {
         first.
       </p>
       <p>
-        When it closes the popup, the reason is <code>{'"activate"'}</code>, because the user acted
-        on a button. Whether the close is a request or a{" "}
+        When a foreign invoker closes the popup, the reason is <code>{'"activate"'}</code>, because
+        the user acted on a button. Whether the close is a request or a{" "}
         <a href="/concepts/action-props#fact">fact</a> depends on the component, and its page says
         which.
       </p>
       <p>
         A press on a foreign invoker does not count as focus leaving the popup, so a component that
         closes on focus leaving does not also close for that reason.
+      </p>
+      <h4 id="scripts">Scripts</h4>
+      <p>
+        In library mode, a script that calls <code>showPopover()</code>, <code>showModal()</code> or{" "}
+        <code>show()</code> on the popup makes a request like the Trigger's, with the reason{" "}
+        <code>{'"platform"'}</code>. The popup is still closed when the call returns, and opens when
+        your action has settled and the content is ready. In JS-free mode, the browser opens it at
+        once.
       </p>
       <ConceptExample component="Popover" href="/components/popover">
         <p>
