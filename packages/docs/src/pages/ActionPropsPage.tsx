@@ -490,6 +490,12 @@ type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: De
   }}
 />`}</CodeBlock>
       <p>
+        For the open state of a popup, <code>{'"activate"'}</code> means only that something asked
+        for the open after hydration. This can also be a script that calls{" "}
+        <code>showPopover()</code>. If your code needs a click or a key press, check{" "}
+        <code>details.event</code>.
+      </p>
+      <p>
         A component uses only the reasons that can happen to it. Its page lists them with its change
         action and its <code>on*</code> handler.
       </p>
