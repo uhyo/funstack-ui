@@ -15,13 +15,16 @@ export function OTPFieldPage() {
       description="A field for a one-time code: one input with autocomplete one-time-code drawn as a row of boxes, a filter that keeps the text a code, and completeAction, the moment the code is complete as an awaited request with data-pending."
     >
       <p className="page-intro">
-        A field for a short code the user received elsewhere: an SMS or email verification code, an
-        authenticator's six digits, a PIN. It looks like a row of boxes and is{" "}
-        <strong>one text input</strong> with <code>autocomplete="one-time-code"</code>, so typing,
-        paste, the keyboard's SMS suggestion and a password manager all fill it as they fill any
-        input. The library adds the boxes, a filter that keeps the text a code, and the asynchronous
-        half: <strong>the moment the code is complete is a request</strong>,{" "}
-        <code>completeAction</code>, run in a transition with <code>data-pending</code>.
+        An OTPField is a field for a short code that the user received elsewhere, such as a code
+        from an SMS or an email, or the six digits of an authenticator app. It looks like a row of
+        boxes, but it is <strong>one text input</strong> with{" "}
+        <code>{'autocomplete="one-time-code"'}</code>. Typing, paste, the SMS suggestion of the
+        keyboard and password managers therefore work as in any input.
+      </p>
+      <p>
+        The library draws the boxes and drops characters that do not belong to a code. When the code
+        is complete, it calls <code>completeAction</code> in a transition, with{" "}
+        <code>data-pending</code>.
       </p>
 
       <Example file="OTPFieldVerify.tsx" css="otp-field.css">
@@ -47,103 +50,103 @@ import { Separator } from "@funstack/ui/separator";
 </OTPField.Root>`}</CodeBlock>
       <ul>
         <li>
-          <strong>The Input is the field.</strong> It lies over the whole Root with transparent text
-          and caret (an inline style the library sets), so a click anywhere focuses it and the
-          browser's own long-press, paste menu and autofill work on it. It is the only focusable
-          element and the only thing assistive technology sees.
+          <strong>The Input is the field.</strong> It covers the whole Root, with transparent text,
+          so a click anywhere focuses it. It is the only element that takes the focus, and the only
+          one that assistive technology sees.
         </li>
         <li>
-          <strong>The Slots are drawings.</strong> Each shows the character at its{" "}
-          <code>index</code> and is <code>aria-hidden</code>. You choose the grouping with ordinary
-          elements between them. A missing or repeated index is a development warning.
+          <strong>The Slots are only drawings.</strong> Each shows the character at its{" "}
+          <code>index</code>, and is <code>aria-hidden</code>. To group them, put your own elements
+          between them. A missing or repeated index logs a warning in development.
         </li>
         <li>
-          There is no <code>Label</code> part: name the Input with a <code>&lt;label for&gt;</code>,{" "}
-          <code>Field.Label</code>, or <code>aria-label</code> (an unnamed Input is a development
-          warning). No hidden input either: the Input is the form control.
+          <strong>
+            There is no <code>Label</code> part.
+          </strong>{" "}
+          Name the Input with a <code>{"<label for>"}</code>, a <code>Field.Label</code> or an{" "}
+          <code>aria-label</code>. Without a name, a warning is logged in development.
         </li>
       </ul>
 
       <h3 id="how-it-works">How it works</h3>
-      <h4>The text is a fact, the completion is a request</h4>
+      <h4>Two callbacks: every change, and the complete code</h4>
       <Table
         head={["", "onValueChange", "completeAction"]}
         rows={[
           [
             "Called",
-            'For every change of the filtered text: an edit (`"activate"`), a form reset, text found at hydration, a WebOTP fill (`"platform"`).',
-            "Each time an edit (or a WebOTP fill) leaves the code complete. Before it, `onValueChange` for the same edit.",
+            'For every change of the text by the user (`"activate"`). Also for a form reset, a text typed before hydration, and a code from WebOTP (`"platform"`).',
+            "Each time an edit or WebOTP completes the code. `onValueChange` is called first.",
           ],
           [
-            "Lane",
-            "Urgent: synchronously in the `input` event, outside any transition. A controlled parent's `setCode(next)` keeps the input in step per keystroke.",
-            "The Root's transition, awaited.",
+            "Kind",
+            "A [handler](/concepts/action-props#on-handler), called synchronously, outside any transition. To control the text, set your state in it.",
+            "An action, which runs in a transition and is awaited.",
           ],
           [
             "Pending",
             "Never.",
-            "`data-pending` on the Root and the Input until every run has settled. The input stays enabled and editable.",
+            "The Root and the Input have `data-pending` until every call has settled. The user can still edit.",
           ],
           [
             "Errors",
-            "A throw or a rejected promise goes to `reportError`; the edit stands.",
-            "A rejection reaches the nearest Error Boundary. A wrong code is not an error: resolve and show the message.",
+            "An error goes to `reportError`. The text stays.",
+            "An error goes to the nearest Error Boundary. A wrong code is not an error, so resolve and show a message.",
           ],
         ]}
       />
       <ul>
         <li>
-          <code>completeAction</code> runs for <strong>every</strong> completed code: a second one
-          while the first is pending runs too (it is a different code), and so does the same code
-          pasted again (the way to retry). A character the filter drops does not re-run it. There is
-          no <code>whilePending</code>: ignoring a completion would drop what the user typed. An
-          action that must not act on a stale code compares it with the current text after its{" "}
-          <code>await</code>, as the example does.
+          <strong>
+            <code>completeAction</code> runs for every complete code.
+          </strong>{" "}
+          It also runs for a second code while the first is being checked, and for the same code
+          pasted again. If your action must not act on an old code, compare the code with the
+          current text after the <code>await</code>, as the example does.
         </li>
         <li>
-          Not run at mount, for text found at hydration (a code the browser restored on reload is
-          not a fresh one), for a controlled <code>value</code> you changed, for a form reset, or
-          while <code>disabled</code> / <code>readOnly</code>.
+          <strong>It does not run</strong> when the field mounts, for a text typed or restored
+          before hydration, for a controlled <code>value</code> that you change, for a form reset,
+          or while the field is <code>disabled</code> or <code>readOnly</code>.
         </li>
         <li>
-          Clearing after a wrong code is the controlled form: <code>setCode("")</code> in the
-          action, after its <code>await</code>. That is an urgent update, which is what a text input
-          needs.
+          <strong>To clear the field after a wrong code</strong>, control the text, and call{" "}
+          <code>{'setCode("")'}</code> in the action after its <code>await</code>.
         </li>
       </ul>
 
-      <h4>The filter</h4>
-      <p>
-        The browser performs every edit; in each <code>input</code> event the library reads the
-        result and, where the filtered text differs, writes it back with the caret. Nothing is{" "}
-        <code>preventDefault()</code>ed.
-      </p>
+      <h4>Which characters are kept</h4>
+      <p>The browser makes every edit. The library then removes what does not belong to a code:</p>
       <ul>
         <li>
-          Characters outside <code>charset</code> are dropped, so a pasted <code>123 456</code> or{" "}
-          <code>123-456</code> becomes <code>123456</code>. Full-width digits (from a Japanese or
-          Chinese IME) are converted for <code>"numeric"</code>. Case is kept.
+          <strong>
+            Characters outside <code>charset</code> are dropped.
+          </strong>{" "}
+          A pasted <code>123 456</code> or <code>123-456</code> becomes <code>123456</code>. With{" "}
+          <code>{'"numeric"'}</code>, full-width digits from a Japanese or Chinese IME are
+          converted. Upper and lower case stay as typed.
         </li>
         <li>
-          <strong>A full code replaces everything</strong>: pasting six digits into a half-typed
-          field does not append to the half.
+          <strong>A full code replaces everything.</strong> If the user pastes six digits into a
+          field that is half full, the field has the pasted code.
         </li>
         <li>
-          <strong>Typing over a filled box replaces it</strong> and moves on; at the end of a
-          complete code a character replaces the last one. A selected range is replaced.
+          <strong>Typing over a filled box replaces its character</strong> and moves on. At the end
+          of a complete code, a character replaces the last one. A selected range is replaced.
         </li>
         <li>
-          A dropped character over a selection leaves the text and the selection as they were.
+          <strong>A dropped character changes nothing</strong>, not even a selection.
         </li>
         <li>
-          No <code>maxlength</code>: it would cut <code>123 456</code> to <code>123 45</code> before
-          the filter sees it. The length is the filter's, and the derived <code>pattern</code>'s
-          without JavaScript.
+          <strong>
+            There is no <code>maxlength</code>
+          </strong>
+          , because it would cut a pasted <code>123 456</code> to <code>123 45</code>. The library
+          limits the length itself, and without JavaScript the <code>pattern</code> checks it.
         </li>
         <li>
-          While an IME composes, the library does not write to the input (that would end the
-          composition): the Slots follow the filtered text and the write-back happens at{" "}
-          <code>compositionend</code>. Numeric keyboards do not compose.
+          <strong>During the input of an IME</strong>, the Slots already show the filtered text, and
+          the input is corrected when the user has finished.
         </li>
       </ul>
 
@@ -157,86 +160,87 @@ import { Separator } from "@funstack/ui/separator";
             name: "length",
             type: "number",
             description:
-              "Required. The number of characters in a complete code; also the `pattern`'s count. A non-positive or fractional value logs a development warning.",
+              "Required. The number of characters in a complete code. Must be a positive whole number. Otherwise, a warning is logged in development.",
           },
           {
             name: "charset",
             type: '"numeric" | "alphanumeric" | "alphabetic"',
             default: '"numeric"',
             description:
-              "Which characters the filter keeps (ASCII digits, letters and digits, letters), and so the Input's `inputmode` (`numeric` / `text`) and `pattern` (`[0-9]{6}`, `[A-Za-z0-9]{6}`, `[A-Za-z]{6}`).",
+              "The characters that are kept: ASCII digits, letters and digits, or letters. It also sets the `inputmode` (`numeric` or `text`) and the `pattern` of the Input (such as `[0-9]{6}`).",
           },
           {
             name: "value",
             type: "string",
             description:
-              "Controlled text. It follows the input and cannot hold an edit back; a value the filter would change is rendered filtered, with a development warning.",
+              "Controlled text. Update it in `onValueChange` with every change. It cannot block an edit. A value with characters that the field does not accept is shown without them, and logs a warning in development.",
           },
           {
             name: "defaultValue",
             type: "string",
             default: '""',
             description:
-              "Initial text in uncontrolled mode (filtered); also the form-reset target.",
+              "Initial text in uncontrolled mode. A form reset returns to the latest value of this prop.",
           },
           {
             name: "onValueChange",
             type: "UrgentChangeHandler<string, OTPFieldValueChangeDetails>",
             description:
-              "The text changed. A fact: called synchronously, outside any transition, not awaited. Called before `completeAction` for the same edit.",
+              "A [handler](/concepts/action-props#on-handler), not an action. Called synchronously, outside any transition, on every change of the text. Not awaited. Called before `completeAction`.",
           },
           {
             name: "completeAction",
             type: "Action<[value: string, details: OTPFieldCompleteDetails & Rejectable]>",
             description:
-              "An edit left the code complete. Runs in the Root's transition and is awaited, with `data-pending`. May be a Server Function.",
+              "Called when an edit has completed the code. Runs in a transition and is awaited, with `data-pending`. May be a Server Function.",
           },
           {
             name: "submitOnComplete",
             type: "boolean",
             default: "false",
             description:
-              "Submit the Input's form (`requestSubmit()`) when an edit leaves the code complete, right after dispatching `completeAction`; inside a Field after re-validating the filtered text; during an IME composition at `compositionend`. See [Auto-submit](#auto-submit) for the notice it needs.",
+              "Submits the form of the Input when an edit has completed the code, right after the call of `completeAction`. Tell the user about it ([Auto-submit](#auto-submit)).",
           },
           {
             name: "name, form",
             type: "string",
             description:
-              "On the Input, which posts the text. `name` defaults to the Field's inside a `Field.Root`.",
+              "Native, on the Input. The form submits the text. Inside a `Field.Root`, the default `name` is the Field's.",
           },
           {
             name: "required",
             type: "boolean",
             default: "false",
-            description: "On the Input: an empty field is `valueMissing`. Or the Field's.",
+            description:
+              "Native, on the Input. The `required` of the enclosing Field has the same effect.",
           },
           {
             name: "disabled",
             type: "boolean",
             default: "false",
             description:
-              "Native `disabled` on the Input, or the enclosing `Field.Root`'s; never dispatches. A disabled field is not submitted.",
+              "Native `disabled` on the Input. No callback is called for the user, and the field is not submitted. The `disabled` of the enclosing `Field.Root` has the same effect.",
           },
           {
             name: "readOnly",
             type: "boolean",
             default: "false",
             description:
-              "Native `readonly` on the Input, or the enclosing `Field.Root`'s: no edits and no completion; `data-readonly` on the Root and the Input. The code is focusable and submitted. Text the browser restored at hydration is put back, not adopted.",
+              "Native `readonly` on the Input. The user cannot edit, but can focus the field, and the code is submitted. Renders `data-readonly` on the Root and the Input. The `readOnly` of the enclosing `Field.Root` has the same effect. A text that the browser restored on a reload is replaced by the value.",
           },
           {
             name: "dir",
             type: "string",
             default: '"ltr"',
             description:
-              "The native attribute, with a library default: a code is read left to right in every locale, so the Slots, the text and the caret keys stay left to right inside an RTL page. Your value (`rtl`, `auto`) wins, on the Root or on a `render` element. See [Right-to-left pages](#right-to-left-pages).",
+              "Native. The default is `ltr` also in a right-to-left page, because a code is read from left to right in every language. You can also set it on a `render` element. See [Right-to-left pages](#right-to-left-pages).",
           },
           {
             name: "experimental_webOTP",
             type: "boolean",
             default: "false",
             description:
-              "Ask the browser for the code of an origin-bound SMS while the Input is mounted ([WebOTP](#webotp)). Chromium and Safari; does nothing in Firefox.",
+              "Asks the browser for the code from an SMS while the Input is mounted ([WebOTP](#webotp)). Works in Chromium and Safari, and does nothing in Firefox.",
           },
           ...functionProps("OTPFieldState", "The parts. The function form receives the state."),
           renderProp("div", "OTPFieldState"),
@@ -244,13 +248,13 @@ import { Separator } from "@funstack/ui/separator";
       />
       <PartFacts
         state={
-          "`OTPFieldState` (aliased as `OTPFieldRootState` and `OTPFieldInputState`) is `{ value, length, complete, pending, disabled, readOnly, invalid, required }`: `value` is the filtered text, `complete` is `value.length === length`, `pending` is a `completeAction` in flight, `invalid` an error shown by an enclosing Field (`false` outside one), `required` the prop or the Field's."
+          "`OTPFieldState` (also exported as `OTPFieldRootState` and `OTPFieldInputState`) is `{ value, length, complete, pending, disabled, readOnly, invalid, required }`. `complete` is `true` when the text has `length` characters. `pending` is `true` while a `completeAction` runs. `invalid` is `true` while the enclosing Field shows an error, and always `false` outside a Field. `required` is the prop or the Field's."
         }
         owned={
-          '`data-complete`, `data-pending`, `data-disabled`, `data-readonly`, `data-invalid` (inside a Field), and `position` in `style` (`relative`) unless your style sets it. `dir` defaults to `"ltr"`; yours wins.'
+          "`data-complete`, `data-pending`, `data-disabled`, `data-readonly`, and `data-invalid` inside a Field. The style has `position: relative` unless you set another position."
         }
         note={
-          'Both details objects are `{ reason, event }`; `completeAction`\'s also has `valid`, `false` only when the Field\'s `validate` rejects the code (see [details.valid](/components/field#details-valid)). `onValueChange`: `"activate"` for an edit (`event` is the `input` event, or the `compositionend` that ended a composition), `"platform"` for a form reset (the `reset` event), text found at hydration and a WebOTP fill (`undefined`). `completeAction`: `"activate"` for an edit, `"platform"` for a WebOTP fill. Serialisable: a Server Function receives `{ reason }` (`{ reason, valid }` for `completeAction`).'
+          'The details of `onValueChange` are `{ reason, event }`. `reason` is `"activate"` for an edit. It is `"platform"` for a form reset, a text typed before hydration and a code from WebOTP. The last two have no `event`. The details of `completeAction` also have `valid`, which is `false` only if the Field\'s `validate` rejects the code ([details.valid](/components/field#details-valid)). A Server Function receives the details without `event`.'
         }
       />
 
@@ -264,7 +268,7 @@ import { Separator } from "@funstack/ui/separator";
             type: "string, string, string, string, boolean",
             default: '"one-time-code", from charset, "off", "off", false',
             description:
-              'Defaults your own prop replaces. `autoComplete="off"` is the spelling for a PIN that is not a one-time code.',
+              'Defaults that you can replace. For a PIN that is not a one-time code, pass `autoComplete="off"`.',
           },
           ...stylingProps("OTPFieldState"),
           renderProp("input", "OTPFieldState"),
@@ -273,10 +277,10 @@ import { Separator } from "@funstack/ui/separator";
       <PartFacts
         state={"`OTPFieldState`."}
         owned={
-          '`type` (`"text"`), `value`, `pattern`, `name`, `form`, `required`, `disabled`, `readOnly`, `onChange` (and native `beforeinput`, composition, selection and `click` listeners), the inline style (`position: absolute; inset: 0; …; color: transparent; caret-color: transparent; forced-color-adjust: none`; your style cannot override those keys), inside a Field `id`, `aria-describedby` (token-merged) and `aria-invalid`, and `data-complete`, `data-pending`, `data-disabled`, `data-readonly`, `data-invalid`.'
+          "`type`, `value`, `pattern`, `name`, `form`, `required`, `disabled`, `readOnly`, `onChange`, the inline style that puts the Input over the Root and makes its text transparent, `data-complete`, `data-pending`, `data-disabled`, `data-readonly`. Inside a Field also `id`, `aria-describedby` (merged with yours), `aria-invalid` and `data-invalid`."
         }
         note={
-          "`id`, `aria-label`, `aria-describedby`, `autoFocus`, `title` and the rest go on the Input. A `title` is appended to the browser's message for a partial code. The outline is not touched: the Input's focus ring surrounds the whole field unless you move it."
+          "Other input props pass through, such as `aria-label` and `autoFocus`. The browser adds a `title` to its message for a partial code. The focus ring of the Input is around the whole field unless you change it."
         }
       />
 
@@ -288,18 +292,18 @@ import { Separator } from "@funstack/ui/separator";
           {
             name: "index",
             type: "number",
-            description: "Required. Which character position this slot shows, from 0.",
+            description: "Required. The position of the character that this slot shows, from 0.",
           },
           ...functionProps(
             "OTPFieldSlotState",
-            "Default: the character, or nothing. A function draws a placeholder, a dot, a caret element.",
+            "The default is the character, or nothing. Use a function to draw a placeholder, a dot or a caret.",
           ),
           renderProp("span", "OTPFieldSlotState"),
         ]}
       />
       <PartFacts
         state={
-          "`OTPFieldSlotState` is `OTPFieldState` plus `{ index, char, filled, active }`: `char` is the character at `index` or `null`, `active` is the caret or part of the selection at this position while the input is focused."
+          "`OTPFieldSlotState` is `OTPFieldState` with `{ index, char, filled, active }` added. `char` is the character at `index`, or `null`. `active` is `true` while the input has the focus and the caret or a part of the selection is here."
         }
         owned={
           "`aria-hidden`, `data-index`, `data-filled`, `data-active`, and `pointer-events: none` in the inline style."
@@ -311,7 +315,7 @@ import { Separator } from "@funstack/ui/separator";
         head={["Attribute", "On", "Meaning"]}
         rows={[
           ["`data-complete`", "Root, Input", "The text has `length` characters."],
-          ["`data-pending`", "Root, Input", "A `completeAction` is in flight."],
+          ["`data-pending`", "Root, Input", "A `completeAction` is running."],
           ["`data-disabled`", "Root, Input", "Disabled (own prop or the Field's)."],
           ["`data-readonly`", "Root, Input", "Read-only (own prop or the Field's)."],
           ["`data-invalid`", "Root, Input", "Inside a Field that shows an error."],
@@ -320,7 +324,7 @@ import { Separator } from "@funstack/ui/separator";
           [
             "`data-active`",
             "Slot",
-            "The input is focused and the caret (the next character goes here) or part of the selection is at this position; at the end of a complete code, the last slot.",
+            "The input has the focus, and the caret or a part of the selection is here. At the end of a complete code, this is the last slot.",
           ],
           [
             "`:focus-visible`, `:user-invalid`, `:disabled`",
@@ -346,18 +350,16 @@ import { Separator } from "@funstack/ui/separator";
 @media (prefers-reduced-motion: reduce) { .otp-slot::after { animation: none; } }`}</CodeBlock>
       <ul>
         <li>
-          Style the Slots freely: they carry an owned inline <code>pointer-events: none</code>, so a
-          dimmed, positioned or animated Slot never takes the click from the Input.
+          You can dim, position or animate the Slots freely. They never take a click away from the
+          Input.
         </li>
         <li>
-          A design that moves the focus ring from the Input to the active Slot must keep one
-          visible:
+          If you move the focus ring from the Input to the active Slot, keep one visible:{" "}
           <code>.otp:has(.otp-input:focus-visible) .otp-slot[data-active]</code>.
         </li>
         <li>
-          Under forced colours the Input keeps its text transparent (
-          <code>forced-color-adjust: none</code>); the Slots are ordinary text and follow the system
-          colours.
+          With forced colors, the Slots use the system colors, and the text of the Input stays
+          transparent.
         </li>
       </ul>
 
@@ -367,11 +369,11 @@ import { Separator } from "@funstack/ui/separator";
         rows={[
           [
             "A character of `charset`",
-            "Inserted, or typed over the character at the caret. Others are dropped.",
+            "Inserted, or replaces the character at the caret. Other characters are dropped.",
           ],
           [
             "Backspace / Delete",
-            "Native: the character before / after the caret; the rest closes up.",
+            "Deletes the character before or after the caret, and the rest moves up.",
           ],
           [
             "ArrowLeft / ArrowRight / Home / End (with Shift: select)",
@@ -384,43 +386,46 @@ import { Separator } from "@funstack/ui/separator";
       />
       <ul>
         <li>
-          One field, one name, one value: a screen reader reads typed characters as in any text
-          field. The library ships no built-in string; there is no per-box label to invent.
+          <strong>A screen reader sees one field</strong>, with one name and one value, and reads
+          the typed characters as in any text field. The library adds no text of its own.
         </li>
         <li>
-          Put the expected length in the visible label or description ("the 6-digit code we sent to
-          …"); the <code>pattern</code> alone tells a screen-reader user nothing until it fails.
+          <strong>Say how long the code is</strong> in the visible label or description, such as
+          "the 6-digit code we sent to …". Otherwise a screen reader user learns it only when the
+          form is rejected.
         </li>
         <li>
-          Pending is visual (<code>data-pending</code>). The answer is your content: a Field error
-          through <code>aria-describedby</code> and the Form's focus move, or your own{" "}
-          <code>role="status"</code> message, as in the example.
+          <strong>The pending state is only visual</strong> (<code>data-pending</code>). Announce
+          the result yourself, with a <code>Field.Error</code> in a Form, or with your own{" "}
+          <code>{'role="status"'}</code> message as in the example.
         </li>
-        <li>A programmatic write clears the browser's undo history for the input.</li>
+        <li>
+          <strong>The browser's undo history is lost</strong> when the library or your code changes
+          the text.
+        </li>
       </ul>
 
       <h4 id="right-to-left-pages">Right-to-left pages</h4>
       <p>
-        A one-time code is read left to right in Arabic and Hebrew too, so{" "}
-        <code>OTPField.Root</code> renders <code>dir="ltr"</code> unless you pass <code>dir</code>.
-        Inside a <code>dir="rtl"</code> page Slot 0 stays the leftmost box, ArrowLeft moves to the
-        previous character, and your logical CSS (<code>margin-inline-start</code>, a separator
-        between groups) inside the Root resolves as left to right. The label, the description and
-        the error message are outside the Root and follow the page. The attribute is in the server
-        HTML, so it holds before hydration.
+        A one-time code is read from left to right in Arabic and Hebrew too.{" "}
+        <code>OTPField.Root</code> therefore renders <code>{'dir="ltr"'}</code> unless you pass a{" "}
+        <code>dir</code>. In a right-to-left page, Slot 0 stays the leftmost box, and ArrowLeft
+        moves to the previous character.
       </p>
       <p>
-        Without it the boxes would mirror (Slot 0 at the right) while the one input's text stays a
-        left-to-right run, and the engines disagree on which way the arrow keys then move the caret.
-        Pass <code>dir="rtl"</code> only for a code that really is read right to left; there is no
-        value meaning "follow the page". More in{" "}
-        <a href="/concepts/direction-and-locales">Direction and locales</a>.
+        Logical CSS inside the Root, such as <code>margin-inline-start</code>, also works from left
+        to right. The label, the description and the error message are outside the Root and follow
+        the page.
+      </p>
+      <p>
+        Pass <code>{'dir="rtl"'}</code> only for a code that is really read from right to left. Also
+        see <a href="/concepts/direction-and-locales">Direction and locales</a>.
       </p>
 
       <BehaviourSection
         id="transition-types"
         summary={
-          "Each `completeAction` run: `fsui-otp-field` plus `fsui-otp-field-complete`. Typing is urgent and carries none. No part takes a `transition` prop; use the types in your own boundary (the next step of a sign-in)."
+          "Each call of `completeAction` has `fsui-otp-field` and `fsui-otp-field-complete`. Typing has no type. There is no `transition` prop. Use the types in a map on your own `<ViewTransition>`, for example around the next step of a sign-in."
         }
       >
         <CodeBlock language="css">{`::view-transition-old(.step):active-view-transition-type(fsui-otp-field-complete) { animation: slide-out-left .2s; }`}</CodeBlock>
@@ -429,32 +434,33 @@ import { Separator } from "@funstack/ui/separator";
       <BehaviourSection
         id="optimistic-and-pending"
         summary={
-          "Nothing is optimistic: the text is urgent library state written from the `input` event. `data-pending` is on the Root and the Input while a `completeAction` runs; the field is never disabled meanwhile."
+          "Typing is urgent, and nothing is optimistic. The Root and the Input have `data-pending` while a `completeAction` runs, and the field is never disabled meanwhile."
         }
       />
 
       <BehaviourSection
         id="suspense"
-        summary={"Nothing specific: the OTPField renders no content region."}
+        summary={"None. An OTPField has no content that can suspend."}
       />
 
       <BehaviourSection
         id="browser-owned-state"
         summary={
-          "The text is the input's: the browser edits it, the library filters it. A form reset is the browser's; the library adopts the reset target with `onValueChange` (`\"platform\"`) and runs no completion. The selection is the browser's too; the Slots mirror it (`data-active`)."
+          'The browser edits the text and has the selection. The library filters the text, and the Slots show both.\n\nAfter a form reset, `onValueChange` is called with `reason: "platform"`, and `completeAction` is not called.'
         }
       />
 
       <BehaviourSection
         id="before-hydration"
         summary={
-          'The server HTML is the input and the Slots with the default value. Before hydration the input takes typing, paste and autofill natively, but the text is transparent and the Slots are static, so **what is typed is not visible until hydration**. At hydration the text is filtered and adopted (`"platform"`), with no completion: the user submits with Enter or the button. A form submitted before hydration posts the text, checked by `pattern`.'
+          'The server HTML has the input and the Slots with the default value. Typing, paste and autofill work before hydration, but **the typed text is not visible until then**.\n\nAt hydration, the text is filtered, and `onValueChange` is called with `reason: "platform"`. `completeAction` is not called, so the user submits with Enter or the button. A form that is submitted earlier has the text, which the browser checks with `pattern`.'
         }
       >
         <h4 id="without-javascript">Without JavaScript</h4>
         <p>
-          The Slots never fill without script. A page that must work without it shows the plain
-          input instead (the inline styles need <code>!important</code> to undo):
+          Without JavaScript, the Slots stay empty. If your page must work without it, show the
+          plain input instead. The styles need <code>!important</code>, because they replace inline
+          styles:
         </p>
         <CodeBlock language="css">{`@media (scripting: none) {
   .otp-slot { display: none; }
@@ -466,16 +472,15 @@ import { Separator } from "@funstack/ui/separator";
       <h3 id="forms">Forms</h3>
       <ul>
         <li>
-          The Input posts its text under <code>name</code>; a partial code posts as typed, and{" "}
-          <code>pattern</code> blocks the submission (<code>patternMismatch</code>).{" "}
-          <code>required</code> makes an empty one <code>valueMissing</code>.
+          The Input submits its text under its <code>name</code>. A partial code blocks the submit
+          through <code>pattern</code>. With <code>required</code>, an empty field blocks it too.
         </li>
         <li>
-          <strong>Form reset</strong> restores the reset target (the latest{" "}
-          <code>defaultValue</code> uncontrolled, the mount-time value controlled) with{" "}
-          <code>onValueChange</code> <code>"platform"</code>, and runs no completion.
+          <strong>A form reset</strong> puts the text back. An uncontrolled field returns to the
+          latest <code>defaultValue</code>. For a controlled one, <code>onValueChange</code>{" "}
+          receives the <code>value</code> that it had when it mounted.
         </li>
-        <li>Enter submits the form natively.</li>
+        <li>Enter submits the form.</li>
       </ul>
 
       <h3 id="recipes">Recipes</h3>
@@ -485,55 +490,59 @@ import { Separator } from "@funstack/ui/separator";
       </Example>
       <Callout kind="warning" title="Tell the user before the field (WCAG 3.2.2)">
         <p>
-          <code>submitOnComplete</code> changes the context on input: the page submits while the
-          user is still typing. Say so before or at the field ("It is submitted when complete"), and
-          keep a submit button, for the path without JavaScript and for a user who wants to check
-          the code first. A <code>completeAction</code> that navigates is the same change of context
-          and needs the same notice.
+          With <code>submitOnComplete</code>, the page submits while the user is still typing. Say
+          so before or at the field, for example "It is submitted when complete". Keep a submit
+          button for users who want to check the code first, and for the page without JavaScript.
+        </p>
+        <p>
+          A <code>completeAction</code> that navigates needs the same notice.
         </p>
       </Callout>
       <ul>
         <li>
-          Inside a <code>Field.Root</code> the Input is the Field's control, as{" "}
-          <code>Field.Control</code> is: <code>Field.Label</code>'s <code>for</code> names it, the
-          description and error describe it, its validity (<code>required</code>, the derived{" "}
-          <code>pattern</code>, <code>validate</code>, server errors) is the input's own. There is
-          no hidden input: the text shown is the value posted.
+          <strong>
+            Inside a <code>Field.Root</code>
+          </strong>
+          , the Input takes the place of <code>Field.Control</code>. The label, the description and
+          the error of the Field belong to it.
         </li>
         <li>
-          The request is the form's here: <code>Form.Submit</code> and the Field parts show{" "}
-          <code>data-pending</code>, a wrong code comes back in <code>errors</code> and is shown by{" "}
-          <code>Field.Error</code> with focus on the Input, and the next keystroke dismisses it.{" "}
-          <code>completeAction</code> is for a field with no form around it.
+          <strong>The request is the form's here.</strong> <code>Form.Submit</code> and the parts of
+          the Field have <code>data-pending</code>. A wrong code comes back in <code>errors</code>:
+          the <code>Field.Error</code> shows it, and the focus moves to the Input. The next key
+          removes it. Use <code>completeAction</code> for a field without a form.
         </li>
         <li>
-          The filter's write-back counts as an edit for the Field (it re-runs <code>validate</code>{" "}
-          on the filtered text and dismisses a server error); a reset or a controlled change re-runs{" "}
-          <code>validate</code> only.
+          <strong>
+            <code>validate</code> receives the filtered text.
+          </strong>{" "}
+          It also runs after a reset and after a change of a controlled <code>value</code>.
         </li>
       </ul>
 
       <h4 id="webotp">WebOTP</h4>
       <p>
-        <code>autocomplete="one-time-code"</code> is what iOS, Android keyboards and password
-        managers key on, and it needs nothing from the library. WebOTP is the API form of the same
-        thing for SMS: the page asks for the code of a message whose last line names its origin (
-        <code>@example.com #123456</code>), the browser asks the user, and a promise resolves with
-        the code. It is in Chromium and Safari, not in Firefox, so it is behind{" "}
+        For most apps, <code>{'autocomplete="one-time-code"'}</code> is enough. iOS, Android
+        keyboards and password managers use it to offer the code.
+      </p>
+      <p>
+        WebOTP is a browser API for SMS codes. The page asks for the code of a message whose last
+        line names its origin (<code>@example.com #123456</code>), and the browser asks the user for
+        permission. Chromium and Safari have it, but Firefox does not. To use it, set{" "}
         <code>experimental_webOTP</code>.
       </p>
       <ul>
         <li>
-          With the flag on and <code>OTPCredential</code> present, the Input's mount requests a
-          code. A resolved code of exactly <code>length</code> characters (after the filter) fills
-          the field (<code>onValueChange</code> <code>"platform"</code>) and completes it (
-          <code>completeAction</code> <code>"platform"</code>, <code>submitOnComplete</code>).
-          Anything else, a refusal, and an abort are ignored.
+          <strong>When the Input mounts</strong>, it asks for a code. A code with exactly{" "}
+          <code>length</code> characters fills the field and completes it:{" "}
+          <code>onValueChange</code> and <code>completeAction</code> are called with{" "}
+          <code>{'reason: "platform"'}</code>, and <code>submitOnComplete</code> applies. Anything
+          else is ignored, also when the user refuses.
         </li>
         <li>
-          One request for the life of the Input. It is aborted at unmount, when the Input's form is
-          submitted and when the user completes the code by hand; after a completion no new request
-          starts and a late code is ignored.
+          <strong>The Input asks only once.</strong> The request ends when the Input unmounts, when
+          its form is submitted, and when the user completes the code by hand. A code that arrives
+          later is ignored.
         </li>
       </ul>
       <CodeBlock>{`// A Server Function as the check, straight from a Server Component:
