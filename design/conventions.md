@@ -4139,9 +4139,14 @@ and applies it to every value-bearing Root rather than some.
   Drawer's swipe hint for a vertical list). In doubt, ask whether a user of the shipped page
   meets a problem: if so, error. Errors go through `useDevWarning`, `useMountFixed`,
   `useElementCheck`, the name checks and `warnOnce`; advice through `useDevAdvice`
-  (`use-dev-warning.ts`) and `adviseOnce` (`dev-warn.ts`), or a direct `console.warn`. React
-  draws the same line: its misuse warnings (a controlled input switching mode, a missing `key`)
-  are `console.error`, and `console.warn` is kept for messages that do not break the page.
+  (`use-dev-warning.ts`) and `adviseOnce` (`dev-warn.ts`), or a direct `console.warn`. A prop
+  that is read once and then changes (`useMountFixed`) is always an error, whatever the prop:
+  the part no longer does what its props say. React's own line is narrower: it logs nearly
+  every development message with `console.error`, advice included (a controlled input switching
+  mode, a missing `key`, an unknown DOM prop), and keeps `console.warn` for a deprecated name
+  that still works (the renamed `componentWill*` lifecycles). The library agrees with React on
+  misuse and on deprecations, and is deliberately wider with `console.warn` for the rest of its
+  advice, so that a test suite that fails on `console.error` fails only on misuse.
   A test spies on the matching method (`silenceErrors` / `silenceWarnings`, testing.md 10.2).
 - **A missing owner throws; a misplaced part warns.** A part rendered outside its Root throws,
   in every build, one sentence: `` `<Component>.<Part> must be rendered inside a

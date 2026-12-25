@@ -25312,3 +25312,27 @@ Production-build bench (esbuild minified, `NODE_ENV=production`, Playwright head
 Grid mount is about 27% faster in Chromium and about 20% in Firefox (one Firefox run of 445 was
 noise: its rounds ranged 307 to 555); sort is a little faster; pick and arrow are unchanged
 (within noise). In ms.
+
+## 2026-12-25, #250: audit of every development message; React's practice restated
+
+Architect's audit at the product owner's request. The rule (conventions 9.5, first bullet) and
+its application are the entry "2026-12-01, #250"; this entry checks the whole source against it
+again, after Listbox, Tree, TagGroup, Grid, Meter, `selectionMode` and `CSPProvider` were added.
+
+- **Inventory.** `memo/architect/250-inventory.md` lists every development message call site
+  in `packages/ui/src`, one row each (file and line, helper, message, level now, level by the
+  rule), with the mechanical reading of the rule and how the list was produced. 198 call
+  sites: 175 `console.error`, 23 `console.warn`.
+- **Result: no message changes level.** The deprecated `multiple` alias is advice (a deprecated
+  name that still works); a prop that changed after mount (`useMountFixed`, `CSPProvider`'s
+  `inlineStyles` included) is an error. Both already were.
+- **Rule text amended** (9.5, first bullet). It said React "draws the same line". It does not:
+  on `facebook/react` `main`, `ReactDOMUnknownPropertyHook.js`,
+  `ReactControlledValuePropTypes.js`, `ReactDOMInput.js`, `ReactFiberBeginWork.js` and
+  `ReactAct.js` log only with `console.error` (advice such as an unknown DOM prop included),
+  and the only `console.warn` calls found are the three renamed-lifecycle deprecations in
+  `ReactStrictModeWarnings.js`. The bullet now says that the library agrees with React on
+  misuse and on deprecations and is deliberately wider with `console.warn`, and it names the
+  mount-fixed case as always an error.
+- **Consumers.** No release note: nothing changed level. The notes of 0.1.0-beta.7 list the
+  messages that moved.
