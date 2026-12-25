@@ -671,3 +671,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-25 dev/279 merged (07c39260); #278 #279 closed. Unreleased: never-shown popup focus fix. Remaining: writer-267 on dev/267.
 2026-12-25 #267 merged (docs rewrite + SKILL.md + prose-style.md, agents point to it), closed. Filed #325 (script-driven opens). Unreleased: never-shown popup focus fix, docs rewrite. Next: ask user - release beta.24.
 2026-12-25 0.1.0-beta.24 RELEASED (popup focus fix, docs rewrite). Suggested next: #325.
+2026-12-25 User approved #325 investigation + proposal: arch-325.
