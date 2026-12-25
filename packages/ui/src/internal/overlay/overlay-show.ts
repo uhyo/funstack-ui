@@ -56,8 +56,8 @@ export interface PopupFlags {
    * where the dismissal put it) and by the apply effect's quiet show (a popup that comes back
    * with no container being shown, after a boundary or a panel, conventions 3.9.16.3); put back by
    * a show the platform blocked (3.9.2.3). HoverCard's `quietShow` does not set it: it is applied
-   * where the flag is read (`usePopoverPopup`). Cleared by a commit with committed `false` (the fact was adopted, or anything else
-   * closed it: a later show is a new open).
+   * where the flag is read (`usePopoverPopup`). Cleared by a commit with committed `false` (the
+   * fact was adopted, or anything else closed it: a later show is a new open).
    */
   readonly markQuiet: () => void;
   readonly clearQuiet: () => void;

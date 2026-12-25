@@ -8,7 +8,7 @@ import type { RefObject } from "react";
 import type { ContentFocusProbeHook } from "./content-focus-probe.js";
 import { useLatest } from "../use-latest.js";
 import { decideApply } from "./apply-decision.js";
-import type { ApplyDecision } from "./apply-decision.js";
+import type { ApplyDecision, ApplyFacts } from "./apply-decision.js";
 import { createLayerGate, LayerGateContext } from "./layer-gate.js";
 import type { NestedLayer, OwnLayerGate, WhenHidden } from "./layer-gate.js";
 import type { CloseHold } from "./overlay-popup.js";
@@ -275,19 +275,18 @@ export function useApplyOpenState<Popup extends HTMLElement>(
     const settled = (): boolean =>
       (!ctx.pending && ctx.latestInFlight() === null) || ctx.latestIntent() === ctx.deferred;
     // What the popup needs now, from this run's committed `open` and the state read at the call.
-    const decide = (isSettled: boolean, layerShown: boolean): ApplyDecision =>
+    const decide = (now: Pick<ApplyFacts, "settled" | "layerShown">): ApplyDecision =>
       decideApply({
         open: ctx.deferred,
         stillOpen: gate.stillOpen(),
-        settled: isSettled,
         shown: isShown(element),
         awaitingClose: flags.awaitingClose(),
-        layerShown,
         hiddenByLayerShow,
+        ...now,
       });
     const settledNow = settled();
     const layerShown = (): boolean => outer === null || outer.isShown();
-    let decision = decide(settledNow, layerShown());
+    let decision = decide({ settled: settledNow, layerShown: layerShown() });
     if (decision === "step-out") {
       // The library's hide, the popups inside first; then it comes back right after the layer's
       // show (`"queue"`). A popup that closes when hidden was closed by that step out, not stepped
@@ -296,7 +295,7 @@ export function useApplyOpenState<Popup extends HTMLElement>(
       // that report decides again (a controlled parent that refuses it re-runs this with the
       // popup hidden).
       gate.stepOut(true);
-      decision = decide(settledNow, layerShown());
+      decision = decide({ settled: settledNow, layerShown: layerShown() });
     }
     if (decision === "show") {
       // Shown with no container being shown: a return (after a boundary or a panel that hid it)
@@ -308,7 +307,7 @@ export function useApplyOpenState<Popup extends HTMLElement>(
         // The layer is shown now. Settled as this run found it: a dispatch since then commits,
         // and the run of that commit cancels this. Not shown once its close was reported since
         // this run (as the `rejoin` below, #277).
-        if (element.isConnected && decide(true, true) === "show") {
+        if (element.isConnected && decide({ settled: true, layerShown: true }) === "show") {
           // Shown with its container: as the container is shown; a panel that opens brings
           // back what returns quietly (#259).
           showNow(element, outer.showingQuietly() || (outer.returnsQuietly() && gate.returning()));
@@ -365,7 +364,7 @@ export function useApplyOpenState<Popup extends HTMLElement>(
       // Decided again, its layer shown: a step out or a closing walk since this run may have
       // closed the popup and reported it (closes when hidden, #263). Until the report's commit
       // decides, it is not shown again (#277).
-      if (decide(settled(), true) === "show") {
+      if (decide({ settled: settled(), layerShown: true }) === "show") {
         showNow(element, quiet);
       } else if (isShown(element)) {
         gate.quietly(quiet, () => gate.rejoinNested());
