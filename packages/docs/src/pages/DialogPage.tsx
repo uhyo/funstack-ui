@@ -176,7 +176,9 @@ export function DialogPage() {
             <code>close()</code> and <code>requestClose()</code> are dismissals.
           </strong>{" "}
           <code>onOpenChange(false)</code> is called with <code>{'reason: "dismiss"'}</code> and the{" "}
-          <code>returnValue</code> that the script passed.
+          <code>returnValue</code> that the script passed. A <code>showModal()</code> or{" "}
+          <code>show()</code> right after <code>close()</code> in the same task is ignored, and the
+          dialog stays closed.
         </li>
         <li>
           <strong>

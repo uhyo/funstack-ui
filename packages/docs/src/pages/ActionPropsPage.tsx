@@ -501,10 +501,20 @@ type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: De
         with <code>popovertarget</code>, <code>commandfor</code> or <code>interestfor</code>. It is{" "}
         <code>{'"platform"'}</code> for a script that calls <code>showPopover()</code>,{" "}
         <code>showModal()</code> or <code>show()</code>. You can therefore count the opens with{" "}
-        <code>{'"activate"'}</code> to know how often the controls are used. The exception is a
-        script that clicks such a button or passes it as the <code>source</code> of{" "}
-        <code>showPopover()</code>, which counts as the button.
+        <code>{'"activate"'}</code> to know how often the controls are used. There are two
+        exceptions:
       </p>
+      <ul>
+        <li>
+          A script that clicks such a button, or passes it as the <code>source</code> of{" "}
+          <code>showPopover()</code>, counts as the button.
+        </li>
+        <li>
+          A <code>popovertarget</code> or <code>interestfor</code> button inside the shadow tree of
+          a custom element has the reason <code>{'"platform"'}</code>, because the library cannot
+          see that button. A <code>commandfor</code> button there has <code>{'"activate"'}</code>.
+        </li>
+      </ul>
       <p>
         When a popup closes, a script has the reason <code>{'"dismiss"'}</code>, because the browser
         reports <code>hidePopover()</code> and <code>close()</code> as it reports Escape.
