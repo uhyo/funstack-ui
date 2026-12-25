@@ -25383,3 +25383,43 @@ the feedback in #267. No behaviour changes; rules and comments only.
   gives `["docs", "src"]`). No test pins the order of Tree `open` or of Grid's `value`.
 - The lists of set-valued components in 2.2 and 3.1 now include Listbox, Tree and Grid.
 - The agent skill (`skills/funstack-ui-knowledge/SKILL.md`) states both rules in one line.
+
+## 2026-12-25, #278: a popup a boundary hid before its first show is not a return (`dev/279`)
+
+Rows for the two gaps of `memo/reviewer/review-270-a4.md`, and a bug one of them exposed. Changed:
+`nested-popups.md` 3 and 4.1.
+
+- **Bug fixed.** A popup committed open but never shown, waiting in a closed panel, was marked
+  "returning" when a boundary around it hid (`markReturning()` at the boundary check looked only
+  at the committed open), so its first show when the panel opened moved no focus. 4.1 already
+  said that a popup shown for the first time is an open. `markReturning()` now also needs the
+  popup to have been shown since it was last committed closed (the library's show, or a run that
+  found it shown: a native open before hydration).
+- **G2 (RET2) is reachable**, for a popup that was shown: a controlled Popover hidden by a script
+  whose handler hides the boundary inside that hide and refuses the fact. Its own re-show is
+  quiet through `quietNextShow` anyway; the mark is what keeps the popup it brings back (a
+  non-modal Dialog inside it) from taking focus at the reveal.
+- **G1.** STP1 is observable only for a popup hidden once: a second walk that finds a closing
+  popup hidden resets `stepped`, which is why the "review of #259, S1" row in
+  `container-step-out.browser.test.tsx` no longer held it (NavigationMenu panels close when
+  hidden since #263). The new row uses a boundary.
+- **Correction** to "2026-12-05, #270 A4": `quietNextShow` has two kinds of writer, not three: a
+  fact hide (`reportFact`) and the apply effect's quiet show (a blocked show puts it back, #307).
+  HoverCard's `quietShow` is applied where the flag is read and never sets it.
+
+## 2026-12-25, #279: the apply effect's decision is a pure function (`dev/279`)
+
+Rank 5 of `memo/architect/refactor-audit-2.md`, deferred from #270. No behaviour change. Changed:
+`internal-hooks.md` (the module map).
+
+- `internal/overlay/apply-decision.ts` `decideApply(facts)` gives `"show"`, `"queue"`,
+  `"step-out"`, `"hide"` or `"nothing"` for the committed open, the close reported since, settled,
+  shown, `awaitingClose`, the enclosing layer shown and `hiddenByLayerShow`. Its table test covers
+  all 128 combinations, each by exactly one row.
+- The apply effect, the queued show and the `rejoin`, which each restated part of the condition,
+  ask it. The effect asks twice in one place, after a step out (the audit's stop rule allows one
+  such place).
+- The queued show passes `settled: true`, as before: it never re-read it, since a change of it
+  re-runs the effect, which cancels the entry.
+- Not in the function: the quietness of a show (it depends on who shows the popup, and the
+  `rejoin` needs it for a shown popup too), the walks after the decision, and every effect.

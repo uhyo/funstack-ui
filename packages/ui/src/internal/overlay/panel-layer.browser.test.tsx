@@ -445,6 +445,50 @@ describe("a panel inside a popup, and a panel's CSS close (#259)", () => {
     expect(onOpenChange).not.toHaveBeenCalled();
   });
 
+  it("a popup whose close is still held when its panel closes and opens again is not shown again (#279)", async () => {
+    // The panel opens with no commit of the popup: its `rejoin` decides alone, and must see that
+    // the request in flight asks for the close (conventions 3.9.15).
+    let resolve = () => {};
+    render(
+      <Collapsible.Root defaultOpen>
+        <Collapsible.Trigger>More</Collapsible.Trigger>
+        <Collapsible.Panel data-testid="panel">
+          <Popover.Root
+            defaultOpen
+            openChangeAction={async (open) => {
+              if (!open) await new Promise<void>((r) => (resolve = r));
+            }}
+          >
+            <Popover.Trigger>Dates</Popover.Trigger>
+            <Popover.Popup data-testid="inner">
+              <Popover.Title>Dates</Popover.Title>
+              <Popover.Close data-testid="close">Close</Popover.Close>
+            </Popover.Popup>
+          </Popover.Root>
+        </Collapsible.Panel>
+      </Collapsible.Root>,
+    );
+    await settle(() => expect(isShown(query("inner"))).toBe(true));
+    await act(async () => byId("close").click());
+    await flushFor(50);
+    // Held: the popup stays until the action settles.
+    expect(isShown(query("inner"))).toBe(true);
+    const details = byId("panel").closest("details")!;
+    await act(async () => {
+      details.open = false;
+    });
+    await settle(() => expect(isShown(query("inner"))).toBe(false));
+    await flushFor(50);
+    await act(async () => {
+      details.open = true;
+    });
+    await flushFor(50);
+    expect(isShown(query("inner"))).toBe(false);
+    await act(async () => resolve());
+    await flushFor(50);
+    expect(isShown(query("inner"))).toBe(false);
+  });
+
   it("during the panel's CSS close animation the popup is already out", async () => {
     addStyle(`
       details { interpolate-size: allow-keywords; }

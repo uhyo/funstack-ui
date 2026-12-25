@@ -7,6 +7,8 @@ import { use, useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import type { ContentFocusProbeHook } from "./content-focus-probe.js";
 import { useLatest } from "../use-latest.js";
+import { decideApply } from "./apply-decision.js";
+import type { ApplyDecision, ApplyFacts } from "./apply-decision.js";
 import { createLayerGate, LayerGateContext } from "./layer-gate.js";
 import type { NestedLayer, OwnLayerGate, WhenHidden } from "./layer-gate.js";
 import type { CloseHold } from "./overlay-popup.js";
@@ -222,7 +224,7 @@ export function useApplyOpenState<Popup extends HTMLElement>(
       // leaves the popup in the top layer under `display: none`.
       // Step out (the popups inside first); its listeners are already detached, the echo rules
       // of the step out cover that. Committed open, it comes back when the effects reconnect,
-      // without moving focus.
+      // without moving focus, unless it was never shown (`markReturning`).
       gate.stepOut(false);
       gate.markReturning();
       return;
@@ -272,74 +274,58 @@ export function useApplyOpenState<Popup extends HTMLElement>(
     // `openChangeAction` has settled while React still holds its transition.
     const settled = (): boolean =>
       (!ctx.pending && ctx.latestInFlight() === null) || ctx.latestIntent() === ctx.deferred;
-    if (settled()) {
-      let shown = isShown(element);
-      if (
-        ctx.deferred &&
-        shown &&
-        hiddenByLayerShow &&
-        outer !== null &&
-        !outer.isShown() &&
-        !flags.awaitingClose()
-      ) {
-        // Still shown from before inside a layer that is hidden (a `keepMounted` container that
-        // closed and is opening again): its show would hide this popup and the `toggle` would be
-        // a dismissal. Step out (the library's hide, the popups inside first) and come back right
-        // after it, as below.
-        gate.stepOut(true);
-        shown = isShown(element);
-      }
-      // A popup that closes when hidden was closed by that step out, not stepped out (#263,
-      // review N1): reported, `open` cleared; the commit of that report decides again (a
-      // controlled parent that refuses it re-runs this with the popup hidden). Neither shown
-      // nor queued here, so the container's show cannot bring it back with initial focus first.
-      const closedByStepOut = ctx.deferred && !shown && !gate.stillOpen();
-      if (ctx.deferred && !shown && !closedByStepOut) {
-        // Hidden, but its `toggle` / `close` event has not arrived yet: wait for it.
-        if (!flags.awaitingClose()) {
-          if (outer === null || outer.isShown()) {
-            // Shown with no container being shown: a return (after a boundary or a panel that
-            // hid it) moves no focus (conventions 3.9.16); otherwise an open, with initial focus.
-            showNow(element, gate.returning());
-          } else {
-            // Inside a layer that is not shown yet (it opens in this commit, its layout effect
-            // runs after this one): show right after it, or its show would hide this popup.
-            // Cancelled by the next run of this effect, which decides again.
-            cancel = outer.afterShow(() => {
-              // Not once its close was reported since this run (as the `rejoin` below, #277).
-              if (
-                gate.stillOpen() &&
-                element.isConnected &&
-                !isShown(element) &&
-                !flags.awaitingClose()
-              ) {
-                // Shown with its container: as the container is shown; a panel that opens brings
-                // back what returns quietly (#259).
-                showNow(
-                  element,
-                  outer.showingQuietly() || (outer.returnsQuietly() && gate.returning()),
-                );
-              }
-            });
-          }
+    // What the popup needs now, from this run's committed `open` and the state read at the call.
+    const decide = (now: Pick<ApplyFacts, "settled" | "layerShown">): ApplyDecision =>
+      decideApply({
+        open: ctx.deferred,
+        stillOpen: gate.stillOpen(),
+        shown: isShown(element),
+        awaitingClose: flags.awaitingClose(),
+        hiddenByLayerShow,
+        ...now,
+      });
+    const settledNow = settled();
+    const layerShown = (): boolean => outer === null || outer.isShown();
+    let decision = decide({ settled: settledNow, layerShown: layerShown() });
+    if (decision === "step-out") {
+      // The library's hide, the popups inside first; then it comes back right after the layer's
+      // show (`"queue"`). A popup that closes when hidden was closed by that step out, not stepped
+      // out (#263, review N1): reported, no longer `stillOpen()`, so neither shown nor queued here,
+      // and the container's show cannot bring it back with initial focus first. The commit of
+      // that report decides again (a controlled parent that refuses it re-runs this with the
+      // popup hidden).
+      gate.stepOut(true);
+      decision = decide({ settled: settledNow, layerShown: layerShown() });
+    }
+    if (decision === "show") {
+      // Shown with no container being shown: a return (after a boundary or a panel that hid it)
+      // moves no focus (conventions 3.9.16); otherwise an open, with initial focus.
+      showNow(element, gate.returning());
+    } else if (decision === "queue" && outer !== null) {
+      // Cancelled by the next run of this effect, which decides again.
+      cancel = outer.afterShow(() => {
+        // The layer is shown now. Settled as this run found it: a dispatch since then commits,
+        // and the run of that commit cancels this. Not shown once its close was reported since
+        // this run (as the `rejoin` below, #277).
+        if (element.isConnected && decide({ settled: true, layerShown: true }) === "show") {
+          // Shown with its container: as the container is shown; a panel that opens brings
+          // back what returns quietly (#259).
+          showNow(element, outer.showingQuietly() || (outer.returnsQuietly() && gate.returning()));
         }
-      } else if (!ctx.deferred && shown && !flags.awaitingClose()) {
-        // (Not while a hide the library did not start is under way, conventions 3.9.3: the fact
-        // told at its `beforetoggle` commits in the middle of it, the popup still reads as shown,
-        // and a `hidePopover()` there would end the hide with no `toggle` at all.)
-        // The library's own hide: the `toggle` / `close` listener recognises it by the echo
-        // marker and reports nothing.
-        ctx.recordCloseIntent(undefined);
-        // What is shown inside steps out before the layer's own hide (#258, #259; conventions
-        // 3.9.16): a popover's `hidePopover()` would hide the `auto` popovers inside it as
-        // dismissals ("hide all popovers until"), and a nested modal dialog closed after a dialog
-        // container would restore focus to an element inside the closed container (focus on
-        // `<body>`); closed first, focus goes back into the container, and the container's own
-        // hide returns it to the container's opener. A submenu is closed instead.
-        gate.closeNested();
-        flags.markLibraryClose();
-        hide(element);
-      }
+      });
+    } else if (decision === "hide") {
+      // The library's own hide: the `toggle` / `close` listener recognises it by the echo
+      // marker and reports nothing.
+      ctx.recordCloseIntent(undefined);
+      // What is shown inside steps out before the layer's own hide (#258, #259; conventions
+      // 3.9.16): a popover's `hidePopover()` would hide the `auto` popovers inside it as
+      // dismissals ("hide all popovers until"), and a nested modal dialog closed after a dialog
+      // container would restore focus to an element inside the closed container (focus on
+      // `<body>`); closed first, focus goes back into the container, and the container's own
+      // hide returns it to the container's opener. A submenu is closed instead.
+      gate.closeNested();
+      flags.markLibraryClose();
+      hide(element);
     }
     // Content that unmounted while the popup stays open (not a close): forget it.
     if (ctx.deferred && isShown(element)) probe.forget();
@@ -375,16 +361,10 @@ export function useApplyOpenState<Popup extends HTMLElement>(
       // Asked by the enclosing layer's show, or by a panel that opens: as that layer shows.
       const quiet =
         outer !== null && (outer.showingQuietly() || (outer.returnsQuietly() && gate.returning()));
-      // `stillOpen()`, not only this run's committed `open`: a step out or a closing walk since
-      // this run may have closed the popup and reported it (closes when hidden, #263). Until the
-      // report's commit decides, it is not shown again (#277; `closedByStepOut` above).
-      if (
-        ctx.deferred &&
-        gate.stillOpen() &&
-        settled() &&
-        !isShown(element) &&
-        !flags.awaitingClose()
-      ) {
+      // Decided again, its layer shown: a step out or a closing walk since this run may have
+      // closed the popup and reported it (closes when hidden, #263). Until the report's commit
+      // decides, it is not shown again (#277).
+      if (decide({ settled: settled(), layerShown: true }) === "show") {
         showNow(element, quiet);
       } else if (isShown(element)) {
         gate.quietly(quiet, () => gate.rejoinNested());

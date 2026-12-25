@@ -49,13 +49,15 @@ export interface PopupFlags {
    */
   readonly takeReplayed: () => boolean;
   /**
-   * `quietNextShow`: the next show moves no focus (no initial focus, `inert` for the call). Marked
-   * by its three writers: a fact that hid the popup (the next show, while the fact is not
-   * adopted, is the re-open of a dismissal a controlled parent refused, conventions 3.9.4, which
-   * leaves focus where the dismissal put it), and the apply effect's show of a popup that comes
-   * back with no container being shown (a return after a boundary or a panel, conventions
-   * 3.9.16.3). Cleared by a commit with committed `false` (the fact was adopted, or anything else
-   * closed it: a later show is a new open).
+   * `quietNextShow`: the next show moves no focus (no initial focus, `inert` for the call). Set
+   * by a fact hide (`reportFact`: Dialog's `close`, a popover part's closing `beforetoggle` or
+   * `toggle`, the report with no event; the next show, while the fact is not adopted, is the
+   * re-open of a dismissal a controlled parent refused, conventions 3.9.4, which leaves focus
+   * where the dismissal put it) and by the apply effect's quiet show (a popup that comes back
+   * with no container being shown, after a boundary or a panel, conventions 3.9.16.3); put back by
+   * a show the platform blocked (3.9.2.3). HoverCard's `quietShow` does not set it: it is applied
+   * where the flag is read (`usePopoverPopup`). Cleared by a commit with committed `false` (the
+   * fact was adopted, or anything else closed it: a later show is a new open).
    */
   readonly markQuiet: () => void;
   readonly clearQuiet: () => void;

@@ -851,6 +851,36 @@ describe("Grid: row selection (grid.md 4)", () => {
     );
   });
 
+  it("the emitted value keeps its own order: picks, a range and select-all are appended (conventions 3.1)", async () => {
+    const user = setupUser();
+    const action = vi.fn<(next: string[], details: GridMultipleValueChangeDetails) => void>();
+    render(
+      <Members
+        members={MEMBERS.slice(0, 7)}
+        selectionMode="multiple"
+        defaultValue={["m5"]}
+        valueChangeAction={action}
+      />,
+    );
+    await user.click(cell("m1", 2));
+    expect(action.mock.lastCall![0]).toEqual(["m5", "m1"]);
+    await user.click(cell("m4", 2));
+    expect(action.mock.lastCall![0]).toEqual(["m5", "m1", "m4"]);
+    // A range upwards from the last pick: its new values come in document order.
+    await user.keyboard("{Shift>}");
+    await user.click(cell("m2", 2));
+    await user.keyboard("{/Shift}");
+    expect(action.mock.lastCall![0]).toEqual(["m5", "m1", "m4", "m2", "m3"]);
+    expect(action.mock.lastCall![1].added).toEqual(["m2", "m3"]);
+    key("a", { ctrlKey: true });
+    const all = ["m5", "m1", "m4", "m2", "m3", "m0", "m6"];
+    expect(action.mock.lastCall![0]).toEqual(all);
+    expect(action.mock.lastCall![1].added).toEqual(["m0", "m6"]);
+    // `removed` is in value order.
+    key("a", { ctrlKey: true });
+    expect(action.mock.lastCall![1].removed).toEqual(all);
+  });
+
   it("Shift+ArrowUp onto the header row moves without selecting it", () => {
     render(<Members selectionMode="multiple" />);
     act(() => cell("m0", 1).focus());
