@@ -165,7 +165,11 @@ export interface OwnLayerGate extends LayerGate, NestedLayer {
    * 8.2): unless it comes back with its container's show, its next show moves no focus.
    */
   readonly returning: () => boolean;
-  /** A boundary hid the popup while open (nested-popups.md 3): it returns, as after a step out. */
+  /**
+   * A boundary hid the popup while open (nested-popups.md 3): it returns, as after a step out,
+   * also when something else had hidden it already (a refused fact). Not one that was never shown
+   * since it was committed open (it waits in a closed panel): its first show is an open (4.1).
+   */
   readonly markReturning: () => void;
   /**
    * Whether the owner's apply effect is connected (set by each run, cleared by its cleanup), for
@@ -323,6 +327,9 @@ export function createLayerGate<Popup extends HTMLElement>(
   let committed = false;
   let open = false;
   let returning = false;
+  // Shown at some point since it was last committed closed (`markReturning`): by the library's
+  // show, or found shown by a run (a popup opened natively before hydration).
+  let wasShown = false;
   let effectsConnected = false;
   const element = (): Popup | null => {
     const current = popupRef.current ?? seen;
@@ -400,6 +407,9 @@ export function createLayerGate<Popup extends HTMLElement>(
       if (!next) {
         stepped = false;
         returning = false;
+        wasShown = false;
+      } else if (isShown()) {
+        wasShown = true;
       }
     },
     stillOpen: () => open,
@@ -408,7 +418,7 @@ export function createLayerGate<Popup extends HTMLElement>(
     },
     returning: () => returning,
     markReturning: () => {
-      if (open) returning = true;
+      if (open && wasShown) returning = true;
     },
     effectsConnected: () => effectsConnected,
     setEffectsConnected: (next) => {
@@ -425,6 +435,7 @@ export function createLayerGate<Popup extends HTMLElement>(
     shown: () => {
       stepped = false;
       returning = false;
+      wasShown = true;
     },
     showingQuietly: () => quiet,
     returnsQuietly: () => false,

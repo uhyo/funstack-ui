@@ -37,9 +37,10 @@ const isDev = process.env.NODE_ENV !== "production";
 export interface CheckboxGroupValueChangeDetails<V extends string = string> extends ActionDetails {
   /**
    * `"activate"`: the user toggled an Item or a Parent (click, Space, label click; `event` is the
-   * native `click`). `"platform"`: the browser changed the checked boxes itself: a form reset
-   * (`event` is the `reset` event), or clicks before hydration / Firefox form-state restoration
-   * found at mount (`event` is `undefined`).
+   * native `click`). `"platform"`: the checked boxes changed with no user event the library saw:
+   * a form reset (`event` is the `reset` event), or a value found at mount (`event` is
+   * `undefined`), which clicks before hydration or the browser restoring the form may have
+   * caused.
    */
   readonly reason: ChangeReason;
   /** Values this dispatch checked, in document order of their Items (values with no Item last). */

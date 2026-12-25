@@ -469,6 +469,20 @@ describe("Tree (jsdom)", () => {
       expect(row("src")).toHaveAttribute("aria-expanded", "false");
     });
 
+    it("the emitted open value is in the order the branches opened (conventions 3.1)", async () => {
+      const action = vi.fn<OpenAction>();
+      const user = setupUser();
+      render(<Files defaultOpen={["docs"]} openChangeAction={action} />);
+      await user.click(ind("src"));
+      expect(action.mock.lastCall![0]).toEqual(["docs", "src"]);
+      await user.click(ind("src/lib"));
+      expect(action.mock.lastCall![0]).toEqual(["docs", "src", "src/lib"]);
+      // Closed and opened again: last.
+      await user.click(ind("docs"));
+      await user.click(ind("docs"));
+      expect(action.mock.lastCall![0]).toEqual(["src", "src/lib", "docs"]);
+    });
+
     it("selectionMode none: a click on a branch Row opens or closes it; a leaf's click does nothing", async () => {
       const action = vi.fn<OpenAction>();
       render(<Files openChangeAction={action} />);
@@ -985,6 +999,20 @@ describe("Tree (jsdom)", () => {
       expect(last.added).toEqual([]);
       expect(last.removed).toEqual(["src/lib/b.ts"]);
       expect("valid" in last).toBe(false);
+    });
+
+    it("multiple: the emitted value keeps its own order, picks appended (conventions 3.1)", async () => {
+      const action = vi.fn<MultiAction>();
+      const user = setupUser();
+      render(
+        <Files selectionMode="multiple" defaultValue={["README.md"]} valueChangeAction={action} />,
+      );
+      await user.click(row("docs"));
+      expect(action.mock.lastCall![0]).toEqual(["README.md", "docs"]);
+      await user.click(row("src"));
+      expect(action.mock.lastCall![0]).toEqual(["README.md", "docs", "src"]);
+      await user.click(row("docs"));
+      expect(action.mock.lastCall![0]).toEqual(["README.md", "src"]);
     });
 
     it("Shift+click ranges across levels; a closed branch's items are not in it", async () => {

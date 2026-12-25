@@ -20,6 +20,7 @@ import {
   settle,
   sleep,
 } from "../../__tests__/browser-helpers.js";
+import { Collapsible } from "../../collapsible/index.js";
 import { Combobox } from "../../combobox/index.js";
 import { Dialog } from "../../dialog/index.js";
 import { HoverCard } from "../../hover-card/index.js";
@@ -385,6 +386,121 @@ describe("a popup that came back after a boundary (#259)", () => {
     expect(isShown(query("inner"))).toBe(false);
     expect(byId("inner-trigger")).not.toHaveAttribute("data-open");
     expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("closed through its state while hidden, opened again after the reveal: an open, with initial focus (review of #259, S1; #278)", async () => {
+    const inner = { setOpen: (_open: boolean) => {} };
+    function Controlled() {
+      const [open, setOpen] = useState(true);
+      inner.setOpen = setOpen;
+      return (
+        <Popover.Root open={open} onOpenChange={setOpen}>
+          <Popover.Trigger data-testid="inner-trigger">Dates</Popover.Trigger>
+          <Popover.Popup data-testid="inner">
+            <Popover.Title>Dates</Popover.Title>
+            <button type="button">Apply</button>
+          </Popover.Popup>
+        </Popover.Root>
+      );
+    }
+    render(<Panels hider="the value" inner={<Controlled />} />);
+    await settle(() => expect(isShown(query("inner"))).toBe(true));
+    await select("the value", "b");
+    await settle(() => expect(isShown(query("inner"))).toBe(false));
+    await act(async () => inner.setOpen(false));
+    await select("the value", "a");
+    await flushFor(50);
+    expect(isShown(query("inner"))).toBe(false);
+    byId("tab-a").focus();
+    await act(async () => inner.setOpen(true));
+    await settle(() => expect(isShown(query("inner"))).toBe(true));
+    // The step out ended with the committed close: this is no return.
+    expect(byId("inner").contains(document.activeElement)).toBe(true);
+  });
+
+  it("hidden by a script, the boundary hidden inside that hide, the dismissal refused: what is open inside it comes back without moving focus too (#278)", async () => {
+    // At the end-of-commit check the popup is committed open but hidden already (its hide was not
+    // a step out): the reveal is a return all the same, for the dialog inside it as well.
+    const onOpenChange = vi.fn<OnOpenChange>();
+    const onDialog = vi.fn<OnOpenChange>();
+    const boundary = { setHidden: (_hidden: boolean) => {} };
+    function Host() {
+      const [hidden, setHidden] = useState(false);
+      boundary.setHidden = setHidden;
+      return (
+        <>
+          <button type="button" data-testid="elsewhere">
+            Elsewhere
+          </button>
+          <Activity mode={hidden ? "hidden" : "visible"}>
+            <Popover.Root
+              open
+              onOpenChange={(open, details) => {
+                onOpenChange(open, details);
+                flushSync(() => setHidden(true));
+              }}
+            >
+              <Popover.Trigger data-testid="inner-trigger">Dates</Popover.Trigger>
+              <Popover.Popup data-testid="inner">
+                <Popover.Title>Dates</Popover.Title>
+                <Dialog.Root defaultOpen modal={false} onOpenChange={onDialog}>
+                  <Dialog.Popup data-testid="dialog">
+                    <Dialog.Title>Details</Dialog.Title>
+                    <button type="button">OK</button>
+                  </Dialog.Popup>
+                </Dialog.Root>
+              </Popover.Popup>
+            </Popover.Root>
+          </Activity>
+        </>
+      );
+    }
+    render(<Host />);
+    await settle(() => {
+      expect(isShown(query("inner"))).toBe(true);
+      expect(isShown(query("dialog"))).toBe(true);
+    });
+    await act(async () => byId("inner").hidePopover());
+    await flushFor(50);
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    expect(isShown(query("inner"))).toBe(false);
+    expect(isShown(query("dialog"))).toBe(false);
+    byId("elsewhere").focus();
+    await act(async () => boundary.setHidden(false));
+    await settle(() => {
+      expect(isShown(query("inner"))).toBe(true);
+      expect(isShown(query("dialog"))).toBe(true);
+    });
+    await flushFor(50);
+    expect(document.activeElement).toBe(byId("elsewhere"));
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    expect(onDialog).not.toHaveBeenCalled();
+  });
+
+  it("open in a closed panel, never shown, when a boundary hides and shows it: a first open when the panel opens, with initial focus (#278)", async () => {
+    const collapsible = { setOpen: (_open: boolean) => {} };
+    function Section() {
+      const [open, setOpen] = useState(false);
+      collapsible.setOpen = setOpen;
+      return (
+        <Collapsible.Root open={open} openChangeAction={setOpen}>
+          <Collapsible.Trigger>More</Collapsible.Trigger>
+          <Collapsible.Panel>{POPOVER.render(() => {})}</Collapsible.Panel>
+        </Collapsible.Root>
+      );
+    }
+    render(<Panels hider="the value" inner={<Section />} />);
+    await flushFor(50);
+    expect(isShown(query("inner"))).toBe(false);
+    await select("the value", "b");
+    await flushFor(50);
+    await select("the value", "a");
+    await flushFor(50);
+    expect(isShown(query("inner"))).toBe(false);
+    byId("tab-a").focus();
+    await act(async () => collapsible.setOpen(true));
+    await settle(() => expect(isShown(query("inner"))).toBe(true));
+    expect(byId("inner").contains(document.activeElement)).toBe(true);
   });
 
   it("two levels (a Popover in a Popover in the panel): both back, the inner on top, focus unchanged", async () => {

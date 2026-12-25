@@ -25312,3 +25312,114 @@ Production-build bench (esbuild minified, `NODE_ENV=production`, Playwright head
 Grid mount is about 27% faster in Chromium and about 20% in Firefox (one Firefox run of 445 was
 noise: its rounds ranged 307 to 555); sort is a little faster; pick and arrow are unchanged
 (within noise). In ms.
+
+## 2026-12-25, #250: audit of every development message; React's practice restated
+
+Architect's audit at the product owner's request. The rule (conventions 9.5, first bullet) and
+its application are the entry "2026-12-01, #250"; this entry checks the whole source against it
+again, after Listbox, Tree, TagGroup, Grid, Meter, `selectionMode` and `CSPProvider` were added.
+
+- **Inventory.** `memo/architect/250-inventory.md` lists every development message call site
+  in `packages/ui/src`, one row each (file and line, helper, message, level now, level by the
+  rule), with the mechanical reading of the rule and how the list was produced. 198 call
+  sites: 175 `console.error`, 23 `console.warn`.
+- **Result: no message changes level.** The deprecated `multiple` alias is advice (a deprecated
+  name that still works); a prop that changed after mount (`useMountFixed`, `CSPProvider`'s
+  `inlineStyles` included) is an error. Both already were.
+- **Rule text amended** (9.5, first bullet). It said React "draws the same line". It does not:
+  on `facebook/react` `main`, `ReactDOMUnknownPropertyHook.js`,
+  `ReactControlledValuePropTypes.js`, `ReactDOMInput.js`, `ReactFiberBeginWork.js` and
+  `ReactAct.js` log only with `console.error` (advice such as an unknown DOM prop included),
+  and the only `console.warn` calls found are the three renamed-lifecycle deprecations in
+  `ReactStrictModeWarnings.js`. The bullet now says that the library agrees with React on
+  misuse and on deprecations and is deliberately wider with `console.warn`, and it names the
+  mount-fixed case as always an error.
+- **Consumers.** No release note: nothing changed level. The notes of 0.1.0-beta.7 list the
+  messages that moved.
+
+## 2026-12-25, #267: `"platform"` redefined; multiple values stay arrays, with one order rule
+
+Two decisions by the user on the architect's proposals (`memo/architect/267-notes.md`), from
+the feedback in #267. No behaviour changes; rules and comments only.
+
+- **`"platform"` stays the reason of a change found at mount; its definition changes**
+  (conventions 2.2, the reason table; the `ChangeReason` JSDoc in `internal/types.ts`; the
+  `reason` JSDoc of Checkbox, Switch, RadioGroup, CheckboxGroup, Accordion and Collapsible).
+  Old: "The browser changed the state ... Never a user gesture", which contradicted its own
+  list (an interaction before hydration is a user gesture). New: the state changed in the
+  browser and the library saw no user event for it; the reason names what the library
+  observed, not who caused the change.
+  - The user's first preference was `"activate"` for a change made before hydration. Not
+    taken, because at mount the library has a DOM state and no event, and the same state has
+    causes that are not the user. Measured in Chromium and Firefox: a closed `<details>` is
+    open after loading a URL whose fragment or text fragment points into it; Firefox restores
+    `checked` and typed text on reload. Assumed, not tested: autofill; WebKit.
+  - Options not taken: `"activate"` for the overlays only (always true there, but "before
+    hydration" would have two answers); a fifth reason.
+- **A multiple value stays `readonly V[]` in and a fresh `V[]` out, in all eight components;
+  no `Set`** (conventions 3.1). The user had suggested `Set` / `ReadonlySet`. Reasons for the
+  array: a `Set` also iterates in an order, so the order question stays wherever the app
+  renders the value or a form posts it; the order is visible in Combobox chips, MultiSelect's
+  Trigger and `formData.getAll`; `JSON.stringify` turns a `Set` into `{}` with no type error,
+  and the library tells consumers to persist `details.added` / `details.removed`. Measured:
+  React Flight carries a `Set` both ways (`react-server-dom` 19.3.1), so serialisation to a
+  Server Function was not the obstacle; 3,000 `includes` calls on a 3,000-item value take
+  15.9 ms against 0.2 ms for `Set.has` (Node), which is why 3.1 now says to build
+  `new Set(value)` for lookups. Accepting `Iterable<V>` was rejected: a string is an
+  `Iterable<string>`.
+- **The order rule** (conventions 3.1, new paragraph and table): order is never part of the
+  value's meaning to the library; the emitted arrays are in document order for a group
+  (Accordion, ToggleGroup, CheckboxGroup) and in the value's own order, new values appended,
+  for a collection (Listbox, Combobox, MultiSelect, Tree `value` and `open`, Grid). This
+  records what the code does; the proposal's wording ("document order for independent
+  toggles") was wrong for `Tree.Root`'s `open`, which is appended in the order the branches
+  opened. Verified per component: `sortByOrder` / `useItemOrder` in the three group Roots
+  with their tests (`accordion.test.tsx` "lists open items in document order",
+  `toggle-group.test.tsx` "next in document order", `checkbox-group.test.tsx` "Root state
+  value is in document order"); `useMultipleSelection` (an insertion-ordered `Set`, `[...next]`)
+  in Combobox, MultiSelect, Listbox, Tree and Grid, with `listbox.test.tsx` "next is in pick
+  order" and `combobox-multiple.browser.test.tsx` "in pick order"; `Tree.Root`'s open set
+  (`applyPatch` on a `Set`, `[...next]`), checked with a throwaway row (open "docs" then "src"
+  gives `["docs", "src"]`). No test pins the order of Tree `open` or of Grid's `value`.
+- The lists of set-valued components in 2.2 and 3.1 now include Listbox, Tree and Grid.
+- The agent skill (`skills/funstack-ui-knowledge/SKILL.md`) states both rules in one line.
+
+## 2026-12-25, #278: a popup a boundary hid before its first show is not a return (`dev/279`)
+
+Rows for the two gaps of `memo/reviewer/review-270-a4.md`, and a bug one of them exposed. Changed:
+`nested-popups.md` 3 and 4.1.
+
+- **Bug fixed.** A popup committed open but never shown, waiting in a closed panel, was marked
+  "returning" when a boundary around it hid (`markReturning()` at the boundary check looked only
+  at the committed open), so its first show when the panel opened moved no focus. 4.1 already
+  said that a popup shown for the first time is an open. `markReturning()` now also needs the
+  popup to have been shown since it was last committed closed (the library's show, or a run that
+  found it shown: a native open before hydration).
+- **G2 (RET2) is reachable**, for a popup that was shown: a controlled Popover hidden by a script
+  whose handler hides the boundary inside that hide and refuses the fact. Its own re-show is
+  quiet through `quietNextShow` anyway; the mark is what keeps the popup it brings back (a
+  non-modal Dialog inside it) from taking focus at the reveal.
+- **G1.** STP1 is observable only for a popup hidden once: a second walk that finds a closing
+  popup hidden resets `stepped`, which is why the "review of #259, S1" row in
+  `container-step-out.browser.test.tsx` no longer held it (NavigationMenu panels close when
+  hidden since #263). The new row uses a boundary.
+- **Correction** to "2026-12-05, #270 A4": `quietNextShow` has two kinds of writer, not three: a
+  fact hide (`reportFact`) and the apply effect's quiet show (a blocked show puts it back, #307).
+  HoverCard's `quietShow` is applied where the flag is read and never sets it.
+
+## 2026-12-25, #279: the apply effect's decision is a pure function (`dev/279`)
+
+Rank 5 of `memo/architect/refactor-audit-2.md`, deferred from #270. No behaviour change. Changed:
+`internal-hooks.md` (the module map).
+
+- `internal/overlay/apply-decision.ts` `decideApply(facts)` gives `"show"`, `"queue"`,
+  `"step-out"`, `"hide"` or `"nothing"` for the committed open, the close reported since, settled,
+  shown, `awaitingClose`, the enclosing layer shown and `hiddenByLayerShow`. Its table test covers
+  all 128 combinations, each by exactly one row.
+- The apply effect, the queued show and the `rejoin`, which each restated part of the condition,
+  ask it. The effect asks twice in one place, after a step out (the audit's stop rule allows one
+  such place).
+- The queued show passes `settled: true`, as before: it never re-read it, since a change of it
+  re-runs the effect, which cancels the entry.
+- Not in the function: the quietness of a show (it depends on who shows the popup, and the
+  `rejoin` needs it for a shown popup too), the walks after the decision, and every effect.

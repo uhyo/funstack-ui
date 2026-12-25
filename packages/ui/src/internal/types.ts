@@ -97,8 +97,11 @@ export type UrgentHandler<Details extends ActionDetails = ActionDetails> = (
  *   `beforetoggle` event (a popover). On an overlay Root most
  *   such closes are facts, reported to `onOpenChange`, not to `openChangeAction`
  *   (conventions 3.9.5).
- * - `"platform"`: the browser changed the state itself: find-in-page, a form reset (`event` is
- *   the `reset` event), or interaction before hydration found at mount (`event` is `undefined`).
+ * - `"platform"`: the state changed in the browser and the library saw no user event for it. A
+ *   change the browser made (find-in-page, a form reset, restored or autofilled form state, a
+ *   link into a closed section), and also anything the user did before the page was hydrated:
+ *   the library finds the result at mount and cannot tell which it was. `details.event` is the
+ *   platform's own event (`reset`, `toggle`, `beforematch`), or `undefined` at mount.
  * - `"timeout"`: the library's own timer closed the component; no user gesture and no platform
  *   event (`event` is `undefined`). Toast's auto-dismiss is the only user.
  */
