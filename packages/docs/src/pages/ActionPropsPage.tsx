@@ -558,8 +558,9 @@ type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: De
       </p>
       <p>
         Any action prop puts the change back in a transition, even a synchronous action. An{" "}
-        <code>action</code> on the part that causes the change does the same: for example, a{" "}
-        <code>Menu.Item</code> with an <code>action</code> closes its menu in a transition.
+        <code>action</code> on the part that causes the change also makes it wait: for example, a{" "}
+        <code>Menu.Item</code> with an <code>action</code> closes its menu only when that action has
+        resolved.
       </p>
 
       <h3 id="after-await">
