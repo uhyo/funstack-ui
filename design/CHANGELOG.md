@@ -25601,7 +25601,8 @@ settled or corrected; each rule is edited in place.
   `keepMounted` layer now ran for all four pairs of Popover and Dialog. The calls and the states
   are as written, but "the layer's show brings it back with it" was wrong: nothing shows the
   inner popup again. A dialog that was already in the top layer therefore stays below a dialog
-  container that opens later. Not changed (the case is unsupported, and it was so before); the
+  container that opens later, with focus in the container, and one Escape closes both (Chromium
+  and Firefox). Not changed (the case is unsupported, and it was so before); the
   text says it.
 - **The JS-free reason is read at the opening `beforetoggle`** (16.6 item 2), not at the
   `toggle`: the record of a `command` has to be consumed there in any case, and both events carry
