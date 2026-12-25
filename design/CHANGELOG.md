@@ -25423,3 +25423,27 @@ Rank 5 of `memo/architect/refactor-audit-2.md`, deferred from #270. No behaviour
   re-runs the effect, which cancels the entry.
 - Not in the function: the quietness of a show (it depends on who shows the popup, and the
   `rejoin` needs it for a shown popup too), the walks after the decision, and every effect.
+
+## 2026-12-25, #267: two gaps in the rules of the entry above (found by the docs writer)
+
+Rules only; no behaviour changes.
+
+- **Conventions 2.2, new paragraph before "Channel and `reason` are independent": for an
+  overlay's open, `"activate"` does not promise a user event.** The entry above defined
+  `"platform"` as "no user event seen", which read as if `"activate"` always had one. It does
+  not: an open the library did not start is cancelled and routed as an `"activate"` request,
+  and on the popover-based overlays that includes a script's `showPopover()`. This was already
+  the rule of `design/components/popover.md` (2.2, and the cause table of 7: "a consumer's
+  invoker button, script `showPopover()`, interest") and of `usePopoverPopup`'s
+  `beforetoggle` listener, and the shared suite pins it ("a foreign open is cancelled and
+  dispatched with its event", run for Popover, Menu, Combobox, MultiSelect, NavigationMenu and
+  HoverCard with a script `showPopover()`, and for Dialog, AlertDialog and Drawer with a
+  foreign `show-modal` command). The conventions now say it.
+- **Left open, reported to the product owner, not decided here.** (1) The close side calls a
+  script's `hidePopover()` a `"dismiss"` ("a close no user caused through this component"),
+  while a script's `showPopover()` is an `"activate"`; (2) no design section says what a
+  script's `showModal()` or `show()` on a library-mode Dialog does (only the `show-modal`
+  command is routed).
+- **Conventions 3.1: a Slider with several thumbs is named as not a set.** Its value is an
+  array too, but a tuple: one number per Thumb, position is the thumb's `index`, ascending.
+  The set rules (set comparison, emitted order, `added` / `removed`) do not apply to it.
