@@ -8,11 +8,12 @@ export function PendingOptimisticPage() {
   return (
     <DocPage
       title="Pending & optimistic state"
-      description="A state owner keeps a committed, an optimistic and a pending value. Triggers render the optimistic value, content regions the committed one, and data-pending marks an action in flight."
+      description="While an action runs, a component has a committed, an optimistic and a pending value. Triggers show the optimistic value, content regions the committed one, and data-pending marks what is waiting."
     >
       <p className="page-intro">
-        Every component that owns state keeps three values for it. Knowing which part of the
-        component shows which value is the key to styling FUNSTACK UI.
+        Every component that owns state keeps three values for it: a committed value, an optimistic
+        value and a pending flag. To style a component, you need to know which of its parts shows
+        which value.
       </p>
 
       <h3 id="terms">Terms</h3>
@@ -27,87 +28,100 @@ export function PendingOptimisticPage() {
             id: "state-owner",
             term: "State owner",
             definition:
-              "The part that holds a piece of state, runs its [action](/concepts/action-props#action) in a transition and decides when the state is committed. For a compound component it is usually the `Root`; a single-element component (a Toggle, a Switch) owns its own state.",
+              "The part that holds a piece of state, runs its [action](/concepts/action-props#action) and decides when the state is committed. In a component with several parts it is usually the `Root`. A component with a single element, such as a Toggle, owns its own state.",
           },
           {
             id: "trigger",
             term: "Trigger",
             definition:
-              "A part the user acts on to change the state: a button, a tab, a summary, a checkbox. Some components have a part literally named `Trigger`; the concept is wider than that name.",
+              "A part that the user acts on to change the state, such as a button, a tab, a summary or a checkbox. Some components have a part named `Trigger`, but the term covers more than those.",
           },
           {
             id: "pure-trigger",
             term: "Pure trigger",
             definition:
-              "A trigger whose action changes no state of its own: it runs a task (save, close, confirm). See [A second click while pending](#second-click).",
+              "A trigger that changes no state of its own. It runs a task, such as saving, closing or confirming. See [A second click while pending](#second-click).",
           },
           {
             id: "content-region",
             term: "Content region (panel)",
             definition:
-              "A part that shows the content belonging to a state rather than letting the user change it: the content of the selected tab, of an open accordion item, of an open dialog. The docs call it a **panel** when the part is named `Panel`.",
+              "A part that shows the content belonging to a state, such as the content of the selected tab or of an open dialog. The docs call it a **panel** when the part is named `Panel`.",
           },
           {
             id: "committed",
             term: "Committed value",
             definition:
-              "The value the application has accepted: the controlled prop, or, uncontrolled, the internal state written after the action succeeded (at once, when there is no action prop). Content regions read it through `useDeferredValue`, so new content that suspends keeps the old content on screen whether the change was a transition or an urgent write.",
+              "The value that the application has accepted. For a controlled component, it is the controlled prop. For an uncontrolled one, it is the component's own state, written after the action succeeded, or at once if there is no action prop. Content regions show the committed value.",
           },
           {
             id: "optimistic",
             term: "Optimistic value",
             definition:
-              "The value the user asked for, shown before the action has finished. It is React's `useOptimistic` over the committed value, set at the start of the action.",
+              "The value that the user asked for, shown before the action has finished. The library implements it with React's `useOptimistic`.",
           },
           {
             id: "pending",
             term: "Pending",
             definition:
-              "True while an action dispatched through a component is in flight, from the user's interaction until the render that ends it has committed (including a Suspense wait). It is the pending flag of the transition that runs the action: the state owner's, or a pure trigger's own. On a state owner it is also true while its content regions have not caught up with a change made without an action (the deferred render is running, or the new content suspends). Field and Form read the form channel (`useFormStatus`) instead.",
+              "True from the user's interaction until the render that ends the action has committed, including any Suspense wait. A change without an action is pending too, while its content region is not ready yet. The exceptions are Field and Form, which are pending while the form submits, as `useFormStatus` reports it.",
           },
           {
             id: "rollback",
             term: "Rollback",
             definition:
-              "The optimistic value falling back to the committed one when the action ends without the new value being committed (it rejected, or a controlled parent did not adopt it).",
+              "The return from the optimistic value to the committed one. It happens when the action ends and the new value is not committed, because the action rejected or because a controlled component's value was not adopted.",
           },
         ]}
       />
 
       <h3>Triggers are optimistic, content is committed</h3>
       <p>
-        Triggers render the optimistic value, so the user sees their click land at once. Content
-        regions render the committed value. This rule follows from how React works, not from taste.
-        An optimistic update renders synchronously, and a synchronous render that suspends shows the
-        nearest Suspense fallback. If a content region followed the optimistic value, choosing
-        content that loads data would flash a fallback. Because content regions follow the committed
-        value, the old content stays on screen while the new one loads, the trigger already shows
-        the new choice, and the state owner and the trigger are marked pending. When the data is
-        ready, the content swaps in one commit.
+        A trigger shows the optimistic value, so the user sees their click take effect at once. A
+        content region shows the committed value, so the old content stays on screen while the new
+        content loads. During that time, the state owner and the trigger are marked pending. When
+        the new content is ready, it replaces the old content in one commit.
+      </p>
+      <p>
+        The two differ because of how React handles Suspense. React renders an optimistic update
+        synchronously, and a synchronous render that suspends shows the nearest Suspense fallback.
+        If a content region followed the optimistic value, every choice that loads data would flash
+        a fallback.
       </p>
       <ConceptExample component="Tabs" href="/components/tabs">
+        <p>A Tabs has all three kinds of parts:</p>
+        <ul>
+          <li>
+            <code>Tabs.Root</code> is the state owner.
+          </li>
+          <li>
+            <code>Tabs.Tab</code> and <code>Tabs.Indicator</code> show the optimistic selection. A
+            Tab exposes it as <code>aria-selected</code> and <code>data-selected</code>.
+          </li>
+          <li>
+            <code>Tabs.Panel</code> is the content region, and shows the committed selection.
+          </li>
+        </ul>
         <p>
-          In Tabs, <code>Tabs.Tab</code> and <code>Tabs.Indicator</code> are triggers and show the
-          optimistic selection (<code>aria-selected</code>, <code>data-selected</code>);{" "}
-          <code>Tabs.Panel</code> is the content region and shows the committed selection;{" "}
-          <code>Tabs.Root</code> is the state owner. In the tabs below, switching waits for an 800
-          ms save. The indicator and the tab colour move at once (optimistic); the panel changes
-          when the save resolves (committed). Every third save fails and everything rolls back.
+          In the tabs below, each switch waits for a save. The indicator and the tab colour move at
+          once, and the panel changes when the save resolves. Every third save fails, and everything
+          rolls back.
         </p>
         <Example file="TabsSaved.tsx" css="tabs.css">
           <TabsSaved />
         </Example>
       </ConceptExample>
-      <p>Two consequences for triggers:</p>
+      <p>This has two consequences for triggers:</p>
       <ul>
         <li>
-          Content rendered from a trigger's state (its <code>children</code> function) must not
-          suspend, or must have its own Suspense boundary.
+          Content that a trigger's <code>children</code> function renders must not suspend, unless
+          it has its own Suspense boundary.
         </li>
         <li>
-          The optimistic flip is a synchronous commit and never starts a view transition. Animate
-          trigger visuals with a CSS <code>transition</code> on the data attribute (see{" "}
-          <a href="/concepts/transitions#what-animates-when">What animates when</a>).
+          A <code>{"<ViewTransition>"}</code> does not animate a trigger, because an optimistic
+          update is a synchronous commit. Animate the trigger with a CSS <code>transition</code> on
+          its data attribute. See{" "}
+          <a href="/concepts/transitions#what-animates-when">What animates when</a>.
         </li>
       </ul>
       <p>
@@ -120,43 +134,41 @@ export function PendingOptimisticPage() {
       </h3>
       <ul>
         <li>
-          <strong>On the state owner</strong> while its transition is pending, or while its content
-          regions have not caught up with a change made without an action prop (new content that
-          suspends). It does not show an action that is pending elsewhere in the app for such a
-          change.
+          <strong>On the state owner</strong>, while its action is pending or while its content
+          region is not ready. If the change has no action, an action that is pending elsewhere in
+          the app does not count.
         </li>
         <li>
-          <strong>On the trigger the user is waiting on</strong>: the one whose optimistic value
-          differs from the committed one, or that started the action. Decorative parts that follow
-          the trigger (an indicator) may mirror it.
+          <strong>On the trigger that the user is waiting for.</strong> That is the trigger that
+          started the action, or the one whose optimistic value differs from the committed one. A
+          decorative part that follows the trigger, such as an indicator, may have it too.
         </li>
         <li>
-          <strong>On a part that asked its owner to close</strong> (a <code>Dialog.Close</code>,{" "}
-          <code>Popover.Close</code>, <code>Drawer.Close</code>, an AlertDialog Cancel or Action, a
-          closing <code>Menu.Item</code>): from the click until that close has committed, with or
-          without an <code>action</code> of its own. The Trigger may be out of sight under a modal
-          backdrop. Without an <code>action</code> the part is never <code>aria-disabled</code>:
-          nothing of its own is ignored.
+          <strong>On a part that closes its popup</strong>, such as a <code>Dialog.Close</code>, an{" "}
+          <code>AlertDialog.Action</code> or a closing <code>Menu.Item</code>. It has{" "}
+          <code>data-pending</code> from the click until the popup has closed, whether or not it has
+          an <code>action</code>. This shows the user that the click was heard, even if the Trigger
+          is out of sight behind a modal dialog. Without an <code>action</code>, the part never gets{" "}
+          <code>aria-disabled</code>.
         </li>
         <li>
-          <strong>Never on content regions.</strong> A content region shows the committed value or
-          nothing; it is never "in between". To dim the old content while the next one loads, select
-          through the state owner.
+          <strong>Never on a content region.</strong> A content region shows either the committed
+          value or nothing. To dim the old content while the next one loads, select through the
+          state owner.
         </li>
         <li>
-          <strong>Never for a fact.</strong> A <a href="/concepts/action-props#fact">fact</a>, a
-          change that had already happened when the library heard of it (a popup dismissed with
-          Escape or a click outside), is reported to an <code>on*</code> handler and is not awaited,
-          so nothing is pending for it: the popup, <code>data-open</code> and the committed state
-          all change at once (
-          <a href="/concepts/browser-owned-state#requests-and-facts">Requests and facts</a>).
+          <strong>Never for a fact.</strong> A <a href="/concepts/action-props#fact">fact</a> is a
+          change that has already happened, such as a popup that the user dismissed with Escape. The
+          popup, <code>data-open</code> and the committed state all change at once, so nothing is
+          pending. See{" "}
+          <a href="/concepts/browser-owned-state#requests-and-facts">Requests and facts</a>.
         </li>
       </ul>
       <p>
-        The same names exist in the function props (<code>className</code>, <code>style</code>,{" "}
-        <code>children</code> as a function of state): <code>state.pending</code>, and the state's
-        own name such as <code>state.pressed</code>, <code>state.selected</code> or{" "}
-        <code>state.open</code>.
+        The <code>className</code>, <code>style</code> and <code>children</code> props also accept a
+        function of the part's state, and the same values are available there. The pending flag is{" "}
+        <code>state.pending</code>. The value has the state's own name, such as{" "}
+        <code>state.pressed</code>, <code>state.selected</code> or <code>state.open</code>.
       </p>
       <ConceptExample component="Tabs" href="/components/tabs">
         <p>
@@ -173,97 +185,124 @@ export function PendingOptimisticPage() {
 
       <h3 id="second-click">A second click while pending</h3>
       <p>
-        A trigger that changes state takes every click: a second click on a pending trigger is a new
-        intent, the optimistic value follows it, and the latest intent wins (see{" "}
-        <a href="/concepts/action-props#overlapping-actions">Overlapping actions</a>). A{" "}
-        <a href="#pure-trigger">pure trigger</a> has no value to protect, so what a second click,
-        Enter or Space does while its own action is pending is its <code>whilePending</code> prop:
+        A trigger that changes a state takes every click. A second click on a pending trigger is a
+        new request: the optimistic value follows it, and the latest one wins. See{" "}
+        <a href="/concepts/action-props#overlapping-actions">Overlapping actions</a>.
+      </p>
+      <p>
+        A <a href="#pure-trigger">pure trigger</a> has no value to change. Its{" "}
+        <code>whilePending</code> prop decides what a second click, Enter or Space does while its
+        own action is pending:
       </p>
       <ul>
         <li>
-          <code>"run"</code>: the activation runs the action again, in the same transition. The part
-          shows <code>data-pending</code> until every run has settled, and is not{" "}
-          <code>aria-disabled</code>: it still acts.
+          <code>{'"run"'}</code> runs the action again. The part shows <code>data-pending</code>{" "}
+          until every run has settled. It does not get <code>aria-disabled</code>, because it still
+          acts.
         </li>
         <li>
-          <code>"ignore"</code>: the activation starts nothing and its default action (a link's
-          navigation, a form submission, a command) is cancelled. The part renders{" "}
-          <code>aria-disabled="true"</code> for as long as it shows <code>data-pending</code>, so a
-          screen-reader user who presses again hears that it is unavailable.
+          <code>{'"ignore"'}</code> drops the activation and cancels its default action, such as a
+          link's navigation or a form submission. The part has <code>{'aria-disabled="true"'}</code>{" "}
+          for as long as it has <code>data-pending</code>, so a screen reader announces it as
+          unavailable.
+        </li>
+      </ul>
+      <p>The default depends on whether the library does something after your action:</p>
+      <ul>
+        <li>
+          <strong>
+            <code>{'"run"'}</code> when it does not.
+          </strong>{" "}
+          For example, a <code>Button</code> runs your action on every click, because only you know
+          whether two overlapping runs are a mistake, as for Save, or the point, as for a counter.
+        </li>
+        <li>
+          <strong>
+            <code>{'"ignore"'}</code> when it closes something.
+          </strong>{" "}
+          For example, a <code>Dialog.Close</code> closes its dialog, a <code>Menu.Item</code> its
+          menu and a <code>Toast.Action</code> its toast. The first click already leads to that
+          close, so a second one is dropped. If you turn the close off with{" "}
+          <code>{"closeOnActivate={false}"}</code>, the default is <code>{'"run"'}</code> again.
         </li>
       </ul>
       <p>
-        The default follows <strong>who owns the action</strong>. Where the action is yours alone (a{" "}
-        <code>Button</code>), every click runs, as with React's own <code>useTransition</code>: only
-        you know whether two overlapping runs are a bug (Save) or the point (a counter). Where the
-        library acts after your action (a <code>Dialog.Close</code> or <code>Popover.Close</code>{" "}
-        closes its overlay, a <code>Menu.Item</code> closes its menu, a <code>Toast.Action</code>{" "}
-        closes its toast), a second activation is ignored: the first one already ends in that close.
-        Switch the library's close off (<code>{"closeOnActivate={false}"}</code>) and the item or
-        action becomes yours, so it runs every activation again. Either way the prop overrides the
-        default, and no part is ever natively disabled, so focus stays where it is. A closing part
-        in <code>"run"</code> mode closes once, when its last run has settled, and only if the
-        latest run resolved: a rejection leaves the overlay, menu or toast open, as it does in{" "}
-        <code>"ignore"</code> mode.
+        A closing part with <code>{'whilePending="run"'}</code> closes once, when its last run has
+        settled. It closes only if the latest run resolved. In either mode, a rejection leaves the
+        dialog, menu or toast open.
       </p>
+      <p>No part is ever natively disabled while pending, so focus stays where it is.</p>
       <ConceptExample component="Button" href="/components/button">
         <p>
-          A counter wants every click; a Save must not run twice. Opt the Save in to{" "}
-          <code>"ignore"</code>:
+          A counter needs every click. A Save must not run twice, so it opts in to{" "}
+          <code>{'"ignore"'}</code>:
         </p>
         <CodeBlock>{`<Button action={async () => { await incrementOnServer(); }}>+1</Button>  // every click runs
 <Button action={save} whilePending="ignore">Save</Button>                // one save at a time`}</CodeBlock>
         <p>
-          In <code>"run"</code> mode the runs overlap, and their errors follow{" "}
-          <a href="/concepts/action-props#overlapping-actions">the usual rule</a>: the latest run's
-          rejection reaches the Error Boundary, an older run's goes to <code>reportError</code>. For
-          runs that must happen one after another, each seeing the previous result, use{" "}
-          <code>useActionState</code> and call its dispatch from the action.
+          With <code>{'"run"'}</code>, the runs overlap, and their errors follow{" "}
+          <a href="/concepts/action-props#overlapping-actions">the usual rule</a>. If the latest run
+          rejects, its error reaches the Error Boundary. The error of an older run goes to{" "}
+          <code>reportError</code>.
+        </p>
+        <p>
+          If the runs must happen one after another, each with the result of the one before, use{" "}
+          <code>useActionState</code> and call its dispatch function from the action.
         </p>
       </ConceptExample>
 
       <h3>Rollback</h3>
       <p>
-        If the action rejects, or a controlled parent does not adopt the new value, the optimistic
-        value falls back to the committed one when the transition ends. Nothing has to be undone by
-        hand: uncontrolled state is only written after success.
+        When an action ends and the new value is not committed, the optimistic value rolls back to
+        the committed one. This happens when the action rejects, or when you do not adopt the value
+        of a controlled component. You have nothing to undo by hand, because an uncontrolled
+        component writes its state only after success.
       </p>
 
       <h3>Assistive technology</h3>
       <p>
-        ARIA state on a trigger (<code>aria-pressed</code>, <code>aria-selected</code>, a native
-        input's checked state) follows the optimistic value, so screen reader users get the same
-        immediate feedback as sighted users. Where HTML gives the state to a native element that
-        cannot carry the ARIA attribute, assistive technology hears the committed state and the
-        optimistic data attribute is visual only; the component page says so when that applies (for
-        example <a href="/components/accordion">Accordion</a>). The same holds for the trigger of a
-        popup and for the Combobox input: assistive technology hears whether the popup is shown, and{" "}
-        <code>data-open</code> is the optimistic state (see{" "}
-        <a href="/concepts/browser-owned-state#popup-triggers">Triggers of a popup</a>).
+        The ARIA state of a trigger, such as <code>aria-pressed</code> or <code>aria-selected</code>
+        , follows the optimistic value. The checked state of a native input does too. Screen reader
+        users therefore get the same immediate feedback as sighted users.
+      </p>
+      <p>
+        The exception is a state that HTML gives to a native element on which the ARIA attribute is
+        not allowed. Assistive technology then hears the committed state, and the optimistic data
+        attribute is only visual. For example, this applies to an{" "}
+        <a href="/components/accordion">Accordion</a>, and the component's page says so.
+      </p>
+      <p>
+        A popup's trigger and the input of a Combobox are similar: assistive technology hears
+        whether the popup is shown, while <code>data-open</code> is the optimistic state. See{" "}
+        <a href="/concepts/browser-owned-state#popup-triggers">Triggers of a popup</a>.
       </p>
 
       <h3 id="testing">Testing pending state</h3>
       <p>
-        A <a href="#trigger">trigger</a> whose label depends on <code>pending</code> changes its
-        accessible name while the action runs. A query by role and name then stops matching halfway
-        through the test: the button named "Close" is named "Closing…" while it is pending, so an
-        assertion on its <code>data-pending</code> waits for an element the query no longer finds.
-        Playwright locators run their query again on every use, so they hit this every time. A
-        Testing Library query returns the element itself, so an element you queried before the click
-        stays usable.
+        A trigger whose label depends on <code>pending</code> changes its accessible name while the
+        action runs. For example, a button named "Close" becomes "Closing…". A query by role and
+        name then stops matching in the middle of the test.
       </p>
-      <p>Two ways to keep the name stable:</p>
+      <p>
+        A Playwright locator is affected every time, because it runs its query again on each use. In
+        Testing Library, a query returns the element itself, so an element that you queried before
+        the click stays usable.
+      </p>
+      <p>You can keep the name stable in two ways:</p>
       <ul>
         <li>
-          Keep the pending indicator out of the name: a label that does not change, plus an{" "}
+          Keep the pending indicator out of the name. Use a label that does not change, and add an{" "}
           <code>aria-hidden</code> spinner while <code>pending</code>.
         </li>
         <li>
-          Name the trigger with an <code>aria-label</code> that does not change, and match that name
-          in the test.
+          Give the trigger an <code>aria-label</code> that does not change, and match that name in
+          the test.
         </li>
       </ul>
-      <p>For example, the second way on a Popover's Close button, tested with Playwright:</p>
+      <p>
+        This example uses an <code>aria-label</code> on a Popover's Close button, tested with
+        Playwright:
+      </p>
       <CodeBlock>{`// The name stays "Close" while the label reads "Closing…".
 <Popover.Close aria-label="Close" action={save}>
   {({ pending }) => (pending ? "Closing…" : "Close")}

@@ -3,7 +3,7 @@ import { Callout } from "../components/Callout.js";
 import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
-import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
+import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { HoverCardMentions } from "../examples/HoverCardMentions.js";
 import { HoverCardRepos } from "../examples/HoverCardRepos.js";
 import { ACTION_WAITS, functionProps, renderProp } from "./shared-props.js";
@@ -12,34 +12,38 @@ export function HoverCardPage() {
   return (
     <DocPage
       title="HoverCard"
-      description="A rich preview that appears when the user rests the pointer on a link or focuses it: the open is a transition, so the content loads on interest and the card appears when it is ready; every close is a fact."
+      description="A rich preview that appears when the user rests the pointer on a link or focuses it: the content loads when the user shows interest, and the card appears when it is ready."
     >
       <p className="page-intro">
-        A preview card for a link: the pointer rests on it, or keyboard focus does, and after a
-        delay a card appears next to it. Unlike a <a href="/components/tooltip">Tooltip</a> the card
-        may hold links and buttons and is not the link's name or description; unlike a{" "}
-        <a href="/components/popover">Popover</a> nothing is clicked to open it, and opening never
-        moves focus. Showing interest starts a transition: <code>openChangeAction(true)</code> is
-        awaited, the content mounts inside it and may suspend, and the link is{" "}
-        <code>data-pending</code> meanwhile. If the user moves on before the data arrives, the open
-        is cancelled and the card never appears. Fifty mentions on a page render fifty empty
-        popovers and fetch nothing until one is hovered.
+        A HoverCard is a preview card for a link. It appears after a delay when the pointer rests on
+        the link, or when keyboard focus reaches it. The card may contain links and buttons.
+      </p>
+      <p>
+        Two other components are close to it. A <a href="/components/tooltip">Tooltip</a> is a name
+        or a description, and has no controls. A <a href="/components/popover">Popover</a> opens on
+        a click and takes the focus. A HoverCard never takes the focus when it opens.
+      </p>
+      <p>
+        Opening is a transition, so the content can load when the user shows interest. The link has{" "}
+        <code>data-pending</code> meanwhile. If the user moves on before the data arrives, the card
+        never appears. A closed card does not render its content, so a page can have many of them
+        and fetch nothing.
       </p>
 
       <Example file="HoverCardMentions.tsx" css="hover-card.css">
         <HoverCardMentions />
       </Example>
       <p>
-        Hover a mention or Tab to it: the first time, the link shows a dotted underline while the
-        profile loads, then the card appears complete. Loading starts on <code>pointerenter</code>{" "}
-        and <code>focus</code>, while the 600 ms delay runs, through the Trigger's own event props.
+        Hover a mention, or Tab to it. The first time, the link shows a dotted underline while the
+        profile loads, and then the card appears. The example starts loading on{" "}
+        <code>pointerenter</code> and <code>focus</code>, during the 600 ms delay.
       </p>
 
       <Callout kind="warning" title="Supplementary content only">
         <p>
-          A touch user never sees the card (a tap follows the link), a screen reader user may never
-          open it, and a keyboard user may Tab past before the delay. Whatever the card offers, its
-          buttons included, must also be reachable where the link leads.
+          Some users never see the card: a tap on a touch screen follows the link, and a keyboard
+          user may Tab past it before the delay. Everything in the card, including its buttons, must
+          also be available on the page that the link opens.
         </p>
       </Callout>
 
@@ -56,29 +60,29 @@ export function HoverCardPage() {
 </HoverCard.Root>`}</CodeBlock>
       <ul>
         <li>
-          <strong>Render the Popup right after the Trigger.</strong> Tab from the link then enters
-          the open card in every engine, and Tab from the card's last control continues with what
-          follows the link. Root renders no DOM, so the parts need not be siblings.
+          <strong>Render the Popup right after the Trigger.</strong> Tab then goes from the link
+          into the open card, and from the last control of the card to what follows the link. Root
+          renders no DOM, so the parts need not be siblings.
         </li>
         <li>
           <strong>
-            Inside running text, render a <code>&lt;span&gt;</code> card:
+            Inside running text, render a <code>{"<span>"}</code> card
           </strong>{" "}
-          <code>render={"{<span />}"}</code> with phrasing content only (<code>img</code>,{" "}
-          <code>a</code>, <code>button</code>, <code>span</code>), laid out with CSS: a{" "}
-          <code>&lt;div&gt;</code> cannot follow a link inside a <code>&lt;p&gt;</code>. The other
-          valid shape puts the Popup after the paragraph; Safari then does not put the card next in
-          the Tab order when other focusable content sits between link and card.
+          with <code>{"render={<span />}"}</code>, because a <code>{"<div>"}</code> cannot be inside
+          a <code>{"<p>"}</code>. Its content must be phrasing content, such as <code>img</code>,{" "}
+          <code>a</code>, <code>button</code> and <code>span</code>. You can also put the Popup
+          after the paragraph. In Safari, the card is then not next in the Tab order if there is
+          something focusable in between.
         </li>
         <li>
-          <strong>The Trigger is a link</strong> (or a router link through <code>render</code>), or
-          a button whose click opens nothing of this kind. The card opens on interest only; the
-          click is yours, and a press on the Trigger closes the card. A button that should open the
-          same content on click is a <a href="/components/popover">Popover</a>.
+          <strong>The Trigger is a link</strong>, or a router link through <code>render</code>. A
+          click on it follows the link and closes the card. A button works too, if its click does
+          something else. For a button that opens the content on a click, use a{" "}
+          <a href="/components/popover">Popover</a>.
         </li>
         <li>
-          No Close, Title, Description or Arrow part, no Portal. One Trigger per Root; a card shared
-          by many Triggers is not offered (unmounted content makes many Roots cheap).
+          <strong>One Trigger per Root.</strong> Many Triggers cannot share a card. Use one Root for
+          each: a closed card costs little, because its content is not mounted.
         </li>
       </ul>
 
@@ -90,19 +94,19 @@ export function HoverCardPage() {
             "Hover (not touch) or keyboard focus (`:focus-visible`) held for `delay`",
             "`openChangeAction(true)`",
             '`"activate"`',
-            "the `pointerenter` or `focus` event (flagged path: the `beforetoggle` of the platform's interest show)",
+            "the `pointerenter` or `focus` event (the `beforetoggle` with `experimental_interestFor`)",
           ],
           [
             "Lost interest, Escape or a press while the open is still pending",
             "`openChangeAction(false)`",
             '`"dismiss"`',
-            "the `pointerleave`, `blur`, `focusout`, `loseinterest`, `keydown` or `pointerdown`",
+            "the event that ended the interest, such as `pointerleave`, `blur` or `keydown`",
           ],
           [
             "Lost interest while shown: the pointer left the link and the card, or focus left both, for `closeDelay`",
             "`onOpenChange(false)`",
             '`"dismiss"`',
-            "the event that began the close delay (`pointerup` after a text selection dragged out); `loseinterest` on the flagged path",
+            "the event that began the close delay",
           ],
           ["Escape while shown", "`onOpenChange(false)`", '`"dismiss"`', "the `keydown`"],
           [
@@ -127,42 +131,39 @@ export function HoverCardPage() {
       />
       <ul>
         <li>
-          <strong>The latest event wins.</strong> Any leave starts the close delay and any enter
-          cancels it, as in Chromium's own interest handling: a card opened by keyboard focus closes
-          when the pointer crosses it and leaves, and a card whose button you clicked closes when
-          the pointer leaves.
+          <strong>The latest event wins.</strong> Any leave starts the close delay, and any enter
+          cancels it. For example, a card that keyboard focus opened closes when the pointer crosses
+          it and leaves.
         </li>
         <li>
-          <strong>Every close the user causes is a fact.</strong> It is urgent: an unrelated action
-          pending elsewhere in the app cannot keep the card over the page after the user left it. A
-          controlled parent cannot veto it; keeping <code>open={"{true}"}</code> re-shows the card,
-          without moving focus.
+          <strong>Every close by the user is a fact.</strong> It happens at once, even while an
+          action is pending elsewhere in the app. You cannot refuse it: if you keep{" "}
+          <code>{"open={true}"}</code>, the card is shown again, without moving the focus.
         </li>
         <li>
-          <strong>No open until fresh interest.</strong> After Escape, after a press on the link and
-          after the library returned focus to it, nothing opens the card until the pointer leaves
-          and comes back, or focus leaves and returns.
+          <strong>A closed card needs fresh interest.</strong> After Escape or a press on the link,
+          nothing opens the card until the pointer leaves and comes back, or the focus leaves and
+          returns.
         </li>
         <li>
-          <strong>Nesting.</strong> A card never closes anything by opening (<code>manual</code>),
-          and it follows its link in the DOM, so inside a modal Dialog, a Popover or a Menu it is
-          not inert and a press in it is no light dismiss of the outer popup. A Menu, Popover or
-          Tooltip opened from inside the card keeps it open, and so does a nested card.
+          <strong>Nesting.</strong> A card that opens never closes another popup. It also works
+          inside a modal Dialog, a Popover or a Menu, and a press in it does not close them. A Menu,
+          Popover, Tooltip or HoverCard that opens from inside the card keeps the card open.
         </li>
       </ul>
 
       <h4 id="surroundings-hide">When what is around it hides</h4>
       <p>
-        The pointer or focus on the Trigger holds the card open, so it does not come back with its
-        surroundings. When the Dialog, Drawer or Popover it is in closes (<code>keepMounted</code>{" "}
-        or not), an Accordion or Collapsible panel around it closes, a tab switches away, a{" "}
-        <code>&lt;Suspense&gt;</code> fallback is shown again over it or an{" "}
-        <code>&lt;Activity&gt;</code> hides it, an open card closes: its Root gets{" "}
-        <code>onOpenChange(false, {'{ reason: "dismiss" }'})</code> once, and the card is still
-        closed when they come back. A controlled Root whose parent keeps <code>open</code> refuses
-        the close and is shown again with them, without moving focus; with{" "}
-        <code>experimental_interestFor</code> the next loss of interest still closes it. The close
-        does not wait for <code>closeDelay</code>. See{" "}
+        An open card closes when something around it hides, because only the pointer or the focus on
+        the Trigger holds it open. Examples are a Dialog, Drawer or Popover that closes, an
+        Accordion or Collapsible panel, a tab, a <code>{"<Suspense>"}</code> that shows its fallback
+        again, and an <code>{"<Activity>"}</code>.
+      </p>
+      <p>
+        The Root calls <code>{'onOpenChange(false, { reason: "dismiss" })'}</code> once, without
+        waiting for <code>closeDelay</code>. The card is still closed when its surroundings come
+        back. If you keep the <code>open</code> of a controlled Root, it is shown again with them,
+        without moving the focus. See{" "}
         <a href="/components/popover#which-come-back">Which popups come back</a>.
       </p>
 
@@ -176,7 +177,7 @@ export function HoverCardPage() {
             name: "open",
             type: "boolean",
             description:
-              "Controlled open state. Pass `onOpenChange` too: every close the user causes is a fact (development warns). `open` with `onOpenChange={() => {}}` pins a card open, for styling it.",
+              "Controlled open state. Pass `onOpenChange` too, because the card closes without asking. Without it, a warning is logged in development. To keep a card open while you style it, use `open` with `onOpenChange={() => {}}`.",
           },
           {
             name: "defaultOpen",
@@ -187,60 +188,36 @@ export function HoverCardPage() {
           {
             name: "openChangeAction",
             type: "ChangeAction<boolean, HoverCardOpenChangeDetails>",
-            description: (
-              <>
-                Requests only. Awaited for <code>true</code> when the user shows interest: the card
-                appears when it resolves and the content has rendered. Called with{" "}
-                <code>false</code> only to cancel an open that has not appeared yet. Never called
-                for the close of a shown card. Runs in the Root's transition; may be a Server
-                Function. A rejection reaches the nearest Error Boundary{" "}
-                <strong>above the Root</strong>, which takes the link with it: catch inside the
-                action, or load in the content with an Error Boundary inside the Popup.{" "}
-                {inline(ACTION_WAITS)}
-              </>
-            ),
+            description:
+              "Called with `true` when the user hovers or focuses the link. Runs in the Root's transition, and the card appears when the action has resolved and the content is ready. Called with `false` only if the user leaves before the card has appeared, never when a shown card closes. A rejection reaches the nearest Error Boundary **above the Root**, which then replaces the link too. To avoid that, catch the error in the action, or load the data in the content, with an Error Boundary inside the Popup. May be a Server Function. " +
+              ACTION_WAITS,
           },
           {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, HoverCardOpenChangeDetails>",
-            description: (
-              <>
-                Facts only: the card was closed (lost interest, Escape, a press outside; with{" "}
-                <code>experimental_hint</code>, also another popover or a dialog opening). Always{" "}
-                <code>false</code>, with <code>reason: "dismiss"</code>. Called synchronously in the
-                closing <code>beforetoggle</code> event, while the card is still shown, outside any
-                transition, not awaited; do not call <code>flushSync</code> in it. In controlled
-                mode set state directly here (<code>onOpenChange={"{setOpen}"}</code>), never in{" "}
-                <code>startTransition</code>. May return a promise; a rejection or a throw goes to{" "}
-                <code>reportError</code>. On a controlled Root with no <code>openChangeAction</code>
-                , hover and focus do not open the card (a development warning says so): open it from
-                your own state. Also when what is around it hides (
-                <a href="#surroundings-hide">When what is around it hides</a>): for a container the
-                library closes, that call runs inside React&apos;s commit, where a{" "}
-                <code>flushSync</code> makes React warn.
-              </>
-            ),
+            description:
+              'Called with `false` when the card has closed: the user left it, pressed Escape or pressed outside. With `experimental_hint`, another popover or a dialog that opens closes it too. `details.reason` is `"dismiss"`. Called synchronously, outside any transition, and not awaited. In controlled mode, set your state directly in it (`onOpenChange={setOpen}`), without `startTransition`, `await` or `flushSync`. It may return a promise. A rejection goes to `reportError`. Without an `openChangeAction`, hover and focus do not open a controlled card: open it from your own state. A warning is logged in development.',
           },
           {
             name: "delay",
             type: "number",
             default: "600",
             description:
-              "Milliseconds of interest (hover or keyboard focus) before the open is requested. Longer than Tooltip's 250 on purpose: a card loads data and, once open, puts its controls in the keyboard user's path.",
+              "Milliseconds of hover or keyboard focus before the card is requested. It is longer than a Tooltip's delay on purpose, because a card loads data and puts its controls in the way of a keyboard user.",
           },
           {
             name: "closeDelay",
             type: "number",
             default: "300",
             description:
-              "Milliseconds from losing interest to the close: the time the pointer has to cross from the link into the card.",
+              "Milliseconds from the loss of interest to the close. The pointer has this time to move from the link into the card.",
           },
           {
             name: "disabled",
             type: "boolean",
             default: "false",
             description:
-              "Interest never opens the card, and a shown card is closed. Does not disable the link, which still navigates; a controlled `open={true}` still shows the card.",
+              "Hover and focus never open the card, and an open card is closed. The link itself still works. A controlled `open={true}` still shows the card.",
           },
           {
             name: "children",
@@ -252,7 +229,7 @@ export function HoverCardPage() {
       />
       <PartFacts
         state={
-          '`HoverCardRootState` is `{ open, pending, disabled }`; `open` is optimistic. `HoverCardOpenChangeDetails` is `{ reason }` plus the virtual `event`; `reason` is `"activate"` for an open, `"dismiss"` for every close, `"platform"` for a card found open at hydration.'
+          '`HoverCardRootState` is `{ open, pending, disabled }`. `open` is optimistic. `HoverCardOpenChangeDetails` is `{ reason, event }`. `reason` is `"activate"` for an open, `"dismiss"` for every close, and `"platform"` for a card that was open at hydration.'
         }
         owned={"none: the Root renders no element (no `ref`, `className` or `style`)."}
       />
@@ -266,18 +243,8 @@ export function HoverCardPage() {
             name: "experimental_interestFor",
             type: "boolean",
             default: "false",
-            description: (
-              <>
-                Chromium 142+. Writes <code>interestfor</code> (after hydration, through the ref)
-                and renders <code>interest-delay-start</code> / <code>-end</code> from the Root's
-                delays, so the browser decides when interest starts and ends, long-press on touch
-                included. The library still owns the open, Escape and a press outside. Firefox and
-                Safari ignore the attribute and run the JS path. A Chromium bug breaks the link if{" "}
-                <code>disabled</code> turns on and off while it has interest (
-                <a href="#browser-notes">Browser notes</a>). See{" "}
-                <a href="/concepts/experimental">Experimental features</a>.
-              </>
-            ),
+            description:
+              "Lets the browser decide when the card opens and closes, also with a long press on a touch screen. Chromium 142 and later. In Firefox and Safari, the card works as without this prop. A bug in Chromium breaks the link if `disabled` turns on and off while the user hovers it ([Browser notes](#browser-notes)). See [Experimental features](/concepts/experimental).",
           },
           ...functionProps(
             "HoverCardTriggerState",
@@ -288,13 +255,13 @@ export function HoverCardPage() {
       />
       <PartFacts
         state={
-          "`HoverCardTriggerState` is `{ open, pending, disabled }`; `open` is optimistic, `pending` is true while an open (or its cancel) is in flight: the card is loading."
+          "`HoverCardTriggerState` is `{ open, pending, disabled }`. `open` is optimistic. `pending` is `true` while the card is loading."
         }
         owned={
-          "`data-open`, `data-pending`, `data-disabled`, and `interestfor` with `experimental_interestFor` (removed while disabled). No ARIA attribute: not `aria-describedby`, `aria-expanded`, `aria-haspopup` or `aria-details`."
+          "`data-open`, `data-pending`, `data-disabled`, and `interestfor` with `experimental_interestFor`. There is no ARIA attribute."
         }
         note={
-          "`href` and every other anchor prop pass through, and so do your `onPointerEnter`, `onFocus` and `onClick`: the library listens with `addEventListener`. The element must be focusable; a development warning fires when it is not (an `<a>` without `href`)."
+          "`href` and every other anchor prop pass through, including your own `onPointerEnter`, `onFocus` and `onClick`. The element must be focusable. If it is not, such as an `<a>` without `href`, a warning is logged in development."
         }
       />
 
@@ -308,7 +275,7 @@ export function HoverCardPage() {
             type: '"top" | "bottom" | "left" | "right" | "inline-start" | "inline-end" | null',
             default: '"bottom"',
             description:
-              "Placement relative to the Trigger through inline `position-area`, with `position-try-fallbacks` flipping it when it does not fit. `null` emits no inline placement and no `data-side` / `data-align`: your stylesheet owns placement.",
+              "The side of the Trigger. The browser flips it when the card does not fit. With `null`, the library places nothing and renders no `data-side` and no `data-align`, so your CSS places the card.",
           },
           {
             name: "align",
@@ -321,20 +288,20 @@ export function HoverCardPage() {
             type: "boolean",
             default: "false",
             description:
-              '`false`: the children are not rendered while closed; mounting them is part of the opening transition, so content that suspends holds the open. `true`: rendered in `<Activity mode="hidden">` while closed (pre-rendered at low priority). Suits a single prominent card, not a list of them.',
+              'With `false`, the children are mounted when the card opens, so content that suspends holds the open. With `true`, they are rendered in an `<Activity mode="hidden">` while the card is closed. Use `true` for one important card, not for a list of them.',
           },
           {
             name: "experimental_hint",
             type: "boolean",
             default: "false",
             description:
-              'Renders `popover="hint"` instead of `"manual"` (Chrome 151+, Firefox 153+; Safari 27.2 treats it as manual): opening the card closes an open Tooltip, and the browser\'s light dismiss applies next to the library\'s.',
+              'Renders `popover="hint"` instead of `"manual"` (Chrome 151+, Firefox 153+). A card that opens then closes an open Tooltip, and the browser\'s own light dismiss applies too. Safari treats it as `"manual"`.',
           },
           {
             name: "transition",
             type: "ViewTransitionClass",
             description:
-              "The class of the `<ViewTransition>` around the popup element; without it no boundary is rendered. A string animates this card's own open (and the cancel of an open that has not appeared) and its own mount and unmount ([only as the top of what is inserted or removed](/concepts/transitions#mount-unmount)), in all engines; nothing else (not another card, not an unrelated transition, not content that changes inside). A controlled `open` you change in your own transition needs a map keyed on `fsui-hover-card-open` / `fsui-hover-card-close` plus `addTransitionType` ([recipe](/concepts/transitions#controlled)). A type map is React's: it names every card that has it and that a commit with its types reaches, and each plays the class; end it with `default: \"none\"` ([Type maps](/concepts/transitions#type-maps)). Closes the user causes are facts and animate with CSS only.  Keep it static: changing it remounts the popup. Any value, `\"none\"` included, makes a mount of the Popup while it is open, or a second reveal of a mounted Popup by `<Suspense>` or `<Activity>`, inside a transition run the page cross-fade; a plain open does not, and neither does the mount of a closed Popup: it renders its element one commit after its mount, before paint, so its `ref` is still empty in the mount effects of the component that renders it ([two-step mount](/concepts/transitions#closed-popups)). While a view transition runs, the popup's CSS transitions are cut for the library's own show or hide (a `@keyframes` animation is not, and a dismissal keeps its CSS exit).",
+              "The class of the `<ViewTransition>` around the card. A string animates this card's own opens and its own [mount and unmount](/concepts/transitions#mount-unmount). Closes by the user animate with CSS only. To animate a controlled `open` that you change in your own transition, use a map with `fsui-hover-card-open` and `fsui-hover-card-close` ([recipe](/concepts/transitions#controlled)). End every map with `default: \"none\"` ([Type maps](/concepts/transitions#type-maps)). Keep the value static, because changing it remounts the popup. The popup's CSS transitions are off while its own view transition runs ([details](/concepts/transitions#css-exit)).",
           },
           ...functionProps(
             "HoverCardPopupState",
@@ -349,13 +316,13 @@ export function HoverCardPage() {
       />
       <PartFacts
         state={
-          "`HoverCardPopupState` is `{ open, side, align }`; `open` is committed (`:popover-open` is the DOM truth); `side` / `align` are where the browser placed the card while it is shown, your props otherwise."
+          "`HoverCardPopupState` is `{ open, side, align }`. `open` is the committed state. While the card is shown, `side` and `align` say where the browser placed it. Otherwise they are your props."
         }
         owned={
           '`id`, `popover` (`"manual"`, or `"hint"` with the flag), `data-side` / `data-align` (unless `side` is `null`).'
         }
         note={
-          '`role="group"` is a default you can override: a card with real actions may pass `role="dialog"` with an `aria-label`. `onToggle` and `onBeforeToggle` are not accepted; use a `ref`. Every show is a no-focus show: the card is `inert` for the `showPopover()` call, so an `autofocus` inside it cannot take focus on hover.'
+          '`role="group"` is a default that you can replace. A card with real actions may use `role="dialog"` with an `aria-label`. `onToggle` and `onBeforeToggle` are not accepted: use a `ref`. An `autofocus` inside the card has no effect. A closed Popup renders its element one commit after its mount, so a `ref` to it is still empty in your mount effects ([two-step mount](/concepts/transitions#closed-popups)).'
         }
       />
 
@@ -363,14 +330,18 @@ export function HoverCardPage() {
       <Table
         head={["Attribute", "On", "Meaning"]}
         rows={[
-          ["`:popover-open`", "Popup", "The card is shown (DOM truth)."],
+          ["`:popover-open`", "Popup", "The card is shown."],
           [
             "`data-side`, `data-align`",
             "Popup",
-            "While shown: where the browser placed the card (after any flip). Otherwise the requested placement. Absent with `side={null}`.",
+            "While shown, where the browser placed the card, after any flip. Otherwise the placement that you asked for. Absent with `side={null}`.",
           ],
-          ["`data-open`", "Trigger", "Optimistic open state: from the dispatch of the open."],
-          ["`data-pending`", "Trigger", "An open is in flight: the card is loading."],
+          [
+            "`data-open`",
+            "Trigger",
+            "The optimistic open state. It is set as soon as the open is dispatched.",
+          ],
+          ["`data-pending`", "Trigger", "The card is loading."],
           ["`data-disabled`", "Trigger", "The Root's `disabled`."],
         ]}
       />
@@ -382,12 +353,12 @@ export function HoverCardPage() {
           [
             "Tab",
             "before the Trigger",
-            "Focus reaches the link and the card opens after `delay` (keyboard focus is `:focus-visible`); focus stays on the link.",
+            "The focus reaches the link, and the card opens after `delay`. The focus stays on the link.",
           ],
           [
             "Tab",
             "Trigger, card open",
-            "Focus moves into the card, to its first focusable element; with none, to what follows.",
+            "The focus moves to the first focusable element of the card. If there is none, it moves to what follows.",
           ],
           ["Tab", "the card's last element", "Focus moves on; the card closes after `closeDelay`."],
           ["Shift+Tab", "the card's first element", "Back to the link; the card stays open."],
@@ -395,49 +366,44 @@ export function HoverCardPage() {
           [
             "Escape",
             "anywhere",
-            "Closes the card (or cancels the coming one). With focus inside the card, focus returns to the link and the card does not re-open. Inside a Dialog or a toast only the card closes; a popover or tooltip open inside the card closes first. With a tooltip showing elsewhere too, the one that opened first closes. A `preventDefault()` on the Escape keeps the card open; `stopPropagation()` does not, and inside a modal Dialog it makes the dialog close on the same Escape (the browser closes it before the library can claim the key).",
+            "Closes the card, or cancels an open that is still to come. If the focus is inside the card, it returns to the link. Only the card closes, not a Dialog or a toast around it. A popover or tooltip that is open inside the card closes first. If a handler calls `preventDefault()` on the Escape, the card stays open. Do not call `stopPropagation()`: inside a modal Dialog, the same Escape would then close the dialog.",
           ],
           ["Enter", "Trigger", "The link's own activation; the library does nothing."],
         ]}
       />
       <ul>
         <li>
-          <strong>Tab enters the card</strong>, the platform's model for interest targets: a
-          keyboard user who pauses on a link longer than <code>delay</code> has the card's controls
-          in the way of the next link. That is why the delay is long, why Escape is cheap and why a
-          card with many controls is the wrong component: content the user works in belongs in a{" "}
-          <a href="/components/popover">Popover</a> that a click opens.
+          <strong>Tab enters the card.</strong> The controls of an open card are therefore in the
+          way of a keyboard user who goes to the next link. This is why the delay is long. For
+          content with many controls, use a <a href="/components/popover">Popover</a>.
         </li>
         <li>
-          <strong>Opening never moves focus.</strong> Lost interest and a press outside never focus
-          the link either: focus inside a card that closes goes to <code>&lt;body&gt;</code>, or
-          where the press landed.
+          <strong>Opening never moves the focus.</strong> When a card closes with the focus inside
+          it, the focus goes to <code>{"<body>"}</code>, or to where the user pressed. Only Escape
+          returns it to the link.
         </li>
         <li>
-          <strong>ARIA.</strong> The Trigger gets nothing: the card is not the link's description (a
-          rich card read as one string is noise), and a link announced as "collapsed" on every
-          mention would be worse. The card follows the link in the reading order. The Popup has{" "}
-          <code>role="group"</code>, HTML-AAM's minimum role for a popover, which WebKit does not
-          apply by itself. Nothing is announced when the card appears.
+          <strong>ARIA.</strong> The card has <code>{'role="group"'}</code> and follows the link in
+          the reading order. It is not the link's description, and nothing is announced when it
+          appears.
         </li>
         <li>
-          <strong>WCAG 1.4.13.</strong> Dismissible (Escape, without moving pointer or focus),
-          hoverable (the pointer may move into the card; <code>closeDelay</code> covers the gap),
-          persistent (until interest is lost).
+          <strong>WCAG 1.4.13.</strong> The card meets this criterion. Escape closes it, the pointer
+          may move into it, and it stays until the interest is lost.
         </li>
       </ul>
 
       <BehaviourSection
         id="transition-types"
         summary={
-          "`fsui-hover-card` plus `fsui-hover-card-open` for an open, and `fsui-hover-card-close` for the cancel of an open that has not appeared. Every close of a shown card is a fact and starts no transition. These types are public API: key a `transition` map on them, and add them with `addTransitionType` for a controlled change ([Transitions](/concepts/transitions#controlled)). A string `transition` is keyed on an internal per-instance type instead, which this component's own dispatch adds."
+          "An open has `fsui-hover-card` and `fsui-hover-card-open`. If the open is cancelled before the card appears, the cancel has `fsui-hover-card-close`. A close of a shown card starts no transition. Use these types in a `transition` map, and add them with `addTransitionType` for a [controlled change](/concepts/transitions#controlled)."
         }
       >
         <p>
-          CSS is the animation to use for a HoverCard, because every close the user causes is a fact
-          and only CSS animates those (the exit animates in Chromium and Safari, not in Firefox).{" "}
-          <code>transition</code> earns its place for a skeleton swapped for the content and for a
-          parent that drives <code>open</code> itself.
+          Animate a HoverCard with CSS, because a close by the user starts no view transition. The
+          exit animates in Chromium and Safari, not in Firefox. The <code>transition</code> prop is
+          useful in two cases: when a skeleton is replaced by the content, and when your own code
+          changes <code>open</code>.
         </p>
         <CodeBlock language="css">{`.card {
   margin: 6px; inset: auto;
@@ -452,7 +418,7 @@ export function HoverCardPage() {
       <BehaviourSection
         id="optimistic-and-pending"
         summary={
-          "During `delay` nothing is rendered and nothing is pending. From the dispatch of the open the Trigger has `data-open` and `data-pending`; the card is hidden and its children unmounted until the action resolves and the content has rendered. Leaving meanwhile cancels the open: `openChangeAction(false)` supersedes it and nothing appears."
+          "Nothing is rendered or pending during `delay`. Then the Trigger gets `data-open` and `data-pending`, until the action has resolved and the content has rendered. If the user leaves in the meantime, `openChangeAction(false)` runs and the card never appears."
         }
       >
         <Example file="HoverCardRepos.tsx" css="hover-card.css">
@@ -460,34 +426,35 @@ export function HoverCardPage() {
         </Example>
         <ol>
           <li>
-            Hover a repository: after 600 ms <code>openChangeAction(true, "activate")</code> runs
-            (400 ms here) and the link is pending.
+            The user hovers a repository. After 600 ms, <code>openChangeAction(true)</code> runs
+            with <code>{'reason: "activate"'}</code>, and the link is pending. Here the action takes
+            400 ms.
           </li>
           <li>
-            It settles: the card appears with a skeleton (the Popup has a Suspense boundary of its
-            own), and the summary swaps in when it has loaded.
+            When it resolves, the card appears with a skeleton, because the Popup contains a{" "}
+            <code>{"<Suspense>"}</code>. The summary replaces the skeleton when it has loaded.
           </li>
           <li>
-            Leave before it settles: <code>openChangeAction(false, "dismiss")</code> cancels the
-            open, and no card flashes under a pointer that has gone.
+            If the user leaves before that, <code>openChangeAction(false)</code> runs with{" "}
+            <code>{'reason: "dismiss"'}</code>, and no card appears.
           </li>
           <li>
-            Leave an open card, press Escape or click elsewhere: <code>onOpenChange</code> is called
-            at once, with the event that caused it. The action is not called.
+            If the user leaves an open card, presses Escape or clicks elsewhere,{" "}
+            <code>onOpenChange</code> is called at once. The action is not called.
           </li>
         </ol>
         <p>
-          <code>openChangeAction</code> may see <code>true</code>, <code>false</code>,{" "}
-          <code>true</code> as the user leaves and comes back; only the last dispatch commits. An
-          action that loads data should be idempotent or cached. There is no{" "}
-          <code>whilePending</code>: no part of a HoverCard runs an action of its own.
+          <code>openChangeAction</code> may be called with <code>true</code>, <code>false</code> and{" "}
+          <code>true</code> again as the user leaves and comes back. Only the last call takes
+          effect. If the action loads data, make sure that it can run several times, for example
+          with a cache.
         </p>
       </BehaviourSection>
 
       <BehaviourSection
         id="suspense"
         summary={
-          "The children render from committed state, so they mount in the opening transition. Content that suspends holds the open (wait, then open: the default); a `<Suspense>` inside the Popup opens at once with a skeleton instead."
+          "Content that suspends holds the open, so the card appears when it is complete. With a `<Suspense>` inside the Popup, the card appears at once and shows the fallback."
         }
       >
         <CodeBlock>{`<HoverCard.Popup className="card">
@@ -497,14 +464,15 @@ export function HoverCardPage() {
 </HoverCard.Popup>`}</CodeBlock>
         <ul>
           <li>
-            <strong>Put the Error Boundary inside the Popup.</strong> A rejection of{" "}
-            <code>openChangeAction</code> reaches the boundary above the Root, which takes the link
-            with it; a failure inside the content only replaces the card's body.
+            <strong>Put an Error Boundary inside the Popup.</strong> An error in the content then
+            replaces only the content of the card. If <code>openChangeAction</code> rejects, the
+            error reaches the boundary above the Root, which replaces the link too.
           </li>
           <li>
-            <strong>Start loading during the delay</strong> with the Trigger's own event props (
-            <code>onPointerEnter</code>, <code>onFocus</code>). The library does not do this by
-            itself: a pointer crossing a list of links would fetch for each of them.
+            <strong>Start loading during the delay</strong> with your own{" "}
+            <code>onPointerEnter</code> and <code>onFocus</code> on the Trigger. The library does
+            not do this for you, because a pointer that crosses a list of links would fetch for each
+            of them.
           </li>
         </ul>
       </BehaviourSection>
@@ -512,7 +480,7 @@ export function HoverCardPage() {
       <BehaviourSection
         id="browser-owned-state"
         summary={
-          "The card is a `manual` popover the library shows and hides. Opening is library-owned (a request); every close the user causes is browser-shaped: the library hides the card at once and reports the fact from its closing `beforetoggle` event, while the card is still shown. With `experimental_interestFor` in Chromium the browser decides when interest starts and ends; the rest is the same code."
+          "The library owns the open, which is a request. Every close by the user is a fact, which `onOpenChange` reports. With `experimental_interestFor`, Chromium decides when the interest starts and ends. Everything else is the same."
         }
       >
         <Table
@@ -520,13 +488,13 @@ export function HoverCardPage() {
           rows={[
             [
               "none",
-              "`manual` + JS interest; Escape and a press outside by the library",
+              "the library handles hover, focus, Escape and a press outside",
               "same",
               "same",
             ],
             [
               "`experimental_hint`",
-              "`hint`: opening closes an open Tooltip; native light dismiss next to the library's",
+              "the browser also dismisses the card, and the card closes an open Tooltip",
               "as Chromium",
               "treated as `manual`",
             ],
@@ -543,7 +511,7 @@ export function HoverCardPage() {
       <BehaviourSection
         id="before-hydration"
         summary={
-          "The card opens only after hydration: interest is tracked by the library, and `interestfor` is written after hydration so that a hover before it cannot open an empty card. The server HTML has the link and the closed, empty card."
+          "The server HTML has the link and an empty, closed card. The card opens only after hydration, also with `experimental_interestFor`."
         }
       />
 
@@ -563,8 +531,8 @@ export function HoverCardPage() {
   …
 </HoverCard.Root>`}</CodeBlock>
       <p>
-        <code>setOpen</code> in the action is a transition update, in the handler an urgent one.
-        Never wrap the handler's update in <code>startTransition</code>.
+        <code>setOpen</code> runs in a transition in the action, and as an urgent update in the
+        handler. Never wrap the handler's update in <code>startTransition</code>.
       </p>
       <h4>A bridge over the gap</h4>
       <CodeBlock language="css">{`.card { margin: 6px; }
@@ -582,47 +550,41 @@ export function HoverCardPage() {
         <code>disabled</code> and <code>experimental_interestFor</code> in Chromium
       </h4>
       <p>
-        With the flag on, the Trigger carries the <code>interestfor</code> attribute, and{" "}
-        <code>disabled</code> removes it so that the browser cannot open the card. Chromium has a
-        bug here: removing <code>interestfor</code> while the link has interest (the pointer is on
-        it, or it has keyboard focus) leaves that element unable to gain interest again. So if{" "}
-        <code>disabled</code> turns on and then off again while the user is on the link, the
-        attribute comes back but hovering or focusing the link opens nothing afterwards. No{" "}
-        <code>openChangeAction</code> is called for it.
+        With <code>experimental_interestFor</code>, <code>disabled</code> can leave the link without
+        a card in Chromium. This happens if <code>disabled</code> turns on and off again while the
+        pointer or the keyboard focus is on the link. Hovering or focusing the link then opens
+        nothing, and no <code>openChangeAction</code> is called. The cause is a Chromium bug: a link
+        that loses its <code>interestfor</code> attribute during interest cannot gain interest
+        again.
       </p>
       <ul>
+        <li>Without the flag, and in Firefox and Safari, a fresh hover opens the card again.</li>
         <li>
-          The JS path is not affected: without the flag, and in Firefox and Safari, a fresh hover
-          opens the card again.
+          If <code>disabled</code> can change while the user is on the link, for example in a row
+          that locks while it saves, do not use <code>experimental_interestFor</code> on that
+          Trigger.
         </li>
         <li>
-          If <code>disabled</code> can change while the user is on the link (a row that locks while
-          it saves, for example), leave <code>experimental_interestFor</code> off on that Trigger.
-        </li>
-        <li>
-          Tracked in <a href="https://github.com/uhyo/funstack-ui/issues/273">#273</a>. The library
-          writes the attribute only when it must (it is left alone across re-renders, a new{" "}
-          <code>ref</code> and an <code>&lt;Activity&gt;</code> hiding the link), but{" "}
-          <code>disabled</code> removes it, and the library does not work around this case: it waits
-          for the browser fix.
+          The issue is tracked in <a href="https://github.com/uhyo/funstack-ui/issues/273">#273</a>.
+          The library has no workaround and waits for the browser fix.
         </li>
       </ul>
 
       <h3 id="not-included">Not included</h3>
       <ul>
         <li>
-          <strong>Click to pin</strong> ("hover to preview, click to keep open"): one element that
-          opens the same rich content on interest and on activation is against HTML's author
-          guidance for interest invokers. A card that must stay is a{" "}
-          <a href="/components/popover">Popover</a>.
+          <strong>Click to pin</strong> ("hover to preview, click to keep open"). HTML's author
+          guidance advises against one element that shows the same content on interest and on a
+          click. For a card that must stay, use a <a href="/components/popover">Popover</a>.
         </li>
-        <li>One card shared by many Triggers, skip-delay between neighbouring cards.</li>
-        <li>A safe-polygon pointer corridor (the bridge recipe above covers the gap).</li>
+        <li>One card that many Triggers share, or no delay between neighbouring cards.</li>
+        <li>A safe area for a diagonal pointer path. The bridge recipe above covers the gap.</li>
         <li>
-          A long-press for touch on the JS path; anchoring to the hovered line of a wrapped link.
+          A long press on touch screens without <code>experimental_interestFor</code>, or anchoring
+          to one line of a wrapped link.
         </li>
         <li>
-          <code>openOnFocus={"{false}"}</code>: keyboard focus opens the card on both paths.
+          <code>{"openOnFocus={false}"}</code>. Keyboard focus always opens the card.
         </li>
       </ul>
     </DocPage>

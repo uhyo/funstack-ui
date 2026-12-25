@@ -3,6 +3,7 @@ import type {
   Blockquote,
   Code,
   Html,
+  Image,
   List,
   ListItem,
   Nodes,
@@ -169,11 +170,30 @@ function anatomyFirst(main: Element): void {
   children.splice(example, 0, ...section);
 }
 
+/** The `image` nodes that stand for an anchor until {@link insertAnchors} replaces them. */
+const anchorNodes = new WeakSet<Nodes>();
+
+// While `toMdast` runs, an anchor is a node that only occurs in phrasing content. An `html` node
+// can also be a block, so a list item, a definition or a blockquote with loose text around it
+// would be split into separate blocks there. The placeholder is an `image` because `toMdast` merges
+// neighbouring nodes with a text value, such as `inlineCode`.
 const anchor: Handle = (state, node) => {
-  const result: Html = { type: "html", value: `<a id="${String(node.properties.id)}"></a>` };
+  const result: Image = { type: "image", url: String(node.properties.id) };
   state.patch(node, result);
+  anchorNodes.add(result);
   return result;
 };
+
+/** Turns the placeholders of {@link anchor} into `html` nodes. */
+function insertAnchors(node: Nodes): void {
+  if (!("children" in node)) return;
+  node.children = node.children.map((child) => {
+    if (child.type !== "image" || !anchorNodes.has(child)) return child;
+    const result: Html = { type: "html", value: `<a id="${child.url}"></a>` };
+    return result;
+  }) as typeof node.children;
+  for (const child of node.children) insertAnchors(child);
+}
 
 // `CodeBlock`: shiki's highlighted <pre>, with the language and an optional file name.
 const div: Handle = (state, node) => {
@@ -354,6 +374,7 @@ export function pageToMarkdown(html: string, options: PageToMarkdownOptions = {}
       handlers: { aside, div, dl, [anchorTagName]: anchor },
     },
   );
+  insertAnchors(mdast);
   shortenCodeBlocks(mdast, options.stylesheetsAt);
   const markdown = toMarkdown(mdast, {
     // Unpadded table cells: column alignment costs a reader tokens and adds nothing.

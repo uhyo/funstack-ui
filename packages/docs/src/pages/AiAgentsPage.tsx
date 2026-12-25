@@ -29,10 +29,10 @@ pnpm exec funstack-ui-skill-installer
 # or
 yarn run funstack-ui-skill-installer`}</CodeBlock>
       <p>
-        These run the installer of the package in your <code>node_modules</code>, so the skill
-        matches the installed version and the bundled docs it points to. Without the package
-        installed, a download command works too, but it fetches the latest release, whose skill may
-        describe a different version from the one in your lockfile:
+        These commands run the installer from your <code>node_modules</code>, so the skill matches
+        the installed version. You can also use a download command without installing the package.
+        It fetches the latest release, whose skill may describe a different version from the one in
+        your lockfile:
       </p>
       <CodeBlock language="bash">{`pnpm dlx --package @funstack/ui funstack-ui-skill-installer
 # or
@@ -40,16 +40,18 @@ npx -p @funstack/ui funstack-ui-skill-installer
 # or
 yarn dlx -p @funstack/ui funstack-ui-skill-installer`}</CodeBlock>
       <p>
-        The installer asks which agent you use (Claude Code, Codex, GitHub Copilot, Cursor and
-        others, or a custom path) and copies the skill into that agent's skills directory, for
-        example <code>.claude/skills/funstack-ui-knowledge/</code>. In a script or CI, where there
-        is no terminal to ask in, it reads the target directory from <code>SKILL_INSTALL_PATH</code>{" "}
-        instead:
+        The installer asks which agent you use and copies the skill into that agent's skills
+        directory, for example <code>.claude/skills/funstack-ui-knowledge/</code>. You can choose
+        Claude Code, Codex, GitHub Copilot, Cursor and others, or enter a path.
+      </p>
+      <p>
+        In a script or in CI there is no terminal to ask in. The installer then reads the target
+        directory from <code>SKILL_INSTALL_PATH</code>:
       </p>
       <CodeBlock language="bash">{`SKILL_INSTALL_PATH=./.claude/skills npx funstack-ui-skill-installer`}</CodeBlock>
       <p>
-        In an interactive terminal the variable is ignored and the prompt appears; add{" "}
-        <code>&lt; /dev/null</code> to the command to use the variable there.
+        In an interactive terminal, the installer ignores the variable and asks. To use the variable
+        there, add <code>{"< /dev/null"}</code> to the command.
       </p>
       <p>The skill is short, so the agent can load it whole. It contains:</p>
       <ul>

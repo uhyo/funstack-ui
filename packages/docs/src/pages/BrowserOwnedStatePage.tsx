@@ -7,12 +7,13 @@ export function BrowserOwnedStatePage() {
   return (
     <DocPage
       title="Browser-owned state"
-      description="Some state belongs to the browser: the popover top layer, <details open>, dismissing a <dialog>, a native input before React hears about it. FUNSTACK UI observes it instead of driving it."
+      description="Some state belongs to the browser: the popover top layer, <details open>, dismissing a <dialog>, a native input before React hears about it. FUNSTACK UI follows it instead of controlling it."
     >
       <p className="page-intro">
-        "Transition by default" is about state the library owns. Some state belongs to the browser,
-        which changes it before React hears about it. FUNSTACK UI prefers that state whenever the
-        platform offers it, because it is the only way a component can work without JavaScript.
+        Some state belongs to the browser, which changes it before React hears about it. "Transition
+        by default" is about the other kind: state that the library owns. FUNSTACK UI leaves state
+        to the browser whenever the platform offers it, because only then can a component work
+        without JavaScript.
       </p>
 
       <h3 id="terms">Terms</h3>
@@ -22,25 +23,25 @@ export function BrowserOwnedStatePage() {
             id: "library-owned",
             term: "Library-owned state",
             definition:
-              "State held in React and changed only by the library, usually inside the [state owner](/concepts/pending-and-optimistic#state-owner)'s transition after the user acts on a [trigger](/concepts/pending-and-optimistic#trigger). Some library-owned state is urgent instead (typed text, a toast queue): still the library's, but not a transition.",
+              "State that is held in React and changed by the library. Usually this happens in a transition of the [state owner](/concepts/pending-and-optimistic#state-owner), after the user acts on a [trigger](/concepts/pending-and-optimistic#trigger). Some of it, such as typed text and the list of toasts, is changed urgently instead.",
           },
           {
             id: "browser-owned",
             term: "Browser-owned state",
             definition:
-              "State held in the DOM and changed by the browser itself: whether a `<details>` is open, whether a popover is in the top layer (the layer the browser draws above the whole page), whether a dialog is shown. The library reads it; it does not keep a copy in React state.",
+              "State that is held in the DOM and changed by the browser itself. Examples are whether a `<details>` is open, and whether a popover is in the top layer, which the browser draws above the whole page. The library reads this state and does not keep a copy in React state.",
           },
           {
             id: "dismissal",
             term: "Dismissal",
             definition:
-              "Closing something without one of its parts: Escape, the Android back gesture, an assistive-technology dismiss, a click outside, or another top-layer element opening (the Popover API calls the last two light dismiss).",
+              "Closing something without one of its parts: with Escape, the Android back gesture, the dismiss gesture of a screen reader or a click outside. It is also a dismissal when another popup opens and the browser closes this one.",
           },
           {
             id: "invoker",
             term: "Invoker",
             definition:
-              'A button that names a popover or dialog by id, so that the browser itself opens or closes it on click, without JavaScript: through `popovertarget` (the Popover API) or through `commandfor` and `command` (Invoker Commands). A `<button>` or an `<input type="button">` / `<input type="reset">` can be one; a disabled button and a submit button inside a form are not. See [Triggers of a popup](#popup-triggers).',
+              'A button that names a popover or a dialog by id, so that the browser opens or closes it on click without JavaScript. It uses `popovertarget`, or `commandfor` and `command`. A `<button>`, an `<input type="button">` or an `<input type="reset">` can be an invoker. A disabled button cannot, and neither can a submit button inside a form. See [Triggers of a popup](#popup-triggers).',
           },
           {
             id: "foreign-invoker",
@@ -52,25 +53,25 @@ export function BrowserOwnedStatePage() {
             id: "platform-path",
             term: "Platform path",
             definition:
-              'A change the browser makes to library-owned state on its own, without a click the library sees: a form reset, find-in-page opening an item, a click before hydration. The component dispatches it like a user change, with `details.reason: "platform"`, and re-applies the committed state afterwards.',
+              'A change in the browser for which the library saw no event of the user. Examples are a form reset, find-in-page opening an item, and a click before hydration. The component dispatches it like a user\'s change, with `details.reason: "platform"`. When the action has settled, the DOM shows the committed state.',
           },
           {
             id: "request-and-fact",
             term: "Request and fact",
             definition:
-              "A [request](/concepts/action-props#request) is a change the library can still roll back: it goes to an action prop (`openChangeAction`) before it is committed. A [fact](/concepts/action-props#fact) is a change that had already happened when the library heard of it, and that it could not hold: it is reported to an [`on*` handler](/concepts/action-props#on-handler) (`onOpenChange`). Both terms are defined on Action props; see [Requests and facts](#requests-and-facts) for what they mean for a popup.",
+              "A [request](/concepts/action-props#request) is a change that the library can still roll back. It goes to an action prop, such as `openChangeAction`. A [fact](/concepts/action-props#fact) is a change that had already happened when the library heard of it. It goes to an [`on*` handler](/concepts/action-props#on-handler), such as `onOpenChange`. [Requests and facts](#requests-and-facts) explains what this means for a popup.",
           },
           {
             id: "parts-close",
             term: "A part's close",
             definition:
-              "A close the user asks one of the component's parts for (a Close button, the Trigger, a form submit). It is a request: dispatched in a transition, awaited, vetoable and animatable. The opposite of a dismissal.",
+              "A close that the user asks one of the component's parts for, such as a Close button, the Trigger or a form submit. It is a request, so the library awaits your action, and you can veto the close or animate it. It is the opposite of a dismissal.",
           },
           {
             id: "js-free-mode",
             term: "JS-free mode and library mode",
             definition:
-              "Some components can run either way. In **JS-free mode** (no controlled or default state, no change action and no `on*` handler), the browser owns the state and the library adds no behaviour on the native path. In **library mode** (any of those props), the state is library-owned. See [Two modes](#two-modes).",
+              "Two ways in which some components can run. In **JS-free mode**, the browser owns the state. In **library mode**, the library does. The props you pass decide the mode. See [Two modes](#two-modes).",
           },
         ]}
       />
@@ -103,21 +104,26 @@ export function BrowserOwnedStatePage() {
         ]}
       />
       <p>
-        The library never mirrors browser-owned state into React state. It reads the DOM when it
-        needs to, and it does not duplicate a pseudo-class with a data attribute. State that nobody
-        persists or awaits is left to the browser entirely, with no prop and no action. Whether a
-        hint popup (such as a tooltip) is showing is one example. One read is mirrored: whether a
-        popup is shown, where no native element exposes it to assistive technology: on a Trigger
-        that is no invoker, and on the Combobox input (see{" "}
-        <a href="#popup-triggers">Triggers of a popup</a>). Each component page says what it leaves
-        to the browser in its <strong>Browser-owned state</strong> section.
+        The library reads browser-owned state from the DOM when it needs it, and does not copy it
+        into React state. It also adds no data attribute where a pseudo-class already says the same.
+        State that no application saves or waits for has no prop and no action at all. For example,
+        a tooltip has no prop for whether it is showing.
+      </p>
+      <p>
+        The exception is whether a popup is shown, where no native element tells assistive
+        technology. The library then mirrors it as <code>aria-expanded</code>. See{" "}
+        <a href="#popup-triggers">Triggers of a popup</a>.
+      </p>
+      <p>
+        The <strong>Browser-owned state</strong> section of each component page says what the
+        component leaves to the browser.
       </p>
       <ConceptExample component="Tooltip" href="/components/tooltip">
         <p>
-          A tooltip's visibility is not application state. The popup is a <code>popover</code> in
-          the top layer, so Tooltip has no <code>open</code> prop, no action and no{" "}
-          <code>data-open</code>: <code>:popover-open</code> already says it. Style and animate it
-          in CSS:
+          A tooltip's visibility is not application state, so Tooltip has no <code>open</code> prop,
+          no action and no <code>data-open</code>. The popup is a popover, and the{" "}
+          <code>:popover-open</code> pseudo-class already says whether it is showing. Style and
+          animate it in CSS:
         </p>
         <CodeBlock language="css">{`.tip { opacity: 0; transition: opacity 120ms, display 120ms allow-discrete, overlay 120ms allow-discrete; }
 .tip:popover-open {
@@ -130,31 +136,43 @@ export function BrowserOwnedStatePage() {
 
       <h3 id="two-modes">Two modes, one anatomy</h3>
       <p>
-        Some components built on a native element that does the whole interaction offer both (their
-        pages have a <strong>Two modes</strong> section). Without any controlled value, default
-        value, change action or <code>on*</code> handler it runs in{" "}
-        <a href="#js-free-mode">JS-free mode</a>: the browser owns the state and nothing runs when
-        it changes (except, for an overlay under an{" "}
-        <a href="/concepts/event-log#js-free">EventLogProvider</a>, a log entry once it has
-        hydrated). Add any of them and the component switches to <strong>library mode</strong>: the
-        native interaction is intercepted, the state is React state changed in a transition, and
-        triggers get optimistic data attributes and <code>data-pending</code>. The parts and the
-        markup are the same in both. The mode is decided on the first render; switching between them
-        later is not supported (development warning).
+        Some components are built on a native element that can do the whole interaction by itself.
+        These components offer two modes, and their pages have a <strong>Two modes</strong> section:
+      </p>
+      <ul>
+        <li>
+          <strong>JS-free mode.</strong> You pass no controlled value, no default value, no change
+          action and no <code>on*</code> handler. The browser owns the state, and no JavaScript of
+          the library runs when it changes. The exception is an overlay under an{" "}
+          <a href="/concepts/event-log#js-free">EventLogProvider</a>, which logs the change once it
+          has hydrated.
+        </li>
+        <li>
+          <strong>Library mode.</strong> You pass any of those props. The library intercepts the
+          native interaction and changes React state in a transition. Triggers get optimistic data
+          attributes and <code>data-pending</code>.
+        </li>
+      </ul>
+      <p>
+        The parts and the markup are the same in both modes. The first render decides the mode. A
+        component cannot switch later: in development, it logs a warning.
       </p>
       <p>
-        The browser can still change the state in library mode (find-in-page, a text fragment, a
-        click before hydration). The component turns that into a regular dispatch with{" "}
-        <code>details.reason === "platform"</code>, and once the action settles it re-applies the
-        committed state to the DOM, so a controlled parent that refuses the change gets its state
-        back.
+        The browser can still change the state in library mode, for example through find-in-page or
+        a click before hydration. The component dispatches such a change with{" "}
+        <a href="/concepts/action-props#reason">
+          <code>{'details.reason === "platform"'}</code>
+        </a>
+        . When the action has settled, the component applies the committed state to the DOM again.
+        So if you do not adopt the change in controlled mode, the DOM returns to your state.
       </p>
       <ConceptExample component="Accordion" href="/components/accordion">
         <p>
           An Accordion without <code>value</code>, <code>defaultValue</code> and{" "}
-          <code>valueChangeAction</code> leaves every <code>&lt;details open&gt;</code> to the
-          browser, and <code>exclusive</code> renders the native <code>name</code> group. With any
-          of them, the summary click is intercepted and open state changes in a transition.
+          <code>valueChangeAction</code> runs in JS-free mode. The browser owns every{" "}
+          <code>{"<details open>"}</code>, and <code>exclusive</code> uses the native{" "}
+          <code>name</code> attribute. With any of those props, the library handles the click on the
+          summary and changes the open state in a transition.
         </p>
         <CodeBlock>{`// JS-free: the browser owns open state.
 <Accordion.Root exclusive>...</Accordion.Root>
@@ -165,71 +183,79 @@ export function BrowserOwnedStatePage() {
 
       <h3 id="requests-and-facts">Requests and facts</h3>
       <p>
-        For something that opens and closes in library mode, a change is either a{" "}
-        <a href="/concepts/action-props#request">request</a> or a{" "}
-        <a href="/concepts/action-props#fact">fact</a>, and each has its own prop. Opening, and a
-        close the user asks one of the component's parts for, are requests: the click, submit or
-        command is cancelled and dispatched in a transition, <code>openChangeAction</code> is
-        awaited, a controlled parent can veto it, and it can animate with a view transition. A{" "}
-        <a href="#dismissal">dismissal</a> is a fact: the element closes natively and at once, and{" "}
-        <code>onOpenChange(false, details)</code> is called synchronously from the browser's own
-        event. Nothing is pending, no view transition runs (a CSS exit animates it), and the
-        committed state is <code>false</code> in the same event. A close the library performs itself
-        but cannot hold, because the user has already moved on (focus leaving the popup), is a fact
-        too.
+        In library mode, a component that opens and closes has a separate prop for each kind of
+        change.
       </p>
       <p>
-        The line sits where the platform lets the library cancel a step freely: a part's click
-        (which cancels its command), a <code>command</code> event, a form's <code>submit</code>.
-        Escape and the back gesture reach the element as an HTML{" "}
+        <strong>
+          A request goes to <code>openChangeAction</code>.
+        </strong>{" "}
+        Opening is a request, and so is <a href="#parts-close">a part's close</a>. The library
+        cancels the native click or submit and awaits your action in a transition. You can veto the
+        change in controlled mode, and the change can animate with a view transition.
+      </p>
+      <p>
+        <strong>
+          A fact goes to <code>onOpenChange</code>.
+        </strong>{" "}
+        A <a href="#dismissal">dismissal</a> is a fact. The browser closes the element at once, and
+        the library calls <code>onOpenChange(false, details)</code> synchronously in the browser's
+        event. Nothing is pending and no view transition runs, so animate the exit with CSS. A close
+        that the library performs because focus has left the popup is a fact too.
+      </p>
+      <p>
+        A dismissal cannot be a request, because the library cannot reliably hold it. For Escape and
+        the back gesture, the browser sends a{" "}
         <a href="https://html.spec.whatwg.org/multipage/interaction.html#close-requests">
           close request
-        </a>{" "}
-        (the platform's term, not a request in the sense above), whose <code>cancel</code> event the
-        browser honours only once per user activation, and a user who pressed Escape expects the
-        element to go away now. So the library never holds a dismissal.
+        </a>
+        , which is the platform's own term. A page can cancel a close request only once per user
+        interaction. A user who presses Escape also expects the popup to go away now.
       </p>
       <p>
-        A popup the browser opened before hydration is still a request (
-        <code>openChangeAction(true, {'{ reason: "platform" }'})</code>): the library can roll it
-        back by hiding the empty popup, and its load-on-open code runs. So <code>onOpenChange</code>{" "}
-        is only ever called with <code>false</code>.
+        A popup that the browser opened before hydration is still a request:{" "}
+        <code>{'openChangeAction(true, { reason: "platform" })'}</code>. The library can roll it
+        back by hiding the popup, and an action that loads data on open runs as usual. As a result,{" "}
+        <code>onOpenChange</code> is only ever called with <code>false</code>.
+      </p>
+      <h4 id="controlled-open">Controlled: pass both props</h4>
+      <p>
+        Pass the same setter to <code>openChangeAction</code> and <code>onOpenChange</code>. The
+        first adopts a request in a transition, and the second adopts a fact in an{" "}
+        <a href="/concepts/action-props#urgent-update">urgent update</a>. A controlled Root without{" "}
+        <code>onOpenChange</code> logs a warning in development.
       </p>
       <p>
-        <strong>Controlled mode needs both props.</strong> Pass the same setter to both:{" "}
-        <code>openChangeAction</code> adopts a request (in a transition), <code>onOpenChange</code>{" "}
-        adopts a fact (an <a href="/concepts/action-props#urgent-update">urgent update</a>). Set
-        state directly in <code>onOpenChange</code>, never in <code>startTransition</code> and never
-        after an <code>await</code>: a parent that still says <code>open={"{true}"}</code> once the
-        browser's event has been handled gets the element shown again at once, and a late{" "}
-        <code>false</code> then closes it a second time. A controlled Root without{" "}
-        <code>onOpenChange</code> warns in development.
+        In <code>onOpenChange</code>, set the state directly. Do not wrap it in{" "}
+        <code>startTransition</code>, and do not set it after an <code>await</code>. If your state
+        still says <code>{"open={true}"}</code> when the browser's event has ended, the library
+        shows the popup again at once. A <code>false</code> that arrives later then closes it a
+        second time.
       </p>
       <p>
-        A parent that keeps <code>open={"{true}"}</code> after a dismissal on purpose gets the same
-        re-open. This is not a veto: the user sees the element close and come back, possibly for a
-        frame. A popup that must not be dismissed is set up on the platform side instead, where the
-        component offers it. The re-open never moves focus: a Menu, a Combobox, a Popover (its
-        default <code>&lt;dialog&gt;</code> as well as a <code>&lt;div&gt;</code>) or a non-modal
-        Dialog shown again this way leaves focus where the dismissal put it (the Trigger after
-        Escape, the field the user clicked, the next field after Tab). So a parent that never adopts{" "}
-        <code>false</code> cannot trap the keyboard in the popup, and the re-open does not take
-        focus away from the field the user just clicked. A modal Dialog (the default) is the
-        exception: it must hold focus, so its re-open moves focus inside as on any open.
+        Keeping <code>{"open={true}"}</code> on purpose after a dismissal does not veto it. The
+        popup closes and comes back, which the user can see. To make a popup that cannot be
+        dismissed, use the component's own props for that, where it has them.
       </p>
       <p>
-        <strong>Uncontrolled, pass what you need.</strong> <code>openChangeAction</code> for work an
-        open or a part's close must wait for (loading data on open); <code>onOpenChange</code> to
-        observe a dismissal (logging it, remembering it). To hear every close, pass one function to
-        both props and check its first argument: the action is called with <code>true</code> for an
-        open too.
+        A popup that comes back this way does not take the focus. For example, focus stays on the
+        Trigger after Escape, or on the field that the user clicked. The keyboard therefore cannot
+        be trapped in the popup. The exception is a modal Dialog, which must hold focus, so focus
+        moves back inside it.
+      </p>
+      <h4>Uncontrolled: pass what you need</h4>
+      <p>
+        Use <code>openChangeAction</code> for work that opening or a part's close must wait for,
+        such as loading data. Use <code>onOpenChange</code> to observe a dismissal, for example to
+        log it. To hear about every close, pass one function to both props. Check its first
+        argument, because the action is also called with <code>true</code> when the popup opens.
       </p>
       <ConceptExample component="Dialog" href="/components/dialog">
         <p>
-          A library-mode Dialog opens through its Trigger and closes through its Close parts and{" "}
-          <code>Dialog.Form</code> after <code>openChangeAction</code> resolves. Escape or a click
-          outside closes it at once and calls <code>onOpenChange(false, details)</code> with{" "}
-          <code>reason: "dismiss"</code>. Controlled, with both props:
+          A Dialog in library mode opens through its Trigger. It closes through its Close parts and{" "}
+          <code>Dialog.Form</code> after <code>openChangeAction</code> has resolved. Escape or a
+          click outside closes it at once and calls <code>onOpenChange(false, details)</code> with{" "}
+          <code>{'reason: "dismiss"'}</code>. This one is controlled, with both props:
         </p>
         <CodeBlock>{`const [open, setOpen] = useState(false);
 <Dialog.Root open={open} openChangeAction={setOpen} onOpenChange={setOpen}>`}</CodeBlock>
@@ -241,118 +267,136 @@ export function BrowserOwnedStatePage() {
 
       <h3 id="one-escape">One Escape closes one layer</h3>
       <p>
-        A <strong>layer</strong> here is anything an Escape can close: a popup, a dialog, a toast,
-        or the unsaved text of an input that reverts on Escape. Layers nest (a tooltip inside a
-        dialog, a listbox inside a drawer), and one Escape closes only one of them. The browser does
-        this for the layers it owns (a modal dialog, an <code>auto</code> popover) through its{" "}
+        One Escape closes one <strong>layer</strong>. A layer is anything that Escape can close: a
+        popup, a dialog, a toast, or the unsaved text of an input that reverts on Escape. Layers can
+        nest, such as a tooltip inside a dialog.
+      </p>
+      <p>
+        The browser follows this rule for the layers that it owns, such as a modal dialog or an{" "}
+        <code>auto</code> popover, through its{" "}
         <a href="https://html.spec.whatwg.org/multipage/interaction.html#close-watchers">
           close watchers
         </a>
-        . Where the library handles Escape in JavaScript, it follows the same order:
+        . Where the library handles Escape in JavaScript, it uses this order:
       </p>
       <ul>
+        <li>First, an input with unsaved text reverts the text. Nothing else closes.</li>
         <li>
-          An input with an edited draft takes the Escape first: it reverts the text, and nothing
-          else closes.
+          Then a tooltip or a hover card that is showing closes, wherever focus is. If two unrelated
+          ones are showing, the one that opened first closes.
         </li>
         <li>
-          Then a tooltip or a hover card that is showing, wherever focus is; with two unrelated
-          ones, the one that opened first.
-        </li>
-        <li>
-          Then the innermost layer around the focus. The next Escape reaches the layer outside it.
+          Then the innermost layer around the focus closes. The next Escape closes the layer outside
+          it.
         </li>
       </ul>
       <p>
         To keep a layer open on Escape, call <code>preventDefault()</code> on the{" "}
-        <code>keydown</code>. <code>stopPropagation()</code> keeps none open: the browser skips the
-        close request only for a cancelled <code>keydown</code>, and the library reads the same
-        signal. An Escape pressed during an IME composition only ends the composition.
+        <code>keydown</code>. <code>stopPropagation()</code> does not work, because the browser
+        skips the close only for a cancelled <code>keydown</code>. An Escape that the user presses
+        during IME composition only ends the composition.
       </p>
       <p>
-        This holds for layers shown after a user interaction. Layers the page shows by itself before
-        the user's first interaction (open at page load or hydration, both with{" "}
-        <code>defaultOpen</code>, or opened by a script or a timer) share one close-watcher group,
-        so one Escape or back gesture closes them all, as it does for the raw{" "}
-        <code>showPopover()</code> and <code>showModal()</code>: the browser's guard against pages
-        that trap the user. A later click does not split the group. Each popup the browser hid gets
-        its own <code>onOpenChange(false, {'{ reason: "dismiss" }'})</code>, except one removed with
-        its container before its event arrives (a removal is not reported): Chromium tells a modal
-        Dialog its close before a Popover or Menu inside it, so there only the Dialog reports.
+        The exception is a page that shows several layers by itself before the user's first
+        interaction. For example, two popups are open at page load, or a script or timer opens them.
+        One Escape or back gesture then closes all of them, and a later click does not change that.
+        This is how browsers protect users from pages that trap them.
+      </p>
+      <p>
+        Each popup that was closed this way gets its own{" "}
+        <code>{'onOpenChange(false, { reason: "dismiss" })'}</code>. A popup that is removed
+        together with the layer around it may not be reported. For example, in Chromium only a modal
+        Dialog reports, not a Popover or a Menu inside it.
       </p>
       <ConceptExample component="Tooltip" href="/components/tooltip">
         <p>
-          A Tooltip shown inside an open Dialog: the first Escape hides the tooltip and the dialog
-          stays open; the second Escape closes the dialog.
+          A Tooltip is showing inside an open Dialog. The first Escape hides the tooltip, and the
+          second closes the dialog.
         </p>
       </ConceptExample>
 
       <h3 id="popup-triggers">Triggers of a popup</h3>
       <p>
-        A component whose popup is a popover has a <strong>Trigger</strong>: the part that opens and
-        closes it. A Trigger rendered as a <code>&lt;button&gt;</code> names the popup with{" "}
-        <code>popovertarget</code>, which makes it the popup's <a href="#invoker">invoker</a>. That
-        relationship gives it three things from the browser:
+        A component whose popup is a popover has a part named <strong>Trigger</strong>, which opens
+        and closes it. If the Trigger renders a <code>{"<button>"}</code>, the button names the
+        popup with <code>popovertarget</code>, which makes it the popup's{" "}
+        <a href="#invoker">invoker</a>. The browser then does three things for it:
       </p>
       <ul>
-        <li>It can open the popup before hydration and with JavaScript off.</li>
+        <li>It opens the popup before hydration and with JavaScript off.</li>
         <li>
-          A press on it is not a click outside: light dismiss spares the invoker of an open popover,
-          so the Trigger's click can close the popup as <a href="#parts-close">a part's close</a>,
-          awaited and animated.
+          It does not treat a press on the button as a click outside. The Trigger's click can
+          therefore close the popup as <a href="#parts-close">a part's close</a>, which is awaited
+          and can animate.
         </li>
         <li>
-          The browser exposes the popover's expanded or collapsed state on it. The Trigger therefore
-          renders no <code>aria-expanded</code>;{" "}
-          <a href="https://w3c.github.io/html-aria/">ARIA in HTML</a> forbids the attribute on an
-          element with <code>popovertarget</code>.
+          It tells assistive technology whether the popup is expanded. The Trigger therefore renders
+          no <code>aria-expanded</code>, which{" "}
+          <a href="https://w3c.github.io/html-aria/">ARIA in HTML</a> forbids on an element with{" "}
+          <code>popovertarget</code>.
         </li>
       </ul>
-      <p>A component may give up one of these on purpose; its page says so.</p>
+      <p>Some components give up one of these on purpose, and their pages say so.</p>
+      <h4>Triggers that are not a button</h4>
       <p>
-        Only a <code>&lt;button&gt;</code> can be the Trigger's invoker. A Trigger rendered as a
-        link or another element works through the library's click handler instead, and has none of
-        the above: it renders <code>aria-expanded</code> itself, from whether the popup is shown;
-        and a press on it while the popup is open counts as a click outside, so light dismiss closes
-        the popup before the click arrives. That close is the light dismiss it is, a{" "}
-        <a href="/concepts/action-props#fact">fact</a> reported to <code>onOpenChange</code> (with{" "}
-        <code>reason: "dismiss"</code> and the <code>beforetoggle</code>), not a request: it is not
-        awaited, a controlled parent cannot veto it, and there is no view transition. The click that
-        follows does nothing (it does not open the popup again). A development warning says so. A
-        disabled Trigger that stays focusable (it renders <code>aria-disabled</code>) is no invoker
-        either, so that nothing native can open the popup.
+        A Trigger that you render as a link or as another element cannot be an invoker. The
+        library's click handler opens the popup instead, and the Trigger renders{" "}
+        <code>aria-expanded</code> itself. In development, a warning tells you so.
       </p>
       <p>
-        <strong>Two kinds of open state on a Trigger.</strong> What assistive technology hears is
-        whether the popup is shown. In library mode, <code>data-open</code> is the{" "}
-        <a href="/concepts/pending-and-optimistic#optimistic">optimistic</a> state: it flips at the
-        click, while an open that waits for an action or for content is still pending. Style click
-        feedback with <code>[data-open]</code> and <code>[data-pending]</code>, never with{" "}
-        <code>[aria-expanded]</code>, which a <code>&lt;button&gt;</code> Trigger does not have. An
-        element that controls a popup without being its invoker, such as the Combobox input, renders{" "}
-        <code>aria-expanded</code> from the shown popup too.
+        A press on such a Trigger while the popup is open counts as a click outside. The browser
+        closes the popup before the click arrives, so the close is a{" "}
+        <a href="#dismissal">dismissal</a>: it is reported to <code>onOpenChange</code> with{" "}
+        <code>{'reason: "dismiss"'}</code>, and you cannot veto it. The click itself then does
+        nothing, so it does not open the popup again.
       </p>
       <p>
-        <strong>One Trigger per Root.</strong> The library anchors the popup to its Trigger or
-        returns focus to it, so a Root has one. A second Trigger in the same Root is not supported
-        (development warning); use a Root per trigger.
+        A disabled Trigger that stays focusable, with <code>aria-disabled</code>, is not an invoker
+        either. The browser cannot open the popup from it.
+      </p>
+      <h4>Two kinds of open state on a Trigger</h4>
+      <p>
+        Assistive technology hears whether the popup is shown. In library mode,{" "}
+        <code>data-open</code> is something else: the{" "}
+        <a href="/concepts/pending-and-optimistic#optimistic">optimistic</a> state, which changes at
+        the click, while the popup may still wait for an action or for its content.
       </p>
       <p>
-        <strong>Foreign invokers.</strong> A <a href="#foreign-invoker">foreign invoker</a> still
-        works in library mode. An open through it is routed through the library like the Trigger's,
-        so the action runs and the content loads first. A close through it has{" "}
-        <code>reason: "activate"</code>, because the user acted on a button. It is a request where
-        the component routes it through the library (it cancels the invoker's step and closes after{" "}
-        <code>openChangeAction</code>), and a <a href="/concepts/action-props#fact">fact</a>{" "}
-        reported to <code>onOpenChange</code> where the browser performs it first; each component
-        page says which. A component that keeps focus in its popup or its input does not lose it
-        when you press a foreign invoker: the invoker's own close is the only one.
+        To give feedback for a click, style <code>[data-open]</code> and <code>[data-pending]</code>
+        . Do not style <code>[aria-expanded]</code>, which a <code>{"<button>"}</code> Trigger does
+        not have.
+      </p>
+      <p>
+        An element that controls a popup without being its invoker, such as the input of a Combobox,
+        has <code>aria-expanded</code>. It also says whether the popup is shown.
+      </p>
+      <h4>One Trigger per Root</h4>
+      <p>
+        A Root has one Trigger, because the library anchors the popup to it or returns focus to it.
+        A second Trigger in the same Root is not supported, and logs a warning in development. Use
+        one Root per trigger.
+      </p>
+      <h4 id="foreign-invokers">Foreign invokers</h4>
+      <p>
+        A <a href="#foreign-invoker">foreign invoker</a> also works in library mode. When it opens
+        the popup, the open is a request like the Trigger's: your action runs and the content loads
+        first.
+      </p>
+      <p>
+        When it closes the popup, the reason is <code>{'"activate"'}</code>, because the user acted
+        on a button. Whether the close is a request or a{" "}
+        <a href="/concepts/action-props#fact">fact</a> depends on the component, and its page says
+        which.
+      </p>
+      <p>
+        A press on a foreign invoker does not count as focus leaving the popup, so a component that
+        closes on focus leaving does not also close for that reason.
       </p>
       <ConceptExample component="Popover" href="/components/popover">
         <p>
-          A <code>Popover.Trigger</code> renders <code>&lt;button popovertarget&gt;</code> with no{" "}
-          <code>aria-expanded</code>. Its styling hook is <code>data-open</code>; on a page that
-          never hydrates, select on the popup that follows it:
+          A <code>Popover.Trigger</code> renders <code>{"<button popovertarget>"}</code> with no{" "}
+          <code>aria-expanded</code>. Style its open state with <code>data-open</code>. On a page
+          that never hydrates, select on the popup that follows the Trigger instead:
         </p>
         <CodeBlock language="css">{`.trigger[data-open] { color: var(--accent); }
 /* Without JavaScript: the Popup right after the Trigger. */
@@ -361,52 +405,52 @@ export function BrowserOwnedStatePage() {
 
       <h3 id="native-inputs">Native inputs: the DOM is the optimistic state</h3>
       <p>
-        A form control built on a real <code>&lt;input&gt;</code> has library-owned state, but the
-        browser flips the input before any JavaScript runs, and after every event react-dom restores
-        a controlled input to its current props. Only the synchronous optimistic state has rendered
-        by then, so such a control renders the input from the optimistic value. That is a{" "}
-        <strong>correctness requirement</strong>: an input driven by committed state would snap back
-        right after the click and stay wrong for as long as the action runs. As a consequence the
-        native pseudo-class (<code>:checked</code>) and the data attribute agree, and assistive
-        technology hears the new state at once.
+        A form control built on a real <code>{"<input>"}</code> shows the optimistic value in the
+        DOM itself. The browser changes the input before any JavaScript runs. The library then
+        renders the input from the optimistic value, so it does not jump back while the action runs.
+      </p>
+      <p>
+        As a consequence, the native pseudo-class <code>:checked</code> and the data attribute
+        always agree, and assistive technology hears the new state at once.
       </p>
       <ConceptExample component="Switch" href="/components/switch">
         <p>
-          A Switch renders <code>{'<input type="checkbox" role="switch">'}</code> with{" "}
-          <code>checked={"{optimistic}"}</code>, so <code>:checked</code> and{" "}
-          <code>data-checked</code> agree from the click on.
+          A Switch is an <code>{'<input type="checkbox" role="switch">'}</code>. Its{" "}
+          <code>:checked</code> and <code>data-checked</code> agree from the click on.
         </p>
       </ConceptExample>
       <p>
-        The browser can still change a native input without a click the library sees. Each case is a
-        regular dispatch with <code>details.reason === "platform"</code>, and afterwards the DOM
-        follows the decision:
+        The browser can still change a native input without an event of the user that the library
+        sees. The component dispatches each such change with{" "}
+        <code>{'details.reason === "platform"'}</code>, and afterwards the DOM shows the committed
+        value. There are two cases:
       </p>
       <ul>
         <li>
-          <strong>Form reset</strong>: a reset button, <code>form.reset()</code>, or React's
-          automatic reset after a successful <code>&lt;form action&gt;</code>. Uncontrolled, the
-          target is the latest default value; controlled, the browser's mount-time value is offered
-          to the parent, which adopts it or not.
+          <strong>A form reset</strong>, from a reset button, from <code>form.reset()</code> or from
+          React's automatic reset after a successful <code>{"<form action>"}</code>. An uncontrolled
+          component returns to its latest default value. A controlled component dispatches the value
+          that it had when it mounted, and your action decides whether to adopt it.
         </li>
         <li>
-          <strong>Mount reconciliation</strong>: a click before hydration, or Firefox restoring form
-          state on reload. React keeps the DOM value when hydrating and fires nothing, so the
-          component compares on mount and dispatches once (once per group for a group of inputs).
+          <strong>A change found at mount</strong>, such as a click before hydration, or form state
+          that Firefox restored on reload. React keeps the DOM value when it hydrates and fires no
+          event. So the component compares the values when it mounts and dispatches once. A group of
+          inputs also dispatches once.
         </li>
       </ul>
 
-      <h3>Consumer-owned, mirrored state</h3>
+      <h3 id="consumer-owned">State that only your code decides</h3>
       <p>
-        A fourth kind of state is <strong>consumer-owned and mirrored</strong>: the parent derives
-        it, there is no default and no action, and the library only writes it to the DOM after every
-        commit. Where the browser clears it on a click, the library stops writing it while an action
-        is pending.
+        Some state is decided by your code alone. The component has no default and no action for it,
+        and only writes your value to the DOM. A click by the user may clear such a state in the
+        browser. The component then leaves it cleared while the action is pending, and writes your
+        value again afterwards.
       </p>
       <ConceptExample component="Checkbox" href="/components/checkbox">
         <p>
-          <code>indeterminate</code> is derived by a "select all" parent from its rows. The library
-          writes the DOM property after every commit and suspends it while an action is pending,
+          A "select all" checkbox computes its <code>indeterminate</code> prop from the rows. The
+          Checkbox writes it to the DOM after every commit, except while an action is pending,
           because the browser clears it on the click.
         </p>
       </ConceptExample>

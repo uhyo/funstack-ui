@@ -3,7 +3,7 @@ import { prerender } from "react-dom/static";
 import { beforeAll, describe, expect, test } from "vitest";
 import { Callout } from "../components/Callout.js";
 import { CodeBlock } from "../components/CodeBlock.js";
-import { BehaviourIndex, BehaviourSection, Terms } from "../components/Concept.js";
+import { BehaviourIndex, BehaviourSection, Term, Terms } from "../components/Concept.js";
 import { Example } from "../components/Example.js";
 import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { exampleSource } from "../examples/sources.js";
@@ -275,6 +275,59 @@ describe("pageToMarkdown", () => {
         "",
       ].join("\n"),
     );
+  });
+
+  test("keeps an anchor inside the text of a list item, a definition or a table cell", async () => {
+    const html = await renderPage(
+      <>
+        <h2>Demo</h2>
+        <ul>
+          <li>
+            It receives a <Term id="request">request</Term>: a <code>change</code>.
+          </li>
+          <li id="item">
+            <code>whole</code> item.
+          </li>
+        </ul>
+        <p>Terms:</p>
+        <Terms
+          items={[
+            {
+              id: "fact",
+              term: "Fact",
+              definition: (
+                <>
+                  Not a <Term id="other">request</Term> at all.
+                </>
+              ),
+            },
+          ]}
+        />
+        <blockquote>
+          A <Term id="quoted">quoted</Term> word.
+        </blockquote>
+        <table>
+          <tbody>
+            <tr>
+              <td>
+                A <Term id="cell">cell</Term> here.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </>,
+    );
+    const { markdown } = pageToMarkdown(html, {
+      anchors: new Set(["request", "item", "fact", "other", "quoted", "cell"]),
+    });
+    expect(markdown).toContain(
+      '- It receives a <a id="request"></a>request: a `change`.\n- <a id="item"></a>`whole` item.\n',
+    );
+    expect(markdown).toContain(
+      '- **<a id="fact"></a>Fact**: Not a <a id="other"></a>request at all.\n',
+    );
+    expect(markdown).toContain('> A <a id="quoted"></a>quoted word.\n');
+    expect(markdown).toContain('| A <a id="cell"></a>cell here. |');
   });
 
   test("maps links and adds anchors for linked ids that Markdown would not generate", async () => {

@@ -3,7 +3,7 @@ import { Callout } from "../components/Callout.js";
 import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
-import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
+import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { TreeDetailsOutline } from "../examples/TreeDetailsOutline.js";
 import { TreeFileBrowser } from "../examples/TreeFileBrowser.js";
 import { TreeNavigation } from "../examples/TreeNavigation.js";
@@ -16,12 +16,13 @@ export function TreePage() {
       description="A hierarchy the user walks with the arrow keys: a file browser, a navigation outline, a category picker. One Tab stop with real focus, branches that open optimistically and load their children inside Suspense, no selection, single or multiple selection with ranges across levels, link rows, and a ViewTransition per branch."
     >
       <p className="page-intro">
-        A hierarchy of items the user walks with the arrow keys, opening and closing branches and
-        optionally selecting items: the WAI-ARIA Tree View pattern. There is no native tree element,
-        so this is an ARIA <code>tree</code> on plain elements with real focus: the List is the one
-        Tab stop and hands focus to a Row. Opening a branch and selecting are transitions with
-        optimistic state, and a branch's children can load inside <code>Suspense</code> when it
-        opens.
+        A Tree shows a hierarchy, such as a file browser, a navigation outline or a category picker.
+        The user moves with the arrow keys, opens and closes branches, and can select items. It
+        follows the WAI-ARIA Tree View pattern, and is one Tab stop.
+      </p>
+      <p>
+        Opening a branch and selecting an item are transitions with optimistic state. The children
+        of a branch can load in a <code>{"<Suspense>"}</code> when it opens.
       </p>
 
       <Example file="TreeFileBrowser.tsx" css="tree.css">
@@ -30,12 +31,11 @@ export function TreePage() {
 
       <Callout title="Tree or nested details">
         <p>
-          A tree needs JavaScript: before hydration its rows cannot be reached with the keyboard. An
-          outline that must work without JavaScript is nested <code>&lt;details&gt;</code> (or{" "}
-          <a href="/components/collapsible">Collapsible</a>), shown in{" "}
-          <a href="#without-javascript">Without JavaScript</a> below. Every summary is then a Tab
-          stop, find-in-page opens branches, and assistive technology hears disclosures, not a tree.
-          For a flat list use <a href="/components/listbox">Listbox</a>.
+          A Tree needs JavaScript. For an outline that must work without it, use nested{" "}
+          <code>{"<details>"}</code> elements, or a{" "}
+          <a href="/components/collapsible">Collapsible</a>, as shown in{" "}
+          <a href="#without-javascript">Without JavaScript</a>. For a flat list, use a{" "}
+          <a href="/components/listbox">Listbox</a>.
         </p>
       </Callout>
 
@@ -63,66 +63,76 @@ export function TreePage() {
 </Tree.Root>`}</CodeBlock>
       <ul>
         <li>
-          <strong>Nesting in JSX is the hierarchy.</strong> An Item reads its level from the Item
-          around it, so <code>aria-level</code> is in the server HTML. A recursive component keeps
-          one shape: mark an Item that has, or may have, children with <code>branch</code>.
+          <strong>Nesting in JSX is the hierarchy.</strong> An Item inside the Group of another Item
+          is one level deeper. Mark an Item that has, or may have, children with <code>branch</code>
+          .
         </li>
         <li>
-          <strong>The Row is the treeitem</strong>: the focusable element and the item's name. The
-          Group is its sibling, not its child, so a branch's name is its own text and its focus ring
-          covers its own row. Row content must not be interactive, except that the Row itself may be
-          a link.
+          <strong>The Row takes the focus</strong>, and its content is the name of the item. The
+          Group is next to the Row, not inside it, so the focus ring covers one row only. A Row must
+          not contain controls, but the Row itself may be a link.
         </li>
         <li>
-          <strong>Indicator is the pointer's way to open and close</strong> when a press on the Row
-          selects. It is hidden from assistive technology (the Row's <code>aria-expanded</code> says
-          the same). On a leaf it renders an element with no behaviour, so rows line up.
+          <strong>Indicator opens and closes a branch with the pointer</strong>, for a tree in which
+          a press on the Row selects. It is hidden from assistive technology. On an item without
+          children it does nothing, but takes the same space, so the rows line up.
         </li>
         <li>
-          <strong>Status is the Suspense fallback inside the List or a Group</strong>: that
-          container is <code>aria-busy</code> while it is mounted.{" "}
-          <strong>Empty goes after the List</strong> and renders only when no item is mounted and
-          nothing is loading.
+          <strong>Status is the Suspense fallback inside the List or a Group.</strong> While it is
+          shown, that container is <code>aria-busy</code>.
         </li>
         <li>
-          Indent with the Row's <code>level</code> (its state) or <code>[aria-level]</code>: the
-          library sets no style.
+          <strong>Empty goes after the List.</strong> It renders when there is no item and nothing
+          is loading.
+        </li>
+        <li>
+          <strong>Indent the rows in your CSS</strong>, with the <code>level</code> of the Row's
+          state or with <code>[aria-level]</code>. The library ships no styles.
         </li>
       </ul>
 
       <h3 id="how-it-works">How it works</h3>
       <h4>Opening and closing</h4>
       <p>
-        The open branches are a set of Item values (<code>open</code> / <code>defaultOpen</code> /{" "}
-        <code>openChangeAction</code>). Rows render it optimistically: <code>data-open</code> flips
-        at the press, so a chevron turns at once. Groups render the committed set, and the Row's{" "}
-        <code>aria-expanded</code> follows the Group. So children that suspend with no boundary keep
-        the branch closed under the Row's <code>data-pending</code> until they are ready, then the
-        branch opens whole; a <code>Suspense</code> with a <code>Tree.Status</code> fallback inside
-        the Group opens it at once with the loading row instead. A closed branch's children are not
-        rendered (<code>keepMounted</code> keeps them in a hidden <code>&lt;Activity&gt;</code>).
+        The open branches are a set of Item values, in <code>open</code>, <code>defaultOpen</code>{" "}
+        and <code>openChangeAction</code>. A press changes the Row's <code>data-open</code> at once,
+        so a chevron turns immediately. The Group and <code>aria-expanded</code> follow when the
+        change is committed.
+      </p>
+      <p>
+        If the children suspend, the branch opens when they are ready, and the Row has{" "}
+        <code>data-pending</code> until then. To open the branch at once with a loading row, put a{" "}
+        <code>{"<Suspense>"}</code> with a <code>Tree.Status</code> fallback inside the Group.
+      </p>
+      <p>
+        The children of a closed branch are not rendered, unless the Group has{" "}
+        <code>keepMounted</code>.
       </p>
       <h4>Selection</h4>
       <p>
-        <code>selectionMode</code> is <code>"none"</code> by default: a navigation tree, with no{" "}
-        <code>aria-selected</code> at all, where a click, Enter or Space on a branch's Row opens or
-        closes it. With <code>"single"</code> or <code>"multiple"</code> (fixed at mount) the same
-        gestures select the item, a branch included, and do not open it: the Indicator, the arrow
-        keys and <code>*</code> open. In multiple mode Shift ranges run over the shown items across
-        levels, as the user sees them; Ctrl+A selects every enabled mounted item. A selected item
-        stays selected when its branch closes.
+        By default, <code>selectionMode</code> is <code>{'"none"'}</code>, which suits navigation. A
+        click, Enter or Space on the Row of a branch opens or closes it.
+      </p>
+      <p>
+        With <code>{'"single"'}</code> or <code>{'"multiple"'}</code>, the same gestures select the
+        item instead, also a branch. The Indicator, the arrow keys and <code>*</code> open and
+        close. With <code>{'"multiple"'}</code>, Shift selects a range of the items that are shown,
+        across levels, and Ctrl+A selects every enabled item. An item stays selected when its branch
+        closes.
       </p>
       <h4>Links</h4>
       <Example file="TreeNavigation.tsx" css="tree.css">
         <TreeNavigation />
       </Example>
       <p>
-        A Row may be a link: <code>{'<Tree.Row render={<a href="/docs/intro" />}>'}</code>, or your
-        router's link component. Following it is the browser's: a click, a middle click, Ctrl+click
-        and Enter do what they do on any link, and the library neither opens nor selects. Space
-        clicks it. A branch that is a link opens and closes through its Indicator and the arrow
-        keys. Mark the current page with <code>aria-current="page"</code>. Link rows are for{" "}
-        <code>selectionMode="none"</code>; with selection on a development warning is logged.
+        A Row may be a link: <code>{'<Tree.Row render={<a href="/docs/intro" />}>'}</code>, or the
+        link component of your router. A click, Ctrl+click and Enter do what they do on any link.
+        Space follows the link too. A branch that is a link opens through its Indicator and the
+        arrow keys.
+      </p>
+      <p>
+        Mark the current page with <code>{'aria-current="page"'}</code>. Use link rows only with{" "}
+        <code>{'selectionMode="none"'}</code>. Otherwise, a warning is logged in development.
       </p>
 
       <h3 id="props">Props</h3>
@@ -136,13 +146,13 @@ export function TreePage() {
             type: '"none" | "single" | "multiple"',
             default: '"none"',
             description:
-              'No selection, one item (`V | null`) or several (an array in pick order). Fixed at mount: changing it later logs a development error. It narrows the types of `value`, `defaultValue` and `valueChangeAction`, which exist only with `"single"` and `"multiple"`.',
+              'No selection, one item (`V | null`) or several (an array, in the order in which they were picked). Fixed at mount: a later change logs an error in development. `value`, `defaultValue` and `valueChangeAction` exist only with `"single"` and `"multiple"`.',
           },
           {
             name: "open",
             type: "readonly V[]",
             description:
-              "Controlled open branches. undefined means uncontrolled. A value with no mounted branch is kept. `V` is the item value type: a declared union you pass is kept, a literal is `string` ([Typed values](/concepts/action-props#typed-values)).",
+              "Controlled open branches. `undefined` means uncontrolled. A value without a branch is kept. For the order, see [Several values](/concepts/action-props#multiple-values). `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
           },
           {
             name: "defaultOpen",
@@ -153,24 +163,15 @@ export function TreePage() {
           {
             name: "openChangeAction",
             type: "ChangeAction<V[], TreeOpenChangeDetails<V>>",
-            description: (
-              <>
-                Runs in the Root's transition whenever the user opens or closes branches; sync,
-                async or a Server Function. Rejections reach the nearest Error Boundary and roll
-                that change back. <code>details</code> is{" "}
-                <code>{"{ reason, added, removed }"}</code> (and the virtual <code>event</code>):{" "}
-                <code>reason</code> is <code>"activate"</code>; <code>added</code> /{" "}
-                <code>removed</code> are the branches this dispatch opened and closed (
-                <code>*</code> opens several at once). Persist the diff, not <code>next</code>.{" "}
-                {inline(ACTION_WAITS)}
-              </>
-            ),
+            description:
+              'Runs in the Root\'s transition when branches open or close. May be a Server Function. If it rejects, that change is undone, and the error reaches the nearest Error Boundary. `details` is `{ reason, added, removed, event }`. `added` and `removed` are the branches that this change opened and closed. The key `*` opens several at once. Save these and not `next`. `reason` is always `"activate"`. ' +
+              ACTION_WAITS,
           },
           {
             name: "value",
             type: 'V | null ("single"), or readonly V[] ("multiple")',
             description:
-              "Controlled selection; `null` (or `[]`) selects nothing. undefined means uncontrolled. A value with no mounted item is kept.",
+              "Controlled selection. `null` or `[]` selects nothing, and `undefined` means uncontrolled. A value without an item is kept. For the order of an array, see [Several values](/concepts/action-props#multiple-values).",
           },
           {
             name: "defaultValue",
@@ -181,30 +182,23 @@ export function TreePage() {
           {
             name: "valueChangeAction",
             type: 'ChangeAction<V | null, TreeValueChangeDetails> ("single"), or ChangeAction<V[], TreeMultipleValueChangeDetails<V>> ("multiple")',
-            description: (
-              <>
-                Runs in the Root's transition whenever the selection changes. Rejections reach the
-                nearest Error Boundary and roll that change back. <code>details</code> is{" "}
-                <code>{"{ reason }"}</code>, plus <code>{"{ added, removed }"}</code> in multiple
-                mode: <code>reason</code> is <code>"activate"</code> for a pick, a range or
-                select-all. There is no <code>valid</code>: a Tree is not a form control.{" "}
-                {inline(ACTION_WAITS)}
-              </>
-            ),
+            description:
+              'Runs in the Root\'s transition when the selection changes. If it rejects, that change is undone, and the error reaches the nearest Error Boundary. `details` is `{ reason, event }`, with `added` and `removed` in multiple mode. `reason` is `"activate"`. There is no `valid`, because a Tree is not a form control. ' +
+              ACTION_WAITS,
           },
           {
             name: "loop",
             type: "boolean",
             default: "false",
             description:
-              "ArrowDown / ArrowUp wrap from the last item to the first and back. Home, End and PageUp / PageDown never wrap.",
+              "ArrowDown on the last item moves to the first, and ArrowUp on the first item to the last. Home, End, PageUp and PageDown never wrap.",
           },
           {
             name: "disabled",
             type: "boolean",
             default: "false",
             description:
-              "Nothing dispatches: no open, no close, no pick, and a link Row stops navigating (its click is cancelled, as on a disabled Item's link Row). The List stays a Tab stop and the move keys still work; `aria-disabled` on the List and every Row.",
+              "The user can open, close, select and follow nothing, but can still focus the List and move in it. Renders `aria-disabled` on the List and on every Row.",
           },
           ...functionProps(
             "TreeRootState",
@@ -214,11 +208,11 @@ export function TreePage() {
       />
       <PartFacts
         state={
-          "`TreeRootState` is `{ open, value, pending, disabled }`; `open` is the optimistic open set; `value` the optimistic selection (`V | null`, `readonly V[]`, or `undefined` with no selection); `pending` is true while an open or a selection is on its way: an `openChangeAction` or `valueChangeAction` dispatched through this Root is in flight, or an opened Group's content is still arriving (also with no `openChangeAction`, when the children suspend)."
+          "`TreeRootState` is `{ open, value, pending, disabled }`. `open` and `value` are optimistic. Without a selection, `value` is `undefined`. `pending` is `true` while an action runs, or while the children of an opened branch are loading."
         }
         owned={"none: the Root renders no element (no `ref`, `className`, `style` or `render`)."}
         note={
-          "No `name`: a Tree submits nothing. Render your own hidden inputs from `state.value` if a form needs it."
+          "A Tree submits nothing. If a form needs the selection, render your own hidden inputs from `state.value`."
         }
       />
 
@@ -234,7 +228,7 @@ export function TreePage() {
       <PartFacts
         state={"`TreeLabelState` is `{ disabled, pending }`, the Root's."}
         owned={"`id`, `onClick` (focuses the List), `data-disabled`, `data-pending`."}
-        note={"Optional: an `aria-label` on the List names it too."}
+        note={"Optional. An `aria-label` on the List names it too."}
       />
 
       <h4>
@@ -248,13 +242,13 @@ export function TreePage() {
       />
       <PartFacts
         state={
-          "`TreeListState` is `{ empty, pending, disabled }`; `empty`: no item is mounted and nothing is loading."
+          "`TreeListState` is `{ empty, pending, disabled }`. `empty` means that there is no item and nothing is loading."
         }
         owned={
-          '`id`, `role="tree"`, `tabIndex` (`0`; the library writes `-1` while a Row has focus, so Shift+Tab leaves), `aria-multiselectable`, `aria-labelledby` (the Label while one is mounted; token-merged), `aria-describedby` (the Empty while it renders; token-merged), `aria-busy` (while a Status is mounted directly in the List, and in the server HTML until hydration), `aria-disabled`, `onKeyDown`, `data-empty`, `data-pending`, `data-disabled`. `onFocus` and `onBlur` are yours.'
+          "`id`, `role`, `tabIndex`, `aria-multiselectable`, `aria-labelledby` and `aria-describedby` (both merged with yours), `aria-busy`, `aria-disabled`, `onKeyDown`, `data-empty`, `data-pending`, `data-disabled`."
         }
         note={
-          "In development a List with no accessible name (no Label, `aria-label` or `aria-labelledby`) logs a warning."
+          "In development, a List with no accessible name logs a warning. Name it with a `Label`, `aria-label` or `aria-labelledby`."
         }
       />
 
@@ -267,40 +261,38 @@ export function TreePage() {
             name: "value",
             type: "V",
             description:
-              "Required. The value this item stands for; unique within the Tree (a duplicate logs a development error). Also the fragment of its Row's `id`.",
+              "Required. The value of this item, unique within the Tree. A duplicate logs an error in development.",
           },
           {
             name: "branch",
             type: "boolean",
             default: "false",
             description:
-              "The item has, or may have, children: its Row renders `aria-expanded` and its Group renders them. A closed or not yet loaded branch has no children to detect, so this is a prop.",
+              "The item has, or may have, children. The library cannot detect this, because the children of a closed branch are not rendered.",
           },
           {
             name: "label",
             type: "string",
             default: "the Row's text",
             description:
-              "The item's text for typeahead. Renders nothing. The default leaves out `aria-hidden` content such as the Indicator.",
+              "The text that typeahead matches. Never rendered. The default is the text of the Row without `aria-hidden` content.",
           },
           {
             name: "disabled",
             type: "boolean",
             default: "false",
             description:
-              "Neither opened, closed nor selected; still reached by the move keys and typeahead and focusable (`aria-disabled`). An open disabled branch stays open, so its children stay reachable. A disabled link Row does not navigate.",
+              "The item cannot be opened, closed, selected or followed. The focus and typeahead still reach it. An open branch stays open, so its children can be reached.",
           },
           ...functionProps("TreeItemState", "The Row and, for a branch, the Group."),
           renderProp("div", "TreeItemState"),
         ]}
       />
       <PartFacts
-        state={
-          "`TreeItemState` is `{ value, level, branch, disabled }`: static, so the Item does not re-render when the open set or the selection changes."
-        }
+        state={"`TreeItemState` is `{ value, level, branch, disabled }`."}
         owned={'`role="none"`.'}
         note={
-          "An Item outside the List logs a development warning. The Item's element holds its Row and Group; style the Row, not the Item."
+          "Style the Row, not the Item, whose element also contains the Group. An Item outside the List logs a warning in development."
         }
       />
 
@@ -319,13 +311,13 @@ export function TreePage() {
       />
       <PartFacts
         state={
-          "`TreeRowState` is `{ value, level, branch, open, selected, pending, disabled }`; `level` is 1-based; `open` and `selected` are optimistic (`false` on a leaf, and with no selection); `pending`: its open or its selection is on its way; `disabled`: its Item's or the Root's."
+          "`TreeRowState` is `{ value, level, branch, open, selected, pending, disabled }`. `level` starts at 1. `open` and `selected` are optimistic. `pending` is `true` while this item is being opened or selected. `disabled` includes the Root's."
         }
         owned={
-          '`id` (from the value), `role="treeitem"`, `tabIndex` (`-1`), `aria-level`, `aria-expanded` (on a branch: whether its Group is shown), `aria-selected` (on every Row when selection is on), `aria-disabled`, `onClick`, `onMouseDown` (a Shift+press starts no text selection), `data-open`, `data-selected`, `data-pending`, `data-disabled`.'
+          "`id`, `role`, `tabIndex`, `aria-level`, `aria-expanded` (on a branch), `aria-selected` (with a selection mode), `aria-disabled`, `onClick`, `onMouseDown`, `data-open`, `data-selected`, `data-pending`, `data-disabled`."
         }
         note={
-          "Required inside an Item (it throws without one). A change renders the content of only the Rows whose state changed, as long as the Items' parent does not re-render with it. There is no `transition` prop on Rows or Items."
+          "Throws outside an Item. A change renders only the Rows that changed, unless the component that renders the Items renders again too. There is no `transition` prop."
         }
       />
 
@@ -339,13 +331,11 @@ export function TreePage() {
         ]}
       />
       <PartFacts
-        state={
-          "`TreeIndicatorState` is `{ open, branch }`; `open` is the optimistic open state of its branch."
+        state={"`TreeIndicatorState` is `{ open, branch }`. `open` is optimistic."}
+        owned={"`aria-hidden`, `onClick` (on a branch), `data-open`."}
+        note={
+          "Throws outside a Row. A click opens or closes the branch. It never selects the item or follows its link."
         }
-        owned={
-          "`aria-hidden`, `onClick` (on a branch: opens or closes it, never selects, and a link Row's link is not followed), `data-open`."
-        }
-        note={"Required inside a Row (it throws without one)."}
       />
 
       <h4>
@@ -358,13 +348,13 @@ export function TreePage() {
             type: "boolean",
             default: "false",
             description:
-              '`true`: a closed branch\'s children stay rendered inside `<Activity mode="hidden">`: their state survives, React pre-renders them at low priority (which starts their data loading), and they are not items (keys skip them) until shown.',
+              'With `true`, the children of a closed branch stay rendered in an `<Activity mode="hidden">`. They keep their state, and their data loads early. The keys skip them.',
           },
           {
             name: "transition",
             type: "ViewTransitionClass",
             description:
-              "Wraps the Group in a `<ViewTransition>`. A string animates this branch's own opens and closes: the Group's enter and exit, in the commit that shows or hides it (also with no `openChangeAction`, and when a controlled parent opens it). Without the prop no boundary is rendered. See [Transitions & ViewTransition](/concepts/transitions).",
+              "The class of the `<ViewTransition>` around the Group. A string animates the opens and closes of this branch only. Without the prop, there is no `<ViewTransition>`. See [Transitions & ViewTransition](/concepts/transitions).",
           },
           ...functionProps("TreeGroupState", "The child Items."),
           renderProp("div", "TreeGroupState"),
@@ -372,11 +362,11 @@ export function TreePage() {
       />
       <PartFacts
         state={
-          "`TreeGroupState` is `{ open }`: the branch is shown (`false` only while `keepMounted` hides it)."
+          "`TreeGroupState` is `{ open }`. `open` is `false` only while `keepMounted` hides the Group."
         }
         owned={'`role="group"`, `aria-busy` (while a Status is mounted directly in it).'}
         note={
-          "Required inside an Item (it throws without one); in an Item without `branch` it renders nothing and logs a development warning."
+          "Throws outside an Item. In an Item without `branch`, it renders nothing and logs a warning in development."
         }
       />
 
@@ -393,7 +383,7 @@ export function TreePage() {
       <PartFacts
         state={"`TreeStatusState`: none (`{}`)."}
         owned={
-          '`role`: `"none"` inside the List or a Group, where it marks that container loading (`aria-busy`); `"status"` outside the List, where it is a plain hint and marks nothing. `data-fsui-status` inside the List: the marker the library looks for in server HTML.'
+          '`role`, `data-fsui-status`. Inside the List or a Group, a Status makes that container `aria-busy`. Outside them, it is only a `role="status"` text.'
         }
       />
 
@@ -409,11 +399,9 @@ export function TreePage() {
       />
       <PartFacts
         state={"`TreeEmptyState` is `{ empty }` (always `true` while it renders)."}
-        owned={
-          "`id`. It renders nothing while an item is mounted or a Status is, and before hydration; while it renders, the List's `aria-describedby` names it."
-        }
+        owned={"`id`."}
         note={
-          "An Empty inside the List logs a development warning: a tree owns only items and groups."
+          "Renders when there is no item, no Status is shown and the Tree has hydrated. It then describes the List. An Empty inside the List logs a warning in development."
         }
       />
 
@@ -426,10 +414,10 @@ export function TreePage() {
           [
             "`data-pending`",
             "List, Label, Row",
-            "An open or a selection is on its way (an action in flight, or an opened Group's content still arriving); on a Row, its own.",
+            "On the List and the Label, an open or a selection is pending. On a Row, its own is.",
           ],
-          ["`data-disabled`", "List, Label, Row", "Disabled by its own prop or the Root's."],
-          ["`data-empty`", "List", "No item is mounted and nothing is loading."],
+          ["`data-disabled`", "List, Label, Row", "Disabled by its own prop or by the Root's."],
+          ["`data-empty`", "List", "There is no item and nothing is loading."],
         ]}
       />
       <CodeBlock language="css">{`.row { padding-inline-start: calc((var(--level, 1) - 1) * 1rem); }
@@ -444,93 +432,98 @@ export function TreePage() {
         rows={[
           [
             "Tab into the List",
-            "Focus goes to the Row that last had it, else the first selected one, else the first enabled one.",
+            "Focuses the Row that had the focus last, or else the first selected one, or else the first enabled one.",
           ],
           ["Tab / Shift+Tab from a Row", "Focus leaves the Tree."],
           [
             "ArrowDown / ArrowUp",
-            "Next / previous shown item, across levels; stays at the end, wraps with `loop`. Disabled items are reached too.",
+            "Next or previous item that is shown, across levels and including disabled ones. Wraps with `loop`.",
           ],
           [
             "ArrowRight",
-            "Closed branch: open it. Open branch: focus its first child (nothing while its children are loading). Leaf: nothing. ArrowLeft under `rtl`.",
+            "On a closed branch, opens it. On an open branch, moves to its first child. ArrowLeft under `rtl`.",
           ],
           [
             "ArrowLeft",
-            "Open branch: close it. Otherwise: focus the parent item; nothing at the top level. ArrowRight under `rtl`.",
+            "On an open branch, closes it. Otherwise, moves to the item one level up. ArrowRight under `rtl`.",
           ],
           ["Home / End", "First / last shown item."],
           ["PageDown / PageUp", "Ten items forward / back, clamped."],
           [
             "Enter, Space",
-            "The row's own action: open or close a branch with `selectionMode=\"none\"`, otherwise pick the item. On a link Row Enter is the browser's and Space clicks the link.",
+            'Opens or closes a branch with `selectionMode="none"`. Otherwise, selects the item. On a link Row, follows the link.',
           ],
           [
             "*",
-            "Open every closed, enabled branch among the focused item's siblings (itself included), in one dispatch.",
+            "Opens the focused item and its siblings, as far as they are closed branches. The action is called once.",
           ],
           [
             "Shift + a move key, Shift+Space",
-            "Multiple mode: select the range from the anchor, across levels.",
+            'With `selectionMode="multiple"`, selects the range from the anchor (the last item that was picked), across levels.',
           ],
           [
             "Ctrl+A / Meta+A",
-            "Multiple mode: select every enabled mounted item, or deselect them all when all are selected.",
+            'With `selectionMode="multiple"`, selects every enabled item, or deselects them all when all are selected.',
           ],
           [
             "Printable character",
-            "Typeahead over the shown items: focus moves; nothing is selected.",
+            "Typeahead: moves to the next item that is shown and starts with the text.",
           ],
           ["Escape", "Not handled."],
         ]}
       />
       <ul>
         <li>
-          A consumer's <code>onKeyDown</code> on a Row runs first; <code>preventDefault()</code>{" "}
-          opts that key out of the Tree's handling.
+          Your own <code>onKeyDown</code> on a Row runs first. Call <code>preventDefault()</code> in
+          it to handle a key yourself.
         </li>
         <li>
-          When the focused item leaves (its branch closed around it, or your data removed it), focus
-          moves before the next frame to its next sibling, else its previous sibling, else its
-          parent, else the List. A branch closing around focus therefore leaves focus on that
-          branch's Row.
+          If the focused item is removed, the focus moves to its next sibling, or else to the
+          previous one, or else to the item one level up, or else to the List. If a branch closes
+          around the focused item, the focus moves to the Row of that branch.
         </li>
         <li>
-          No <code>aria-setsize</code> / <code>aria-posinset</code>: every sibling of a shown item
-          is in the DOM, so the browser computes them. No built-in announcement: opening changes{" "}
-          <code>aria-expanded</code> on the focused Row.
+          Assistive technology hears a change through <code>aria-expanded</code> on the focused Row.
+          The browser computes the position and the number of items.
         </li>
       </ul>
 
       <BehaviourSection
         id="transition-types"
         summary={
-          "`fsui-tree` on every dispatch; `fsui-tree-open` / `fsui-tree-close` when an open dispatch opens / closes something; `fsui-tree-select` / `fsui-tree-deselect` for a selection dispatch, as Listbox. A Group's string `transition` is keyed on its own branch, so opening one branch animates that branch's Group only."
+          "`fsui-tree`. An open or a close adds `fsui-tree-open` or `fsui-tree-close`, and a selection adds `fsui-tree-select` or `fsui-tree-deselect`. Use the types in a map on your own `<ViewTransition>`."
         }
       />
 
       <BehaviourSection
         id="optimistic-and-pending"
         summary={
-          "Rows render the optimistic open set and selection: `data-open`, `data-selected` and `aria-selected` flip at once, and the Row shows `data-pending` until its change is committed and, for an open, its Group is shown. Opening and selecting are independent dispatches with independent rollbacks."
+          "The Rows show the optimistic state in `data-open`, `data-selected` and `aria-selected`. A Row has `data-pending` until its change is committed. If an open is rolled back, a selection that is also pending is not affected, and the other way round."
         }
       >
-        <h4>Walkthrough</h4>
+        <h4>What happens when a branch opens</h4>
         <ol>
           <li>
-            ArrowRight on "lib", whose children load with a <code>Tree.Status</code> boundary: the
-            chevron turns, the Group opens with the loading row, <code>aria-expanded="true"</code>,{" "}
-            <code>aria-busy</code> on the Group. ArrowRight again does nothing yet; once the files
-            arrive it focuses the first.
+            <strong>
+              With a <code>{"<Suspense>"}</code> in the Group:
+            </strong>{" "}
+            the user presses ArrowRight on "lib". The chevron turns, and the Group opens with the{" "}
+            <code>Tree.Status</code> row. When the files have arrived, ArrowRight moves to the first
+            one.
           </li>
           <li>
-            The same with no boundary: the chevron turns, the Row shows <code>data-pending</code>{" "}
-            and the branch stays closed until its children are ready. ArrowLeft meanwhile cancels
-            the open.
+            <strong>
+              Without a <code>{"<Suspense>"}</code>:
+            </strong>{" "}
+            the chevron turns, and the Row has <code>data-pending</code>. The branch opens when its
+            children are ready. ArrowLeft in the meantime cancels the open.
           </li>
           <li>
-            <code>openChangeAction</code> rejects: the chevron turns back; a Group that had opened
-            closes, and focus inside it moves to the branch's Row.
+            <strong>
+              If <code>openChangeAction</code> rejects
+            </strong>
+            , the chevron turns back and the branch closes. If the focus was inside, it moves to the
+            Row of the branch.
           </li>
         </ol>
       </BehaviourSection>
@@ -538,21 +531,19 @@ export function TreePage() {
       <BehaviourSection
         id="suspense"
         summary={
-          "Put a branch's children inside a `<Suspense>` in its Group with a `Tree.Status` fallback: the Group opens at once and is `aria-busy`. Without a boundary of your own the branch stays closed under `data-pending` until the children are ready. Top-level items load the same way inside the List. With `keepMounted`, React pre-renders a closed branch's children at low priority, which starts their loading early."
+          "Put the children of a branch in a `<Suspense>` inside its Group, with a `Tree.Status` as its fallback. The Group then opens at once. Without a `<Suspense>`, the branch opens when its children are ready. Items on the top level load in the same way inside the List."
         }
       />
 
       <BehaviourSection
         id="browser-owned-state"
-        summary={
-          "None: the open set and the selection live in the library, and the focused Row is the DOM's."
-        }
+        summary={"None. The library owns the open branches and the selection."}
       />
 
       <BehaviourSection
         id="before-hydration"
         summary={
-          "The server HTML is complete: roles, levels, `aria-expanded`, the open branches' children, `aria-selected`, one Tab stop. The Rows are not interactive before hydration (a pointer can follow a link Row; the keyboard cannot reach one). Until hydration, and while a Suspense boundary inside the List or a Group still holds server HTML that has not hydrated, the List is `aria-busy` and never `data-empty`. Such a boundary keeps its server HTML through an open, a close or a pick elsewhere in the tree: the Row's `data-open` and the optimistic selection show at once; the commit that ends the action (the Group opening, `data-pending` clearing, a rollback) waits until it has hydrated. It shows your fallback instead if you change a context of your own above it, or render the component that creates the `<Suspense>`, outside a transition, or create it in the Root's function `children` ([Suspense](/concepts/suspense#selective-hydration))."
+          "The server HTML has all the items, except those in closed branches. The Rows do nothing yet, except that the pointer can follow a link Row. The List is `aria-busy`.\n\nContent inside a `<Suspense>` hydrates later. Until then, it keeps its server HTML while the user works elsewhere, and only some changes show the fallback instead ([Suspense](/concepts/suspense#selective-hydration))."
         }
       />
 
@@ -561,10 +552,10 @@ export function TreePage() {
         <TreeDetailsOutline />
       </Example>
       <p>
-        There is no JavaScript-free Tree. An outline that must work before or without JavaScript is
-        nested <code>&lt;details&gt;</code>, a Server Component with no client code: every summary
-        is a Tab stop, there are no levels and no arrow keys, and find-in-page opens a closed
-        section to show a match. It is exposed as disclosures, which is what it then is.
+        Nested <code>{"<details>"}</code> elements work before hydration and without JavaScript, and
+        a Server Component can render them. Compared with a Tree, there are no arrow keys, and every
+        summary is a Tab stop. In return, find-in-page opens a closed section to show a match. A
+        screen reader hears disclosures, not a tree.
       </p>
     </DocPage>
   );

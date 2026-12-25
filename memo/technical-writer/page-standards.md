@@ -1,7 +1,8 @@
 # Component page standards (docs half of #199)
 
 2026-11-28, branch `docs/consistency-pass`. Every component page in `packages/docs/src/pages`
-follows these. A new page copies them; a change to one of them is a change on every page.
+follows these. A new page copies them; a change to one of them is a change on every page. The prose itself
+follows `prose-style.md`.
 
 ## 1. Sections: order, ids, heading text
 

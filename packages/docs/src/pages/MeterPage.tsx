@@ -14,21 +14,19 @@ export function MeterPage() {
       description="A gauge on div[role=meter] with the platform's low / high / optimum regions, localised aria-valuetext, and a Root that is itself a Server Component."
     >
       <p className="page-intro">
-        A scalar measurement within a known range (WAI-ARIA <code>meter</code>): storage used, a
-        password's strength, a battery. Output-only, with no <code>"use client"</code> on its Root,
-        like <a href="/components/progress">Progress</a>, which documents the shared parts, the
-        formatting and the Server Component story. What Meter adds is the platform's{" "}
-        <strong>regions</strong>: <code>low</code>, <code>high</code> and <code>optimum</code>{" "}
-        decide whether the value is good, not so good, or bad.
+        A Meter shows a measurement within a known range, such as the storage used, the strength of
+        a password or a battery level. It follows the WAI-ARIA <code>meter</code> role. It has the
+        same parts as <a href="/components/progress">Progress</a>, and adds <strong>regions</strong>
+        : <code>low</code>, <code>high</code> and <code>optimum</code> decide whether the value is
+        good, not so good, or bad.
       </p>
 
       <Example file="MeterStorage.tsx" css="meter.css">
         <MeterStorage />
       </Example>
       <p>
-        This example is a Server Component (no <code>"use client"</code>), and so is{" "}
-        <code>Meter.Root</code>: the region, the text and the <code>getAriaValueText</code> function
-        all ran on the server.
+        This example is a Server Component, and so is <code>Meter.Root</code>. The region, the text
+        and the <code>getAriaValueText</code> function were computed on the server.
       </p>
 
       <BehaviourIndex />
@@ -45,23 +43,24 @@ export function MeterPage() {
   </Meter.Track>
 </Meter.Root>`}</CodeBlock>
       <p>
-        <code>value</code> is <strong>required</strong>: a meter is never indeterminate. A
-        non-finite value warns in development and renders as <code>min</code>. The parts are the
-        same as Progress's (<code>div</code> rail, <code>span</code> fill, <code>span[id]</code>{" "}
-        label, <code>span[aria-hidden]</code> value), with <code>data-region</code> instead of{" "}
-        <code>data-indeterminate</code> / <code>data-complete</code>. From a Server Component, pass
-        functions to the Root only: the parts are client components, so format a part's content in
-        the Root's <code>children(state)</code>, as the storage example does (see{" "}
+        <code>value</code> is <strong>required</strong>, because a meter is never indeterminate. A
+        value that is not a finite number is shown as <code>min</code>, and logs a warning in
+        development.
+      </p>
+      <p>
+        In a Server Component, pass functions to the Root only, because the other parts are Client
+        Components. To format the content of a part, use the Root's <code>children</code> function,
+        as the storage example does (see{" "}
         <a href="/components/progress">Progress, Server Components</a>).
       </p>
 
       <h3 id="how-it-works">How it works</h3>
       <h4>Regions</h4>
       <p>
-        HTML's defaults and clamping, in order: <code>low</code> (default <code>min</code>) is
-        clamped to <code>[min, max]</code>, <code>high</code> (default <code>max</code>) to{" "}
-        <code>[low, max]</code>, <code>optimum</code> (default the midpoint) to{" "}
-        <code>[min, max]</code>. With the defaults every value is <code>optimum</code>.
+        The defaults are those of HTML: <code>low</code> is <code>min</code>, <code>high</code> is{" "}
+        <code>max</code>, and <code>optimum</code> is the midpoint. With them, every value is in the{" "}
+        <code>optimum</code> region. A boundary outside the range is moved to its edge, and{" "}
+        <code>high</code> is never below <code>low</code>.
       </p>
       <Table
         head={["Where optimum is", "value", "data-region"]}
@@ -77,12 +76,12 @@ export function MeterPage() {
         ]}
       />
       <p>
-        The names and the boundaries are Chromium's (<code>::-webkit-meter-optimum-value</code> and
-        friends). Firefox's native <code>&lt;meter&gt;</code> differs on two boundaries: a value
-        exactly at <code>low</code> when lower is better, or exactly at <code>high</code> when
-        higher is better, is <code>suboptimum</code> there. The words are yours: nothing in the
-        default <code>aria-valuetext</code> names the region, so add them with{" "}
-        <code>getAriaValueText</code> as the storage example does ("4.6 GB, almost full").
+        The names are Chromium's, as in <code>::-webkit-meter-optimum-value</code>. Firefox's native{" "}
+        <code>{"<meter>"}</code> treats a value exactly on a boundary differently.
+      </p>
+      <p>
+        The default <code>aria-valuetext</code> does not mention the region. If it matters, say it
+        with <code>getAriaValueText</code>, as the storage example does ("4.6 GB, almost full").
       </p>
 
       <h3 id="props">Props</h3>
@@ -102,35 +101,35 @@ export function MeterPage() {
             type: "number",
             default: "100",
             description:
-              "The end of the range (the platform's default is 1). `max <= min` warns in development and renders 0%.",
+              "The end of the range. The default differs from the native `<meter>`, where it is 1. If `max <= min`, the meter shows 0%, and a warning is logged in development.",
           },
           {
             name: "low",
             type: "number",
             default: "min",
             description:
-              "Upper bound of the low part of the range. A non-finite number counts as absent (the default applies).",
+              "The upper end of the low part of the range. If it is not a finite number, the default applies.",
           },
           {
             name: "high",
             type: "number",
             default: "max",
             description:
-              "Lower bound of the high part of the range. A non-finite number counts as absent (the default applies).",
+              "The lower end of the high part of the range. If it is not a finite number, the default applies.",
           },
           {
             name: "optimum",
             type: "number",
             default: "(min + max) / 2",
             description:
-              "The best value; decides which part of the range is `optimum`. A non-finite number counts as absent (the default applies).",
+              "The best value. It decides which part of the range is `optimum`. If it is not a finite number, the default applies.",
           },
           {
             name: "format",
             type: "Intl.NumberFormatOptions",
             default: '{ style: "percent" }',
             description:
-              "As on [Progress](/components/progress): the percent style formats the fraction, any other style the value.",
+              "As on [Progress](/components/progress): the percent style formats the fraction, and any other style formats the value.",
           },
           {
             name: "locale",
@@ -143,16 +142,16 @@ export function MeterPage() {
             name: "getAriaValueText",
             type: "(value: number, state: MeterState) => string | null | undefined",
             description:
-              "The `aria-valuetext` to render instead of `formattedValue`; `null` or `undefined` renders none.",
+              "Returns the `aria-valuetext`. `null` or `undefined` renders none. The default is `formattedValue`.",
           },
           ...functionProps("MeterState"),
           renderProp("div", "MeterState"),
         ]}
       />
       <PartFacts
-        state={"`MeterState`, shared by every part; its fields are listed under State below."}
+        state={"`MeterState`, which every part receives. Its fields are listed under State below."}
         owned={
-          "`role`, `aria-valuemin`, `aria-valuemax`, `aria-valuenow` (always), `aria-valuetext` (unless `getAriaValueText` returns `null` or `undefined`), `aria-labelledby` (your tokens, then the Label's id, always), `data-region`, and the `--meter-*` custom properties in `style` (your entries win)."
+          "`role`, `aria-valuemin`, `aria-valuemax`, `aria-valuenow`, `aria-valuetext`, `aria-labelledby` (your ids, then the Label's), `data-region`, and the `--meter-*` custom properties in `style`, where your own values win."
         }
       />
       <h4>
@@ -167,9 +166,7 @@ export function MeterPage() {
       <PropsTable rows={[...functionProps("MeterState"), renderProp("div | span", "MeterState")]} />
       <PartFacts
         state={"`MeterState`."}
-        owned={
-          '`data-region` on each; the Label also `id` (the Root always references it). `aria-hidden="true"` on the Value is a default, not owned.'
-        }
+        owned={"`data-region` on each part, and `id` on the Label."}
       />
 
       <h4>State</h4>
@@ -195,51 +192,48 @@ export function MeterPage() {
           [
             "`--meter-low`, `--meter-high`, `--meter-optimum`",
             "Root (inherited)",
-            "The clamped boundaries as percentages, for drawing the zones.",
+            "The boundaries as percentages, for drawing the zones.",
           ],
         ]}
       />
 
       <h3 id="keyboard-and-aria">Keyboard and ARIA</h3>
       <p>
-        Screen-reader support for the <code>meter</code> role is older and less even than for{" "}
-        <code>progressbar</code>, so the Root always renders <code>aria-valuenow</code> and{" "}
-        <code>aria-valuetext</code>, and a meter must always have a name (a <code>Meter.Label</code>{" "}
-        or <code>aria-label</code>). Updates are not announced.
+        A meter must have a name, from a <code>Meter.Label</code> or an <code>aria-label</code>.
+        Screen readers support the <code>meter</code> role less evenly than <code>progressbar</code>
+        . Changes of the value are not announced.
       </p>
 
       <BehaviourSection
         id="transition-types"
-        summary={"None: values change in your own lane, and no part takes a `transition` prop."}
+        summary={
+          "None, and no part has a `transition` prop. The value changes when your own state changes."
+        }
       />
 
       <BehaviourSection
         id="optimistic-and-pending"
-        summary={"None: a Meter displays a value; it has no optimistic or pending state."}
+        summary={"None. A Meter only displays a value."}
       />
 
-      <BehaviourSection
-        id="suspense"
-        summary={"Nothing specific: the Meter renders no content region."}
-      />
+      <BehaviourSection id="suspense" summary={"Nothing special. A Meter does not suspend."} />
 
       <BehaviourSection id="browser-owned-state" summary={"None."} />
 
       <BehaviourSection
         id="before-hydration"
         summary={
-          "Everything: there is no behaviour. The HTML carries the role, the values, `aria-valuetext`, the data attributes and the custom property, and your CSS draws the bar from the first paint. The Root is itself a Server Component."
+          "Everything works, because there is no behaviour. The HTML has the values and the data attributes, so your CSS draws the bar from the first paint. The Root is a Server Component."
         }
       />
 
       <h3 id="recipes">Recipes</h3>
       <h4>Next to a Field's control</h4>
       <p>
-        A Meter is not a form control and does not register with a Field. Put it next to the control
-        with its own <code>Meter.Label</code>, and describe the control with the meter's text by
-        giving <code>Meter.Value</code> an <code>id</code> and adding it to the control's{" "}
-        <code>aria-describedby</code>. A <code>Field.Root</code> whose only content is a Meter is
-        not supported: use a plain element with the Meter's own label.
+        A Meter is not a form control, so a Field does not connect to it. Put it next to the
+        control, with its own <code>Meter.Label</code>. To describe the control with the meter's
+        text, give <code>Meter.Value</code> an <code>id</code> and add it to the control's{" "}
+        <code>aria-describedby</code>. Do not use a <code>Field.Root</code> for a Meter alone.
       </p>
       <Example file="MeterStrength.tsx" css="meter.css">
         <MeterStrength />

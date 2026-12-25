@@ -30,8 +30,8 @@ function Results({ range: [lo = 0, hi = 0] }: { range: readonly number[] }) {
   );
 }
 
-// Controlled, two thumbs, a live filter. valueChangeAction adopts every step with setPrice in
-// its synchronous prefix: a transition update. The results suspend for each range while the old
+// Controlled, two thumbs, a live filter. valueChangeAction calls setPrice for every step,
+// before any `await`, so it is a transition update. The results suspend for each range while the old
 // ones stay on screen (dimmed through `pending`), and the thumbs never wait for them. Thumbs
 // cannot cross: each input's native min / max are its neighbour's value plus one step.
 export function SliderPrice() {

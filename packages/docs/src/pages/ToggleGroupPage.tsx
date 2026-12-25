@@ -15,22 +15,23 @@ export function ToggleGroupPage() {
       description="A set of aria-pressed toggle buttons sharing one value: several pressed, or at most one with exclusive. Optimistic, with pending state."
     >
       <p className="page-intro">
-        A set of toggle buttons that share one value: any number pressed by default, at most one
-        with <code>exclusive</code>. Every Item is the <a href="/components/toggle">Toggle</a>{" "}
-        element (<code>&lt;button aria-pressed&gt;</code>); the group is one Tab stop with arrow
-        keys between the Items, and inside a <a href="/components/toolbar">Toolbar</a> its Items
-        join the toolbar's sequence.
+        A ToggleGroup is a set of toggle buttons that share one value. By default, any number of
+        them can be pressed. With <code>exclusive</code>, at most one can. The group is one Tab
+        stop, and arrow keys move between the Items. Each Item is a{" "}
+        <code>{"<button aria-pressed>"}</code>, like a <a href="/components/toggle">Toggle</a>.
       </p>
 
       <Example file="ToggleGroupStyles.tsx" css="toggle-group.css">
         <ToggleGroupStyles />
       </Example>
       <p>
-        Each Item flips the moment it is clicked and carries <code>data-pending</code> until its
-        save settles; the group carries it too. A rejected save flips the Item back and reaches the
-        Error Boundary around the group. Name the group with <code>aria-label</code> or{" "}
-        <code>aria-labelledby</code>: it is what tells screen-reader users the buttons belong
-        together.
+        Each Item changes at once when the user clicks it. The Item and the group carry{" "}
+        <code>data-pending</code> until the save has settled. If the save fails, the Item changes
+        back, and the error reaches the Error Boundary around the group.
+      </p>
+      <p>
+        Name the group with <code>aria-label</code> or <code>aria-labelledby</code>, so that screen
+        reader users know that the buttons belong together.
       </p>
 
       <BehaviourIndex />
@@ -48,7 +49,7 @@ export function ToggleGroupPage() {
           [
             "`ToggleGroup.Root`",
             '`<div role="group">`',
-            "Owns the value, the transition and the roving focus.",
+            "Has the value and the transition, and moves the focus with the arrow keys.",
           ],
           [
             "`ToggleGroup.Item`",
@@ -64,30 +65,28 @@ export function ToggleGroupPage() {
         <ToggleGroupAlignment />
       </Example>
       <p>
-        With <code>exclusive</code>, <code>value</code> is <code>string | null</code>. Pressing the
-        pressed Item releases it (<code>next === null</code>); a view switcher that must always show
-        one value passes <code>deselectable={"{false}"}</code>, and pressing the pressed Item then
-        dispatches nothing.
+        With <code>exclusive</code>, <code>value</code> is <code>string | null</code>. A press on
+        the pressed Item releases it, and <code>next</code> is <code>null</code>. If one value must
+        always be chosen, as in a view switcher, pass <code>{"deselectable={false}"}</code>. The
+        press then does nothing.
       </p>
       <Callout title="When to use RadioGroup instead">
         <p>
-          The Items stay <code>aria-pressed</code> buttons in both modes, so a screen reader does
-          not announce "1 of 3" or mutual exclusivity. If the choice is a form value, must always
-          have a value, or should be announced as one choice among several, use a{" "}
-          <a href="/components/radio-group">RadioGroup</a> styled as a segmented control: native
-          radios, arrows that select, <code>name</code> and <code>required</code>.
+          Use a <a href="/components/radio-group">RadioGroup</a> if the choice is a form value, must
+          always have a value, or should be announced as one choice among several. You can style it
+          to look the same. In a ToggleGroup, a screen reader announces separate buttons in both
+          modes, and not "1 of 3".
         </p>
       </Callout>
 
       <h3 id="props">Props</h3>
       <h4>ToggleGroup.Root</h4>
       <p>
-        The props are discriminated on <code>exclusive</code>: without it (or with{" "}
-        <code>exclusive={"{false}"}</code>) the value is a <code>string[]</code>; with{" "}
-        <code>exclusive</code> it is <code>string | null</code>, and <code>deselectable</code>{" "}
-        becomes available. The mode is fixed when the group mounts. The variants are typed{" "}
-        <code>ToggleGroupRootMultipleProps</code> and <code>ToggleGroupRootExclusiveProps</code>,
-        with the shared <code>ToggleGroupRootBaseProps</code>.
+        The type of the props depends on <code>exclusive</code>. Without it, the value is a{" "}
+        <code>string[]</code>. With it, the value is <code>string | null</code>, and{" "}
+        <code>deselectable</code> is available. The mode is fixed when the group mounts. The types
+        are <code>ToggleGroupRootMultipleProps</code> and <code>ToggleGroupRootExclusiveProps</code>
+        , which share <code>ToggleGroupRootBaseProps</code>.
       </p>
       <PropsTable
         rows={[
@@ -101,7 +100,7 @@ export function ToggleGroupPage() {
             name: "value",
             type: "readonly V[] | (exclusive) V | null",
             description:
-              "Controlled pressed values. `[]` / `null` presses nothing; `undefined` means uncontrolled. Order is not significant. `V` is the item value type: a declared union you pass is kept, a literal is `string` ([Typed values](/concepts/action-props#typed-values)).",
+              "Controlled pressed values. `[]` / `null` presses nothing; `undefined` means uncontrolled. The order does not matter ([Several values](/concepts/action-props#multiple-values)). `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
           },
           {
             name: "defaultValue",
@@ -113,7 +112,7 @@ export function ToggleGroupPage() {
             name: "valueChangeAction",
             type: "ChangeAction<V[] | (exclusive) V | null, ToggleGroupValueChangeDetails<V>>",
             description:
-              'Runs inside the Root\'s transition on every change. `next` is a fresh array in document order (exclusive: the value or `null`); `details` is `{ reason, added, removed }` plus the virtual `event`; `reason` is always `"activate"` (a ToggleGroup has no platform path), and an exclusive switch lists the released Item in `removed`. Rejections roll the change back and reach the nearest Error Boundary. ' +
+              'Runs in the Root\'s transition when the user presses an Item. May be a Server Function. If it rejects, the change is undone, and the error reaches the nearest Error Boundary. `next` is an array in document order. In an exclusive group, it is one value or `null`. `details` is `{ reason, added, removed, event }`, and `reason` is always `"activate"`. In an exclusive group, `removed` has the Item that was pressed before. ' +
               ACTION_WAITS,
           },
           {
@@ -128,7 +127,7 @@ export function ToggleGroupPage() {
             type: '"horizontal" | "vertical"',
             default: '"horizontal"',
             description:
-              "Axis of the arrow keys and `data-orientation`. Ignored inside a Toolbar (development warning).",
+              "The axis of the arrow keys. Renders `data-orientation`. Ignored inside a Toolbar, with a warning in development.",
           },
           {
             name: "loop",
@@ -140,22 +139,14 @@ export function ToggleGroupPage() {
             name: "disabled",
             type: "boolean",
             default: "false",
-            description:
-              'Disables every Item: native `disabled` standalone (`aria-disabled="true"` on an Item with a link or component `render`); inside a Toolbar `aria-disabled="true"`, so the Items stay in the arrow sequence. A click on a disabled control runs no `onClick`, a `render` element\'s included ([unavailable parts](/concepts/render#unavailable)).',
+            description: "Disables every Item. See the Item's `disabled`.",
           },
           {
             name: "experimental_focusGroup",
             type: "boolean",
             default: "false",
-            description: (
-              <>
-                Renders <code>focusgroup="toolbar … nomemory"</code> and{" "}
-                <code>focusgroupstart</code> on the first pressed Item; where the browser implements
-                it (Chromium 150+) the browser moves focus, and Tab enters on the pressed Item.
-                Ignored inside a Toolbar, with a development warning: a nested focusgroup would add
-                Tab stops. See <a href="/concepts/experimental">Experimental features</a>.
-              </>
-            ),
+            description:
+              "Lets the browser move the focus with the arrow keys, through the `focusgroup` attribute. Chromium 150 and later. In other browsers, the library does it. Tab enters the group at the pressed Item. Ignored inside a Toolbar, with a warning in development. See [Experimental features](/concepts/experimental).",
           },
           ...functionProps("ToggleGroupRootState"),
           renderProp("div", "ToggleGroupRootState"),
@@ -163,10 +154,10 @@ export function ToggleGroupPage() {
       />
       <PartFacts
         state={
-          "`ToggleGroupRootState` is `{ value, pending, disabled, orientation }`; `value` is the optimistic set as an array in document order (exclusive mode: `[value]` or `[]`)."
+          "`ToggleGroupRootState` is `{ value, pending, disabled, orientation }`. `value` is the optimistic set. It is always an array in document order, also with `exclusive`."
         }
         owned={
-          '`role` (`"group"`), `data-orientation`, `data-pending`, `data-disabled`, `focusgroup` (the token list standalone with the flag, removed otherwise); standalone (outside a Toolbar) also the roving-focus handlers `onKeyDown`, `onFocus`, `onBlur`, `onPointerDown`.'
+          '`role` (`"group"`), `data-orientation`, `data-pending`, `data-disabled`, `focusgroup`. Outside a Toolbar also `onKeyDown`, `onFocus`, `onBlur`, `onPointerDown`.'
         }
         note={"Every other `<div>` prop passes through."}
       />
@@ -178,14 +169,14 @@ export function ToggleGroupPage() {
             name: "value",
             type: "V",
             description:
-              "The value this Item presses. Unique within the group. `V` is `string` unless you pass a type argument, which checks the value ([Typed values](/concepts/action-props#typed-values)).",
+              "The value this Item presses. Unique within the group. Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-props#typed-values)).",
           },
           {
             name: "disabled",
             type: "boolean",
             default: "false",
             description:
-              'Never dispatches. Standalone: native `disabled` on a `<button>`, skipped by the arrow keys; with a link or component `render`, `aria-disabled="true"` instead. Inside a Toolbar (its own `disabled` or the group\'s): `aria-disabled="true"` on every element, so the Item stays focusable and the arrow keys reach it (the APG Toolbar behaviour). A click runs no `onClick`, a `render` element\'s included, and is cancelled; a `render` element\'s `disabled` disables the part too ([unavailable parts](/concepts/render#unavailable)).',
+              'Never dispatches. By default, a `<button>` gets native `disabled`, and the arrow keys skip it. A link or a component `render`, and any Item inside a Toolbar, gets `aria-disabled="true"` instead, and the arrow keys still reach it. A click does nothing and runs no `onClick`. A `disabled` on the `render` element works too ([unavailable parts](/concepts/render#unavailable)).',
           },
           ...functionProps(
             "ToggleGroupItemState",
@@ -199,10 +190,10 @@ export function ToggleGroupPage() {
           "`ToggleGroupItemState` is `{ value, pressed, pending, disabled, orientation }`; `value` is the Item's own `value` prop."
         }
         owned={
-          '`aria-pressed`, `disabled`, `aria-disabled` (inside a Toolbar, or a link or component `render`), `onClick`, `tabIndex` (the roving focus writes it), `data-pressed`, `data-pending`, `data-disabled`, `data-orientation`, and `focusgroupstart` (on the first pressed Item while the Root renders `focusgroup`, removed otherwise). `type` defaults to `"button"`; a `render` element\'s own wins.'
+          '`aria-pressed`, `disabled`, `aria-disabled` (inside a Toolbar, or a link or component `render`), `onClick`, `tabIndex`, `data-pressed`, `data-pending`, `data-disabled`, `data-orientation`, and `focusgroupstart` (on the first pressed Item while the Root renders `focusgroup`, removed otherwise). `type` defaults to `"button"`; a `render` element\'s own wins.'
         }
         note={
-          "No `transition` prop: everything an Item renders is optimistic. Animate the flip with CSS on `[data-pressed]`; to animate the commit that ends the action, wrap the content in your own `<ViewTransition>` keyed on the `fsui-toggle-group` types."
+          "There is no `transition` prop, because everything that an Item renders is optimistic. Animate the press with CSS on `[data-pressed]`. To animate what changes when the action ends, wrap the content in your own `<ViewTransition>` with a map on the `fsui-toggle-group` types."
         }
       />
 
@@ -215,11 +206,11 @@ export function ToggleGroupPage() {
             "Root, Item",
             "The effective orientation (the Toolbar's inside one).",
           ],
-          ["`data-pending`", "Root", "An action dispatched through the group is in flight."],
+          ["`data-pending`", "Root", "An action dispatched through the group is running."],
           [
             "`data-pending`",
             "Item",
-            "In flight and this Item's optimistic state differs from its committed one.",
+            "An action is running, and this Item's optimistic state differs from its committed one.",
           ],
           ["`data-pressed`", "Item", "Optimistically pressed (agrees with `aria-pressed`)."],
           ["`data-disabled`", "Root, Item", "Disabled (the Item's own or the Root's)."],
@@ -256,24 +247,18 @@ export function ToggleGroupPage() {
       />
       <ul>
         <li>
-          The Root is <code>role="group"</code> with no <code>aria-orientation</code> (ARIA does not
-          allow it on a group); orientation is <code>data-orientation</code> only.
+          The Root is a <code>{'role="group"'}</code>. It has no <code>aria-orientation</code>,
+          which ARIA does not allow on a group.
         </li>
         <li>
           <code>aria-pressed</code> is always <code>"true"</code> or <code>"false"</code> and
           follows the optimistic state. Focus never changes it.
         </li>
         <li>
-          In a standalone group, disabled Items are natively disabled and leave the arrow-key
-          sequence. An Item rendered as a link or a component is <code>aria-disabled</code> instead,
-          and the arrow keys still reach it (it never dispatches). Inside a Toolbar every disabled
-          Item is <code>aria-disabled</code> and in the Toolbar's sequence. A rejected action rolls
-          the pressed state back; focus stays where it is.
+          The arrow keys skip an Item that is natively disabled, and reach one that is{" "}
+          <code>aria-disabled</code>. See the Item's <code>disabled</code> prop.
         </li>
-        <li>
-          Before hydration every Item is a Tab stop; the single Tab stop is set up by the first
-          effect. The server HTML carries no <code>tabindex</code>.
-        </li>
+        <li>Before hydration, every Item is a Tab stop.</li>
       </ul>
 
       <BehaviourSection
@@ -286,7 +271,7 @@ export function ToggleGroupPage() {
       <BehaviourSection
         id="optimistic-and-pending"
         summary={
-          "Items show the optimistic set (`aria-pressed`, `data-pressed`). `data-pending` is on the Root while an action is in flight, and on each Item whose optimistic state differs from its committed one. No part has a `transition` prop; a view transition of your own around the content can animate the commit that ends the action."
+          "The Items show the optimistic set, in `aria-pressed` and `data-pressed`. `data-pending` is on the Root while an action runs, and on each Item whose state is changing."
         }
       />
 
@@ -297,13 +282,13 @@ export function ToggleGroupPage() {
 
       <BehaviourSection
         id="browser-owned-state"
-        summary={"None: the pressed set is library-owned."}
+        summary={"None. The browser has no pressed state for a button, so the library keeps it."}
       />
 
       <BehaviourSection
         id="before-hydration"
         summary={
-          "Markup and ARIA; every Item is its own Tab stop until the first effect sets up the single Tab stop. Pressing needs JavaScript."
+          "The markup and ARIA are there, and every Item is a Tab stop. Pressing needs JavaScript."
         }
       />
 
@@ -320,18 +305,18 @@ export function ToggleGroupPage() {
   }
 }`}</CodeBlock>
       <p>
-        The optimistic flip is a synchronous commit: animate it with a CSS transition on{" "}
-        <code>[data-pressed]</code>. View transition types are <code>fsui-toggle-group</code>, plus{" "}
-        <code>fsui-toggle-group-press</code> and / or <code>fsui-toggle-group-release</code>.
+        Animate a press with a CSS transition on <code>[data-pressed]</code>, because a{" "}
+        <code>{"<ViewTransition>"}</code> does not animate{" "}
+        <a href="/concepts/transitions#what-animates-when">optimistic state</a>.
       </p>
 
       <h3 id="recipes">Recipes</h3>
       <h4>Controlled, saved on the server</h4>
       <p>
-        <code>next</code> is the whole set; <code>details.added</code> and{" "}
-        <code>details.removed</code> say what changed. When you update after your own{" "}
-        <code>await</code>, apply the diff with a functional update: two overlapping saves that
-        settle out of order then cannot lose a change.
+        <code>next</code> is the whole set, and <code>details.added</code> and{" "}
+        <code>details.removed</code> say what changed. If you update your state after an{" "}
+        <code>await</code>, apply the difference with a functional update. Otherwise two saves that
+        finish out of order can lose a change.
       </p>
       <CodeBlock>{`const [styles, setStyles] = useState<string[]>(doc.styles);
 
@@ -351,12 +336,12 @@ export function ToggleGroupPage() {
   …
 </ToggleGroup.Root>`}</CodeBlock>
       <p>
-        A slow awaited <code>valueChangeAction</code> holds every other transition in the app until
-        it settles (
+        A <code>valueChangeAction</code> that awaits a slow save holds every other transition in the
+        app. If the UI need not wait, call <code>void save(next)</code> and return nothing: see{" "}
         <a href="/concepts/action-props#await-only">
           Return the promise only when the UI must wait for it
         </a>
-        ); for a fire-and-forget save, call <code>void save(next)</code> without awaiting it.
+        .
       </p>
     </DocPage>
   );

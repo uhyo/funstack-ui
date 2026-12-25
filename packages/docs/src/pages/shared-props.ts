@@ -36,7 +36,7 @@ export const ACTION_WAITS =
 
 /** The opening sentence of every `render` row. */
 export function renderDescription(element: string): string {
-  return `Replace the default <${element}> (element form) or take over rendering (function form).`;
+  return `Replaces the default <${element}> (element form), or takes over the rendering (function form).`;
 }
 
 /** The `render` row, with an optional note on what the replacement must keep. */

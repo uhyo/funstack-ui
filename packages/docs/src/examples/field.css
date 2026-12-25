@@ -74,7 +74,7 @@
 }
 
 /* Form.Error: the form-level error (a failed submission), rendered only while there is one.
-   Dimmed while the retry is in flight (`data-pending`); the message stays until the result. */
+   Dimmed during the retry (`data-pending`); the message stays until the result. */
 .demo-form-error {
   padding: 0.5rem 0.75rem;
   border: 1px solid #fca5a5;

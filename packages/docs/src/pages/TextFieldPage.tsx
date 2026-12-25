@@ -16,16 +16,18 @@ export function TextFieldPage() {
       description="A text field that saves itself: one input (or textarea) whose typed text is a draft, committed on blur, Enter (an input) or Ctrl+Enter / Cmd+Enter (a textarea) through valueCommitAction with data-pending, rolled back when the save is refused, and put back by Escape."
     >
       <p className="page-intro">
-        A text field that <strong>saves itself</strong>. The user types freely; when they are done
-        (they leave the field, or press Enter; Ctrl+Enter / Cmd+Enter in a textarea) the field asks
-        for the new text through <code>valueCommitAction</code>, shows <code>data-pending</code>{" "}
-        while the save runs, and goes back to the saved text if the save is refused. Escape puts the
-        saved text back. It is one <code>&lt;input&gt;</code>, or a <code>&lt;textarea&gt;</code>{" "}
-        through <code>render</code>.
+        A TextField is a text field that <strong>saves itself</strong>. The user types freely, and
+        the text is saved when they leave the field or press Enter. In a textarea, the key is
+        Ctrl+Enter or Cmd+Enter.
       </p>
       <p>
-        It is not the library's text input: a text control with no save of its own is the native
-        element, or <a href="/components/field">Field.Control</a> inside a Field.
+        To save, the field calls <code>valueCommitAction</code> with the new text, and has{" "}
+        <code>data-pending</code> while the action runs. If the save is refused, the field can go
+        back to the saved text or keep the new one. Escape puts the saved text back.
+      </p>
+      <p>
+        For a text input that does not save itself, use the native element, or{" "}
+        <a href="/components/field">Field.Control</a> inside a Field.
       </p>
 
       {/* This page's toast region, fed by the notes example's failed save. */}
@@ -36,12 +38,21 @@ export function TextFieldPage() {
       </Example>
 
       <Callout kind="note" title="A save that fails: keep the text, or roll it back">
+        <p>Decide what the user sees when a save fails:</p>
+        <ul>
+          <li>
+            <strong>Keep the text</strong>, with <code>details.keepDraft()</code>. This is usually
+            the better choice, because the user does not lose what they wrote. The text stays on
+            screen, marked with <code>data-unsaved</code>. The commit key tries again, and Escape
+            gives up.
+          </li>
+          <li>
+            <strong>Roll it back</strong>, with <code>details.reject()</code> or a throw. The field
+            shows the saved text again. Use this for text that must not stay.
+          </li>
+        </ul>
         <p>
-          Rolling back a title costs a few characters; rolling back a paragraph costs the paragraph.
-          So the first choice for a failed save is <code>details.keepDraft()</code>: the text stays
-          on screen as an unsaved draft (<code>data-unsaved</code>), the commit key tries again and
-          Escape gives up. <code>details.reject()</code> (or a throw) shows the saved text again,
-          for text that must not stay. Either way, tell the user with a toast as well (
+          In both cases, also tell the user with a toast (
           <a href="#a-save-that-fails">A save that fails</a>).
         </p>
         <CodeBlock>{`valueCommitAction={async (next, details) => {
@@ -72,32 +83,30 @@ export function TextFieldPage() {
 </Field.Root>`}</CodeBlock>
       <ul>
         <li>
-          <strong>One element.</strong> No Root, no Label, no read view: the input is always there,
-          styled to read as text until it is used (<a href="#styling">Styling</a>). Name it with a{" "}
-          <code>&lt;label for&gt;</code>, <code>Field.Label</code> or <code>aria-label</code>.
+          <strong>It is one element.</strong> There is no Root, no Label and no separate view for
+          reading. The input is always there, and you can style it to look like text until it is
+          used (<a href="#styling">Styling</a>). Name it with a <code>{"<label for>"}</code>, a{" "}
+          <code>Field.Label</code> or an <code>aria-label</code>.
         </li>
         <li>
-          <strong>Supported elements</strong>: an <code>&lt;input&gt;</code> of type{" "}
-          <code>text</code> (the default), <code>tel</code>, <code>url</code>, <code>email</code> or{" "}
-          <code>password</code>, or a <code>&lt;textarea&gt;</code>. Any other type, as a prop or on
-          the <code>render</code> element, logs a development warning and is rendered as given.
+          <strong>It can be</strong> an <code>{"<input>"}</code> of type <code>text</code> (the
+          default), <code>tel</code>, <code>url</code>, <code>email</code> or <code>password</code>,
+          or a <code>{"<textarea>"}</code>. Any other type logs a warning in development.
         </li>
       </ul>
       <Callout kind="warning" title='type="search" is not supported'>
         <p>
-          In a search field Escape is the browser's own key: it empties the field, and that clear
-          already keeps an enclosing dialog or popover open. It cannot be turned off while leaving
-          Escape to the dialog, so a search field would give Escape two meanings ("empty the field"
-          and "back to the saved text"). TextField keeps one Escape rule instead. For a search box
-          that saves itself, use <code>type="text"</code> with <code>role="searchbox"</code> (the
-          role <code>type="search"</code> gives) and <code>enterKeyHint="search"</code> for the
-          on-screen keyboard:
+          <code>{'type="search"'}</code> is not supported, because Escape would have two meanings
+          there. In a search field, the browser empties the field on Escape, and in a TextField,
+          Escape puts the saved text back. For a search box that saves itself, use{" "}
+          <code>{'type="text"'}</code> with <code>{'role="searchbox"'}</code>.{" "}
+          <code>{'enterKeyHint="search"'}</code> gives it the right on-screen keyboard:
         </p>
         <CodeBlock>{`<TextField type="text" role="searchbox" enterKeyHint="search" aria-label="Saved search" … />`}</CodeBlock>
         <p>
-          The browser's clear button is not carried over: render a button next to the field if you
-          want one. A search box with no save of its own that wants the browser's Escape is a native{" "}
-          <code>&lt;input type="search"&gt;</code> or <code>Field.Control</code>.
+          This field has no clear button of the browser. Render a button next to it if you want one.
+          For a search box that does not save itself, use a native{" "}
+          <code>{'<input type="search">'}</code> or a <code>Field.Control</code>.
         </p>
       </Callout>
 
@@ -108,63 +117,66 @@ export function TextFieldPage() {
         rows={[
           [
             "Typing",
-            "Each `input` event (typing, paste, autofill, an IME) writes the draft. Shown at once; nothing is dispatched. The caret, selection and undo are the browser's.",
+            "The typed text is a **draft**: it is on screen but not saved. No action is called. The caret, the selection and undo are the browser's.",
           ],
           [
             "Blur, the commit key",
-            "The commit: the draft is cleared and `valueCommitAction(next, { reason: \"activate\" })` runs in the field's transition, with `data-pending`. The commit key is Enter in an `<input>`: not prevented, so a form's implicit submission follows with the same text. In a `<textarea>` it is Ctrl+Enter / Cmd+Enter (either, on every platform): always prevented, so no line is added, and it submits no form. Enter alone or with Shift is a new line there; Alt+Enter is not the field's key (the browser decides). An Enter that confirms an IME composition commits nothing.",
+            'The **commit**: `valueCommitAction(next, { reason: "activate" })` is called, and the field has `data-pending` until it settles. In an `<input>`, the commit key is Enter, which also submits a form around the field, with the same text. In a `<textarea>`, it is Ctrl+Enter or Cmd+Enter, which adds no line and submits no form. An Enter that confirms the input of an IME commits nothing.',
           ],
           [
             "No change",
-            "A draft equal to the shown value (typed and deleted again) commits nothing. `disabled` and `readOnly` clear the draft and commit nothing.",
+            "If the draft is equal to the saved text, or to the text that is being saved, nothing is committed. If the field becomes `disabled` or `readOnly`, the draft is dropped.",
           ],
           [
             "Escape",
-            "With an edited draft: the saved (or pending) text shows again, nothing is dispatched, and the key is consumed, so an enclosing Dialog or Popover stays open. The next Escape is not the field's.",
+            "If the text was edited, the field shows the saved text again, or the text that is being saved. No action is called. A Dialog or Popover around the field stays open, and the next Escape closes it.",
           ],
         ]}
       />
       <ul>
         <li>
-          The action is always called, also for text that fails <code>required</code>,{" "}
-          <code>pattern</code>, <code>minLength</code> or a Field's <code>validate</code>, and it is
-          told: <code>details.valid</code> is <code>false</code>. An action that must not save it
-          returns early: <code>{"if (!details.valid) return;"}</code>. See{" "}
-          <a href="/components/field#details-valid">details.valid</a>.
+          <strong>The action is also called for invalid text</strong>, which fails{" "}
+          <code>required</code>, <code>pattern</code>, <code>minLength</code> or a Field's{" "}
+          <code>validate</code>. <code>details.valid</code> is then <code>false</code>. If your
+          action must not save such a text, return early: <code>if (!details.valid) return;</code>.
+          See <a href="/components/field#details-valid">details.valid</a>.
         </li>
         <li>
-          <strong>Invalid text stays a draft</strong> (uncontrolled). The commit runs the action
-          (with <code>data-pending</code>) but writes nothing: the text stays in the field as typed,
-          also after the blur, with the Field's error; <code>state.text</code> is that text and{" "}
-          <code>state.value</code> is still the saved one. A second blur or Enter on the unchanged
-          text calls nothing; the field carries <code>data-unsaved</code> once the commit settled.
-          Escape shows the saved text again; fixing the text and committing is a normal save; a form
-          reset, or <code>disabled</code> / <code>readOnly</code> turning on, drops it. A later save
-          that fails rolls back to the <strong>saved</strong> text, never to the invalid one. If the
-          action rejects the invalid commit itself (a throw, or <code>return details.reject()</code>
-          ), the draft is dropped and the saved text shows. Because the library never rewrites the
-          draft, the browser keeps flagging <code>minLength</code> / <code>maxLength</code>, which
-          it checks only for text the user edited. Controlled, nothing of this applies: the draft is
-          cleared at the commit and a parent that does not adopt the text shows the saved one. A
-          form reset is written whatever its validity.
+          <strong>Invalid text stays a draft</strong> in an uncontrolled field. The text stays on
+          screen with the Field's error and <code>data-unsaved</code>, and the saved text does not
+          change. A second blur or Enter without an edit does nothing. When the user corrects the
+          text and commits, it is saved as usual. Escape, a form reset, <code>disabled</code> and{" "}
+          <code>readOnly</code> drop the draft. If the action throws or calls{" "}
+          <code>details.reject()</code> for the invalid text, the field shows the saved text.
         </li>
         <li>
-          A controlled <code>value</code> that changes from outside shows at once when no draft is
-          open; while one is open the draft wins, and Escape then shows the new value.
+          <strong>In a controlled field, invalid text does not stay by itself.</strong> If your code
+          does not adopt it, the field shows the saved text. To keep it, call{" "}
+          <code>details.keepDraft()</code>.
         </li>
-        <li>Nothing commits at unmount: an open draft is dropped.</li>
         <li>
-          The text is committed as typed: no trimming. A parent that normalises adopts the
-          normalised text.
+          <strong>
+            If a controlled <code>value</code> changes while the user types
+          </strong>
+          , the draft stays on screen, and Escape shows the new value. Otherwise the new value shows
+          at once.
+        </li>
+        <li>
+          <strong>An unmount commits nothing.</strong> The draft is lost.
+        </li>
+        <li>
+          <strong>The text is not trimmed.</strong> To change it before it is saved, use a
+          controlled field and set your state to the changed text.
         </li>
       </ul>
 
       <h4 id="a-save-that-fails">A save that fails</h4>
       <p>
-        The value is written when the action resolves (uncontrolled), or when the parent adopts it
-        (controlled; after an <code>await</code>, wrap the update in <code>startTransition</code>
-        ). A failed save never changes it. What the field shows is the action's choice:
+        An uncontrolled field saves the text when the action resolves. A controlled field shows the
+        new text when you <a href="/concepts/action-props#adopt">adopt</a> it. After an{" "}
+        <code>await</code>, do this inside <code>startTransition</code>.
       </p>
+      <p>A failed save never changes the saved text. The action chooses what the field shows:</p>
       <Table
         head={["The action", "The field shows", "data-unsaved", "Error Boundary"]}
         rows={[
@@ -182,55 +194,57 @@ export function TextFieldPage() {
         <li>
           <strong>
             After <code>details.keepDraft()</code>
-          </strong>{" "}
-          the characters on screen did not change at any point, so the caret is where it was and the
-          browser still counts the text as the user's edit. <code>state.value</code> is the saved
-          text, <code>state.text</code> the kept one and <code>state.unsaved</code> is{" "}
-          <code>true</code>: <code>data-pending</code> leaves and <code>data-unsaved</code> appears
-          in the same commit. It is the same controlled and uncontrolled: the parent does not adopt
-          the text.
+          </strong>
+          , the text on screen does not change, and the caret stays where it was.{" "}
+          <code>data-pending</code> is replaced by <code>data-unsaved</code>.{" "}
+          <code>state.value</code> is the saved text, <code>state.text</code> the kept one, and{" "}
+          <code>state.unsaved</code> is <code>true</code>. In a controlled field, do not adopt the
+          text.
         </li>
         <li>
-          <strong>Trying again</strong>: the commit key (Enter; Ctrl+Enter / Cmd+Enter in a
-          textarea) dispatches the same text again. A blur with the text unchanged dispatches
-          nothing, and the field never retries by itself. After an edit the text is a draft as usual
-          and stays <code>data-unsaved</code> until a commit. <strong>Giving up</strong>: Escape
-          shows the saved text. A form reset, or <code>disabled</code> / <code>readOnly</code>{" "}
-          turning on, drops the kept text; a controlled <code>value</code> changed from outside does
-          not replace it.
+          <strong>To try again</strong>, the user presses the commit key, which calls the action
+          with the same text. Leaving the field without an edit does not try again, and neither does
+          the field itself. After an edit, the next commit works as usual.
+        </li>
+        <li>
+          <strong>To give up</strong>, the user presses Escape, which shows the saved text. A form
+          reset, <code>disabled</code> and <code>readOnly</code> also drop the kept text. A change
+          of a controlled <code>value</code> does not.
         </li>
         <li>
           <strong>
             <code>keepDraft(message)</code>
-          </strong>
-          : inside a Field the message is the field's error (<code>Field.Error</code>,{" "}
-          <code>aria-invalid</code>, <code>data-invalid</code>) until the user edits, retries or
-          gives up. It is not a constraint: the form still submits, and focus does not move. Outside
-          a Field it is not used. <strong>Say it in a toast as well</strong>: the save usually fails
-          after the user has left the field, and <code>Field.Error</code> is not a live region. The
-          toast tells them now; the message is what they read when they come back.
-          <code>data-unsaved</code> is for styling only.
+          </strong>{" "}
+          makes the message the error of the field, if the TextField is inside a Field. It goes away
+          when the user edits, tries again or gives up. The form can still be submitted, and the
+          focus does not move. Outside a Field, the message is not used.
         </li>
         <li>
-          Only the latest commit's <code>keepDraft()</code> acts, and only when the user is not
-          typing again: newer text on screen stays as an ordinary draft. Called after the action
-          settled it does nothing (a development warning); with <code>reject()</code> in the same
-          action the text is kept, with a warning.
+          <strong>Show a toast as well.</strong> A save usually fails after the user has left the
+          field, and a screen reader does not announce a <code>Field.Error</code> by itself. The
+          toast tells the user now, and the message is there when they come back.{" "}
+          <code>data-unsaved</code> is only for styling.
         </li>
         <li>
-          An action that catches its failure and calls neither resolves, and a resolved action is a
-          saved value: uncontrolled, the text becomes the value and nothing marks it. Call one of
-          the two.
+          <strong>Only the latest commit can keep its text</strong>, and only if the user is not
+          typing again. Call <code>keepDraft()</code> before the action settles. A later call does
+          nothing and logs a warning in development. If an action calls both{" "}
+          <code>keepDraft()</code> and <code>reject()</code>, the text is kept, with a warning.
         </li>
         <li>
-          A draft the user opened while the save ran stays on screen; it commits at their next blur
-          or commit key.
+          <strong>An action that catches its error must call one of the two.</strong> Otherwise it
+          resolves, and an uncontrolled field takes the text as saved.
         </li>
         <li>
-          A second commit while the first runs replaces it (latest wins); <code>data-pending</code>{" "}
-          stays until both settled. An action that must not be overtaken on the wire aborts or
-          sequences itself. Return without awaiting (<code>{"(next) => { void save(next); }"}</code>
-          ) for a save nothing should wait for.
+          <strong>If the user types while the save runs</strong>, the new draft stays on screen. It
+          is committed at the next blur or commit key.
+        </li>
+        <li>
+          <strong>A second commit while the first runs</strong> replaces it, and{" "}
+          <code>data-pending</code> stays until both have settled. The two requests may reach your
+          server in the wrong order. If this matters, abort the first or run them one after the
+          other. If nothing should wait for a save, do not return its promise:{" "}
+          <code>{"(next) => { void save(next); }"}</code>.
         </li>
       </ul>
 
@@ -240,58 +254,61 @@ export function TextFieldPage() {
           {
             name: "value",
             type: "string",
-            description: "The saved text, controlled. `undefined` is uncontrolled.",
+            description: "Controlled saved text. `undefined` means uncontrolled.",
           },
           {
             name: "defaultValue",
             type: "string",
             default: '""',
-            description: "Initial saved text in uncontrolled mode; also the form-reset target.",
+            description:
+              "Initial saved text in uncontrolled mode. A form reset returns to the latest value of this prop.",
           },
           {
             name: "valueCommitAction",
             type: "ChangeAction<string, TextFieldValueCommitDetails>",
             description:
-              "Once per edit (blur, Enter in an input, Ctrl+Enter / Cmd+Enter in a textarea), and for a form reset or text adopted at mount. Runs in the field's transition and is awaited, with `data-pending`. Uncontrolled state is committed when it resolves. `details.keepDraft(message?)` keeps the text as an unsaved draft, `details.reject()` shows the saved text ([A save that fails](#a-save-that-fails)). May be a Server Function. " +
+              "Saves the text. Called when the user leaves the field or presses the commit key after an edit. Also called for a form reset and for a text typed before hydration. Runs in the field's transition, with `data-pending`. `details.keepDraft(message?)` keeps the text on screen, not saved, and `details.reject()` shows the saved text ([A save that fails](#a-save-that-fails)). May be a Server Function. " +
               ACTION_WAITS,
           },
           {
             name: "name",
             type: "string",
-            description: "Native `name`: the form posts the text shown. Or the Field's.",
+            description:
+              "Native `name`. The form submits the text on screen. The default is the Field's.",
           },
           {
             name: "disabled",
             type: "boolean",
             default: "false",
             description:
-              "Native `disabled`, or the enclosing `Field.Root`'s; never dispatches. A disabled field is not submitted.",
+              "Native `disabled`. No action is called, and the field is not submitted. The `disabled` of the enclosing `Field.Root` has the same effect.",
           },
           {
             name: "readOnly",
             type: "boolean",
             default: "false",
             description:
-              "Native `readonly`, or the enclosing `Field.Root`'s: no editing, nothing commits, `data-readonly`. The text is focusable, selectable and submitted, and the platform bars it from validation. Text the browser restored at hydration is put back, not committed.",
+              "Native `readonly`. The user cannot edit, but can focus the field and select the text, and the text is submitted. It is not validated. Renders `data-readonly`. The `readOnly` of the enclosing `Field.Root` has the same effect. A text that the browser restored on a reload is replaced by the saved one.",
           },
           {
             name: "required",
             type: "boolean",
             default: "false",
-            description: "Native `required`; also when the enclosing Field is required.",
+            description:
+              "Native `required`. The `required` of the enclosing Field has the same effect.",
           },
           {
             name: "type",
             type: "string",
             default: '"text" on the default element',
             description:
-              '`text`, `tel`, `url`, `email` or `password`. Others warn in development (`search` is not supported: use `type="text"` with `role="searchbox"` and `enterKeyHint="search"`). The library sets `type="text"` only on its default `<input>`: a `render` element keeps its own `type` (a `<textarea>` gets none, an `<input>` without one is a text input).',
+              '`text`, `tel`, `url`, `email` or `password`. Any other type logs a warning in development. For a search box, use `type="text"` with `role="searchbox"` and `enterKeyHint="search"`. A `render` element keeps its own `type`.',
           },
           {
             name: "placeholder, maxLength, minLength, pattern, autoComplete, inputMode, enterKeyHint, spellCheck, form, id, aria-*",
             type: "native attributes",
             description:
-              'Passed through, with no library default (no `autocomplete="off"`: a name or an address may be offered by autofill). Inside a Field the `id` is the Field\'s.',
+              "Native. The library sets no defaults, so the browser may offer autofill. Inside a Field, the `id` is the Field's.",
           },
           ...stylingProps("TextFieldState"),
           renderProp("input", "TextFieldState"),
@@ -299,13 +316,13 @@ export function TextFieldPage() {
       />
       <PartFacts
         state={
-          "`TextFieldState` is `{ value, text, pending, unsaved, disabled, readOnly, required, invalid }`: `value` is the shown value (optimistic), `text` the shown text (the draft while the user is editing, else `value`), `pending` a `valueCommitAction` in flight, `unsaved` the text is one a commit left unsaved (`details.keepDraft()`, or invalid text kept as a draft; `data-unsaved`), `invalid` an error shown by an enclosing `Field.Root` (`data-invalid`; `false` outside one)."
+          "`TextFieldState` is `{ value, text, pending, unsaved, disabled, readOnly, required, invalid }`. `value` is the saved text (optimistic), and `text` is the text on screen. `pending` is `true` while a `valueCommitAction` runs. `unsaved` is `true` while the field shows a text that a commit did not save. `invalid` is `true` while the enclosing `Field.Root` shows an error, and always `false` outside a Field."
         }
         owned={
-          "`value` (the shown text), `onChange`, `onKeyDown`, `onBlur` (`onInput`, `onFocus`, `onKeyUp` and the rest pass through), `data-pending`, `data-unsaved`, `data-disabled`, `data-readonly`; inside a Field also `id`, `name`, `disabled`, `required`, `readOnly`, `aria-invalid`, `aria-describedby` (token-merged) and `data-invalid`."
+          "`value`, `onChange`, `onKeyDown`, `onBlur`, `data-pending`, `data-unsaved`, `data-disabled`, `data-readonly`. Inside a Field also `id`, `name`, `disabled`, `required`, `readOnly`, `aria-invalid`, `aria-describedby` (merged with yours) and `data-invalid`. Other handlers pass through, such as `onInput` and `onFocus`."
         }
         note={
-          '`TextFieldValueCommitDetails` is `{ reason, valid, event }`: `"activate"` for a commit (`event` is the `focusout` or the `keydown` of the commit key), `"platform"` for a form reset (the `reset` event) and text adopted at mount (`undefined`); `valid`: the field would be valid holding the committed text (native constraints, the Field\'s `validate`; tooShort / tooLong only as the platform flags them, for edited text). Serialisable: a Server Function receives `{ reason, valid }`. In development a field with no accessible name (no `<label>`, `Field.Label`, `aria-label` or `aria-labelledby`) logs a warning.'
+          '`TextFieldValueCommitDetails` is `{ reason, valid, event }`. `reason` is `"activate"` for a commit by the user. It is `"platform"` for a form reset, and for a text typed before hydration, which has no `event`. `valid` is `true` if the field is valid with the committed text. A Server Function receives `{ reason, valid }`. A field without an accessible name logs a warning in development. Name it with a `<label>`, a `Field.Label`, `aria-label` or `aria-labelledby`.'
         }
       />
 
@@ -316,12 +333,12 @@ export function TextFieldPage() {
           [
             "`data-pending`",
             "TextField",
-            "A commit is in flight (including the Suspense wait of its render).",
+            "A save is running, including the wait for suspended content that it renders.",
           ],
           [
             "`data-unsaved`",
             "TextField",
-            "The field shows text a commit left unsaved: the action called `details.keepDraft()`, or the text was invalid and stayed a draft. Stays while the user types on; leaves when the text is saved, reverted or dropped, and while a new commit is pending. Styling only: tell the user in words as well.",
+            "The field shows a text that a commit did not save: the action called `details.keepDraft()`, or the text was invalid. It stays while the user types on. It goes away while a new commit is pending, and when the text is saved or dropped. Only for styling: tell the user in words as well.",
           ],
           ["`data-disabled`", "TextField", "The `disabled` prop, or the Field's."],
           ["`data-readonly`", "TextField", "The `readOnly` prop, or the Field's."],
@@ -329,7 +346,7 @@ export function TextFieldPage() {
           [
             "`:focus`, `:read-only`, `:placeholder-shown`, `:user-invalid`",
             "TextField",
-            "The platform's own states: being edited, read-only, empty, invalid after an edit.",
+            "The browser's own states: being edited, read-only, empty, invalid after an edit.",
           ],
         ]}
       />
@@ -339,73 +356,64 @@ export function TextFieldPage() {
         head={["Key", "Where", "Behaviour"]}
         rows={[
           ["Tab", "an `<input>` or a `<textarea>`", "Reaches the field; leaving it commits."],
-          [
-            "Enter",
-            "an `<input>`",
-            "Commits. Not prevented: inside a form the implicit submission follows.",
-          ],
+          ["Enter", "an `<input>`", "Commits. Inside a form, also submits the form."],
           [
             "Ctrl+Enter / Cmd+Enter",
             "a `<textarea>`",
-            "Commits, as a blur does. Always prevented, even when there is nothing to commit, so no line is added; focus and the caret stay. Submits no form.",
+            "Commits. Adds no line, also when there is nothing to commit. The focus and the caret stay. Submits no form.",
           ],
           ["Enter / Shift+Enter", "a `<textarea>`", "A new line. Nothing is committed."],
-          [
-            "Alt+Enter",
-            "a `<textarea>`",
-            "Not the field's key: the browser decides (it inserts nothing in current engines). Nothing is committed.",
-          ],
+          ["Alt+Enter", "a `<textarea>`", "The browser decides. Nothing is committed."],
           [
             "Escape",
             "an `<input>` or a `<textarea>`",
-            "With an edited draft: reverts it and is consumed. Otherwise not handled (an enclosing dialog closes).",
+            "If the text was edited, puts the saved text back, and an enclosing Dialog stays open. Otherwise does nothing, and the Dialog closes.",
           ],
           ["Any other key", "an `<input>` or a `<textarea>`", "Native text editing."],
         ]}
       />
       <ul>
         <li>
-          Nothing on a textarea says that Ctrl+Enter saves, and the library adds no text. Blur saves
-          as well, so the key is a shortcut; a page that relies on it says so in visible text the
-          field's <code>aria-describedby</code> names.
+          <strong>Nothing tells the user that Ctrl+Enter saves a textarea.</strong> Leaving the
+          field saves as well, so the key is only a shortcut. If your page relies on it, say so in a
+          visible text, and point the field's <code>aria-describedby</code> to it.
         </li>
         <li>
-          A native <code>textbox</code> with its label and value, always present and always in the
-          Tab order. There is no read view that turns into an input, so focus never moves and there
-          is no built-in string.
+          <strong>The field is a native text field</strong>, with its label and value, and always in
+          the Tab order. The library adds no text of its own.
         </li>
         <li>
-          Pending is visual only (<code>data-pending</code>): no <code>aria-busy</code>, no native{" "}
-          <code>disabled</code>, no announcement. The field stays editable while a save runs.
+          <strong>The pending state is only visual</strong> (<code>data-pending</code>). It is not
+          announced, and the user can continue to edit.
         </li>
         <li>
-          A revert or a rollback writes the input, so the browser's undo history for the field is
-          gone after it (all three engines).
+          <strong>The browser's undo history is lost</strong> when the field goes back to the saved
+          text.
         </li>
       </ul>
       <h4 id="telling-the-user">Telling the user about a save</h4>
-      <p>The library says nothing by itself; what the user is told is your element.</p>
+      <p>The library announces nothing about a save. Tell the user yourself:</p>
       <ul>
         <li>
           <strong>Saved.</strong> If the page shows a "Saved" mark, make it a status message (
-          <code>role="status"</code>) or a toast. If nothing is shown, nothing is announced.
+          <code>{'role="status"'}</code>) or a toast.
         </li>
         <li>
           <strong>Failed, rolled back.</strong> The text changes while the user is somewhere else,
-          so a message is required: a toast, or text in an element the field's{" "}
-          <code>aria-describedby</code> names, with <code>role="alert"</code> (the first example).
+          so you need a message. Use a toast, or a text with <code>{'role="alert"'}</code> that the
+          field's <code>aria-describedby</code> points to, as in the first example.
         </li>
         <li>
-          <strong>Failed, text kept.</strong> A "Not saved" text with <code>role="status"</code>,
-          named by the field's <code>aria-describedby</code> so it is read again when the user
-          returns (the example below).
+          <strong>Failed, text kept.</strong> Show a text such as "Not saved" with{" "}
+          <code>{'role="status"'}</code>. Point the field's <code>aria-describedby</code> to it, so
+          that a screen reader reads it again when the user comes back, as in the example below.
         </li>
       </ul>
 
       <BehaviourSection
         id="transition-types"
         summary={
-          "Each commit adds `fsui-text-field` and `fsui-text-field-commit`; a rollback carries none. No `transition` prop and no built-in `<ViewTransition>`: key your own boundary around content the saved text drives (a heading)."
+          "Each commit adds `fsui-text-field` and `fsui-text-field-commit`. A rollback has no type. There is no `transition` prop. To animate content that shows the saved text, such as a heading, wrap it in your own `<ViewTransition>`."
         }
       >
         <CodeBlock language="css">{`::view-transition-old(.doc-title):active-view-transition-type(fsui-text-field-commit) { animation: fade-out .15s; }`}</CodeBlock>
@@ -414,28 +422,28 @@ export function TextFieldPage() {
       <BehaviourSection
         id="optimistic-and-pending"
         summary={
-          "The draft is urgent library state written from the `input` event. At the commit the shown value becomes the new text optimistically, so the characters on screen do not change and the caret stays. `data-pending` until the save (and the render it caused) settles; the field is never disabled meanwhile."
+          "Typing is urgent. At a commit, the saved text becomes the new one optimistically, so nothing changes on screen and the caret stays. The field has `data-pending` until the save has settled, and is never disabled meanwhile."
         }
       />
 
       <BehaviourSection
         id="suspense"
         summary={
-          "Content the saved value drives re-renders in the commit's transition; if it suspends, what is shown stays and the field keeps `data-pending` until it is ready. The field's own function props must not suspend."
+          "Content that shows the saved text renders in the transition of the commit. If it suspends, the old content stays, and the field keeps `data-pending` until the new content is ready. The function props of the field must not suspend."
         }
       />
 
       <BehaviourSection
         id="browser-owned-state"
         summary={
-          "Focus, selection, composition and validity are the browser's. A form reset (a reset button, `form.reset()`, React's reset after a form action, `Form.Root`'s `autoReset`) clears an open draft and offers the reset target through `valueCommitAction` with `reason: \"platform\"` and the `reset` event, unless it is what the field already shows. An action that saves checks `details.reason` if a reset must not be saved."
+          'The focus, the selection and the validity are the browser\'s.\n\nA form reset drops the draft. It calls `valueCommitAction` with `reason: "platform"`, unless the field already shows the text to which it is reset. If a reset must not be saved, check `details.reason` in your action.'
         }
       />
 
       <BehaviourSection
         id="before-hydration"
         summary={
-          "The server HTML is the input with its value. Text typed before hydration is adopted at mount: still focused, it becomes the draft and the user's blur or commit key commits it; otherwise it is one `\"platform\"` commit with no event (a browser's form-state restoration after a reload takes the same path). **Nothing is saved without JavaScript.** The JS-free way to save one text is a form, which Enter submits natively."
+          'The server HTML is the input with its value. If the user types before hydration, the text is kept. If the field still has the focus at hydration, the text is a draft and is committed as usual. Otherwise it is committed once, with `reason: "platform"`. The same happens with a text that the browser restores after a reload.\n\n**Nothing is saved without JavaScript.** To save a text without it, use a form, which Enter submits:'
         }
       >
         <CodeBlock>{`<form action={rename}><input name="title" defaultValue={title} /></form>`}</CodeBlock>
@@ -444,39 +452,41 @@ export function TextFieldPage() {
       <h3 id="forms">Forms</h3>
       <ul>
         <li>
-          One element: it carries <code>name</code>, the constraints and the text the form posts,
-          which is the draft while one is open. A form submitted by a button while the field is
-          focused posts what the user sees.
+          <strong>The form submits the text on screen</strong>, also a draft. The field has the{" "}
+          <code>name</code> and the constraints itself, and there is no hidden input.
         </li>
         <li>
-          Enter inside a form dispatches the commit first, then the implicit submission runs the
-          form's action with the same text. The two are independent channels:{" "}
-          <code>data-pending</code> on the field for its save, on <code>Form.Submit</code> and the
-          Field parts for the submission.
+          <strong>Enter in a form</strong> first commits the text and then submits the form with it.
+          The two are independent. The field has <code>data-pending</code> for its own save, and{" "}
+          <code>Form.Submit</code> and the parts of the Field have it for the submission.
         </li>
         <li>
-          Inside a <code>Field.Root</code> the field is the Field's control, as{" "}
-          <code>Field.Control</code> is: <code>Field.Label</code>'s <code>for</code> names it, the
-          description and error describe it, <code>validate</code> sees the text per keystroke, and
-          a server error is dismissed by the first keystroke. An Escape revert and a rollback re-run{" "}
-          <code>validate</code>.
+          <strong>
+            Inside a <code>Field.Root</code>
+          </strong>
+          , the TextField takes the place of <code>Field.Control</code>. The label, the description
+          and the error of the Field belong to it. <code>validate</code> runs with every key, and
+          the first key removes a server error. <code>validate</code> also runs when the field goes
+          back to the saved text.
         </li>
         <li>
-          A textarea submits nothing, with any key: its Ctrl+Enter / Cmd+Enter only commits (
-          <a href="#submit-from-a-textarea">below</a>).
+          <strong>A textarea submits nothing.</strong> Its Ctrl+Enter or Cmd+Enter only commits (
+          <a href="#submit-from-a-textarea">Submit a form from a textarea</a>).
         </li>
         <li>
-          "Submit when the user is done with this field" is{" "}
+          <strong>To submit the form when the user is done with the field</strong>, use{" "}
           <code>{"valueCommitAction={() => formRef.current?.requestSubmit()}"}</code>.
         </li>
       </ul>
       <h4 id="submit-from-a-textarea">Submit a form from a textarea</h4>
       <p>
-        A form that wants Ctrl+Enter / Cmd+Enter to submit says so once, on the form, for every
-        textarea in it (a TextField or not). The handler runs after the field's, as the event
-        bubbles, so a TextField has dispatched its commit first, the order an input's Enter has. Do
-        not skip a prevented event: the field prevents its key. An <code>&lt;input&gt;</code> needs
-        nothing, it has the native submission.
+        To submit a form with Ctrl+Enter or Cmd+Enter in a textarea, add one handler to the form. It
+        works for every textarea in it, also for one that is not a TextField. A TextField commits
+        first, because the event reaches the field before the form.
+      </p>
+      <p>
+        Do not skip events whose default is prevented, because the TextField prevents this key. An{" "}
+        <code>{"<input>"}</code> needs no handler, because Enter submits the form there.
       </p>
       <CodeBlock>{`<Form.Root
   action={post}
@@ -497,15 +507,16 @@ export function TextFieldPage() {
 /* A spinner next to it: an input has no pseudo-elements, so the wrapper draws it. */
 .cell:has(.title[data-pending])::after { content: ""; /* spinner */ }`}</CodeBlock>
       <p>
-        Keep a visible affordance when you remove the border: a hover and focus style at least. A
-        field that looks exactly like text is not discoverable.
+        If you remove the border, show in another way that the text can be edited, at least with a
+        hover style and a focus style.
       </p>
 
       <h3 id="recipes">Recipes</h3>
       <h4 id="keep-the-text">Keep the text and say it is not saved</h4>
       <p>
-        The recommended pattern: the field in a Field, <code>keepDraft(message)</code> for the
-        lasting error, and the application's own toast for the moment of failure.
+        This is the recommended pattern. Put the field in a Field, call{" "}
+        <code>keepDraft(message)</code> for the error that stays, and show a toast when the save
+        fails.
       </p>
       <Example file="TextFieldNotes.tsx" css="text-field.css">
         <TextFieldNotes />

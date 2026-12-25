@@ -15,24 +15,25 @@ export function ToolbarPage() {
       description="A WAI-ARIA toolbar with one Tab stop and arrow keys over any focusable children: toggles, menu buttons, links, inputs. No wrapper parts."
     >
       <p className="page-intro">
-        A <code>role="toolbar"</code> container (WAI-ARIA APG Toolbar pattern) with one Tab stop and
-        arrow keys between its controls. Its items are its focusable descendants, found in the DOM:
-        a <a href="/components/toggle-group">ToggleGroup</a>, a{" "}
-        <a href="/components/menu">Menu.Trigger</a>, a <a href="/components/toggle">Toggle</a>, a
-        plain <code>&lt;button&gt;</code>, a link or an input all join the sequence without a
-        wrapper. A command button is a <a href="/components/button">Button</a>. Every library button
-        inside a toolbar stays focusable when disabled.
+        A Toolbar groups controls into one Tab stop, with arrow keys between them. It follows the
+        WAI-ARIA Toolbar pattern.
+      </p>
+      <p>
+        You need no wrappers for the controls. The Toolbar finds every focusable element inside it:
+        a <a href="/components/button">Button</a>, a <a href="/components/toggle">Toggle</a>, a{" "}
+        <a href="/components/toggle-group">ToggleGroup</a>, a{" "}
+        <a href="/components/menu">Menu.Trigger</a>, a plain <code>{"<button>"}</code>, a link or an
+        input. A disabled button of the library stays focusable inside a Toolbar.
       </p>
 
       <Example file="ToolbarEditor.tsx" css="toolbar.css">
         <ToolbarEditor />
       </Example>
       <p>
-        Tab enters on the last focused control (Bold the first time). Left / Right walk every
-        control in document order: both groups, the menu button, the three commands, the input.
-        ArrowDown on Insert opens the menu. Copy is disabled but stays focusable, so it is
-        announced. In the input, Left / Right move the caret and Tab leaves the toolbar (it is
-        last).
+        Press Tab to enter on the control that you used last, or on Bold the first time. ArrowLeft
+        and ArrowRight move through every control. ArrowDown on Insert opens the menu. Copy is
+        disabled, but you can still focus it. In the input, the arrow keys move the caret, and Tab
+        leaves the toolbar.
       </p>
 
       <BehaviourIndex />
@@ -64,12 +65,11 @@ import { Toolbar } from "@funstack/ui/toolbar";
       />
       <p>
         There are no <code>Toolbar.Link</code>, <code>Toolbar.Group</code> or{" "}
-        <code>Toolbar.ToggleGroup</code> parts: put the element itself in the toolbar. A command is
-        a <a href="/components/button">Button</a>; inside a toolbar its <code>disabled</code>{" "}
-        renders <code>aria-disabled="true"</code> (it implies <code>focusableWhenDisabled</code>
-        ), so it stays focusable and is announced. Do not pass <code>tabIndex</code> to toolbar
-        items; the toolbar writes <code>tabindex</code> itself. An element with its own{" "}
-        <code>tabIndex={"{-1}"}</code> stays out of the sequence.
+        <code>Toolbar.ToggleGroup</code> parts. Put the element itself in the toolbar.
+      </p>
+      <p>
+        Do not pass a <code>tabIndex</code> to an item, because the toolbar sets it. The exception
+        is <code>{"tabIndex={-1}"}</code>, which keeps an element out of the sequence.
       </p>
 
       <h3 id="props">Props</h3>
@@ -80,27 +80,20 @@ import { Toolbar } from "@funstack/ui/toolbar";
             name: "orientation",
             type: '"horizontal" | "vertical"',
             default: '"horizontal"',
-            description: "Axis of the arrow keys; also `aria-orientation`.",
+            description: "Which arrow keys move the focus. Also rendered as `aria-orientation`.",
           },
           {
             name: "loop",
             type: "boolean",
             default: "true",
-            description: "Arrows wrap from the last item to the first.",
+            description: "The arrow keys wrap from the last item to the first, and back.",
           },
           {
             name: "experimental_focusGroup",
             type: "boolean",
             default: "false",
-            description: (
-              <>
-                Renders <code>focusgroup="toolbar inline|block wrap|nowrap"</code>; where the
-                browser implements it (Chromium 150+), the browser owns the single Tab stop (with
-                memory of the last focused item), the arrows, Home and End, and the library writes
-                no <code>tabindex</code>. See{" "}
-                <a href="/concepts/experimental">Experimental features</a>.
-              </>
-            ),
+            description:
+              "Lets the browser move the focus with the arrow keys, Home and End, through the `focusgroup` attribute. Chromium 150 and later. In other browsers, the library does it. See [Experimental features](/concepts/experimental).",
           },
           ...functionProps("ToolbarRootState"),
           renderProp("div", "ToolbarRootState"),
@@ -109,10 +102,10 @@ import { Toolbar } from "@funstack/ui/toolbar";
       <PartFacts
         state={"`ToolbarRootState` is `{ orientation }`."}
         owned={
-          '`role` (`"toolbar"`), `aria-orientation`, `data-orientation`, `onKeyDown`, `onFocus`, `onBlur`, `onPointerDown`, `focusgroup` (the token list with the flag, removed otherwise), and the `tabindex` of its items.'
+          "`role`, `aria-orientation`, `data-orientation`, `onKeyDown`, `onFocus`, `onBlur`, `onPointerDown`, `focusgroup`, and the `tabindex` of its items."
         }
         note={
-          "There is no `disabled`: disable items individually, or wrap the toolbar in a `<fieldset disabled>`."
+          "There is no `disabled`. Disable the items, or wrap the toolbar in a `<fieldset disabled>`."
         }
       />
 
@@ -122,11 +115,9 @@ import { Toolbar } from "@funstack/ui/toolbar";
       />
       <PartFacts
         state={
-          '`ToolbarSeparatorState` is `{ orientation }`: the separator\'s own orientation, `"vertical"` in a horizontal toolbar.'
+          '`ToolbarSeparatorState` is `{ orientation }`, the orientation of the line. It is `"vertical"` in a horizontal toolbar.'
         }
-        owned={
-          '`role` (`"separator"`, rendered explicitly so a `render` element of another tag is one too), `aria-orientation`, `data-orientation`.'
-        }
+        owned={"`role`, `aria-orientation`, `data-orientation`."}
       />
 
       <h3 id="data-attributes">Data attributes</h3>
@@ -145,7 +136,7 @@ import { Toolbar } from "@funstack/ui/toolbar";
           [
             "ArrowRight / ArrowLeft",
             "item, horizontal toolbar",
-            "Next / previous item (swapped under `direction: rtl`); wraps if `loop`.",
+            "Next or previous item. Swapped under `direction: rtl`, and wraps with `loop`.",
           ],
           [
             "ArrowDown / ArrowUp",
@@ -161,12 +152,12 @@ import { Toolbar } from "@funstack/ui/toolbar";
           [
             "Any arrow key / Home / End",
             "a native radio",
-            "The radio group's own: checks the next / previous radio, staying within the group (it wraps, except in Safari).",
+            "Checks the next or previous radio of its group. The focus does not leave the group.",
           ],
           [
             "Tab / Shift+Tab",
             "a native radio",
-            "The checked radio of its group if focus is on another one; else the next / previous toolbar item while one exists.",
+            "Moves to the checked radio of the group, or else to the next or previous item of the toolbar.",
           ],
           [
             "Any arrow key / Home / End",
@@ -176,7 +167,7 @@ import { Toolbar } from "@funstack/ui/toolbar";
           [
             "Tab / Shift+Tab",
             "a text-entry item",
-            "Next / previous toolbar item while one exists; otherwise leaves the toolbar.",
+            "Moves to the next or previous item of the toolbar. After the last one, leaves the toolbar.",
           ],
           [
             "Tab / Shift+Tab",
@@ -186,28 +177,26 @@ import { Toolbar } from "@funstack/ui/toolbar";
           [
             "Enter / Space",
             "`Button`",
-            'Runs `action`, unless disabled, or pending with `whilePending="ignore"`.',
+            'Runs the `action`, unless the button is disabled, or pending with `whilePending="ignore"`.',
           ],
           [
             "A key the item handled itself",
             "item",
-            "Ignored by the toolbar (a `Menu.Trigger`'s ArrowDown opens its menu).",
+            "Not handled by the toolbar. For example, ArrowDown on a `Menu.Trigger` opens its menu.",
           ],
         ]}
       />
       <p>
-        Natively <code>disabled</code> controls are skipped; <code>aria-disabled</code> ones are
-        reached, also by Home and End. A popup rendered inside the toolbar (a{" "}
-        <code>Menu.Popup</code>) is not part of the sequence: its items are the menu's.
+        The keys reach an <code>aria-disabled</code> control, but skip a natively{" "}
+        <code>disabled</code> one. The items of a menu inside the toolbar are not items of the
+        toolbar.
       </p>
 
       <h4 id="disabled-items">Disabled controls</h4>
       <p>
-        Inside a toolbar every library button-like part stays focusable when disabled, so a
-        screen-reader user still finds it (APG Toolbar): it renders{" "}
-        <code>aria-disabled="true"</code> instead of native <code>disabled</code>, stays in the
-        arrow sequence, and its click, Enter and Space do nothing. Outside a toolbar a disabled
-        Toggle or ToggleGroup Item is natively disabled.
+        Inside a toolbar, a disabled button of the library stays focusable, so that a screen reader
+        user can still find it. It has <code>{'aria-disabled="true"'}</code> instead of the native{" "}
+        <code>disabled</code>, and a click, Enter and Space do nothing.
       </p>
       <Table
         head={["Part", "Disabled inside a Toolbar", "Disabled outside one"]}
@@ -221,7 +210,7 @@ import { Toolbar } from "@funstack/ui/toolbar";
           ],
           [
             "`Menu.Trigger`, `Popover.Trigger`, `Dialog.Trigger`, `AlertDialog.Trigger`, `Drawer.Trigger`",
-            '`aria-disabled="true"`, in the sequence; the invoker attributes are removed',
+            '`aria-disabled="true"`, in the sequence',
             "native `disabled`",
           ],
           [
@@ -238,11 +227,10 @@ import { Toolbar } from "@funstack/ui/toolbar";
 
       <h4>A ToggleGroup inside a Toolbar</h4>
       <p>
-        The group joins the toolbar's single sequence: Left / Right (or Up / Down when vertical)
-        flow through its Items like any other items, and the other axis does nothing on them. The
-        group's own <code>orientation</code>, <code>loop</code> and{" "}
-        <code>experimental_focusGroup</code> are ignored there (with a development warning); it
-        still renders <code>role="group"</code>, its label and its pending state.
+        The Items of the group join the sequence of the toolbar. The group's own{" "}
+        <code>orientation</code>, <code>loop</code> and <code>experimental_focusGroup</code> are
+        then ignored, and log a warning in development. The group keeps its role, its name and its
+        pending state.
       </p>
 
       <h4>A Menu.Trigger inside a Toolbar</h4>
@@ -266,62 +254,49 @@ import { Toolbar } from "@funstack/ui/toolbar";
 
       <Callout title="Label the toolbar">
         <p>
-          A toolbar must have a name: pass <code>aria-label</code> or <code>aria-labelledby</code>.
+          A toolbar must have a name. Pass <code>aria-label</code> or <code>aria-labelledby</code>.
           Name each ToggleGroup inside it too.
         </p>
       </Callout>
       <Callout title="One text-entry control, last">
         <p>
-          An input, textarea, select, contenteditable or a control with role <code>textbox</code>,{" "}
-          <code>combobox</code>, <code>spinbutton</code> or <code>slider</code> keeps its arrow
-          keys, Home and End. From it, Tab and Shift+Tab move to the next and previous toolbar item
-          while one exists (as Chromium's native <code>focusgroup</code> does). Following the APG,
-          put at most one such control in a toolbar, and put it last.
+          A text field, a <code>{"<select>"}</code> or a slider keeps its arrow keys, Home and End.
+          The user leaves it with Tab or Shift+Tab, which move to the next or previous item of the
+          toolbar. The APG recommends at most one such control in a toolbar, in the last place.
         </p>
       </Callout>
       <Callout title="Radios inside a toolbar trap the arrow keys">
         <p>
-          A group of native radios with one <code>name</code> (a{" "}
-          <a href="/components/radio-group">RadioGroup</a> too) is one toolbar item. The toolbar's
-          arrows land on its checked radio, or on its first radio when none is checked. On a radio,
-          every arrow key is the radio group's: it checks as it moves and stays within the group
-          (wrapping, except in Safari), so in a horizontal toolbar ArrowLeft / ArrowRight never
-          leave the group (ArrowUp / ArrowDown in a vertical one). Leave it with Tab or Shift+Tab,
-          which move to the next or previous toolbar item; from an unchecked radio they visit the
-          checked one first. Both the JS path and Chromium's native <code>focusgroup</code> behave
-          this way. Radios that share a <code>name</code> but belong to different forms (
-          <code>form=</code>) are not told apart.
+          Native radios with the same <code>name</code>, and therefore also a{" "}
+          <a href="/components/radio-group">RadioGroup</a>, are one item of the toolbar. When the
+          focus is on a radio, the arrow keys check the next radio and never leave the group. The
+          user leaves it with Tab or Shift+Tab.
         </p>
         <p>
-          For a one-of-several choice that is transparent to the toolbar's arrows (text alignment),
-          use an <code>exclusive</code> <a href="/components/toggle-group">ToggleGroup</a>. For Up /
-          Down within the group and Left / Right through the toolbar, as in the APG Toolbar example,
-          build the group from <code>button[role="radio"]</code> elements with your own key
-          handlers: custom radios are ordinary toolbar items.
+          For one choice among several, such as the alignment of text, use a{" "}
+          <a href="/components/toggle-group">ToggleGroup</a> with <code>exclusive</code> instead.
+          The arrow keys then move through it like through the other items.
         </p>
       </Callout>
 
       <BehaviourSection
         id="transition-types"
-        summary={"None: the Toolbar has no state of its own."}
+        summary={"None. The Toolbar has no state of its own."}
       />
 
       <BehaviourSection
         id="optimistic-and-pending"
-        summary={"None of its own: controls inside keep their own optimistic and pending state."}
+        summary={"None of its own. The controls inside keep theirs."}
       />
 
-      <BehaviourSection
-        id="suspense"
-        summary={"Nothing specific: the Toolbar renders no content region."}
-      />
+      <BehaviourSection id="suspense" summary={"Nothing special. A Toolbar does not suspend."} />
 
       <BehaviourSection id="browser-owned-state" summary={"None."} />
 
       <BehaviourSection
         id="before-hydration"
         summary={
-          "The toolbar writes `tabindex` from an effect, so the server HTML has none: before hydration every control is its own Tab stop, reachable and working with its native behaviour. After hydration there is one Tab stop."
+          "Every control is a Tab stop of its own and works as usual. After hydration, the toolbar is one Tab stop."
         }
       />
 
@@ -343,9 +318,9 @@ import { Toolbar } from "@funstack/ui/toolbar";
   }
 }`}</CodeBlock>
       <p>
-        A <code>Button</code>'s <code>transition</code> animates the commit that ends its action
-        with a view transition; keep the reduced-motion block above in your stylesheet. The Toolbar
-        adds no view transition types of its own.
+        The <code>transition</code> of a <code>Button</code> runs a view transition when its action
+        ends. Keep the block for reduced motion above in your stylesheet. The Toolbar has no
+        transition types of its own.
       </p>
 
       <h3 id="recipes">Recipes</h3>
@@ -354,10 +329,9 @@ import { Toolbar } from "@funstack/ui/toolbar";
         <ToolbarVertical />
       </Example>
       <p>
-        Up / Down walk the tools. A <code>Menu.Trigger</code> in a vertical toolbar opens on the
-        inline-end arrow: ArrowRight, or ArrowLeft under <code>direction: rtl</code>. Put its popup
-        on that side: <code>side="inline-end"</code>, the right in LTR and the left in a
-        right-to-left page or container. ArrowDown moves on to the next tool.
+        ArrowUp and ArrowDown move between the tools. A <code>Menu.Trigger</code> opens on
+        ArrowRight, or on ArrowLeft under <code>direction: rtl</code>. Put its popup on that side
+        with <code>{'side="inline-end"'}</code>.
       </p>
     </DocPage>
   );

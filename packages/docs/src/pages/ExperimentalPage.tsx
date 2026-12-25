@@ -18,19 +18,17 @@ export function ExperimentalPage() {
         <code>experimental_*</code> props
       </h3>
       <p>
-        A feature inside an existing component is an <code>experimental_&lt;feature&gt;</code> prop
-        on the part that uses it, off by default. The prefix follows React's naming for unstable
-        APIs. It is greppable, it sits at the call site where you make the browser-support decision,
-        and when the feature reaches every engine the prop is removed: the type error tells you
-        exactly where to delete it. After the prefix the name is camelCase, as React spells a prop,
-        whatever the casing of the attribute or CSS property behind it:{" "}
-        <code>experimental_focusGroup</code> for <code>focusgroup</code>,{" "}
-        <code>experimental_interestFor</code> for <code>interestfor</code>.
+        An <code>{"experimental_<feature>"}</code> prop turns on a platform feature inside an
+        existing component. It sits on the part that uses the feature, and is off by default. When
+        the feature reaches every engine, the prop is removed, and a type error shows you each place
+        to update.
       </p>
       <p>
-        The flags today. What each one does is documented in the props table of the part that takes
-        it; this is the index.
+        The name after the prefix is camelCase, whatever the platform calls the feature. For
+        example, the prop for the <code>focusgroup</code> attribute is{" "}
+        <code>experimental_focusGroup</code>.
       </p>
+      <p>These are the current props. The props table of each part describes what its prop does.</p>
       <Table
         head={["Prop", "Platform feature", "Native path today", "Documented on"]}
         rows={[
@@ -76,9 +74,9 @@ export function ExperimentalPage() {
         <code>experimental_*</code> parts
       </h3>
       <p>
-        A part that is nothing but a flagged feature, in a component that works without it, carries
-        the same prefix on its key in the component&apos;s namespace. When the feature reaches every
-        engine the key loses the prefix, again a type error at every use.
+        A part that consists only of an experimental feature has the prefix in its own name. When
+        the feature reaches every engine, the name loses the prefix, which again gives a type error
+        at every use.
       </p>
       <Table
         head={["Part", "Platform feature", "Native path today", "Documented on"]}
@@ -100,33 +98,28 @@ export function ExperimentalPage() {
       <h3>Rules</h3>
       <ul>
         <li>
-          <strong>Flags never change markup between server and client.</strong> Feature detection (
-          <code>"focusGroup" in HTMLElement.prototype</code>,{" "}
-          <code>"interestForElement" in element</code>) runs in an effect, and only when the flag is
-          on.
+          <strong>A flag never changes the markup between server and client.</strong> The library
+          detects the feature after hydration, and only when the flag is on.
         </li>
         <li>
-          <strong>The baseline keeps working underneath.</strong> A flag for a feature that would
-          silently do nothing elsewhere keeps the JavaScript path active in engines without it. The
-          one exception is a part that is the feature itself (
-          <code>Popover.experimental_InterestTrigger</code>): it has no baseline, so its page says
-          what to render next to it.
+          <strong>The component keeps working without the feature.</strong> In an engine that lacks
+          it, the JavaScript behaviour stays active. The exception is a part that is the feature
+          itself, such as <code>Popover.experimental_InterestTrigger</code>. Its page says what to
+          render next to it.
         </li>
         <li>
-          <strong>No provider, no global switch.</strong> The browser-support decision belongs next
-          to the markup, and Server Components cannot create context anyway.
+          <strong>There is no global switch.</strong> The decision about browser support belongs
+          next to the markup that it affects.
         </li>
         <li>
-          Two features with different graduation paths are two props, so each can be removed on its
-          own.
+          <strong>Each feature has its own prop</strong>, so that each can be removed on its own.
         </li>
       </ul>
 
       <h3 id="known-engine-bugs">Known engine bugs</h3>
       <p>
-        A flag hands part of the behaviour to the engine, so the engine's bugs come with it. The
-        library works around the ones it can. The ones it cannot are listed here and in the Browser
-        notes of the component they affect.
+        A flag hands part of the behaviour to the engine, so the engine's bugs come with it. This
+        table lists the bugs that the library cannot work around:
       </p>
       <Table
         head={["Prop", "Engine", "Bug", "Documented on"]}

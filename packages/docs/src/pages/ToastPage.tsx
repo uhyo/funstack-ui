@@ -17,16 +17,13 @@ export function ToastPage() {
       description="Notifications fed by a toast() function and rendered by your own Viewport: an urgent queue that shows while the action it reports on is still pending, promise toasts, an Undo action prop, an onClose handler for the Undo window, ariaNotify announcements, and a region that stays interactive above modal dialogs."
     >
       <p className="page-intro">
-        Toasts report on something that already happened or is happening elsewhere. The input is a
-        function, <code>toast()</code>, callable from anywhere: an action body, a store, an effect.
-        The output is yours: a <code>Toast.Viewport</code> rendered once maps the queue to parts.
-        The queue is <strong>urgent by design</strong>: React holds every transition while an async
-        action is pending, so a toast pushed as a transition would appear only after the action it
-        reports on. Toast spends its <a href="/why#async-react">Async React</a> budget elsewhere: a
-        toast that follows a promise, an Undo that is an ordinary action prop with{" "}
-        <code>data-pending</code>, an <code>onClose</code> handler that knows whether the Undo
-        window was used, and a Suspense guard so a toast whose content suspends does not blank the
-        page.
+        A toast is a short message about something that has happened elsewhere. You show one by
+        calling <code>toast()</code> from anywhere on the client, such as from an action. A{" "}
+        <code>Toast.Viewport</code>, which you render once, shows the toasts in your own markup.
+      </p>
+      <p>
+        A toast can follow a promise, and can have an action such as Undo. It shows at once, even
+        while an async action is pending in your app.
       </p>
 
       {/* The one Viewport of this page; every example below feeds it. */}
@@ -57,63 +54,65 @@ export function ToastPage() {
 
 // Anywhere on the client:
 toast({ title: "Link copied" });`}</CodeBlock>
-      <p>This page's Viewport, which every example on it feeds:</p>
+      <p>This is the Viewport of this page, which shows the toasts of every example:</p>
       <ExampleSource file="ToastNotifications.tsx" />
       <ul>
         <li>
-          <strong>No Provider.</strong> <code>toast</code> is bound to a module-level default
-          manager; a Viewport without <code>manager</code> renders it. A second Viewport on the same
-          manager warns and renders nothing. <code>createToastManager()</code> makes an isolated
-          queue (a second React root, a test) for <code>{"<Toast.Viewport manager={m}>"}</code>.
+          <strong>There is no Provider.</strong> <code>toast()</code> uses a default queue, and a
+          Viewport shows it. A second Viewport for the same queue shows nothing, and logs a warning.
+          For a separate queue, for example in a second React root or in a test, use{" "}
+          <code>createToastManager()</code> with <code>{"<Toast.Viewport manager={m}>"}</code>.
         </li>
         <li>
-          <strong>No list element, no Portal part.</strong> Toasts are focusable <code>dialog</code>
-          s (<code>alertdialog</code> for <code>priority: "high"</code>) named by their Title and
-          described by their Description. The region is wherever the Viewport is rendered; its only
-          move (into a modal dialog) is the library's. On the client it sits inside two{" "}
-          <code>display: contents</code> wrappers: an anchor where the Viewport is rendered, and the
-          element the library moves.
+          <strong>
+            Each toast is a focusable <code>dialog</code>
+          </strong>{" "}
+          that its Title names and its Description describes. With <code>{'priority: "high"'}</code>
+          , it is an <code>alertdialog</code>.
         </li>
         <li>
-          The Title is a <code>div</code>, not a heading: transient notifications stay out of
-          heading navigation.
+          <strong>The toasts appear where you render the Viewport.</strong> The exception is an open
+          modal dialog: the library moves them into it, so that the user can still reach them.
         </li>
         <li>
-          Calls made before the Viewport mounts are buffered and shown when it does. A Viewport that
-          unmounts leaves its toasts with the manager for the next one (timers stop; no{" "}
-          <code>onClose</code> is called).
+          <strong>
+            The Title is a <code>{"<div>"}</code>, not a heading
+          </strong>
+          , so toasts do not appear in the list of headings of a screen reader.
+        </li>
+        <li>
+          <strong>A toast can be created before the Viewport mounts.</strong> It shows when the
+          Viewport does. If the Viewport unmounts, its toasts wait for the next one.
         </li>
       </ul>
 
       <h3 id="how-it-works">How it works</h3>
-      <h4>The urgent queue</h4>
+      <h4>The queue</h4>
       <p>
-        Every queue change (add, update, dismiss, the drop after an exit animation) is a normal,
-        urgent update. <code>toast()</code> dispatches from a microtask, so a call inside a{" "}
-        <code>startTransition</code> scope, the sync prefix of an action included, escapes the scope
-        and shows at once; calls keep their order. What a toast <em>drives</em> is a transition as
-        usual: its Action's action. The report that it left, <code>onClose</code>, is a handler: a
-        fact, called synchronously and not awaited.
+        A toast shows at once, even if you call <code>toast()</code> in a transition or in an
+        action. Other updates in an action wait until the action has settled. A toast that reports
+        on the action must not wait.
       </p>
       <Example file="ToastUrgent.tsx">
         <ToastUrgent />
       </Example>
       <p>
-        <code>limit</code> (default 3) toasts render at once; later ones wait in order and show as
-        earlier ones leave. Nothing is dropped, so an Undo is never lost to a burst.{" "}
-        <code>state.queued</code> counts the waiting ones. A <code>toast()</code> with an existing{" "}
-        <code>id</code> updates that toast in place ("one toast per key").
+        The Viewport shows up to <code>limit</code> toasts, 3 by default. The others wait in order,
+        and <code>state.queued</code> counts them. No toast is dropped. To replace a toast instead
+        of adding one, call <code>toast()</code> with the same <code>id</code>.
       </p>
 
       <h4>Promise toasts</h4>
       <p>
-        <code>toast.promise(promise, {"{ pending, success, error }"})</code> shows{" "}
-        <code>pending</code> at once with <code>data-pending</code> and no timer, and replaces it
-        with <code>success</code> or <code>error</code> (options, or functions of the value / the
-        reason) when the promise settles: same toast, same element, announced again. It returns a
-        promise that settles with the input in the same tick, so{" "}
-        <code>{"action={() => toast.promise(save(), …)}"}</code> keeps the part that started the
-        work pending for exactly as long.
+        <code>{"toast.promise(promise, { pending, success, error })"}</code> shows the{" "}
+        <code>pending</code> toast at once, with <code>data-pending</code> and no timer. When the
+        promise settles, the same toast shows <code>success</code> or <code>error</code>. Each of
+        them is an object of options, or a function that receives the value or the reason.
+      </p>
+      <p>
+        It also returns a promise, which settles at the same time. So with{" "}
+        <code>{"action={() => toast.promise(save(), …)}"}</code>, the button is pending as long as
+        the save:
       </p>
       <Table
         head={["The promise", "Toast", "Returned promise"]}
@@ -128,7 +127,7 @@ toast({ title: "Link copied" });`}</CodeBlock>
           [
             "rejects, no `error`",
             "dismissed",
-            "rejects with the reason (the action prop's Error Boundary gets it)",
+            "rejects with the reason, which reaches the Error Boundary of the action",
           ],
           [
             "a `success` / `error` function throws",
@@ -140,27 +139,25 @@ toast({ title: "Link copied" });`}</CodeBlock>
 
       <h4>Undo and onClose</h4>
       <p>
-        <code>Toast.Action</code> is a{" "}
-        <a href="/concepts/pending-and-optimistic#pure-trigger">pure trigger</a>, like{" "}
-        <code>Menu.Item</code>. While its action runs the Action and the Root carry{" "}
-        <code>data-pending</code> and the toast's timer is paused; when it resolves the toast closes
-        with <code>reason: "activate"</code> (unless <code>closeOnActivate={"{false}"}</code>). A
-        second click meanwhile is ignored and the Action is <code>aria-disabled="true"</code>: one
-        Undo, one Retry. With <code>closeOnActivate={"{false}"}</code> the toast stays and the
-        Action is your own trigger, so every click runs (add <code>whilePending="ignore"</code> for
-        a Retry that must not overlap). A rejection keeps the toast and reaches the nearest Error
-        Boundary <strong>above the Action part</strong>, the part that owns the transition. Not when
-        the Action is gone or hidden by the time it rejects: the toast was closed while the action
-        ran, or a <code>toast.update</code> gave it content that is still suspending. The error then
-        goes to the global <code>reportError</code> (a window <code>error</code> event) instead.
+        <code>Toast.Action</code> is a button in the toast, such as Undo. While its action runs, the
+        button and the toast have <code>data-pending</code>, and the timer of the toast is paused. A
+        second click does nothing. When the action resolves, the toast closes.
       </p>
       <p>
-        To show the failure in the toast, catch inside the action, update the toast and call{" "}
+        With <code>{"closeOnActivate={false}"}</code>, the toast stays, and every click runs the
+        action. For a Retry that must not overlap, add <code>{'whilePending="ignore"'}</code>.
+      </p>
+      <p>
+        If the action rejects, the toast stays, and the error reaches the nearest Error Boundary{" "}
+        <strong>above the Action part</strong>. If the toast has been closed in the meantime, the
+        error goes to <code>reportError</code> instead.
+      </p>
+      <p>
+        To show the failure in the toast, catch the error in the action, update the toast, and call{" "}
         <a href="/concepts/action-props#reject">
           <code>details.reject()</code>
         </a>
-        : the toast stays with no Error Boundary involved, <code>data-pending</code> leaves, the
-        timer resumes, and the Action can be pressed again (a Retry).
+        . The toast then stays, and the user can press the button again:
       </p>
       <CodeBlock>{`toast({
   title: "Archived",
@@ -178,23 +175,22 @@ toast({ title: "Link copied" });`}</CodeBlock>
 });`}</CodeBlock>
       <Callout kind="warning" title="A caught error closes the toast">
         <p>
-          A <code>catch</code> inside the action resolves it, and a resolved action closes the
-          toast, so a "Could not undo" written with <code>toast.update</code> in the{" "}
-          <code>catch</code> is never seen unless the action also calls{" "}
-          <code>details.reject()</code>. Rethrowing after the update does not help: any boundary
-          that contains the toast replaces the toast you just updated.
+          An action that catches its error resolves, and the toast then closes. A message that you
+          set with <code>toast.update</code> in the <code>catch</code> is therefore never seen,
+          unless you also call <code>details.reject()</code>. Throwing the error again does not
+          help, because the Error Boundary then replaces the toast.
         </p>
       </Callout>
       <p>
-        For an action that lets its error through, where the Error Boundary sits decides what a
-        failed Undo takes with it:
+        If the action does not catch its error, the place of the Error Boundary decides what the
+        user loses:
       </p>
       <Table
         head={["Boundary", "A failed Undo shows"]}
         rows={[
           [
             "around `Toast.Action`, inside the Root",
-            "the fallback instead of the button; the toast, its Title and its Close stay. **The recommended place.**",
+            "the fallback instead of the button. The rest of the toast stays. **The recommended place.**",
           ],
           [
             "around one `Toast.Root` (one per toast, in the Viewport's `children` function)",
@@ -215,22 +211,21 @@ toast({ title: "Link copied" });`}</CodeBlock>
   <Toast.Close aria-label="Close">×</Toast.Close>
 </Toast.Root>`}</CodeBlock>
       <p>
-        A toast's <code>onClose</code> is called once, synchronously, in the moment the toast is
-        closed (its exit animation, if any, has not run yet): <code>"activate"</code> (its Action
-        settled), <code>"dismiss"</code> (Close, Escape, <code>toast.dismiss()</code>, a promise
-        toast with no message for its outcome) or <code>"timeout"</code>. That is the "do later,
-        unless undone" pattern:
+        <code>onClose</code> is called once, when the toast closes. Its <code>reason</code> is{" "}
+        <code>{'"activate"'}</code> if the Action has run, <code>{'"timeout"'}</code> if the time is
+        up, and <code>{'"dismiss"'}</code> for everything else, such as Escape or{" "}
+        <code>toast.dismiss()</code>. With it, you can do something later unless the user presses
+        Undo:
       </p>
       <Example file="ToastUndoWindow.tsx">
         <ToastUndoWindow />
       </Example>
       <p>
         <code>onClose</code> is a{" "}
-        <a href="/concepts/action-props#on-handler">handler, not an action</a>: it is not awaited,
-        so a slow <code>deleteForReal</code> holds no other transition in the app, and it may be a
-        Server Function. A rejection, or a throw, goes to <code>reportError</code>; it never reaches
-        an Error Boundary (the toast has already left). To show the user a failure, catch it
-        yourself:
+        <a href="/concepts/action-props#on-handler">handler, not an action</a>. It is not awaited,
+        so a slow <code>deleteForReal</code> does not hold any transition in the app. It may be a
+        Server Function. If it rejects, the error goes to <code>reportError</code>. To show a
+        failure to the user, catch it yourself:
       </p>
       <CodeBlock>{`toast({
   title: "Message deleted",
@@ -247,45 +242,41 @@ toast({ title: "Link copied" });`}</CodeBlock>
   },
 });`}</CodeBlock>
       <p>
-        <code>onClose</code> is also where to log a toast. The{" "}
-        <a href="/concepts/event-log">event log</a> does not cover Toast: an{" "}
-        <code>EventLogProvider</code> gets no entry when a toast shows or closes. Log a new toast
-        where you call <code>toast()</code>, and the close with its <code>reason</code> in{" "}
-        <code>onClose</code>.
+        The <a href="/concepts/event-log">event log</a> does not cover toasts. To log them, log a
+        new toast where you call <code>toast()</code>, and its end in <code>onClose</code>.
       </p>
       <p>
-        An Undo toast waits in the queue like any other. When <code>limit</code> toasts are already
-        visible (three "Card moved" toasts, say), it is not rendered until one of them leaves, and
-        the user cannot reach its Undo in the meantime. Its timer has not started, so the Undo
-        window is not used up while it waits. To keep low-value toasts from hiding it:
+        An Undo toast waits in the queue like any other. If three "Card moved" toasts are visible,
+        the user cannot see the Undo until one of them leaves. Its timer starts only when it shows.
+        To keep less important toasts out of its way:
       </p>
       <ul>
         <li>
-          give repeated success toasts one <code>id</code>, so a new one updates the visible toast
-          in place instead of queueing;
+          Give repeated messages the same <code>id</code>, so that a new one replaces the visible
+          one.
         </li>
         <li>
-          give them a short <code>duration</code>, or close them with <code>toast.dismiss(id)</code>{" "}
-          before you show the Undo toast;
+          Give them a short <code>duration</code>, or close them with <code>toast.dismiss(id)</code>{" "}
+          before you show the Undo toast.
         </li>
         <li>
-          render <code>state.queued</code> in the Viewport ("+2 more"), so the user knows that more
-          is waiting;
+          Show <code>state.queued</code> in the Viewport ("+2 more"), so that the user knows that
+          there are more.
         </li>
         <li>
-          raise <code>limit</code>.
+          Raise <code>limit</code>.
         </li>
       </ul>
 
       <h4>Timers</h4>
       <p>
-        A toast's timer starts once it is visible (within <code>limit</code>), its content has
-        rendered and it is not pending, and resumes with the remaining time after a pause. Timers
-        pause while the pointer is over the region, focus is inside it, the document is hidden or
-        the window is blurred (<code>data-paused</code>), and per toast while it is pending.
-        Elapsing closes the toast with <code>reason: "timeout"</code>. Pausing helps sighted users;
-        the persistent default for action toasts and the hotkey are what give screen-reader users
-        time to reach an Undo.
+        A toast's timer starts when the toast is visible, its content has rendered and it is not
+        pending. When the time is up, the toast closes with <code>{'reason: "timeout"'}</code>.
+      </p>
+      <p>
+        All timers pause while the pointer is over the toasts, the focus is in them, or the page is
+        in the background. The Viewport then has <code>data-paused</code>. A toast with an action
+        has no timer by default, so that a screen reader user has time to reach the button.
       </p>
 
       <h3 id="props">Props</h3>
@@ -298,36 +289,38 @@ toast({ title: "Link copied" });`}</CodeBlock>
             name: "toast(options)",
             type: "(options: ToastOptions) => string",
             description:
-              "Adds a toast and returns its id (or updates the toast with `options.id`). Also `toast.add`.",
+              "Shows a toast and returns its id. With the `id` of an existing toast, updates it. Also `toast.add`.",
           },
           {
             name: "toast.promise",
             type: "<T>(promise: PromiseLike<T>, options: ToastPromiseOptions<T>) => Promise<T | undefined>",
             description:
-              "`{ pending, success?, error?, id? }`; `success` / `error` are options or functions of the value / reason. See the table above.",
+              "`{ pending, success?, error?, id? }`. `success` and `error` are options, or functions of the value or the reason. See the table above.",
           },
           {
             name: "toast.update",
             type: "(id: string, options: Partial<ToastOptions>) => void",
             description:
-              "Changes a toast in place; `undefined` removes a field. Ignored for a closed toast; an unknown id warns in development.",
+              "Changes a toast. `undefined` removes a field. Ignored for a closed toast. An unknown id logs a warning in development.",
           },
           {
             name: "toast.dismiss",
             type: "(id?: string) => void",
-            description: 'Closes one toast, or all, with `reason: "dismiss"`. Idempotent.',
+            description:
+              'Closes one toast, or all of them without an id, with `reason: "dismiss"`.',
           },
           {
             name: "createToastManager",
             type: "() => ToastManager",
-            description: "An isolated queue with the same shape, for `Toast.Viewport manager`.",
+            description:
+              "A separate queue with the same methods, for the `manager` prop of a `Toast.Viewport`.",
           },
         ]}
       />
       <p>
-        On the server every method is a no-op with a development warning, and nothing is buffered (a
-        module-level queue would be shared between requests). Return data from a Server Function and
-        call <code>toast()</code> on the client.
+        <code>toast()</code> works on the client only. On the server it does nothing, and logs a
+        warning in development. Return data from a Server Function, and call <code>toast()</code> on
+        the client.
       </p>
       <h4>
         <code>ToastOptions</code>
@@ -337,67 +330,68 @@ toast({ title: "Link copied" });`}</CodeBlock>
           {
             name: "title",
             type: "ReactNode",
-            description: "Rendered by `Toast.Title`; part of the default announcement.",
+            description: "Rendered by `Toast.Title`, and announced.",
           },
           {
             name: "description",
             type: "ReactNode",
-            description: "Rendered by `Toast.Description`; part of the default announcement.",
+            description: "Rendered by `Toast.Description`, and announced.",
           },
           {
             name: "id",
             type: "string",
             default: "generated",
-            description: "An existing id updates that toast.",
+            description: "The `id` of an existing toast updates it.",
           },
           {
             name: "type",
             type: "string",
-            description: 'Free-form (`"success"`, `"error"`), rendered as `data-type` on the Root.',
+            description:
+              'Any string, such as `"success"` or `"error"`. Rendered as `data-type` on the Root.',
           },
           {
             name: "priority",
             type: '"normal" | "high"',
             default: '"normal"',
             description:
-              '`"high"`: announced with `ariaNotify` priority `"high"`, Root role `alertdialog`.',
+              'With `"high"`, a screen reader announces the toast with high priority, and its role is `alertdialog`.',
           },
           {
             name: "duration",
             type: "number | null",
             default: "Viewport duration; null with an action",
             description:
-              'Milliseconds until the toast closes with `reason: "timeout"`; `null` never. A toast with an `action` is persistent unless you set it; if you do, keep the action reachable elsewhere too (WCAG 2.2.1).',
+              "Milliseconds until the toast closes. `null` means never, which is the default for a toast with an `action`. If you set a time for such a toast, offer the action elsewhere too (WCAG 2.2.1).",
           },
           {
             name: "action",
             type: "{ label: ReactNode; action: Action<[details: ToastActionDetails & Rejectable]> }",
             description:
-              "What `Toast.Action` renders and runs. `details.id` is the toast's id, so an inline action can update or dismiss its own toast.",
+              "The label and the function of `Toast.Action`. `details.id` is the id of the toast, so the action can update or dismiss it.",
           },
           {
             name: "onClose",
             type: "UrgentHandler<ToastCloseDetails>",
             description:
-              'A [handler](/concepts/action-props#on-handler), not an action: called once when the toast leaves, synchronously, outside any transition, and not awaited; `details.reason` is `"activate"`, `"dismiss"` or `"timeout"`. May return a promise (a Server Function); a rejection or a throw goes to `reportError`. Not called when the Viewport unmounts.',
+              'A [handler](/concepts/action-props#on-handler) that is called once when the toast closes, and is not awaited. `details.reason` is `"activate"`, `"dismiss"` or `"timeout"`. It may return a promise or be a Server Function. A rejection goes to `reportError`. Not called when the Viewport unmounts.',
           },
           {
             name: "announce",
             type: "(toast: ToastItem) => string | null",
             description:
-              "The text `ariaNotify` speaks for this toast; `null` for nothing. Wins over the Viewport's `announce`.",
+              "The text that a screen reader hears for this toast, or `null` for none. Wins over the `announce` of the Viewport.",
           },
           {
             name: "data",
             type: "unknown",
-            description: "Anything your Viewport children want to render.",
+            description: "Anything that your own markup needs.",
           },
         ]}
       />
       <p>
-        <code>ToastItem</code>, what <code>state.toasts</code> holds: the options plus{" "}
-        <code>id</code>, <code>pending</code> (its promise is unsettled or its Action runs) and{" "}
-        <code>ending</code> (closed, kept for its exit animation).
+        <code>state.toasts</code> contains <code>ToastItem</code>s. Each has the options, plus{" "}
+        <code>id</code>, <code>pending</code> (its promise has not settled, or its Action runs) and{" "}
+        <code>ending</code> (it is closed, but still animates out).
       </p>
 
       <h4>
@@ -415,46 +409,46 @@ toast({ title: "Link copied" });`}</CodeBlock>
             name: "limit",
             type: "number",
             default: "3",
-            description: "Toasts rendered at once; the rest wait in order.",
+            description: "The number of toasts that show at once. The others wait in order.",
           },
           {
             name: "duration",
             type: "number | null",
             default: "5000",
-            description: "Default `duration` of a toast without an `action`.",
+            description: "The default `duration` of a toast without an `action`.",
           },
           {
             name: "hotkey",
             type: "string[] | null",
             default: '["F8"]',
             description:
-              '`event.code` values and modifier names (`"altKey"`, `"ctrlKey"`, `"metaKey"`, `"shiftKey"`) that focus the newest toast, with no other modifier held (Ctrl+F8 is not F8). Also names the region (`"Notifications (Alt+T)"`). `null` installs no listener.',
+              'The keys that focus the newest toast, as `event.code` values and modifiers (`"altKey"`, `"ctrlKey"`, `"metaKey"`, `"shiftKey"`). The name of the region mentions them ("Notifications (Alt+T)"). With `null`, there is no such key.',
           },
           {
             name: "announce",
             type: "(toast: ToastItem) => string | null",
             description:
-              "The announcement text for every toast (localisation). Default: the text of its Title and Description.",
+              "Returns the text that a screen reader hears for a toast. Use it for translations. The default is the text of the Title and the Description.",
           },
           {
             name: "aria-label",
             type: "string",
             default: '"Notifications (F8)"',
-            description: "The region's name; yours is used verbatim.",
+            description: "The name of the region. Replaces the default, including the keys.",
           },
           ...functionProps(
             "ToastViewportState",
-            "Usually a function of the state that maps `state.toasts` to `Toast.Root`s.",
+            "Usually a function that renders a `Toast.Root` for each item of `state.toasts`.",
           ),
           renderProp("section", "ToastViewportState"),
         ]}
       />
       <PartFacts
         state={
-          "`ToastViewportState` is `{ toasts, queued, paused, empty }`; `toasts` is chronological (oldest first) and includes the ones animating out; `paused` is true while a viewport-wide pause holds; `empty` is true while no toast is rendered (`data-empty`)."
+          "`ToastViewportState` is `{ toasts, queued, paused, empty }`. `toasts` starts with the oldest, and includes those that are animating out. `paused` is `true` while all timers are paused. `empty` means that no toast is shown."
         }
         owned={
-          '`popover` (`"manual"`), `aria-label` (your own wins verbatim), `data-paused`, `data-empty`, and the pointer and focus handlers.'
+          "`popover`, `aria-label` (yours wins), `data-paused`, `data-empty`, and the pointer and focus handlers."
         }
       />
 
@@ -466,15 +460,14 @@ toast({ title: "Link copied" });`}</CodeBlock>
           {
             name: "toast",
             type: "ToastItem",
-            description:
-              "Required. An item of `state.toasts`; key the Root (or its wrapper) on `toast.id`.",
+            description: "Required. An item of `state.toasts`. Use `toast.id` as the `key`.",
           },
           {
             name: "fallback",
             type: "ReactNode",
             default: "null",
             description:
-              "Shown inside the Root while its children suspend (a skeleton). The timer and the announcement wait for the reveal; the Root is not `data-pending` meanwhile. Parts inside it (a visually hidden `Toast.Title`) name the toast but gate nothing.",
+              "Shown while the children of the Root suspend. The timer and the announcement wait for the content.",
           },
           ...functionProps("ToastRootState"),
           renderProp("div", "ToastRootState"),
@@ -483,10 +476,10 @@ toast({ title: "Link copied" });`}</CodeBlock>
       <PartFacts
         state={"`ToastRootState` is `{ toast, pending, ending, type, priority }`."}
         owned={
-          '`role` (`dialog`, or `alertdialog` for `priority: "high"`), `tabIndex`, `inert` (while ending), `onKeyDown`, `data-type`, `data-priority`, `data-pending`, `data-ending`. `aria-labelledby` and `aria-describedby` name the Title and the Description only while each is mounted (a Description with no content renders nothing), merged with yours.'
+          "`role`, `tabIndex`, `inert`, `onKeyDown`, `data-type`, `data-priority`, `data-pending`, `data-ending`. `aria-labelledby` and `aria-describedby` name the Title and the Description while they are mounted, merged with yours."
         }
         note={
-          "`Toast.Title` (`div`) and `Toast.Description` (`p`) take the same function props against the Root's state (exported as `ToastTitleState` and `ToastDescriptionState`); their `children` default to `toast.title` / `toast.description`, and the Description renders nothing when it has neither."
+          "`Toast.Title` (a `div`) and `Toast.Description` (a `p`) receive the Root's state. Without `children`, they show `toast.title` and `toast.description`. A Description without content renders nothing."
         }
       />
 
@@ -500,41 +493,40 @@ toast({ title: "Link copied" });`}</CodeBlock>
             type: "Action<[details: ToastActionDetails & Rejectable]>",
             default: "toast.action.action",
             description:
-              "Runs in this part's transition. The part renders nothing when neither it nor the toast has an action.",
+              "Runs on a click. Without it, the action of the toast runs. If the toast has none either, the part renders nothing.",
           },
           {
             name: "closeOnActivate",
             type: "boolean",
             default: "true",
-            description: 'Close the toast (`reason: "activate"`) when the action resolves.',
+            description:
+              'Closes the toast when the action has resolved, with `reason: "activate"`.',
           },
           {
             name: "whilePending",
             type: '"run" | "ignore"',
             default: '"ignore", or "run" with closeOnActivate={false}',
             description:
-              'What a click does while this part\'s action is pending. `"ignore"`: nothing (the click is cancelled, `aria-disabled="true"` meanwhile). `"run"`: the action runs again; the Action and the Root stay `data-pending` and the timer paused until every run has settled; with `closeOnActivate` the toast then closes once, if the latest run resolved (a rejection keeps it, in both modes). Set it on the part: `toast({ action })` has no such option. See [A second click while pending](/concepts/pending-and-optimistic#second-click).',
+              'What a second click does while this part\'s action is pending. With `"ignore"`, nothing: the click is cancelled, and the button has `aria-disabled="true"`. With `"run"`, the action runs again, and the toast closes when the last run has settled, if the latest run resolved. Set it on the part, because `toast({ action })` has no such option. See [A second click while pending](/concepts/pending-and-optimistic#second-click).',
           },
           {
             name: "disabled",
             type: "boolean",
             default: "false",
             description:
-              "Never runs the action. Native `disabled`; owned, so a `render` element cannot re-enable it. With a link or component `render`, `aria-disabled=\"true\"` instead and the click is cancelled (a link does not navigate). A click runs no `onClick`, a `render` element's included, and is cancelled; a `render` element's `disabled` disables the part too ([unavailable parts](/concepts/render#unavailable)).",
+              'Native `disabled`: the action never runs. A link or a component `render` gets `aria-disabled="true"` instead. A click does nothing and runs no `onClick`. A `disabled` on the `render` element works too ([unavailable parts](/concepts/render#unavailable)).',
           },
           ...functionProps("ToastActionState", "Default: `toast.action.label`."),
           renderProp("button", "ToastActionState"),
         ]}
       />
       <PartFacts
-        state={
-          "`ToastActionState` is `{ pending, disabled, toast }`; `disabled` is the prop, never set by pending."
-        }
+        state={"`ToastActionState` is `{ pending, disabled, toast }`. `disabled` is the prop."}
         owned={
           "`type` (on a `<button>` only), `disabled`, `onClick`, `aria-disabled`, `data-pending`, `data-disabled`."
         }
         note={
-          'By default (`whilePending="ignore"` unless `closeOnActivate={false}`) a second click while the action is pending is ignored (and cancelled): one Undo, one Retry. The Action is then `aria-disabled="true"` while it shows `data-pending`; it is never natively disabled, so it keeps focus.'
+          "The button is never natively disabled while the action is pending, so it keeps the focus."
         }
       />
 
@@ -548,7 +540,7 @@ toast({ title: "Link copied" });`}</CodeBlock>
             type: "boolean",
             default: "false",
             description:
-              "Never closes. Native `disabled`; owned, so a `render` element cannot re-enable it. With a link or component `render`, `aria-disabled=\"true\"` instead and the click is cancelled (a link does not navigate). A click runs no `onClick`, a `render` element's included, and is cancelled; a `render` element's `disabled` disables the part too ([unavailable parts](/concepts/render#unavailable)).",
+              'Native `disabled`: the toast does not close. A link or a component `render` gets `aria-disabled="true"` instead. A click does nothing and runs no `onClick`. A `disabled` on the `render` element works too ([unavailable parts](/concepts/render#unavailable)).',
           },
           ...functionProps("ToastCloseState"),
           renderProp("button", "ToastCloseState"),
@@ -556,11 +548,9 @@ toast({ title: "Link copied" });`}</CodeBlock>
       />
       <PartFacts
         state={"`ToastCloseState` is `{ disabled, toast }`."}
-        owned={
-          "`type` (on a `<button>` only), `disabled`, `aria-disabled` (link or component `render`), `onClick`, `data-disabled`."
-        }
+        owned={"`type`, `disabled`, `aria-disabled`, `onClick`, `data-disabled`."}
         note={
-          'Closes the toast with `reason: "dismiss"`, like Escape. Give it a name (text or `aria-label`); development warns otherwise.'
+          'Closes the toast with `reason: "dismiss"`. It needs a name, from its text or an `aria-label`. Without one, a warning is logged in development.'
         }
       />
 
@@ -571,26 +561,22 @@ toast({ title: "Link copied" });`}</CodeBlock>
           [
             "`data-pending`",
             "Root, Action",
-            "The toast's promise is unsettled, or its Action's action runs (not set while its content merely suspends)",
+            "The promise of the toast has not settled, or the action of its Action runs. Not set while its content suspends",
           ],
           [
             "`aria-disabled`",
             "Action, Close",
-            '`"true"` on the Action while `data-pending` with `whilePending="ignore"` (the default unless `closeOnActivate={false}`): a second click is ignored. Also on either part when `disabled` with a link or component `render`',
+            "On an Action that ignores a second click, while it is pending. Also on either part when a link or a component `render` is `disabled`",
           ],
-          ["`data-disabled`", "Action, Close", "The part's `disabled` prop (never set by pending)"],
+          ["`data-disabled`", "Action, Close", "The part's `disabled` prop"],
           [
             "`data-ending`",
             "Root",
-            "Closed, kept (and `inert`) until the animations the ending state started finish",
+            "The toast is closed, and stays until its exit animation has ended",
           ],
           ["`data-type`", "Root", "The toast's `type`"],
-          ["`data-priority`", "Root", '`"normal"` or `"high"`: the toast\'s `priority`, resolved'],
-          [
-            "`data-paused`",
-            "Viewport",
-            "A viewport-wide timer pause holds; pause a progress bar with it",
-          ],
+          ["`data-priority`", "Root", 'The toast\'s `priority`: `"normal"` or `"high"`'],
+          ["`data-paused`", "Viewport", "All timers are paused. Pause your progress bar with it"],
           ["`data-empty`", "Viewport", "No toasts rendered"],
         ]}
       />
@@ -599,142 +585,132 @@ toast({ title: "Link copied" });`}</CodeBlock>
       <Table
         head={["Key", "Where", "Behaviour"]}
         rows={[
-          [
-            "F8 (`hotkey`)",
-            "anywhere",
-            "Focuses the newest toast; nothing (and no `preventDefault`) without toasts.",
-          ],
+          ["F8 (`hotkey`)", "anywhere", "Focuses the newest toast. Does nothing without toasts."],
           [
             "Tab / Shift+Tab",
             "Viewport",
-            "Through each toast and its buttons in DOM order; nothing is trapped.",
+            "Moves through the toasts and their buttons. The focus can leave.",
           ],
           [
             "ArrowDown / ArrowUp",
             "a toast",
-            "Next / previous toast, no wrap. Elements inside that use the arrow keys themselves keep them: text, number, date, range and radio inputs, `textarea`, `select`, contenteditable, and the `textbox`, `combobox`, `spinbutton` and `slider` roles.",
+            "Next or previous toast. A text field, a slider or another control that uses the arrow keys keeps them.",
           ],
           [
             "Escape",
             "a toast",
-            "Dismisses it. A `preventDefault()` on the Escape keeps it; `stopPropagation()` does not.",
+            "Closes the toast. If a handler calls `preventDefault()` on the Escape, it stays.",
           ],
           ["Enter / Space", "Action, Close", "Native button activation."],
         ]}
       />
       <ul>
         <li>
-          When the toast holding focus closes, focus moves to the next toast, else the previous one,
-          else back to where it was before the region was entered (by F8 or Tab), else the body.
+          <strong>Focus.</strong> If the focused toast closes, the focus moves to the next toast, or
+          else to the previous one, or else back to where it was before.
         </li>
         <li>
-          F8, not F6: F6 is the browsers' pane-cycling key. Change it with <code>hotkey</code>.
+          <strong>The key is F8, not F6</strong>, because browsers use F6 to move between the page
+          and their own toolbars. You can change it with <code>hotkey</code>.
         </li>
         <li>
-          <strong>One Escape closes one layer.</strong> A Tooltip or HoverCard that is showing,
-          inside the toast or anywhere else on the page, closes first; so does a Menu, Popover or
-          dialog open inside the toast. The next Escape dismisses the toast. A non-modal Dialog
-          around the region stays open until the Escape after that.
+          <strong>One Escape closes one popup.</strong> A Tooltip, HoverCard, Menu, Popover or
+          dialog that is open in the toast closes first, and the next Escape closes the toast. An
+          open Tooltip or HoverCard elsewhere on the page also closes first.
         </li>
         <li>
-          <strong>Announcements</strong> go through <code>document.ariaNotify()</code>, never a live
-          region: after the toast's content has rendered, again when an update changes its text,
-          with <code>priority: "high"</code> for high-priority toasts; several toasts in one tick
-          become one announcement. Dismissals are silent. A queued toast is announced when it is
-          added.
+          <strong>Announcements.</strong> A screen reader hears a toast when its content has
+          rendered, and again when an update changes its text. Several toasts at once become one
+          announcement. A toast in the queue is announced when it is added. A close is not
+          announced. The library uses <code>document.ariaNotify()</code>.
         </li>
       </ul>
 
       <BehaviourSection
         id="transition-types"
         summary={
-          "None. Every Toast commit is urgent (so a toast shows even while an async action holds every transition), no part takes a `transition` prop, and React starts view transitions for transition commits only. Animate with CSS (`@starting-style`, `[data-ending]`)."
+          "None, and no part has a `transition` prop. A toast shows in an urgent update, which starts no view transition. Animate it with CSS (`@starting-style`, `[data-ending]`)."
         }
       />
 
       <BehaviourSection
         id="optimistic-and-pending"
         summary={
-          "No optimistic state. `data-pending` is on the Root while the toast's promise is unsettled or its Action's action runs, and on that Action, which is a [pure trigger](/concepts/pending-and-optimistic#pure-trigger)."
+          "There is no optimistic state. The Root has `data-pending` while the toast's promise has not settled or its Action runs. The Action is a [pure trigger](/concepts/pending-and-optimistic#pure-trigger)."
         }
       />
 
       <BehaviourSection
         id="suspense"
-        summary={"Toast content may suspend; each Root has its own boundary and a `fallback` prop."}
+        summary={"The content of a toast may suspend. The Root shows its `fallback` meanwhile."}
       >
         <p>
-          Toast content may suspend (<code>{"title: <UserName id={id} />"}</code>). Each Root wraps
-          its children in its own Suspense boundary, so a suspending toast does not pull the
-          Viewport into the nearest boundary above it (a toast mounts urgently, where that boundary
-          would show its fallback). While the content suspends the Root shows its{" "}
-          <code>fallback</code> prop (nothing by default), in the same frame as the{" "}
-          <code>toast()</code> call; the timer does not run and nothing is announced. On the reveal
-          the toast announces its Title and Description and its timer starts. An update whose new
-          content suspends shows the <code>fallback</code> again and pauses the timer until the next
-          reveal.
+          The content of a toast may suspend, as in <code>{"title: <UserName id={id} />"}</code>.
+          Each Root has its own Suspense boundary, so the rest of the page is not affected. The Root
+          shows its <code>fallback</code> prop meanwhile, which is nothing by default. The
+          announcement and the timer wait until the content is ready.
         </p>
         <CodeBlock>{`<Toast.Root key={t.id} toast={t} fallback={<ToastSkeleton />}>
   <Toast.Title />
   <Toast.Description />
 </Toast.Root>`}</CodeBlock>
         <p>
-          Use <code>fallback</code> rather than your own <code>&lt;Suspense&gt;</code> inside the
-          Root: the toast is still announced when your boundary reveals its Title and Description,
-          but its timer starts at once, because the library cannot see your boundary's fallback.
+          Use <code>fallback</code>, not a <code>{"<Suspense>"}</code> of your own inside the Root.
+          With your own boundary, the timer starts before the content is ready.
         </p>
       </BehaviourSection>
 
       <BehaviourSection
         id="browser-owned-state"
         summary={
-          'The region is a `popover="manual"` in the top layer, shown while it has toasts and never light-dismissed. Its stack is library-owned.'
+          "The toasts are in the top layer. The browser never closes them by itself: the library owns the queue."
         }
       >
         <h4>Top layer and modal dialogs</h4>
         <p>
-          The region is <code>popover="manual"</code>: shown while it has toasts, it neither closes
-          an open menu or popover nor is closed by one, and it has no light dismiss. A toast added
-          while a later menu or popover covers the region raises it to the top again. A top-layer
-          element outside an open modal <code>&lt;dialog&gt;</code> is inert, so while a{" "}
-          <a href="/components/dialog">Dialog</a> is open as a modal the region moves into it (and
-          back when it closes): an Undo stays clickable. The move keeps the toasts' React state (an
-          Undo in flight stays pending), but it is a DOM move: the toasts' enter animation plays
-          again and focus inside a toast is lost. Dialogs the library did not open are not detected.
+          The region of the toasts is a <code>{'popover="manual"'}</code>. It does not close an open
+          menu or popover, and a click outside does not close it.
+        </p>
+        <p>
+          While a modal <a href="/components/dialog">Dialog</a> is open, the browser makes
+          everything outside it inert. The library therefore moves the toasts into the dialog, and
+          back when it closes. The toasts keep their state, but their enter animation plays again,
+          and a focused toast loses the focus. The library does not detect a{" "}
+          <code>{"<dialog>"}</code> that you open yourself.
         </p>
       </BehaviourSection>
 
       <BehaviourSection id="before-hydration" summary={"Toasts appear only after hydration."}>
         <p>
-          <code>{"<Toast.Viewport>"}</code> takes a function child, so render it from a Client
-          Component file that a Server Component layout includes. On the server it renders the empty
-          region. <code>toast()</code> is client code: a Server Function returns data and the client
-          calls <code>toast()</code> with it (in the action that called it, or in an effect on{" "}
-          <code>useActionState</code>'s result).
+          Render <code>{"<Toast.Viewport>"}</code> in a Client Component, because its child is a
+          function. A layout that is a Server Component can include that component. To show a toast
+          after a Server Function, call <code>toast()</code> on the client with the data that it
+          returned: in the action that called it, or in an effect on the result of{" "}
+          <code>useActionState</code>.
         </p>
       </BehaviourSection>
 
       <h3 id="styling">Styling</h3>
       <p>
-        Enter with <code>@starting-style</code>, exit on <code>[data-ending]</code>: the library
-        keeps a closed toast mounted until the animations (transitions included) that{" "}
-        <code>[data-ending]</code> started finish. Animations already running in the toast, such as
-        a progress bar paused with <code>data-paused</code>, are not waited for. Toasts never use{" "}
-        <code>&lt;ViewTransition&gt;</code> and no part has a <code>transition</code> prop: every
-        Toast commit is urgent, and react-dom starts view transitions for transition commits only.
-        Make the region's box click-through with <code>pointer-events: none</code> and give it back
-        to the toasts; stack visually with <code>flex-direction: column-reverse</code> and{" "}
-        <code>:nth-last-child()</code>.
+        Animate the enter with <code>@starting-style</code> and the exit with{" "}
+        <code>[data-ending]</code>. The library removes a closed toast when its exit animation has
+        ended.
       </p>
       <p>
-        While a modal Dialog, AlertDialog or Drawer is open, the region is a DOM child of that
-        dialog (<a href="#browser-owned-state">Top layer and modal dialogs</a>). It is still in the
-        top layer, above the dialog and placed against the viewport, so toasts at the bottom of the
-        screen can cover a bottom drawer's buttons. Being inside the dialog, the toasts inherit its{" "}
-        <code>font</code> and <code>color</code>, match its descendant selectors (
-        <code>.dialog p</code>) and are part of its <code>textContent</code>. Set the properties the
-        toasts rely on, on the region or the toasts themselves. To move them out of a bottom
-        drawer's way:
+        The region covers a part of the page, so give it <code>pointer-events: none</code>, and the
+        toasts <code>pointer-events: auto</code>. To show the newest toast on top, use{" "}
+        <code>flex-direction: column-reverse</code> and <code>:nth-last-child()</code>.
+      </p>
+      <p>
+        While a modal Dialog, AlertDialog or Drawer is open, the toasts are inside it (
+        <a href="#browser-owned-state">Top layer and modal dialogs</a>). They are still placed
+        against the viewport, but they inherit the <code>font</code> and the <code>color</code> of
+        the dialog, and match selectors such as <code>.dialog p</code>. Set the properties that they
+        need on the toasts themselves.
+      </p>
+      <p>
+        Toasts at the bottom of the screen can cover the buttons of a bottom drawer. To move them
+        away:
       </p>
       <CodeBlock language="css">{`/* .toasts is your Viewport's className; Drawer.Popup has data-side. */
 html:has(dialog[data-side="bottom"][open]) .toasts {
@@ -744,10 +720,10 @@ html:has(dialog[data-side="bottom"][open]) .toasts {
       <h3 id="browser-notes">Browser notes</h3>
       <ul>
         <li>
-          <code>ariaNotify</code> is in Chrome 141, Firefox 150 and Safari 27; where it is missing
-          nothing is announced and nothing throws.
+          Announcements need <code>ariaNotify</code> (Chrome 141, Firefox 150, Safari 27). In an
+          older browser, nothing is announced.
         </li>
-        <li>No swipe to dismiss yet: Close, Escape and the timer cover WCAG 2.5.1.</li>
+        <li>The user cannot swipe a toast away yet.</li>
       </ul>
     </DocPage>
   );

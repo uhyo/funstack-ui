@@ -3,7 +3,7 @@ import { Callout } from "../components/Callout.js";
 import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
-import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
+import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { CheckboxGroupForm } from "../examples/CheckboxGroupForm.js";
 import { CheckboxGroupToppings } from "../examples/CheckboxGroupToppings.js";
 import { ACTION_WAITS, functionProps, renderProp, stylingProps } from "./shared-props.js";
@@ -15,13 +15,24 @@ export function CheckboxGroupPage() {
       description="A group of native <input type=checkbox> in a <fieldset> with a set value, a mixed-state select-all Parent, group-level required, an async valueChangeAction and data-pending."
     >
       <p className="page-intro">
-        A group of checkboxes sharing one value, a set of strings: a <code>&lt;fieldset&gt;</code>{" "}
-        of real <code>&lt;input type="checkbox"&gt;</code> elements with a shared <code>name</code>.
-        The platform supplies the keyboard, labels, forms and validation. The library adds the
-        set-valued state changed through <code>valueChangeAction</code> in a transition (optimistic,
-        with <code>data-pending</code>), a mixed-state <strong>Parent</strong> box that checks or
-        unchecks a subset (the WAI-ARIA "select all"), and an "at least one" <code>required</code>.
+        A CheckboxGroup is a set of checkboxes that share one value, which is a set of strings. It
+        is a <code>{"<fieldset>"}</code> of real <code>{'<input type="checkbox">'}</code> elements,
+        so the browser provides the keyboard, labels, forms and validation. The library adds three
+        things:
       </p>
+      <ul>
+        <li>
+          One action for the whole set, <code>valueChangeAction</code>, with optimistic state and{" "}
+          <code>data-pending</code>.
+        </li>
+        <li>
+          A <strong>Parent</strong> box that checks or unchecks several items at once ("select
+          all").
+        </li>
+        <li>
+          A <code>required</code> that means "at least one".
+        </li>
+      </ul>
 
       <Example file="CheckboxGroupToppings.tsx" css="checkbox-group.css">
         <CheckboxGroupToppings />
@@ -47,51 +58,54 @@ export function CheckboxGroupPage() {
       <ul>
         <li>
           <strong>
-            Root is a <code>&lt;fieldset&gt;</code>
+            Root is a <code>{"<fieldset>"}</code>
           </strong>{" "}
-          with its native role <code>group</code>: the legend names it, <code>disabled</code>{" "}
-          reaches every box natively, and it finds the form for resets. A <code>render</code>{" "}
-          element must stay a <code>&lt;fieldset&gt;</code>.
+          with the native role <code>group</code>. Its <code>{"<legend>"}</code> names it, and its{" "}
+          <code>disabled</code> reaches every box. A <code>render</code> element must also be a{" "}
+          <code>{"<fieldset>"}</code>.
         </li>
         <li>
           <strong>
-            Label is the <code>&lt;legend&gt;</code>
-          </strong>{" "}
-          and must be the Root's first child. Its function children receive the Root's state.
+            Label is the <code>{"<legend>"}</code>
+          </strong>
+          , and must be the first child of the Root. Its <code>children</code> function receives the
+          Root's state.
         </li>
         <li>
-          <strong>Item is one checkbox</strong> of the group: checked while its <code>value</code>{" "}
-          is in the set. A plain <code>Checkbox</code> inside the Root is not a member; membership
-          is explicit through <code>Item</code>.
+          <strong>Item is one checkbox</strong> of the group. It is checked while its{" "}
+          <code>value</code> is in the set. A plain <code>Checkbox</code> inside the Root does not
+          belong to the group.
         </li>
         <li>
-          <strong>Parent is a "select all" box</strong> over the <code>values</code> you give it:
-          checked when all are, mixed when some are, and its click sets them all. It has no{" "}
-          <code>name</code>, so it is never submitted. Several Parents may share a group, one per
-          section; one listing every value acts as a grand-parent.
+          <strong>Parent is a "select all" box</strong> for the <code>values</code> that you give
+          it. It is checked when all of them are, and mixed when only some are. It has no{" "}
+          <code>name</code>, so it is never submitted. A group can have several Parents, for example
+          one per section.
         </li>
         <li>
-          No Indicator part: style the inputs (the example uses <code>appearance: none</code> and{" "}
-          <code>::before</code>, see the Checkbox page) or use <code>accent-color</code>.
+          <strong>There is no Indicator part.</strong> Style the inputs, as on the{" "}
+          <a href="/components/checkbox#anatomy">Checkbox</a> page.
         </li>
       </ul>
 
       <h3 id="how-it-works">How it works</h3>
       <h4>The value is a set</h4>
       <p>
-        <code>value</code> and <code>defaultValue</code> are <code>readonly string[]</code>, so a{" "}
-        <code>useState&lt;string[]&gt;</code> setter plugs in, and so does an <code>as const</code>{" "}
-        list. Order does not matter and duplicates are ignored. <code>next</code> is a fresh array
-        in the document order of the Items (what <code>formData.getAll(name)</code> returns);
-        compare it as a set. <code>details.added</code> and <code>details.removed</code> say what
-        changed: one value for an Item click, a whole subset for a Parent click, the diff for a form
-        reset. A value with no Item is kept through clicks and never submitted.
+        <code>value</code> and <code>defaultValue</code> are arrays, but the group treats them as
+        sets: the order does not matter, and duplicates are ignored. The <code>next</code> value is
+        always a new array, in the document order of the Items. See{" "}
+        <a href="/concepts/action-props#multiple-values">Several values</a>.
       </p>
+      <p>
+        <code>details.added</code> and <code>details.removed</code> say what changed. A click on an
+        Item changes one value, and a click on a Parent can change several.
+      </p>
+      <p>A value that no Item has stays in the set when the user clicks, but is never submitted.</p>
       <Callout title="Controlled and updating after the save? Use the diff">
         <p>
-          Two overlapping saves can complete out of order, and <code>setValue(next)</code> after the{" "}
-          <code>await</code> would then land the older whole set last. Update from{" "}
-          <code>added</code> / <code>removed</code> instead:
+          If two saves overlap, the older one can finish last. A <code>setValue(next)</code> after
+          the <code>await</code> would then put the older set back. Update from <code>added</code>{" "}
+          and <code>removed</code> instead:
         </p>
         <CodeBlock>{`valueChangeAction={async (next, { added, removed }) => {
   await save(added, removed);
@@ -103,20 +117,20 @@ export function CheckboxGroupPage() {
   );
 }}`}</CodeBlock>
         <p>
-          Uncontrolled groups need none of this: once every overlapping save has settled, the group
-          commits each change whose save resolved, in click order, and leaves out one whose save
-          rejected.
+          An uncontrolled group handles this itself. When every overlapping save has settled, it
+          commits each change whose save resolved, and leaves out one whose save rejected.
         </p>
         <p>
-          One exception, in both modes: a form reset (<code>reason: "platform"</code> with{" "}
-          <code>details.event?.type === "reset"</code>) replaces the whole value, so save its{" "}
-          <code>next</code> whole. Its <code>added</code> / <code>removed</code> are only the diff
-          from what was intended and can be empty, for example when a pending uncheck is reset away.
-          If your saves must not overlap at all, queue them with React's{" "}
+          The exception is a form reset, which replaces the whole value. Check for{" "}
+          <code>{'details.event?.type === "reset"'}</code>, and save <code>next</code> as a whole.
+          In that case, <code>added</code> and <code>removed</code> can even be empty.
+        </p>
+        <p>
+          If your saves must not overlap at all, use React's{" "}
           <a href="https://react.dev/reference/react/useActionState">
             <code>useActionState</code>
           </a>{" "}
-          and call its dispatch from the action.
+          and call its dispatch function from the action:
         </p>
         <CodeBlock>{`valueChangeAction={async (next, details) => {
   if (details.reason === "platform" && details.event?.type === "reset") await saveAll(next);
@@ -134,30 +148,21 @@ export function CheckboxGroupPage() {
             name: "value",
             type: "readonly V[]",
             description:
-              "Controlled checked values; `[]` checks nothing. undefined means uncontrolled. Order is not significant; duplicates are ignored. `V` is the item value type: a declared union you pass is kept, a literal is `string` ([Typed values](/concepts/action-props#typed-values)).",
+              "Controlled checked values; `[]` checks nothing. `undefined` means uncontrolled. The order does not matter, and duplicates are ignored ([Several values](/concepts/action-props#multiple-values)). `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
           },
           {
             name: "defaultValue",
             type: "readonly V[]",
             default: "[]",
             description:
-              "Initial values in uncontrolled mode. Also what a form reset returns to: the latest value is mirrored into the boxes' `defaultChecked`.",
+              "Initial values in uncontrolled mode. A form reset returns to the latest value of this prop.",
           },
           {
             name: "valueChangeAction",
             type: "ChangeAction<V[], CheckboxGroupValueChangeDetails<V>>",
-            description: (
-              <>
-                Runs in the Root's transition whenever the set changes; sync, async or a Server
-                Function. Rejections reach the nearest Error Boundary and roll the change back.{" "}
-                <code>details</code> is <code>{"{ reason, added, removed, valid }"}</code> (plus the
-                virtual <code>event</code>): <code>reason</code> is <code>"activate"</code> for an
-                Item or Parent click and <code>"platform"</code> for a form reset or a change found
-                at hydration; <code>valid</code>: the group would be valid with the next set
-                (&quot;at least one&quot; and the Field's <code>validate</code>, see{" "}
-                <a href="/components/field#details-valid">details.valid</a>). {inline(ACTION_WAITS)}
-              </>
-            ),
+            description:
+              'Runs in the Root\'s transition when the set changes. May be a Server Function. If it rejects, the change is undone, and the error reaches the nearest Error Boundary. `details` is `{ reason, added, removed, valid, event }`. `reason` is `"activate"` for a click on an Item or a Parent. It is `"platform"` for a form reset or a change found at hydration ([details.reason](/concepts/action-props#reason)). `valid` is `true` if the group is valid with the next set ([details.valid](/components/field#details-valid)). ' +
+              ACTION_WAITS,
           },
           {
             name: "name",
@@ -171,7 +176,7 @@ export function CheckboxGroupPage() {
             type: "boolean",
             default: "false",
             description:
-              "At least one enabled Item must be checked: every Item is rendered `required` while no enabled Item is checked, none once one is (see Forms).",
+              "At least one enabled Item must be checked. The `required` of the enclosing Field has the same effect. See [Forms](#forms).",
           },
           {
             name: "disabled",
@@ -185,7 +190,7 @@ export function CheckboxGroupPage() {
             type: "boolean",
             default: "false",
             description:
-              'The checked boxes stay as they are, or the enclosing `Field.Root`\'s: every Item and Parent stays focusable and the group is submitted, but no click, Space or label toggles a box (each click is cancelled, so no `input` or `change` fires) and nothing dispatches; a Parent\'s checked / mixed state still follows the set. Renders `aria-readonly="true"` on every Item and Parent (the `group` role has no such state) and `data-readonly` on every part; the computed "at least one" `required` is not rendered. Boxes clicked before hydration are put back at mount.',
+              'The user cannot change the group, but every box stays focusable and the group is submitted. A click or Space does nothing and dispatches nothing. A Parent still shows its state. The `readOnly` of the enclosing `Field.Root` has the same effect. Renders `aria-readonly="true"` on every Item and Parent, and `data-readonly` on every part. `required` is not rendered. A change made before hydration is undone at mount.',
           },
           {
             name: "form",
@@ -201,13 +206,13 @@ export function CheckboxGroupPage() {
       />
       <PartFacts
         state={
-          "`CheckboxGroupRootState` is `{ value, pending, disabled, invalid, required, readOnly }`; `value` is the optimistic set as an array in the Items' document order as of the Root's last render (Items reordered by a component that re-renders without the Root are picked up at its next render; `next` always reads the current order); `invalid` is `true` while the enclosing `Field.Root` shows an error (`data-invalid`), `false` outside a Field; `required` is the prop or the Field's."
+          "`CheckboxGroupRootState` is `{ value, pending, disabled, invalid, required, readOnly }`. `value` is the optimistic set, as an array in the document order of the Items. If you reorder Items without rendering the Root, this order is updated at the Root's next render. `invalid` is `true` while the enclosing `Field.Root` shows an error, and always `false` outside a Field. `required` is the prop or the Field's."
         }
         owned={
           "`disabled`, `form`, `data-pending`, `data-disabled`, `data-readonly`; no `role` is written. Inside a `Field.Root` also `aria-labelledby`, `aria-describedby`, `aria-invalid` and `data-invalid`."
         }
         note={
-          "Other fieldset props pass through (`aria-label` for a group without a Label, for example). In development a group with no accessible name (no `Label`, `Field.Label`, `aria-label` or `aria-labelledby`) logs a warning. A disabled group (its own prop or the Field's) is not submitted."
+          "Other fieldset props pass through, such as `aria-label` for a group without a Label. In development, a group with no accessible name logs a warning. Name it with a `Label`, a `Field.Label`, `aria-label` or `aria-labelledby`. A disabled group is not submitted."
         }
       />
 
@@ -237,14 +242,14 @@ export function CheckboxGroupPage() {
             name: "value",
             type: "V",
             description:
-              "Required. The value this box contributes when checked; unique within the Root. Submitted as the form value. `V` is `string` unless you pass a type argument, which checks the value ([Typed values](/concepts/action-props#typed-values)).",
+              "Required. The value this box contributes when checked; unique within the Root. Submitted as the form value. Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-props#typed-values)).",
           },
           {
             name: "disabled",
             type: "boolean",
             default: "false",
             description:
-              "Native `disabled`: unfocusable, never dispatches, not validated. A Parent leaves it alone, and checked it does not satisfy `required`.",
+              "Native `disabled`: the box cannot be focused or changed. A click on a Parent does not change it. A checked but disabled Item does not satisfy `required`.",
           },
 
           ...stylingProps("CheckboxGroupItemState"),
@@ -257,13 +262,13 @@ export function CheckboxGroupPage() {
       />
       <PartFacts
         state={
-          "`CheckboxGroupItemState` is `{ value, checked, pending, disabled, readOnly }`; `checked` is optimistic; `pending` is true while an action is in flight and this box's optimistic state differs from the committed one (click a box twice quickly and it is not pending, the Root still is); `disabled` includes `Root disabled`."
+          "`CheckboxGroupItemState` is `{ value, checked, pending, disabled, readOnly }`. `checked` is optimistic. `pending` is `true` while an action runs and this box differs from its committed state. `disabled` includes the Root's `disabled`."
         }
         owned={
           "`type`, `name`, `value`, `checked`, `defaultChecked` (never rendered), `disabled`, `form`, `required` (computed by the Root; not rendered while read-only), `aria-readonly` (the Root's read-only), `data-checked`, `data-pending`, `data-disabled`, `data-readonly`; `aria-checked` and `readOnly` are removed; `onChange` is merged. Inside a `Field.Root` also `aria-invalid`."
         }
         note={
-          '`id`, `role` and other input props pass through. There is no per-Item `required`: use a plain `Checkbox` for "this box must be checked". `readOnly` is not accepted (a type error: it belongs to the Root) and there is no `transition` prop: animate the check with CSS on `:checked`.'
+          "`id`, `role` and other input props pass through. An Item has no `required` and no `readOnly`, because both belong to the Root. For a box that must be checked, use a plain `Checkbox`. There is no `transition` prop: animate the check with CSS on `:checked`."
         }
       />
 
@@ -276,7 +281,7 @@ export function CheckboxGroupPage() {
             name: "values",
             type: "readonly V[]",
             description:
-              "Required. The values this Parent controls, usually every Item's value. Values whose Items are disabled are left alone (see Click cycle); values with no Item are still added and removed. `V` is `string` unless you pass a type argument, which checks the value ([Typed values](/concepts/action-props#typed-values)).",
+              "Required. The values that this Parent controls, usually those of all Items. It leaves a value alone if its Item is disabled (see [Click cycle](#click-cycle)). Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-props#typed-values)).",
           },
           {
             name: "disabled",
@@ -295,18 +300,21 @@ export function CheckboxGroupPage() {
       />
       <PartFacts
         state={
-          "`CheckboxGroupParentState` is `{ values, checked, indeterminate, pending, disabled, readOnly }`; `checked`: every value is in the optimistic set (false for empty `values`); `indeterminate`: some but not all, never together with `checked`, and, unlike a plain Checkbox, not hidden while pending (it is derived from the optimistic set, so the DOM property, the attribute and `:indeterminate` always agree); `pending`: an action is in flight and one of its values is changing."
+          "`CheckboxGroupParentState` is `{ values, checked, indeterminate, pending, disabled, readOnly }`. `checked` means that every value is in the optimistic set, and `indeterminate` that only some are. Unlike a plain Checkbox, a Parent can be indeterminate while pending. `pending` is `true` while an action runs that changes one of its values."
         }
         owned={
           '`type`, `checked`, `defaultChecked`, `indeterminate` (the property is set), `disabled`, `autoComplete` (`"off"`: it is not a value, so a browser restoring form state on reload must not restore it), `aria-readonly` (while the Root is read-only), `data-checked`, `data-indeterminate`, `data-pending`, `data-disabled`, `data-readonly`; `name`, `value`, `form`, `required`, `readOnly` and `aria-checked` are removed; `onChange` is merged.'
         }
         note={
-          "Other props pass through, such as `aria-controls` with the ids of the boxes it controls (as in the example above). `readOnly` is not accepted (a type error: it is the Root's) and there is no `transition` prop."
+          "Other props pass through, such as `aria-controls` with the ids of the boxes. `readOnly` belongs to the Root. There is no `transition` prop."
         }
       />
 
-      <h4>Click cycle</h4>
-      <p>The Parent follows the WAI-ARIA APG mixed-state checkbox example:</p>
+      <h4 id="click-cycle">Click cycle</h4>
+      <p>
+        What a click on a Parent does depends on the state it shows. This follows the mixed-state
+        checkbox example of the WAI-ARIA APG:
+      </p>
       <Table
         head={["Parent shows", "Click", "details"]}
         rows={[
@@ -321,26 +329,27 @@ export function CheckboxGroupPage() {
         ]}
       />
       <p>
-        The remembered combination is the last partial one the group <em>committed</em> (the
-        mount-time value counts), never a state that was only pending and then rolled back. From
-        "none", a user who wants "all" after a remembered combination clicks twice.
+        The combination that comes back is the last partial one that the group <em>committed</em>,
+        including the one at mount. A state that was only pending and then rolled back does not
+        count. If there is such a combination and nothing is checked, a user who wants to check
+        everything clicks twice.
       </p>
       <p>
-        <strong>Disabled Items are left alone.</strong> "Its values" above are the values whose
-        Items are enabled: a click never checks or unchecks a disabled Item (its own{" "}
-        <code>disabled</code> prop), and the checked / mixed / unchecked state is derived without
-        them, so a Parent shows checked when every enabled Item is, whatever the disabled ones hold.
-        Values with no Item count as enabled. When every value has only disabled Items, the Parent
-        acts on all of them; disable the Parent to make it inert. <code>Root disabled</code>{" "}
-        disables everything and does not change the derivation. The server cannot know which Items
-        are disabled, so the server-rendered Parent counts them until the Items hydrate.
+        <strong>A Parent leaves disabled Items alone.</strong> A click never changes an Item with
+        its own <code>disabled</code> prop. The Parent's state ignores such Items too, so it is
+        checked when every enabled Item is. If all of its Items are disabled, the Parent acts on all
+        of them, so disable the Parent as well.
+      </p>
+      <p>
+        The server cannot know which Items are disabled. Until hydration, the Parent's state
+        therefore includes them.
       </p>
 
       <h3 id="data-attributes">Data attributes</h3>
       <Table
         head={["Attribute", "On", "Pseudo-class", "Meaning"]}
         rows={[
-          ["`data-pending`", "Root", "–", "`valueChangeAction` is in flight."],
+          ["`data-pending`", "Root", "–", "`valueChangeAction` is running."],
           [
             "`data-pending`",
             "Item, Parent",
@@ -386,7 +395,7 @@ export function CheckboxGroupPage() {
 .group:has(.box:user-invalid) legend { color: red; }  /* empty required group after a submit */`}</CodeBlock>
 
       <h3 id="keyboard-and-aria">Keyboard and ARIA</h3>
-      <p>Everything here is the browser's; the library installs no key handler.</p>
+      <p>The browser handles all keys. The library installs no key handler.</p>
       <Table
         head={["Key", "Behaviour", "Dispatches"]}
         rows={[
@@ -411,61 +420,60 @@ export function CheckboxGroupPage() {
       />
       <ul>
         <li>
-          The fieldset is a <code>group</code> named by its legend, as the APG advises for related
-          checkboxes. The Parent's mixed state reaches assistive technology through the{" "}
-          <code>indeterminate</code> property (exposed as <code>aria-checked="mixed"</code>), set
-          after hydration.
+          The fieldset is a <code>group</code> that its legend names. The Parent's mixed state
+          reaches assistive technology through the native <code>indeterminate</code> property, after
+          hydration.
         </li>
         <li>
-          ARIA does not allow <code>aria-required</code> on role <code>group</code>, so a required
-          group is not announced as such on the fieldset: say it in the Label ("choose at least
-          one") or through <code>aria-describedby</code> on the Root. While no enabled box is
-          checked, every box carries native <code>required</code>, which engines expose differently
-          (Chromium's accessibility tree marks the boxes invalid, not required), so the Label or
-          description is the reliable announcement.
+          A required group is not reliably announced as required, because ARIA does not allow{" "}
+          <code>aria-required</code> on a <code>group</code>. Say it in the Label, for example
+          "Choose at least one", or in a description that <code>aria-describedby</code> on the Root
+          names.
         </li>
         <li>
-          The checked state assistive technology reads is the optimistic one. A rollback is silent;
-          add an <code>aria-live</code> region if a slow action may fail. The library never moves
-          focus.
+          Assistive technology hears the optimistic state. A rollback is silent, so add an{" "}
+          <code>aria-live</code> region if a slow action may fail. The library never moves focus.
         </li>
       </ul>
 
       <BehaviourSection
         id="transition-types"
         summary={
-          "`fsui-checkbox-group`, plus `fsui-checkbox-group-check` when a dispatch checks something and `fsui-checkbox-group-uncheck` when it unchecks something (a reset can carry both). No part has a `transition` prop: a consumer's own `<ViewTransition>` keys a type map on them."
+          "`fsui-checkbox-group`. It also has `fsui-checkbox-group-check` when something was checked, and `fsui-checkbox-group-uncheck` when something was unchecked. A form reset can have both. No part has a `transition` prop. Use the types in a map on your own `<ViewTransition>`."
         }
       />
 
       <BehaviourSection
         id="optimistic-and-pending"
         summary={
-          "Items and the Parent render the optimistic set into their native inputs. `data-pending` is on the Root while `valueChangeAction` is in flight, and on each Item (or Parent) whose state is changing."
+          "The Items and the Parent show the optimistic set. `data-pending` is on the Root while `valueChangeAction` runs, and on each Item or Parent whose state is changing."
         }
       >
-        <h4>Walkthrough</h4>
+        <h4>What happens on a click</h4>
         <ol>
           <li>
-            Click Ham: the browser checks it; the group dispatches{" "}
+            The user clicks Ham, and the browser checks it. The group calls{" "}
             <code>
-              valueChangeAction(["cheese", "ham"],{" "}
-              {'{ reason: "activate", added: ["ham"], removed: [] }'})
-            </code>{" "}
-            in the Root's transition. The Root and the Ham box get <code>data-pending</code>; a
-            Parent over both values shows checked at once.
-          </li>
-          <li>Resolve: the set is committed (uncontrolled) and the attributes go.</li>
-          <li>
-            Reject: the optimistic set reverts, React writes <code>checked</code> back, the Parent
-            returns to mixed, and the error reaches the nearest Error Boundary.
+              {
+                'valueChangeAction(["cheese", "ham"], { reason: "activate", added: ["ham"], removed: [] })'
+              }
+            </code>
+            . The Root and the Ham box get <code>data-pending</code>. A Parent for both values is
+            checked at once.
           </li>
           <li>
-            Clicks while a save is pending stack: each dispatch is computed from what the user sees.
-            Uncontrolled, once every save has settled, the changes whose saves resolved are
-            committed in click order. An earlier click whose save rejected is left out, and its
-            error goes to <code>reportError</code> rather than the Error Boundary (see{" "}
-            <a href="/concepts/action-props#overlapping-actions">Overlapping actions</a>).
+            If the action resolves, an uncontrolled group commits the set, and{" "}
+            <code>data-pending</code> goes away.
+          </li>
+          <li>
+            If it rejects, the box is unchecked again, the Parent is mixed again, and the error
+            reaches the nearest Error Boundary.
+          </li>
+          <li>
+            If the user clicks while a save is pending, the next set is computed from what the user
+            sees. When every save has settled, an uncontrolled group commits the changes whose saves
+            resolved. The error of an earlier click goes to <code>reportError</code>: see{" "}
+            <a href="/concepts/action-props#overlapping-actions">Overlapping actions</a>.
           </li>
         </ol>
       </BehaviourSection>
@@ -478,14 +486,14 @@ export function CheckboxGroupPage() {
       <BehaviourSection
         id="browser-owned-state"
         summary={
-          'Native checkboxes: the browser flips them before any JavaScript runs. A form reset and clicks before hydration are dispatched with `reason: "platform"`, once per group. The Parent\'s mixed state is derived and mirrored to the DOM property.'
+          'The browser changes native checkboxes before any JavaScript runs. A form reset and clicks before hydration are dispatched with `reason: "platform"`, once for the whole group. The library computes the Parent\'s mixed state and writes it to the DOM.'
         }
       />
 
       <BehaviourSection
         id="before-hydration"
         summary={
-          'Native checkboxes: clicking, Space, labels, `required` and form submission work. On hydration a changed value is reconciled with one `valueChangeAction` call (`reason: "platform"`). A mixed Parent is drawn from `data-indeterminate` but announced as unchecked until hydration; a Parent clicked before hydration counts as "check all" of its values. A required group keeps the server\'s `required` attributes until hydration.'
+          'Clicking, Space, labels, `required` and form submission work, because these are native checkboxes. If the user changed something before hydration, the group calls `valueChangeAction` once, with `reason: "platform"`. A mixed Parent is announced as unchecked until hydration, although CSS can draw it from `data-indeterminate`.'
         }
       />
 
@@ -495,50 +503,39 @@ export function CheckboxGroupPage() {
       </Example>
       <ul>
         <li>
-          With a real <code>name</code>, every checked Item posts <code>name=value</code>; read them
-          with <code>formData.getAll(name)</code>. Parents post nothing.
+          With a <code>name</code>, every checked Item posts <code>name=value</code>. Read them with{" "}
+          <code>formData.getAll(name)</code>. A Parent posts nothing.
         </li>
         <li>
           <strong>
-            <code>required</code> means "at least one"
-          </strong>
-          . HTML has no group constraint, so the Root renders native <code>required</code> on every
-          Item while no enabled Item is checked (following the optimistic state) and on none once
-          one is. A checked disabled Item and a value with no Item do not count: neither is
-          submitted. Validation, the browser's localised message and <code>:user-invalid</code> stay
-          native; the message reads "check this box". Disabled boxes are not validated, so a
-          disabled group never blocks a submit.
+            <code>required</code> means "at least one".
+          </strong>{" "}
+          HTML has no such constraint for a group, so the Root makes every Item{" "}
+          <code>required</code> while no enabled Item is checked. The browser's own message
+          therefore reads "check this box". A disabled Item does not count, because it is not
+          submitted, and a disabled group never blocks a submit.
         </li>
         <li>
-          Before hydration the attribute is whatever the server rendered, and the server cannot know
-          which values have an enabled Item, so it counts any checked value. In an empty required
-          group every box is required, so a user who checks one box and submits before hydration is
-          still blocked by another box until hydration (over-blocking). A group whose only checked
-          values are disabled Items or have no Item renders no <code>required</code> on the server,
-          so a submit before hydration is not blocked (under-blocking, until hydration); validate on
-          the server as well.
+          <strong>
+            Validate <code>required</code> on the server too.
+          </strong>{" "}
+          Before hydration, the <code>required</code> attributes stay as the server rendered them,
+          which can be wrong in two ways. A user who checks one box before hydration can still be
+          blocked by another box. A group in which only disabled Items are checked is not blocked at
+          all.
         </li>
         <li>
-          <strong>Form reset</strong> (the Reset button, <code>form.reset()</code>, or React's
-          automatic reset after the action succeeds) is one dispatch for the whole group, with{" "}
-          <code>reason: "platform"</code>, the <code>reset</code> event, and the diff in{" "}
-          <code>added</code> / <code>removed</code>. Uncontrolled, the target is the latest{" "}
-          <code>defaultValue</code>, and the reset replaces the value whole: it is dispatched even
-          with an empty diff while a change is still pending, so a pending change that fails later
-          cannot bring its box back after the reset. Controlled, the mount-time values are offered
-          to the parent.
+          <strong>A form reset</strong> is one dispatch for the whole group, with{" "}
+          <code>{'reason: "platform"'}</code> and the <code>reset</code> event. An uncontrolled
+          group returns to the latest <code>defaultValue</code>, and a change that was still pending
+          cannot come back afterwards. For a controlled group, the action receives the value that it
+          had when it mounted, and you decide whether to adopt it.
         </li>
         <li>
-          <strong>Clicks before hydration</strong> work natively, on Items and on Parents. On
-          hydration the Root dispatches once for everything it finds changed, with no event; a
-          Parent clicked before hydration counts as "check all" (or "uncheck all") of its enabled
-          values. The order of those clicks is not preserved: a Parent click is applied after the
-          Items' state is read, so an Item clicked after the Parent before hydration is overridden
-          by the Parent. Items that hydrate later, inside a Suspense boundary, are reconciled when
-          they do; unlike RadioGroup, a group split across Suspense boundaries works. Firefox
-          restores the Items' checked state on reload, which is reconciled the same way; the Parent
-          is never restored (<code>autocomplete="off"</code>), so a restore cannot be taken for a
-          Parent click.
+          <strong>Clicks before hydration</strong> work on Items and on Parents. The Root then
+          dispatches once for all the changes, with no event. A click on a Parent is applied last,
+          so it overrides a later click on an Item. Items inside a Suspense boundary that hydrates
+          later are handled when they hydrate.
         </li>
       </ul>
 
@@ -553,16 +550,9 @@ export function CheckboxGroupPage() {
   <SubmitButton />
 </form>`}</CodeBlock>
       <p>
-        The <a href="/concepts/action-props#form-channel">two channels</a> are independent and may
-        be combined. An action-less group is a working set of native checkboxes before hydration and
-        with JavaScript off; the Parent's cascade and the dynamic <code>required</code> need
-        hydration.
-      </p>
-      <p>
-        Transition types: every dispatch adds <code>fsui-checkbox-group</code>, plus{" "}
-        <code>fsui-checkbox-group-check</code> when it checks something and{" "}
-        <code>fsui-checkbox-group-uncheck</code> when it unchecks something (a reset can carry
-        both).
+        The group's action and the <a href="/concepts/action-props#form-channel">form's action</a>{" "}
+        are independent, and you can use both. A group without an action works before hydration and
+        without JavaScript, except for its Parent boxes and the changing <code>required</code>.
       </p>
     </DocPage>
   );

@@ -19,7 +19,7 @@ function applyChange(prev: readonly string[], change: CheckboxGroupValueChangeDe
   ];
 }
 
-// Controlled, "update on success": the parent adopts a change only after its save resolves. The
+// Controlled, "update on success": your state takes a change only after its save resolves. The
 // Parent box derives its checked / mixed state from the Items' optimistic state and its click
 // follows the APG cycle: mixed → all → none → the last combination that was saved → … Every
 // click is one `valueChangeAction` with `added` / `removed`. A failed save is caught and not

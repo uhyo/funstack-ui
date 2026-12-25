@@ -9,31 +9,27 @@ export function ReactRouterPage() {
       description="Using FUNSTACK UI with React Router 8 (and 7) in framework mode (no Server Functions): useTransitions, actions that return a navigate() promise, Form.Root through useFetcher (its submission includes the revalidation), toasting a fetcher result, refetch timing and optimistic lists, what works before hydration, and a CSP nonce from middleware."
     >
       <p className="page-intro">
-        FUNSTACK UI needs no setup for React Router in framework mode. Framework mode without React
-        Server Components has no <a href="/concepts/nextjs#server-functions">Server Functions</a>:
-        the server code that changes data is a route action, which the browser reaches through a
-        form, a fetcher or <code>fetch</code>. This page covers how that meets the library&apos;s{" "}
-        <a href="/concepts/action-props">action props</a>. The numbers below were measured in a test
-        app with React Router 8.5.3 (framework mode, <code>ssr: true</code>), React 19.3.1 and{" "}
-        <code>@funstack/ui</code> 0.1.0-beta.2, where every loader and action took 300 to 700 ms.
+        FUNSTACK UI needs no setup for React Router in framework mode. This page covers how the
+        library's <a href="/concepts/action-props">action props</a> work together with React Router.
+        Framework mode has no <a href="/concepts/nextjs#server-functions">Server Functions</a>. The
+        server code that changes data is a route action, which the browser calls through a form, a
+        fetcher or <code>fetch</code>.
       </p>
       <p>
-        The page is written for React Router 8. Everything on it also works on React Router 7.15 and
-        later (it was first measured on 7.18.7, with the same behaviour). The differences are in
-        middleware: React Router 7 runs it only behind a future flag, and its default{" "}
-        <code>entry.server.tsx</code> gives <code>loadContext</code> a different type. The{" "}
-        <a href="#csp-nonce">CSP nonce</a> section says what to change.
+        The page describes React Router 8. Everything on it also works on React Router 7.15 and
+        later, with small differences for middleware. The <a href="#csp-nonce">CSP nonce</a> section
+        says what to change.
       </p>
-      <p>React Router terms used on this page:</p>
+      <p>These React Router terms are used on this page:</p>
       <ul>
         <li>
-          A <Term id="loader">loader</Term> is the function a route module exports to read its data
-          on the server; the component reads the result as <code>loaderData</code>.
+          A <Term id="loader">loader</Term> is the function that a route module exports to read its
+          data on the server. The component reads the result as <code>loaderData</code>.
         </li>
         <li>
-          A <Term id="route-action">route action</Term> is the function a route module exports as{" "}
-          <code>action</code> to handle a non-GET request (a form post). It is React Router&apos;s,
-          and unrelated to the library&apos;s action props.
+          A <Term id="route-action">route action</Term> is the function that a route module exports
+          as <code>action</code>. It handles a request that changes data, such as a form post. It
+          belongs to React Router and has nothing to do with the library's action props.
         </li>
         <li>
           <Term id="revalidation">Revalidation</Term> is React Router calling the loaders of the
@@ -44,23 +40,23 @@ export function ReactRouterPage() {
           loader without navigating, and keeps the result in <code>fetcher.data</code>.
         </li>
         <li>
-          A <Term id="resource-route">resource route</Term> is a route module with no component: its
-          loader or action answers a request with data, for <code>fetch</code>.
+          A <Term id="resource-route">resource route</Term> is a route module without a component.
+          Its loader or action answers a request with data, for <code>fetch</code>.
         </li>
       </ul>
       <p>
-        React Router&apos;s experimental RSC mode does have Server Functions; for it, read{" "}
-        <a href="/concepts/server-components">Server Components</a> instead of this page.
+        The experimental RSC mode of React Router does have Server Functions. For that mode, read{" "}
+        <a href="/concepts/server-components">Server Components</a> instead.
       </p>
 
       <h3 id="use-transitions">
         <code>useTransitions</code>: a trade-off
       </h3>
       <p>
-        React Router&apos;s <code>useTransitions</code> prop decides whether the router uses React
-        transitions, and it has three settings. The library works with each of them. They differ in
-        what a pending library action holds, and in whether React Router&apos;s own hooks read
-        correctly while one is pending.
+        The <code>useTransitions</code> prop of React Router decides whether the router uses React
+        transitions. The library works with all three settings. They differ in two ways: what a
+        pending library action holds, and whether React Router's own hooks are up to date during
+        that time.
       </p>
       <CodeBlock>{`// app/entry.client.tsx
 import { startTransition, StrictMode } from "react";
@@ -76,114 +72,90 @@ startTransition(() => {
   );
 });`}</CodeBlock>
       <p>
-        What each setting does, from the React Router 8.5.3 source and its{" "}
-        <a href="https://reactrouter.com/explanation/react-transitions">React Transitions page</a>{" "}
-        (on React Router 7 the prop is stable from 7.15, <code>unstable_useTransitions</code> from
-        7.10):
+        The three settings do the following. React Router describes them on its{" "}
+        <a href="https://reactrouter.com/explanation/react-transitions">React Transitions page</a>.
+        On React Router 7, the prop is stable from version 7.15.
       </p>
       <ul>
         <li>
-          <strong>Left out (the default):</strong> the router hands every state change (a
-          navigation&apos;s new route, a fetcher&apos;s state) to React inside{" "}
-          <code>startTransition</code>. A pending library action holds them: the new route renders,
+          <strong>Left out (the default).</strong> The router applies every state change in{" "}
+          <code>startTransition</code>, so a pending library action holds it. The new route renders,
           and <code>fetcher.state</code> and <code>useNavigation()</code> change, only when the
-          action has settled. The navigation itself is not one long transition, so it holds nothing
-          else while its loaders run.
+          action has settled. A navigation itself holds nothing while its loaders run.
         </li>
         <li>
           <strong>
-            <code>true</code>:
+            <code>true</code>.
           </strong>{" "}
-          the same, and in addition each <code>&lt;Link&gt;</code> and <code>&lt;Form&gt;</code>{" "}
-          navigation runs in a transition that lasts until the navigation is complete, and the
-          router state is passed through <code>useOptimistic</code>, so <code>useNavigation()</code>
-          , <code>useFetcher()</code>, <code>useRevalidator()</code> and{" "}
-          <code>useActionData()</code> report the navigation in progress while an action is pending.
+          A pending action holds the new route here too, but the router's hooks, such as{" "}
+          <code>useNavigation()</code> and <code>useFetcher()</code>, stay up to date. In addition,
+          each <code>{"<Link>"}</code> and <code>{"<Form>"}</code> navigation is itself a transition
+          that lasts until the navigation is complete.
         </li>
         <li>
           <strong>
-            <code>false</code>:
+            <code>false</code>.
           </strong>{" "}
-          no transitions: the router sets its state with a plain <code>setState</code>. A pending
-          library action holds neither the new route nor the router&apos;s hooks. The cost is that
-          React&apos;s transition behaviour is gone for navigations: a route that suspends while it
-          renders shows its nearest Suspense fallback instead of keeping the previous page on screen
-          (
+          The router uses no transitions, so a pending action holds neither the new route nor the
+          hooks. The cost is that a route that suspends while it renders{" "}
           <a href="https://react.dev/reference/react/Suspense#preventing-already-revealed-content-from-hiding">
-            Suspense
-          </a>
-          ).
+            shows its Suspense fallback
+          </a>{" "}
+          instead of keeping the previous page on screen.
         </li>
       </ul>
       <p>
-        In every setting the address bar changes when the route&apos;s loaders have finished, before
-        the new route renders, and a navigation started outside an action (a timer, a microtask, a
-        handler) is still held in the first two settings: what holds it is the router&apos;s own{" "}
-        <code>startTransition</code>, not where <code>navigate()</code> was called. The{" "}
-        <code>flushSync</code> navigation option does not change this: for a route with loaders, it
-        flushes only the &quot;loading&quot; state, not the new route.
+        In the first two settings, you cannot avoid the hold by starting the navigation outside the
+        action, for example in a timer. The router's own <code>startTransition</code> holds the new
+        route, wherever you call <code>navigate()</code>. The <code>flushSync</code> navigation
+        option does not help either for a route with loaders.
       </p>
-      <p>Weigh the settings against each other:</p>
+      <p>To choose, look at how your app navigates:</p>
       <ul>
         <li>
           <strong>
-            For <code>true</code>:
+            Use <code>true</code>
           </strong>{" "}
-          a library action always runs inside a transition, so <code>fetcher.state</code> and{" "}
-          <code>useNavigation()</code> read correctly while it is pending; left out, they stay at
-          their old values until the action settles. The library&apos;s own pending and optimistic
-          state do not depend on the setting: in the test app, an action that returned{" "}
-          <code>navigate()</code> (next section) behaved the same with <code>true</code> and with
-          the prop left out.
+          when you read <code>fetcher.state</code> or <code>useNavigation()</code> in components
+          that library actions update, and your navigations are fast. With the prop left out, those
+          hooks keep their old values until the action settles.
         </li>
         <li>
-          <strong>
-            Against <code>true</code>:
-          </strong>{" "}
-          React holds every transition until the pending async ones have settled (
+          <strong>Leave it out</strong> when slow navigations would hold the UI. With{" "}
+          <code>true</code>, a <code>{"<Link>"}</code> navigation is pending for as long as its
+          loaders run, so it{" "}
           <a href="/concepts/action-props#pending-actions-hold-transitions">
-            Pending actions hold other transitions
-          </a>
-          ). With <code>true</code>, a slow <code>&lt;Link&gt;</code> or <code>&lt;Form&gt;</code>{" "}
-          navigation is one of them for as long as its loaders run, so every part with an action
-          prop or controlled state that the user opens meanwhile waits for it (an uncontrolled part
-          with no action prop does not). In the test app, a tab clicked 40 ms into a 700 ms{" "}
-          <code>&lt;Link&gt;</code> navigation switched its panel at 799 ms with <code>true</code>,
-          when the navigation ended, and at 133 ms with the prop left out.
+            holds other transitions
+          </a>{" "}
+          like a pending action. For example, a Tabs with a <code>valueChangeAction</code> does not
+          switch its panel until the navigation has ended.
         </li>
         <li>
           <strong>
-            For <code>false</code>:
+            Use <code>false</code>
           </strong>{" "}
-          the only setting in which a pending save holds no navigation and no router hook.{" "}
-          <strong>Against:</strong> route content that suspends shows a fallback, as above.
+          when a navigation must not wait for a pending save, as in a command palette that
+          navigates, and your routes do not suspend.
         </li>
       </ul>
-      <p>
-        Use <code>true</code> when you read <code>fetcher.state</code> or{" "}
-        <code>useNavigation()</code> inside components that library actions update and your
-        navigations are fast. Leave it out when slow navigations would hold the UI. Use{" "}
-        <code>false</code> when a navigation must not wait for a pending save (a command palette
-        that navigates) and your routes do not suspend.
-      </p>
+      <p>The library's own pending and optimistic state works the same in every setting.</p>
 
       <h3 id="navigate-actions">Return the navigation from an action</h3>
       <p>
-        In framework mode, the function from <code>useNavigate()</code> returns a promise that
-        resolves when the navigation is complete (
-        <a href="https://reactrouter.com/api/hooks/useNavigate">useNavigate</a>). Return it from an
-        action prop, and the control stays pending until the next page has rendered: the trigger
-        shows the new value at once with <code>data-pending</code>, and the content changes in the
-        same commit as the end of the pending state. This fits filters and sort orders kept in the
-        URL.
+        Return the promise of <code>navigate()</code> from an action prop, and the control stays
+        pending until the next page has rendered. The trigger shows the new value at once with{" "}
+        <code>data-pending</code>, and the content changes when the pending state ends. This fits
+        filters and sort orders that are kept in the URL. In framework mode, the function from{" "}
+        <a href="https://reactrouter.com/api/hooks/useNavigate">
+          <code>useNavigate</code>
+        </a>{" "}
+        returns a promise that resolves when the navigation is complete.
       </p>
       <ConceptExample component="Switch" href="/components/switch">
         <p>
-          An &quot;Unread only&quot; filter. The loader reads <code>?unread=1</code>, and the Switch
-          is controlled by the loader data. In the test app the Switch flipped at once, carried{" "}
-          <code>data-pending</code> from 44 ms to 760 ms, and the filtered list appeared at 760 ms,
-          with no intermediate state. A Combobox <code>valueChangeAction</code> that navigates to{" "}
-          <code>?from=…</code> behaved the same (measured on React Router 7.18.7).
+          This Switch is an "Unread only" filter. The loader reads <code>?unread=1</code>, and the
+          loader data controls the Switch. The Switch flips at once and is pending until the
+          filtered list appears.
         </p>
         <CodeBlock>{`import { useNavigate, useSearchParams } from "react-router";
 import { Switch } from "@funstack/ui/switch";
@@ -209,28 +181,21 @@ function UnreadFilter({ unreadOnly }: { unreadOnly: boolean }) {
 }`}</CodeBlock>
       </ConceptExample>
       <p>
-        <code>replace: true</code> keeps each toggle out of the history, and{" "}
-        <code>preventScrollReset</code> keeps the scroll position. A navigation that the UI should
-        not wait for is not returned (
-        <a href="/concepts/action-props#await-only">
-          Return the promise only when the UI must wait for it
-        </a>
-        ).
+        <code>replace: true</code> keeps each change out of the browser history, and{" "}
+        <code>preventScrollReset</code> keeps the scroll position. If the UI should not wait for a
+        navigation, <a href="/concepts/action-props#await-only">do not return its promise</a>.
       </p>
 
       <h3 id="fetcher-form">
         <code>Form.Root</code> with <code>useFetcher</code>
       </h3>
       <p>
-        To post a <code>Form.Root</code> to a route action and keep the library&apos;s form
-        behaviour, give it a function <code>action</code> that calls <code>fetcher.submit</code> and
-        awaits it, and feed <code>fetcher.data</code> back as <code>errors</code> and{" "}
-        <code>error</code> (
-        <a href="/components/field#form-level-errors">Field and Form: form-level errors</a>). In the
-        test app, server field errors reached the right <code>Field.Error</code>, the first errored
-        field was focused, <code>Form.Error</code> showed the form-level message, and{" "}
-        <code>data-pending</code> was on the form, <code>Form.Submit</code> and the Fields for the
-        whole submission.
+        To post a <code>Form.Root</code> to a route action, give it an <code>action</code> function
+        that awaits <code>fetcher.submit</code>. Pass <code>fetcher.data</code> back as{" "}
+        <code>errors</code> and <code>error</code>. The form then behaves as with any other action:
+        it is pending during the submission, shows the server's errors in the right fields, and
+        focuses the first one. See{" "}
+        <a href="/components/field#form-level-errors">Field and Form: form-level errors</a>.
       </p>
       <CodeBlock>{`// app/routes/settings.tsx
 import { data, useFetcher } from "react-router";
@@ -279,61 +244,62 @@ function GeneralForm({ displayName }: { displayName: string }) {
 
       <h4 id="submission-includes-revalidation">The submission includes the revalidation</h4>
       <p>
-        After a route action, React Router revalidates: in framework mode with SSR,{" "}
+        The form stays pending until every loader on the page has run again, not only until the
+        route action has returned. After a route action, React Router{" "}
         <a href="https://reactrouter.com/start/framework/route-module#shouldrevalidate">
-          loaders are revalidated after every navigation and form submission
+          revalidates the page
         </a>
-        . The promise of <code>fetcher.submit</code> resolves only when that revalidation has
-        finished too. So the action above is pending for the route action plus every loader on the
-        page, and while it is pending React holds every transition in the app (
+        , and the promise of <code>fetcher.submit</code> resolves only after that. During all this
+        time, the pending action{" "}
         <a href="/concepts/action-props#pending-actions-hold-transitions">
-          Pending actions hold other transitions
+          holds other transitions
         </a>
-        ). In the test app the settings form was pending from 57 ms to 984 ms: the route action
-        returned at 672 ms, and the revalidation took the rest. React holds every part with an
-        action prop or controlled state opened in that time as long. How long such a hold is,
-        measured in the same app on a Switch whose autosave took 700 ms: a tab clicked 40 ms into
-        the save switched its panel at 727 ms, when the save ended.
+        .
       </p>
-      <p>To shorten the wait:</p>
+      <p>You can shorten the wait in these ways:</p>
       <ul>
         <li>
-          Return a failure with a 4xx or 5xx status, as the action above does with{" "}
-          <code>data(…, {"{ status: 400 }"})</code>. After an action with a status of 400 or more,
-          React Router does not revalidate by default (
-          <a href="https://reactrouter.com/how-to/form-validation">Form Validation</a>), so a
-          rejected submission holds the UI for the action alone. In the test app a taken name sent
-          no revalidation request, and the form was pending from 42 ms to 363 ms.
+          <strong>Return a failure with a 4xx or 5xx status</strong>, as the action above does with{" "}
+          <code>{"data(…, { status: 400 })"}</code>. React Router{" "}
+          <a href="https://reactrouter.com/how-to/form-validation">
+            does not revalidate after such a status
+          </a>{" "}
+          by default.
         </li>
         <li>
-          Pass <code>defaultShouldRevalidate: false</code> to <code>fetcher.submit</code> when one
-          submission changes nothing the page&apos;s loaders read (on React Router 7, stable from
-          7.15). It replaces the default for that call, including the 4xx rule above; a route&apos;s
-          own <code>shouldRevalidate</code> receives it and still decides. In the test app a
-          successful save with it sent no revalidation request and was pending from 44 ms to 660 ms.
+          <strong>
+            Pass <code>defaultShouldRevalidate: false</code> to <code>fetcher.submit</code>
+          </strong>{" "}
+          when the submission changes nothing that the page's loaders read. It replaces React
+          Router's default for that call. A <code>shouldRevalidate</code> that a route exports still
+          decides for that route. On React Router 7, this option is stable from version 7.15.
         </li>
         <li>
-          Export <code>shouldRevalidate</code> from the routes whose data the action does not
-          change, so that their loaders are not called again.
+          <strong>
+            Export <code>shouldRevalidate</code>
+          </strong>{" "}
+          from the routes whose data the action does not change. Their loaders are then not called
+          again.
         </li>
         <li>
-          For a save that should not hold the UI (an autosave Switch, a menu item), post to a
-          resource route with <code>fetch</code> and revalidate after the action has settled (
-          <a href="#refetch">Refetch timing</a>).
+          <strong>
+            Post to a resource route with <code>fetch</code>
+          </strong>{" "}
+          for a save that should not hold the UI, such as a Switch that saves on change. Revalidate{" "}
+          <a href="#refetch">after the action has settled</a>.
         </li>
       </ul>
 
       <h4 id="toast-result">Toasting the result</h4>
       <p>
-        <code>Form.Root</code> never reads what its <code>action</code> returns, and{" "}
-        <code>fetcher.submit</code> resolves with nothing: the result is <code>fetcher.data</code>,
-        which a component reads in the render that commits it. Show a{" "}
-        <a href="/components/toast">toast</a> from an effect on <code>fetcher.data</code>, once the
-        fetcher is idle: React Router sets <code>fetcher.data</code> when the route action returns,
-        before the revalidation, and with <code>useTransitions</code> a component sees it then,
-        while the form still shows its pending state. Each result is a new object, so comparing it
-        with the last one shown gives one toast per result, even when the effect runs again for the
-        same data:
+        Show the <a href="/components/toast">toast</a> from an effect on <code>fetcher.data</code>,
+        once the fetcher is idle. You cannot show it from the action, because{" "}
+        <code>fetcher.submit</code> resolves with nothing: the result arrives in{" "}
+        <code>fetcher.data</code>.
+      </p>
+      <p>
+        Compare each result with the last one that you showed. The effect can run again for the same
+        data, and each result is a new object, so this gives one toast per result:
       </p>
       <CodeBlock>{`import { useEffect, useRef } from "react";
 import { toast } from "@funstack/ui/toast";
@@ -355,39 +321,42 @@ function GeneralForm({ displayName }: { displayName: string }) {
   // … the Form.Root above
 }`}</CodeBlock>
       <p>
-        A toast for field errors is usually not needed: the Form focuses the first errored field.
+        A toast for field errors is usually not needed, because the form focuses the first field
+        with an error.
       </p>
 
       <h3 id="refetch">Refetch timing and optimistic lists</h3>
       <p>
-        A control that saves through <code>fetch</code> to a resource route is not followed by a
-        revalidation: start one yourself, after the action has settled. A refetch started inside the
-        action would make every held transition wait for its data as well (
-        <a href="/concepts/action-props#refetch-after">Start refetches after the action</a>).{" "}
-        <code>useRevalidator().revalidate()</code> in a <code>setTimeout</code> does that.
+        After a save through <code>fetch</code>, start the revalidation yourself, and do it{" "}
+        <a href="/concepts/action-props#refetch-after">after the action has settled</a>. A refetch
+        inside the action would make every held transition wait for its data as well. Call{" "}
+        <code>useRevalidator().revalidate()</code> in a <code>setTimeout</code>.
       </p>
       <p>
-        A list that hides an item while its removal is saved then has a gap: the optimistic value
+        A list that hides an item while its removal is saved then has a gap. The optimistic value
         ends when the action settles, but the loader data still has the item until the revalidation
-        arrives, so the item would reappear for that time. Keep two layers over the loader data:
+        arrives. The item would reappear for that time. To avoid this, keep two layers over the
+        loader data:
       </p>
       <ul>
         <li>
-          a committed state, written when a save succeeds, that covers the gap until the new loader
-          data arrives;
+          A committed state that you write when a save succeeds. It covers the gap until the new
+          loader data arrives.
         </li>
         <li>
-          a <code>useOptimistic</code> layer over it for the save in flight, which React drops when
-          the action settles.
+          A <code>useOptimistic</code> layer over it for the save that is running. React drops it
+          when the action settles.
         </li>
       </ul>
       <ConceptExample component="Menu" href="/components/menu">
         <p>
-          Archive from a row&apos;s menu. While the save runs, the row is marked busy rather than
-          removed: the open Menu whose item is running lives in that row, and removing the row would
-          unmount it. Kept, the Menu stays open while the save runs, and on a failure{" "}
-          <code>details.reject()</code> keeps it open on the same row, so the user can try again (
-          <a href="/concepts/action-props#reject">Handling a failed save</a>).
+          The user archives a row from the row's own menu. While the save runs, the row is marked as
+          busy and not removed, because removing it would unmount the open menu. The menu stays open
+          until the save succeeds. On a failure,{" "}
+          <a href="/concepts/action-props#reject">
+            <code>details.reject()</code>
+          </a>{" "}
+          keeps it open, so the user can try again.
         </p>
         <CodeBlock>{`import { startTransition, useOptimistic, useState } from "react";
 import { useRevalidator } from "react-router";
@@ -414,7 +383,7 @@ function MessageList({ messages }: { messages: readonly Message[] }) {
   );
 
   async function archive(ids: readonly string[], details: Rejectable) {
-    addPatch([ids, { busy: true }]); // in flight: shown busy, still listed
+    addPatch([ids, { busy: true }]); // while it runs: shown busy, still listed
     const response = await fetch("/api/messages", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -451,24 +420,23 @@ function MessageList({ messages }: { messages: readonly Message[] }) {
 }`}</CodeBlock>
       </ConceptExample>
       <p>
-        When the revalidated data arrives without the item, its committed patch has nothing left to
-        hide, so it can stay.
+        A committed entry can stay after the new loader data has arrived, because it then has
+        nothing left to hide.
       </p>
 
       <h3 id="before-hydration">Before hydration and without JavaScript</h3>
       <p>
-        A function <code>action</code> on <code>Form.Root</code> is only progressive enhancement
-        when it is a Server Function. A client function, such as the one that calls{" "}
-        <code>fetcher.submit</code>, has no URL to post to: React renders it as{" "}
-        <code>{`action="javascript:throw new Error('React form unexpectedly submitted.')"`}</code>,
-        so the form cannot be submitted before hydration or without JavaScript.
+        A form with a client function as its <code>action</code> cannot be submitted before
+        hydration or without JavaScript, because a function has no URL to post to. This includes the
+        function that calls <code>fetcher.submit</code>. Only a Server Function would work there,
+        and framework mode has none.
       </p>
       <p>
-        A form that must work without JavaScript takes a string <code>action</code> and React
-        Router&apos;s <code>fetcher.Form</code> as its element. Before hydration it is a plain HTML
-        form: the browser posts it, the route action runs, and the page renders again with the
-        result in <code>useActionData()</code>. After hydration the fetcher submits it, and the
-        result is in <code>fetcher.data</code>. Pass whichever is set:
+        For a form that must work without JavaScript, pass a string <code>action</code> and render
+        React Router's <code>fetcher.Form</code> as its element. Before hydration, the browser posts
+        it as a plain HTML form, and the result is in <code>useActionData()</code>. After hydration,
+        the fetcher submits it, and the result is in <code>fetcher.data</code>. Pass whichever is
+        set:
       </p>
       <CodeBlock>{`import { useActionData, useFetcher } from "react-router";
 
@@ -490,43 +458,42 @@ function GeneralForm({ displayName }: { displayName: string }) {
   );
 }`}</CodeBlock>
       <p>
-        With a string <code>action</code>, <code>Form.Root</code> is a navigating form: it does not
-        run the submission, and the fetcher&apos;s submit is not a React form action, so{" "}
-        <code>useFormStatus</code> sees nothing. What you lose:
+        With a string <code>action</code>, the library does not run the submission, so you lose the
+        following:
       </p>
       <ul>
         <li>
-          <code>data-pending</code> and <code>state.pending</code> on the form,{" "}
-          <code>Form.Submit</code> and the Fields. Read <code>fetcher.state</code> instead.
+          The pending state. <code>data-pending</code> and <code>state.pending</code> stay off on
+          the form, the <code>Form.Submit</code> and the Fields. Read <code>fetcher.state</code>{" "}
+          instead.
         </li>
         <li>
-          Everything that happens when a submission settles: focusing the first errored field,
-          announcing the form-level <code>error</code>, and <code>autoReset</code>.
+          What happens when a submission settles: focusing the first field with an error, announcing
+          the form-level <code>error</code>, and <code>autoReset</code>.
         </li>
         <li>
-          Showing errors again. <code>errors</code> are shown, and the user&apos;s edit hides a
-          field&apos;s error, but only a settled submission shows that field&apos;s errors again, so
-          a later error for an edited field stays hidden.
+          A second error for an edited field. When the user edits a field, its server error is
+          hidden, and only a submission that the library runs shows errors for that field again.
         </li>
       </ul>
       <p>
-        So choose per form: a function <code>action</code> with the full form behaviour after
+        So choose for each form: a function <code>action</code> with the full behaviour after
         hydration, or a string <code>action</code> that also works without JavaScript.
       </p>
       <p>
-        Controls outside a form have the same limit: an action prop runs only after hydration. The
-        components that work without JavaScript are the ones in{" "}
-        <a href="/concepts/browser-owned-state#js-free-mode">JS-free mode</a> (for a navigation
-        drawer that also closes on client navigation, see{" "}
-        <a href="/components/drawer#navigation-drawer">Drawer</a>).
+        A control outside a form has the same limit, because an action prop runs only after
+        hydration. Components in{" "}
+        <a href="/concepts/browser-owned-state#js-free-mode">JS-free mode</a> work without
+        JavaScript. For a navigation drawer that also closes when the user navigates, see{" "}
+        <a href="/components/drawer#navigation-drawer">Drawer</a>.
       </p>
 
       <h3 id="csp-nonce">A CSP nonce from middleware</h3>
       <p>
-        For a policy with a per-request nonce, create the nonce in React Router middleware and keep
-        it in a router context. React Router 8 always runs middleware. React Router 7 runs it only
-        with <code>future.v8_middleware: true</code> in <code>react-router.config.ts</code>. When
-        you upgrade to 8, remove the flag: React Router 8 rejects it with a config error.
+        Create the nonce in React Router middleware, once per request, and keep it in a router
+        context. React Router 8 always runs middleware. React Router 7 runs it only with{" "}
+        <code>future.v8_middleware: true</code> in <code>react-router.config.ts</code>. Remove that
+        flag when you upgrade to 8, which rejects it with a config error.
       </p>
       <CodeBlock>{`// app/lib/nonce.server.ts
 import { randomBytes } from "node:crypto";
@@ -540,11 +507,11 @@ export const nonceMiddleware: MiddlewareFunction<Response> = async ({ context },
   return next();
 };`}</CodeBlock>
       <p>
-        <code>entry.server.tsx</code> reads it from the load context, sends it in the header, and
-        passes it to <code>&lt;ServerRouter&gt;</code> and to React for its scripts and hoisted
-        styles. If the app has no <code>entry.server.tsx</code>,{" "}
-        <code>npx react-router reveal entry.server</code> writes React Router&apos;s default entry
-        into <code>app/</code>. Only the lines that change in it are shown:
+        <code>entry.server.tsx</code> reads the nonce from the load context and sends it in the
+        header. It also passes the nonce to <code>{"<ServerRouter>"}</code> and to React. If your
+        app has no <code>entry.server.tsx</code>, run{" "}
+        <code>npx react-router reveal entry.server</code> to write the default one into{" "}
+        <code>app/</code>. Only the lines to change are shown:
       </p>
       <CodeBlock>{`// app/entry.server.tsx
 import type { EntryContext, RouterContextProvider } from "react-router";
@@ -576,27 +543,26 @@ export default function handleRequest(
   });
 }`}</CodeBlock>
       <p>
-        On React Router 7 the default entry types <code>loadContext</code> as{" "}
-        <code>AppLoadContext</code>; with the middleware flag on, change it to{" "}
-        <code>RouterContextProvider</code> as above. React Router 8&apos;s default entry already has
-        it.
+        On React Router 7, the default entry gives <code>loadContext</code> the type{" "}
+        <code>AppLoadContext</code>. With the middleware flag on, change it to{" "}
+        <code>RouterContextProvider</code>, as above.
       </p>
       <p>
-        The root loader hands the same value to <code>CSPProvider</code> (
-        <a href="/concepts/content-security-policy">Content Security Policy</a>). The policy above
-        has no <code>style-src-attr 'unsafe-inline'</code>, so the provider also gets{" "}
-        <code>inlineStyles="after-hydration"</code>: no library part renders a <code>style</code>{" "}
-        attribute into the HTML (
-        <a href="/concepts/content-security-policy#inline-styles-after-hydration">
-          No inline styles in the HTML
+        The root loader hands the same value to{" "}
+        <a href="/concepts/content-security-policy">
+          <code>CSPProvider</code>
         </a>
-        ).
+        . The policy above does not allow <code>style</code> attributes in the HTML, so the provider
+        also gets{" "}
+        <a href="/concepts/content-security-policy#inline-styles-after-hydration">
+          <code>{'inlineStyles="after-hydration"'}</code>
+        </a>
+        .
       </p>
       <p>
-        The nonce must stay the document&apos;s for the page&apos;s whole life. The header that
-        allows it came with the document, but the root loader runs again on every revalidation, and
-        the middleware would give it a new nonce, which would reach <code>CSPProvider</code> while
-        the page&apos;s policy still allows only the first. Opt the root route out of revalidation:
+        The nonce must stay the same for as long as the page is open, because the policy came with
+        the document. The root loader runs again on every revalidation and would return a new nonce,
+        which the page's policy does not allow. Opt the root route out of revalidation:
       </p>
       <CodeBlock>{`// app/root.tsx
 import { Links, Meta, Outlet, Scripts, ScrollRestoration, useRouteLoaderData } from "react-router";
@@ -639,20 +605,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
 export default function App() {
   return <Outlet />;
 }`}</CodeBlock>
+
       <p>
-        In the test app, the revalidation after a settings save asked only for the settings
-        route&apos;s data (<code>?_routes=routes/settings</code>), the page kept its first nonce,
-        and the browser reported no CSP violation.
-      </p>
-      <p>
-        The <code>csp-nonce</code> meta is Vite&apos;s, not the library&apos;s, and it is needed in
-        production too.{" "}
+        Vite reads the <code>csp-nonce</code> meta, and you need it in production too.{" "}
         <a href="https://vite.dev/guide/features#content-security-policy-csp">
-          Vite uses its nonce
+          Vite puts the nonce
         </a>{" "}
-        &quot;during both dev and after build&quot;: for the <code>&lt;style&gt;</code> elements its
-        development server injects, and for the <code>&lt;link&gt;</code> elements a production
-        build inserts to preload the CSS and modules of a dynamic <code>import()</code>.
+        on the <code>{"<style>"}</code> elements that its dev server adds, and on the{" "}
+        <code>{"<link>"}</code> elements that a production build adds to preload a dynamic{" "}
+        <code>import()</code>.
       </p>
     </DocPage>
   );

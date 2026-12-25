@@ -7,9 +7,9 @@ import { sleep } from "./fake-api.js";
 // A slow `openChangeAction` on the menu and on its submenu (a nested Root has its own): a
 // pretend server call of 2 seconds for every request. Opening: the Trigger (or SubmenuTrigger)
 // gets data-open and data-pending at once, the menu is shown when the action settles. Choosing an
-// item closes the menu when the close's action settles. Escape and a click outside are the
-// browser's, a fact: the menu hides at once, nothing is pending and the action is not called;
-// `onOpenChange` reports it (also for a submenu closed with its parent). The browser exposes each
+// item closes the menu when the action of the close settles. On Escape and a click outside, the menu
+// hides at once: nothing is pending, and `onOpenChange` is called instead of the action (also for a
+// submenu that closes with its menu). The browser exposes each
 // trigger as expanded exactly while its menu is shown. The readout is plain text, not a live
 // region.
 export function MenuSlowOpen() {

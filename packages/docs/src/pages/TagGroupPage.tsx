@@ -14,12 +14,13 @@ export function TagGroupPage() {
       description="A list of tags your app owns (labels, recipients, applied filters), each removable with its own button: an optimistic removal through a removeAction, focus moved to the next tag, the removal announced, and the tag back in its place when the action fails."
     >
       <p className="page-intro">
-        A list of tags that belong to something (the labels of an issue, the recipients of a
-        message, the filters applied to a table), where the user can remove some or all of them. It
-        is a plain <code>&lt;ul&gt;</code>: every tag is an <code>&lt;li&gt;</code> and its remove
-        control a real <code>&lt;button&gt;</code>, so there is no composite widget to learn. Your
-        app holds the tags; a press on a remove button hides the tag at once and runs your{" "}
-        <code>removeAction</code> in a transition.
+        A TagGroup is a list of tags that the user can remove, such as the labels of an issue, the
+        recipients of a message or the filters of a table. It is a plain <code>{"<ul>"}</code>, and
+        every tag has a real <code>{"<button>"}</code> that removes it.
+      </p>
+      <p>
+        Your app holds the tags. When the user presses a remove button, the tag disappears at once,
+        and your <code>removeAction</code> runs in a transition.
       </p>
 
       <Example file="TagGroupLabels.tsx" css="tag-group.css">
@@ -28,11 +29,9 @@ export function TagGroupPage() {
 
       <Callout title="TagGroup or Combobox in multiple mode">
         <p>
-          To let the user <em>add</em> tags (pick from a list, or type free text), use{" "}
-          <a href="/components/combobox">Combobox</a> with <code>selectionMode="multiple"</code>:
-          its chips are the selection of the input, with one Tab stop and the arrow keys between
-          them. TagGroup shows tags that come from elsewhere and removes them; it holds no value and
-          renders no hidden inputs.
+          If the user should also <em>add</em> tags, use a{" "}
+          <a href="/components/combobox">Combobox</a> with <code>{'selectionMode="multiple"'}</code>
+          . A TagGroup only shows tags that come from elsewhere, and removes them.
         </p>
       </Callout>
 
@@ -55,88 +54,86 @@ export function TagGroupPage() {
 </TagGroup.Root>`}</CodeBlock>
       <ul>
         <li>
-          <strong>Root renders no element.</strong> It knows which tags are mounted and which are
-          being removed; it holds no list of values.
+          <strong>Root renders no element.</strong> It knows which tags are being removed, but holds
+          no list of values.
         </li>
         <li>
-          <strong>List is the list</strong>, never a Tab stop: its <code>tabindex="-1"</code> makes
-          it the place focus waits when the last removable tag goes.
+          <strong>List is the list.</strong> It is not a Tab stop. When the last tag is removed, it
+          receives the focus.
         </li>
         <li>
-          <strong>Tag content is yours</strong>: text, a colour dot, a link (
-          <code>&lt;a href&gt;</code>, its own Tab stop), a menu trigger. A tag without a{" "}
-          <code>Remove</code> cannot be removed by the user.
+          <strong>The content of a Tag is yours</strong>: text, a colour dot, a link or a menu
+          trigger. A Tag without a <code>Remove</code> cannot be removed by the user.
         </li>
         <li>
-          <strong>Remove needs a name.</strong> The library ships no "Remove" text: give it{" "}
-          <code>{"aria-label={`Remove ${name}`}"}</code> (a development warning without one).
+          <strong>Remove needs a name</strong>, such as <code>{"aria-label={"}</code>Remove ${"{"}
+          name{"}"}
+          <code>{"}"}</code>. Without one, a warning is logged in development.
         </li>
         <li>
-          <strong>Empty goes after the List</strong> (a <code>&lt;ul&gt;</code> holds only its
-          items) and renders when no tag is mounted.
+          <strong>Empty goes after the List</strong>, because a <code>{"<ul>"}</code> may contain
+          only items. It renders when there is no tag.
         </li>
         <li>
-          <strong>Your own items may sit in the List</strong>: an <code>&lt;li&gt;</code> with an
-          "Add label" button or a "+3 more" link. They are not tags: the library never removes or
-          focuses them, and a List that holds only them is empty (<code>Empty</code> renders).
+          <strong>Your own items may be in the List</strong>, such as an <code>{"<li>"}</code> with
+          an "Add label" button. They are not tags, so a List that has only them is empty.
         </li>
       </ul>
 
       <h3 id="how-it-works">How it works</h3>
       <h4>Removing</h4>
       <p>
-        A press on a Remove (click, Enter or Space) announces the removal, hides the tag in the same
-        commit and calls <code>removeAction(value, details)</code> in the Root's transition. Update
-        your data inside the action, in its transition: a state setter in{" "}
-        <code>startTransition</code> after the <code>await</code>, or a Server Function that
-        revalidates. When the action settles the tag is no longer hidden by the library, so:
+        When the user presses a Remove, the tag disappears and{" "}
+        <code>removeAction(value, details)</code> runs. Update your data inside this action: call
+        your state setter in <code>startTransition</code> after the <code>await</code>, or use a
+        Server Function that revalidates. What happens when the action settles depends on the
+        result:
       </p>
       <ul>
         <li>
-          <strong>Your data dropped the tag</strong>: it never shows again.
+          <strong>Your data no longer has the tag.</strong> It never shows again.
         </li>
         <li>
-          <strong>The action rejected</strong> (or called <code>details.reject()</code>): the tag
-          shows again in its place, remounted (state inside it is lost). A thrown error reaches the
-          nearest Error Boundary, unless a later removal started before it settled: then it goes to{" "}
-          <code>reportError</code> (
-          <a href="/concepts/action-props#overlapping-actions">the latest intent wins</a>
-          ). <code>details.reject()</code> reaches neither, so show your own message.
+          <strong>The action rejected.</strong> The tag shows again in its place, and the error
+          reaches the nearest Error Boundary. If the user has started another removal since, the
+          error goes to <code>reportError</code> instead (
+          <a href="/concepts/action-props#overlapping-actions">the latest intent wins</a>). If you
+          called <code>details.reject()</code>, the error goes to neither, so show your own message.
         </li>
         <li>
-          <strong>The action resolved but your data still has the tag</strong>: it shows again. The
-          library does not own the list.
+          <strong>The action resolved, but your data still has the tag.</strong> It shows again,
+          because the library does not own the list.
         </li>
       </ul>
       <p>
-        Removals overlap freely: each hides its own tag. React holds overlapping actions together,
-        so a failed one's tag returns when the last of them settles.
+        A tag that shows again is mounted again, so React state inside it is lost. Keep state that
+        must survive outside the Tag.
+      </p>
+      <p>
+        The user can remove several tags without waiting. A tag whose removal failed shows again
+        when all of the removals have settled.
       </p>
       <h4>Focus</h4>
       <p>
-        When the tag that holds focus goes (its Remove, or a link inside it), focus moves before the
-        next frame to the Remove of the next tag, else of the previous one, else to the List. Tags
-        without a Remove and disabled Removes are skipped. The focus ring follows: shown after Enter
-        or Space, not after a click. If focus was elsewhere (Safari does not focus a button on
-        click), nothing moves. A tag that comes back does not take focus. Tab from the List goes on
-        to what follows it.
+        If the removed tag had the focus, the focus moves to the Remove of the next tag, or else of
+        the previous one, or else to the List. Tags without an enabled Remove are skipped. If the
+        focus was elsewhere, it does not move, and a tag that comes back does not take it.
       </p>
       <h4>Announcement</h4>
       <p>
-        The removal is announced on the List with <code>ariaNotify()</code> when the user presses
-        the button: <code>"bug removed"</code>, then the screen reader reads the Remove that now has
-        focus. The text is the Tag's <code>label</code>, else its text without the Remove and
-        without <code>aria-hidden</code> content. Change it with <code>announceRemoved</code>, or
-        return <code>null</code> to announce nothing. A removal your app makes itself, and a tag
-        coming back, announce nothing.
+        When the user removes a tag, a screen reader hears "bug removed", and then the name of the
+        button that now has the focus. The text is the Tag's <code>label</code>, or else its content
+        without the Remove. Change it with <code>announceRemoved</code>, or return <code>null</code>{" "}
+        to announce nothing.
       </p>
+      <p>A removal by your own code is not announced, and neither is a tag that comes back.</p>
       <h4 id="view-transition">Animating tags</h4>
       <p>
-        No part has a <code>transition</code> prop. Wrap each Tag in a keyed{" "}
-        <code>&lt;ViewTransition&gt;</code> of your own: it stays mounted while the Tag renders
-        nothing, so a tag that comes back after a failed removal, a new tag and a tag your app drops
-        in a transition animate. The removal itself does not animate: React renders the optimistic
-        hide outside a transition, which starts no view transition.
+        No part has a <code>transition</code> prop. To animate the tags, wrap each Tag in your own{" "}
+        <code>{"<ViewTransition>"}</code> with a <code>key</code>. A new tag, a tag that comes back,
+        and a tag that your app removes in a transition then animate. The removal by the user does
+        not, because an <a href="/concepts/transitions#what-animates-when">optimistic change</a>{" "}
+        starts no view transition.
       </p>
       <CodeBlock>{`{labels.map((label) => (
   <ViewTransition key={label.id} enter="tag-in" exit="tag-out">
@@ -154,21 +151,20 @@ export function TagGroupPage() {
             name: "removeAction",
             type: "Action<[value: V, details: TagGroupRemoveDetails & Rejectable]>",
             description:
-              "Runs in the Root's transition when the user presses a Remove; sync, async or a Server Function. `value` is the Tag's `value`; `V` is inferred from the parameter (`(id: LabelId) => …`), else `string`. The tag is hidden until the action settles; update your data inside it. A rejection shows the tag again; the error reaches the nearest Error Boundary, or `reportError` when a later removal superseded this one ([overlapping actions](/concepts/action-props#overlapping-actions)); `details.reject()` shows it again silently. `details` has only the virtual `event`. Without it a press does nothing (development warning on each Remove).",
+              "Runs when the user presses a Remove. Sync, async or a Server Function. `value` is the Tag's `value`, whose type comes from your parameter, as in `(id: LabelId) => …`. The tag is hidden until the action settles, so update your data inside it. If the action rejects or calls `details.reject()`, the tag shows again. Without this prop, a press does nothing, and a warning is logged in development.",
           },
           {
             name: "announceRemoved",
             type: "(labels: readonly string[], state: TagGroupRootState) => string | null",
             default: '`${labels.join(", ")} removed`',
             description:
-              "The announcement of a removal, made on the List when the user presses a Remove. `labels` holds the removed tag's text; `state` is the Root's state before this removal (`state.removing` does not list it yet). `null` announces nothing.",
+              "Returns the text that a screen reader hears when the user removes a tag. `labels` has the text of the removed tag, and `state` is the Root's state before the removal. `null` announces nothing.",
           },
           {
             name: "disabled",
             type: "boolean",
             default: "false",
-            description:
-              "Every Remove is natively disabled and nothing dispatches; `data-disabled` on every part.",
+            description: "Disables every Remove. Renders `data-disabled` on every part.",
           },
           ...functionProps("TagGroupRootState", "The parts, or a function of the state.").filter(
             (row) => row.name === "children",
@@ -177,7 +173,7 @@ export function TagGroupPage() {
       />
       <PartFacts
         state={
-          "`TagGroupRootState` is `{ removing, pending, disabled }`; `removing`: the values whose removal is in flight (their Tags are hidden), in the order they were removed; `pending`: a `removeAction` dispatched through this Root is in flight."
+          "`TagGroupRootState` is `{ removing, pending, disabled }`. `removing` has the values that are being removed, in order. `pending` is `true` while a `removeAction` runs."
         }
         owned={"none: the Root renders no element (no `ref`, `className`, `style` or `render`)."}
       />
@@ -194,9 +190,7 @@ export function TagGroupPage() {
       <PartFacts
         state={"`TagGroupLabelState` is `{ pending, disabled }`, the Root's."}
         owned={"`id`, `data-pending`, `data-disabled`."}
-        note={
-          "Optional: the List names it through `aria-labelledby` while it is mounted (and in the server HTML). An `aria-label` on the List works too, and a list needs no name."
-        }
+        note={"Optional. It names the List. An `aria-label` on the List works too."}
       />
 
       <h4>
@@ -210,14 +204,12 @@ export function TagGroupPage() {
       />
       <PartFacts
         state={
-          "`TagGroupListState` is `{ empty, pending, disabled }`; `empty`: no Tag is mounted (never in the server HTML)."
+          "`TagGroupListState` is `{ empty, pending, disabled }`. `empty` means that there is no Tag. It is always `false` in the server HTML."
         }
         owned={
-          "`tabIndex` (`-1`), `aria-labelledby` (the Label while one is mounted) and `aria-describedby` (the Empty while it renders), both token-merged with yours, `data-empty`, `data-pending`, `data-disabled`."
+          "`tabIndex`, `aria-labelledby` and `aria-describedby` (both merged with yours), `data-empty`, `data-pending`, `data-disabled`."
         }
-        note={
-          "A `render` element other than `<ul>` or `<ol>` logs a development warning. The removal announcement is made on this element."
-        }
+        note={"A `render` element other than a `<ul>` or `<ol>` logs a warning in development."}
       />
 
       <h4>
@@ -229,14 +221,14 @@ export function TagGroupPage() {
             name: "value",
             type: "V",
             description:
-              "Required. The value `removeAction` receives; unique within the TagGroup (a duplicate logs a development error). `V` is inferred from it and types the state.",
+              "Required. The value that `removeAction` receives, unique within the TagGroup. A duplicate logs an error in development.",
           },
           {
             name: "label",
             type: "string",
             default: "the tag's text",
             description:
-              "The text announced when this tag is removed. Renders nothing. Without it, the tag's text nodes, skipping the Remove and `aria-hidden` content.",
+              "The text that is announced when this tag is removed. Never rendered. The default is the text of the tag, without the Remove and without `aria-hidden` content.",
           },
           {
             name: "disabled",
@@ -249,12 +241,10 @@ export function TagGroupPage() {
         ]}
       />
       <PartFacts
-        state={
-          "`TagGroupTagState` is `{ value, disabled }`; `disabled`: its own prop or the Root's."
-        }
+        state={"`TagGroupTagState` is `{ value, disabled }`. `disabled` includes the Root's."}
         owned={"`data-disabled`."}
         note={
-          "Renders nothing while its removal is in flight. A removal re-renders no other tag's content, as long as the Tags' parent does not re-render with it. No `transition` prop: see [Animating tags](#view-transition). A Tag outside a List, or rendered as another element than `<li>`, logs a development warning."
+          "Renders nothing while it is being removed. The other tags do not render again, unless the component that renders them does. A Tag must be an `<li>` inside the List. Otherwise, a warning is logged in development. For animations, see [Animating tags](#view-transition)."
         }
       />
 
@@ -277,12 +267,12 @@ export function TagGroupPage() {
         ]}
       />
       <PartFacts
-        state={"`TagGroupRemoveState` is `{ disabled }`: its own prop, the Tag's or the Root's."}
+        state={"`TagGroupRemoveState` is `{ disabled }`, which includes the Tag's and the Root's."}
         owned={
           '`type="button"`, `disabled` (`aria-disabled` for a link or component `render`), `onClick`, `data-disabled`.'
         }
         note={
-          "Needs an accessible name (`aria-label`); a development warning without one or under a Root without `removeAction`. Throws outside a Tag."
+          "Needs an accessible name (`aria-label`). Without one, a warning is logged in development. Throws outside a Tag."
         }
       />
 
@@ -299,7 +289,7 @@ export function TagGroupPage() {
         state={"`TagGroupEmptyState` is `{ empty }` (always `true` while it renders)."}
         owned={"`id`."}
         note={
-          "Renders when no Tag is mounted (a tag being removed is not), and never before hydration. While it renders it describes the List (`aria-describedby`), so focus waiting on the empty List after the last removal hears it. An Empty inside the List logs a development warning."
+          "Renders when there is no Tag, and never before hydration. It describes the List, so a screen reader reads it when the focus moves to the empty List. An Empty inside the List logs a warning in development."
         }
       />
 
@@ -307,13 +297,13 @@ export function TagGroupPage() {
       <Table
         head={["Attribute", "On", "Meaning"]}
         rows={[
-          ["`data-pending`", "List, Label", "A `removeAction` is in flight."],
+          ["`data-pending`", "List, Label", "A `removeAction` is running."],
           [
             "`data-disabled`",
             "List, Label, Tag, Remove",
-            "Disabled: the Root's on every part; a Tag's on it and its Remove; a Remove's own.",
+            "Disabled by its own prop, by the Tag's or by the Root's.",
           ],
-          ["`data-empty`", "List", "No Tag is mounted."],
+          ["`data-empty`", "List", "There is no Tag."],
         ]}
       />
       <CodeBlock language="css">{`.tags:focus-visible { outline: 2px solid; }   /* focus waits here when the last tag went */
@@ -326,54 +316,52 @@ export function TagGroupPage() {
         rows={[
           [
             "Tab / Shift+Tab",
-            "To the next / previous Remove (and whatever else the tags contain).",
+            "Moves to the next or previous Remove, and to other controls in the tags.",
           ],
           ["Enter, Space on a Remove", "Remove the tag."],
           ["Arrow keys, Delete, Backspace", "Not handled."],
         ]}
       />
       <ul>
+        <li>There are no extra roles. A screen reader hears a list, its items and buttons.</li>
         <li>
-          No roles: the <code>&lt;ul&gt;</code> and <code>&lt;li&gt;</code> are a list and its items
-          to every screen reader, and the Remove is a button.
-        </li>
-        <li>
-          Each Remove is a Tab stop, so a long list of removable tags is slow to Tab through. The
-          arrow-key shape (one Tab stop, selectable tags) is an ARIA grid and is not offered yet.
+          Each Remove is a Tab stop, so a long list is slow to pass with Tab. A version with arrow
+          keys is not offered yet.
         </li>
       </ul>
 
       <BehaviourSection
         id="transition-types"
         summary={
-          "`fsui-tag-group` and `fsui-tag-group-remove` on every `removeAction` dispatch, for your own `<ViewTransition>` boundaries. No part has a `transition` prop."
+          "`fsui-tag-group` and `fsui-tag-group-remove`. No part has a `transition` prop. Use the types in a map on your own `<ViewTransition>`."
         }
       />
 
       <BehaviourSection
         id="optimistic-and-pending"
         summary={
-          "The removed tag is hidden at once (`state.removing` lists it) and the List and the Label show `data-pending` until the action settles. Nothing is disabled while pending: other tags can be removed. A rejection brings the tag back, without moving focus or announcing it."
+          "The removed tag is hidden at once. The List and the Label have `data-pending` until the action settles. The user can remove other tags in the meantime."
         }
       >
-        <h4>Walkthrough</h4>
+        <h4>What happens on a removal</h4>
         <ol>
           <li>
-            Enter on "Remove bug": "bug removed" is announced, the tag is gone, focus is on "Remove
-            docs", the List shows <code>data-pending</code>.
+            The user presses Enter on "Remove bug". A screen reader hears "bug removed", the tag
+            disappears, and the focus moves to "Remove docs". The List shows{" "}
+            <code>data-pending</code>.
           </li>
           <li>
-            The action awaits the server and drops "bug" from your state in a transition; the
-            transition ends and nothing visible changes.
+            If the action resolves and has removed "bug" from your state, nothing visible changes
+            any more.
           </li>
           <li>
-            Had it failed: "bug" is back in its place, focus stays on "Remove docs", and the Error
-            Boundary (or your <code>details.reject()</code> path) reports it.
+            If it fails, "bug" shows again in its place. The focus stays on "Remove docs". The error
+            reaches the Error Boundary, or your code shows a message after{" "}
+            <code>details.reject()</code>.
           </li>
           <li>
-            If the action refetches the tags instead and they suspend, the refetch is part of the
-            action's transition: the old tags stay, "bug" still hidden, and no fallback shows until
-            the new list is ready.
+            If the action loads the tags again and they suspend, the old tags stay, without "bug",
+            until the new list is ready. No fallback shows.
           </li>
         </ol>
       </BehaviourSection>
@@ -381,28 +369,29 @@ export function TagGroupPage() {
       <BehaviourSection
         id="suspense"
         summary={
-          "Tags that load go behind your `<Suspense>` around the List and the Empty, with the fallback outside the list (a `<ul>` holds only `<li>` items). When the data changes in a transition, the old tags stay until the new ones are ready."
+          "If the tags load, put a `<Suspense>` around the List and the Empty. When the data changes in a transition, the old tags stay until the new ones are ready."
         }
       />
 
       <BehaviourSection
         id="browser-owned-state"
-        summary={"None: the tags are your data, and the library holds only the removals in flight."}
+        summary={
+          "None. The tags are your data, and the library only knows which ones are being removed."
+        }
       />
 
       <BehaviourSection
         id="before-hydration"
         summary={
-          "The server HTML is complete: the list, the tags and their buttons. A Remove does nothing before hydration. Until hydration, and while a Suspense boundary inside the List still holds server HTML, the List is never `data-empty` and `Empty` does not render. Such a boundary keeps its server HTML through a removal elsewhere: the tag is hidden at once, and a tag whose removal is rejected comes back once the boundary has hydrated. It shows your fallback instead if you change a context of your own above it, or render the component that creates the `<Suspense>`, outside a transition, or create it in the Root's function `children` ([Suspense](/concepts/suspense#selective-hydration))."
+          "The server HTML has the list, the tags and their buttons. A Remove does nothing yet, and `Empty` does not render.\n\nContent inside a `<Suspense>` hydrates later. Until then, it keeps its server HTML while the user works elsewhere, and only some changes show the fallback instead ([Suspense](/concepts/suspense#selective-hydration))."
         }
       />
 
       <h3 id="forms">Forms</h3>
       <p>
-        TagGroup renders no hidden inputs: it does not hold the values. A tag that belongs to a form
-        renders its own <code>{'<input type="hidden" name="labels" value={label.id} />'}</code>{" "}
-        inside the Tag; it leaves the form with the tag while the removal runs, and comes back with
-        it.
+        A TagGroup submits nothing, because it does not hold the values. To submit a tag, render
+        your own <code>{'<input type="hidden" name="labels" value={label.id} />'}</code> inside the
+        Tag. It disappears with the tag.
       </p>
     </DocPage>
   );

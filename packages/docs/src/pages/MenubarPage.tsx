@@ -14,23 +14,28 @@ export function MenubarPage() {
       description="The application menu of a desktop-style app: a row of ordinary Menu.Roots with one Tab stop, arrow keys between the menus and hover switching while a menu is open."
     >
       <p className="page-intro">
-        The WAI-ARIA menubar: "File Edit View" in a row, each opening a menu, with the arrow keys
-        moving between the menus. <code>Menubar</code> is one element,{" "}
-        <code>{'<div role="menubar">'}</code>, around ordinary <a href="/components/menu">Menu</a>{" "}
-        parts: every <code>Menu.Trigger</code> inside becomes an item of the bar, and every menu
-        keeps its own open state, items, actions and pending state. A menubar is not site
-        navigation; links in a header are a navigation menu.
+        A Menubar is a row of menus, such as "File Edit View" in a desktop application, and follows
+        the WAI-ARIA menubar pattern. It is one element around ordinary{" "}
+        <a href="/components/menu">Menu</a> parts. Each menu keeps its own open state, items and
+        actions, and the arrow keys move between the menus.
+      </p>
+      <p>
+        Do not use it for site navigation. For links in a header, use a{" "}
+        <a href="/components/navigation-menu">NavigationMenu</a>.
       </p>
 
       <Example file="MenubarApp.tsx" css="menubar.css">
         <MenubarApp />
       </Example>
       <p>
-        Tab enters the bar on File (or on the menu used last). Left / Right move between the menus;
-        ArrowDown, Enter or a click opens one. Inside a menu, Right moves on to the next menu and
-        Left back to the previous one, first item focused (on "Open recent", Right opens the submenu
-        instead). Once a menu is open, moving the pointer across the bar switches menus. Help is
-        disabled: it is reached and announced, but never opens.
+        Press Tab to enter the bar on File, or on the menu that you used last. ArrowLeft and
+        ArrowRight move between the menus. ArrowDown, Enter or a click opens one.
+      </p>
+      <p>
+        Inside a menu, ArrowRight moves on to the next menu, and ArrowLeft back to the previous one.
+        On "Open recent", ArrowRight opens the submenu instead. While a menu is open, moving the
+        pointer across the bar switches menus. Help is disabled: the keyboard reaches it, but it
+        never opens.
       </p>
 
       <BehaviourIndex />
@@ -61,7 +66,7 @@ import { Menubar } from "@funstack/ui/menubar";
           [
             "`Menubar`",
             '`<div role="menubar" aria-orientation="horizontal">`',
-            "One Tab stop and the arrow keys between its Triggers; switches menus. Holds no open state.",
+            "One Tab stop for its Triggers, with arrow keys between them. It switches menus, but holds no open state.",
           ],
           [
             "`Menu.Trigger` in a bar",
@@ -72,39 +77,32 @@ import { Menubar } from "@funstack/ui/menubar";
         ]}
       />
       <p>
-        There is no <code>Menubar.Menu</code> or <code>Menubar.Trigger</code>: a top-level{" "}
-        <code>Menu.Root</code> rendered inside a <code>Menubar</code> is a menu of the bar, and a
-        menu moves into or out of a bar without renaming a part. A submenu is not a menu of the bar
-        (the bar ends at each <code>Menu.Popup</code>). A vertical rule between menus is the
-        standalone <a href="/components/separator">Separator</a> with{" "}
-        <code>orientation="vertical"</code>, which is not focusable.
+        There is no <code>Menubar.Menu</code> and no <code>Menubar.Trigger</code>. A top-level{" "}
+        <code>Menu.Root</code> inside a <code>Menubar</code> is a menu of the bar, and a submenu is
+        not. For a line between menus, use a <a href="/components/separator">Separator</a> with{" "}
+        <code>{'orientation="vertical"'}</code>.
       </p>
 
       <h3 id="how-it-works">How it works</h3>
       <h4>Switching menus</h4>
       <p>
-        Every move from one menu of the bar to another runs the same three steps: the target Trigger
-        is focused (with the focus ring from the keyboard, quietly from the pointer); every other
-        menu of the bar closes at once; the target's open is requested. So:
+        When the user moves from one menu of the bar to another, the focus goes to the new Trigger,
+        the old menu closes at once, and the new one opens:
       </p>
       <ul>
         <li>
-          The menu you leave is <strong>dismissed</strong>, a fact:{" "}
-          <code>onOpenChange(false, {'{ reason: "dismiss" }'})</code> on its Root, with the event
-          that closed it as <code>details.event</code> (the key or pointer move of the switch, or
-          the <code>focusout</code> when focus left the menu first). A menu whose open was still
-          pending is superseded instead:{" "}
-          <code>openChangeAction(false, {'{ reason: "dismiss" }'})</code>, and it never appears.
+          <strong>The old menu is dismissed</strong>, which is a fact. Its Root calls{" "}
+          <code>{'onOpenChange(false, { reason: "dismiss" })'}</code>. If the old menu was still
+          opening, it is cancelled with{" "}
+          <code>{'openChangeAction(false, { reason: "dismiss" })'}</code>, and never appears.
         </li>
         <li>
-          The menu you go to is <strong>requested</strong>:{" "}
-          <code>openChangeAction(true, {'{ reason: "activate" }'})</code> in a transition, with{" "}
-          <code>data-open</code> and <code>data-pending</code> on its Trigger until its items have
-          rendered.
+          <strong>The new menu is requested</strong>, with{" "}
+          <code>{'openChangeAction(true, { reason: "activate" })'}</code>. Its Trigger has{" "}
+          <code>data-open</code> and <code>data-pending</code> until its items have rendered.
         </li>
         <li>
-          Because the Trigger is focused before its menu shows, Escape or an item's activation in
-          the new menu returns focus to the new Trigger.
+          <strong>Escape in the new menu</strong> returns the focus to the new Trigger.
         </li>
       </ul>
 
@@ -116,8 +114,7 @@ import { Menubar } from "@funstack/ui/menubar";
             name: "loop",
             type: "boolean",
             default: "true",
-            description:
-              "The arrow keys wrap from the last menu to the first and back: on the bar, and from inside its menus.",
+            description: "The arrow keys wrap from the last menu to the first, and back.",
           },
           ...functionProps("MenubarState", "The menus of the bar, or a function of the state."),
           renderProp("div", "MenubarState"),
@@ -125,37 +122,39 @@ import { Menubar } from "@funstack/ui/menubar";
       />
       <PartFacts
         state={
-          '`MenubarState` is `{ orientation }`, always `"horizontal"`: the bar holds no open state. Each menu\'s is on its `Menu.Root`.'
+          '`MenubarState` is `{ orientation }`, which is always `"horizontal"`. The open state of each menu is on its `Menu.Root`.'
         }
         owned={
           '`role` (`"menubar"`), `aria-orientation` and `data-orientation` (both `"horizontal"`), `onKeyDown`, `onFocus`, `onBlur`, `onPointerDown`, and the `tabindex` of its Triggers.'
         }
         note={
-          "Name the bar with `aria-label` or `aria-labelledby`. `aria-orientation` is rendered although horizontal is the role's default, so a stylesheet has the same `[data-orientation]` hook as on a Toolbar or a tab list. There is no `disabled`: disable a menu on its `Menu.Trigger`."
+          "Name the bar with `aria-label` or `aria-labelledby`. There is no `disabled`: disable each `Menu.Trigger` instead."
         }
       />
 
       <h4>Menu.Trigger, Menu.Root and Menu.Popup in a bar</h4>
-      <p>No new props. Inside a bar:</p>
+      <p>The parts have no new props. Inside a bar:</p>
       <ul>
         <li>
-          <code>Menu.Trigger</code> renders <code>role="menuitem"</code> and no{" "}
-          <code>tabindex</code> (the bar writes it; do not pass <code>tabIndex</code>).{" "}
-          <code>disabled</code> renders <code>aria-disabled="true"</code> and{" "}
-          <code>data-disabled</code> instead of the native attribute: the Trigger stays focusable
-          and announced, and never opens its menu (it renders no <code>popovertarget</code>, and{" "}
-          <code>aria-expanded="false"</code> instead). Owned keys add <code>role</code> and{" "}
-          <code>onPointerMove</code> (the hover switch). A <code>render</code> element&apos;s own{" "}
-          <code>onPointerMove</code> still runs, first.
+          <strong>
+            <code>Menu.Trigger</code>
+          </strong>{" "}
+          has <code>{'role="menuitem"'}</code>. Do not pass a <code>tabIndex</code>, because the bar
+          sets it. With <code>disabled</code>, it gets <code>{'aria-disabled="true"'}</code> instead
+          of the native attribute, so the keyboard still reaches it.
         </li>
         <li>
-          <code>Menu.Root</code> keeps <code>open</code>, <code>defaultOpen</code>,{" "}
-          <code>openChangeAction</code> and <code>onOpenChange</code>. <code>delay</code> /{" "}
-          <code>closeDelay</code> stay submenu-only: switching menus by hover has no delay.
+          <strong>
+            <code>Menu.Root</code>
+          </strong>{" "}
+          has the same props for its open state. <code>delay</code> and <code>closeDelay</code>{" "}
+          still apply to submenus only. Switching menus by hover has no delay.
         </li>
         <li>
-          <code>Menu.Popup</code> keeps its defaults (<code>side="bottom"</code>,{" "}
-          <code>align="start"</code>).
+          <strong>
+            <code>Menu.Popup</code>
+          </strong>{" "}
+          keeps its defaults (<code>{'side="bottom"'}</code>, <code>{'align="start"'}</code>).
         </li>
       </ul>
 
@@ -163,19 +162,15 @@ import { Menubar } from "@funstack/ui/menubar";
       <Table
         head={["Attribute", "On", "Meaning"]}
         rows={[
-          [
-            "`data-open`",
-            "`Menu.Trigger`",
-            "Its menu is open or opening (optimistic): set at once when a switch asks for it.",
-          ],
-          ["`data-pending`", "`Menu.Trigger`", "Its menu's open or close action is in flight."],
+          ["`data-open`", "`Menu.Trigger`", "Its menu is open or opening (optimistic)."],
+          ["`data-pending`", "`Menu.Trigger`", "Its menu's open or close is pending."],
           ["`data-disabled`", "`Menu.Trigger`", "The `disabled` prop."],
           ["`data-orientation`", "Menubar", 'Always `"horizontal"`.'],
         ]}
       />
       <p>
-        The popups and items carry Menu's own (
-        <a href="/components/menu#data-attributes">Menu data attributes</a>).
+        The popups and the items have the{" "}
+        <a href="/components/menu#data-attributes">Menu data attributes</a>.
       </p>
 
       <h3 id="keyboard-and-aria">Keyboard and ARIA</h3>
@@ -185,20 +180,24 @@ import { Menubar } from "@funstack/ui/menubar";
           [
             "Tab / Shift+Tab",
             "outside the bar",
-            "Focus enters the bar on the Trigger focused last (the first one before any was).",
+            "The focus enters the bar on the Trigger that had it last, or on the first one.",
           ],
           [
             "ArrowRight / ArrowLeft",
             "Trigger",
-            "Next / previous Trigger (swapped under `direction: rtl`; wraps with `loop`). If this Trigger's menu is open: that menu closes and the new Trigger's opens, focus left on the Trigger.",
+            "Next or previous Trigger. Swapped under `direction: rtl`, and wraps with `loop`. If this Trigger's menu is open, it closes, and the new Trigger's menu opens. The focus stays on the Trigger.",
           ],
-          ["Home / End", "Trigger", "First / last Trigger; the same rule for an open menu."],
+          [
+            "Home / End",
+            "Trigger",
+            "First or last Trigger. An open menu switches in the same way.",
+          ],
           [
             "ArrowRight / ArrowLeft / Home / End",
             "a disabled Trigger a switch landed on",
-            "The bar stays in menu mode there: the Trigger reached opens its menu, with the first item focused if you came from inside a menu.",
+            "If a menu was open before, the next Trigger opens its menu too.",
           ],
-          ["Escape", "that disabled Trigger", "Ends menu mode; focus stays."],
+          ["Escape", "that disabled Trigger", "The next arrow key then only moves the focus."],
           [
             "ArrowDown / Enter / Space",
             "Trigger",
@@ -213,39 +212,34 @@ import { Menubar } from "@funstack/ui/menubar";
           [
             "ArrowRight",
             "an item that opens no submenu, at any depth",
-            "The next menu of the bar opens, first item focused. On a SubmenuTrigger it opens the submenu. (Swapped under `direction: rtl`.)",
+            "Opens the next menu of the bar and focuses its first item. On a SubmenuTrigger, opens the submenu. Swapped under `direction: rtl`.",
           ],
           [
             "ArrowLeft",
             "an item of a top-level menu",
-            "The previous menu of the bar opens, first item focused. In a submenu it closes the submenu. (Swapped under `direction: rtl`.)",
+            "Opens the previous menu of the bar and focuses its first item. In a submenu, closes the submenu. Swapped under `direction: rtl`.",
           ],
           ["Escape", "item", "Closes the innermost menu; focus returns to its Trigger."],
           [
             "Tab / Shift+Tab",
             "item",
-            "Closes the menus; Tab moves past the bar, Shift+Tab lands on the menu's Trigger.",
+            "Closes the menus. Tab moves past the bar, and Shift+Tab goes to the menu's Trigger.",
           ],
-          [
-            "Tab / Shift+Tab",
-            "Trigger",
-            "Leaves the bar; a menu still shown (after a hover switch) is hidden.",
-          ],
+          ["Tab / Shift+Tab", "Trigger", "Leaves the bar, and closes a menu that is still open."],
         ]}
       />
       <p>
-        There is no typeahead between the Triggers. With every menu closed, the arrow keys only move
-        focus, and hovering a Trigger does nothing: a click or the keyboard opens the first menu.
-        Once one is open, moving the pointer onto another Trigger (mouse or pen, not touch) switches
-        to it, with no delay; a click on the Trigger of the open menu closes it.
+        While every menu is closed, the arrow keys only move the focus, and hovering a Trigger does
+        nothing. A click or a key opens the first menu. Once one is open, moving the mouse or the
+        pen onto another Trigger switches to it, without a delay. A click on the Trigger of the open
+        menu closes it.
       </p>
+      <p>There is no typeahead between the Triggers.</p>
       <p>
-        Right to left: the bar reads the computed <code>direction</code> of the Menubar element when
-        a key is pressed. Under <code>direction: rtl</code> (<code>{'<html dir="rtl">'}</code>, or{" "}
-        <code>dir</code> on the bar or an ancestor) ArrowLeft goes to the next Trigger or menu and
-        ArrowRight to the previous one, both between Triggers and from an item. A
-        SubmenuTrigger&apos;s key is Menu&apos;s: the inline-end arrow, ArrowLeft in RTL, opens its
-        submenu (<a href="/concepts/direction-and-locales#what-mirrors">What mirrors</a>).
+        Under <code>direction: rtl</code>, ArrowLeft goes to the next menu and ArrowRight to the
+        previous one. ArrowLeft also opens a submenu. You can set the direction on the page, on the
+        bar or on an element around it (
+        <a href="/concepts/direction-and-locales#what-mirrors">What mirrors</a>).
       </p>
       <Table
         head={["Element", "Attributes"]}
@@ -253,66 +247,62 @@ import { Menubar } from "@funstack/ui/menubar";
           ["`Menubar`", '`role="menubar"`; your `aria-label` / `aria-labelledby`'],
           [
             "`Menu.Trigger` in a bar",
-            '`role="menuitem"`, `aria-haspopup="menu"`, `popovertarget`, `tabindex` (written by the bar), `aria-disabled="true"` when disabled. No `aria-expanded`: the browser exposes the expanded state from `popovertarget`. A disabled Trigger is the exception: no `popovertarget` (it must not open), and `aria-expanded="false"` instead.',
+            '`role="menuitem"`, `aria-haspopup="menu"`, `popovertarget`, `tabindex`. The browser exposes the expanded state, so there is no `aria-expanded`. A disabled Trigger has `aria-disabled="true"` and `aria-expanded="false"`, and no `popovertarget`.',
           ],
           ["Popups and items", "As [Menu](/components/menu#keyboard-and-aria)."],
         ]}
       />
       <p>
-        The popups are DOM children of the <code>menubar</code> element, each right after its
-        Trigger, as in the APG example; Chromium and Firefox expose each open menu as a child of the
-        bar named by its Trigger, and axe reports no violation for this structure.
+        The popups are inside the <code>menubar</code> element, each right after its Trigger, as in
+        the example of the APG.
       </p>
 
       <Callout title="Label the bar">
         <p>
-          A menubar needs a name: pass <code>aria-label</code> or <code>aria-labelledby</code>.
+          A menubar needs a name. Pass <code>aria-label</code> or <code>aria-labelledby</code>.
         </p>
       </Callout>
 
       <BehaviourSection
         id="transition-types"
         summary={
-          "None of its own. Each menu's opens and closes are Menu's: `fsui-menu` plus `fsui-menu-open` or `fsui-menu-close`."
+          "The bar has none of its own. Each menu has those of Menu: `fsui-menu` with `fsui-menu-open` or `fsui-menu-close`."
         }
       />
 
       <BehaviourSection
         id="optimistic-and-pending"
         summary={
-          "The bar holds no state. A switch sets the new Trigger's `data-open` at once (optimistic) and `data-pending` while its menu's `openChangeAction` runs or its items load; the menu that was left closes at once, with nothing pending."
+          "The bar has no state. When the user switches, the new Trigger gets `data-open` at once, and `data-pending` while its menu's `openChangeAction` runs or its items load. The old menu closes at once."
         }
       >
         <p>
-          An item's action that is still running when you switch away keeps running in its own
-          transition; its menu has already closed, so the close it would run when it settles does
-          nothing. The new menu opens at once when its Root has no <code>openChangeAction</code>. A
-          controlled Root, or one with an <code>openChangeAction</code>, opens in a transition that
-          React entangles with the pending action, so that menu opens when the action settles; its
-          Trigger shows <code>data-open</code> and <code>data-pending</code> meanwhile.
+          An item's action that still runs when the user switches keeps running. Whether the new
+          menu waits for it depends on the new menu's Root. An uncontrolled Root without an{" "}
+          <code>openChangeAction</code> opens at once. A controlled Root, or one with an{" "}
+          <code>openChangeAction</code>, opens when the action has settled, and its Trigger has{" "}
+          <code>data-pending</code> until then.
         </p>
       </BehaviourSection>
 
       <BehaviourSection
         id="suspense"
         summary={
-          "As Menu, per menu: items that suspend hold the open. During a switch no menu is shown and focus stays on the new Trigger (`data-pending`) until the items are ready; then the menu shows with its first item focused."
+          "As for a Menu, items that suspend hold the open. After a switch, no menu is shown until the items are ready, and the focus stays on the new Trigger. If the user switches again before that, the pending menu never appears."
         }
-      >
-        <p>Switching again before that supersedes the pending open: that menu never appears.</p>
-      </BehaviourSection>
+      ></BehaviourSection>
 
       <BehaviourSection
         id="browser-owned-state"
         summary={
-          'Each menu is its own `popover="auto"`: the browser shows one at a time, and handles Escape and light dismiss. A switch closes the old menu with `hidePopover()`, a dismissal reported to its `onOpenChange`. A controlled `Menu.Root` in a bar needs `onOpenChange`, as every controlled menu does; one that keeps `open={true}` after the switch is shown again, which hides the menu the switch opened.'
+          "The browser shows one menu at a time, and handles Escape and light dismiss. A switch is a dismissal of the old menu, which its `onOpenChange` reports. A controlled `Menu.Root` in a bar therefore needs `onOpenChange`. If you keep `open={true}` after a switch, the old menu is shown again, and the new one is hidden."
         }
       />
 
       <BehaviourSection
         id="before-hydration"
         summary={
-          'The bar writes `tabindex` from an effect, so the server HTML has none: before hydration every Trigger is a Tab stop, and a click opens its (still empty) menu natively, one at a time. Hydration fills a menu found open (`reason: "platform"`) and leaves one Tab stop. There is no JS-free mode.'
+          'Every Trigger is a Tab stop, and a click opens its menu, but the menu is empty. At hydration, the items appear, `openChangeAction(true)` is called with `reason: "platform"`, and the bar becomes one Tab stop. There is no JS-free mode.'
         }
       />
 
@@ -324,11 +314,10 @@ import { Menubar } from "@funstack/ui/menubar";
 .menubar > [role="menuitem"][data-pending] { cursor: progress; }
 .menubar > [role="menuitem"][aria-disabled="true"] { opacity: .4; }`}</CodeBlock>
       <p>
-        Style the popups as any menu (<a href="/components/menu#styling">Menu styling</a>).{" "}
-        <code>transition</code> on a <code>Menu.Popup</code> works as outside a bar, but for a bar
-        the usual choice is no view transition between menus: a view transition blocks pointer input
-        while it runs, and a user sweeping across the bar switches several times a second. The menu
-        a switch closes leaves by its CSS exit.
+        Style the popups like any menu (<a href="/components/menu#styling">Menu styling</a>). A{" "}
+        <code>transition</code> on a <code>Menu.Popup</code> works, but is usually not a good choice
+        in a bar. The page receives no pointer events during a view transition, and a user who moves
+        across the bar switches menus quickly.
       </p>
 
       <h3 id="not-included">Not included</h3>

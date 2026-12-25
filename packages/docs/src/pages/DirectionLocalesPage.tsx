@@ -2,9 +2,6 @@ import { CodeBlock } from "../components/CodeBlock.js";
 import { Callout } from "../components/Callout.js";
 import { DocPage } from "../components/DocPage.js";
 import { Table } from "../components/Tables.js";
-import { GITHUB_URL } from "../navigation.js";
-
-const issue = (n: number) => `${GITHUB_URL}/issues/${n}`;
 
 export function DirectionLocalesPage() {
   return (
@@ -13,9 +10,9 @@ export function DirectionLocalesPage() {
       description="Right-to-left pages and number formatting in FUNSTACK UI: dir is the only direction switch (no DirectionProvider), which keys mirror, the engine differences, OTPField's ltr default, and the locale prop per Root (no LocaleProvider) with SSR recipes."
     >
       <p className="page-intro">
-        FUNSTACK UI has no <code>DirectionProvider</code> and no <code>LocaleProvider</code>.
-        Direction comes from the page, the way the browser reads it; a locale is a plain prop on the
-        Root of each component that formats numbers.
+        FUNSTACK UI needs no provider for text direction or for the locale. Direction comes from the{" "}
+        <code>dir</code> attribute of the page, as it does for the browser. The locale is a prop on
+        the Root of each component that formats numbers.
       </p>
 
       <h3 id="direction">Direction</h3>
@@ -23,12 +20,10 @@ export function DirectionLocalesPage() {
         <strong>
           <code>dir</code> is the only switch.
         </strong>{" "}
-        Set it where the platform expects it: <code>{'<html dir="rtl">'}</code>, a container, or a
-        part itself (every part passes native attributes through, so{" "}
-        <code>{'<Tabs.List dir="rtl">'}</code> works). Each component reads the computed CSS{" "}
-        <code>direction</code> of the relevant element (the table below) when a key is pressed or a
-        gesture starts, so nothing is needed at render and Server Components and the server HTML are
-        unaffected.
+        Set it on <code>{"<html>"}</code>, on a container, or on a part itself, as in{" "}
+        <code>{'<Tabs.List dir="rtl">'}</code>. Each component reads the computed CSS{" "}
+        <code>direction</code> when the user presses a key or starts a gesture. Rendering does not
+        depend on it, so it works the same in Server Components.
       </p>
       <CodeBlock>{`// <html lang="ar" dir="rtl"> in your document, then no setup:
 <Tabs.Root defaultValue="a">
@@ -36,35 +31,32 @@ export function DirectionLocalesPage() {
 </Tabs.Root>`}</CodeBlock>
       <ul>
         <li>
-          <strong>Why no provider.</strong> A provider would be a second source of truth next to{" "}
-          <code>dir</code>, the attribute the browser already uses for layout, logical properties,{" "}
-          <code>:dir()</code> and anchor positioning. Libraries that have one ask you to set both,
-          and when the two disagree the arrow keys and the layout point different ways. Reading the
-          CSS cannot disagree with the layout, and a page with <code>{'<html dir="rtl">'}</code>{" "}
-          needs no setup at all.
+          <strong>A provider is not needed.</strong> <code>dir</code> already drives the browser's
+          layout, so the keys and the layout cannot disagree. With a provider, you would have to
+          keep two values in step.
         </li>
         <li>
-          <strong>Direction islands work.</strong> An RTL block inside an LTR page (a quoted Arabic
-          form, a Hebrew sidebar), or the reverse, is handled per component, because each reads its
-          own element. Nothing has to be nested to match the markup.
+          <strong>A part of the page can have another direction</strong>, such as an Arabic quote in
+          an English page. Each component reads its own element, so nothing else is needed.
         </li>
         <li>
-          Placement of popups follows direction in CSS: <code>side="inline-start"</code> /{" "}
-          <code>"inline-end"</code> and <code>align="start"</code> / <code>"end"</code> use
-          anchor-positioning keywords that resolve against the popup's direction. Drawer's{" "}
-          <code>side</code> takes <code>"inline-start"</code> / <code>"inline-end"</code> too.
+          <strong>Popups follow the direction.</strong> <code>{'side="inline-start"'}</code> and{" "}
+          <code>{'side="inline-end"'}</code>, and <code>{'align="start"'}</code> and{" "}
+          <code>{'align="end"'}</code>, resolve against the popup's direction in CSS. The{" "}
+          <code>side</code> of a Drawer works the same way.
         </li>
         <li>
-          A locale never sets the direction: <code>{'locale="ar"'}</code> on a NumberField changes
-          its digits and separators, not its layout.
+          <strong>A locale never sets the direction.</strong> For example,{" "}
+          <code>{'locale="ar"'}</code> on a NumberField changes its digits and separators, not its
+          layout.
         </li>
       </ul>
 
       <h4 id="what-mirrors">What mirrors</h4>
       <p>
-        <strong>Only ArrowLeft and ArrowRight in a horizontal orientation swap.</strong> ArrowUp /
-        ArrowDown, Home / End, PageUp / PageDown and every vertical orientation do the same under
-        RTL as under LTR. <code>writing-mode</code> is not read.
+        <strong>Only ArrowLeft and ArrowRight in a horizontal orientation swap.</strong> The other
+        keys, and every vertical orientation, do the same as in a left-to-right page.{" "}
+        <code>writing-mode</code> is not read.
       </p>
       <Table
         head={["Component", "What follows direction", "Read from"]}
@@ -126,65 +118,62 @@ export function DirectionLocalesPage() {
       <h4 id="engine-differences">Engine differences</h4>
       <ul>
         <li>
-          <strong>RadioGroup in Safari, by design.</strong> Radio arrows are the browser's own, and
-          WebKit neither mirrors ArrowLeft / ArrowRight under RTL nor wraps at the ends: Right and
-          Down always go to the next radio in document order. A FUNSTACK radio group behaves like
-          every native radio group in Safari; the library adds no key handler (
-          <a href="/components/radio-group#keyboard-and-aria">RadioGroup</a>). Slider is the
-          exception, because there the value moved against the drawn track.
+          <strong>RadioGroup in Safari does not swap the arrow keys.</strong> The keys of a radio
+          group are the browser's own. In Safari, ArrowRight and ArrowDown always go to the next
+          radio in document order, and do not wrap at the end. This is how every native radio group
+          behaves there, so the library does not change it. See{" "}
+          <a href="/components/radio-group#keyboard-and-aria">RadioGroup</a>.
         </li>
         <li>
-          <strong>Firefox misplaces popups in a direction island.</strong> When a popup's parent box
-          has another direction than the root element (an RTL block in an LTR page, or the reverse),
-          Firefox mirrors the inline offset of its anchored position, physical sides included, so
-          the popup lands away from its trigger (<a href={issue(89)}>#89</a>, Mozilla bug 2019601).
-          Chromium and Safari place it correctly, a page whose <code>{"<html dir>"}</code> matches
-          is unaffected, and the library ships no workaround.
+          <strong>Firefox misplaces popups when the direction differs from the page's.</strong> This
+          happens to a popup in, for example, an RTL block in an LTR page. The popup lands away from
+          its trigger. Chromium and Safari place it correctly. The library has no workaround: see{" "}
+          <a href="https://github.com/uhyo/funstack-ui/issues/89">#89</a> and Mozilla bug 2019601.
         </li>
       </ul>
 
       <h4 id="otp-field">OTPField is left to right</h4>
       <p>
-        A one-time code is read left to right in every locale, so <code>OTPField.Root</code> renders{" "}
-        <code>dir="ltr"</code> unless you pass <code>dir</code>: inside an RTL page Slot 0 stays the
-        leftmost box and ArrowLeft moves to the previous character. The label and the messages
-        outside the Root follow the page. Without the attribute the boxes would mirror while the
-        input's text would not, and the engines disagree on the arrow keys there. See{" "}
+        A one-time code is read from left to right in every locale. <code>OTPField.Root</code>{" "}
+        therefore renders <code>{'dir="ltr"'}</code> unless you pass <code>dir</code>. In an RTL
+        page, the first box is still the leftmost one, and ArrowLeft moves to the previous
+        character. The label and the messages outside the Root follow the page. See{" "}
         <a href="/components/otp-field#right-to-left-pages">OTPField</a>.
       </p>
 
       <h3 id="locale">Locales</h3>
       <p>
-        Components that format or parse numbers take a <code>locale</code> prop on their Root:{" "}
-        <a href="/components/number-field">NumberField</a>,{" "}
+        Components that format or parse numbers take a <code>locale</code> prop on their Root. These
+        are <a href="/components/number-field">NumberField</a>,{" "}
         <a href="/components/progress">Progress</a> and <a href="/components/meter">Meter</a>. The
-        type is <code>string | readonly string[]</code>, what the <code>Intl</code> constructors
-        take (a list is a preference order). The parts get the formatter from the Root.
+        prop accepts what the <code>Intl</code> constructors accept: a language tag, or a list of
+        tags in order of preference.
       </p>
       <ul>
         <li>
           <strong>The default is the runtime's locale</strong>, on the server and in the browser.
-          That suits a client-only app.
+          This suits an app that renders only in the browser.
         </li>
         <li>
           <strong>Pass it when the page is server-rendered.</strong> The server's locale and the
-          browser's can differ, and the formatted text would then not match at hydration.
-          NumberField warns in development when <code>{"<html lang>"}</code> names another language
-          and no <code>locale</code> was given.
+          browser's can differ, and the text would then not match at hydration. A NumberField
+          without <code>locale</code> warns in development when <code>{"<html lang>"}</code> names
+          another language.
         </li>
         <li>
-          The library never reads <code>navigator.language</code> and never derives the locale from{" "}
-          <code>lang</code>.
+          <strong>
+            <code>lang</code> does not set it.
+          </strong>{" "}
+          The library reads neither <code>lang</code> nor <code>navigator.language</code> for
+          formatting.
         </li>
       </ul>
 
       <h4 id="why-no-locale-provider">Why there is no LocaleProvider</h4>
       <p>
-        <code>Progress.Root</code> and <code>Meter.Root</code> have no <code>"use client"</code>{" "}
-        directive, so a Server Component renders them once, on the server. A context cannot reach
-        them there, so a provider would silently not apply to them. And an app that localises
-        already has a locale source, its i18n library; a second provider would have to be kept in
-        step with it. The question is reopened by the first date or time component.
+        A provider would not reach every component. The Roots of Progress and Meter can render on
+        the server, where they cannot read a context, so a provider would silently not apply to
+        them. An app that is localised also already has a source for the locale: its i18n library.
       </p>
 
       <h4 id="from-an-i18n-library">Recipe: the locale from your i18n library</h4>
@@ -204,8 +193,8 @@ export function NumberFieldRoot(props: ComponentProps<typeof NumberField.Root>) 
 
       <h4 id="from-a-server-component">Recipe: from a Server Component</h4>
       <p>
-        <code>locale</code> is plain data, so a Server Component passes it directly. Progress and
-        Meter then format on the server, with nothing to mismatch:
+        <code>locale</code> is plain data, so a Server Component can pass it directly. Progress and
+        Meter then format on the server, so nothing can differ at hydration:
       </p>
       <CodeBlock>{`import { Progress } from "@funstack/ui/progress";
 import { getLocale } from "./i18n/server"; // however your server knows the request's locale
@@ -221,10 +210,7 @@ export async function UploadStatus({ done }: { done: number }) {
 }`}</CodeBlock>
 
       <h3 id="built-in-strings">Built-in strings</h3>
-      <p>
-        A few parts have an English default text, each with its own override; there is no strings
-        provider either.
-      </p>
+      <p>A few parts have a default text in English. Each has its own override:</p>
       <Table
         head={["Component", "Default", "Override"]}
         rows={[
@@ -247,8 +233,8 @@ export async function UploadStatus({ done }: { done: number }) {
       />
       <Callout title="Not formatted by the library">
         <p>
-          Slider's <code>aria-valuetext</code> and Combobox filtering are yours: format and compare
-          with <code>Intl</code> in your own function.
+          Two things are yours to format or compare, with <code>Intl</code> in your own function:
+          the <code>aria-valuetext</code> of a Slider and the filtering of a Combobox.
         </p>
       </Callout>
     </DocPage>

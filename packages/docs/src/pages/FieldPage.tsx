@@ -17,18 +17,28 @@ export function FieldPage() {
       description="Labelled, described, validated form fields on top of native constraint validation and :user-invalid, and a Form that runs its action in a transition, routes server errors to fields and resets only on success."
     >
       <p className="page-intro">
-        <code>Field</code> wires a label, a description and an error message to a form control;{" "}
-        <code>Form</code> runs the form's action. There is no validation engine: the browser's own
-        constraint validation (<code>required</code>, <code>type</code>, <code>pattern</code>,{" "}
-        <code>minLength</code>, …) is the truth, the platform's <code>:user-invalid</code> heuristic
-        decides when an error is shown, and the browser's localised message is the default text.
-        What the library adds is the wiring the platform does not do (ids,{" "}
-        <code>aria-describedby</code>, an explicit <code>aria-invalid</code>), a styleable error
-        element instead of the native bubble, the first-invalid focus, and the asynchronous half:
-        the submission runs in a transition with <code>data-pending</code>, server errors land on
-        their fields and go away on the next edit, and the form is reset only when the action
-        reported no errors.
+        <code>Field</code> connects a label, a description and an error message to a form control.{" "}
+        <code>Form</code> runs the action of a form and shows the errors that it returns.
       </p>
+      <p>
+        The browser validates. You write <code>required</code>, <code>type</code>,{" "}
+        <code>pattern</code> or <code>minLength</code>, and the browser decides whether a value is
+        valid and gives you a message in the user's language. An error shows when the control
+        matches <code>:user-invalid</code>, so not while the user types for the first time.
+      </p>
+      <p>The library adds what the browser does not do:</p>
+      <ul>
+        <li>
+          It connects the parts for assistive technology, and shows the error in an element that you
+          can style.
+        </li>
+        <li>It moves the focus to the first invalid field.</li>
+        <li>
+          It runs the submission in a transition, with <code>data-pending</code>.
+        </li>
+        <li>It shows an error from the server at its field, until the user edits the field.</li>
+        <li>It resets the form only if the action returned no errors.</li>
+      </ul>
 
       <Example file="FieldSignUp.tsx" css="field.css">
         <FieldSignUp />
@@ -57,57 +67,49 @@ import { Form } from "@funstack/ui/form";
       <ul>
         <li>
           <strong>
-            <code>Field.Root</code> is a <code>div</code>
+            <code>Field.Root</code> is a <code>{"<div>"}</code>.
           </strong>{" "}
-          that owns the ids and the field's state. <code>name</code>, <code>required</code> and{" "}
-          <code>disabled</code> go to the control unless it sets its own.
+          Its <code>name</code>, <code>required</code> and <code>disabled</code> apply to the
+          control inside it.
         </li>
         <li>
           <strong>
-            <code>Field.Control</code> is a native <code>&lt;input&gt;</code>
+            <code>Field.Control</code> is a native <code>{"<input>"}</code>
           </strong>
-          , or a <code>&lt;textarea&gt;</code> / <code>&lt;select&gt;</code> through{" "}
-          <code>render</code>. Every other input prop passes through (<code>type</code>,{" "}
-          <code>defaultValue</code>, a controlled <code>value</code> / <code>onChange</code>,{" "}
-          <code>pattern</code>, …). Outside a <code>Field.Root</code> it is the plain control (
-          <a href="#field-control-alone">on its own</a>). There is no Input, Textarea or Fieldset
-          part: the native elements, with the <a href="#textarea">textarea</a> and{" "}
-          <a href="#fieldset">fieldset</a> recipes below.
+          , or a <code>{"<textarea>"}</code> or <code>{"<select>"}</code> with <code>render</code>.
+          Every other input prop passes through. There is no part for an input, a textarea or a
+          fieldset, because the native elements do the job: see <a href="#textarea">textarea</a> and{" "}
+          <a href="#fieldset">fieldset</a>. Outside a <code>Field.Root</code>,{" "}
+          <code>Field.Control</code> is a plain control (
+          <a href="#field-control-alone">Field.Control on its own</a>).
         </li>
         <li>
-          <strong>Any FUNSTACK form control is a Field's control</strong> without a wrapper:
-          Checkbox, Switch, RadioGroup, CheckboxGroup, Select, Combobox, MultiSelect, Slider and
-          NumberField (see <a href="/components/slider#inside-a-field">Slider inside a Field</a> and{" "}
-          <a href="/components/number-field#inside-a-field">NumberField inside a Field</a>). A group
-          (RadioGroup, CheckboxGroup, a Slider with several thumbs) is named by{" "}
-          <code>Field.Label</code> through <code>aria-labelledby</code> instead of <code>for</code>.
-          A RadioGroup carries <code>aria-invalid</code> on its <code>radiogroup</code>; a
-          CheckboxGroup and a Slider on every item, because ARIA 1.2 does not support it on a{" "}
-          <code>group</code>.
+          <strong>Every form control of FUNSTACK UI works in a Field</strong> without a{" "}
+          <code>Field.Control</code>: Checkbox, Switch, RadioGroup, CheckboxGroup, Select, Combobox,
+          MultiSelect, Slider, NumberField, TextField and OTPField. The <code>Field.Label</code>{" "}
+          also names a group, such as a RadioGroup or a Slider with several thumbs. See{" "}
+          <a href="#recipes">FUNSTACK controls in a Field</a>.
         </li>
         <li>
           <strong>
-            <code>Field.Error</code> is rendered only while an error is shown
+            <code>Field.Error</code> is rendered only while an error shows
           </strong>
-          . Write it once, unconditionally; its text is the browser's message, a server error, or
-          what your function <code>children</code> return. An error that appears on blur can shift
-          the layout, so a click right after typing (the click's press is the blur) may miss a
-          button that moved (see <a href="#reserve-error-space">Reserve space for the error</a>).
+          , so write it without a condition. Its text is the message of the browser, an error from
+          the server, or what your function <code>children</code> returns. When it appears, it can
+          move the content below it, and the user's click can miss a button: see{" "}
+          <a href="#reserve-error-space">Reserve space for the error</a>.
         </li>
         <li>
-          <strong>The control references only the parts that are mounted</strong>: the{" "}
-          <code>Field.Description</code> id while one is mounted, the <code>Field.Error</code> id
-          while one is mounted and shown, a group's <code>aria-labelledby</code> to{" "}
-          <code>Field.Label</code> while one is mounted. A part rendered later (behind a condition
-          or a Suspense boundary) is added when it mounts, so no reference points at a missing
-          element. The server HTML references every part, rendered or not; hydration drops the ones
-          that are not there.
+          <strong>The control points only to parts that are mounted.</strong> You can render a part
+          later, for example behind a condition or a <code>{"<Suspense>"}</code>, and the control
+          then points to it too.
         </li>
         <li>
           <strong>
-            <code>Form.Error</code> is rendered only while the form has a form-level error
-          </strong>{" "}
-          (<code>Form.Root error</code>): a failed submission that is not about one field. See{" "}
+            <code>Form.Error</code> is for an error of the whole form
+          </strong>
+          , which is not about one field. You pass it as the <code>error</code> of the{" "}
+          <code>Form.Root</code>, and the part is rendered only while there is one. See{" "}
           <a href="#form-level-errors">Form-level errors</a>.
         </li>
       </ul>
@@ -115,66 +117,66 @@ import { Form } from "@funstack/ui/form";
       <h3 id="how-it-works">How it works</h3>
       <h4>When an error is shown</h4>
       <p>
-        A field shows an error when its control matches <code>:user-invalid</code>, the Form has a
-        server error for it, or its TextField or NumberField refused a save with{" "}
+        A field shows an error in three cases: its control matches <code>:user-invalid</code>, the
+        Form has a server error for it, or a save of its TextField or NumberField failed with{" "}
         <a href="#refusal-message">
           <code>details.keepDraft(message)</code>
         </a>
-        :
+        .
       </p>
       <ul>
         <li>
-          <strong>Not while the user is still typing for the first time.</strong>{" "}
-          <code>:user-invalid</code> starts matching after the user changed the value and left the
-          field, or after a submission attempt; it then updates live on every keystroke and stops
-          after a form reset. There is no <code>validationMode</code>: this is the heuristic every
-          native form already uses.
+          <strong>Not while the user types for the first time.</strong> The browser's{" "}
+          <code>:user-invalid</code> matches after the user has changed the value and left the
+          field, or after an attempt to submit. From then on, the error follows every key. A form
+          reset removes it. You cannot change this with a prop.
         </li>
         <li>
-          <strong>A submission attempt</strong> with an invalid field: the Field cancels the
-          browser's validation bubble (only when a <code>Field.Error</code> is mounted), renders the
-          message, and the first invalid control in document order is focused. Its description,
-          error included, is read at focus. When focus is already there (Enter pressed in that
-          field), the message is announced with <code>ariaNotify()</code> instead, where the browser
-          has it. A field without <code>Field.Error</code> keeps the browser's bubble; so does every
-          field before hydration.
+          <strong>After an attempt to submit</strong>, the first invalid control gets the focus, and
+          a screen reader reads its description with the error. If it already has the focus, the
+          message is announced. The message bubble of the browser does not show, except for a field
+          without a <code>Field.Error</code>, and before hydration.
         </li>
         <li>
-          <code>form.checkValidity()</code> shows nothing and <code>reportValidity()</code> shows
-          the browser's bubble, as without the library.
+          <strong>
+            <code>form.checkValidity()</code> shows nothing
+          </strong>
+          , and <code>reportValidity()</code> shows the bubble of the browser, as in a plain form.
         </li>
         <li>
-          The display state is updated urgently from the DOM event, not in a transition: the error
-          must be in the DOM when focus reaches the field. After an edit it is updated once the
-          event has been dispatched, so your own <code>onChange</code> on a controlled control runs
-          first; the browser's validity follows the new value at once. So no Field part takes a{" "}
-          <code>transition</code> prop, <code>Field.Error</code> animates its entry with CSS{" "}
-          <code>@starting-style</code>, and content rendered inside it must not suspend.
+          <strong>An error appears at once, not in a transition</strong>, so that it is there when
+          the focus moves to the field. Its content must therefore not suspend. To animate it, use
+          CSS with <code>@starting-style</code>, because no part of the Field has a{" "}
+          <code>transition</code> prop.
         </li>
       </ul>
 
-      <h4>Custom rules: validate</h4>
+      <h4 id="custom-rules">
+        Custom rules: <code>validate</code>
+      </h4>
       <CodeBlock>{`<Field.Root
   name="confirm"
   required
   validate={(value, formData) => (value === formData.get("password") ? null : "Passwords do not match.")}
 >`}</CodeBlock>
       <p>
-        <code>validate</code> is synchronous and receives the field's value (
-        <code>formData.get(name)</code> as a string) and the whole form's <code>FormData</code>. Its
-        message is written into the control with <code>setCustomValidity</code>, so it blocks
-        submission, matches <code>:invalid</code> / <code>:user-invalid</code> and is shown like a
-        native constraint. It runs at mount, on every <code>input</code> / <code>change</code>{" "}
-        anywhere in the form and on a FUNSTACK control's value change (cross-field rules stay
-        current), on blur, after a reset, on a submission attempt, and whenever the prop changes, so
-        a rule that reads outside state (a list that loads, a value in React state) updates on
-        render. An inline function is a new prop on every render and so re-runs each time; wrap it
-        in <code>useCallback</code> to re-run it only when its inputs change. A field with{" "}
-        <code>validate</code> is rendered from a client component (a function is not serialisable).
+        <code>validate</code> receives the value of the field and the <code>FormData</code> of the
+        whole form, and returns a message for an error. It must be synchronous. The message works
+        like one of the browser: it blocks the submit, and shows at the same time as other errors.
+      </p>
+      <p>
+        It runs when anything in the form changes, so a rule can compare two fields. It also runs
+        after a reset, before a submit, and when the function itself changes. An inline function
+        changes with every render, so a rule that reads your state is always up to date. If the rule
+        is expensive, wrap it in <code>useCallback</code>.
+      </p>
+      <p>
+        A field with <code>validate</code> must be rendered from a Client Component, because it
+        takes a function.
       </p>
 
       <h4 id="details-valid">
-        Inline saves: <code>details.valid</code>
+        Saving without a form: <code>details.valid</code>
       </h4>
       <CodeBlock>{`<Field.Root name="title" required>
   <Field.Label>Title</Field.Label>
@@ -188,43 +190,55 @@ import { Form } from "@funstack/ui/form";
   <Field.Error />
 </Field.Root>`}</CodeBlock>
       <p>
-        Every value action of a form control (Checkbox, Switch, RadioGroup, CheckboxGroup, Select,
-        MultiSelect, Combobox, TextField, NumberField, Slider, and OTPField's{" "}
-        <code>completeAction</code>) gets <code>details.valid</code>: the control would be valid
-        holding the value the action is called with. It covers the control's native constraints (
-        <code>required</code>, <code>pattern</code>, <code>minLength</code>, <code>min</code> /{" "}
-        <code>max</code> / <code>step</code>, a group's &quot;at least one&quot;) and, inside a
-        Field, the Field's <code>validate</code> for that value. It does not cover a server error
-        (that is about a value already submitted, and the change is the edit that dismisses it).
+        A control can save its value by itself, with an action. This action gets{" "}
+        <code>details.valid</code>, which is <code>true</code> if the control is valid with the new
+        value. It covers the rules of the browser, such as <code>required</code> and{" "}
+        <code>min</code>, and the <code>validate</code> of the Field. It does not cover an error
+        from the server.
       </p>
       <p>
-        It is information, not a gate: the action is always called, also for an invalid value, and
-        the Field shows the error. An action that saves checks it; the control keeps showing what
-        the user entered, and nothing is saved. In an uncontrolled TextField or NumberField, typed
-        text that is invalid stays a <strong>draft</strong>: it is not written, so the saved value
-        stays what a later failed save rolls back to (and the browser keeps flagging{" "}
-        <code>minLength</code>, which it checks only for edited text). The other controls have no
-        draft and keep an invalid value as they keep any other (a <code>required</code> checkbox can
-        be unchecked). A controlled parent that does not adopt the value rolls back instead.{" "}
-        <code>valid</code> is an ordinary boolean field, so a Server Function passed directly
-        receives it. Handlers (<code>onValueChange</code>, <code>onInputValueChange</code>) and the
-        actions of components that are not form controls (Toggle, Tabs, menus) have none.
+        <code>details.valid</code> exists in the value actions of all form controls, and in the{" "}
+        <code>completeAction</code> of an OTPField. Handlers such as <code>onInputValueChange</code>{" "}
+        do not have it, and neither do components that are not form controls, such as Toggle and
+        Tabs. A Server Function that you pass as the action receives it too.
       </p>
+      <p>
+        <strong>It does not stop anything.</strong> The action is called for an invalid value too,
+        and the Field shows the error. An action that saves must check it, as above. The control
+        keeps what the user entered.
+      </p>
+      <p>What happens to an invalid value then depends on the control:</p>
+      <ul>
+        <li>
+          <strong>An uncontrolled TextField or NumberField</strong> keeps the typed text as a draft.
+          The saved value does not change, and a later save that fails returns to it.
+        </li>
+        <li>
+          <strong>Any other uncontrolled control</strong> takes the invalid value like any other.
+          For example, the user can clear a <code>required</code> checkbox.
+        </li>
+        <li>
+          <strong>A controlled component</strong> goes back to the old value if you do not{" "}
+          <a href="/concepts/action-props#adopt">adopt</a> the new one.
+        </li>
+      </ul>
 
-      <h4 id="refusal-message">A refused save: details.keepDraft(message)</h4>
+      <h4 id="refusal-message">
+        A failed save with a message: <code>details.keepDraft(message)</code>
+      </h4>
       <p>
-        A <a href="/components/text-field#a-save-that-fails">TextField</a> or{" "}
+        When a save of a <a href="/components/text-field#a-save-that-fails">TextField</a> or{" "}
         <a href="/components/number-field#a-refused-commit-that-keeps-the-draft">NumberField</a>{" "}
-        whose save failed keeps the user's text with <code>details.keepDraft()</code>. Given a
-        message, inside a Field the message is the field's error: <code>invalid</code> is{" "}
-        <code>true</code>, <code>messages</code> has it first, <code>Field.Error</code> renders it
-        and the control is <code>aria-invalid</code> and names the error in{" "}
-        <code>aria-describedby</code>, so a screen reader reads it when the user comes back to the
-        field. It leaves at their next edit, at a retry and when the draft ends (Escape, a reset,{" "}
-        <code>disabled</code> / <code>readOnly</code>). It is not a constraint: the control stays
-        valid for the browser, the form still submits, and focus does not move. Field.Error is not a
-        live region, and the save usually fails after the user has left the field, so tell them with
-        a toast as well.
+        fails, <code>details.keepDraft()</code> keeps the text of the user. If you pass a message,
+        it becomes the error of the field, and a screen reader reads it when the user comes back.
+      </p>
+      <p>
+        The message goes away at the next edit, when the user tries again, and when the text is
+        dropped, for example with Escape. It does not block the form, and the focus does not move.
+      </p>
+      <p>
+        Show a toast as well. The save usually fails after the user has left the field, and a{" "}
+        <code>Field.Error</code> is not announced by itself.
       </p>
       <CodeBlock>{`<Field.Root name="displayName">
   <Field.Label>Display name</Field.Label>
@@ -243,63 +257,64 @@ import { Form } from "@funstack/ui/form";
 
       <h4>Submission and server errors</h4>
       <p>
-        With a function <code>action</code> (a Server Function, a <code>useActionState</code>{" "}
-        dispatch, or a client function), <code>Form.Root</code> renders it on the{" "}
-        <code>&lt;form&gt;</code> unwrapped, so before hydration the form posts to the Server
-        Function. After hydration it runs the action itself, inside its own transition:
+        The <code>action</code> of a <code>Form.Root</code> is a Server Function, the dispatch
+        function of <code>useActionState</code>, or a function of your own. Before hydration, the
+        form submits to the Server Function natively. After hydration, the Form runs the action in a
+        transition:
       </p>
       <ul>
         <li>
-          <code>data-pending</code> is on the form, on <code>Form.Submit</code> and on every{" "}
-          <code>Field.Root</code> (and its parts) while the submission is in flight, including the
-          Suspense wait of what the result re-renders. <code>useFormStatus()</code> works as usual
-          in your own components, also through a portal.
+          <strong>Pending.</strong> The form, <code>Form.Submit</code> and every{" "}
+          <code>Field.Root</code> with its parts have <code>data-pending</code> during the
+          submission. This includes the wait for suspended content that the result renders.{" "}
+          <code>useFormStatus()</code> works in your own components as usual.
         </li>
         <li>
-          <code>errors</code> (keyed by field <code>name</code>, usually <code>state.errors</code>{" "}
-          from <code>useActionState</code>) reach each field. A server error is shown at once,
-          written into the control's custom validity (a resubmission of the same value is blocked,
-          with the usual focus), and dismissed by the user's next edit. The next settled submission
-          shows its errors again, even identical strings.
+          <strong>Errors of fields.</strong> <code>errors</code> has a message for each field{" "}
+          <code>name</code>. It usually comes from the state of <code>useActionState</code>. Such an
+          error shows at once, and goes away when the user edits the field. Until then, the form
+          cannot be submitted again. If the next submission returns the same error, it shows again.
         </li>
         <li>
-          <strong>A field error is a statement about that value.</strong> Because it blocks a
-          resubmission of the unchanged value, it is right for &quot;this title is taken&quot; and
-          wrong for &quot;the request failed&quot;: a transient failure, or anything the user cannot
-          fix by editing that field, goes in <code>error</code> (
-          <a href="#form-level-errors">Form-level errors</a>). An entry of <code>errors</code> whose
-          key matches no Field is shown by nothing and focuses nothing, but still counts as an error
-          for <code>autoReset</code> and a dialog's close (an error summary of your own can rely on
-          that); it is not the form-level channel, and a misspelt field name ends up there silently.
+          <strong>
+            Use <code>errors</code> only for what the user can correct in that field
+          </strong>
+          , such as "this title is taken". Because it blocks the submit, it is wrong for "the
+          request failed", which the user can only try again. Put such a failure in{" "}
+          <code>error</code> (<a href="#form-level-errors">Form-level errors</a>).
         </li>
         <li>
-          After a submission with errors, the first field with an error is focused (its message is
-          announced with <code>ariaNotify()</code> when focus is already on it). Errors present at
-          mount (a progressive-enhancement post-back, a Server Component prop) are shown without
-          moving focus.
+          <strong>Check the names.</strong> An error whose name matches no Field is not shown
+          anywhere, but still counts as an error, so the form is not reset. This also happens with a
+          misspelt name.
         </li>
         <li>
-          An error about a value the user changed while the submission was in flight is not shown:
-          it is about a value they already replaced.
+          <strong>Focus.</strong> After a submission with errors, the first field with an error gets
+          the focus. If it already has it, the message is announced. Errors that are there when the
+          form mounts are shown without moving the focus.
         </li>
         <li>
-          <strong>Reset only on success.</strong> React resets a form after every successful action,
-          including one that returned field errors, which wipes what the user typed. The Form resets
-          (<code>form.reset()</code>) only when the submission settles with no error: no entry in{" "}
-          <code>errors</code> and an empty <code>error</code>; pass{" "}
-          <code>autoReset={"{false}"}</code> to keep the values (a settings form).
+          <strong>If the user edits a field during the submission</strong>, an error for that field
+          is not shown, because it is about the old value.
         </li>
         <li>
-          An action that throws reaches the nearest Error Boundary above <code>Form.Root</code>;
-          nothing is reset. Return errors from the action to keep the form. The rejection of a
-          submission a later one superseded, or of one that settles after the form unmounted or was
-          hidden, goes to <code>reportError</code> instead, like every other action (see{" "}
+          <strong>The form is reset only on success.</strong> React resets a form after every action
+          that does not throw, also when it returned errors, and the user then loses what they
+          typed. <code>Form.Root</code> resets it only if <code>errors</code> and <code>error</code>{" "}
+          are empty. To keep the values after a success too, for example in a settings form, pass{" "}
+          <code>{"autoReset={false}"}</code>.
+        </li>
+        <li>
+          <strong>An action that throws</strong> reaches the nearest Error Boundary above the{" "}
+          <code>Form.Root</code>, and nothing is reset. To keep the form on screen, return an error
+          instead. If a later submission has replaced the failed one, or the form is no longer
+          shown, the error goes to <code>reportError</code> (
           <a href="/concepts/action-props">Action props</a>).
         </li>
         <li>
-          A second submit while one is pending is not dropped: a <code>useActionState</code>{" "}
-          dispatch queues it. Block repeat clicks with CSS on <code>Form.Submit[data-pending]</code>{" "}
-          if you need to; the button is never disabled.
+          <strong>A second submit during the first</strong> is not blocked, and the button is never
+          disabled. <code>useActionState</code> runs the two one after the other. To prevent
+          repeated clicks, use CSS on <code>Form.Submit[data-pending]</code>.
         </li>
       </ul>
       <h5 id="form-level-errors">
@@ -314,53 +329,62 @@ import { Form } from "@funstack/ui/form";
   <Form.Submit>Create</Form.Submit>
 </Form.Root>`}</CodeBlock>
       <p>
-        A failure that is not about one field (&quot;the server is unavailable&quot;) is the{" "}
-        <code>error</code> prop, with the type of one entry of <code>errors</code> (a string,
-        several strings, or nothing). The two props are the two kinds of failure:
+        Some failures are not about one field, such as "the server is unavailable". Pass them as the{" "}
+        <code>error</code> prop, which takes a string, several strings or nothing. It differs from{" "}
+        <code>errors</code> in these points:
       </p>
       <Table
         head={["", "errors[name]", "error"]}
         rows={[
           ["Says", "this field's value is wrong", "the submission failed"],
           ["Shown by", "the `Field.Error` of the Field with that name", "`Form.Error`"],
-          ["Custom validity", "written on the control while shown", "never"],
+          ["Makes the control invalid", "yes, while it is shown", "no"],
           [
             "Submitting the same values again",
             "blocked until the field is edited",
             "allowed: that is the retry",
           ],
-          ["Dismissed by", "the field's next edit", "nothing; replaced by the next result"],
-          ["At the settle", "the first such field is focused", "announced, no focus move"],
-          ["`autoReset`, `Dialog.Form` close", "prevented", "prevented"],
+          ["Dismissed by", "the field's next edit", "the next result"],
+          [
+            "After the submission",
+            "the first such field gets the focus",
+            "announced, and the focus stays",
+          ],
+          ["Form reset and close of a `Dialog.Form`", "prevented", "prevented"],
         ]}
       />
       <ul>
         <li>
-          <code>Form.Error</code> mirrors the prop: it renders its <code>&lt;div&gt;</code> exactly
-          while <code>error</code> has a message, at mount (a post-back), after a settle, and while
-          the next submission is in flight (with <code>data-pending</code>, to dim it).
+          <strong>
+            <code>Form.Error</code> shows the <code>error</code> prop as it is.
+          </strong>{" "}
+          It is rendered when the form mounts with an error, and stays during the next submission.
+          It then has <code>data-pending</code>, so you can dim it.
         </li>
         <li>
-          After a settle with an <code>error</code>, the Form speaks the messages through{" "}
-          <code>ariaNotify()</code> on the form, once per settle, also when the text is the same as
-          last time (a second failed retry is news). Only while a <code>Form.Error</code> is
-          mounted: if you render the message yourself, you own its announcement. When a field error
-          is announced in the same settle (focus was already on that field), the two are one
-          announcement, the form-level text first. Nothing is announced at mount.
+          <strong>The Form announces the message</strong> after each submission that fails, also if
+          it is the same text again. It does this only while a <code>Form.Error</code> is mounted.
+          If you show the message in another way, announce it yourself. A message that is there when
+          the form mounts is not announced.
         </li>
         <li>
-          Focus moves to the first errored field if there is one, else stays where it was (usually
-          the submit button, where the retry is). No <code>role=&quot;alert&quot;</code> and no{" "}
-          <code>aria-live</code>: a live region would read the message twice.
+          <strong>The focus stays where it was</strong>, usually on the submit button, where the
+          user can try again. If a field has an error too, the focus moves to that field. Do not add{" "}
+          <code>{'role="alert"'}</code> or <code>aria-live</code>, because a screen reader would
+          then read the message twice.
         </li>
         <li>
-          Several <code>Form.Error</code> parts may be mounted (top and bottom of a long form); the
-          announcement is still one. <code>error</code> is serialisable, so a Server Component may
-          pass it, and the part is plain markup in the server HTML.
+          <strong>
+            You can render several <code>Form.Error</code> parts
+          </strong>
+          , for example at the top and at the bottom of a long form. The message is still announced
+          once. A Server Component can pass <code>error</code> too.
         </li>
         <li>
-          An action that <strong>throws</strong> still reaches the Error Boundary.{" "}
-          <code>error</code> is for a failure the action caught and returned.
+          <strong>
+            <code>error</code> is for a failure that your action returns.
+          </strong>{" "}
+          An action that throws reaches the Error Boundary.
         </li>
       </ul>
       <h5 id="dialog-form">
@@ -403,57 +427,68 @@ function NewTaskForm() {
   </Dialog.Popup>
 </Dialog.Root>`}</CodeBlock>
       <p>
-        <code>Dialog.Form</code> renders a plain React form, which takes React's path: the form is
-        reset after every successful action, also one that returned field errors. Rendered as{" "}
-        <code>Form.Root</code> (
-        <code>render={"{<Form.Root errors={state.errors} error={state.error} />}"}</code>),{" "}
-        <code>Form.Root</code> receives the <code>action</code> and runs it, so its policy applies:
-        server errors are routed to the fields and focused, and the form is reset only when the
-        result has no error (<code>autoReset</code>, which you can pass on the{" "}
-        <code>Form.Root</code> element). <code>Dialog.Form</code>'s <code>closeOnSettle</code>{" "}
-        follows the same rule: a result with a field error or a form-level <code>error</code> keeps
-        the dialog open (the typed values stay; the first errored field is focused, or the
-        form-level error is announced), a result with no error resets the form and closes the dialog
-        with the <code>Form.Submit</code>'s <code>value</code> as <code>returnValue</code>. An
-        action that throws reaches the nearest Error Boundary, and the dialog stays open only if
-        that boundary is inside the Popup: return a form-level <code>error</code> instead. An error
-        hidden because the user changed that value while the action ran still counts: the dialog
-        stays open and the user submits the new value.
+        A plain <code>Dialog.Form</code> is reset by React after every action that does not throw,
+        also when it returned errors. Rendered as a <code>Form.Root</code>, it follows the rules of
+        the Form:
+      </p>
+      <ul>
+        <li>
+          <strong>If the result has an error</strong>, the dialog stays open and the typed values
+          stay. The first field with an error gets the focus, or the form-level error is announced.
+        </li>
+        <li>
+          <strong>If the result has no error</strong>, the form is reset and the dialog closes, with
+          the <code>value</code> of the <code>Form.Submit</code> as its <code>returnValue</code>. To
+          skip the reset, pass <code>{"autoReset={false}"}</code> to the <code>Form.Root</code>{" "}
+          element.
+        </li>
+        <li>
+          <strong>If the action throws</strong>, the error reaches the nearest Error Boundary. The
+          dialog stays open only if that boundary is inside the Popup, so return an{" "}
+          <code>error</code> instead.
+        </li>
+      </ul>
+      <p>
+        If the user edits a field during the submission, its error is not shown, but the dialog
+        still stays open. The user can then submit the new value.
       </p>
       <Callout title="Keep useActionState inside the Popup">
         <p>
-          The Popup's content is unmounted while the dialog is closed (library mode, without{" "}
-          <code>keepMounted</code>), so a form component rendered inside it starts with a fresh
-          action state, and no errors, at every open. With the hook in the component that renders{" "}
-          <code>Dialog.Root</code>, the state outlives the close, and the next open shows the last
-          submission's errors on an empty form (errors present at mount are shown). In JS-free mode
-          (a <code>Dialog.Root</code> with none of <code>open</code>, <code>defaultOpen</code>,{" "}
-          <code>openChangeAction</code>, <code>onOpenChange</code>) the content is always mounted:
-          pass <code>defaultOpen={"{false}"}</code> to select library mode.
+          The content of the Popup is unmounted while the dialog is closed. If{" "}
+          <code>useActionState</code> is in a component inside the Popup, every open starts without
+          errors. If it is in the component that renders the <code>Dialog.Root</code>, the next open
+          shows the errors of the last submission on an empty form.
+        </p>
+        <p>
+          There are two exceptions. With <code>keepMounted</code>, the content stays mounted. In
+          JS-free mode, which is a <code>Dialog.Root</code> without <code>open</code>,{" "}
+          <code>defaultOpen</code>, <code>openChangeAction</code> and <code>onOpenChange</code>, it
+          is always mounted too. To leave JS-free mode, pass <code>{"defaultOpen={false}"}</code>.
         </p>
       </Callout>
       <ul>
         <li>
-          The reset runs before the close, so an exit animation shows the fields at their defaults.
-          With the default content (unmounted on close) the next open starts fresh anyway: pass{" "}
-          <code>autoReset={"{false}"}</code> on the <code>Form.Root</code> element if your exit is
-          visible. With <code>keepMounted</code> keep the default, since the reset is what makes the
-          next open clean.
+          <strong>The form is reset before the dialog closes</strong>, so an exit animation shows
+          empty fields. If this is visible, pass <code>{"autoReset={false}"}</code> to the{" "}
+          <code>Form.Root</code> element. The next open still starts fresh, because the content is
+          unmounted. With <code>keepMounted</code>, keep the reset, because nothing else clears the
+          form.
         </li>
         <li>
-          The composition needs a function <code>action</code>. Without one, <code>Form.Root</code>{" "}
-          owns <code>method</code> and the form would navigate instead of closing the dialog (a
-          development warning says so); render a plain <code>Dialog.Form</code> for a{" "}
-          <code>method="dialog"</code> form.
+          <strong>
+            The <code>action</code> must be a function.
+          </strong>{" "}
+          Without one, the form would navigate instead of closing the dialog, and a warning is
+          logged in development. For a form with <code>{'method="dialog"'}</code>, use a plain{" "}
+          <code>Dialog.Form</code>.
         </li>
       </ul>
 
       <Callout title="A submitter with its own formAction">
         <p>
-          A <code>Form.Submit formAction={"{fn}"}</code> (or any button with a{" "}
-          <code>formAction</code>) takes that submission out of the Form's hands: React runs it and
-          resets the form afterwards, as it always does. A string <code>action</code> is a plain
-          navigating form.
+          If a button has its own <code>formAction</code>, React runs that action, not the Form.
+          React then resets the form afterwards, as it always does. If the <code>action</code> of
+          the <code>Form.Root</code> is a string, the form navigates like a plain form.
         </p>
       </Callout>
 
@@ -467,34 +502,34 @@ function NewTaskForm() {
             name: "name",
             type: "string",
             description:
-              "The control's default `name`, the key in `Form.Root errors`, and the entry `validate` reads.",
+              "The `name` of the control. It is also the key in the `errors` of the `Form.Root`.",
           },
           {
             name: "required",
             type: "boolean",
             default: "false",
             description:
-              "Makes the control natively `required` and marks every part `data-required`.",
+              "Makes the control natively `required`. Renders `data-required` on every part.",
           },
           {
             name: "disabled",
             type: "boolean",
             default: "false",
             description:
-              "Disables the control, marks every part `data-disabled`, and keeps the control out of the submission: a native control is natively disabled, and Combobox and MultiSelect disable their hidden inputs too.",
+              "Disables the control, so its value is not submitted. Renders `data-disabled` on every part.",
           },
           {
             name: "readOnly",
             type: "boolean",
             default: "false",
             description:
-              "Makes the control read-only and marks every part `data-readonly`: the value is focusable and submitted, the user cannot change it, and it never blocks a submission (`validate` is not run and a server error stays out of the control's validity, though it is still shown). Every FUNSTACK form control takes it; `Field.Control` renders native `readonly`. See [Disabled or read-only](#disabled-or-read-only).",
+              "The user cannot change the value, but can focus the control, and the value is submitted. It never blocks a submit: `validate` does not run. A server error is still shown. Renders `data-readonly` on every part. Works for `Field.Control` and every FUNSTACK form control. See [Disabled or read-only](#disabled-or-read-only).",
           },
           {
             name: "validate",
             type: "(value: string, formData: FormData) => FieldErrorValue",
             description:
-              'A synchronous custom rule, written with `setCustomValidity`. Return a message (or several) for an error, `null` / `undefined` / `""` for none.',
+              'A rule of your own, which must be synchronous. Returns a message or several for an error, and `null`, `undefined` or `""` for none ([Custom rules](#custom-rules)).',
           },
           ...functionProps("FieldState"),
           renderProp("div", "FieldState"),
@@ -502,7 +537,7 @@ function NewTaskForm() {
       />
       <PartFacts
         state={
-          "`FieldState`, shared by every Field part, is `{ invalid, messages, validity, disabled, required, readOnly, pending }`; `invalid`: an error is shown; `messages`: the shown messages (the browser's `validationMessage`, `validate`'s strings, or the server's, with a TextField's or NumberField's `details.keepDraft(message)` first), `[]` while valid; `validity`: a `FieldValidity` snapshot of the control's `ValidityState` (`valueMissing`, `typeMismatch`, `tooShort`, …, `customError`, `valid`); `disabled` / `required` / `readOnly`: the Field's or the control's own; `pending`: the enclosing form's submission is in flight."
+          "`FieldState`, which all Field parts share, is `{ invalid, messages, validity, disabled, required, readOnly, pending }`. `invalid` is `true` while an error shows. `messages` has the messages, and is `[]` without an error. `validity` is a `FieldValidity`, a copy of the control's `ValidityState` with `valueMissing`, `typeMismatch` and so on. `disabled`, `required` and `readOnly` are the props of the Field or of the control. `pending` is `true` while the form around the Field is being submitted."
         }
         owned={"`data-invalid`, `data-disabled`, `data-required`, `data-readonly`, `data-pending`."}
       />
@@ -517,14 +552,14 @@ function NewTaskForm() {
             name: "render",
             type: "ReactElement | ((props, state: FieldState) => ReactNode)",
             description:
-              "Replace the default <label> (Label; it must stay a <label>) or <p> (Description) (element form), or take over rendering (function form).",
+              "Replaces the default `<label>` or `<p>` (element form), or takes over the rendering (function form). A Label must stay a `<label>`.",
           },
         ]}
       />
       <PartFacts
         state={"the Field's."}
         owned={
-          "Label: `id`, `htmlFor` (absent for a group control), `onClick` (for a button control the label activation is cancelled and the button focused; a `render` element's own handler runs first); Description: `id`; both also the Field's five `data-*` attributes. Each registers with the Field when it mounts, so the control references its id only while it is mounted."
+          "Label: `id`, `htmlFor`, `onClick`. Description: `id`. Both also the five `data-*` attributes of the Field. If the control is a button, a click on the Label focuses it and does not click it."
         }
       />
 
@@ -537,7 +572,7 @@ function NewTaskForm() {
             name: "id",
             type: "string",
             description:
-              "Native `id`, outside a `Field.Root` only. Inside one the Field owns the id (so `Field.Label` can point at it) and this prop is ignored with a development warning.",
+              "Native `id`, only outside a `Field.Root`. Inside one, the Field sets the id, so that the `Field.Label` can point to it. A prop of yours is then ignored, with a warning in development.",
           },
           {
             name: "name",
@@ -550,7 +585,7 @@ function NewTaskForm() {
             type: "boolean",
             default: "the Field's",
             description:
-              "Native; the Field's value also applies (either one is enough). `readOnly` locks text-like inputs and a `<textarea>` only: on a `<select>` or a checkbox it does nothing and logs a development warning (use `Select`, `Checkbox` and the other library controls).",
+              "Native. The value of the Field applies too: if one of the two is set, the control has it. `readOnly` works for text inputs and a `<textarea>` only. On a `<select>` or a checkbox, it does nothing and logs a warning in development. Use `Select` or `Checkbox` instead.",
           },
           ...stylingProps("FieldState"),
           renderProp(
@@ -562,17 +597,17 @@ function NewTaskForm() {
             name: "…",
             type: "native",
             description:
-              "Every other `<input>` prop passes through; the Field's listeners are native, so your `onInput` / `onBlur` run independently.",
+              "Every other `<input>` prop passes through, also your own `onInput` and `onBlur`.",
           },
         ]}
       />
       <PartFacts
         state={"the Field's."}
         owned={
-          'Inside a Field: `id`, `name`, `required`, `disabled`, `readOnly`, `aria-invalid` (always `"true"` or `"false"`: it stops Chromium announcing a `typeMismatch` before it is shown, and exposes `valueMissing`, which it otherwise never does), `aria-describedby` (your tokens first, then the description while one is mounted, then the error while one is mounted and shown; absent with neither), and the Field\'s five `data-*` attributes.'
+          'Inside a Field: `id`, `name`, `required`, `disabled`, `readOnly`, `aria-invalid` (always `"true"` or `"false"`), `aria-describedby` (merged with yours; the Description, then the Error while it shows), and the five `data-*` attributes of the Field.'
         }
         note={
-          "Outside a `Field.Root` it is the plain native control: every prop passes through (`id` included), the library adds no attribute, and the function props receive a `FieldState` with the control's own `disabled` / `required` / `readOnly` and a constant valid, not-pending rest. The other Field parts still throw outside a Field. See [Field.Control on its own](#field-control-alone)."
+          "Outside a `Field.Root`, it is the plain native control ([Field.Control on its own](#field-control-alone)). The other Field parts throw outside a Field."
         }
       />
 
@@ -586,7 +621,7 @@ function NewTaskForm() {
             type: "ReactNode | ((state: FieldState) => ReactNode)",
             default: 'messages.join(" ")',
             description:
-              'Rendered only while `invalid`. A function for per-constraint wording: `({ validity, messages }) => validity.valueMissing ? "Enter your email" : messages.join(" ")`. Must not suspend.',
+              'Rendered only while an error shows. The default is the message. For a text of your own, pass a function: `({ validity, messages }) => validity.valueMissing ? "Enter your email" : messages.join(" ")`. Must not suspend.',
           },
           ...stylingProps("FieldState"),
           renderProp("div", "FieldState"),
@@ -596,7 +631,7 @@ function NewTaskForm() {
         state={"the Field's."}
         owned={"`id` and the Field's five `data-*` attributes."}
         note={
-          'No `role` and no live region: after a submission focus moves to the field and reads the error with the description (a live region would read it twice). Add `aria-live="polite"` yourself if you want blur-time errors announced. One per Field.'
+          'Use one in each Field. It has no `role` and is not a live region, because a screen reader reads it when the focus moves to the field. If errors that appear on blur should be announced too, add `aria-live="polite"`.'
         }
       />
 
@@ -609,26 +644,26 @@ function NewTaskForm() {
             name: "action",
             type: "string | ((formData: FormData) => unknown)",
             description:
-              "A Server Function, a `useActionState` dispatch or a client function, rendered unwrapped (progressive enhancement) and run by the Form in its own transition after hydration. A string is a navigating form.",
+              "A Server Function, the dispatch function of `useActionState`, or a function of your own. The Form runs it in a transition. Before hydration, the form submits to the Server Function natively. With a string, the form navigates.",
           },
           {
             name: "errors",
             type: "FormErrors",
             description:
-              "`Record<string, string | readonly string[] | null | undefined>` keyed by field name. Shown on the matching Field, written into its control's validity (the same value cannot be resubmitted), dismissed by its next edit, re-armed by the next settled submission.",
+              "Errors of fields: `Record<string, string | readonly string[] | null | undefined>`, by the `name` of the field. The Field with this name shows the error until the user edits it, and the form cannot be submitted until then.",
           },
           {
             name: "error",
             type: "FieldErrorValue",
             description:
-              "A form-level error: a failure that is not about one field (usually `state.error`). Shown by `Form.Error` and announced when a submission settles. Never written into a control's validity, so the same values can be submitted again. While it is not empty the form is not reset and a `Dialog.Form` stays open. See [Form-level errors](#form-level-errors).",
+              "An error that is not about one field, usually `state.error`. `Form.Error` shows it, and it is announced after the submission. It does not block the next submit. While it is not empty, the form is not reset and a `Dialog.Form` stays open. See [Form-level errors](#form-level-errors).",
           },
           {
             name: "autoReset",
             type: "boolean",
             default: "true",
             description:
-              "Reset the form when a submission the Form ran settles with no error: no non-empty entry in `errors` (one hidden because the user replaced the value still counts) and an empty `error`. `false`: never.",
+              "Resets the form after a submission without errors, which means that `errors` and `error` are empty. With `false`, the form is never reset.",
           },
           {
             name: "method",
@@ -643,7 +678,7 @@ function NewTaskForm() {
         state={"`FormRootState` is `{ pending }`."}
         owned={"`action`, `method` (except with a string `action`), `onSubmit`, `data-pending`."}
         note={
-          "`noValidate` and `onReset` pass through. A `render` element's own `onSubmit` runs first; calling `preventDefault()` in it cancels the submission."
+          "`noValidate` and `onReset` pass through. An `onSubmit` on the `render` element runs first. If it calls `preventDefault()`, the form is not submitted."
         }
       />
 
@@ -657,7 +692,7 @@ function NewTaskForm() {
             type: "boolean",
             default: "false",
             description:
-              "Native `disabled`; owned, so a `render` element cannot re-enable it. Never set by the library while pending. Native also with a component `render` (assumed to render a submit button: only native `disabled` stops a submitter before hydration). With a host element of another tag (`render={<a />}`), `aria-disabled=\"true\"` instead and the click is cancelled. A click runs no `onClick`, a `render` element's included, and is cancelled; a `render` element's `disabled` disables the part too ([unavailable parts](/concepts/render#unavailable)).",
+              'Native `disabled`. The library never sets it during a submission. A `render` element that is not a button, such as `<a>`, gets `aria-disabled="true"` instead. A click does nothing and runs no `onClick`. A `disabled` on the `render` element works too ([unavailable parts](/concepts/render#unavailable)).',
           },
           ...functionProps("FormSubmitState"),
           renderProp("button", "FormSubmitState"),
@@ -665,12 +700,12 @@ function NewTaskForm() {
       />
       <PartFacts
         state={
-          "`FormSubmitState` is `{ pending, disabled }`; `pending` is `useFormStatus().pending` of the enclosing form, so it works in any React form (`Dialog.Form`, a plain `<form action>`)."
+          "`FormSubmitState` is `{ pending, disabled }`. `pending` is `true` while the form around the button is being submitted. This works in any React form, also in a `Dialog.Form` or a plain `<form action>`."
         }
-        owned={
-          '`type` (`"submit"`, on a `<button>`), `disabled`, `aria-disabled` (a host element other than `<button>` / `<input>`), `onClick` (while disabled), `data-pending`, `data-disabled`. To tell submit buttons apart, read the submitter\'s `name` / `value` in the `FormData`.'
+        owned={"`type`, `disabled`, `aria-disabled`, `onClick`, `data-pending`, `data-disabled`."}
+        note={
+          "`name`, `value` and `formAction` pass through. If a form has several submit buttons, give each a `name` and a `value`, and read them from the `FormData`."
         }
-        note={"`name`, `value` and `formAction` pass through."}
       />
 
       <h4>
@@ -683,7 +718,7 @@ function NewTaskForm() {
             type: "ReactNode | ((state: FormErrorState) => ReactNode)",
             default: 'messages.join(" ")',
             description:
-              "Rendered only while `Form.Root error` has a message. A function gets the state. Must not suspend.",
+              "Rendered only while the `error` of the `Form.Root` has a message. The default is the message. A function receives the state. Must not suspend.",
           },
           ...stylingProps("FormErrorState"),
           renderProp("div", "FormErrorState"),
@@ -691,11 +726,11 @@ function NewTaskForm() {
       />
       <PartFacts
         state={
-          "`FormErrorState` is `{ messages, pending }`; `messages`: `Form.Root error`, normalised (never empty while the part renders); `pending`: the enclosing form's submission is in flight."
+          "`FormErrorState` is `{ messages, pending }`. `messages` has the messages of the `error`. `pending` is `true` while the form is being submitted."
         }
         owned={"`data-pending`."}
         note={
-          "Throws outside a `Form.Root`. No `role` and no live region: while it is mounted the Form announces the messages with `ariaNotify()` at each settle. `id` is yours (nothing references the part)."
+          "Throws outside a `Form.Root`. It has no `role` and is not a live region, because the Form announces the messages itself after each submission."
         }
       />
 
@@ -718,60 +753,62 @@ function NewTaskForm() {
           [
             "`aria-disabled`",
             "Form.Submit",
-            "`disabled` with a `render` element that cannot be natively disabled (`<a>`).",
+            "A `disabled` button that is rendered as another element, such as `<a>`.",
           ],
           [
             "`data-pending`",
             "every Field part, Form.Root, Form.Submit, Form.Error",
-            "The form's submission is in flight. A FUNSTACK control inside keeps its own `data-pending` for its own action.",
+            "The form is being submitted. A FUNSTACK control inside the Field has its own `data-pending` for its own action.",
           ],
           [
             "`:user-invalid`, `:user-valid`",
             "the control",
-            "The platform's; work before hydration. `data-invalid` adds server errors and the parts that are not the control.",
+            "The browser's own states, which also work before hydration. `data-invalid` also covers server errors, and is on the other parts too.",
           ],
         ]}
       />
 
       <h3 id="keyboard-and-aria">Keyboard and ARIA</h3>
       <p>
-        Nothing beyond the platform: Tab order is the DOM's, Enter in a text field submits, a click
-        on the label focuses or activates the control. After a failed attempt, assistive technology
-        hears the control, "invalid entry", the description and the error, in that order.{" "}
-        <code>aria-errormessage</code> is not used: VoiceOver does not announce it, and{" "}
-        <code>aria-describedby</code> works in every screen reader.
+        The keyboard works as in any form. Tab moves through the fields, Enter in a text field
+        submits, and a click on the label focuses the control or activates it.
+      </p>
+      <p>
+        After a failed attempt to submit, a screen reader reads the control, "invalid entry", the
+        description and the error, in this order. The library uses <code>aria-describedby</code> for
+        this and not <code>aria-errormessage</code>, which VoiceOver does not announce.
       </p>
 
       <BehaviourSection
         id="transition-types"
-        summary={"None: no part adds transition types or takes a `transition` prop."}
+        summary={"None. No part adds transition types or has a `transition` prop."}
       />
 
       <BehaviourSection
         id="optimistic-and-pending"
         summary={
-          "A Form with a function `action` runs it in its own transition: `data-pending` is on the form, on `Form.Submit` and on every Field part while the submission is in flight. A Field's display state (whether its error shows) is updated urgently from the DOM event (after an edit, once the event has been dispatched), not in a transition."
+          "A `Form.Root` runs its action in a transition. The form, `Form.Submit` and every part of its Fields have `data-pending` during the submission.\n\nAn error at a field appears and disappears at once, not in a transition."
         }
       />
 
       <BehaviourSection
         id="suspense"
         summary={
-          "The submission's pending state includes the Suspense wait of what the result re-renders. Content inside `Field.Error` must not suspend."
+          "The submission is pending until suspended content that its result renders is ready. Content inside a `Field.Error` must not suspend."
         }
       />
 
       <BehaviourSection
         id="browser-owned-state"
         summary={
-          "Validity is the browser's: native constraint validation, `:user-invalid` and the browser's validation message; `data-invalid` adds server errors."
+          "The browser validates and has the messages. `:user-invalid` decides when an error shows. `data-invalid` also covers server errors."
         }
       />
 
       <BehaviourSection
         id="before-hydration"
         summary={
-          "The browser validates and shows its bubble, and the form posts to the Server Function (React's progressive enhancement). A group control's label carries `for` until hydration."
+          "The browser validates and shows its own message bubbles. The form submits to the Server Function."
         }
       >
         <h4>From a Server Component</h4>
@@ -798,14 +835,14 @@ export function Subscribe() {
   );
 }`}</CodeBlock>
         <p>
-          Every part may be rendered from a Server Component with serialisable props. Before
-          hydration the browser validates and shows its bubble, and the form posts to the Server
-          Function; the ids, <code>aria-describedby</code> and <code>aria-invalid="false"</code> are
-          in the server HTML. A group control's label carries <code>for</code> until hydration
-          replaces it with the group's <code>aria-labelledby</code>. The server HTML references the
-          label, description and error ids whether or not those parts are rendered (the server
-          cannot know about a part rendered after the control); hydration removes a reference whose
-          part is not there.
+          A Server Component can render every part, as long as the props can be serialized. The ids,{" "}
+          <code>aria-describedby</code> and <code>{'aria-invalid="false"'}</code> are in the server
+          HTML. Before hydration, the browser validates and shows its own message bubbles, and the
+          form submits to the Server Function.
+        </p>
+        <p>
+          The server HTML points to a label, a description and an error even if you do not render
+          them. Hydration removes these references.
         </p>
       </BehaviourSection>
 
@@ -823,26 +860,28 @@ select.control   { field-sizing: content; }
 form[data-pending]           { cursor: progress; }
 .submit[data-pending]        { pointer-events: none; }   /* your "no double submit" */`}</CodeBlock>
       <p>
-        <code>field-sizing: content</code> (Chrome 123, Safari 26.2, Firefox 152) makes a textarea
-        or a text input size to its content. Tailwind:{" "}
+        With <code>field-sizing: content</code> (Chrome 123, Safari 26.2, Firefox 152), a textarea
+        or a text input is as large as its content. In Tailwind, use{" "}
         <code>data-invalid:border-red-500 data-pending:opacity-70 field-sizing-content</code>.
       </p>
       <h4 id="reserve-error-space">Reserve space for the error</h4>
       <p>
-        <code>Field.Error</code> is rendered only while an error is shown, and an error can appear
-        when the field loses focus. Losing focus is often the first half of a click on the submit
-        button: the press moves focus to the button, the error appears above it and pushes it down,
-        and the release lands on something else. The browser then fires <code>click</code> on the
-        nearest element that contains both the press and the release (
-        <a href="https://developer.mozilla.org/en-US/docs/Web/API/Element/click_event">MDN</a>), not
-        on the button, so nothing is submitted. This happens with any validation shown on blur. Keep
-        the error from moving what follows it: reserve its line, and place the error in it.
+        An error can appear when a field loses the focus, and this can make the user's click on the
+        submit button fail. The press on the button moves the focus. The error appears above the
+        button and pushes it down, and the release is no longer on the button. The browser then
+        sends the <code>click</code> to an element that contains both places (
+        <a href="https://developer.mozilla.org/en-US/docs/Web/API/Element/click_event">MDN</a>), so
+        nothing is submitted.
+      </p>
+      <p>
+        This can happen with every validation on blur. To avoid it, reserve a line for the error, so
+        that it moves nothing:
       </p>
       <CodeBlock language="css">{`.field { position: relative; padding-block-end: 1.5em; }   /* room for one line */
 .error { position: absolute; inset-inline: 0; inset-block-end: 0; }`}</CodeBlock>
       <p>
-        A message longer than one line overflows the reserved line and covers what follows: size the
-        padding for your longest message.
+        A message that needs more than one line covers what follows it, so make the space large
+        enough for your longest message.
       </p>
 
       <h3 id="recipes">Recipes</h3>
@@ -852,59 +891,57 @@ form[data-pending]           { cursor: progress; }
       </Example>
       <ul>
         <li>
-          Inside a <code>Field.Root</code> the control's <code>id</code> belongs to the Field (so{" "}
-          <code>Field.Label</code> can point at it); <code>name</code>, <code>required</code> and{" "}
-          <code>disabled</code> default from the Field.
+          <strong>
+            Do not give the control an <code>id</code>.
+          </strong>{" "}
+          Inside a <code>Field.Root</code>, the Field sets it. <code>name</code>,{" "}
+          <code>required</code> and <code>disabled</code> can come from the Field too.
         </li>
         <li>
-          The <a href="/concepts/action-props#form-channel">two channels</a> stay separate: a
-          control's own action (the Switch above saves on its own) gives <em>it</em>{" "}
-          <code>data-pending</code>; the form's submission gives the Field <code>data-pending</code>
-          , never the control.
+          <strong>
+            The <a href="/concepts/action-props#form-channel">two pending states</a> are separate.
+          </strong>{" "}
+          If a control has its own action, like the Switch above, <em>it</em> has{" "}
+          <code>data-pending</code> while that action runs. The parts of the Field have{" "}
+          <code>data-pending</code> while the form is being submitted.
         </li>
         <li>
-          Combobox: the <code>Combobox.Input</code> is the control, the hidden input takes the
-          Field's <code>name</code>, and the listbox is named by <code>Field.Label</code> when no{" "}
-          <code>Combobox.Label</code> is rendered. <code>validate</code> reads the selection (the
-          hidden input), and picking an option counts as an edit: it re-runs <code>validate</code>{" "}
-          and dismisses a server error, like typing.
+          <strong>Combobox.</strong> The <code>Combobox.Input</code> takes the place of{" "}
+          <code>Field.Control</code>. The <code>Field.Label</code> also names the listbox.{" "}
+          <code>validate</code> receives the selection, not the typed text. Picking an option counts
+          as an edit.
         </li>
         <li>
-          MultiSelect: the Trigger (a <code>{"<button>"}</code>) is the control;{" "}
-          <code>Field.Label</code> focuses it instead of clicking it, as a label does for a{" "}
-          <code>{"<select>"}</code>. Its validity is a hidden <code>{"<select>"}</code>'s, which
-          shows no browser bubble, so <code>Field.Error</code> is where a <code>required</code>{" "}
-          message appears (<a href="/components/multi-select#forms">MultiSelect forms</a>).
+          <strong>MultiSelect.</strong> The Trigger takes the place of <code>Field.Control</code>,
+          and a click on the <code>Field.Label</code> focuses it. For <code>required</code>, the
+          browser shows no message, so use a <code>Field.Error</code> (
+          <a href="/components/multi-select#forms">MultiSelect forms</a>).
         </li>
         <li>
-          NumberField: the visible text input is the control (labelled, described, focused), while
-          its validity is the hidden <code>&lt;input type="number"&gt;</code>'s, so{" "}
-          <code>Field.Error</code>'s function <code>children</code> can branch on{" "}
-          <code>validity.stepMismatch</code>, <code>rangeUnderflow</code> or{" "}
-          <code>rangeOverflow</code>:{" "}
+          <strong>NumberField.</strong> The visible input takes the place of{" "}
+          <code>Field.Control</code>. In the function <code>children</code> of a{" "}
+          <code>Field.Error</code>, you can use the number rules:{" "}
           <code>
             {
               '{({ validity, messages }) => validity.stepMismatch ? "Enter a multiple of six." : messages.join(" ")}'
             }
           </code>
-          . <code>validate</code> reads the committed number, never a half-typed draft.
+          . <code>validate</code> receives the committed number, never a text that the user is still
+          typing.
         </li>
         <li>
-          "Submit on change":{" "}
-          <code>{"checkedChangeAction={() => formRef.current?.requestSubmit()}"}</code> goes through
-          the Form like a click. Never call <code>form.submit()</code>, which skips validation and
-          the Form.
+          <strong>To submit the form when a control changes</strong>, use{" "}
+          <code>{"checkedChangeAction={() => formRef.current?.requestSubmit()}"}</code>. Do not call{" "}
+          <code>form.submit()</code>, which skips the validation and the Form.
         </li>
       </ul>
 
       <h4 id="fieldset">Fields in a fieldset</h4>
       <p>
-        There is no Fieldset part: a set of Fields with a common caption is the native{" "}
-        <code>&lt;fieldset&gt;</code>, which already names the group (<code>&lt;legend&gt;</code>),
-        describes it (<code>aria-describedby</code>) and disables every native control inside it.
-        Every FUNSTACK form control has a native element, so <code>&lt;fieldset disabled&gt;</code>{" "}
-        reaches them all: they leave the <code>FormData</code>, skip validation and the Tab order,
-        and the pointer surfaces (a Slider's Track, NumberField's buttons) ignore presses too.
+        There is no Fieldset part. For several Fields with a common caption, use a native{" "}
+        <code>{"<fieldset>"}</code>. Its <code>{"<legend>"}</code> names the group, its{" "}
+        <code>aria-describedby</code> describes it, and its <code>disabled</code> disables every
+        control inside it, also every FUNSTACK form control.
       </p>
       <Example file="FieldAddress.tsx" css="field.css">
         <FieldAddress />
@@ -917,71 +954,87 @@ form[data-pending]           { cursor: progress; }
 </fieldset>`}</CodeBlock>
       <ul>
         <li>
-          An inherited <code>disabled</code> is the platform's: <code>data-disabled</code> and{" "}
-          <code>state.disabled</code> stay the props'. Style it with the platform's selector, which
-          covers both sources: <code>{".field:has(.control:disabled) { opacity: .5; }"}</code>.
+          <strong>
+            A <code>disabled</code> of the fieldset does not set <code>data-disabled</code> or{" "}
+            <code>state.disabled</code>
+          </strong>{" "}
+          on the controls inside. To style both cases, use the selector of the browser:{" "}
+          <code>{".field:has(.control:disabled) { opacity: .5; }"}</code>.
         </li>
         <li>
-          Errors stay per Field. A rule over several controls is one Field's <code>validate</code>{" "}
-          (it receives the whole <code>FormData</code>); a message that belongs to no control is
-          your own element, referenced from the fieldset's <code>aria-describedby</code>.
+          <strong>Each error belongs to one Field.</strong> For a rule about several controls, use
+          the <code>validate</code> of one of them, which receives the whole <code>FormData</code>.
+          For a message that belongs to no control, render an element of your own, and point the{" "}
+          <code>aria-describedby</code> of the fieldset to it.
         </li>
         <li>
-          <a href="/components/radio-group">RadioGroup</a> and{" "}
-          <a href="/components/checkbox-group">CheckboxGroup</a> are fieldsets themselves (their{" "}
-          <code>Label</code> is the <code>&lt;legend&gt;</code>): do not wrap one in another
-          fieldset to caption it.
+          <strong>
+            A <a href="/components/radio-group">RadioGroup</a> and a{" "}
+            <a href="/components/checkbox-group">CheckboxGroup</a> are fieldsets themselves
+          </strong>
+          , with their <code>Label</code> as the <code>{"<legend>"}</code>. Do not put one in
+          another fieldset only for a caption.
         </li>
         <li>
-          Do not disable a fieldset while a submission is pending:{" "}
-          <code>{"<fieldset disabled={pending}>"}</code> drops focus from the control the user is
-          on. Mark pending with <code>form[data-pending]</code>.
+          <strong>Do not disable a fieldset during a submission.</strong> With{" "}
+          <code>{"<fieldset disabled={pending}>"}</code>, the control that the user is on loses the
+          focus. Style <code>form[data-pending]</code> instead.
         </li>
       </ul>
 
       <h4 id="disabled-or-read-only">Disabled or read-only</h4>
       <p>
-        Both lock a value; they differ in everything else. A <strong>disabled</strong> control is
-        not focusable and not submitted: the value does not count. A <strong>read-only</strong>{" "}
-        control is focusable, readable (its text selectable, its radios and chips still reachable
-        with the arrows) and submitted, and the user cannot change it. Neither dispatches for user
-        interaction, both are barred from validation, and both follow a form reset.
+        The user cannot change a disabled or a read-only control. The two differ in everything else:
       </p>
       <ul>
         <li>
-          <code>readOnly</code> is on every form value control (TextField, NumberField, OTPField,
-          Checkbox, Switch, RadioGroup, CheckboxGroup, Select, Combobox, MultiSelect, Slider) and on{" "}
-          <code>Field.Root</code>, which hands it to its control as it hands <code>disabled</code>.
-          It is the owner's prop: a single radio or box that cannot be picked is{" "}
-          <code>disabled</code>.
+          A <strong>disabled</strong> control cannot be focused, and its value is not submitted.
         </li>
         <li>
-          Where HTML has no read-only (a checkbox, a <code>&lt;select&gt;</code>, a range), the
-          control refuses the change itself and marks it with <code>aria-readonly</code>: a click is
-          cancelled, a Select disables its other options, a Slider cancels its keys, a Combobox or
-          MultiSelect does not open its popup.
+          A <strong>read-only</strong> control can be focused and read, and its value is submitted.
+        </li>
+      </ul>
+      <p>Neither is validated, and both follow a form reset.</p>
+      <ul>
+        <li>
+          <strong>
+            <code>readOnly</code> is a prop of every form control and of <code>Field.Root</code>.
+          </strong>{" "}
+          It applies to the whole control. To lock a single radio button or checkbox of a group, use{" "}
+          <code>disabled</code> on it.
         </li>
         <li>
-          Style it with <code>[data-readonly]</code>, on every control and every Field part.{" "}
-          <code>:read-only</code> matches every element that is not editable (a checkbox, a{" "}
-          <code>div</code>), so it tells nothing outside a text input.
+          <strong>Some native controls have no read-only state</strong>, such as a checkbox, a{" "}
+          <code>{"<select>"}</code> or a slider. The library then blocks the change itself and
+          renders <code>aria-readonly</code>. A Combobox or a MultiSelect does not open its listbox.
         </li>
         <li>
-          A read-only control never blocks a submission: its native <code>required</code> is not
-          rendered, and <code>validate</code> or a server error do not enter its validity. A server
-          error for it is still shown.
+          <strong>
+            Style it with <code>[data-readonly]</code>
+          </strong>
+          , which is on every control and every part of the Field. Do not use{" "}
+          <code>:read-only</code>, which also matches elements that are never editable, such as a
+          checkbox or a <code>{"<div>"}</code>.
         </li>
         <li>
-          <code>disabled</code> wins when both are set. A <code>&lt;fieldset&gt;</code> has no{" "}
-          <code>readonly</code>: lock a group of Fields with <code>readOnly</code> on each.
+          <strong>A read-only control never blocks a submit</strong>, not even with{" "}
+          <code>required</code>, <code>validate</code> or a server error. The server error is still
+          shown.
+        </li>
+        <li>
+          <strong>
+            If both are set, <code>disabled</code> wins.
+          </strong>{" "}
+          A <code>{"<fieldset>"}</code> has no <code>readonly</code>. To lock several Fields, set{" "}
+          <code>readOnly</code> on each.
         </li>
       </ul>
 
       <h4 id="textarea">A textarea that grows</h4>
       <p>
-        A textarea is <code>{"Field.Control render={<textarea />}"}</code>; textarea-only props (
-        <code>rows</code>, <code>wrap</code>) go on the render element. It grows with its content
-        through CSS, so there is no <code>autoSize</code> prop (the notes in the example above):
+        A textarea is a <code>Field.Control</code> with <code>{"render={<textarea />}"}</code>. Put
+        props such as <code>rows</code> and <code>wrap</code> on that element. To make it grow with
+        its content, use CSS, as for the notes in the example above:
       </p>
       <CodeBlock>{`<Field.Root name="notes">
   <Field.Label>Delivery notes</Field.Label>
@@ -991,12 +1044,13 @@ form[data-pending]           { cursor: progress; }
 
       <h4 id="field-control-alone">Field.Control on its own</h4>
       <p>
-        Outside a <code>Field.Root</code>, <code>Field.Control</code> renders the plain native
-        control: <code>id</code>, <code>name</code>, <code>disabled</code> and <code>required</code>{" "}
-        pass through, and nothing is added. For a direct call site write the native element (
-        <code>{'<input type="search" aria-label="Search">'}</code>); the standalone form is for your
-        own styled input built on <code>Field.Control</code>, which then works in a form field and
-        in a search box or a table cell alike:
+        Outside a <code>Field.Root</code>, a <code>Field.Control</code> is a plain native control,
+        and the library adds nothing to it. For a single place, write the native element instead:{" "}
+        <code>{'<input type="search" aria-label="Search">'}</code>.
+      </p>
+      <p>
+        <code>Field.Control</code> on its own is useful if you build a styled input with it. That
+        input then works in a form field, in a search box and in a table cell:
       </p>
       <CodeBlock>{`function TextInput(props: FieldControlProps) {
   return <Field.Control {...props} className={(s) => (s.invalid ? "input invalid" : "input")} />;
@@ -1010,43 +1064,37 @@ form[data-pending]           { cursor: progress; }
 <label htmlFor="q">Search</label>
 <TextInput id="q" type="search" />               {/* the plain <input>, state never invalid */}`}</CodeBlock>
       <p>
-        Outside a Field the function props receive a <code>FieldState</code> whose{" "}
-        <code>disabled</code> and <code>required</code> are the control's own props (as inside a
-        Field), so <code>{"className={(s) => s.disabled ? …}"}</code> works in both places;{" "}
-        <code>invalid</code>, <code>validity</code> and <code>pending</code> are constant (valid,
-        not pending: there is no validation without a Field), and no <code>data-*</code> attribute
-        is rendered. Select a plain control's validity with <code>:user-invalid</code>. A search box
-        has no Field to wire; let the query leave the urgent lane with <code>useDeferredValue</code>
-        , or use a <a href="/components/combobox">Combobox</a> when the result is a list of options.
-        The text of an input is a fact, not a request, so there is no <code>valueChangeAction</code>{" "}
-        on a text control.
+        <code>{"className={(s) => s.disabled ? …}"}</code> works in both places, because the state
+        has the <code>disabled</code>, <code>required</code> and <code>readOnly</code> of the
+        control. The rest of the state is constant outside a Field (<code>invalid</code> and{" "}
+        <code>pending</code> are <code>false</code>), and no <code>data-*</code> attributes are
+        rendered. To style an invalid control, use <code>:user-invalid</code>.
+      </p>
+      <p>
+        In a search box, read the text through <code>useDeferredValue</code>, so that slow results
+        do not block typing. If the results are a list of options, use a{" "}
+        <a href="/components/combobox">Combobox</a>. A <code>Field.Control</code> has no action of
+        its own. For a text that saves itself, use a <a href="/components/text-field">TextField</a>.
       </p>
 
       <h3 id="testing-in-jsdom">Testing in jsdom</h3>
       <p>
-        jsdom 31.1 and later implement <code>:user-invalid</code>: a submission attempt (
-        <code>form.requestSubmit()</code>, a click on a submit button) makes an invalid control
-        match it, so a test that clicks submit sees the <code>Field.Error</code> and the focus move,
-        as in a browser. jsdom sets user validity only on a submission attempt: typing into a field
-        and leaving it, which shows the error in a browser, does not show it in jsdom. Test that
-        case in a real browser (Vitest browser mode, Playwright).
+        In jsdom 31.1 and later, a test that clicks submit sees the <code>Field.Error</code> and the
+        focus move, as in a browser. One case does not work: typing an invalid value and leaving the
+        field shows no error in jsdom. Test that in a real browser, for example with Vitest browser
+        mode or Playwright.
       </p>
       <p>
-        Where the environment has no <code>:user-invalid</code> (jsdom 30 and earlier; Jest&apos;s{" "}
-        <code>jest-environment-jsdom</code> ships jsdom 26), the Field falls back to showing errors
-        after the first <code>invalid</code> event, so a test that clicks submit sees the error
-        there too. That fallback cannot tell a submission attempt from a{" "}
-        <code>checkValidity()</code> call, which shows the error as well.
+        jsdom 30 and earlier have no <code>:user-invalid</code>. Jest's{" "}
+        <code>jest-environment-jsdom</code> uses jsdom 26. The Field then shows an error after the
+        first <code>invalid</code> event, so a test that clicks submit works too. The difference is
+        that a call of <code>checkValidity()</code> also shows the error.
       </p>
       <p>
-        jsdom 31.0.x is the exception: <code>CSS.supports("selector(:user-invalid)")</code> returns{" "}
-        <code>true</code>, but the selector never matches, not even after{" "}
-        <code>requestSubmit()</code>. The Field then takes every <code>invalid</code> event for a{" "}
-        <code>checkValidity()</code> call: a submit with an invalid field renders no{" "}
-        <code>Field.Error</code> and moves no focus (nor does a blocked MultiSelect). Upgrade jsdom
-        to 31.1 or later. If you cannot, add this to your test setup file (Vitest{" "}
-        <code>setupFiles</code>, Jest <code>setupFiles</code>, or any file that runs before the
-        tests); it is the same JavaScript and TypeScript:
+        In jsdom 31.0.x, a submit with an invalid field shows no <code>Field.Error</code> and does
+        not move the focus. This version claims to support <code>:user-invalid</code>, but the
+        selector never matches. Upgrade to 31.1 or later. If you cannot, add this to a setup file of
+        your tests, such as <code>setupFiles</code> in Vitest or Jest:
       </p>
       <CodeBlock language="typescript">{`// jsdom 31.0.x claims :user-invalid support but never matches it: report it unsupported.
 if (navigator.userAgent.includes("jsdom")) {
@@ -1056,9 +1104,9 @@ if (navigator.userAgent.includes("jsdom")) {
   });
 }`}</CodeBlock>
       <p>
-        The <code>userAgent</code> check leaves a real browser alone when the file is shared with
-        browser tests. Remove the stub when you upgrade to jsdom 31.1 or later, which would
-        otherwise run the fallback instead of the real behaviour (
+        The <code>userAgent</code> check keeps a real browser unchanged, if you use the same file
+        for browser tests. When you upgrade to jsdom 31.1 or later, remove this code. Otherwise your
+        tests continue to use the older behaviour (
         <a href="https://github.com/uhyo/funstack-ui/issues/268">#268</a>).
       </p>
     </DocPage>

@@ -13,19 +13,18 @@ export function SeparatorPage() {
       description="A line between two pieces of content: an hr with aria-orientation and data-orientation, a decorative mode, and a component that is itself a Server Component."
     >
       <p className="page-intro">
-        A line between two pieces of content (WAI-ARIA <code>separator</code>). It has no state, no
-        action and nothing pending: what it adds over a bare <code>&lt;hr&gt;</code> is the vertical
-        case (<code>aria-orientation</code> plus a styling hook), the decorative case (
-        <code>role="none"</code>) and a name for your styled layer. It has no{" "}
-        <code>"use client"</code>, so a Server Component renders it.
+        A Separator is a line between two pieces of content. Compared with a bare{" "}
+        <code>{"<hr>"}</code>, it adds a vertical orientation and a decorative mode. It has no state
+        and no action. It has no <code>{'"use client"'}</code>, so a Server Component can render it
+        on the server.
       </p>
 
       <Example file="SeparatorLayout.tsx" css="separator.css">
         <SeparatorLayout />
       </Example>
       <p>
-        This example is a Server Component (no <code>"use client"</code>), and so is{" "}
-        <code>Separator</code>: the function <code>className</code> ran on the server.
+        This example is a Server Component, and so is <code>Separator</code>. The{" "}
+        <code>className</code> function ran on the server.
       </p>
 
       <BehaviourIndex />
@@ -43,10 +42,9 @@ export function SeparatorPage() {
   <a href="/docs">Docs</a>
 </nav>`}</CodeBlock>
       <p>
-        One plain component, no parts. It renders <code>&lt;hr&gt;</code>, which is void: there is
-        no <code>children</code> prop. The part writes the role itself (<code>separator</code>, or{" "}
-        <code>none</code> while <code>decorative</code>), so a <code>render</code> element of
-        another tag is a separator too.
+        A Separator renders an <code>{"<hr>"}</code>, which cannot have <code>children</code>. It
+        writes its role itself, so a <code>render</code> element with another tag is a separator
+        too.
       </p>
 
       <h3 id="props">Props</h3>
@@ -57,20 +55,20 @@ export function SeparatorPage() {
             type: '"horizontal" | "vertical"',
             default: '"horizontal"',
             description:
-              "The direction of the line itself. A vertical separator sits between things laid out in a row. Rendered as `aria-orientation` (both values) and `data-orientation`.",
+              "The direction of the line itself. For example, a vertical separator sits between things in a row. Rendered as `aria-orientation` and `data-orientation`.",
           },
           {
             name: "decorative",
             type: "boolean",
             default: "false",
             description:
-              'A visual line with no meaning: `role="none"` and no `aria-orientation`. Leave it `false` when the line marks a real break a sighted reader would describe ("the comments start here"); set it for a line that only tidies a row or a list.',
+              'A visual line with no meaning. Set it for a line that only tidies a row or a list. Leave it `false` for a break that you would describe to a reader, such as "the comments start here".',
           },
           ...stylingProps("SeparatorState"),
           {
             ...renderProp("hr", "SeparatorState"),
             description:
-              "Replace the `<hr>` (element form) or take over rendering (function form). The part writes the role, so any element is a separator (or, with `decorative`, none).",
+              "Replaces the `<hr>` (element form), or takes over the rendering (function form). The part writes the role, so any element is a separator (or, with `decorative`, none).",
           },
         ]}
       />
@@ -81,9 +79,7 @@ export function SeparatorPage() {
         owned={
           '`role` in both modes (`"separator"`, or `"none"` while `decorative`; either wins over a `render` element\'s own), `aria-orientation`, `data-orientation`, `data-decorative`.'
         }
-        note={
-          'Every other `<hr>` prop passes through, `ref` included. `role="separator"` on the default `<hr>` restates its implicit role: assistive technology reads the same thing, and `render={<div />}` stays a separator.'
-        }
+        note={"Every other `<hr>` prop passes through."}
       />
 
       <h3 id="data-attributes">Data attributes</h3>
@@ -122,16 +118,14 @@ export function SeparatorPage() {
           toolbar&apos;s) or <code>Select.Separator</code>.
         </li>
         <li>
-          Inside a listbox (<a href="/components/combobox">Combobox</a>,{" "}
-          <a href="/components/multi-select">MultiSelect</a>) a <code>separator</code> is not
-          allowed, but a <code>role="none"</code> element is:{" "}
-          <code>&lt;Separator decorative /&gt;</code> between options or groups is valid, a semantic
-          one is not.
+          Inside a listbox, such as a <a href="/components/combobox">Combobox</a> or a{" "}
+          <a href="/components/multi-select">MultiSelect</a>, use{" "}
+          <code>{"<Separator decorative />"}</code>. ARIA does not allow a separator with a meaning
+          there.
         </li>
         <li>
-          A line with a word in it ("or") is <code>render={"{<div>or</div>}"}</code>. The children
-          of a separator are presentational, so the word is not announced: right for "or", wrong for
-          anything that matters.
+          For a line with a word in it, such as "or", use <code>{"render={<div>or</div>}"}</code>.
+          The word is not announced, so do not use it for anything that matters.
         </li>
       </ul>
 
@@ -155,7 +149,7 @@ export function SeparatorPage() {
       <BehaviourSection
         id="before-hydration"
         summary={
-          "Everything: there is no behaviour. The component is itself a Server Component; rendered by one, it runs once, on the server, function `className`, `style` and `render` included."
+          "Everything works, because there is no behaviour. If a Server Component renders it, it runs once, on the server."
         }
       />
 
@@ -173,9 +167,9 @@ export function SeparatorPage() {
       </p>
       <h4>Inside a Toolbar</h4>
       <p>
-        A standalone <code>Separator</code> does not read the Toolbar&apos;s orientation (that would
-        make it a client component). It works there, but stays horizontal unless told otherwise; use{" "}
-        <code>Toolbar.Separator</code>.
+        Use <code>Toolbar.Separator</code> inside a Toolbar. A plain <code>Separator</code> does not
+        know the Toolbar's orientation, so it stays horizontal unless you set{" "}
+        <code>orientation</code>.
       </p>
     </DocPage>
   );

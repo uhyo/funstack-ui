@@ -110,7 +110,7 @@ export function BehaviourIndex() {
 
 /**
  * One of the five behaviour sections: a fixed heading and id, a link to the concept page that
- * explains the idea, a summary paragraph (rendered with {@link inline}) and any longer content.
+ * explains the idea, a summary (rendered with {@link inline}) and any longer content.
  */
 export function BehaviourSection({
   id,
@@ -118,7 +118,7 @@ export function BehaviourSection({
   children,
 }: {
   id: BehaviourId;
-  /** How this component applies the concept, in one short paragraph. */
+  /** How this component applies the concept, in short paragraphs separated by a blank line. */
   summary: string;
   children?: ReactNode;
 }) {
@@ -129,7 +129,9 @@ export function BehaviourSection({
       <p className="concept-ref">
         Concept: <a href={section.href}>{section.concept}</a>
       </p>
-      <p>{inline(summary)}</p>
+      {summary.split("\n\n").map((paragraph) => (
+        <p key={paragraph}>{inline(paragraph)}</p>
+      ))}
       {children}
     </>
   );

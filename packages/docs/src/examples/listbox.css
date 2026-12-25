@@ -5,7 +5,7 @@
 .demo-listbox {
   inline-size: 18rem;
   max-block-size: 14rem;
-  /* The consumer makes it scroll; the library scrolls the focused option into view. */
+  /* Your CSS makes it scroll. The library scrolls the focused option into view. */
   overflow: auto;
   padding: 4px;
   border: 1px solid var(--color-border);

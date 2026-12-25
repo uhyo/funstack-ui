@@ -3,7 +3,7 @@ import { Callout } from "../components/Callout.js";
 import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
-import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
+import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { SelectCountry } from "../examples/SelectCountry.js";
 import { SelectForm } from "../examples/SelectForm.js";
 import { SelectFruit } from "../examples/SelectFruit.js";
@@ -16,14 +16,14 @@ export function SelectPage() {
       description="A real <select>, progressively enhanced with customizable select (appearance: base-select): native forms, keyboard and pickers, an async valueChangeAction, optimistic selection and data-pending."
     >
       <p className="page-intro">
-        A real <code>&lt;select&gt;</code>. The platform gives it form participation,{" "}
-        <code>required</code>, autofill, typeahead, option groups, the native combobox semantics,
-        mobile pickers, and interaction before hydration. Opt into a styled picker with one CSS
-        declaration, <code>appearance: base-select</code>; the library ships the markup for it and
-        no JavaScript for the picker. What the library adds is the same as for RadioGroup: the
-        selection changes through <code>valueChangeAction</code> in a transition, with optimistic
-        feedback and <code>data-pending</code>, plus fixes for three things React gets wrong with a{" "}
-        <code>&lt;select&gt;</code>.
+        A Select is a real <code>{"<select>"}</code>. The browser provides the picker, the keyboard,
+        typeahead, forms and <code>required</code>, also on mobile and before hydration. To style
+        the picker, opt in with one CSS declaration, <code>appearance: base-select</code>.
+      </p>
+      <p>
+        The library adds <code>valueChangeAction</code>, which runs in a transition, with optimistic
+        feedback and <code>data-pending</code>. It also fixes problems that React has with a{" "}
+        <code>{"<select>"}</code>, such as options that load later.
       </p>
 
       <Example file="SelectFruit.tsx" css="select.css">
@@ -50,38 +50,35 @@ export function SelectPage() {
       <ul>
         <li>
           <strong>
-            Root is the <code>&lt;select&gt;</code> itself
-          </strong>
-          : value, form, validation, picker, keyboard and accessibility mapping all live on that
-          element. A <code>render</code> element must stay a <code>&lt;select&gt;</code>. There is
-          no open state: the picker is the browser's <code>::picker(select)</code>, opened and
-          closed with no events. Style it with <code>:open</code>.
+            Root is the <code>{"<select>"}</code> itself.
+          </strong>{" "}
+          A <code>render</code> element must also be a <code>{"<select>"}</code>. The browser owns
+          the picker and reports nothing when it opens, so there is no <code>open</code> prop. Style
+          the open state with <code>:open</code>.
         </li>
         <li>
-          <strong>Trigger and Value are optional.</strong> Without them, browsers with customizable
-          select draw their own button with the selected option's text. Add them for rich button
-          content: <code>Select.Value</code> is a <code>&lt;selectedcontent&gt;</code> into which
-          the browser copies the selected option's content. It has no <code>children</code>. The
-          Trigger must be the select's first child.
+          <strong>Trigger and Value are optional.</strong> Without them, the browser draws a button
+          with the selected option's text. Add them for rich content in the button. The browser
+          copies the content of the selected option into <code>Select.Value</code>, so it has no{" "}
+          <code>children</code>. The Trigger must be the first child of the Root.
         </li>
         <li>
-          <strong>Option content must read as plain text.</strong> Firefox (default settings) shows
-          the native select, which displays only the text. Give icons <code>aria-hidden</code> and
-          no text (an SVG, or <code>alt=""</code>), and avoid the <code>label</code> attribute:
-          Chromium names the option from it but shows the content.
+          <strong>The content of an option must make sense as plain text</strong>, because Firefox
+          shows only the text. Give an icon no text, with <code>aria-hidden</code> or{" "}
+          <code>{'alt=""'}</code>. Avoid the <code>label</code> attribute: Chromium then announces
+          the label, but shows the content.
         </li>
         <li>
           <strong>
-            Group needs <code>label</code>
+            A Group needs a <code>label</code>
           </strong>
-          : native pickers and assistive technology read the attribute. <code>GroupLabel</code> (a{" "}
-          <code>&lt;legend&gt;</code>, first child of its Group) is the rich label drawn by
-          customizable select; keep its text equal to <code>label</code>.
+          , which native pickers and assistive technology read. For rich content, add a{" "}
+          <code>GroupLabel</code> as the first child of the Group, and give it the same text.
         </li>
         <li>
-          No Popup, Positioner, Icon or Indicator parts: the picker, the arrow (
-          <code>::picker-icon</code>) and the check mark (<code>::checkmark</code>) are
-          pseudo-elements.
+          <strong>There is no part for the picker, the arrow or the check mark.</strong> Style them
+          as the pseudo-elements <code>::picker(select)</code>, <code>::picker-icon</code> and{" "}
+          <code>::checkmark</code>.
         </li>
       </ul>
 
@@ -95,27 +92,21 @@ export function SelectPage() {
             name: "value",
             type: "V",
             description:
-              'Controlled value. undefined means uncontrolled. `""` selects the placeholder option. `V` is the item value type: a declared union you pass is kept, a literal is `string` ([Typed values](/concepts/action-props#typed-values)).',
+              'Controlled value. `undefined` means uncontrolled. `""` selects the placeholder option. `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).',
           },
           {
             name: "defaultValue",
             type: "V",
             default: "the browser's choice",
             description:
-              'Initial value in uncontrolled mode, and what a form reset returns to (the latest value is mirrored into the options\' `defaultSelected`). Without it (and without `value`) the Select follows the browser: an option with `value=""`, else the first enabled option, is adopted at mount without calling the action, and a reset returns to that adopted option (a disabled `""` placeholder included). Until a pick sets the value, options that load later behind a fallback are adopted again; after one, the pick is kept.',
+              'Initial value in uncontrolled mode. A form reset returns to the latest value of this prop. Without it, the Select starts with the option that the browser selects, which is an option with `value=""` or the first enabled one. The action is not called for this. Options that load later can change it, until the user picks one.',
           },
           {
             name: "valueChangeAction",
             type: "ChangeAction<V, SelectValueChangeDetails>",
-            description: (
-              <>
-                Runs in the Root's transition whenever the selected option changes; sync, async or a
-                Server Function. Rejections reach the nearest Error Boundary and roll the selection
-                back. In engines whose closed select changes the value on every arrow press
-                (Firefox, Safari's native select) every press dispatches; the latest wins.{" "}
-                {inline(ACTION_WAITS)}
-              </>
-            ),
+            description:
+              "Runs in the Root's transition when another option is selected. May be a Server Function. If it rejects, the change is undone, and the error reaches the nearest Error Boundary. In Firefox and Safari, an arrow key can change the value while the list is closed. Every press then calls the action, and the latest call wins. " +
+              ACTION_WAITS,
           },
           {
             name: "disabled",
@@ -129,7 +120,7 @@ export function SelectPage() {
             type: "boolean",
             default: "false",
             description:
-              'The selected option stays selected, or the enclosing `Field.Root`\'s: the select stays focusable, its picker opens and its value is submitted, but every other option renders native `disabled` (with `data-disabled`), so no pick, arrow or typeahead can change it, in every engine and before hydration, and nothing dispatches. Renders `aria-readonly="true"` and `data-readonly`; native `required` is not rendered. After a form reset or a controlled change the newly selected option is the enabled one.',
+              'The user cannot change the value, but the Select stays focusable, its picker opens and its value is submitted. All other options are disabled, and nothing dispatches. The `readOnly` of the enclosing `Field.Root` has the same effect. Renders `aria-readonly="true"` and `data-readonly`. `required` is not rendered.',
           },
           {
             name: "name, required, form, autoComplete",
@@ -146,25 +137,33 @@ export function SelectPage() {
       />
       <PartFacts
         state={
-          "`SelectRootState` is `{ value, pending, disabled, readOnly, invalid }`; `value` is optimistic; `invalid` is `true` while the enclosing `Field.Root` shows an error (`data-invalid`), `false` outside a Field. The other parts receive the same object; their state types are aliases of it: `SelectTriggerState`, `SelectValueState`, `SelectGroupState`, `SelectGroupLabelState`, `SelectSeparatorState`."
+          "`SelectRootState` is `{ value, pending, disabled, readOnly, invalid }`. `value` is optimistic. `invalid` is `true` while the enclosing `Field.Root` shows an error, and always `false` outside a Field. All parts except the Option receive this object. Their state types are aliases of it: `SelectTriggerState`, `SelectValueState`, `SelectGroupState`, `SelectGroupLabelState`, `SelectSeparatorState`."
         }
         owned={
           "`value`, `disabled`, `aria-readonly` (while read-only), `onChange`, `data-pending`, `data-disabled`, `data-readonly`; `required` while read-only (not rendered). Inside a `Field.Root` also `id`, `name`, `required`, `aria-invalid`, `aria-describedby` and `data-invalid`."
         }
         note={
-          "`multiple` and `size` are not accepted (a type error; `multiple` is dropped with a development warning): for several values see [Several values](#several-values). `id`, `aria-*`, `onFocus` and other select props pass through. In development a `<select>` with no accessible name (no `<label>`, `Field.Label`, `aria-label` or `aria-labelledby`) logs a warning."
+          "`multiple` and `size` are not accepted: see [Several values](#several-values). `id`, `aria-*`, `onFocus` and other select props pass through. In development, a Select with no accessible name logs a warning. Name it with a `<label>`, a `Field.Label`, `aria-label` or `aria-labelledby`."
         }
       />
       <p>
-        <code>SelectValueChangeDetails</code>: <code>{"{ reason, valid, event }"}</code>.{" "}
-        <code>valid</code>: the Select would be valid with the requested value (
-        <code>required</code> and the empty option, the Field's <code>validate</code>; see{" "}
-        <a href="/components/field#details-valid">details.valid</a>). <code>reason</code> is{" "}
-        <code>"activate"</code> for a pick (pointer, keyboard, typeahead or autofill;{" "}
-        <code>event</code> is the native <code>change</code>) and <code>"platform"</code> for a form
-        reset (<code>event</code> is the <code>reset</code> event) or a pick made before hydration
-        (no event).
+        The details of <code>valueChangeAction</code> are <code>SelectValueChangeDetails</code>:{" "}
+        <code>{"{ reason, valid, event }"}</code>.
       </p>
+      <ul>
+        <li>
+          <code>reason</code> is <code>{'"activate"'}</code> when the user picked an option.{" "}
+          <code>event</code> is then the native <code>change</code> event.
+        </li>
+        <li>
+          <code>reason</code> is <code>{'"platform"'}</code> for a form reset, with the{" "}
+          <code>reset</code> event, and for a pick made before hydration, with no event.
+        </li>
+        <li>
+          <code>valid</code> says whether the requested value passes validation: see{" "}
+          <a href="/components/field#details-valid">details.valid</a>.
+        </li>
+      </ul>
 
       <h4>
         <code>Select.Trigger</code>
@@ -184,7 +183,7 @@ export function SelectPage() {
           '`type` (always `"button"`), `data-pending`, `data-disabled`, `data-readonly`, `data-invalid`.'
         }
         note={
-          "Must be the select's first child. Engines without customizable select keep the `<button>` in the DOM but do not show it (they draw their native select), so a spinner inside it also needs a `select[data-pending]` style. Its `<selectedcontent>` stays empty there, so axe reports `button-name` on it (Firefox): exclude it from axe runs in those engines ([Browser notes](#browser-notes))."
+          "Must be the first child of the Root. A browser without the styled picker does not show it, so a spinner inside it also needs a style on `select[data-pending]`. The hidden button can fail an automated accessibility check: see [Browser notes](#browser-notes)."
         }
       />
 
@@ -203,7 +202,7 @@ export function SelectPage() {
           "`children` (none: the browser fills the element), the hydration-related props of that content, and the Root state's `data-pending`, `data-disabled`, `data-readonly`, `data-invalid`."
         }
         note={
-          "The browser copies the selected option's content in on every selection change, and the parser does so before hydration (the element is rendered so that hydration accepts that content). The library keeps the copy fresh: when the selected option's content changes through React (a translated label, a count, the option's own function children, a Suspense boundary resolving inside it), it asks the browser to copy again. A form reset needs nothing: the browser copies the restored option itself. The copy is a snapshot: style it as `selectedcontent .icon`, not `option:checked .icon`."
+          "The browser copies the selected option's content into this part when the selection changes, also before hydration. When React changes that content, for example a count, the library asks the browser to copy it again. Style the copy with `selectedcontent .icon`, not with `option:checked .icon`."
         }
       />
 
@@ -216,7 +215,7 @@ export function SelectPage() {
             name: "value",
             type: "V",
             description:
-              "Required (React cannot infer a value from rich content). Submitted as the form value. `V` is `string` unless you pass a type argument, which checks the value ([Typed values](/concepts/action-props#typed-values)).",
+              "Required (React cannot infer a value from rich content). Submitted as the form value. Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-props#typed-values)).",
           },
           {
             name: "disabled",
@@ -230,7 +229,7 @@ export function SelectPage() {
       />
       <PartFacts
         state={
-          "`SelectOptionState` is `{ value, selected, pending, disabled, readOnly }`; `selected` is optimistic, `pending` is true on the option the user is waiting on, `disabled` includes a disabled `Select.Group`, `Root disabled` and, while the Root is read-only, every option but the selected one."
+          "`SelectOptionState` is `{ value, selected, pending, disabled, readOnly }`. `selected` is optimistic. `pending` is `true` on the option that the user is waiting for. `disabled` includes the `disabled` of the Group and of the Root."
         }
         owned={
           "`value`, `selected` (never rendered), `disabled` (also while the Root is read-only and the option is not selected), `data-selected`, `data-pending`, `data-disabled`, `data-readonly`."
@@ -299,7 +298,7 @@ export function SelectPage() {
             "`data-pending`",
             "Root, Trigger, Value, Group, GroupLabel, Separator",
             "–",
-            "`valueChangeAction` is in flight.",
+            "`valueChangeAction` is running.",
           ],
           ["`data-pending`", "Option", "–", "The option the in-flight dispatch is selecting."],
           [
@@ -312,7 +311,7 @@ export function SelectPage() {
             "`data-disabled`",
             "Root, Trigger, Value, Group, GroupLabel, Separator, Option",
             "`:disabled`",
-            "Disabled by prop (`Root disabled`, or the Field's); on an Option, by its own prop, a disabled Group or `Root disabled`, or an unselected option of a read-only Root.",
+            "Disabled by prop. On an Option, also through its Group, through the Root, or because the Root is read-only and the option is not selected.",
           ],
           [
             "`data-readonly`",
@@ -330,7 +329,7 @@ export function SelectPage() {
             "–",
             "Root",
             "`:open`, `:focus-within`",
-            "The picker is open. Browser-owned, no attribute. In Chromium focus moves to the option while open, so `select:focus-within` is the robust focus selector.",
+            "The picker is open. In Chromium, the focus moves to an option while the picker is open, so `select:focus-within` is the safest focus selector.",
           ],
           ["–", "Root", "`:required`, `:user-invalid`, `:valid`", "Platform only."],
         ]}
@@ -338,9 +337,8 @@ export function SelectPage() {
 
       <h3 id="keyboard-and-aria">Keyboard and ARIA</h3>
       <p>
-        Everything is the browser's; the library installs no key handler. The engines differ, and
-        the Select's contract does not depend on them: one <code>valueChangeAction</code> per
-        committed change, with the optimistic value in the DOM.
+        The browser handles all keys, and browsers differ. The library installs no key handler. In
+        every browser, <code>valueChangeAction</code> is called once for each change.
       </p>
       <Table
         head={[
@@ -398,65 +396,60 @@ export function SelectPage() {
       />
       <ul>
         <li>
-          The select is exposed as a <code>combobox</code> with a popup; options are named from
-          their content (<code>aria-hidden</code> icons excluded), groups are <code>group</code>{" "}
-          and, in Chromium's customizable select, the separator is a <code>separator</code>. Name
-          the select with a <code>&lt;label for&gt;</code> or <code>aria-label</code>.
+          Assistive technology hears a <code>combobox</code> with a popup. The content of an option
+          is its name, without <code>aria-hidden</code> icons. Name the Select with a{" "}
+          <code>{"<label for>"}</code> or <code>aria-label</code>.
         </li>
         <li>
-          The library never moves focus, not even on rollback. A rollback is silent; add an{" "}
-          <code>aria-live</code> region if a slow action may fail.
+          The library never moves focus. A rollback is silent, so add an <code>aria-live</code>{" "}
+          region if a slow action may fail.
         </li>
         <li>
-          In Firefox and Safari's native select every arrow press is a committed change. For a
-          preference that needs no wait, do not return the promise (
-          <code>{"(next) => { void save(next); }"}</code>), or leave the value to the form submit.
+          In Firefox and Safari, each arrow press on a closed native select changes the value. If a
+          save need not make the UI wait, do not return its promise:{" "}
+          <code>{"(next) => { void save(next); }"}</code>.
         </li>
       </ul>
 
       <BehaviourSection
         id="transition-types"
         summary={
-          "`fsui-select`. No part takes a `transition` prop: the picker and the button's copy are drawn by the browser."
+          "`fsui-select`. No part has a `transition` prop, because the browser draws the picker and the button's content."
         }
       />
 
       <BehaviourSection
         id="optimistic-and-pending"
         summary={
-          "The `<select>` renders the optimistic value (a correctness requirement), so `option:checked` and `data-selected` agree. `data-pending` is on the Root and Trigger while `valueChangeAction` is in flight, and on the Option being selected."
+          "The Select shows the optimistic value, in `option:checked` and `data-selected`. `data-pending` is on the Root and the Trigger while `valueChangeAction` runs, and on the Option that is being selected."
         }
       >
-        <h4>Walkthrough</h4>
+        <h4>What happens on a pick</h4>
         <ol>
           <li>
-            Pick Banana: the browser selects it, copies it into the button and fires{" "}
-            <code>change</code>. The Root dispatches{" "}
-            <code>valueChangeAction("banana", {'{ reason: "activate" }'})</code> in its transition.
-            The Root, the Trigger and the Banana option get <code>data-pending</code>.
-          </li>
-          <li>Resolve: the value is committed (uncontrolled) and the attributes go.</li>
-          <li>
-            Reject: the optimistic value reverts, React selects the old option again (the button
-            follows), and the error reaches the nearest Error Boundary.
+            The user picks Banana, and the browser shows it in the button. The Root calls{" "}
+            <code>{'valueChangeAction("banana", { reason: "activate" })'}</code>. The Root, the
+            Trigger and the Banana option get <code>data-pending</code>.
           </li>
           <li>
-            A controlled parent vetoes by not adopting the value: the button shows Banana for the
-            action's duration, then the old option again.
+            If the action resolves, an uncontrolled Select commits the value, and{" "}
+            <code>data-pending</code> goes away.
+          </li>
+          <li>
+            If it rejects, the old option is selected again, and the error reaches the nearest Error
+            Boundary.
+          </li>
+          <li>
+            In controlled mode, you veto a pick by not adopting the value. The Select shows Banana
+            while the action runs, and then the old option again.
           </li>
         </ol>
-        <p>
-          The select shows the optimistic value because react-dom restores a controlled select's
-          options after every event (
-          <a href="/concepts/browser-owned-state#native-inputs">Native inputs</a>); a select driven
-          by committed state would snap back, button included, for the whole pending time.
-        </p>
       </BehaviourSection>
 
       <BehaviourSection
         id="suspense"
         summary={
-          "Options revealed later by a Suspense boundary or `use()` inside the Select get the value re-applied when they arrive, without a dispatch. There is no load-on-open."
+          "Options can suspend and appear later. The Select then selects the option of its value, without calling the action."
         }
       >
         <h4 id="options-that-load-later">Options that load later</h4>
@@ -464,27 +457,27 @@ export function SelectPage() {
           <SelectCountry />
         </Example>
         <p>
-          React selects options only in the select's own commit, so options revealed later by a
-          Suspense boundary or <code>use()</code> inside the select would leave the browser's first
-          option selected. The library re-applies the value when they arrive, without a dispatch.
-          Until then nothing (or the fallback) is selected and the button is empty. Use a disabled
-          fallback option, or put the whole Select inside the boundary for a skeleton. There is no
-          "load on open": a native select has no open event (use a{" "}
-          <a href="/components/combobox">Combobox</a> for that).
+          Options inside a Suspense boundary can load after the Select. Until they arrive, nothing
+          is selected and the button is empty. You can show a disabled option as the fallback, or
+          put the whole Select inside the boundary.
+        </p>
+        <p>
+          You cannot load options when the picker opens, because a native select has no event for
+          it. Use a <a href="/components/combobox">Combobox</a> for that.
         </p>
       </BehaviourSection>
 
       <BehaviourSection
         id="browser-owned-state"
         summary={
-          "The picker's open state (`:open`) is the browser's, with no attribute and no action. The browser selects an option before any JavaScript runs; a form reset and picks before hydration are dispatched with `reason: \"platform\"`."
+          'The browser owns the open state of the picker. There is no prop, no action and no attribute for it. The browser also selects an option before any JavaScript runs. A form reset and picks before hydration are dispatched with `reason: "platform"`.'
         }
       />
 
       <BehaviourSection
         id="before-hydration"
         summary={
-          'A native select: picking, the keyboard, typeahead, `required` and form submission work, and with `appearance: base-select` the browser copies the selected option into `Select.Value`. On hydration a changed value is reconciled with one `valueChangeAction` call (`reason: "platform"`).'
+          'Picking, the keyboard, typeahead, `required` and form submission work, because it is a native select. The browser also fills `Select.Value`. If the user changed the value before hydration, the Select calls `valueChangeAction` once, with `reason: "platform"`.'
         }
       >
         <h4>Plain HTML</h4>
@@ -502,22 +495,28 @@ export function SelectPage() {
   </select>
 </label>`}</CodeBlock>
         <p>
-          Picking, the keyboard, typeahead, <code>required</code> and submission are the browser's.
-          The <code>appearance: base-select</code> recipes above apply to it too: a styled picker in
-          Chromium 135+ and Safari 27, the native select in Firefox. Keep the options' content plain
-          text there. Rich button content needs a <code>&lt;selectedcontent&gt;</code>, which the
-          parser fills before hydration, so a plain one in a hydrated React tree causes a hydration
-          mismatch (and <code>@types/react</code> does not type it); <code>Select.Value</code> is
-          the part that handles this.
+          The browser still provides picking, the keyboard, typeahead, <code>required</code> and
+          submission. The <code>appearance: base-select</code> styles above work here too. Only rich
+          content in the button does not: it needs a <code>{"<selectedcontent>"}</code> element,
+          which causes a hydration mismatch in plain React. Use <code>Select.Value</code> for that.
         </p>
         <p>
-          Compared with <code>Select</code>, it has no <code>valueChangeAction</code>, so no
-          transition, <code>data-pending</code> or rollback on rejection; no data attributes (use{" "}
-          <code>:checked</code> on options, <code>:open</code>, <code>:disabled</code>); no React
-          state that tracks it, and none of the library's fixes for React's form reset and
-          re-applying the selection; no options that load later behind Suspense; and no{" "}
-          <a href="/components/field">Field</a> integration.
+          Compared with <code>Select</code>, the native element lacks the following:
         </p>
+        <ul>
+          <li>
+            An action, so there is no transition, no <code>data-pending</code> and no rollback.
+          </li>
+          <li>
+            Data attributes. Use <code>:open</code>, <code>:disabled</code>, and{" "}
+            <code>:checked</code> on options.
+          </li>
+          <li>React state. A change by the user is only in the DOM.</li>
+          <li>Support for options that load later, and for React's form reset.</li>
+          <li>
+            The integration with <a href="/components/field">Field</a>.
+          </li>
+        </ul>
       </BehaviourSection>
 
       <h3 id="forms">Forms</h3>
@@ -526,23 +525,22 @@ export function SelectPage() {
       </Example>
       <ul>
         <li>
-          <strong>The value is always a string.</strong> "Nothing chosen" is the HTML placeholder: a
-          first <code>{'<Select.Option value="">'}</code>, which <code>required</code> rejects with
-          the browser's own message and <code>:user-invalid</code>. It may be <code>disabled</code>{" "}
-          so that it cannot be picked again.
+          <strong>The value is always a string.</strong> For "nothing chosen", add a first{" "}
+          <code>{'<Select.Option value="">'}</code>. With <code>required</code>, the browser rejects
+          it with its own message and <code>:user-invalid</code>. Make it <code>disabled</code> so
+          that the user cannot pick it again.
         </li>
         <li>
-          <strong>Form reset</strong> (the Reset button, <code>form.reset()</code>, or React's
-          automatic reset after the action succeeds) is one dispatch with{" "}
-          <code>reason: "platform"</code> and the <code>reset</code> event. Uncontrolled, the target
-          is the latest <code>defaultValue</code> (without one, the option adopted at mount);
-          controlled, the Root's mount-time value, offered to the parent. A disabled Select is reset
-          too.
+          <strong>A form reset</strong> is one dispatch with <code>{'reason: "platform"'}</code> and
+          the <code>reset</code> event. An uncontrolled Select returns to the latest{" "}
+          <code>defaultValue</code>, or without one to the option that it started with. For a
+          controlled Select, the action receives the value that it had when it mounted, and you
+          decide whether to adopt it. A disabled Select is reset too.
         </li>
         <li>
-          <strong>Picks before hydration</strong> (and Firefox restoring form state on reload) work
-          natively; on hydration the Root finds the DOM differs from its state and dispatches once,
-          with no event. That includes options that hydrate later inside a Suspense boundary.
+          <strong>A pick before hydration</strong>, or form state that Firefox restored on reload,
+          is dispatched once, with no event, when the Select hydrates. Options inside a Suspense
+          boundary that hydrates later are checked when they hydrate.
         </li>
       </ul>
 
@@ -556,18 +554,16 @@ export function SelectPage() {
   <SubmitButton />
 </form>`}</CodeBlock>
       <p>
-        The <a href="/concepts/action-props#form-channel">two channels</a> are independent and may
-        be combined. Every dispatch adds the view transition type <code>fsui-select</code>; no part
-        takes a <code>transition</code> prop, since the picker and the button's copy are drawn by
-        the browser. An action-less Select is a working native select before hydration, including
-        the copy into the button.
+        The Select's action and the <a href="/concepts/action-props#form-channel">form's action</a>{" "}
+        are independent, and you can use both. A Select without an action works before hydration and
+        without JavaScript.
       </p>
 
       <h3 id="styling">Styling</h3>
       <p>
-        The library ships no CSS. These recipes cover the opt-in, the button, the picker, its
-        options and an open/close animation. Engines without customizable select ignore all of it
-        except the plain properties on the select.
+        The library ships no CSS. These styles opt in to the styled picker, and cover the button,
+        the picker, its options and an animation. A browser without the styled picker ignores them,
+        except for the plain properties on the select.
       </p>
       <CodeBlock language="css">{`/* 1. Opt in to the customizable picker. Two rules: an engine that does not know
       ::picker(select) drops any rule naming it. */
@@ -614,10 +610,10 @@ selectedcontent .icon { inline-size: 1em; }          /* the copy, not the option
       </p>
       <Callout title="Safari: a Select inside a Popover or Menu">
         <p>
-          The browser positions the picker with anchor positioning and fallbacks. A WebKit bug
-          (302008) can hang a page that opens a popover with position fallbacks inside another
-          popover. If a Select inside a Popover or Menu misbehaves in Safari, turn the fallbacks
-          off: <code>{".select::picker(select) { position-try-fallbacks: none; }"}</code>.
+          A WebKit bug (302008) can hang a page that opens a popover with position fallbacks inside
+          another popover. The picker of a Select is such a popover. If a Select inside a Popover or
+          a Menu misbehaves in Safari, turn off the fallbacks:{" "}
+          <code>{".select::picker(select) { position-try-fallbacks: none; }"}</code>.
         </p>
       </Callout>
 
@@ -643,19 +639,16 @@ selectedcontent .icon { inline-size: 1em; }          /* the copy, not the option
         ]}
       />
       <p>
-        No experimental flag: the markup works everywhere and the opt-in is your CSS. Whether Safari
-        on iOS draws the styled picker in the page or the system wheel is not verified yet; the
-        value contract is the same either way (wrap the opt-in in{" "}
-        <code>@media (pointer: fine)</code> if you need the wheel). Search, free text and async
-        loading on open are <a href="/components/combobox">Combobox</a>'s job.
+        The markup works in every browser, and the styled picker is an opt-in in your CSS. If you
+        want to keep the native picker on touch devices, wrap the opt-in in{" "}
+        <code>@media (pointer: fine)</code>. For search, free text or loading on open, use a{" "}
+        <a href="/components/combobox">Combobox</a>.
       </p>
       <p>
-        Automated accessibility checks: in an engine without customizable select, the Trigger&apos;s{" "}
-        <code>&lt;button&gt;</code> is still in the DOM, with an empty{" "}
-        <code>&lt;selectedcontent&gt;</code> and no name, so axe-core reports{" "}
-        <code>button-name</code> on it (seen in Firefox). It is not shown there, and it generates no
-        box: the engine draws its native select instead. Exclude the Trigger from axe runs in those
-        engines only, so the check still covers it where it is shown:
+        An accessibility checker such as axe-core can report <code>button-name</code> on the Trigger
+        in Firefox. That browser does not show the Trigger, but it is in the DOM with no name.
+        Exclude it from the check only in browsers without the styled picker, so that the check
+        still covers it elsewhere:
       </p>
       <CodeBlock language="typescript">{`// Playwright with @axe-core/playwright
 const customizable = await page.evaluate(() => CSS.supports("appearance", "base-select"));
@@ -666,13 +659,10 @@ const { violations } = await axe.analyze();`}</CodeBlock>
       <h3 id="not-included">Not included</h3>
       <h4 id="several-values">Several values</h4>
       <p>
-        Select is the browser's control, and no stable engine has a styleable multi-select drop-down
-        yet (<code>{"<select multiple>"}</code> is still a list box). So a select for several values
-        is another component, <a href="/components/multi-select">MultiSelect</a>: the library's own
-        listbox on a popover, with the same action, pending and form conventions. It needs
-        JavaScript and does not open before hydration, which is why it is not a prop here:{" "}
-        <code>{"<Select.Root multiple>"}</code> is a type error and warns in development. When the
-        native multi drop-down ships everywhere, it is the name it will take.
+        For several values, use <a href="/components/multi-select">MultiSelect</a> or another
+        component from the list below. No browser has a styled drop-down for a{" "}
+        <code>{"<select multiple>"}</code> yet, so Select does not support <code>multiple</code>: it
+        is a type error, and logs a warning in development.
       </p>
       <ul>
         <li>
