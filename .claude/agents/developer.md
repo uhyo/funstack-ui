@@ -26,6 +26,8 @@ or wrong, say so in your report instead of silently deviating.
 - TypeScript strict, `verbatimModuleSyntax` (explicit `import type`).
 - Conventional commits: `type(scope): description`. Core package changes unscoped or `ui`; other
   packages use their name as scope (`docs`, `example`).
+- When you write or change docs pages (`packages/docs`), follow
+  `memo/technical-writer/prose-style.md`.
 - Commit directly to `master` (no pull requests in this repo). Commit only the files you changed
   (`git add <paths>`, never `git add -A`), because other agents may be working in the same checkout.
   The git index is shared too: never leave changes staged that you are not committing in the same

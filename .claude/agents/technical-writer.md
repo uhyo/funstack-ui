@@ -33,6 +33,9 @@ disagree, report it to the product owner instead of picking one.
 5. **Accuracy.** Claims about React or the platform must be verifiable (React docs, specs, MDN,
    BCD). Props tables match the TypeScript declarations in `packages/ui`.
 6. Plain, direct prose. Short sentences. No marketing tone.
+7. **Follow `memo/technical-writer/prose-style.md`** (from the user's review, #267): one point per
+   paragraph, stated first; examples and exceptions marked as such; no internals or development
+   measurements in the user's guide.
 
 ## Working mode
 
