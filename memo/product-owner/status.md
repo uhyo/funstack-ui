@@ -669,3 +669,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-25 #250 closed (shipped in beta.7, audit clean). #267 API: arch recommends keep platform + reword, keep arrays + order rule; WAITING for user.
 2026-12-25 #267 API decided by user: keep platform (reworded), keep arrays + order rule. arch-250 landing rules, writer-267 docs. dev/279 done (real bug fixed: never-shown popup lost initial focus; release note), rev-279 reviewing.
 2026-12-25 dev/279 merged (07c39260); #278 #279 closed. Unreleased: never-shown popup focus fix. Remaining: writer-267 on dev/267.
+2026-12-25 #267 merged (docs rewrite + SKILL.md + prose-style.md, agents point to it), closed. Filed #325 (script-driven opens). Unreleased: never-shown popup focus fix, docs rewrite. Next: ask user - release beta.24.
