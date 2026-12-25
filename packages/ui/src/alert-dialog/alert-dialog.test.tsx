@@ -17,7 +17,6 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { AlertHarness, alertPopup as popup } from "../__tests__/alert-dialog-harness.js";
 import type { AlertActionFn } from "../__tests__/alert-dialog-harness.js";
-import { dispatchCommand } from "../__tests__/dialog-shim.js";
 import {
   deferred,
   ErrorCatcher,
@@ -29,7 +28,10 @@ import {
   silenceErrors,
 } from "../__tests__/helpers.js";
 import { describeOverlayClosePart } from "../__tests__/overlay-close-part-suite.js";
-import { describeOverlayOpenState } from "../__tests__/overlay-open-state-suite.js";
+import {
+  describeOverlayOpenState,
+  dialogForeignOpens,
+} from "../__tests__/overlay-open-state-suite.js";
 import { Dialog } from "../dialog/index.js";
 import { AlertDialog } from "./index.js";
 import type {
@@ -80,8 +82,7 @@ describeOverlayOpenState<AlertDialogOpenChangeDetails>({
   detailsKeys: ["reason", "returnValue"],
   triggerToggles: false,
   popoverTarget: false,
-  foreignOpen: () => dispatchCommand(popup(), "show-modal", screen.getByTestId("elsewhere")),
-  foreignOpenCallsOpen: false,
+  foreignOpens: dialogForeignOpens,
   openBeforeHydration: (element) => element.setAttribute("open", ""),
   controlledOpenArgs: [],
   controlledCloseArgs: [""],
@@ -114,6 +115,26 @@ describeOverlayClosePart<AlertDialogOpenChangeDetails>({
   openStatic: async () => {
     await act(async () => popup().showModal());
   },
+});
+
+// #325: the script's open used to leave the dialog open outside library state, and the Trigger
+// click then adopted it as it was, non-modal.
+describe("a script's show() (#325)", () => {
+  it("then a Trigger click: the alert dialog is modal and Escape's close request works", async () => {
+    const user = setupUser();
+    const fact = vi.fn<AlertActionFn>();
+    render(<AlertHarness mode="uncontrolled" fact={fact} />);
+    await act(async () => popup().show());
+    await user.click(trigger());
+    await flushTasks(2);
+    expect(popup().open).toBe(true);
+    expect(popup().matches(":modal")).toBe(true);
+    expect(screen.getByTestId("content")).toBeInTheDocument();
+    await act(async () => popup().requestClose());
+    await flushTasks(2);
+    expect(popup().open).toBe(false);
+    expect(fact).toHaveBeenCalledTimes(1);
+  });
 });
 
 /** A minimal AlertDialog; `popup` and `children` replace the defaults. */

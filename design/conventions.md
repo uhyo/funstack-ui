@@ -4722,7 +4722,7 @@ HTML (the content is in it), the markup, `state.open` (`false`), the props types
    | Change | `reason` |
    | --- | --- |
    | An open by an element that names the popup: the Trigger (an invoker button here), another invoker, interest; the non-modal Dialog Trigger's own `show()` | `"activate"` (library mode routes or dispatches each of these as an `"activate"` request) |
-   | An open with no such element: a script's `showPopover()`, `showModal()` or `show()` (3.9.18 item 3, read from the open's `ToggleEvent.source`) | `"platform"` (library mode routes it as a `"platform"` request) |
+   | An open with no such element: a script's `showPopover()`, `showModal()` or `show()` (3.9.18 item 3) | `"platform"` (library mode routes it as a `"platform"` request) |
    | The popup found open when the Popup mounts (opened before hydration) | `"platform"` |
    | A close by an invoker button (the Trigger of a popover pressed again, a Close part, a `popovertarget` / `commandfor` button of the consumer's), by a `method="dialog"` form, or by a Close part after its own `action` settled | `"activate"` |
    | Every other close: Escape, light dismiss, lost interest, focus leaving a navigation panel, another popover or a modal dialog hiding it, a script, the layer or boundary around it hiding (3.9.16.6) | `"dismiss"` |
@@ -4731,10 +4731,10 @@ HTML (the content is in it), the markup, `state.open` (`false`), the props types
    the `submit` of a `method="dialog"` form (both recorded in JS-free mode for Dialog), and the
    closing `ToggleEvent.source` of a popover (a `popovertarget` button; an `interestfor` source
    is a lost-interest hide, a dismissal). Escape, light dismiss and a script are not told
-   apart: all are `"dismiss"`, as in library mode. An open's reason is read from the `source`
-   of its `toggle` event (`namesPopup`, with the `command` record of 3.9.18 item 4); the
-   non-modal Dialog Trigger records `"activate"` before its own `show()`, whose event has no
-   `source`.
+   apart: all are `"dismiss"`, as in library mode. An open's reason is read at its opening
+   `beforetoggle`, as in library mode (the event's `source`, with the `command` record of 3.9.18
+   item 4), and kept for the entry at its `toggle`; the non-modal Dialog Trigger sets that record
+   before its own `show()`, whose event has no `source`.
 3. **Logged once per change, at the event that tells it.** The entry is emitted in the Popup's
    listener of the platform event, and only when the state it tells differs from the state
    last logged for this element (closed, for a new element), so no change is logged twice.

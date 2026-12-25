@@ -37,8 +37,9 @@ export interface MenuOpenChangeDetails extends ActionDetails {
    * foreign invoker.
    * `"dismiss"`: Escape, a click outside, Tab or focus leaving the menu, the pointer leaving a
    * hover-opened submenu, the parent menu closing (a submenu when the whole stack closes), script.
-   * `"platform"`: the menu was found open on mount (opened before hydration); `event` is
-   * `undefined`.
+   * `"platform"`: a script asked for the open with `showPopover()` (`event` is the cancelled
+   * `beforetoggle`), or the menu was found open on mount (opened before hydration; `event` is
+   * `undefined`).
    */
   readonly reason: ChangeReason;
 }

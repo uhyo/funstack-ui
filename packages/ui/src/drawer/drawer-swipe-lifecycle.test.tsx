@@ -136,6 +136,25 @@ describe("Drawer swipe lifetime (design 4.2)", () => {
     expect(popup()).toHaveAttribute("data-swiping");
   });
 
+  // #325, conventions 3.9.18 item 5: the open is cancelled, so it is no new showing.
+  it("a script's open dropped right after a close keeps the offset of the closing drawer", async () => {
+    const user = setupUser();
+    render(<Sheet root={{ defaultOpen: false }} />);
+    await open(user);
+    fakeSlide();
+    swipeAway();
+    expect(swipeY()).toBe("200px");
+    await act(async () => {
+      popup().close();
+      popup().showModal();
+      expect(popup().open).toBe(false);
+      expect(swipeY()).toBe("200px");
+    });
+    await flushTasks(2);
+    expect(popup().open).toBe(false);
+    expect(swipeY()).toBe("");
+  });
+
   it("unmounting the Popup during a drag or during the slide leaves nothing behind", async () => {
     const user = setupUser();
     const requestClose = vi.spyOn(HTMLDialogElement.prototype, "requestClose");

@@ -219,6 +219,9 @@ export function listenDrawerSwipe(
   const onBeforeToggle = (event: Event): void => {
     if (event.target !== dialog) return;
     if ((event as ToggleEvent).newState === "open") {
+      // Not shown: a script's open, cancelled and routed (conventions 3.9.18). The last showing
+      // may still be sliding out.
+      if (event.defaultPrevented) return;
       // A new showing: a release still waiting for its slide belongs to the previous one.
       generation++;
       closing = false;

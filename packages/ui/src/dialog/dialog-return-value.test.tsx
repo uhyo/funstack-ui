@@ -113,7 +113,7 @@ describe("Dialog: returnValue after a close with a value (#305)", () => {
     expect(fact.mock.calls[1]![1]).toMatchObject({ reason: "dismiss", returnValue: "" });
   });
 
-  it("a show before an earlier close's event: that close's fact still reads its own value", async () => {
+  it("a script's show before an earlier close's event is dropped: that close's fact reads its own value", async () => {
     const user = setupUser();
     const fact = vi.fn<ActionFn>();
     render(<Harness mode="controlled" refuseClose fact={fact} />);
@@ -123,12 +123,13 @@ describe("Dialog: returnValue after a close with a value (#305)", () => {
       popup().close("first");
       popup().showModal();
     });
-    // Not reset while that close waits for its event.
+    // Cancelled (conventions 3.9.18 item 5): not an opening, so not reset.
+    expect(popup().open).toBe(false);
     expect(popup().returnValue).toBe("first");
     await flushTasks(2);
     expect(fact).toHaveBeenCalledTimes(1);
     expect(fact.mock.calls[0]![1]).toMatchObject({ reason: "dismiss", returnValue: "first" });
-    // Reset once the event has been heard: the dialog is open with no close of its own yet.
+    // The refused fact's re-show reset it.
     expect(popup().open).toBe(true);
     expect(popup().returnValue).toBe("");
     await act(async () => popup().requestClose());

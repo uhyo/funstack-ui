@@ -47,9 +47,10 @@ export interface ComboboxOpenChangeDetails extends ActionDetails {
   /**
    * `"activate"`: typing, ArrowDown / ArrowUp / Alt+ArrowDown, the Trigger, a click on the input
    * with `openOnClick`, an accepted option (the close after it), Alt+ArrowUp, a foreign
-   * `showPopover()`; in multiple mode, a chip taking focus while an open is on its way (the cancel).
+   * invoker; in multiple mode, a chip taking focus while an open is on its way (the cancel).
    * `"dismiss"`: Escape, light dismiss, focus leaving the combobox, another top-layer element.
-   * `"platform"`: the popup was found open on mount (only script can cause it).
+   * `"platform"`: a script's `showPopover()` (`event` is the cancelled `beforetoggle`), or the
+   * popup was found open on mount (only script can cause it; `event` is `undefined`).
    */
   readonly reason: ChangeReason;
 }

@@ -19,11 +19,13 @@ import type { DialogContextValue, DialogNamespace } from "./dialog-context.js";
 /** Details passed as the second argument of `openChangeAction` and `onOpenChange`. */
 export interface DialogOpenChangeDetails extends ActionDetails {
   /**
-   * `"activate"`: the user acted on a part: Trigger (open), Close or Form submit (close).
+   * `"activate"`: the user acted on a part: Trigger (open), Close or Form submit (close); or on a
+   * foreign invoker (`event` is its `CommandEvent`).
    * `"dismiss"`: the user closed the dialog without a part: Escape, Android back, an assistive-
    * technology dismiss gesture, or a click outside (`lightDismiss` / `closedby="any"`).
-   * `"platform"`: the dialog was found open on mount (opened before hydration); `event` is
-   * `undefined`.
+   * `"platform"`: a script asked for the open with `showModal()` or `show()` (`event` is the
+   * cancelled `beforetoggle`; the Root's `modal` decides how it opens), or the dialog was found
+   * open on mount (opened before hydration; `event` is `undefined`).
    */
   readonly reason: ChangeReason;
   /**

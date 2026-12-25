@@ -71,7 +71,10 @@ import {
   trigger,
 } from "../__tests__/dialog-harness.js";
 import type { ActionFn } from "../__tests__/dialog-harness.js";
-import { describeOverlayOpenState } from "../__tests__/overlay-open-state-suite.js";
+import {
+  describeOverlayOpenState,
+  dialogForeignOpens,
+} from "../__tests__/overlay-open-state-suite.js";
 
 describeOverlayOpenState<DialogOpenChangeDetails>({
   name: "Dialog",
@@ -95,8 +98,7 @@ describeOverlayOpenState<DialogOpenChangeDetails>({
   detailsKeys: ["reason", "returnValue"],
   triggerToggles: false,
   popoverTarget: false,
-  foreignOpen: () => dispatchCommand(popup(), "show-modal", screen.getByTestId("elsewhere")),
-  foreignOpenCallsOpen: false,
+  foreignOpens: dialogForeignOpens,
   openBeforeHydration: (element) => element.setAttribute("open", ""),
   controlledOpenArgs: [],
   controlledCloseArgs: [""],
@@ -1672,14 +1674,11 @@ describe("Dialog", () => {
     });
   });
 
-  // A native open that lands between a close's `beforetoggle` and its `close` event (a foreign
-  // `show()` in the same task as the close) does not end the close's wait (`awaitingClose`,
-  // design 2.5): HTML queues the `close` event whatever follows, and that event ends the wait a
-  // task later; nothing reads the flag while the dialog is shown. #157 review M3 saw an open's
-  // `beforetoggle` end the wait only by losing the `close` event to a remount, which is #159 (the
-  // remount now ends the wait itself: the rows with a foreign `show()` are in its block below).
-  describe("a native open between a close and its close event", () => {
-    it("a dismissal and a foreign show(): the close event ends the wait, the Trigger opens again", async () => {
+  // A script's `show()` between a close's `beforetoggle` and its `close` event (the same task) is
+  // cancelled and dropped (conventions 3.9.18 item 5); its opening `beforetoggle` does not end the
+  // close's wait (`awaitingClose`, design 2.5): the `close` event does, a task later.
+  describe("a script's show() between a close and its close event", () => {
+    it("after a dismissal: the close event ends the wait, the Trigger opens again", async () => {
       const user = setupUser();
       const fact = vi.fn<ActionFn>();
       render(<Harness mode="uncontrolled" modal={false} fact={fact} />);
@@ -1688,8 +1687,7 @@ describe("Dialog", () => {
       first.close();
       first.show();
       await flushTasks(2);
-      // The dismissal's `close` event arrived (on the same element) and was reported; the library
-      // follows the fact and closes the foreign open.
+      // The dismissal's `close` event arrived (on the same element) and was reported.
       expect(popup()).toBe(first);
       expect(fact).toHaveBeenCalledTimes(1);
       expect(fact).toHaveBeenCalledWith(false, expect.objectContaining({ reason: "dismiss" }));
@@ -1711,14 +1709,14 @@ describe("Dialog", () => {
   describe("a remount during a close (#159)", () => {
     const withTransition = { transition: { default: "none" } } as const;
 
-    it("a dismissal and a foreign show(): the dismissal is reported, as without the remount", async () => {
+    it("a dismissal and a script's show(): the dismissal is reported, as without the remount", async () => {
       const user = setupUser();
       const fact = vi.fn<ActionFn>();
       const { rerender } = render(<Harness mode="uncontrolled" modal={false} fact={fact} />);
       await openThroughTrigger(user);
       const first = popup();
-      // One task: a script dismissal (`beforetoggle` now, `close` queued), a foreign `show()`,
-      // and a render that remounts the element before the `close` event runs.
+      // One task: a script dismissal (`beforetoggle` now, `close` queued), a script's `show()`
+      // (dropped, conventions 3.9.18 item 5), and a render that remounts the element before the `close` event runs.
       first.close();
       first.show();
       rerender(<Harness mode="uncontrolled" modal={false} fact={fact} popup={withTransition} />);
@@ -1734,7 +1732,7 @@ describe("Dialog", () => {
       expect(content()).not.toBeNull();
     });
 
-    it("a library close and a foreign show(): the hold is released once the dialog is hidden", async () => {
+    it("a library close and the open attribute written: the hold is released once the dialog is hidden", async () => {
       const user = setupUser();
       let setOpen!: (open: boolean) => void;
       const outside = (set: (open: boolean) => void) => {
@@ -1745,11 +1743,11 @@ describe("Dialog", () => {
       await openThroughTrigger(user);
       const first = popup();
       // A controlled close: the close commit holds the content (no `transition`, design 4.4) and
-      // its apply effect calls `close()`; a foreign `show()` follows in the same task.
+      // its apply effect calls `close()`; a script writes the attribute in the same task.
       const nativeClose = first.close.bind(first);
       vi.spyOn(first, "close").mockImplementation((returnValue) => {
         nativeClose(returnValue);
-        first.show();
+        first.setAttribute("open", "");
       });
       act(() => setOpen(false));
       expect(first.open).toBe(true);

@@ -1235,7 +1235,9 @@ popup.current.showModal();
    `command` event fires before it in the same task, in every engine. The mark is consumed by
    that `beforetoggle` and cleared by a `setTimeout(0)` otherwise (a command another listener
    prevented). It exists for the shadow-tree case of item 9; elsewhere the `source` test
-   already answers.
+   already answers. In JS-free mode two more places set it, for the event log (item 12): a
+   dialog's `command` listener, for a `show-modal` at a closed dialog, and the non-modal Dialog
+   Trigger, right before its own `show()`.
 5. **While something is pending or under way** (measured for the popover parts,
    `probes-325/output-b.txt`; a dialog follows the same Root logic):
 
@@ -1260,7 +1262,7 @@ popup.current.showModal();
    | The Popup | What happens |
    | --- | --- |
    | Mounted with its listeners, in a library layer that is opening or not shown yet | routed. Committed `true`; the popup is shown right after the layer's show (`nested-popups.md` 1) |
-   | Hidden by a boundary: the `keepMounted` content of a closed layer, a hidden `<Activity>`, a Suspense fallback. Its ref is detached, so the Popup hears nothing | not routed: the browser performs the show. Nothing is rendered (the subtree is `display: none`), and a modal dialog still makes the page inert. At the reveal the Popup finds it open and treats it as a popup found open at mount (3.9.12): `openChangeAction(true, { reason: "platform", event: undefined })`, and the layer's show brings it back with it. Not supported: open a popup inside a closed layer through its `open` prop |
+   | Hidden by a boundary: the `keepMounted` content of a closed layer, a hidden `<Activity>`, a Suspense fallback. Its ref is detached, so the Popup hears nothing | not routed: the browser performs the show. Nothing is rendered (the subtree is `display: none`), and a modal dialog still makes the page inert. At the reveal the Popup finds it open and treats it as a popup found open at mount (3.9.12): `openChangeAction(true, { reason: "platform", event: undefined })`, and both are shown once the layer is. The library does not show the inner popup again, so a dialog a script opened inside a closed dialog stays below it in the top layer (measured in Chromium and Firefox: covered by the container, one Escape closes both), and it keeps the modality the script gave it. Not supported: open a popup inside a closed layer through its `open` prop |
    | Not mounted (the default mounting of a closed layer) | there is no element |
 
 9. **Shadow trees.** `ToggleEvent.source` and `CommandEvent.source` are retargeted against the
@@ -1300,10 +1302,13 @@ decides, when no close is under way:
 
 | Found | The library | Development error (once per Popup) |
 | --- | --- | --- |
-| Open, not known: the attribute was written | closes it with its own `close()` (the `libraryClose` marker: reported to nobody), then decides again from committed state. Committed `false`: it stays closed. Committed `true` (a Trigger click adopted the open meanwhile): it is shown again properly, by the Root's `modal`, with initial focus | ``Dialog.Popup: the dialog was opened by writing its `open` attribute. The library did not open it and has closed it. Open a Dialog through the `open` prop, a Trigger or `showModal()`.`` |
-| Closed, known: the attribute was removed | ends its record and decides from committed state: `true` shows it again (today's behaviour) | ``Dialog.Popup: the dialog's `open` attribute was removed. That hides a dialog without closing it (a modal one keeps the page inert). Close a Dialog through the `open` prop, a Close part, `close()` or `requestClose()`.`` |
+| Open, not known: the attribute was written | closes it with its own `close()` (the `libraryClose` marker: reported to nobody), then decides again from committed state. Committed `false`: it stays closed. Committed `true` (a Trigger click adopted the open meanwhile): it is shown again properly, by the Root's `modal`, with initial focus | ``Dialog.Popup: the dialog was opened by writing its `open` attribute. The library did not open it and has closed it. Open it through the `open` prop, a Trigger or `showModal()`.`` |
+| Closed, known: the attribute was removed | ends its record and decides from committed state: `true` shows it again (today's behaviour) | ``Dialog.Popup: the dialog's `open` attribute was removed. That hides a dialog without closing it (a modal one keeps the page inert). Close it through the `open` prop, Dialog.Close, `close()` or `requestClose()`.`` (`Drawer.Close`, `AlertDialog.Cancel`) |
 
 The check runs when the Popup commits, not when the attribute changes: until then the DOM is
-what the script made it. An engine that closes the dialog when the attribute is removed
+what the script made it. At mount and at a reveal the record is set from the DOM first, because
+nothing was heard before. The library's own show also makes the first check for itself: an
+attribute written by a handler that ran while the show hid the popovers around it (`dialog.md`
+2.5) is undone, and the show follows once that close's event has come. An engine that closes the dialog when the attribute is removed
 (Chromium has a flag for it) fires the closing events, and the second row is then an ordinary
 `"dismiss"` fact.

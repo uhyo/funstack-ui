@@ -459,6 +459,32 @@ export function describeOverlayEventLog<D extends OverlayDetailsLike>(
       });
     }
 
+    // 3.9.18: library mode's reasons, read from the open's event.
+    for (const { name, open } of config.foreignOpens.byScript)
+      it(`a script's ${name} is one fact entry (true, 'platform')`, async () => {
+        const { log, rows } = logger();
+        render(<Harness mode="static" log={log} />);
+        await act(async () => open());
+        expect(isOpen()).toBe(true);
+        await flushTasks(2);
+        expect(rows()).toEqual([shownFact(true, "platform")]);
+      });
+    for (const { name, open } of config.foreignOpens.byInvoker)
+      it(`${name} opens it as one fact entry (true, 'activate')`, async () => {
+        const { log, rows } = logger();
+        render(<Harness mode="static" log={log} />);
+        await act(async () => open());
+        await flushTasks(2);
+        expect(isOpen()).toBe(true);
+        expect(rows()).toEqual([shownFact(true, "activate")]);
+        // Its mark ends with it: a script's open afterwards is its own.
+        await act(async () => dismiss());
+        await flushTasks(2);
+        await act(async () => config.foreignOpens.byScript[0].open());
+        await flushTasks(2);
+        expect(rows().at(-1)).toEqual(shownFact(true, "platform"));
+      });
+
     it("a dismissal and a script's close are one fact entry each (false, 'dismiss')", async () => {
       const user = setupUser();
       const { log, rows } = logger();
@@ -474,7 +500,7 @@ export function describeOverlayEventLog<D extends OverlayDetailsLike>(
       await flushTasks(2);
       expect(rows()).toEqual([
         shownFact(false, "dismiss"),
-        shownFact(true, "activate"),
+        shownFact(true, "platform"),
         shownFact(false, "dismiss"),
       ]);
     });
@@ -496,7 +522,7 @@ export function describeOverlayEventLog<D extends OverlayDetailsLike>(
       await flushTasks(2);
       expect(isOpen()).toBe(true);
       expect(rows()).toEqual(
-        isPopover ? [shownFact(false, "dismiss"), shownFact(true, "activate")] : [],
+        isPopover ? [shownFact(false, "dismiss"), shownFact(true, "platform")] : [],
       );
     });
 

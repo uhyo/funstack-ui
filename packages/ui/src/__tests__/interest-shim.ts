@@ -25,6 +25,9 @@ export function dispatchLoseInterest(target: Element, source: Element): Event {
  * `showPopover({ source })` (a no-op when the popover is already shown).
  */
 export function gainInterest(target: HTMLElement, source: HTMLElement): void {
+  // Chromium's reflected `interestfor`, on this element only: the library reads it to tell that
+  // the source names the popup (conventions 3.9.18), and detects engine support on the prototype.
+  Object.defineProperty(source, "interestForElement", { configurable: true, value: target });
   dispatchInterest(target, source);
   target.showPopover({ source });
 }

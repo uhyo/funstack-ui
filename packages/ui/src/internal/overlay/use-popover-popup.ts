@@ -3,7 +3,7 @@ import { useCallback, useEffectEvent, useLayoutEffect, useReducer, useRef, useSt
 import type { ReactNode, RefObject, ViewTransitionClass } from "react";
 import { useContentFocusProbe } from "./content-focus-probe.js";
 import { withCssTransitionCut } from "./css-transition-cut.js";
-import { closedByPopoverTarget, eventSource } from "./invokers.js";
+import { closedByPopoverTarget, eventSource, markInvokerOpen, openReason } from "./invokers.js";
 import { supportsFocusVisibleOption } from "./focus-visible.js";
 import type { QuietFocusTarget } from "./focus-visible.js";
 import {
@@ -27,6 +27,7 @@ import { paragraphBreakMessage } from "../paragraph-break.js";
 import { useElementCheck } from "../use-element-check.js";
 import { useClosedDisplayCheck } from "./closed-display-check.js";
 import { useInterestDismiss } from "./use-interest-dismiss.js";
+import type { ChangeReason } from "../types.js";
 import { useLatest } from "../use-latest.js";
 import { useShownNameWarning } from "../use-name-warning.js";
 import type { OverlayCloseIntent, PopoverRootValue } from "./use-overlay-root.js";
@@ -191,6 +192,9 @@ export function usePopoverPopup(
 
   // The opening `beforetoggle` lets this one through: the library's own `showPopover()`.
   const opening = useRef(false);
+  // JS-free mode: the reason of the current open, taken at its `beforetoggle` for the event log's
+  // entry at the `toggle` (conventions 16.6 item 2).
+  const openedBy = useRef<ChangeReason>("platform");
   // Set across `reshow()`: the show is not a new open.
   const reshowing = useRef(false);
   // `awaitingClose` (design 2.5), the library echo `libraryHide` (conventions 3.9.2) and
@@ -465,16 +469,21 @@ export function usePopoverPopup(
       // a foreign `show-popover` / `toggle-popover` invoker, a script `showPopover()`.
       if (isLibrary && !opening.current) {
         event.preventDefault();
+        // Whether an element that names the popup asked (conventions 3.9.18 item 3).
+        const reason = openReason(event, element);
         if (options.allowOpen !== undefined && !options.allowOpen(toggle)) {
           contentProbe.forget();
           return;
         }
         interest.noteOpen(toggle);
         options.onRoutedOpen?.(toggle);
-        ctx.requestOpen(event, "activate");
+        ctx.requestOpen(event, reason);
       } else {
         // A show the browser runs itself (JS-free mode): its invoker, if any, is the source.
-        if (!opening.current) shownSource.current = eventSource(toggle);
+        if (!opening.current) {
+          shownSource.current = eventSource(toggle);
+          openedBy.current = openReason(event, element);
+        }
         // A Close action that resolves after this open must not close it (design 3.4). A re-show
         // (Menu's move) is the same open: an item action pending across it still closes.
         if (!reshowing.current) ctx.nextOpenGeneration();
@@ -618,7 +627,7 @@ export function usePopoverPopup(
       // JS-free mode: the event log's close (conventions 16.6), an invoker's or a dismissal.
       if (!isLibrary) logShownIfChanged(ctx.logShown, element, false, intent?.reason ?? "dismiss");
     } else if (!isLibrary) {
-      logShownIfChanged(ctx.logShown, element, true, "activate");
+      logShownIfChanged(ctx.logShown, element, true, openedBy.current);
     }
     const { newState } = event as ToggleEvent;
     if (newState === "open" && isPopoverOpen(element)) {
@@ -632,12 +641,18 @@ export function usePopoverPopup(
     const element = popupRef.current;
     if (element === null || event.target !== element || event.defaultPrevented) return;
     const command = commandOf(event);
-    // A foreign `commandfor` invoker closing the popup (design 2.3). Opens are caught at
-    // `beforetoggle`.
     // The `command` event fires whatever the popover's state (HTML): a `hide-popover` at a
-    // hidden popup closes nothing and must leave no intent for a later close.
-    if ((command === "hide-popover" || command === "toggle-popover") && isPopoverOpen(element)) {
-      ctx.recordCloseIntent({ reason: "activate", event });
+    // hidden popup closes nothing and must leave no intent for a later close, and a
+    // `show-popover` at a shown one opens nothing.
+    if (isPopoverOpen(element)) {
+      // A foreign `commandfor` invoker closing the popup (design 2.3).
+      if (command === "hide-popover" || command === "toggle-popover") {
+        ctx.recordCloseIntent({ reason: "activate", event });
+      }
+    } else if (command === "show-popover" || command === "toggle-popover") {
+      // One opening it: caught at the `beforetoggle` that follows, whose `source` does not name
+      // the popup when the button is in a shadow tree (conventions 3.9.18 item 4).
+      markInvokerOpen(element);
     }
   };
 

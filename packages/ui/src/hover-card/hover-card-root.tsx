@@ -18,10 +18,11 @@ import { useHoverCardInterest } from "./use-hover-card-interest.js";
 export interface HoverCardOpenChangeDetails extends ActionDetails {
   /**
    * `"activate"`: the user showed interest in the Trigger (hover or keyboard focus held for
-   * `delay`), or something else opened the card (`details.event` is a `ToggleEvent` then).
+   * `delay`), or a foreign invoker opened the card (`details.event` is a `ToggleEvent` then).
    * `"dismiss"`: every close: lost interest, Escape, a press outside the card (the Trigger
    * included).
-   * `"platform"`: the card was found open on mount; `event` is `undefined`.
+   * `"platform"`: a script asked for the open with `showPopover()` (`event` is the cancelled
+   * `beforetoggle`), or the card was found open on mount (`event` is `undefined`).
    */
   readonly reason: ChangeReason;
 }

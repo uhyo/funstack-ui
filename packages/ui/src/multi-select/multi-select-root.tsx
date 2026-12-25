@@ -63,9 +63,10 @@ export interface MultiSelectValueChangeDetails<V extends string = string> extend
 export interface MultiSelectOpenChangeDetails extends ActionDetails {
   /**
    * `"activate"`: the Trigger (click, Enter, Space, arrows, Home, End, a typed character),
-   * Alt+ArrowUp, a foreign invoker or `showPopover()`.
+   * Alt+ArrowUp, a foreign invoker.
    * `"dismiss"`: Escape, light dismiss, focus leaving, another top-layer element.
-   * `"platform"`: the popup was found open at mount.
+   * `"platform"`: a script's `showPopover()` (`event` is the cancelled `beforetoggle`), or the
+   * popup was found open at mount (`event` is `undefined`).
    */
   readonly reason: ChangeReason;
 }

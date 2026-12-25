@@ -25591,3 +25591,33 @@ Browser, all three engines:
 
 WebKit was not run for the shadow-tree and hidden-layer rows before this entry; those browser
 rows are where it is checked.
+
+## 2026-12-25, #325: implementation (`dev/325`)
+
+The entry "#325: an open the library did not start" is implemented as planned. What the code
+settled or corrected; each rule is edited in place.
+
+- **A dialog in a dialog (3.9.18 item 8).** The rows for a script's open inside a closed
+  `keepMounted` layer now ran for all four pairs of Popover and Dialog. The calls and the states
+  are as written, but "the layer's show brings it back with it" was wrong: nothing shows the
+  inner popup again. A dialog that was already in the top layer therefore stays below a dialog
+  container that opens later. Not changed (the case is unsupported, and it was so before); the
+  text says it.
+- **The JS-free reason is read at the opening `beforetoggle`** (16.6 item 2), not at the
+  `toggle`: the record of a `command` has to be consumed there in any case, and both events carry
+  the same `source`. A dialog's JS-free `show-modal` from a shadow tree sets the record too, so
+  it logs `"activate"`, as library mode does.
+- **`returnValue` (`dialog.md` 8.2).** No show can run any more while a close waits for its
+  `close` event, so the deferred reset and its accepted limitation (several script closes and
+  shows in one task) are gone.
+- **The two development errors** name the part of the component they are logged for, and say
+  "Open it" / "Close it" ("a Dialog" was wrong for AlertDialog and Drawer).
+- **An `open` attribute written inside the library's own show** (by the handler of a popover the
+  show hides first) is undone, and the show follows after that close's event. The branch used to
+  count such an open as the library's show, whatever its modality.
+- **Drawer**: its swipe listener ignores a cancelled opening `beforetoggle`, so that a script's
+  dropped open does not clear the offset of a drawer that is sliding out.
+- Tests: `overlay-foreign-open-suite.tsx` (every overlay on the shared suite; HoverCard has its
+  rows in its own file), `dialog-script-open.test.tsx` (Dialog, AlertDialog, Drawer),
+  `foreign-open.browser.test.tsx`. The shared driver's `foreignOpen` became `foreignOpens`
+  (`byScript`, `byInvoker`).
