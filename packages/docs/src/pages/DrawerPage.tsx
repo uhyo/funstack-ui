@@ -210,7 +210,7 @@ export function DrawerPage() {
             name: "openChangeAction",
             type: "ChangeAction<boolean, DrawerOpenChangeDetails>",
             description:
-              "Requests only: the Trigger (`true`), a Close, a Form submit or settle, a foreign close command (`false`, with `details.returnValue` the part's `value`). Awaited; the drawer opens or closes when it resolves; a controlled parent that keeps `open` vetoes a close. Never called for a swipe, Escape or a backdrop press. Runs in the Root's transition; may be a Server Function; rejections reach the nearest Error Boundary above the Root. Selects library mode. " +
+              "Called with `true` for the Trigger, and with `false` for a Close, a Form or a close command of your own button. `details.returnValue` is the `value` of the part. Runs in the Root's transition, and the drawer opens or closes when it has resolved. A rejection reaches the nearest Error Boundary above the Root. Never called for a swipe, Escape or a press on the backdrop. To keep a controlled drawer open, keep `open`. May be a Server Function. Selects library mode. " +
               ACTION_WAITS,
           },
           {

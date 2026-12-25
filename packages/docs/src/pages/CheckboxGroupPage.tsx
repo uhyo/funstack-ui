@@ -3,7 +3,7 @@ import { Callout } from "../components/Callout.js";
 import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
-import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
+import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { CheckboxGroupForm } from "../examples/CheckboxGroupForm.js";
 import { CheckboxGroupToppings } from "../examples/CheckboxGroupToppings.js";
 import { ACTION_WAITS, functionProps, renderProp, stylingProps } from "./shared-props.js";
@@ -159,18 +159,9 @@ export function CheckboxGroupPage() {
           {
             name: "valueChangeAction",
             type: "ChangeAction<V[], CheckboxGroupValueChangeDetails<V>>",
-            description: (
-              <>
-                Runs in the Root's transition whenever the set changes; sync, async or a Server
-                Function. Rejections reach the nearest Error Boundary and roll the change back.{" "}
-                <code>details</code> is <code>{"{ reason, added, removed, valid }"}</code> (plus the
-                virtual <code>event</code>): <code>reason</code> is <code>"activate"</code> for an
-                Item or Parent click and <code>"platform"</code> for a form reset or a change found
-                at hydration; <code>valid</code>: the group would be valid with the next set
-                (&quot;at least one&quot; and the Field's <code>validate</code>, see{" "}
-                <a href="/components/field#details-valid">details.valid</a>). {inline(ACTION_WAITS)}
-              </>
-            ),
+            description:
+              'Runs in the Root\'s transition when the set changes. May be a Server Function. If it rejects, the change is undone, and the error reaches the nearest Error Boundary. `details` is `{ reason, added, removed, valid, event }`. `reason` is `"activate"` for a click on an Item or a Parent. It is `"platform"` for a form reset or a click before hydration. `valid` is `true` if the group is valid with the next set ([details.valid](/components/field#details-valid)). ' +
+              ACTION_WAITS,
           },
           {
             name: "name",
@@ -355,7 +346,7 @@ export function CheckboxGroupPage() {
       <Table
         head={["Attribute", "On", "Pseudo-class", "Meaning"]}
         rows={[
-          ["`data-pending`", "Root", "–", "`valueChangeAction` is in flight."],
+          ["`data-pending`", "Root", "–", "`valueChangeAction` is running."],
           [
             "`data-pending`",
             "Item, Parent",

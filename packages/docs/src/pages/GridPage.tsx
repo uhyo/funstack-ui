@@ -3,7 +3,7 @@ import { Callout } from "../components/Callout.js";
 import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
-import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
+import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { GridSelectable } from "../examples/GridSelectable.js";
 import { GridSortable } from "../examples/GridSortable.js";
 import { ACTION_WAITS, functionProps, renderProp, stylingProps } from "./shared-props.js";
@@ -199,15 +199,9 @@ export function GridPage() {
           {
             name: "sortChangeAction",
             type: "ChangeAction<GridSort | null, GridSortChangeDetails>",
-            description: (
-              <>
-                Runs in the Root's transition when a SortTrigger is pressed; sync, async or a Server
-                Function. The library sorts nothing: read the sort to order or fetch your rows.
-                Rejections reach the nearest Error Boundary and roll the sort back.{" "}
-                <code>details</code> is <code>{"{ column, previous }"}</code> (and the{" "}
-                <code>event</code>). {inline(ACTION_WAITS)}
-              </>
-            ),
+            description:
+              "Runs in the Root's transition when the user presses a SortTrigger. May be a Server Function. The library does not sort: read the sort to order or load your rows. If the action rejects, the sort is undone, and the error reaches the nearest Error Boundary. `details` is `{ column, previous, event }`. " +
+              ACTION_WAITS,
           },
           {
             name: "announceSort",
@@ -231,15 +225,9 @@ export function GridPage() {
           {
             name: "valueChangeAction",
             type: 'ChangeAction<V | null, GridValueChangeDetails> ("single"), or ChangeAction<V[], GridMultipleValueChangeDetails<V>> ("multiple")',
-            description: (
-              <>
-                Runs in the Root's transition whenever the selection changes. Rejections reach the
-                nearest Error Boundary and roll that change back. <code>details</code> is{" "}
-                <code>{"{ reason }"}</code>, plus <code>{"{ added, removed }"}</code> in multiple
-                mode: <code>reason</code> is <code>"activate"</code> for a pick, a range or
-                select-all, <code>"platform"</code> for a form reset. {inline(ACTION_WAITS)}
-              </>
-            ),
+            description:
+              'Runs in the Root\'s transition when the selection changes. If it rejects, that change is undone, and the error reaches the nearest Error Boundary. `details` is `{ reason, event }`, with `added` and `removed` in multiple mode. `reason` is `"activate"` for the user and `"platform"` for a form reset. ' +
+              ACTION_WAITS,
           },
           {
             name: "name",

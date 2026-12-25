@@ -3,7 +3,7 @@ import { Callout } from "../components/Callout.js";
 import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
-import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
+import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { SelectCountry } from "../examples/SelectCountry.js";
 import { SelectForm } from "../examples/SelectForm.js";
 import { SelectFruit } from "../examples/SelectFruit.js";
@@ -104,15 +104,9 @@ export function SelectPage() {
           {
             name: "valueChangeAction",
             type: "ChangeAction<V, SelectValueChangeDetails>",
-            description: (
-              <>
-                Runs in the Root's transition whenever the selected option changes; sync, async or a
-                Server Function. Rejections reach the nearest Error Boundary and roll the selection
-                back. In engines whose closed select changes the value on every arrow press
-                (Firefox, Safari's native select) every press dispatches; the latest wins.{" "}
-                {inline(ACTION_WAITS)}
-              </>
-            ),
+            description:
+              "Runs in the Root's transition when another option is selected. May be a Server Function. If it rejects, the change is undone, and the error reaches the nearest Error Boundary. In Firefox and Safari, an arrow key can change the value while the list is closed. Every press then calls the action, and the latest call wins. " +
+              ACTION_WAITS,
           },
           {
             name: "disabled",
@@ -304,7 +298,7 @@ export function SelectPage() {
             "`data-pending`",
             "Root, Trigger, Value, Group, GroupLabel, Separator",
             "–",
-            "`valueChangeAction` is in flight.",
+            "`valueChangeAction` is running.",
           ],
           ["`data-pending`", "Option", "–", "The option the in-flight dispatch is selecting."],
           [

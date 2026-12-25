@@ -80,55 +80,21 @@ export function ButtonPage() {
           {
             name: "action",
             type: "Action<[details: ButtonActionDetails & Rejectable]>",
-            description: (
-              <>
-                Runs inside the Button's own transition on click, Enter or Space. Sync or async; may
-                be a Server Function (<code>details</code> carries only the virtual{" "}
-                <code>event</code>). A rejection reaches the nearest Error Boundary above the
-                Button. A click while it is pending runs it again, unless <code>whilePending</code>{" "}
-                is <code>"ignore"</code>. Not combinable with <code>formAction</code> (development
-                error).
-              </>
-            ),
+            description:
+              'Runs in the Button\'s transition on a click, Enter or Space. May be a Server Function. A rejection reaches the nearest Error Boundary above the Button. A click while it is pending runs it again, unless `whilePending` is `"ignore"`. Do not combine it with `formAction`, which logs an error in development.',
           },
           {
             name: "formAction",
             type: "string | ((formData: FormData) => void | Promise<void>)",
-            description: (
-              <>
-                React's <code>formAction</code>: run by React instead of the form's{" "}
-                <code>action</code> when this Button submits the form. With a function the Button is
-                pending from its own submission until the form's submissions have all finished
-                (never for another submitter's alone) and defaults to <code>type="submit"</code>; a
-                click meanwhile submits again unless <code>whilePending</code> is{" "}
-                <code>"ignore"</code> (see <a href="#forms">Forms</a>). Prefer a stable function (a
-                Server Function, a <code>useActionState</code> dispatch, <code>useCallback</code>)
-                when the form is also submitted from script with <code>requestSubmit(button)</code>;
-                an inline function works for clicks and Enter. The match is by function identity
-                (React reports no submitter), so Buttons that share one function (one dispatch,
-                different <code>name</code> / <code>value</code>) all show pending while either
-                submits; give each its own function (<code>{'dispatch.bind(null, "draft")'}</code>)
-                to tell them apart.
-              </>
-            ),
+            description:
+              'React\'s `formAction`: React runs it instead of the `action` of the form when this Button submits the form. With a function, the Button is pending during its own submission, and its `type` is `"submit"` by default. Give each Button its own function, for example with `dispatch.bind(null, "draft")`. Buttons that share one function are all pending together. If you also submit from a script with `requestSubmit(button)`, use a stable function, such as a Server Function or one from `useCallback`. See [Forms](#forms).',
           },
           {
             name: "whilePending",
             type: '"run" | "ignore"',
             default: '"run"',
-            description: (
-              <>
-                What a click, Enter or Space does while this Button's own <code>action</code> (or
-                its own function <code>formAction</code> submission) is pending. <code>"run"</code>:
-                it runs as well; the Button shows <code>data-pending</code> until every run has
-                settled. <code>"ignore"</code>: it starts nothing, its default action is cancelled
-                (no second submission, navigation or command), and the Button is{" "}
-                <code>aria-disabled="true"</code> while pending. Use <code>"ignore"</code> for an
-                action that must not run twice (Save, Pay, Delete). No effect on a Button with
-                neither <code>action</code> nor a function <code>formAction</code>. Type{" "}
-                <code>WhilePending</code>.
-              </>
-            ),
+            description:
+              'What a click does while this Button is pending. With `"run"`, the action runs again, and the Button is pending until every run has settled. With `"ignore"`, the click does nothing, and the Button has `aria-disabled="true"` meanwhile. Use `"ignore"` for an action that must not run twice, such as a payment. It has no effect without an `action` or a function `formAction`. The type is `WhilePending`.',
           },
           {
             name: "type",

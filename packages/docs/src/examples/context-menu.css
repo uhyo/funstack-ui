@@ -1,5 +1,5 @@
 /* Context menu: the region (Menu.ContextTrigger) carries `data-open` while its menu is open and
-   `data-pending` while the open is in flight. The popup uses the Menu styles (menu.css); a
+   `data-pending` while it is opening. The popup uses the Menu styles (menu.css); a
    context open is `[data-context]` and is placed at the pointer by the library, so it gets no
    anchored gap (menu.css only adds one for `[data-side]`). */
 

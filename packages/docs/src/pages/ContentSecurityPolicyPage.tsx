@@ -516,17 +516,8 @@ renderToReadableStream(<App nonce={nonce} />, { nonce: { script: nonce, style: n
             name: "inlineStyles",
             type: '"always" | "after-hydration"',
             default: '"always"',
-            description: (
-              <>
-                When library parts render their <code>style</code>. <code>"always"</code>: in every
-                render, the server's included (a <code>style</code> attribute in the HTML).{" "}
-                <code>"after-hydration"</code>: never in server-rendered HTML; React applies it
-                through the CSSOM once the part has hydrated, and the provider renders the stand-in
-                stylesheet meanwhile (<a href="#inline-styles-after-hydration">above</a>). For a
-                policy without <code>style-src-attr 'unsafe-inline'</code>. Fixed at mount: a later
-                change is ignored with a development error.
-              </>
-            ),
+            description:
+              'When the library renders the `style` of its parts. With `"always"`, in every render, also in the server HTML. With `"after-hydration"`, never in the server HTML: the provider renders a stylesheet instead until the parts have hydrated ([Inline styles after hydration](#inline-styles-after-hydration)). Use it if your policy does not have `style-src-attr \'unsafe-inline\'`. Fixed at mount: a later change is ignored and logs an error in development.',
           },
           {
             name: "children",

@@ -164,14 +164,14 @@ export function SliderPage() {
             name: "valueChangeAction",
             type: "ChangeAction<SliderActionValue<T>, SliderValueChangeDetails>",
             description:
-              "Runs in the Root's step transition on every step. Awaited; `data-pending` meanwhile. Adopt the value here in a controlled parent. Not the place for a save. `next` is a `number`, or a fresh `number[]` with several thumbs (`SliderActionValue<T>`). " +
+              "Called on every step while the user moves a thumb. Runs in a transition of its own. In controlled mode, set your state here. Do not save here, but in `valueCommitAction`. `next` is a `number`, or a new `number[]` with several thumbs (`SliderActionValue<T>`). " +
               ACTION_WAITS,
           },
           {
             name: "valueCommitAction",
             type: "ChangeAction<SliderActionValue<T>, SliderValueCommitDetails>",
             description:
-              "Runs in the Root's commit transition once per gesture. Awaited; the thumb keeps the gesture's value with `data-pending` until it settles. Uncontrolled, the value is committed when it resolves and reverts when it rejects. May be a Server Function. `next` is a `number`, or a fresh `number[]` with several thumbs. " +
+              "Called once when the user has finished, for example at the release of a thumb. Saves the value. Runs in the Root's transition, and the thumb keeps its new position with `data-pending` until the action has settled. An uncontrolled Slider then keeps the value, or returns to the old one if the action rejected. May be a Server Function. `next` is a `number`, or a new `number[]` with several thumbs. " +
               ACTION_WAITS,
           },
           { name: "min", type: "number", default: "0", description: "Lower bound." },
@@ -180,7 +180,7 @@ export function SliderPage() {
             type: "number",
             default: "100",
             description:
-              "Upper bound. A `max` off the step grid is unreachable, as on a native range (development warning).",
+              "Upper bound. If the steps from `min` do not reach `max`, the user cannot select it, as in a native range. A warning is then logged in development.",
           },
           {
             name: "step",

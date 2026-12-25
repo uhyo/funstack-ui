@@ -3,7 +3,7 @@ import { Callout } from "../components/Callout.js";
 import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
-import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
+import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { NavigationMenuRecent } from "../examples/NavigationMenuRecent.js";
 import { NavigationMenuSite } from "../examples/NavigationMenuSite.js";
 import { ACTION_WAITS, functionProps, renderProp } from "./shared-props.js";
@@ -256,37 +256,15 @@ export function NavigationMenuPage() {
           {
             name: "openChangeAction",
             type: "ChangeAction<boolean, NavigationMenuOpenChangeDetails>",
-            description: (
-              <>
-                Requests only: the Trigger's toggle and a followed Link's close. Awaited in the
-                Item's transition: the panel opens when it resolves and the content has rendered,
-                and closes when a close resolves. May be a Server Function. A rejection reaches the
-                nearest Error Boundary above the Item and the panel keeps its previous state.{" "}
-                {inline(ACTION_WAITS)}
-              </>
-            ),
+            description:
+              "Called with `true` or `false` for the Trigger, and with `false` when the user follows a Link. Runs in the Item's transition. The panel opens when the action has resolved and the content is ready, and a close waits for it too. If it rejects, the panel does not change, and the error reaches the nearest Error Boundary above the Item. May be a Server Function. " +
+              ACTION_WAITS,
           },
           {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, NavigationMenuOpenChangeDetails>",
-            description: (
-              <>
-                Facts only: the panel was dismissed (Escape, a click outside, a right- or
-                middle-click outside, another panel or a dialog opening, focus leaving the Item).
-                Always <code>false</code>, with <code>reason: "dismiss"</code>. Called synchronously
-                in the browser&apos;s closing <code>beforetoggle</code> event, while the panel is
-                still shown, outside any transition, not awaited; do not call <code>flushSync</code>{" "}
-                in it. Controlled: set state directly here (<code>onOpenChange={"{setOpen}"}</code>
-                ). On a controlled Item with no <code>openChangeAction</code>, also a close by the
-                Trigger or a followed Link: the library performs it at once and calls this with{" "}
-                <code>"activate"</code> (
-                <a href="/concepts/action-props#urgent-open">nothing waits</a>); the Trigger does
-                not open it (a development warning says so). Also when what is around it hides (
-                <a href="#surroundings-hide">When what is around it hides</a>): for a container the
-                library closes, that call runs inside React&apos;s commit, where a{" "}
-                <code>flushSync</code> makes React warn.
-              </>
-            ),
+            description:
+              'Called with `false` when the panel was dismissed: Escape, a click outside, another panel, a dialog that opens, or the focus leaving the Item. `details.reason` is `"dismiss"`. Called synchronously, outside any transition, and not awaited. In controlled mode, set your state directly in it (`onOpenChange={setOpen}`), without `startTransition`, `await` or `flushSync`. On a controlled Item without an `openChangeAction`, it also reports a close by the Trigger or a Link, with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)). The Trigger does not open such an Item, and logs a warning in development.',
           },
           ...functionProps(
             "NavigationMenuItemState",

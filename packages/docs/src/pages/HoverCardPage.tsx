@@ -3,7 +3,7 @@ import { Callout } from "../components/Callout.js";
 import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
-import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
+import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { HoverCardMentions } from "../examples/HoverCardMentions.js";
 import { HoverCardRepos } from "../examples/HoverCardRepos.js";
 import { ACTION_WAITS, functionProps, renderProp } from "./shared-props.js";
@@ -12,7 +12,7 @@ export function HoverCardPage() {
   return (
     <DocPage
       title="HoverCard"
-      description="A rich preview that appears when the user rests the pointer on a link or focuses it: the open is a transition, so the content loads on interest and the card appears when it is ready; every close is a fact."
+      description="A rich preview that appears when the user rests the pointer on a link or focuses it: the content loads when the user shows interest, and the card appears when it is ready."
     >
       <p className="page-intro">
         A HoverCard is a preview card for a link. It appears after a delay when the pointer rests on
@@ -188,39 +188,15 @@ export function HoverCardPage() {
           {
             name: "openChangeAction",
             type: "ChangeAction<boolean, HoverCardOpenChangeDetails>",
-            description: (
-              <>
-                Requests only. Awaited for <code>true</code> when the user shows interest: the card
-                appears when it resolves and the content has rendered. Called with{" "}
-                <code>false</code> only to cancel an open that has not appeared yet. Never called
-                for the close of a shown card. Runs in the Root's transition; may be a Server
-                Function. A rejection reaches the nearest Error Boundary{" "}
-                <strong>above the Root</strong>, which takes the link with it: catch inside the
-                action, or load in the content with an Error Boundary inside the Popup.{" "}
-                {inline(ACTION_WAITS)}
-              </>
-            ),
+            description:
+              "Called with `true` when the user hovers or focuses the link. Runs in the Root's transition, and the card appears when the action has resolved and the content is ready. Called with `false` only if the user leaves before the card has appeared, never when a shown card closes. A rejection reaches the nearest Error Boundary **above the Root**, which then replaces the link too. To avoid that, catch the error in the action, or load the data in the content, with an Error Boundary inside the Popup. May be a Server Function. " +
+              ACTION_WAITS,
           },
           {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, HoverCardOpenChangeDetails>",
-            description: (
-              <>
-                Facts only: the card was closed (lost interest, Escape, a press outside; with{" "}
-                <code>experimental_hint</code>, also another popover or a dialog opening). Always{" "}
-                <code>false</code>, with <code>reason: "dismiss"</code>. Called synchronously in the
-                closing <code>beforetoggle</code> event, while the card is still shown, outside any
-                transition, not awaited; do not call <code>flushSync</code> in it. In controlled
-                mode set state directly here (<code>onOpenChange={"{setOpen}"}</code>), never in{" "}
-                <code>startTransition</code>. May return a promise; a rejection or a throw goes to{" "}
-                <code>reportError</code>. On a controlled Root with no <code>openChangeAction</code>
-                , hover and focus do not open the card (a development warning says so): open it from
-                your own state. Also when what is around it hides (
-                <a href="#surroundings-hide">When what is around it hides</a>): for a container the
-                library closes, that call runs inside React&apos;s commit, where a{" "}
-                <code>flushSync</code> makes React warn.
-              </>
-            ),
+            description:
+              'Called with `false` when the card has closed: the user left it, pressed Escape or pressed outside. `details.reason` is `"dismiss"`. Called synchronously, outside any transition, and not awaited. In controlled mode, set your state directly in it (`onOpenChange={setOpen}`), without `startTransition` or `flushSync`. It may return a promise. A rejection goes to `reportError`. Without an `openChangeAction`, hover and focus do not open a controlled card: open it from your own state. A warning is logged in development.',
           },
           {
             name: "delay",
@@ -267,18 +243,8 @@ export function HoverCardPage() {
             name: "experimental_interestFor",
             type: "boolean",
             default: "false",
-            description: (
-              <>
-                Chromium 142+. Writes <code>interestfor</code> (after hydration, through the ref)
-                and renders <code>interest-delay-start</code> / <code>-end</code> from the Root's
-                delays, so the browser decides when interest starts and ends, long-press on touch
-                included. The library still owns the open, Escape and a press outside. Firefox and
-                Safari ignore the attribute and run the JS path. A Chromium bug breaks the link if{" "}
-                <code>disabled</code> turns on and off while it has interest (
-                <a href="#browser-notes">Browser notes</a>). See{" "}
-                <a href="/concepts/experimental">Experimental features</a>.
-              </>
-            ),
+            description:
+              "Lets the browser decide when the card opens and closes, also with a long press on a touch screen. Chromium 142 and later. In Firefox and Safari, the card works as without this prop. A bug in Chromium breaks the link if `disabled` turns on and off while the user hovers it ([Browser notes](#browser-notes)). See [Experimental features](/concepts/experimental).",
           },
           ...functionProps(
             "HoverCardTriggerState",

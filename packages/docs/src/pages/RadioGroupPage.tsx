@@ -2,7 +2,7 @@ import { CodeBlock } from "../components/CodeBlock.js";
 import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
-import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
+import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { RadioGroupForm } from "../examples/RadioGroupForm.js";
 import { RadioGroupRtl } from "../examples/RadioGroupRtl.js";
 import { RadioGroupTheme } from "../examples/RadioGroupTheme.js";
@@ -83,20 +83,9 @@ export function RadioGroupPage() {
           {
             name: "valueChangeAction",
             type: "ChangeAction<V | null, RadioGroupValueChangeDetails>",
-            description: (
-              <>
-                Runs in the Root's transition whenever the checked radio changes; sync, async or a
-                Server Function. Rejections reach the nearest Error Boundary and roll the selection
-                back. <code>next</code> is a string for every user interaction; it is{" "}
-                <code>null</code> only with <code>reason: "platform"</code>, when a form reset
-                empties the group. Every arrow key press dispatches; the latest wins.{" "}
-                <code>details.valid</code>: the control would be valid with the requested value (
-                <a href="/components/field#details-valid">
-                  native constraints and the Field's <code>validate</code>
-                </a>
-                ); information only, the change is dispatched anyway. {inline(ACTION_WAITS)}
-              </>
-            ),
+            description:
+              "Runs in the Root's transition when another radio is checked. May be a Server Function. If it rejects, the change is undone, and the error reaches the nearest Error Boundary. `next` is the value, or `null` if a form reset clears the group. Every press of an arrow key calls the action, and the latest call wins. `details.valid` is `true` if the group is valid with the next value. The action is also called if it is not ([details.valid](/components/field#details-valid)). " +
+              ACTION_WAITS,
           },
           {
             name: "name",
@@ -205,7 +194,7 @@ export function RadioGroupPage() {
       <Table
         head={["Attribute", "On", "Pseudo-class", "Meaning"]}
         rows={[
-          ["`data-pending`", "Root", "–", "`valueChangeAction` is in flight."],
+          ["`data-pending`", "Root", "–", "`valueChangeAction` is running."],
           [
             "`data-pending`",
             "Item",

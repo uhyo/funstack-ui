@@ -1092,7 +1092,7 @@ useEffect(() => {
         <li>
           <strong>Call it before the action settles.</strong> A synchronous action calls it before
           it returns, an async one before its promise resolves. A later call does nothing and logs a
-          development warning. A common mistake is{" "}
+          warning in development. A common mistake is{" "}
           <code>{"void save().catch(() => details.reject())"}</code>, where the action does not wait
           for the promise. Return the promise or <code>await</code> it.
         </li>

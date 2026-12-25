@@ -68,7 +68,7 @@ export function SeparatorPage() {
           {
             ...renderProp("hr", "SeparatorState"),
             description:
-              "Replace the `<hr>` (element form) or take over rendering (function form). The part writes the role, so any element is a separator (or, with `decorative`, none).",
+              "Replaces the `<hr>` (element form), or takes over the rendering (function form). The part writes the role, so any element is a separator (or, with `decorative`, none).",
           },
         ]}
       />

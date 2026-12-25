@@ -8,7 +8,7 @@ export function PendingOptimisticPage() {
   return (
     <DocPage
       title="Pending & optimistic state"
-      description="A state owner keeps a committed, an optimistic and a pending value. Triggers render the optimistic value, content regions the committed one, and data-pending marks an action in flight."
+      description="While an action runs, a component has a committed, an optimistic and a pending value. Triggers show the optimistic value, content regions the committed one, and data-pending marks what is waiting."
     >
       <p className="page-intro">
         Every component that owns state keeps three values for it: a committed value, an optimistic

@@ -12,7 +12,7 @@ export function OTPFieldPage() {
   return (
     <DocPage
       title="OTPField"
-      description="A field for a one-time code: one input with autocomplete one-time-code drawn as a row of boxes, a filter that keeps the text a code, and completeAction, the moment the code is complete as an awaited request with data-pending."
+      description="A field for a one-time code: one input with autocomplete one-time-code drawn as a row of boxes, a filter that drops characters that do not belong to a code, and a completeAction that runs when the code is complete, with data-pending."
     >
       <p className="page-intro">
         An OTPField is a field for a short code that the user received elsewhere, such as a code

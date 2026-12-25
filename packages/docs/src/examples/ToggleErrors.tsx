@@ -23,7 +23,7 @@ export function ToggleErrors() {
   );
 }
 
-// Controlled, "update on success": the parent adopts the value only after the save succeeds.
+// Controlled, "update on success": the state changes only after the save succeeds.
 // Every second save fails; the error is caught inside the action, so the Toggle snaps back.
 function ControlledWithInlineError() {
   const [pinned, setPinned] = useState(false);

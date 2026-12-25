@@ -3,7 +3,7 @@ import { Callout } from "../components/Callout.js";
 import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
-import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
+import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { CollapsibleFilters } from "../examples/CollapsibleFilters.js";
 import { CollapsibleReplies } from "../examples/CollapsibleReplies.js";
 import { CollapsibleSpoiler } from "../examples/CollapsibleSpoiler.js";
@@ -71,7 +71,7 @@ export function CollapsiblePage() {
           ["Works before hydration", "yes, fully", "yes; reconciled on mount"],
           [
             "`transition` (Root, Panel)",
-            "no effect (development warning)",
+            "no effect, and a warning in development",
             "animates the commit that ends an action",
           ],
           ["`state.open`", "`false` (React holds no value)", "optimistic (Panel: committed)"],
@@ -106,16 +106,9 @@ export function CollapsiblePage() {
           {
             name: "openChangeAction",
             type: "ChangeAction<boolean, CollapsibleOpenChangeDetails>",
-            description: (
-              <>
-                Called with the next open state on every change, inside the Root's transition. Sync,
-                async or a Server Function. <code>details.reason</code> (a <code>ChangeReason</code>
-                ) is <code>"activate"</code> for the Trigger, or <code>"platform"</code> when the
-                browser opened or closed the <code>&lt;details&gt;</code> itself. There is no{" "}
-                <code>onOpenChange</code>: every change is a request. Selects library mode.{" "}
-                {inline(ACTION_WAITS)}
-              </>
-            ),
+            description:
+              'Runs in the Root\'s transition when it opens or closes. May be a Server Function. `details.reason` is `"activate"` for the Trigger. It is `"platform"` when the browser opened or closed the `<details>` itself. There is no `onOpenChange`, because every change is a request. Selects library mode. ' +
+              ACTION_WAITS,
           },
           {
             name: "disabled",
@@ -128,14 +121,8 @@ export function CollapsiblePage() {
             name: "experimental_interpolateSize",
             type: "boolean",
             default: "false",
-            description: (
-              <>
-                Sets <code>interpolate-size: allow-keywords</code> on the{" "}
-                <code>&lt;details&gt;</code> so <code>::details-content</code> can transition{" "}
-                <code>height</code> to <code>auto</code>. Chromium only today; merged under your{" "}
-                <code>style</code>. Both modes.
-              </>
-            ),
+            description:
+              "Lets you animate the `height` of `::details-content` to `auto`, by setting `interpolate-size: allow-keywords` on the `<details>`. Works in Chromium only, and in both modes. Your `style` wins.",
           },
           {
             name: "transition",
@@ -215,7 +202,7 @@ export function CollapsiblePage() {
         rows={[
           ["`:open`", "Root (`details`)", "Committed open state, both modes."],
           ["`data-open`", "Root, Trigger", "Optimistic open state (library mode only)."],
-          ["`data-pending`", "Root, Trigger", "Library mode: an action is in flight."],
+          ["`data-pending`", "Root, Trigger", "Library mode: an action is running."],
           ["`data-disabled`", "Root, Trigger, Panel", "The Root's `disabled` prop."],
           ["`aria-disabled`", "Trigger", '`"true"` when disabled.'],
           ["`::details-content`", "Root", "The native content slot: animate it."],

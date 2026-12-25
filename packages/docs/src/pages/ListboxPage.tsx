@@ -3,7 +3,7 @@ import { Callout } from "../components/Callout.js";
 import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
-import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
+import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { ListboxAssignees } from "../examples/ListboxAssignees.js";
 import { ListboxPlanForm } from "../examples/ListboxPlanForm.js";
 import { ACTION_WAITS, functionProps, renderProp, stylingProps } from "./shared-props.js";
@@ -162,19 +162,9 @@ export function ListboxPage() {
           {
             name: "valueChangeAction",
             type: "ChangeAction<V | null, ListboxValueChangeDetails>, or ChangeAction<V[], ListboxMultipleValueChangeDetails<V>> in multiple mode",
-            description: (
-              <>
-                Runs in the Root's transition whenever the selection changes; sync, async or a
-                Server Function. Rejections reach the nearest Error Boundary and roll that change
-                back. <code>details</code> is <code>{"{ reason, valid }"}</code>, plus{" "}
-                <code>{"{ added, removed }"}</code> in multiple mode (and the virtual{" "}
-                <code>event</code>): <code>reason</code> is <code>"activate"</code> for a pick, a
-                range or select-all and <code>"platform"</code> for a form reset; <code>valid</code>
-                : the control would be valid with the next value (<code>required</code> and the
-                Field's <code>validate</code>, see{" "}
-                <a href="/components/field#details-valid">details.valid</a>). {inline(ACTION_WAITS)}
-              </>
-            ),
+            description:
+              'Runs in the Root\'s transition when the selection changes. May be a Server Function. If it rejects, that change is undone, and the error reaches the nearest Error Boundary. `details` is `{ reason, valid, event }`, with `added` and `removed` in multiple mode. `reason` is `"activate"` for the user and `"platform"` for a form reset. `valid` is `true` if the Listbox is valid with the next value ([details.valid](/components/field#details-valid)). ' +
+              ACTION_WAITS,
           },
           {
             name: "orientation",
@@ -396,7 +386,7 @@ export function ListboxPage() {
           ["`data-invalid`", "List", "Inside a `Field.Root` that shows an error."],
         ]}
       />
-      <CodeBlock language="css">{`.list { max-block-size: 14rem; overflow: auto; }     /* the consumer makes it scroll */
+      <CodeBlock language="css">{`.list { max-block-size: 14rem; overflow: auto; }     /* your CSS makes it scroll */
 .option:focus-visible { outline: 2px solid; }          /* real focus: no data-active */
 .option[data-selected]::before { content: "✓"; }        /* flips on click, reverts on rejection */
 .option[data-pending] { cursor: progress; }`}</CodeBlock>

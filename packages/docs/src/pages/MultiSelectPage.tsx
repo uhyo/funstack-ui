@@ -12,7 +12,7 @@ export function MultiSelectPage() {
   return (
     <DocPage
       title="MultiSelect"
-      description="A select-only combobox with a multi-select listbox: a button that shows the selection, options that load on open inside Suspense, a pick that toggles with an optimistic selection and the option pending, the open state as actions and facts, forms and required."
+      description="A select-only combobox with a multi-select listbox: a button that shows the selection, options that load on open inside Suspense, an optimistic selection with pending options, forms and required."
     >
       <p className="page-intro">
         A MultiSelect is a button that shows what is selected, and opens a listbox in which the user
@@ -192,7 +192,7 @@ export function MultiSelectPage() {
             name: "valueChangeAction",
             type: "ChangeAction<V[], MultiSelectValueChangeDetails<V>>",
             description:
-              "Runs in the Root's transition for every change of the selection (a pick, a form reset). `next` is the whole intended selection; `details.added` / `details.removed` say what this dispatch changed. Awaited; a rejection undoes that change only. May be a Server Function. A `setState` after your own `await` needs `startTransition`. " +
+              "Called when the user toggles an option, and for a form reset. Runs in the Root's transition. `next` is the whole selection. `details.added` and `details.removed` say what this change did. If the action rejects, only this change is undone. After an `await`, set your state inside `startTransition`. May be a Server Function. " +
               ACTION_WAITS,
           },
           {
@@ -211,7 +211,7 @@ export function MultiSelectPage() {
             name: "openChangeAction",
             type: "ChangeAction<boolean, MultiSelectOpenChangeDetails>",
             description:
-              'Requests only: awaited for opens and for the closes a part asks for (the Trigger, Alt+ArrowUp). Never called for a dismissal. `details.reason`: `"activate"` (the Trigger, the opening keys, Alt+ArrowUp, a foreign `showPopover()`) or `"platform"` (found open on mount). ' +
+              'Called with `true` when the listbox is asked to open, and with `false` for the Trigger or Alt+ArrowUp. Runs in the Root\'s transition. Never called for a dismissal, which `onOpenChange` reports. `details.reason` is `"activate"`, or `"platform"` for a listbox that a script had opened before hydration. ' +
               ACTION_WAITS,
           },
           {
@@ -472,7 +472,7 @@ export function MultiSelectPage() {
             name: "render",
             type: "ReactElement | ((props, state) => ReactNode)",
             description:
-              "Replace the default <div> (element form) or take over rendering (function form).",
+              "Replaces the default <div> (element form), or takes over the rendering (function form).",
           },
         ]}
       />

@@ -38,11 +38,10 @@ function OrderDetails({ id }: { id: string }) {
 // Library mode: `defaultOpen={false}` (or any action prop) hands the open to the library. The
 // Popup's children render from committed state, so <OrderDetails> mounts inside the opening
 // transition and suspends: the dialog stays closed and the Trigger carries data-pending until the
-// data is ready, then the dialog opens once, complete. The Close button's close is library-owned
-// too: openChangeAction(false) runs first, then the dialog closes in a view transition
-// (`transition`), so the exit animates in every engine, Firefox included. Escape and a click on
-// the backdrop are dismissals: the browser closes the dialog (with the CSS exit), a fact reported
-// to `onOpenChange` synchronously. The readout shows what the Root received.
+// data is ready, then the dialog opens once, complete. When the user presses the Close
+// button, openChangeAction(false) runs first, and then the dialog closes in a view transition
+// (`transition`). Escape and a click on the backdrop are dismissals: the browser closes the dialog
+// at once, with the CSS exit, and `onOpenChange` reports it. The readout shows what the Root received.
 export function DialogOrders() {
   const [last, setLast] = useState("(none yet)");
   const record = (open: boolean, { reason, returnValue }: DialogOpenChangeDetails) => {

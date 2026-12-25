@@ -3,7 +3,7 @@ import { Callout } from "../components/Callout.js";
 import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
-import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
+import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { TreeDetailsOutline } from "../examples/TreeDetailsOutline.js";
 import { TreeFileBrowser } from "../examples/TreeFileBrowser.js";
 import { TreeNavigation } from "../examples/TreeNavigation.js";
@@ -163,18 +163,9 @@ export function TreePage() {
           {
             name: "openChangeAction",
             type: "ChangeAction<V[], TreeOpenChangeDetails<V>>",
-            description: (
-              <>
-                Runs in the Root's transition whenever the user opens or closes branches; sync,
-                async or a Server Function. Rejections reach the nearest Error Boundary and roll
-                that change back. <code>details</code> is{" "}
-                <code>{"{ reason, added, removed }"}</code> (and the virtual <code>event</code>):{" "}
-                <code>reason</code> is <code>"activate"</code>; <code>added</code> /{" "}
-                <code>removed</code> are the branches this dispatch opened and closed (
-                <code>*</code> opens several at once). Persist the diff, not <code>next</code>.{" "}
-                {inline(ACTION_WAITS)}
-              </>
-            ),
+            description:
+              'Runs in the Root\'s transition when branches open or close. May be a Server Function. If it rejects, that change is undone, and the error reaches the nearest Error Boundary. `details` is `{ reason, added, removed, event }`. `added` and `removed` are the branches that this change opened and closed. The key `*` opens several at once. Save these and not `next`. `reason` is always `"activate"`. ' +
+              ACTION_WAITS,
           },
           {
             name: "value",
@@ -191,16 +182,9 @@ export function TreePage() {
           {
             name: "valueChangeAction",
             type: 'ChangeAction<V | null, TreeValueChangeDetails> ("single"), or ChangeAction<V[], TreeMultipleValueChangeDetails<V>> ("multiple")',
-            description: (
-              <>
-                Runs in the Root's transition whenever the selection changes. Rejections reach the
-                nearest Error Boundary and roll that change back. <code>details</code> is{" "}
-                <code>{"{ reason }"}</code>, plus <code>{"{ added, removed }"}</code> in multiple
-                mode: <code>reason</code> is <code>"activate"</code> for a pick, a range or
-                select-all. There is no <code>valid</code>: a Tree is not a form control.{" "}
-                {inline(ACTION_WAITS)}
-              </>
-            ),
+            description:
+              'Runs in the Root\'s transition when the selection changes. If it rejects, that change is undone, and the error reaches the nearest Error Boundary. `details` is `{ reason, event }`, with `added` and `removed` in multiple mode. `reason` is `"activate"`. There is no `valid`, because a Tree is not a form control. ' +
+              ACTION_WAITS,
           },
           {
             name: "loop",

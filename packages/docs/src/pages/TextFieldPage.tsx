@@ -173,8 +173,8 @@ export function TextFieldPage() {
       <h4 id="a-save-that-fails">A save that fails</h4>
       <p>
         An uncontrolled field saves the text when the action resolves. A controlled field shows the
-        new text when you adopt it. After an <code>await</code>, do this inside{" "}
-        <code>startTransition</code>.
+        new text when you <a href="/concepts/action-props#adopt">adopt</a> it. After an{" "}
+        <code>await</code>, do this inside <code>startTransition</code>.
       </p>
       <p>A failed save never changes the saved text. The action chooses what the field shows:</p>
       <Table
@@ -267,7 +267,7 @@ export function TextFieldPage() {
             name: "valueCommitAction",
             type: "ChangeAction<string, TextFieldValueCommitDetails>",
             description:
-              "Once per edit (blur, Enter in an input, Ctrl+Enter / Cmd+Enter in a textarea), and for a form reset or text adopted at mount. Runs in the field's transition and is awaited, with `data-pending`. Uncontrolled state is committed when it resolves. `details.keepDraft(message?)` keeps the text as an unsaved draft, `details.reject()` shows the saved text ([A save that fails](#a-save-that-fails)). May be a Server Function. " +
+              "Saves the text. Called when the user leaves the field or presses the commit key after an edit. Also called for a form reset and for a text typed before hydration. Runs in the field's transition, with `data-pending`. `details.keepDraft(message?)` keeps the text on screen, not saved, and `details.reject()` shows the saved text ([A save that fails](#a-save-that-fails)). May be a Server Function. " +
               ACTION_WAITS,
           },
           {

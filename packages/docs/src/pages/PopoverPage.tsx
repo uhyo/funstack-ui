@@ -3,7 +3,7 @@ import { Callout } from "../components/Callout.js";
 import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
-import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
+import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { PopoverActions } from "../examples/PopoverActions.js";
 import { PopoverInterest } from "../examples/PopoverInterest.js";
 import { PopoverShare } from "../examples/PopoverShare.js";
@@ -14,7 +14,7 @@ export function PopoverPage() {
   return (
     <DocPage
       title="Popover"
-      description="A non-modal popover on the Popover API: JS-free when you need no state; a transition-driven open, library-owned closes with a ViewTransition exit in every engine, and Suspense-ready content when you do."
+      description="A non-modal popover on the Popover API: no JavaScript when you need no state. With state, it opens in a transition, waits for content that suspends, and can animate its closes with a ViewTransition."
     >
       <p className="page-intro">
         A Popover is a non-modal popup that a click opens. It is a{" "}
@@ -142,7 +142,7 @@ export function PopoverPage() {
           ],
           [
             "`transition` on Popup",
-            "no effect (development warning)",
+            "no effect, and a warning in development",
             "animates its own opens and the closes by a part",
           ],
         ]}
@@ -310,49 +310,15 @@ export function PopoverPage() {
           {
             name: "openChangeAction",
             type: "ChangeAction<boolean, PopoverOpenChangeDetails>",
-            description: (
-              <>
-                Requests only. Awaited for <code>true</code> (the popover opens when it resolves and
-                the content has rendered) and for a <code>false</code> the user asked a part for
-                (Trigger, Close: the popover hides when it resolves). Never called for a dismissal (
-                <code>onOpenChange</code>). Runs in the Root's transition; may be a Server Function;
-                rejections reach the nearest Error Boundary above the Root.{" "}
-                <code>details.reason</code>: <code>"activate"</code> (Trigger, Close, a foreign
-                open), <code>"dismiss"</code> (lost interest while an <code>interestfor</code> open
-                is still pending) or <code>"platform"</code> (found open on hydration;{" "}
-                <code>event</code> is <code>undefined</code>). Selects library mode.{" "}
-                {inline(ACTION_WAITS)}
-              </>
-            ),
+            description:
+              'Called with `true` for the Trigger, and with `false` for the Trigger or a Close. Runs in the Root\'s transition, and the popover opens or closes when it has resolved and the content is ready. A rejection reaches the nearest Error Boundary above the Root. Never called for a dismissal, which `onOpenChange` reports. `details.reason` is `"activate"`. It is `"platform"` for a popover that was already open at hydration, and `"dismiss"` if the pointer leaves an `interestfor` button before the popover has opened. May be a Server Function. Selects library mode. ' +
+              ACTION_WAITS,
           },
           {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, PopoverOpenChangeDetails>",
-            description: (
-              <>
-                Facts only: the popover was closed without the library closing it. Always{" "}
-                <code>false</code>. <code>details.reason</code>: <code>"dismiss"</code> (Escape, a
-                click outside, a right- or middle-click outside (<code>details.event</code> is its{" "}
-                <code>contextmenu</code> or <code>pointerdown</code>), another popover or a dialog
-                opening (a library Dialog closes it before it opens, in every browser), a parent
-                popover closing, script <code>hidePopover()</code>, lost interest on an{" "}
-                <code>interestfor</code> button) or <code>"activate"</code> (a foreign invoker). A
-                Trigger rendered as another element, pressed while open, is a light dismiss like any
-                press outside: <code>"dismiss"</code>. Called synchronously in the browser&apos;s
-                closing <code>beforetoggle</code> event, while the popover is still shown (the
-                browser has not restored focus yet), outside any transition, and not awaited:
-                nothing is pending and no view transition runs. Do not call <code>flushSync</code>{" "}
-                in it. In controlled mode set state directly here (
-                <code>onOpenChange={"{setOpen}"}</code>), never in <code>startTransition</code> or
-                after an <code>await</code>; a parent that keeps <code>open</code> gets the popover
-                shown again at once. May return a promise (a Server Function); a rejection or a
-                throw goes to <code>reportError</code>. Selects library mode. On a controlled Root
-                with no <code>openChangeAction</code>, also a part&apos;s close (a Close part, the
-                Trigger while open): the library performs it at once and calls this with{" "}
-                <code>"activate"</code> (
-                <a href="/concepts/action-props#urgent-open">nothing waits</a>).
-              </>
-            ),
+            description:
+              'Called with `false` when the popover has closed without a request. `details.reason` is `"dismiss"` for Escape, a click outside, another popover or dialog, and a script. It is `"activate"` for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). Called synchronously, outside any transition, and not awaited. In controlled mode, set your state directly in it (`onOpenChange={setOpen}`), without `startTransition`, `await` or `flushSync`. If you keep `open`, the popover is shown again at once. It may return a promise. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it also reports a close by a part, with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)). Selects library mode.',
           },
           {
             name: "children",
@@ -466,34 +432,14 @@ export function PopoverPage() {
             name: "keepMounted",
             type: "boolean",
             default: "false",
-            description: (
-              <>
-                Library mode. <code>false</code>: children are not rendered while closed, so content
-                that suspends holds the open until it is ready. <code>true</code>: children stay in{" "}
-                <code>&lt;Activity mode="hidden"&gt;</code> (state kept, effects stopped,
-                pre-rendered at low priority; not in the server HTML). Unmounting waits for the
-                popover's CSS exit animation, or happens in the close commit when{" "}
-                <code>transition</code> is set. Ignored in JS-free mode (always mounted). An action
-                of a part inside that rejects while it is hidden goes to <code>reportError</code>,
-                not to an Error Boundary (see <a href="/concepts/action-props">Action props</a>).
-              </>
-            ),
+            description:
+              "Library mode only. With `false`, the children are mounted only while the popover is open, so an open waits for content that suspends. With `true`, they stay mounted in a hidden `<Activity>`: their state is kept, and they are not in the server HTML. An action inside that rejects while the popover is closed goes to `reportError`, not to an Error Boundary.",
           },
           {
             name: "initialFocus",
             type: "RefObject<HTMLElement | null> | string",
-            description: (
-              <>
-                The element to focus on open: a ref, or a selector resolved inside the popup. The
-                library writes <code>autofocus</code> on it right before <code>showPopover()</code>{" "}
-                and lets the platform focus it. Default: the platform's choice for a{" "}
-                <code>&lt;dialog&gt;</code> (the first focusable element, else the popup); with{" "}
-                <code>render={"{<div />}"}</code> focus stays on the Trigger. In JS-free mode the
-                attribute is written after mount; prefer it to <code>autoFocus</code>, which React
-                writes only into server-rendered HTML (not when the Popup renders on the client, for
-                example after a client navigation to a Server Component page).
-              </>
-            ),
+            description:
+              "The element that gets the focus when the popover opens: a ref, or a selector inside the popup. By default, the browser focuses the first element that can be focused, or else the popup. With `render={<div />}`, the focus stays on the Trigger. Prefer this prop to `autoFocus`, which works only if the Popup is in the server HTML.",
           },
           {
             name: "transition",
@@ -525,22 +471,8 @@ export function PopoverPage() {
           {
             name: "action",
             type: "Action<[details: PopoverCloseActionDetails & Rejectable]>",
-            description: (
-              <>
-                Runs in this button's own transition (<code>data-pending</code> on it), then closes
-                the popover: in library mode through the Root (<code>openChangeAction(false)</code>{" "}
-                awaited, view transition if set), in JS-free mode with <code>hidePopover()</code>. A
-                rejection reaches the nearest Error Boundary above the button and leaves the popover
-                open. A second click while it is pending is ignored, and the button is{" "}
-                <code>aria-disabled="true"</code> meanwhile, unless <code>whilePending</code> is{" "}
-                <code>"run"</code>. With <code>action</code> the button renders no{" "}
-                <code>commandfor</code> / <code>command</code>, so a click before hydration does
-                nothing (rather than hiding the popover without running the action). Without{" "}
-                <code>action</code> in JS-free mode the button is a native{" "}
-                <code>command="hide-popover"</code> invoker; in library mode it asks the Root and is
-                pending until that close has committed.
-              </>
-            ),
+            description:
+              'Runs in a transition, with `data-pending` on the button, and then the popover closes. If the action rejects, the popover stays open and the error reaches the nearest Error Boundary above the button. A second click meanwhile is ignored, unless `whilePending` is `"run"`. A click before hydration does nothing. Without this prop, the button only closes the popover.',
           },
           {
             name: "whilePending",
@@ -582,7 +514,7 @@ export function PopoverPage() {
             name: "render",
             type: "ReactElement | ((props, state: PopoverTitleState) => ReactNode)",
             description:
-              "Replace the default <h2> (Title) or <p> (Description) (element form), or take over rendering (function form). `render={<h3 />}` changes the heading level.",
+              "Replaces the default <h2> (Title) or <p> (Description) (element form), or takes over the rendering (function form). `render={<h3 />}` changes the heading level.",
           },
         ]}
       />

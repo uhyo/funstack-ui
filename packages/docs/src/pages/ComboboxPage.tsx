@@ -443,7 +443,7 @@ if (shownLocale !== locale) {
             name: "valueChangeAction",
             type: "ChangeAction<V | null, ComboboxValueChangeDetails>; in multiple mode ChangeAction<V[], ComboboxMultipleValueChangeDetails<V>>",
             description:
-              "Runs in the Root's transition when the user accepts an option, commits free text, presses Clear, or the form resets. Awaited, with `data-pending` on the Input; the listbox is asked to close in the pick's own event, and with no `openChangeAction` it closes at once; with one (even a synchronous one) the close is a transition and waits for this action ([Accepting an option](#accepting)). A rejection, or a controlled parent that does not adopt the value, rolls the text and the selection back. Without it (uncontrolled), the value is written at once and nothing is pending. May be a Server Function. A `setState` after your own `await` needs `startTransition`. In multiple mode: `ChangeAction<V[], ComboboxMultipleValueChangeDetails<V>>`, called for every change (a pick, a removed chip, Clear, free text, a reset); the listbox does not close; a rejection undoes that change only. " +
+              'Called when the user picks an option, enters a custom value or presses Clear, and for a form reset. Runs in the Root\'s transition, with `data-pending` on the Input. If it rejects, or if you do not [adopt](/concepts/action-props#adopt) the value in controlled mode, the text and the selection go back. The listbox closes at once, unless there is an `openChangeAction` ([Accepting an option](#accepting)). After an `await`, set your state inside `startTransition`. With `selectionMode="multiple"`, it is called for every change, and a rejection undoes only that change. Its type is then `ChangeAction<V[], ComboboxMultipleValueChangeDetails<V>>`. May be a Server Function. ' +
               ACTION_WAITS,
           },
           {
@@ -481,7 +481,7 @@ if (shownLocale !== locale) {
             name: "openChangeAction",
             type: "ChangeAction<boolean, ComboboxOpenChangeDetails>",
             description:
-              'Requests only: awaited for opens and for the closes a part asks for (an accepted option, the Trigger, Alt+ArrowUp; in multiple mode, a chip taking focus while an open is still on its way cancels it). Never called for a dismissal (`onOpenChange`). Runs in the Root\'s transition; may be a Server Function. `details.reason`: `"activate"` (typing, ArrowDown / ArrowUp / Alt+ArrowDown, the Trigger, a click on the input with `openOnClick`, an accepted option, Alt+ArrowUp, the cancel by a focused chip, a foreign `showPopover()`) or `"platform"` (found open on mount, which only script can cause; `event` is `undefined`). ' +
+              'Called with `true` when the listbox is asked to open, for example by typing. Called with `false` when a part closes it: a picked option, the Trigger or Alt+ArrowUp. Runs in the Root\'s transition. Never called for a dismissal, which `onOpenChange` reports. `details.reason` is `"activate"`, or `"platform"` for a listbox that a script had opened before hydration. May be a Server Function. ' +
               ACTION_WAITS,
           },
           {
@@ -800,7 +800,7 @@ if (shownLocale !== locale) {
             name: "render",
             type: "ReactElement | ((props, state) => ReactNode)",
             description:
-              "Replace the default <div> (element form) or take over rendering (function form).",
+              "Replaces the default <div> (element form), or takes over the rendering (function form).",
           },
         ]}
       />
@@ -899,19 +899,19 @@ if (shownLocale !== locale) {
         head={["Attribute", "On", "Meaning"]}
         rows={[
           ["`data-open`", "Input, Trigger", "The optimistic open state."],
-          [
-            "`data-pending`",
-            "Input",
-            "A selection or an open is in flight (the Root's `pending`).",
-          ],
-          ["`data-pending`", "Trigger", "The open (or close) is in flight."],
+          ["`data-pending`", "Input", "A change of the selection or of the open state is pending."],
+          ["`data-pending`", "Trigger", "An open or a close is pending."],
           ["`data-pending`", "Option", "The option that is being saved."],
           [
             "`data-pending`",
             "Chip, ChipRemove",
             'With `selectionMode="multiple"`, the added value is not committed yet.',
           ],
-          ["`data-pending`", "Chips", "In multiple mode: a value action is in flight."],
+          [
+            "`data-pending`",
+            "Chips",
+            'With `selectionMode="multiple"`: a `valueChangeAction` is running.',
+          ],
           [
             "`data-empty`",
             "Input",

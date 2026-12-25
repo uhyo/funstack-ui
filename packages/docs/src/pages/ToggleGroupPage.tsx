@@ -112,7 +112,7 @@ export function ToggleGroupPage() {
             name: "valueChangeAction",
             type: "ChangeAction<V[] | (exclusive) V | null, ToggleGroupValueChangeDetails<V>>",
             description:
-              'Runs inside the Root\'s transition on every change. `next` is a fresh array in document order (exclusive: the value or `null`); `details` is `{ reason, added, removed }` plus the virtual `event`; `reason` is always `"activate"` (a ToggleGroup has no platform path), and an exclusive switch lists the released Item in `removed`. Rejections roll the change back and reach the nearest Error Boundary. ' +
+              'Runs in the Root\'s transition when the user presses an Item. May be a Server Function. If it rejects, the change is undone, and the error reaches the nearest Error Boundary. `next` is an array in document order. In an exclusive group, it is one value or `null`. `details` is `{ reason, added, removed, event }`, and `reason` is always `"activate"`. In an exclusive group, `removed` has the Item that was pressed before. ' +
               ACTION_WAITS,
           },
           {
@@ -127,7 +127,7 @@ export function ToggleGroupPage() {
             type: '"horizontal" | "vertical"',
             default: '"horizontal"',
             description:
-              "Axis of the arrow keys and `data-orientation`. Ignored inside a Toolbar (development warning).",
+              "The axis of the arrow keys. Renders `data-orientation`. Ignored inside a Toolbar, with a warning in development.",
           },
           {
             name: "loop",
@@ -145,15 +145,8 @@ export function ToggleGroupPage() {
             name: "experimental_focusGroup",
             type: "boolean",
             default: "false",
-            description: (
-              <>
-                Renders <code>focusgroup="toolbar … nomemory"</code> and{" "}
-                <code>focusgroupstart</code> on the first pressed Item; where the browser implements
-                it (Chromium 150+) the browser moves focus, and Tab enters on the pressed Item.
-                Ignored inside a Toolbar, with a development warning: a nested focusgroup would add
-                Tab stops. See <a href="/concepts/experimental">Experimental features</a>.
-              </>
-            ),
+            description:
+              "Lets the browser move the focus with the arrow keys, through the `focusgroup` attribute. Chromium 150 and later. In other browsers, the library does it. Tab enters the group at the pressed Item. Ignored inside a Toolbar, with a warning in development. See [Experimental features](/concepts/experimental).",
           },
           ...functionProps("ToggleGroupRootState"),
           renderProp("div", "ToggleGroupRootState"),
@@ -213,7 +206,7 @@ export function ToggleGroupPage() {
             "Root, Item",
             "The effective orientation (the Toolbar's inside one).",
           ],
-          ["`data-pending`", "Root", "An action dispatched through the group is in flight."],
+          ["`data-pending`", "Root", "An action dispatched through the group is running."],
           [
             "`data-pending`",
             "Item",
@@ -289,7 +282,7 @@ export function ToggleGroupPage() {
 
       <BehaviourSection
         id="browser-owned-state"
-        summary={"None: the pressed set is library-owned."}
+        summary={"None. The browser has no pressed state for a button, so the library keeps it."}
       />
 
       <BehaviourSection

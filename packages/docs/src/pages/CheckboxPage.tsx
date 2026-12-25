@@ -4,7 +4,7 @@ import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
 import { ACTION_WAITS, renderProp, stylingProps } from "./shared-props.js";
-import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
+import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { CheckboxForm } from "../examples/CheckboxForm.js";
 import { CheckboxSelectAll } from "../examples/CheckboxSelectAll.js";
 
@@ -114,32 +114,15 @@ export function CheckboxPage() {
             name: "indeterminate",
             type: "boolean",
             default: "false",
-            description: (
-              <>
-                Controlled-only mixed state, derived by the parent from other state. No{" "}
-                <code>defaultIndeterminate</code>, no action. Rendered as the DOM property,{" "}
-                <code>:indeterminate</code> and <code>data-indeterminate</code>, except while an
-                action is pending. Does not change what the form submits.
-              </>
-            ),
+            description:
+              "The mixed state, which you control. There is no default and no action, because the Checkbox never changes it. Renders `data-indeterminate`, and `:indeterminate` matches too, except while an action is pending. It does not change what the form submits.",
           },
           {
             name: "checkedChangeAction",
             type: "ChangeAction<boolean, CheckboxCheckedChangeDetails>",
-            description: (
-              <>
-                Called with the next checked state on every change, inside the Checkbox's
-                transition. Sync, async or a Server Function; rejections reach the nearest Error
-                Boundary. <code>details.reason</code>: <code>"activate"</code> (the native{" "}
-                <code>click</code>) or <code>"platform"</code> (a form reset with the{" "}
-                <code>reset</code> event, or a change found at hydration with no event).{" "}
-                <code>details.valid</code>: the control would be valid with the requested value (
-                <a href="/components/field#details-valid">
-                  native constraints and the Field's <code>validate</code>
-                </a>
-                ); information only, the change is dispatched anyway. {inline(ACTION_WAITS)}
-              </>
-            ),
+            description:
+              'Called with the next checked state. Runs in the Checkbox\'s transition. May be a Server Function. If it rejects, the change is undone, and the error reaches the nearest Error Boundary. `details.reason` is `"activate"` for a click. It is `"platform"` for a form reset or a click before hydration. `details.valid` is `true` if the Checkbox is valid with the next state. The action is also called if it is not ([details.valid](/components/field#details-valid)). ' +
+              ACTION_WAITS,
           },
           {
             name: "disabled",
@@ -197,7 +180,7 @@ export function CheckboxPage() {
             "`:indeterminate`",
             "The box is indeterminate. It is off while pending. Only the attribute works before hydration. `:indeterminate` also matches radios in an empty group.",
           ],
-          ["`data-pending`", "Checkbox", "–", "`checkedChangeAction` is in flight."],
+          ["`data-pending`", "Checkbox", "–", "`checkedChangeAction` is running."],
           [
             "`data-disabled`",
             "Checkbox",

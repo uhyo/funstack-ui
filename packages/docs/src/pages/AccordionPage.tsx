@@ -3,7 +3,7 @@ import { Callout } from "../components/Callout.js";
 import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
-import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
+import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { AccordionFaq } from "../examples/AccordionFaq.js";
 import { AccordionThreads } from "../examples/AccordionThreads.js";
 import { ACTION_WAITS, functionProps, renderProp } from "./shared-props.js";
@@ -70,7 +70,7 @@ export function AccordionPage() {
           ["Works before hydration", "yes, fully", "yes; reconciled on mount"],
           [
             "`transition` (Item, Panel)",
-            "no effect (development warning)",
+            "no effect, and a warning in development",
             "animates the commit that ends an action",
           ],
           ["`state.open`", "`false` (React holds no value)", "optimistic (Panel: committed)"],
@@ -108,18 +108,9 @@ export function AccordionPage() {
           {
             name: "valueChangeAction",
             type: "ChangeAction<V[] | V | null, AccordionValueChangeDetails<V>>",
-            description: (
-              <>
-                Called with the next open items on every change, inside the Root's transition. Sync,
-                async or a Server Function. <code>details</code>: <code>reason</code> (a{" "}
-                <code>ChangeReason</code>; Accordion dispatches <code>"activate"</code> or{" "}
-                <code>"platform"</code>), <code>added</code> (the items the change opened) and{" "}
-                <code>removed</code> (the items it closed), the diff every set-valued component
-                reports, in document order. With <code>exclusive</code>, opening B while A is open
-                is <code>added: ["b"]</code>, <code>removed: ["a"]</code>. In multiple mode the
-                array lists items in document order. Selects library mode. {inline(ACTION_WAITS)}
-              </>
-            ),
+            description:
+              'Runs in the Root\'s transition when items open or close. May be a Server Function. `next` is an array of the open items, in document order. `details.added` and `details.removed` are the items that this change opened and closed. For example, with `exclusive`, opening B while A is open has `added: ["b"]` and `removed: ["a"]`. `details.reason` is `"activate"` or `"platform"`. Selects library mode. ' +
+              ACTION_WAITS,
           },
           {
             name: "disabled",
@@ -139,13 +130,8 @@ export function AccordionPage() {
             name: "experimental_interpolateSize",
             type: "boolean",
             default: "false",
-            description: (
-              <>
-                Sets <code>interpolate-size: allow-keywords</code> on the root so{" "}
-                <code>::details-content</code> can transition <code>height</code> to{" "}
-                <code>auto</code>. Chromium only today; merged under your <code>style</code>.
-              </>
-            ),
+            description:
+              "Lets you animate the `height` of `::details-content` to `auto`, by setting `interpolate-size: allow-keywords` on the Root. Works in Chromium only. Your `style` wins.",
           },
           ...functionProps("AccordionRootState"),
           renderProp("div", "AccordionRootState"),
@@ -258,7 +244,7 @@ export function AccordionPage() {
         rows={[
           ["`:open`", "Item (`details`)", "Committed open state, both modes."],
           ["`data-open`", "Item, Trigger", "Optimistic open state (library mode only)."],
-          ["`data-pending`", "Root", "An action is in flight."],
+          ["`data-pending`", "Root", "An action is running."],
           ["`data-pending`", "Item, Trigger", "This item's open state is changing."],
           ["`data-disabled`", "Root, Item, Trigger, Panel", "Disabled by prop or by the Root."],
           ["`aria-disabled`", "Trigger", '`"true"` when disabled.'],

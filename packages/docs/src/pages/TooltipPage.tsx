@@ -179,14 +179,8 @@ export function TooltipPage() {
             name: "provides",
             type: '"description" | "name"',
             default: '"description"',
-            description: (
-              <>
-                Which relation the tooltip provides for the Trigger. <code>"description"</code>:{" "}
-                <code>aria-describedby</code>, for Triggers with their own name. <code>"name"</code>
-                : <code>aria-labelledby</code>, for icon-only Triggers; do not also set{" "}
-                <code>aria-label</code>.
-              </>
-            ),
+            description:
+              'What the tooltip gives to its Trigger. Use `"description"` for a Trigger that has its own name. Use `"name"` for a Trigger that is only an icon, and then do not set an `aria-label`. Renders `aria-describedby` or `aria-labelledby`.',
           },
           {
             name: "children",
@@ -211,18 +205,8 @@ export function TooltipPage() {
             name: "experimental_interestFor",
             type: "boolean",
             default: "false",
-            description: (
-              <>
-                Renders <code>interestfor</code> and <code>interest-delay-start/end</code> so the
-                browser owns hover, focus, Escape and long-press. Where the element implements{" "}
-                <code>interestForElement</code> (Chromium), the library attaches no interaction
-                listeners (only a passive <code>beforetoggle</code> that writes{" "}
-                <code>data-instant</code>); elsewhere the attribute is ignored and the JS path runs.
-                Pair with <code>Popup experimental_hint</code>. Also renders the{" "}
-                <code>data-fsui-tooltip-trigger</code> marker and the skip-delay stylesheet (see
-                Skip-delay).
-              </>
-            ),
+            description:
+              "Lets the browser handle hover, focus, Escape and a long press, through the `interestfor` attribute. Works in Chromium. In other browsers, the library does it. Use it together with `experimental_hint` on the Popup.",
           },
           ...functionProps("TooltipTriggerState"),
           renderProp("button", "TooltipTriggerState"),
@@ -247,42 +231,22 @@ export function TooltipPage() {
             name: "side",
             type: '"top" | "bottom" | "left" | "right" | "inline-start" | "inline-end" | null',
             default: '"top"',
-            description: (
-              <>
-                Placement through inline <code>position-area</code>, with{" "}
-                <code>position-try-fallbacks</code> flipping it when it does not fit.{" "}
-                <code>"inline-start"</code> / <code>"inline-end"</code> follow the popup's direction
-                (<code>inline-end</code> is the right in LTR, the left in RTL); the other four are
-                physical. <code>null</code> emits no inline positioning and no{" "}
-                <code>data-side</code> / <code>data-align</code>, so your stylesheet owns placement.
-              </>
-            ),
+            description:
+              'The side of the Trigger on which the tooltip appears. If it does not fit there, it appears on the opposite side. `"inline-start"` and `"inline-end"` depend on the text direction: `"inline-end"` is the right side in English and the left side in Arabic. With `null`, the library does not place the tooltip and renders no `data-side` and `data-align`, so your CSS must place it.',
           },
           {
             name: "align",
             type: '"start" | "center" | "end"',
             default: '"center"',
-            description: (
-              <>
-                Alignment along the side. On a top / bottom side, <code>start</code> /{" "}
-                <code>end</code> are inline-relative (<code>start</code> lines up the inline-start
-                edges: the left in LTR, the right in RTL); on the other sides they are the top /
-                bottom edges. Ignored when <code>side</code> is <code>null</code>.
-              </>
-            ),
+            description:
+              "Where the tooltip is along that side. At the top or the bottom, `start` and `end` follow the text direction: `start` is the left edge in English and the right edge in Arabic. On the other sides, they are the top and the bottom edge. Ignored if `side` is `null`.",
           },
           {
             name: "experimental_hint",
             type: "boolean",
             default: "false",
-            description: (
-              <>
-                Renders <code>popover="hint"</code> instead of <code>"manual"</code>: native light
-                dismiss, and the tooltip can open over an open menu without closing it. Engines that
-                do not know <code>hint</code> treat it as <code>manual</code>, and the JS Escape and
-                click handling stays.
-              </>
-            ),
+            description:
+              'Renders `popover="hint"` instead of `"manual"`. The tooltip can then open over an open menu without closing it, and the browser closes it on a press outside. In a browser without `hint`, the tooltip works as without this prop.',
           },
           ...functionProps(
             "TooltipPopupState",

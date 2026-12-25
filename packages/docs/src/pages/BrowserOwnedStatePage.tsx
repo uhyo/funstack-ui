@@ -7,7 +7,7 @@ export function BrowserOwnedStatePage() {
   return (
     <DocPage
       title="Browser-owned state"
-      description="Some state belongs to the browser: the popover top layer, <details open>, dismissing a <dialog>, a native input before React hears about it. FUNSTACK UI observes it instead of driving it."
+      description="Some state belongs to the browser: the popover top layer, <details open>, dismissing a <dialog>, a native input before React hears about it. FUNSTACK UI follows it instead of controlling it."
     >
       <p className="page-intro">
         Some state belongs to the browser, which changes it before React hears about it. "Transition

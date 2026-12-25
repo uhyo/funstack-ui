@@ -20,9 +20,9 @@ function apply(selection: ReadonlySet<string>, change: Change): ReadonlySet<stri
   return s;
 }
 
-// A tri-state "select all" built from plain Checkboxes. `indeterminate` is controlled-only: the
-// parent derives it (and `checked`) from the rows. Both come from the rows' optimistic selection,
-// so the parent box agrees with what the rows show while a save is in flight. Clicking the mixed
+// A tri-state "select all" built from plain Checkboxes. `indeterminate` and
+// `checked` are derived from the rows. Both come from the rows' optimistic selection, so the
+// "select all" box agrees with what the rows show while a save is running. Clicking the mixed
 // box selects every row. While its own save is pending the dash is hidden (the library renders
 // `indeterminate && !pending`); when a save fails the selection rolls back and the dash returns.
 export function CheckboxSelectAll() {

@@ -3,7 +3,7 @@ import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
 import { ACTION_WAITS, renderProp, stylingProps } from "./shared-props.js";
-import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
+import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { SwitchForm } from "../examples/SwitchForm.js";
 import { SwitchSettings } from "../examples/SwitchSettings.js";
 
@@ -69,22 +69,9 @@ export function SwitchPage() {
           {
             name: "checkedChangeAction",
             type: "ChangeAction<boolean, SwitchCheckedChangeDetails>",
-            description: (
-              <>
-                Called with the next checked state on every change, inside the Switch's transition.
-                Sync, async or a Server Function; rejections reach the nearest Error Boundary.{" "}
-                <code>details.reason</code> is <code>"activate"</code> for the user (
-                <code>event</code> is the native <code>click</code>, for Space and label clicks too)
-                or <code>"platform"</code> for a form reset (<code>event</code> is the{" "}
-                <code>reset</code> event) or a change found at hydration (<code>event</code> is{" "}
-                <code>undefined</code>). <code>details.valid</code>: the control would be valid with
-                the requested value (
-                <a href="/components/field#details-valid">
-                  native constraints and the Field's <code>validate</code>
-                </a>
-                ); information only, the change is dispatched anyway. {inline(ACTION_WAITS)}
-              </>
-            ),
+            description:
+              'Called with the next checked state. Runs in the Switch\'s transition. May be a Server Function. If it rejects, the change is undone, and the error reaches the nearest Error Boundary. `details.reason` is `"activate"` for a click. It is `"platform"` for a form reset or a click before hydration. `details.valid` is `true` if the Switch is valid with the next state. The action is also called if it is not ([details.valid](/components/field#details-valid)). ' +
+              ACTION_WAITS,
           },
           {
             name: "disabled",
@@ -110,7 +97,7 @@ export function SwitchPage() {
           renderProp(
             "input",
             "SwitchState",
-            'It must keep an `<input type="checkbox">` (development warning otherwise); the function form may render siblings next to it.',
+            'It must contain an `<input type="checkbox">`. Otherwise, a warning is logged in development. The function form may render other elements next to it.',
           ),
         ]}
       />
@@ -136,7 +123,7 @@ export function SwitchPage() {
             "`:checked`",
             "Optimistic checked state. The two always agree.",
           ],
-          ["`data-pending`", "Switch", "–", "`checkedChangeAction` is in flight."],
+          ["`data-pending`", "Switch", "–", "`checkedChangeAction` is running."],
           [
             "`data-disabled`",
             "Switch",

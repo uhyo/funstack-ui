@@ -3,7 +3,7 @@ import { Callout } from "../components/Callout.js";
 import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
-import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
+import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { MenuRowActions } from "../examples/MenuRowActions.js";
 import { MenuSlowOpen } from "../examples/MenuSlowOpen.js";
 import { MenuViewOptions } from "../examples/MenuViewOptions.js";
@@ -246,58 +246,15 @@ export function MenuPage() {
           {
             name: "openChangeAction",
             type: "ChangeAction<boolean, MenuOpenChangeDetails>",
-            description: (
-              <>
-                Requests only. Awaited for <code>true</code> (the menu opens when it resolves and
-                the items have rendered) and for the closes a part asks for (the Trigger, an item's
-                activation, ArrowLeft in a submenu, the pointer leaving a hover-opened submenu); the
-                menu stays shown until the action settles, with <code>data-pending</code> on the
-                Trigger meanwhile. Never called for a dismissal (<code>onOpenChange</code>). Runs in
-                the Root's transition; may be a Server Function. <code>details.reason</code>:{" "}
-                <code>"activate"</code>, <code>"dismiss"</code> (the hover close of a submenu) or{" "}
-                <code>"platform"</code> (found open on hydration; <code>event</code> is{" "}
-                <code>undefined</code>). {inline(ACTION_WAITS)}
-              </>
-            ),
+            description:
+              'Called with `true` when the menu is asked to open, and with `false` when a part closes it: the Trigger, an item, or ArrowLeft in a submenu. Runs in the Root\'s transition. The menu opens when the action has resolved and the items are ready, and a close waits for it too. The Trigger has `data-pending` meanwhile. Never called for a dismissal, which `onOpenChange` reports. `details.reason` is `"activate"`. It is `"dismiss"` when the pointer leaves a submenu, and `"platform"` for a menu that was already open at hydration. May be a Server Function. ' +
+              ACTION_WAITS,
           },
           {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, MenuOpenChangeDetails>",
-            description: (
-              <>
-                Facts only: the menu was closed without the library closing it on request. Always{" "}
-                <code>false</code>. <code>details.reason</code>: <code>"dismiss"</code> (Escape, a
-                click outside, Tab or focus leaving the menu, a right- or middle-click outside,
-                another popover or a dialog opening, the parent menu closing a submenu, what is
-                around the menu hiding, a scroll or a release outside under a{" "}
-                <a href="/components/context-menu">context menu</a>, script) or{" "}
-                <code>"activate"</code> (a{" "}
-                <a href="/concepts/browser-owned-state#foreign-invoker">foreign invoker</a>, whose
-                press does not move focus out of the menu). A Trigger rendered as another element,
-                pressed while open, is a light dismiss: <code>"dismiss"</code>.{" "}
-                <code>details.event</code> is the event that caused the close when the library hid
-                the menu (the <code>focusout</code> of Tab or focus leaving, the{" "}
-                <code>contextmenu</code> or middle-button <code>pointerdown</code> outside, the{" "}
-                <code>scroll</code> or <code>pointerup</code> of a context menu), else the browser's{" "}
-                <code>ToggleEvent</code> (Escape, a press outside that moves no focus, script; a
-                submenu closed with its parent). Called synchronously in the browser&apos;s closing{" "}
-                <code>beforetoggle</code> event, while the menu is still shown, outside any
-                transition, and not awaited: nothing is pending and no view transition runs. A
-                submenu reports before its menu; do not call <code>flushSync</code> in it. In
-                controlled mode set state directly here (<code>onOpenChange={"{setOpen}"}</code>),
-                never in <code>startTransition</code> or after an <code>await</code>; a parent that
-                keeps <code>open</code> gets the menu shown again at once. Each submenu's Root has
-                its own. May return a promise (a Server Function); a rejection or a throw goes to{" "}
-                <code>reportError</code>. On a controlled Root with no <code>openChangeAction</code>
-                , also a part&apos;s close (an item, the Trigger while open): the library performs
-                it at once and calls this with <code>"activate"</code> (
-                <a href="/concepts/action-props#urgent-open">nothing waits</a>). Also when what is
-                around it hides (
-                <a href="/components/popover#which-come-back">Which popups come back</a>): for a
-                container the library closes, that call runs inside React&apos;s commit, where a{" "}
-                <code>flushSync</code> makes React warn.
-              </>
-            ),
+            description:
+              'Called with `false` when the menu has closed without a request. `details.reason` is `"dismiss"` for Escape, a click outside, Tab, another popover or dialog, and a script. It is `"activate"` for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). Called synchronously, outside any transition, and not awaited. In controlled mode, set your state directly in it (`onOpenChange={setOpen}`), without `startTransition`, `await` or `flushSync`. If you keep `open`, the menu is shown again at once. It may return a promise. A rejection goes to `reportError`. Each submenu has its own, which is called before the one of its menu. On a controlled Root without an `openChangeAction`, it also reports a close by an item or the Trigger, with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
           },
           {
             name: "loop",
@@ -474,7 +431,7 @@ export function MenuPage() {
             name: "checkedChangeAction",
             type: "ChangeAction<boolean, MenuCheckboxItemCheckedChangeDetails>",
             description:
-              'Awaited in the item\'s transition; `aria-checked` flips at once and rolls back on rejection. `details.reason` is `"activate"`. May be a Server Function. ' +
+              'Called with the next checked state. Runs in the item\'s transition. `aria-checked` changes at once, and changes back if the action rejects. `details.reason` is `"activate"`. May be a Server Function. ' +
               ACTION_WAITS,
           },
           ...itemRows(
@@ -515,7 +472,7 @@ export function MenuPage() {
             name: "valueChangeAction",
             type: "ChangeAction<V, MenuRadioGroupValueChangeDetails>",
             description:
-              "Receives the chosen item's value, awaited in the group's transition. `details.reason` is `\"activate\"`. May be a Server Function. " +
+              'Called with the `value` of the chosen item. Runs in the group\'s transition. `details.reason` is `"activate"`. May be a Server Function. ' +
               ACTION_WAITS,
           },
           ...functionProps("MenuRadioGroupState", "The RadioItems and a GroupLabel."),

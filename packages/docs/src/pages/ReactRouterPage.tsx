@@ -383,7 +383,7 @@ function MessageList({ messages }: { messages: readonly Message[] }) {
   );
 
   async function archive(ids: readonly string[], details: Rejectable) {
-    addPatch([ids, { busy: true }]); // in flight: shown busy, still listed
+    addPatch([ids, { busy: true }]); // while it runs: shown busy, still listed
     const response = await fetch("/api/messages", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

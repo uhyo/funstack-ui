@@ -18,7 +18,7 @@ export function ProgressPage() {
   return (
     <DocPage
       title="Progress"
-      description="A progress bar on div[role=progressbar]: the display of someone else's action, correct in every lane, localised aria-valuetext, and a Root that is itself a Server Component."
+      description="A progress bar on div[role=progressbar]: it shows the progress of work that runs elsewhere, with a localised aria-valuetext, and is itself a Server Component."
     >
       <p className="page-intro">
         A Progress is a progress bar, and follows the WAI-ARIA <code>progressbar</code> role. It

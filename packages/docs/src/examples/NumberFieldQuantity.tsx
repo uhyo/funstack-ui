@@ -4,9 +4,9 @@ import { NumberField } from "@funstack/ui/number-field";
 import { fakeSave } from "./fake-api.js";
 
 // A cart line. Type a number (committed on blur or Enter), use the arrow keys, or press and hold
-// a button: the save runs once per gesture in valueCommitAction (800 ms, data-pending on the Root,
-// the Input and the pressed button). The parent adopts the quantity when the save succeeds; with
-// failures on it keeps the old one, so the text returns to it.
+// a button: valueCommitAction saves once, at the end (800 ms, with data-pending on the Root, the Input
+// and the pressed button). The state changes only when the save succeeds. If it fails, the field
+// shows the old quantity again.
 export function NumberFieldQuantity() {
   const [fail, setFail] = useState(false);
   const [quantity, setQuantity] = useState<number | null>(1);
@@ -27,7 +27,7 @@ export function NumberFieldQuantity() {
             await fakeSave(`quantity ${next}`, { fail });
             startTransition(() => setQuantity(next));
           } catch {
-            // The parent keeps its quantity: the field shows it again.
+            // The state did not change, so the field shows the old quantity again.
           }
         }}
       >

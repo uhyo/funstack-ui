@@ -46,7 +46,7 @@ export function RenderPage() {
       </p>
       <p>There are three exceptions, which stay in the type:</p>
       <ul>
-        <li>An ARIA id list that the part merges with yours, marked "token-merged".</li>
+        <li>An ARIA id list that the part merges with yours, marked "merged with yours".</li>
         <li>A prop that the part only removes in one case and otherwise passes through.</li>
         <li>
           A prop that is owned only inside another component, such as the <code>id</code> of a

@@ -10,7 +10,7 @@ export function AvatarPage() {
   return (
     <DocPage
       title="Avatar"
-      description="A picture of a person or a thing with initials or an icon in its place: the image is in the server HTML, the fallback sits under it, the name is on the Root, and React's commit wait for images under a ViewTransition still applies."
+      description="A picture of a person or a thing with initials or an icon in its place: the image is in the server HTML, the fallback sits under it, and the name is on the Root."
     >
       <p className="page-intro">
         An Avatar is a picture of a person or a thing, with something to show in its place when
@@ -104,7 +104,7 @@ export function AvatarPage() {
           {
             ...renderProp("img", "AvatarState"),
             description:
-              "Replace the `<img>` (element form) or take over rendering (function form). It must render an `<img>` and attach the `ref`, because the part listens to its events.",
+              "Replaces the `<img>` (element form), or takes over the rendering (function form). It must render an `<img>` and attach the `ref`, because the part listens to its events.",
           },
         ]}
       />

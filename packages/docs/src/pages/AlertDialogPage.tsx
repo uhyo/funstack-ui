@@ -222,7 +222,7 @@ export function AlertDialogPage() {
             name: "openChangeAction",
             type: "ChangeAction<boolean, AlertDialogOpenChangeDetails>",
             description:
-              "Requests only: the Trigger (`true`), a Cancel, an Action, a Form submit or settle, a foreign close command (`false`, with `details.returnValue` the part's `value`). Awaited; the dialog opens or closes when it resolves; a controlled parent that keeps `open` vetoes a close. Never called for Escape. Runs in the Root's transition; may be a Server Function; rejections reach the nearest Error Boundary above the Root. Selects library mode. " +
+              "Called with `true` for the Trigger, and with `false` for a Cancel, an Action, a Form or a close command of your own button. `details.returnValue` is the `value` of the part. Runs in the Root's transition, and the dialog opens or closes when it has resolved. A rejection reaches the nearest Error Boundary above the Root. Never called for Escape. To keep a controlled dialog open, keep `open`. May be a Server Function. Selects library mode. " +
               ACTION_WAITS,
           },
           {
@@ -350,21 +350,8 @@ export function AlertDialogPage() {
           {
             name: "action",
             type: "Action<[details: AlertDialogActionDetails & Rejectable]>",
-            description: (
-              <>
-                The confirmed work. Runs in this button's own transition (<code>data-pending</code>{" "}
-                on it), then closes the dialog with <code>value</code> as <code>returnValue</code>:
-                in library mode through the Root (<code>openChangeAction(false)</code> awaited, view
-                transition if set), in JS-free mode with <code>close(value)</code>. A rejection
-                reaches the nearest Error Boundary above the button and leaves the dialog open;{" "}
-                <code>details.reject()</code> leaves it open with no boundary. With{" "}
-                <code>action</code> the button renders no <code>commandfor</code> /{" "}
-                <code>command</code>, so a click before hydration does nothing instead of closing
-                the dialog as if the work had been done. Without <code>action</code> it only closes
-                the dialog (a native <code>request-close</code> invoker in JS-free mode).{" "}
-                <code>details.returnValue</code> is the <code>value</code>.
-              </>
-            ),
+            description:
+              "The confirmed work. Runs in a transition, with `data-pending` on the button, and then the dialog closes with `value` as its `returnValue`. If the action rejects, the dialog stays open and the error reaches the nearest Error Boundary above the button. With `details.reject()`, the dialog stays open without an Error Boundary. A click before hydration does nothing. Without this prop, the button only closes the dialog.",
           },
           {
             name: "whilePending",

@@ -92,15 +92,8 @@ import { Toolbar } from "@funstack/ui/toolbar";
             name: "experimental_focusGroup",
             type: "boolean",
             default: "false",
-            description: (
-              <>
-                Renders <code>focusgroup="toolbar inline|block wrap|nowrap"</code>; where the
-                browser implements it (Chromium 150+), the browser owns the single Tab stop (with
-                memory of the last focused item), the arrows, Home and End, and the library writes
-                no <code>tabindex</code>. See{" "}
-                <a href="/concepts/experimental">Experimental features</a>.
-              </>
-            ),
+            description:
+              "Lets the browser move the focus with the arrow keys, Home and End, through the `focusgroup` attribute. Chromium 150 and later. In other browsers, the library does it. See [Experimental features](/concepts/experimental).",
           },
           ...functionProps("ToolbarRootState"),
           renderProp("div", "ToolbarRootState"),

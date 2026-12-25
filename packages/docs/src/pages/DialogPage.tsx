@@ -3,7 +3,7 @@ import { Callout } from "../components/Callout.js";
 import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
-import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
+import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { DialogConfirm } from "../examples/DialogConfirm.js";
 import { DialogOrders } from "../examples/DialogOrders.js";
 import { DialogProfile } from "../examples/DialogProfile.js";
@@ -13,7 +13,7 @@ export function DialogPage() {
   return (
     <DocPage
       title="Dialog"
-      description="A dialog built on <dialog> and Invoker Commands: JS-free when you need no state; a transition-driven open with a pending Trigger, Suspense-ready content, and library-owned closes with a ViewTransition exit in every engine when you do."
+      description="A dialog built on <dialog> and Invoker Commands: no JavaScript when you need no state. With state, it opens in a transition with a pending Trigger, waits for content that suspends, and can animate its closes with a ViewTransition."
     >
       <p className="page-intro">
         A Dialog is a <code>{"<dialog>"}</code> that Invoker Commands or <code>showModal()</code>{" "}
@@ -130,7 +130,7 @@ export function DialogPage() {
           ],
           [
             "`transition` on Popup",
-            "no effect (development warning)",
+            "no effect, and a warning in development",
             "animates its own opens and the closes by a part",
           ],
         ]}
@@ -168,51 +168,15 @@ export function DialogPage() {
           {
             name: "openChangeAction",
             type: "ChangeAction<boolean, DialogOpenChangeDetails>",
-            description: (
-              <>
-                Requests only. Awaited for <code>true</code>: the dialog opens when it resolves and
-                the content has rendered. Awaited for a <code>false</code> the user asked a part for
-                (a <code>Dialog.Close</code>, a <code>Dialog.Form</code> submit or settled action, a
-                foreign close command): the dialog closes with <code>details.returnValue</code> when
-                it resolves, with a view transition if the Popup has <code>transition</code>; a
-                controlled parent that keeps <code>open</code> vetoes it. Never called for a
-                dismissal (<code>onOpenChange</code>). Runs in the Root's transition; may be a
-                Server Function; rejections reach the nearest Error Boundary above the Root.{" "}
-                <code>details</code>: <code>reason</code> (<code>"activate"</code> or{" "}
-                <code>"platform"</code>) and <code>returnValue</code> (the closing button's or
-                submitter's <code>value</code>, <code>undefined</code> on open). Selects library
-                mode. {inline(ACTION_WAITS)}
-              </>
-            ),
+            description:
+              "Called with `true` for the Trigger, and with `false` for a `Dialog.Close`, a `Dialog.Form` or a close command of your own button. `details.returnValue` is the `value` of the button. Runs in the Root's transition, and the dialog opens or closes when it has resolved and the content is ready. A rejection reaches the nearest Error Boundary above the Root. Never called for a dismissal, which `onOpenChange` reports. To keep a controlled dialog open, keep `open`. May be a Server Function. Selects library mode. " +
+              ACTION_WAITS,
           },
           {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, DialogOpenChangeDetails>",
-            description: (
-              <>
-                Facts only: the dialog was closed without the library closing it (Escape, Android
-                back, an assistive-technology dismiss, a click, right- or middle-click outside with{" "}
-                <code>lightDismiss</code> (<code>details.event</code> is the{" "}
-                <code>contextmenu</code> or <code>pointerdown</code> for the last two), a script{" "}
-                <code>close()</code> / <code>requestClose()</code>). Always <code>false</code>, with{" "}
-                <code>reason: "dismiss"</code> and <code>returnValue</code> as the browser left it (
-                <code>""</code> for Escape). Called synchronously in the browser's{" "}
-                <code>close</code> event, outside any transition, and not awaited: nothing is
-                pending and no view transition runs. A dismissal while a part's close is still
-                running is reported at once and supersedes that close. When one press closes both
-                the dialog and the Popover, Menu or listbox it is rendered in,{" "}
-                <code>onOpenChange</code> is called after that popup&apos;s, in every browser, and
-                may be called after the Dialog unmounted with it. In controlled mode set state
-                directly here (<code>onOpenChange={"{setOpen}"}</code>), never in{" "}
-                <code>startTransition</code> or after an <code>await</code>; a parent that keeps{" "}
-                <code>open</code> gets the dialog shown again at once. May return a promise (a
-                Server Function); a rejection or a throw goes to <code>reportError</code>. Selects
-                library mode. On a controlled Root with no <code>openChangeAction</code>, also a
-                part&apos;s close (a Close part, a Dialog.Form submission): the library performs it
-                at once and calls this with <code>"activate"</code> (
-                <a href="/concepts/action-props#urgent-open">nothing waits</a>).
-              </>
-            ),
+            description:
+              'Called with `false` when the dialog has closed without a request: Escape, Android back, assistive technology, a script, or a click outside with `lightDismiss`. `details.reason` is `"dismiss"`. Called synchronously, outside any transition, and not awaited. In controlled mode, set your state directly in it (`onOpenChange={setOpen}`), without `startTransition` or `await`. If you keep `open`, the dialog is shown again at once. It may return a promise. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it also reports a close by a part, with `reason: "activate"` ([nothing waits](/concepts/action-props#urgent-open)). Selects library mode.',
           },
           {
             name: "modal",
@@ -277,34 +241,14 @@ export function DialogPage() {
             name: "keepMounted",
             type: "boolean",
             default: "false",
-            description: (
-              <>
-                Library mode. <code>false</code>: children are not rendered while closed, so content
-                that suspends holds the open until it is ready. <code>true</code>: children stay in{" "}
-                <code>&lt;Activity mode="hidden"&gt;</code> (state kept, effects stopped,
-                pre-rendered at low priority; not in the server HTML). Either way, unmounting waits
-                for the dialog's CSS exit animation, or happens inside the close's view transition
-                when <code>transition</code> is set. Ignored in JS-free mode (always mounted). An
-                action of a part inside that rejects while it is hidden goes to{" "}
-                <code>reportError</code>, not to an Error Boundary (see{" "}
-                <a href="/concepts/action-props">Action props</a>).
-              </>
-            ),
+            description:
+              "Library mode only. With `false`, the children are mounted only while the dialog is open, so an open waits for content that suspends. With `true`, they stay mounted in a hidden `<Activity>`: their state is kept, and they are not in the server HTML. An action inside that rejects while the dialog is closed goes to `reportError`, not to an Error Boundary.",
           },
           {
             name: "initialFocus",
             type: "RefObject<HTMLElement | null> | string",
-            description: (
-              <>
-                The element to focus on open: a ref, or a selector resolved inside the dialog. The
-                library writes <code>autofocus</code> on it right before <code>showModal()</code>{" "}
-                and lets the platform focus it; it never calls <code>.focus()</code>. Default: the
-                platform's choice (the first focusable element). In JS-free mode the attribute is
-                written after mount; prefer it to <code>autoFocus</code>, which React writes only
-                into server-rendered HTML (not when the Popup renders on the client, for example
-                after a client navigation to a Server Component page).
-              </>
-            ),
+            description:
+              "The element that gets the focus when the dialog opens: a ref, or a selector inside the dialog. The default is the choice of the browser, which is the first element that can be focused. Prefer it to `autoFocus`, which works only if the Popup is in the server HTML.",
           },
           {
             name: "lightDismiss",
@@ -350,26 +294,8 @@ export function DialogPage() {
           {
             name: "action",
             type: "Action<[details: DialogCloseActionDetails & Rejectable]>",
-            description: (
-              <>
-                Runs in this button's own transition (<code>data-pending</code> on it), then closes
-                the dialog with <code>value</code> as <code>returnValue</code>: in library mode
-                through the Root (<code>openChangeAction(false)</code> awaited, view transition if
-                set; the button stays pending until the dialog closes), in JS-free mode with{" "}
-                <code>close(value)</code>. A rejection reaches the nearest Error Boundary above the
-                button and leaves the dialog open. If the dialog was closed and opened again while
-                the action ran, the close is dropped: it belonged to the previous opening. A second
-                click while it is pending is ignored, and the button is{" "}
-                <code>aria-disabled="true"</code> meanwhile, unless <code>whilePending</code> is{" "}
-                <code>"run"</code>. With <code>action</code> the button renders no{" "}
-                <code>commandfor</code> / <code>command</code>, so a click before hydration does
-                nothing (rather than closing the dialog without running the action). Without{" "}
-                <code>action</code> the button is a native <code>command="request-close"</code>{" "}
-                invoker in JS-free mode and goes straight through the Root in library mode, pending
-                until that close has committed. <code>details.returnValue</code> is the{" "}
-                <code>value</code>.
-              </>
-            ),
+            description:
+              'Runs in a transition, with `data-pending` on the button, and then the dialog closes with `value` as its `returnValue`. If the action rejects, the dialog stays open and the error reaches the nearest Error Boundary above the button. A second click meanwhile is ignored, unless `whilePending` is `"run"`. If the user closes the dialog and opens it again while the action runs, it stays open. A click before hydration does nothing. Without this prop, the button only closes the dialog.',
           },
           {
             name: "whilePending",
@@ -415,52 +341,15 @@ export function DialogPage() {
           {
             name: "action",
             type: "string | ((formData: FormData) => unknown)",
-            description: (
-              <>
-                Without <code>action</code> the form renders <code>method="dialog"</code>: a submit
-                closes the dialog with the submitter's <code>value</code>, natively in JS-free mode
-                and through the Root in library mode (<code>openChangeAction(false)</code> awaited,
-                view transition if set). A <code>preventDefault()</code> in your{" "}
-                <code>onSubmit</code> keeps it open in both modes. A function (may be a Server
-                Function) is React's form action, passed through unwrapped; the dialog closes, in
-                the same way, once the action's transition has settled, including any Suspense wait
-                it causes (see <code>closeOnSettle</code>). A rejection reaches the nearest Error
-                Boundary, so the dialog stays open only if that boundary is inside the Popup: one
-                above the Root replaces the dialog with its fallback, and with no boundary of your
-                own the framework&apos;s replaces the whole page. To keep the dialog open with a
-                message, return the error instead (
-                <a href="/concepts/nextjs#dialog-toast">a dialog that saves</a>). A string is a
-                plain navigating form.
-              </>
-            ),
+            description:
+              "The action of the form, which may be a Server Function. The dialog closes when the action has settled, including the wait for suspended content (see `closeOnSettle`). A rejection reaches the nearest Error Boundary. The dialog stays open only if that boundary is inside the Popup, so return an error instead ([a dialog that saves](/concepts/nextjs#dialog-toast)). Without this prop, a submit closes the dialog with the `value` of the submit button, unless your `onSubmit` calls `preventDefault()`. With a string, the form navigates.",
           },
           {
             name: "closeOnSettle",
             type: "boolean",
             default: "true",
-            description: (
-              <>
-                With a function <code>action</code>: close the dialog once the action settles
-                without throwing and, when the form is rendered as a <code>Form.Root</code> (
-                <code>{"render={<Form.Root errors={state.errors} error={state.error} />}"}</code>
-                ), with no error: a settle whose <code>errors</code> has a non-empty entry (hidden
-                stale ones included) or whose form-level <code>error</code> is not empty (the{" "}
-                <code>autoReset</code> rule) keeps the dialog open; the Form focuses the first
-                errored field or announces the form-level error (
-                <a href="/components/field#form-level-errors">Form-level errors</a>). Without a{" "}
-                <code>Form.Root</code> the library never sees a result, so any settle that does not
-                throw counts, including a <code>useActionState</code> result that reports errors. A
-                throw goes to the nearest Error Boundary (see <code>action</code>), so it is not the
-                way to keep the dialog open. Render the form as a <code>Form.Root</code> to route
-                the errors (with <code>Form.Error</code> for a form-level <code>error</code>:{" "}
-                <a href="/concepts/nextjs#dialog-toast">a dialog that saves</a>), or set{" "}
-                <code>false</code> and close it yourself (a <code>Dialog.Close</code>, a submit
-                button in a separate <code>method="dialog"</code> form, or a controlled{" "}
-                <code>open</code>; a <code>formMethod="dialog"</code> submitter inside this form
-                runs the action again instead). The dialog is never closed when it was closed while
-                the action ran, even if the user re-opened it meanwhile.
-              </>
-            ),
+            description:
+              "Closes the dialog when a function `action` has settled without throwing. If you render the form as a `Form.Root`, the dialog stays open while its `errors` or `error` is not empty ([Dialog.Form as Form.Root](/components/field#dialog-form)). A plain form always closes, also if the action returned errors. With `false`, close the dialog yourself, with a `Dialog.Close` or a controlled `open`. If the dialog was closed while the action ran, it is not closed again, even if the user has opened it again.",
           },
           {
             name: "method",
@@ -505,7 +394,7 @@ export function DialogPage() {
             name: "render",
             type: "ReactElement | ((props, state: DialogTitleState) => ReactNode)",
             description:
-              "Replace the default <h2> (Title) or <p> (Description) (element form), or take over rendering (function form). `render={<h3 />}` changes the heading level.",
+              "Replaces the default <h2> (Title) or <p> (Description) (element form), or takes over the rendering (function form). `render={<h3 />}` changes the heading level.",
           },
         ]}
       />

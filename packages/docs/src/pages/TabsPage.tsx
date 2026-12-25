@@ -3,7 +3,7 @@ import { Callout } from "../components/Callout.js";
 import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
-import { PartFacts, PropsTable, Table, inline } from "../components/Tables.js";
+import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { TabsSaved } from "../examples/TabsSaved.js";
 import { TabsSuspending } from "../examples/TabsSuspending.js";
 import { ACTION_WAITS, functionProps, renderProp } from "./shared-props.js";
@@ -76,16 +76,9 @@ export function TabsPage() {
           {
             name: "valueChangeAction",
             type: "ChangeAction<V, TabsValueChangeDetails>",
-            description: (
-              <>
-                Runs inside the Root's transition whenever a tab is selected. Sync or async;
-                rejections reach the nearest Error Boundary and roll the selection back.{" "}
-                <code>details.reason</code> (a <code>ChangeReason</code>) is <code>"activate"</code>{" "}
-                (click, Enter/Space, or focus in automatic mode) or <code>"platform"</code>{" "}
-                (find-in-page revealed a <code>keepMounted="until-found"</code> panel;{" "}
-                <code>event</code> is the <code>beforematch</code> event). {inline(ACTION_WAITS)}
-              </>
-            ),
+            description:
+              'Runs in the Root\'s transition when another tab is selected. If it rejects, the change is undone, and the error reaches the nearest Error Boundary. `details.reason` is `"activate"` for a click, a key, or the focus in automatic mode. It is `"platform"` when the browser\'s find-in-page showed a panel with `keepMounted="until-found"`. ' +
+              ACTION_WAITS,
           },
           {
             name: "orientation",
@@ -133,15 +126,8 @@ export function TabsPage() {
             name: "experimental_focusGroup",
             type: "boolean",
             default: "false",
-            description: (
-              <>
-                Renders <code>focusgroup="tablist … nomemory"</code> and{" "}
-                <code>focusgroupstart</code> on the selected tab; where the browser implements it
-                (Chromium), the browser handles arrow keys, Home and End, and unselected tabs drop{" "}
-                <code>tabindex="-1"</code> after hydration (Chromium leaves negative-tabindex
-                elements out of the focusgroup). The JS path stays active elsewhere.
-              </>
-            ),
+            description:
+              "Lets the browser move the focus with the arrow keys, Home and End, through the `focusgroup` attribute. Works in Chromium. In other browsers, the library does it.",
           },
           ...functionProps("TabsListState"),
           renderProp("div", "TabsListState"),
@@ -179,7 +165,7 @@ export function TabsPage() {
       <PartFacts
         state={"`TabsTabState` is `{ value, selected, pending, disabled, orientation }`."}
         owned={
-          '`role` (`"tab"`), `type` (on a `<button>`), `id`, `aria-selected`, `aria-controls` (token-merged; the Panel id only while a Panel with that `value` is mounted), `aria-disabled`, `tabIndex`, `focusgroupstart` (on the selected Tab with the flag, removed otherwise), `onClick`, `onKeyDown`, `onFocus`, `data-selected`, `data-pending`, `data-disabled`, `data-orientation`, and `anchor-name` in `style` for the Indicator (your `style` wins).'
+          '`role` (`"tab"`), `type` (on a `<button>`), `id`, `aria-selected`, `aria-controls` (merged with yours; the Panel id only while a Panel with that `value` is mounted), `aria-disabled`, `tabIndex`, `focusgroupstart` (on the selected Tab with the flag, removed otherwise), `onClick`, `onKeyDown`, `onFocus`, `data-selected`, `data-pending`, `data-disabled`, `data-orientation`, and `anchor-name` in `style` for the Indicator (your `style` wins).'
         }
         note={
           "There is no `transition` prop, because everything that a Tab renders is optimistic. Animate the selection with a CSS `transition` on `[data-selected]`. To animate what changes when the action ends, wrap the content of the Tab in your own `<ViewTransition>` with a map on `fsui-tabs`."
@@ -201,22 +187,8 @@ export function TabsPage() {
             name: "keepMounted",
             type: 'boolean | "until-found"',
             default: "false",
-            description: (
-              <>
-                <code>false</code>: hidden panels are not rendered. <code>true</code>: rendered
-                inside <code>&lt;Activity mode="hidden"&gt;</code> (DOM and state kept, effects
-                stopped, not in server HTML); a popup open inside leaves the screen with the panel,
-                still open and with no <code>onOpenChange</code>, and is shown again without moving
-                focus when the tab is selected again (a modal Dialog takes focus); a popup held open
-                by focus or the pointer (a Menu, a Combobox or MultiSelect listbox, a NavigationMenu
-                panel, a HoverCard) closes instead, with a <code>"dismiss"</code> (
-                <a href="/components/popover#which-come-back">Which popups come back</a>).{" "}
-                <code>"until-found"</code>: rendered with <code>hidden="until-found"</code> (in the
-                server HTML as plain <code>hidden</code>, upgraded after hydration; effects live);
-                find-in-page or a text fragment selects the tab. A popup open inside leaves the
-                screen and comes back with the panel in both modes, by the same rule.
-              </>
-            ),
+            description:
+              'With `false`, only the selected panel is mounted. With `true`, the others stay mounted in a hidden `<Activity>`: their state is kept, and they are not in the server HTML. With `"until-found"`, the others are in the server HTML too, their effects stay active, and the browser\'s find-in-page can select their tab. A popup inside a panel is hidden together with it. Which popups come back depends on the kind of popup ([Which popups come back](/components/popover#which-come-back)).',
           },
           {
             name: "transition",
@@ -233,7 +205,7 @@ export function TabsPage() {
           "`TabsPanelState` is `{ value, selected, orientation, disabled }`; `selected` is committed, `disabled` is the Root's."
         }
         owned={
-          '`role` (`"tabpanel"`), `id`, `aria-labelledby` (token-merged), `hidden`, `data-selected`, `data-orientation`, `data-disabled`.'
+          '`role` (`"tabpanel"`), `id`, `aria-labelledby` (merged with yours), `hidden`, `data-selected`, `data-orientation`, `data-disabled`.'
         }
         note={
           "A Panel has `tabIndex={0}` by default. Pass `tabIndex={-1}` if it starts with focusable content."
