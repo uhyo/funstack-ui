@@ -428,6 +428,63 @@ describe("the open attribute", () => {
   });
 });
 
+for (const kind of dialogs)
+  it(`${kind}: the open attribute removed, then closed through state: the page is not inert, one report`, async () => {
+    silenceErrors();
+    const calls: Call[] = [];
+    render(
+      <>
+        <button type="button" data-testid="outside">
+          Outside
+        </button>
+        <Overlay kind={kind} calls={calls} />
+      </>,
+    );
+    await user.click(byId("trigger"));
+    await shown();
+    dialogOf().removeAttribute("open");
+    // The Close part is not rendered visibly any more: by script.
+    await act(async () => byId("close").click());
+    await settle(() => expect(dialogOf().matches(":modal")).toBe(false));
+    expect(dialogOf().open).toBe(false);
+    byId("outside").focus();
+    expect(byId("outside")).toHaveFocus();
+    await quietPeriod(50, "the close is reported again");
+    expect(calls.map(([channel, next]) => [channel, next])).toEqual([
+      ["action", true],
+      ["action", false],
+    ]);
+    await user.click(byId("trigger"));
+    await shown();
+    expect(dialogOf().matches(":modal")).toBe(true);
+  });
+
+it("a focus handler inside the library's show closes and shows the dialog: the close keeps its value", async () => {
+  const fact = vi.fn<(open: boolean, details: { returnValue?: string | undefined }) => void>();
+  let calls = 0;
+  const onFocus = () => {
+    if (calls++ > 0) return;
+    dialogOf().close("v");
+    dialogOf().showModal();
+  };
+  render(
+    <Dialog.Root defaultOpen={false} onOpenChange={fact}>
+      <Dialog.Trigger data-testid="trigger">Trigger</Dialog.Trigger>
+      <Dialog.Popup data-testid="popup" aria-label="popup" onFocus={onFocus}>
+        <input />
+      </Dialog.Popup>
+    </Dialog.Root>,
+  );
+  await user.click(byId("trigger"));
+  await settle(() => expect(fact).toHaveBeenCalled());
+  await quietPeriod(50, "a second report");
+  expect(calls).toBeGreaterThan(0);
+  expect(fact.mock.calls.map(([open, { returnValue }]) => [open, returnValue])).toEqual([
+    [false, "v"],
+  ]);
+  expect(dialogOf().open).toBe(false);
+});
+
 describe("a script inside the library's own show", () => {
   let openDialog: () => void;
   /** A Popover (around nothing) that the Dialog's show hides first, and whose handler runs `onHide`. */

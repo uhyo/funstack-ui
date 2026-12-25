@@ -1612,8 +1612,9 @@ the same in Chromium, Firefox and WebKit), so in library mode every opening star
 Popup sets `returnValue = ""` in the opening `beforetoggle` (every show: the library's, the
 re-show of a refused fact or a step out) and at mount reconciliation (a show
 before hydration). No show runs while an earlier close still waits for its `close` event (the
-library's waits for it, 2.5; a script's is cancelled, 2.2), so the `close` listener always reads
-that close's own value. JS-free mode leaves `returnValue` to the browser (nothing of the
+library's waits for it, 2.5; a script's is cancelled, 2.2, also one that a focus handler makes
+inside the library's own `showModal()`: only the first opening `beforetoggle` of that call is let
+through), so the `close` listener always reads that close's own value. JS-free mode leaves `returnValue` to the browser (nothing of the
 library reads it). Without the reset, a dismissal after a close with a value would report that
 value again (#305).
 

@@ -1303,12 +1303,12 @@ decides, when no close is under way:
 | Found | The library | Development error (once per Popup) |
 | --- | --- | --- |
 | Open, not known: the attribute was written | closes it with its own `close()` (the `libraryClose` marker: reported to nobody), then decides again from committed state. Committed `false`: it stays closed. Committed `true` (a Trigger click adopted the open meanwhile): it is shown again properly, by the Root's `modal`, with initial focus | ``Dialog.Popup: the dialog was opened by writing its `open` attribute. The library did not open it and has closed it. Open it through the `open` prop, a Trigger or `showModal()`.`` |
-| Closed, known: the attribute was removed | ends its record and decides from committed state: `true` shows it again (today's behaviour) | ``Dialog.Popup: the dialog's `open` attribute was removed. That hides a dialog without closing it (a modal one keeps the page inert). Close it through the `open` prop, Dialog.Close, `close()` or `requestClose()`.`` (`Drawer.Close`, `AlertDialog.Cancel`) |
+| Closed, known: the attribute was removed | decides from committed state. Committed `true`: it is shown again. Committed `false` (a Close or a controlled close came meanwhile): the library puts the attribute back and closes it with its own `close()`, because `close()` does nothing without the attribute and a modal dialog would keep the page inert. Reported to nobody | ``Dialog.Popup: the dialog's `open` attribute was removed. That hides a dialog without closing it (a modal one keeps the page inert). Close it through the `open` prop, Dialog.Close, `close()` or `requestClose()`.`` (`Drawer.Close`, `AlertDialog.Cancel`) |
 
 The check runs when the Popup commits, not when the attribute changes: until then the DOM is
 what the script made it. At mount and at a reveal the record is set from the DOM first, because
 nothing was heard before. The library's own show also makes the first check for itself: an
 attribute written by a handler that ran while the show hid the popovers around it (`dialog.md`
-2.5) is undone, and the show follows once that close's event has come. An engine that closes the dialog when the attribute is removed
-(Chromium has a flag for it) fires the closing events, and the second row is then an ordinary
-`"dismiss"` fact.
+2.5) is undone, and the show follows once that close's event has come. An engine that closes the
+dialog when the attribute is removed (Chromium has a flag for it) fires the closing events, and
+the second row is then an ordinary `"dismiss"` fact.

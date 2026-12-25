@@ -137,10 +137,16 @@ describe("Drawer swipe lifetime (design 4.2)", () => {
   });
 
   // #325, conventions 3.9.18 item 5: the open is cancelled, so it is no new showing.
-  it("a script's open dropped right after a close keeps the offset of the closing drawer", async () => {
+  it.each([
+    ["", undefined],
+    // A new ref at every render adds the library's listener again, after the swipe's.
+    [", with an inline ref", () => ({ ref() {} }) as Partial<DrawerPopupProps>],
+  ])("a script's open dropped right after a close keeps the offset%s", async (_, props) => {
     const user = setupUser();
-    render(<Sheet root={{ defaultOpen: false }} />);
+    const ui = () => <Sheet root={{ defaultOpen: false }} popup={props?.()} />;
+    const { rerender } = render(ui());
     await open(user);
+    rerender(ui());
     fakeSlide();
     swipeAway();
     expect(swipeY()).toBe("200px");

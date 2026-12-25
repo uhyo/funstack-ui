@@ -25622,3 +25622,20 @@ settled or corrected; each rule is edited in place.
   rows in its own file), `dialog-script-open.test.tsx` (Dialog, AlertDialog, Drawer),
   `foreign-open.browser.test.tsx`. The shared driver's `foreignOpen` became `foreignOpens`
   (`byScript`, `byInvoker`).
+
+## 2026-12-25, #325: review fixes (`dev/325`)
+
+- **The library's show lets one opening `beforetoggle` through, not all of that call**
+  (`dialog.md` 8.2). A focus handler that ran `close("v")` and then `showModal()` inside the
+  library's `showModal()` was counted as the library's show, and the close was reported with
+  `returnValue: ""`. The second show is now cancelled as any script's, and the fact has `"v"`.
+- **The `open` attribute removed, committed `open` `false` (3.9.18, the table).** The library did
+  nothing, so a modal dialog stayed `:modal` without the attribute and the page stayed inert. The
+  attribute is put back and the dialog closed with the library's own `close()`, in the same
+  commit and without a second report. The record is kept while the show of the committed `true`
+  row is held, so that a close meanwhile finds it.
+- **The dialog Popup hears `beforetoggle` in the capture phase**, before every other listener of
+  the element, so that Drawer's swipe listener sees a routed open as cancelled also when a new
+  consumer ref attached the library's listener again after it.
+- Tests: a row for each in `dialog-script-open.test.tsx`, `foreign-open.browser.test.tsx` (the
+  first two) and `drawer-swipe-lifecycle.test.tsx` (the last).

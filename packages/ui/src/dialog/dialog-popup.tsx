@@ -310,7 +310,9 @@ export function useDialogPopup(
   // also while a part's close is in flight) and `quietNextShow` (conventions 3.9.4), as
   // usePopoverPopup's.
   const [flags] = useState(createPopupFlags);
-  // The opening `beforetoggle` lets this one through: the library's own `showModal()` / `show()`.
+  // The library's own `showModal()` / `show()` is running and its opening `beforetoggle`, which is
+  // let through, has not fired. Cleared there, not at the end of the call: a focus handler inside
+  // it can call `showModal()` itself, and that open is a script's.
   const opening = useRef(false);
   // JS-free mode: the reason of the current open, taken at its `beforetoggle` for the event log's
   // entry at the `toggle` (conventions 16.6 item 2).
@@ -465,7 +467,11 @@ export function useDialogPopup(
     if (element.open && known.current !== element) {
       undoOpenAttribute(element);
     } else if (!element.open && known.current === element) {
-      known.current = null;
+      // Committed open: the apply effect below shows it again. Committed closed: `close()` does
+      // nothing without the attribute, and a modal dialog would keep the page inert, so it is put
+      // back for the apply effect to close the dialog. Still known until then (the show can be
+      // held, and committed `open` end meanwhile).
+      if (!ctx.deferred) element.setAttribute("open", "");
       warnOpenAttribute(
         "removed",
         isDev &&
@@ -703,7 +709,9 @@ export function useDialogPopup(
     }
     // An open the library did not start (a script's `showModal()` or `show()`) is routed through
     // the Root (design 2.2, conventions 3.9.18): the Root's `modal` decides how it is shown.
-    if (newState === "open" && isLibrary && !opening.current) {
+    const own = opening.current;
+    if (newState === "open") opening.current = false;
+    if (newState === "open" && isLibrary && !own) {
       event.preventDefault();
       ctx.requestOpen(event, openReason(event, element));
       return;
@@ -719,7 +727,8 @@ export function useDialogPopup(
       // Every opening starts at `returnValue === ""` (#305, design 8.2): the browser keeps the
       // value of the last `close(v)` across a show, and a later dismissal (which writes none)
       // would report it again. JS-free mode leaves it to the browser (no library report reads
-      // it). No close waits for its event here: the library shows nothing then.
+      // it). No close waits for its event here: the library shows nothing then, and a script's
+      // show, also one inside the library's own (a focus handler's), was cancelled above.
       if (isLibrary) element.returnValue = "";
       else openedBy.current = openReason(event, element);
     }
@@ -778,21 +787,25 @@ export function useDialogPopup(
       element.addEventListener("close", closeListener);
       // The document, or the shadow root the dialog lives in (`submit` does not cross it).
       const root = element.getRootNode();
-      const listeners: [EventTarget, string, EventListener][] = [
+      const listeners: [EventTarget, string, EventListener, capture?: boolean][] = [
         [element, "command", (event) => handlers.current.onCommand(event)],
         // Bubble phase on the root node: after React's root listener (the consumer's `onSubmit`).
         [root, "submit", (event) => handlers.current.onSubmit(event)],
-        [element, "beforetoggle", (event) => handlers.current.onBeforeToggle(event)],
+        // Capture: before every other listener of the element, whatever the order they were added
+        // in (a new merged ref adds this one again), so that they see a routed open as cancelled.
+        [element, "beforetoggle", (event) => handlers.current.onBeforeToggle(event), true],
         [element, "toggle", (event) => handlers.current.onToggle(event)],
       ];
-      for (const [target, type, listener] of listeners) target.addEventListener(type, listener);
+      for (const [target, type, listener, capture] of listeners) {
+        target.addEventListener(type, listener, capture);
+      }
       handlers.current.logAtAttach(element);
       // The element for what needs a render or reads props (the modal registration, the name
       // warning, the dismissals below, the JS-free `autofocus`).
       setDialog(element);
       return () => {
-        for (const [target, type, listener] of listeners) {
-          target.removeEventListener(type, listener);
+        for (const [target, type, listener, capture] of listeners) {
+          target.removeEventListener(type, listener, capture);
         }
         // A close waits for its event: the listener stays to hear it (a dismissal's fact, the
         // end of the wait and of an echo's marker).

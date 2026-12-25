@@ -2,7 +2,7 @@
 // (jsdom): the Root's `modal` decides how a script's open is shown, and the `open` attribute, for
 // which no event fires, is undone by the library with a development error. The rows every overlay
 // shares are in src/__tests__/overlay-foreign-open-suite.tsx; the real `<dialog>` is covered by
-// dialog-script-open.browser.test.tsx.
+// src/internal/overlay/foreign-open.browser.test.tsx.
 import { act, render, screen } from "@testing-library/react";
 import { Activity, StrictMode } from "react";
 import type { ComponentType } from "react";
@@ -66,6 +66,25 @@ for (const { name, Harness, canBeNonModal } of owners)
           expect(isModal()).toBe(false);
           expect(content()).not.toBeNull();
         });
+    });
+
+    it("a focus handler inside the library's show closes and shows it: the close keeps its value", async () => {
+      const user = setupUser();
+      const fact = vi.fn<Fn>();
+      let once = true;
+      const onFocus = () => {
+        if (!once) return;
+        once = false;
+        popup().close("v");
+        popup().showModal();
+      };
+      render(<Harness mode="uncontrolled" fact={fact} popup={{ onFocus } as object} />);
+      await user.click(trigger());
+      await flushTasks(4);
+      expect(once).toBe(false);
+      expect(fact).toHaveBeenCalledTimes(1);
+      expect(fact.mock.calls[0]![0]).toBe(false);
+      expect(fact.mock.calls[0]![1]).toMatchObject({ returnValue: "v" });
     });
 
     describe("the open attribute", () => {
@@ -162,6 +181,28 @@ for (const { name, Harness, canBeNonModal } of owners)
         expect(isModal()).toBe(true);
         expect(attributeErrors(error)).toEqual([expect.stringContaining(REMOVED)]);
         expect(fact).not.toHaveBeenCalled();
+      });
+
+      // That the page is no longer inert: foreign-open.browser.test.tsx.
+      it("removed, then closed through state: really closed, no second report", async () => {
+        const error = silenceErrors();
+        const action = vi.fn<Fn>();
+        const fact = vi.fn<Fn>();
+        const props = { mode: "controlled", action, fact } as const;
+        const { rerender } = render(<Harness key="a" {...props} initialOpen />);
+        await flushTasks(2);
+        const closeEvent = vi.fn();
+        popup().addEventListener("close", closeEvent);
+        popup().removeAttribute("open");
+        await act(async () => screen.getByTestId("close").click());
+        await flushTasks(3);
+        expect(popup().open).toBe(false);
+        expect(closeEvent).toHaveBeenCalledTimes(1);
+        expect(attributeErrors(error)).toEqual([expect.stringContaining(REMOVED)]);
+        expect(action).toHaveBeenCalledTimes(1);
+        expect(fact).not.toHaveBeenCalled();
+        rerender(<Harness key="a" {...props} initialOpen popup={{ className: "a" }} />);
+        expect(popup().open).toBe(false);
       });
     });
 
