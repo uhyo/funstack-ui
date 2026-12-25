@@ -15,12 +15,14 @@ export function GridPage() {
       description="A data table on a real <table>: static by default, with async sorting that shows the new direction at once and keeps the old rows until the sorted ones arrive; or an interactive grid with one Tab stop, arrow keys between cells, and single or multiple row selection with ranges, select-all and form submission."
     >
       <p className="page-intro">
-        A data table built on a real <code>&lt;table&gt;</code>. By default it stays a plain table
-        that screen readers read with their table commands, with sortable columns and loading rows.
-        With <code>cellNavigation</code> or a <code>selectionMode</code> it becomes an ARIA{" "}
-        <code>grid</code>: one Tab stop, the arrow keys move between cells, and rows can be
-        selected. Sorting and selecting are transitions with optimistic state; the library never
-        sorts or fetches your rows.
+        A Grid is a data table, built on a real <code>{"<table>"}</code>. By default, it is an
+        ordinary table with sortable columns and loading rows. With <code>cellNavigation</code> or a{" "}
+        <code>selectionMode</code>, it becomes an ARIA <code>grid</code>: one Tab stop, arrow keys
+        between the cells, and rows that the user can select.
+      </p>
+      <p>
+        Sorting and selecting are transitions with optimistic state. The library never sorts or
+        loads your rows.
       </p>
 
       <Example file="GridSortable.tsx" css="grid.css">
@@ -29,10 +31,9 @@ export function GridPage() {
 
       <Callout title="Static table or grid">
         <p>
-          Keep the default for a table people read. The <code>grid</code> role takes the screen
-          readers' table reading commands away and makes the whole table one Tab stop, which is
-          right for a table people operate (select rows, act on cells) and wrong for one they read.
-          Every link and button of a static table stays its own Tab stop.
+          Keep the default for a table that people read. The <code>grid</code> role is for a table
+          that people operate, by selecting rows or acting on cells. It takes away the commands with
+          which screen readers read a table, and makes the whole table one Tab stop.
         </p>
       </Callout>
 
@@ -70,47 +71,55 @@ export function GridPage() {
 </Grid.Root>`}</CodeBlock>
       <ul>
         <li>
-          <strong>Every part is its table element</strong>, so the server HTML is a complete table
-          and the browser lays it out. Rows of a Body take a <code>value</code>; rows of a Head or
-          Foot take none and are never selected.
+          <strong>Every part is its table element</strong>, so the server HTML is a complete table.
+          A Row in a Body needs a <code>value</code>. A Row in the Head or the Foot has none, and
+          cannot be selected.
         </li>
         <li>
           <strong>Name the table</strong> with a Caption, <code>aria-label</code> or{" "}
-          <code>aria-labelledby</code> (a development warning in interactive mode otherwise).
+          <code>aria-labelledby</code>. Without a name, an interactive table logs a warning in
+          development.
         </li>
         <li>
-          <strong>Status is the Suspense fallback inside a Body</strong>: a row with one cell
-          spanning <code>colSpan</code> columns, which the server cannot count for you. The Table is{" "}
-          <code>aria-busy</code> while one is mounted. <strong>Empty goes after the Table</strong>{" "}
-          and renders only when no body row is mounted and nothing is loading, so the header stays.
+          <strong>Status is the Suspense fallback inside a Body.</strong> It is a row with one cell
+          that spans <code>colSpan</code> columns. While it is shown, the Table is{" "}
+          <code>aria-busy</code>.
         </li>
         <li>
-          SortTrigger, SelectRow and SelectAll are optional: a sortable column is a ColumnHeader
-          with a <code>column</code>; a row is picked by a click or Space without a checkbox.
+          <strong>Empty goes after the Table.</strong> It renders when the Bodies have no row and
+          nothing is loading.
+        </li>
+        <li>
+          <strong>SortTrigger, SelectRow and SelectAll are optional.</strong> A column is sortable
+          if its ColumnHeader has a <code>column</code>. Without checkboxes, the user selects a row
+          with a click or with Space.
         </li>
       </ul>
 
       <h3 id="how-it-works">How it works</h3>
       <h4>Sorting</h4>
       <p>
-        One sorted column, <code>{'{ column, direction: "ascending" | "descending" }'}</code> or{" "}
-        <code>null</code> (<code>sort</code> / <code>defaultSort</code> /{" "}
-        <code>sortChangeAction</code>). A press on a SortTrigger requests its column, ascending
-        first (<code>firstDirection</code> changes that), then flips; there is no third "unsorted"
-        step. The trigger shows the new direction at once (<code>data-sort</code>) with{" "}
-        <code>data-pending</code>. Your action sets your sort state; your rows sort, or suspend on a
-        fetch, inside its transition, so the old rows stay under the Table's{" "}
-        <code>data-pending</code> and the sorted rows arrive in one commit together with the
-        ColumnHeader's <code>aria-sort</code>. A <code>Status</code> fallback shows only for a
-        boundary that is new. <code>announceSort</code> returns the text spoken once the sort
-        settled: the library ships none.
+        The sort is one column with a direction, <code>{"{ column, direction }"}</code>, or{" "}
+        <code>null</code>. A press on a SortTrigger asks for its column in ascending order, and the
+        next press for descending order (<code>firstDirection</code> changes this). There is no
+        third, unsorted step.
+      </p>
+      <p>
+        The trigger shows the new direction at once, in <code>data-sort</code>, with{" "}
+        <code>data-pending</code>. Your action sets your sort state, and your rows sort themselves
+        or load again. Until then, the old rows stay. The new rows appear together with the new{" "}
+        <code>aria-sort</code> of the ColumnHeader.
+      </p>
+      <p>
+        To tell screen reader users about the new order, return a text from{" "}
+        <code>announceSort</code>.
       </p>
       <Callout title="After an await">
         <p>
-          React runs only the synchronous part of an action inside its transition. If your{" "}
-          <code>sortChangeAction</code> awaits before it sets the sort, wrap the update:{" "}
-          <code>{"startTransition(() => setSort(next))"}</code>. Otherwise the rows reorder in an
-          urgent update, outside the view transition, and the old rows are not kept.
+          If your <code>sortChangeAction</code> awaits before it sets the sort, wrap the update:{" "}
+          <code>{"startTransition(() => setSort(next))"}</code>. Only the synchronous part of an
+          action runs in its transition. Without this, the rows change in an urgent update, so the
+          old rows are not kept and nothing animates.
         </p>
       </Callout>
       <h4>Interactive mode and selection</h4>
@@ -118,23 +127,27 @@ export function GridPage() {
         <GridSelectable />
       </Example>
       <p>
-        <code>cellNavigation</code> or a <code>selectionMode</code> of <code>"single"</code> or{" "}
-        <code>"multiple"</code> (fixed at mount) make the table a grid. The cell is what takes
-        focus; a cell's own links, buttons and inputs are reached with Enter or F2 and left with
-        Escape. A plain click on a row picks it (single: selects; multiple: toggles), but not a
-        click on a link, a button or an input in it, nor the end of a text selection. Space on any
-        cell picks the row; Shift extends a range over rows; Ctrl+A selects all. A disabled row is
-        never picked, and its cells stay reachable. With <code>name</code> the selection is
-        submitted as one hidden input per selected row, and a form reset puts the default back.
+        <code>cellNavigation</code> and <code>selectionMode</code> make the table interactive. Both
+        are fixed at mount. The cells then take the focus. Enter or F2 moves into a cell, to its
+        links, buttons and inputs, and Escape moves back.
+      </p>
+      <p>
+        With a selection mode, a click on a row selects or toggles it. A click on a link, a button
+        or an input in the row does not. Space selects the row of the focused cell, Shift extends a
+        range, and Ctrl+A selects all. A disabled row is never selected, but the user can move
+        through it.
+      </p>
+      <p>
+        With a <code>name</code>, the selection is submitted with the form, one hidden input for
+        each selected row.
       </p>
 
       <h3 id="clickable-rows">Clickable rows</h3>
       <p>
-        <code>Grid.Row</code> takes no <code>onClick</code>: a click that only a pointer can make
-        leaves keyboard and screen-reader users out. When a row stands for a page, put a link in one
-        cell (the name, usually) and stretch its hit area over the row with CSS. The link stays the
-        one thing assistive technology announces and Enter follows, and in an interactive grid a
-        press on it does not pick the row.
+        <code>Grid.Row</code> takes no <code>onClick</code>, because keyboard and screen reader
+        users could not use it. If a row stands for a page, put a link in one cell, usually around
+        the name, and stretch it over the row with CSS. In an interactive grid, a press on the link
+        does not select the row.
       </p>
       <CodeBlock language="css">{`.grid tbody tr { position: relative; }        /* the containing block of the link's ::after */
 .row-link::after { content: ""; position: absolute; inset: 0; }
@@ -144,9 +157,9 @@ export function GridPage() {
 
       <h3 id="sticky-header">Sticky header</h3>
       <p>
-        CSS only: make the header cells sticky inside your scroller, and give the scroller a{" "}
-        <code>scroll-padding-top</code> of the header's height so that a cell the arrow keys focus
-        is scrolled into view below the header, not under it.
+        Make the header cells sticky with CSS. Give the scroll container a{" "}
+        <code>scroll-padding-top</code> of the header's height. Otherwise, a cell that the arrow
+        keys focus can be hidden under the header.
       </p>
       <CodeBlock language="css">{`.scroller { max-block-size: 20rem; overflow: auto; scroll-padding-top: 2.6rem; }
 .scroller thead th { position: sticky; top: 0; background: Canvas; }`}</CodeBlock>
@@ -162,20 +175,20 @@ export function GridPage() {
             type: '"none" | "single" | "multiple"',
             default: '"none"',
             description:
-              'No row selection, one row (`V | null`) or several (an array in pick order). Fixed at mount: changing it later logs a development error. `"single"` and `"multiple"` make the table interactive and add `value`, `defaultValue`, `valueChangeAction`, `name` and `form`.',
+              'No selection, one row (`V | null`) or several (an array, in the order in which they were picked). Fixed at mount: a later change logs an error in development. `"single"` and `"multiple"` make the table interactive, and add `value`, `defaultValue`, `valueChangeAction`, `name` and `form`.',
           },
           {
             name: "cellNavigation",
             type: "boolean",
             default: "false",
             description:
-              "Makes the table an ARIA grid without selection: one Tab stop, the arrow keys move between cells. Implied by a selection mode. Fixed at mount.",
+              "Makes the table interactive without a selection: one Tab stop, and arrow keys between the cells. A selection mode includes it. Fixed at mount.",
           },
           {
             name: "sort",
             type: "GridSort | null",
             description:
-              "Controlled sort, `{ column, direction }`; `null` is unsorted. undefined means uncontrolled.",
+              "Controlled sort, `{ column, direction }`. `null` means unsorted, and `undefined` uncontrolled.",
           },
           {
             name: "defaultSort",
@@ -200,19 +213,20 @@ export function GridPage() {
             name: "announceSort",
             type: "(sort: GridSort | null, columnLabel: string, state: GridRootState) => string | null",
             description:
-              "The screen-reader announcement once a sort the user requested has settled, made on the Table with `ariaNotify()` where the browser has it. `columnLabel` is the sorted ColumnHeader's text. `null`, or no prop, announces nothing.",
+              "Returns the text that a screen reader hears when a sort by the user has settled. `columnLabel` is the text of the ColumnHeader. Without this prop, or with `null`, nothing is announced.",
           },
           {
             name: "value",
             type: 'V | null ("single"), or readonly V[] ("multiple")',
             description:
-              "Controlled selection; `null` (or `[]`) selects nothing. undefined means uncontrolled. `V` is the row value type: a declared union you pass is kept ([Typed values](/concepts/action-props#typed-values)).",
+              "Controlled selection. `null` or `[]` selects nothing, and `undefined` means uncontrolled. `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
           },
           {
             name: "defaultValue",
             type: 'V | null ("single"), or readonly V[] ("multiple")',
             default: "null, or []",
-            description: "Initial selection in uncontrolled mode; also what a form reset restores.",
+            description:
+              "Initial selection in uncontrolled mode. A form reset returns to the latest value of this prop.",
           },
           {
             name: "valueChangeAction",
@@ -231,7 +245,7 @@ export function GridPage() {
             name: "name",
             type: "string",
             description:
-              "With a selection mode: one hidden input with this name per selected row, so the selection is submitted. A Grid does not join a `Field`.",
+              "With a selection mode, submits the selection: one hidden input for each selected row. A Grid does not connect to a `Field`.",
           },
           {
             name: "form",
@@ -243,8 +257,7 @@ export function GridPage() {
             name: "disabled",
             type: "boolean",
             default: "false",
-            description:
-              "Nothing dispatches: no sort, no pick. The SortTriggers and checkboxes are disabled; cells stay reachable with the keys.",
+            description: "The user cannot sort or select, but can still move between the cells.",
           },
           ...functionProps(
             "GridRootState",
@@ -254,7 +267,7 @@ export function GridPage() {
       />
       <PartFacts
         state={
-          "`GridRootState` is `{ sort, value, pending, disabled }`; `sort` is the optimistic sort; `value` the optimistic selection (`V | null`, `readonly V[]`, or `undefined` with no selection); `pending`: a sort or a selection action dispatched through this Root is in flight."
+          "`GridRootState` is `{ sort, value, pending, disabled }`. `sort` and `value` are optimistic. Without a selection, `value` is `undefined`. `pending` is `true` while a sort or a selection action runs."
         }
         owned={"none: the Root renders no element (no `ref`, `className`, `style` or `render`)."}
       />
@@ -270,13 +283,13 @@ export function GridPage() {
       />
       <PartFacts
         state={
-          "`GridTableState` is `{ empty, pending, disabled }`; `empty`: no body row is mounted and nothing is loading."
+          "`GridTableState` is `{ empty, pending, disabled }`. `empty` means that the Bodies have no row and nothing is loading."
         }
         owned={
-          '`role="grid"`, `tabIndex` (`0`; the library writes `-1` while a cell has focus), `aria-multiselectable` (interactive mode); `aria-busy` (while a Status is mounted; in interactive mode also in the server HTML until hydration), `aria-describedby` (the Empty while it renders; token-merged), `onKeyDown`, `data-empty`, `data-pending`, `data-disabled`. `onFocus` and `onBlur` are yours.'
+          "`role`, `tabIndex` and `aria-multiselectable` (when interactive), `aria-busy`, `aria-describedby` (merged with yours), `onKeyDown`, `data-empty`, `data-pending`, `data-disabled`."
         }
         note={
-          "In interactive mode it renders an empty `<span>` right after the `<table>`, the focus guard that makes Shift+Tab into the grid land on a cell. In development an interactive Table with no accessible name logs a warning."
+          "When interactive, it also renders an empty `<span>` after the `<table>`, which makes Shift+Tab into the grid work."
         }
       />
 
@@ -294,7 +307,7 @@ export function GridPage() {
         state={"None (`{}`)."}
         owned={"none."}
         note={
-          "Several Bodies are allowed. In navigation the Head rows come first and the Foot rows last, whatever the source order."
+          "There may be several Bodies. The arrow keys reach the Head rows first and the Foot rows last."
         }
       />
 
@@ -307,14 +320,13 @@ export function GridPage() {
             name: "value",
             type: "V",
             description:
-              "Required in a Body (a development warning without one): the value this row stands for, unique within the Grid. Head and Foot rows take none.",
+              "Required in a Body: the value of this row, unique within the Grid. Without one, a warning is logged in development. Head and Foot rows have none.",
           },
           {
             name: "disabled",
             type: "boolean",
             default: "false",
-            description:
-              "Never picked, never in a range (`aria-disabled` in interactive mode); its cells stay reachable with the keys.",
+            description: "The row is never selected. The user can still move between its cells.",
           },
           ...functionProps("GridRowState", "The cells, or a function of the state."),
           renderProp("tr", "GridRowState"),
@@ -322,13 +334,13 @@ export function GridPage() {
       />
       <PartFacts
         state={
-          "`GridRowState` is `{ value, selected, pending, disabled }`; `value` is `null` in a Head or Foot; `selected` is optimistic (`false` with no selection); `pending`: its selection is on its way; `disabled`: its own or the Root's."
+          "`GridRowState` is `{ value, selected, pending, disabled }`. `value` is `null` in a Head or Foot. `selected` is optimistic. `pending` is `true` while this row's selection is changing. `disabled` includes the Root's."
         }
         owned={
-          "`aria-selected` (on every body row when rows are selectable), `aria-disabled`, `onClick` and `onMouseDown` (when rows are selectable; a Shift+press starts no text selection), `data-selected`, `data-pending`, `data-disabled`."
+          "`aria-selected`, `aria-disabled`, `onClick` and `onMouseDown` (with a selection mode), `data-selected`, `data-pending`, `data-disabled`."
         }
         note={
-          "Throws outside a Head, Body or Foot. A change renders only the rows whose state changed, as long as their parent does not re-render with it."
+          "Throws outside a Head, Body or Foot. A change renders only the rows that changed, unless the component that renders them renders again too."
         }
       />
 
@@ -340,8 +352,7 @@ export function GridPage() {
           {
             name: "column",
             type: "string",
-            description:
-              "Makes the column sortable: the key your `sort.column` uses, and what a SortTrigger inside requests.",
+            description: "Makes the column sortable. This is the key that your `sort.column` uses.",
           },
           ...functionProps("GridColumnHeaderState"),
           renderProp("th", "GridColumnHeaderState"),
@@ -349,10 +360,10 @@ export function GridPage() {
       />
       <PartFacts
         state={
-          "`GridColumnHeaderState` is `{ column, sort }`; `sort` is this column's **shown** direction (`null` when it is not sorted), which changes with the rows."
+          "`GridColumnHeaderState` is `{ column, sort }`. `sort` is the direction that the rows have now, or `null` if this column is not sorted."
         }
         owned={
-          '`scope="col"`, `tabIndex` (`-1`, interactive mode), `aria-sort` (`"ascending"` / `"descending"` on the sorted column, `"none"` on the other sortable ones), `data-sort`.'
+          '`scope`, `tabIndex` (when interactive), `aria-sort` (`"none"` on a sortable column that is not sorted), `data-sort`.'
         }
       />
 
@@ -369,7 +380,7 @@ export function GridPage() {
         state={"`GridCellState`: none (`{}`)."}
         owned={'`scope="row"` (RowHeader), `tabIndex` (`-1`, interactive mode).'}
         note={
-          "`colSpan` is honoured by the arrow keys; `rowSpan` in a Body is not supported in interactive mode (a development warning)."
+          "The arrow keys take `colSpan` into account. `rowSpan` in a Body is not supported in an interactive table, and logs a warning in development."
         }
       />
 
@@ -383,13 +394,13 @@ export function GridPage() {
             type: '"ascending" | "descending"',
             default: '"ascending"',
             description:
-              "The direction of the first press on this column; the next press flips it.",
+              "The direction of the first press on this column. The next press reverses it.",
           },
           {
             name: "disabled",
             type: "boolean",
             default: "false",
-            description: "The button is disabled (native `disabled`); so it is when the Root is.",
+            description: "Native `disabled`. The Root's `disabled` has the same effect.",
           },
           ...functionProps(
             "GridSortTriggerState",
@@ -400,13 +411,13 @@ export function GridPage() {
       />
       <PartFacts
         state={
-          "`GridSortTriggerState` is `{ sort, pending, disabled }`; `sort` is this column's direction, optimistic (at once on a press); `pending`: the sort it shows has not settled."
+          "`GridSortTriggerState` is `{ sort, pending, disabled }`. `sort` is the optimistic direction of this column. `pending` is `true` until that sort has settled."
         }
         owned={
           "`type` (on a `<button>`), `disabled`, `aria-disabled` (with a non-button `render`), `onClick`, `data-sort`, `data-pending`, `data-disabled`."
         }
         note={
-          "Throws outside a ColumnHeader with a `column`. In interactive mode Enter on its cell presses it."
+          "Throws outside a ColumnHeader with a `column`. In an interactive table, Enter on its cell presses it."
         }
       />
 
@@ -421,13 +432,13 @@ export function GridPage() {
       />
       <PartFacts
         state={
-          "`GridSelectRowState` is `{ selected, pending, disabled }` (its row's). `GridSelectAllState` is `{ checked, indeterminate, disabled }`: every enabled row selected, or some."
+          "`GridSelectRowState` is `{ selected, pending, disabled }`, as for its row. `GridSelectAllState` is `{ checked, indeterminate, disabled }`: all enabled rows are selected, or only some."
         }
         owned={
-          '`type="checkbox"`, `checked`, `disabled`, `onChange`; `data-selected`, `data-pending`, `data-disabled` (SelectRow); `indeterminate`, `data-checked`, `data-indeterminate`, `data-disabled` (SelectAll).'
+          "`type`, `checked`, `disabled`, `onChange`, and the data attributes below. SelectAll also `indeterminate`."
         }
         note={
-          "Name them with `aria-label` (a development warning without a name): the library ships no text. SelectRow throws outside a body Row; a press toggles the row, a Shift+press extends the range. SelectAll is for multiple mode (elsewhere it is disabled, with a development warning); a press selects every enabled row, or deselects them all when all are. SelectAll is unchecked in the server HTML."
+          'Name them with `aria-label`. Without a name, a warning is logged in development. SelectRow toggles its row, and extends the range with Shift. It throws outside a Row of a Body. SelectAll selects every enabled row, or deselects them all when all are selected. It works only with `selectionMode="multiple"`, and is unchecked in the server HTML.'
         }
       />
 
@@ -439,7 +450,7 @@ export function GridPage() {
           {
             name: "colSpan",
             type: "number",
-            description: "Required: how many columns the loading cell spans.",
+            description: "Required. The number of columns that the loading cell spans.",
           },
           ...stylingProps("GridStatusState"),
           { name: "children", type: "ReactNode", description: "The loading text." },
@@ -448,10 +459,8 @@ export function GridPage() {
       />
       <PartFacts
         state={"`GridStatusState`: none (`{}`)."}
-        owned={
-          "`data-fsui-status` on the `<tr>`: the marker the library looks for in server HTML. Props other than `colSpan` go on the `<tr>`."
-        }
-        note={"Outside a Body it logs a development warning."}
+        owned={"`data-fsui-status`. Props other than `colSpan` go on the `<tr>`."}
+        note={"Outside a Body, it logs a warning in development."}
       />
 
       <h4>
@@ -467,7 +476,7 @@ export function GridPage() {
       <PartFacts
         state={"`GridEmptyState` is `{ empty }` (always `true` while it renders)."}
         owned={
-          "`id`. It renders nothing while a body row or a Status is mounted, and before hydration; while it renders, the Table's `aria-describedby` names it."
+          "`id`. Renders when the Bodies have no row, no Status is shown and the Grid has hydrated. It then describes the Table."
         }
       />
 
@@ -478,16 +487,16 @@ export function GridPage() {
           [
             "`data-sort`",
             "ColumnHeader, SortTrigger",
-            "The direction: shown on the ColumnHeader (with the rows), optimistic on the SortTrigger.",
+            "The direction of the column. On the ColumnHeader, it changes with the rows. On the SortTrigger, it is optimistic.",
           ],
           ["`data-selected`", "Row, SelectRow", "In the optimistic selection."],
           [
             "`data-pending`",
             "Table, Row, SortTrigger, SelectRow",
-            "A sort or a selection is on its way; on a Row, SortTrigger or SelectRow, its own.",
+            "On the Table, a sort or a selection is pending. On the other parts, their own is.",
           ],
           ["`data-disabled`", "Table, Row, SortTrigger, SelectRow, SelectAll", "Disabled."],
-          ["`data-empty`", "Table", "No body row is mounted and nothing is loading."],
+          ["`data-empty`", "Table", "The Bodies have no row and nothing is loading."],
           [
             "`data-checked`, `data-indeterminate`",
             "SelectAll",
@@ -502,44 +511,41 @@ export function GridPage() {
 
       <h3 id="keyboard-and-aria">Keyboard and ARIA</h3>
       <p>
-        A static table has no keys of its own: its links and buttons are ordinary Tab stops. In
-        interactive mode:
+        In a table that is not interactive, the links and buttons are ordinary Tab stops. An
+        interactive table has these keys:
       </p>
       <Table
         head={["Key", "Behaviour"]}
         rows={[
           [
             "Tab / Shift+Tab into the grid",
-            "Focus goes to the cell that last had it, else the first cell of the (first) selected row, else the first cell of the first body row, else the first header cell.",
+            "Focuses the cell that had the focus last, or else the first cell of the first selected row, or else the first cell of the first body row.",
           ],
           [
             "Tab / Shift+Tab from a cell",
-            "Focus leaves the grid; the cells' content is skipped. From content inside a cell, Tab moves natively.",
+            "Leaves the grid. The controls in the cells are skipped. From a control inside a cell, Tab moves as usual.",
           ],
           [
             "Arrow keys",
-            "One cell; no wrap. Header and footer rows are part of the grid. Left / Right are mirrored under `rtl` (the Table's CSS `direction`).",
+            "Moves by one cell, also into the header and the footer. Never wraps. Left and Right are swapped under `rtl`.",
           ],
           ["Home / End", "First / last cell of the row."],
           ["Ctrl+Home / Ctrl+End", "First cell of the first row / last cell of the last row."],
           ["PageUp / PageDown", "Ten rows, same column, clamped."],
           [
             "Enter",
-            "The cell's own action: if it holds exactly one button, link or checkbox, press it (a SortTrigger sorts, a link navigates); otherwise focus moves into the cell. Never picks the row.",
+            "If the cell has exactly one button, link or checkbox, presses it. Otherwise, moves the focus into the cell. Never selects the row.",
           ],
           ["F2", "Focus moves into the cell (its first focusable element)."],
-          [
-            "Escape, F2 inside a cell",
-            "Focus returns to the cell (Escape only if the content did not handle it).",
-          ],
+          ["Escape, F2 inside a cell", "Moves the focus back to the cell."],
           ["Space", "Pick the row."],
           [
             "Shift+ArrowUp / ArrowDown, Shift+PageUp / PageDown, Shift+Space",
-            "Multiple mode: select the range of rows from the anchor. Shift+ArrowLeft / ArrowRight only move.",
+            'With `selectionMode="multiple"`, selects the range of rows from the anchor (the last row that was picked).',
           ],
           [
             "Ctrl+A / Meta+A",
-            "Multiple mode: select every enabled row, or deselect them all when all are selected.",
+            'With `selectionMode="multiple"`, selects every enabled row, or deselects them all when all are selected.',
           ],
         ]}
       />
@@ -548,59 +554,62 @@ export function GridPage() {
           There is no typeahead and no <code>loop</code>.
         </li>
         <li>
-          When the row holding focus leaves (your data removed it), focus moves before the next
-          frame to the same column in the next row, else the previous row, else the Table. A cell
-          that leaves hands focus to the last cell of its row.
+          If the row with the focus is removed, the focus moves to the same column of the next row,
+          or else of the previous one, or else to the Table.
         </li>
         <li>
-          Every row is in the DOM: no <code>aria-rowcount</code> / <code>aria-rowindex</code>. For
-          very long tables, see <a href="#long-tables">Long tables</a>.
+          Every row is in the DOM, so there is no <code>aria-rowcount</code> and no{" "}
+          <code>aria-rowindex</code>. For very long tables, see{" "}
+          <a href="#long-tables">Long tables</a>.
         </li>
       </ul>
 
       <h3 id="long-tables">Long tables</h3>
       <p>
-        Every row is rendered. At 3,000 rows of 10 cells an arrow key renders no row, and a pick
-        re-renders only the picked Row's view; mounting costs several times a plain table of the
-        same size. <code>content-visibility: auto</code> does not apply to table rows. Laying the
-        table out with <code>display: grid</code> and <code>subgrid</code> rows so that it does
-        keeps the table semantics in Chromium; this is not verified in Firefox and Safari, where
-        changing the <code>display</code> of table elements has dropped their table semantics
-        before. Check with your screen readers before you rely on it.
+        The Grid renders every row. Moving and selecting stay fast in a table with thousands of
+        rows, because only the rows that changed render again. The first render costs several times
+        as much as for a plain table.
+      </p>
+      <p>
+        <code>content-visibility: auto</code> has no effect on table rows. You can lay out the table
+        with <code>display: grid</code> and <code>subgrid</code> rows to use it. In Chromium, the
+        table keeps its meaning for assistive technology. We have not verified this in Firefox and
+        Safari, where changing the <code>display</code> of table elements has caused problems
+        before, so check with a screen reader.
       </p>
 
       <BehaviourSection
         id="transition-types"
         summary={
-          "`fsui-grid` on every dispatch; `fsui-grid-sort` with `fsui-grid-sort-ascending` / `fsui-grid-sort-descending` for a sort; `fsui-grid-select` / `fsui-grid-deselect` for a selection dispatch, as Listbox. Wrap each row in a keyed `<ViewTransition>` to animate a sort's reorder."
+          "`fsui-grid`. A sort adds `fsui-grid-sort` and `fsui-grid-sort-ascending` or `fsui-grid-sort-descending`. A selection adds `fsui-grid-select` or `fsui-grid-deselect`. To animate the new order after a sort, wrap each row in your own `<ViewTransition>` with a `key`."
         }
       />
 
       <BehaviourSection
         id="optimistic-and-pending"
         summary={
-          "A SortTrigger shows the requested direction at once under `data-pending`; the ColumnHeader's `aria-sort` and the rows follow when the sort settles, and the Table carries `data-pending` meanwhile. Rows render the optimistic selection (`aria-selected`, `data-selected`, the SelectRow's `checked`) and `data-pending` until it is committed. A rejection rolls back."
+          "A SortTrigger shows the new direction at once, with `data-pending`. The rows and the `aria-sort` of the ColumnHeader follow when the sort has settled. The rows show the optimistic selection. If an action rejects, its change is undone."
         }
       />
 
       <BehaviourSection
         id="suspense"
         summary={
-          "Put the rows inside a `<Suspense>` in a Body with a `Grid.Status` fallback: the Table is `aria-busy` while it shows. When your rows suspend on a new sort inside the action's transition, the old rows stay under `data-pending` instead of the fallback."
+          "Put the rows in a `<Suspense>` inside a Body, with a `Grid.Status` as its fallback. If the rows suspend after a sort, the old rows stay and the fallback does not show."
         }
       />
 
       <BehaviourSection
         id="browser-owned-state"
         summary={
-          "None: the sort and the selection live in the library, and the focused cell is the DOM's. The hidden inputs follow the selection, and a form reset restores the default."
+          "None. The library owns the sort and the selection. A form reset returns the selection to its default."
         }
       />
 
       <BehaviourSection
         id="before-hydration"
         summary={
-          "The server HTML is a complete table: the rows, `aria-sort`, `aria-selected`, the checkboxes' state, and in interactive mode the grid role with one Tab stop. A SortTrigger does nothing before hydration (render links in the headers if sorting must work without JavaScript); a SelectRow pressed before hydration is put back to the selection. Until hydration, and while a Suspense boundary in a Body still holds server HTML, the Table is never `data-empty` (and, in interactive mode, `aria-busy`; a static table is a document and is busy only while a Status shows); such a boundary keeps its server rows through a pick or a sort elsewhere in the Grid."
+          "The server HTML is a complete table, with the sort and the selection. A SortTrigger does nothing yet. If sorting must work without JavaScript, render links in the headers. A click on a SelectRow before hydration is undone.\n\nContent inside a `<Suspense>` hydrates later. Until then, it keeps its server HTML while the user works elsewhere, and only some changes show the fallback instead ([Suspense](/concepts/suspense#selective-hydration))."
         }
       />
     </DocPage>
