@@ -15,7 +15,7 @@ const principles: { title: string; body: string; href?: string }[] = [
   },
   {
     title: "Transition by default",
-    body: "Every state change the library makes is a React transition. You do not opt in.",
+    body: "A change that runs your action is a React transition. You do not start it yourself.",
     href: "/concepts/transitions",
   },
   {

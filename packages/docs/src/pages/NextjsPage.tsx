@@ -9,59 +9,55 @@ export function NextjsPage() {
       description="Using FUNSTACK UI with the Next.js App Router: the React canary it runs, Server Functions as action props (not in the server render, not for reads, dispatched one at a time, errors redacted in production), a toast and form errors in a dialog, Cache Components, and its string CSP nonce."
     >
       <p className="page-intro">
-        FUNSTACK UI needs no setup for the Next.js App Router: import the parts from their subpaths
+        FUNSTACK UI needs no setup for the Next.js App Router. Import the parts from their subpaths
         in Server and Client Components, as on{" "}
         <a href="/concepts/server-components">Server Components</a>. This page covers the places
-        where Next.js behaviour changes how you use the library. The numbers and messages below were
-        measured in a test app with Next.js 16.4.6 (Turbopack, <code>cacheComponents</code> on) and{" "}
-        <code>@funstack/ui</code> 0.1.0-beta.0.
+        where Next.js changes how you use the library. It describes Next.js 16.4.
       </p>
 
       <h3 id="react-version">React version</h3>
       <p>
-        The App Router does not run the <code>react</code> and <code>react-dom</code> packages you
-        installed. It runs the React canary build that Next.js ships inside its own package (
-        <code>next/dist/compiled/react</code>);{" "}
-        <a href="https://nextjs.org/blog/next-16">the Next.js 16 release notes</a> say so. Next.js
-        16.4.6 ships <code>19.3.0-canary-278794d7-20261002</code>.
+        The App Router does not run the <code>react</code> and <code>react-dom</code> packages that
+        you installed. It runs a React canary build that Next.js ships inside its own package, as{" "}
+        <a href="https://nextjs.org/blog/next-16">the Next.js 16 release notes</a> say. That build
+        has every React 19.3 feature that the library uses.
       </p>
       <p>
-        That works. By semver a <code>19.3.0-canary-…</code> prerelease sorts before{" "}
-        <code>19.3.0</code>, so strictly it is outside the library's <code>&gt;=19.3.0</code> peer
-        range, but it has every React 19.3 feature the library uses. Install <code>react</code> and{" "}
-        <code>react-dom</code> 19.3 or later anyway (<code>create-next-app</code> does): the peer
-        dependency is then satisfied, and tools that import React directly, such as a test runner,
-        use them.
+        Install <code>react</code> and <code>react-dom</code> 19.3 or later anyway, as{" "}
+        <code>create-next-app</code> does. This satisfies the library's peer dependency. Tools that
+        import React directly, such as a test runner, also use these packages.
       </p>
 
       <h3 id="server-functions">Server Functions</h3>
       <p>
         A <Term id="server-function">Server Function</Term> is a function marked with{" "}
-        <code>"use server"</code> (at the top of its file or of its body): it runs on the server,
-        and the browser calls it over the network. Next.js calls one used for a mutation a Server
-        Action. A Server Function can be passed directly to any{" "}
-        <a href="/concepts/action-props#action">action</a> prop, from a Server Component too (see{" "}
-        <a href="/concepts/server-components#actions-from-the-server">Actions from the server</a>
-        ). In Next.js four things follow from how it calls them.
+        <code>{'"use server"'}</code>. It runs on the server, and the browser calls it over the
+        network. Next.js calls it a Server Action when it changes data.
+      </p>
+      <p>
+        You can pass a Server Function directly to any{" "}
+        <a href="/concepts/action-props#action">action</a> prop, also from a Server Component. See{" "}
+        <a href="/concepts/server-components#actions-from-the-server">Actions from the server</a>.
+        Next.js adds four rules of its own.
       </p>
 
       <h4 id="not-in-render">Not during the server render</h4>
       <p>
-        Next.js refuses a Server Function call while it renders a page on the server. The call
-        throws:
+        Do not call a Server Function while a page renders on the server. Next.js refuses the call
+        and throws:
       </p>
       <CodeBlock language="bash">{`Error: Server Functions cannot be called during initial render. This would create a fetch waterfall. Try to use a Server Component to pass data to Client Components instead.`}</CodeBlock>
       <p>
-        This matters for content that reads a promise with <code>use()</code> and is visible at
-        first: the selected tab's panel, an item that starts open. It renders on the server, so it
-        cannot start its read with a Server Function. Start that read in a Server Component and pass
-        the promise down as a prop; content shown later loads on the client (next section).
+        This matters for content that is visible at first and reads a promise with{" "}
+        <code>use()</code>, such as the panel of the selected tab. Start that read in a Server
+        Component and pass the promise down as a prop. Content that is shown later loads in the
+        browser, as the next section describes.
       </p>
       <ConceptExample component="Tabs" href="/components/tabs">
         <p>
-          The first panel's text comes from the Server Component as a promise. The other panels load
-          theirs when their tab is chosen. The <code>&lt;Suspense&gt;</code> boundary is above the
-          Tabs, so a switch to a panel that is still loading keeps the old panel on screen.
+          The text of the first panel comes from the Server Component as a promise. The other panels
+          load theirs when the user selects their tab. The <code>{"<Suspense>"}</code> boundary is
+          above the Tabs, so the old panel stays on screen while the new one loads.
         </p>
         <CodeBlock>{`// app/versions/page.tsx: a Server Component
 import { Suspense } from "react";
@@ -107,29 +103,26 @@ export function VersionTabs({ firstText }: { firstText: Promise<string> }) {
 
       <h4 id="reads">Reads: fetch a Route Handler</h4>
       <p>
-        Do not use a Server Function to load data in a client render either (a promise for{" "}
-        <code>use()</code> in a panel, a popup or a card). Next.js documents Server Functions for
-        mutations, and calling one updates its router. In the test app this had two effects:
+        Do not load data with a Server Function in the browser either. Next.js intends Server
+        Functions for changing data, and each call updates its router. If you call one while a panel
+        renders, two things go wrong:
       </p>
       <ul>
         <li>
-          React logged{" "}
-          <code>Cannot update a component (Router) while rendering a different component</code> for
-          each component that started the call.
+          React logs{" "}
+          <code>Cannot update a component (Router) while rendering a different component</code>.
         </li>
         <li>
-          A Tabs switch whose panel started the call ran its view transition with no{" "}
-          <a href="/concepts/transitions">transition types</a>. A Panel <code>transition</code> map
-          keyed on <code>fsui-tabs-next</code> then fell through to its <code>default</code>, and
-          the panels did not slide. With the read moved to a Route Handler, the same switch carried{" "}
-          <code>fsui-tabs</code> and <code>fsui-tabs-next</code>.
+          The view transition of a Tabs switch loses its{" "}
+          <a href="/concepts/transitions">transition types</a>. A <code>transition</code> map with{" "}
+          <code>fsui-tabs-next</code> then uses its <code>default</code> entry, so the panels do not
+          slide.
         </li>
       </ul>
       <p>
-        A <Term id="route-handler">Route Handler</Term> is a Next.js <code>route.ts</code> file that
-        exports a function per HTTP method. Serve client reads from one, and read it with{" "}
-        <code>fetch</code>. Keep one promise per key, so that a render that runs again reads the
-        same promise:
+        Fetch from a <Term id="route-handler">Route Handler</Term> instead. This is a Next.js{" "}
+        <code>route.ts</code> file that exports a function for each HTTP method. Keep one promise
+        per key, so that a render that runs again reads the same promise:
       </p>
       <CodeBlock>{`// app/api/version/route.ts
 import { connection } from "next/server";
@@ -157,59 +150,41 @@ export function loadVersionText(id: string): Promise<string> {
       <h4 id="one-at-a-time">Next.js runs them one at a time</h4>
       <p>
         <a href="https://nextjs.org/docs/app/guides/server-actions">
-          Next.js dispatches Server Actions one at a time per client
+          Next.js runs Server Actions one at a time per client
         </a>
-        : a call waits until the one before it has finished. React, for its part,{" "}
-        <a href="/concepts/action-props#pending-actions-hold-transitions">
-          holds every transition in the app while any action is pending
-        </a>
-        : every part with an action prop, every controlled part and your own navigations wait. A
-        Server Function passed directly to an action prop returns a promise and is awaited, so its
-        action is pending for as long as Next.js takes to run it, including the time it waits in the
-        queue. An uncontrolled part with no action prop (a menu with no{" "}
-        <code>openChangeAction</code>) is not held: it opens while the save runs. Measured in the
-        test app (<code>next dev</code>, Chromium), before parts without an action stopped being
-        held:
+        . Each call waits until the one before it has finished. If you pass a Server Function
+        directly to an action prop, the action is pending for all of that time.
       </p>
-      <ul>
-        <li>
-          A Toggle whose Server Function took 300 to 1000 ms, then a click on a menu's Trigger at
-          once: the Trigger showed <code>data-open</code> immediately, and the menu appeared 1350 ms
-          later, when the save settled. A menu with no <code>openChangeAction</code> now opens at
-          once; one with an <code>openChangeAction</code> still waits.
-        </li>
-        <li>
-          Five quick clicks on the Items of a ToggleGroup whose Server Function took about 700 ms:
-          each Item showed its new state at once, and the group carried <code>data-pending</code>{" "}
-          for 3.7 s, while Next.js ran the five saves one after another. Every part on the held side
-          waited as long.
-        </li>
-      </ul>
-      <p>Choose per control:</p>
+      <p>
+        This makes{" "}
+        <a href="/concepts/action-props#pending-actions-hold-transitions">held transitions</a> wait
+        longer, because React holds them while any action is pending. For example, a user clicks
+        several Items of a ToggleGroup quickly. Each Item shows its new state at once, but the group
+        is pending until Next.js has run all the saves in turn. A menu with an{" "}
+        <code>openChangeAction</code> does not open until then. A menu without one opens at once.
+      </p>
+
+      <p>Choose for each control:</p>
       <ul>
         <li>
           <strong>Pass the Server Function directly when the UI should wait for it.</strong> The
-          control shows <code>data-pending</code>, rolls back if the call fails, and a failure
-          reaches an Error Boundary. Use it for a setting in a menu, a Dialog or AlertDialog action
-          that must succeed before the dialog closes, a form submission.
+          control shows <code>data-pending</code>, rolls back if the call fails, and sends the error
+          to an Error Boundary. Use this, for example, for a dialog that closes only after its
+          action succeeded.
         </li>
         <li>
           <strong>
-            Wrap it as <code>{"(v) => { void fn(v); }"}</code> when the UI should not wait
-          </strong>
-          : toolbars, toggles the user presses quickly, anything that saves in the background. The
-          action settles at once, so nothing is held; Next.js still runs the calls in order. You
-          give up <code>data-pending</code>, rollback and the Error Boundary: catch the rejection
-          yourself (see{" "}
-          <a href="/concepts/action-props#await-only">
-            Return the promise only when the UI must wait for it
-          </a>
-          ).
+            Wrap it as <code>{"(v) => { void fn(v); }"}</code> when the UI should not wait.
+          </strong>{" "}
+          Use this for toggles that the user presses quickly, and for anything that saves in the
+          background. The action settles at once, so it holds nothing, and Next.js still runs the
+          calls in order. You give up <code>data-pending</code>, the rollback and the Error
+          Boundary, so <a href="/concepts/action-props#await-only">catch the rejection yourself</a>.
         </li>
       </ul>
       <p>
-        A Server Component can only pass the Server Function itself, not a function that wraps it.
-        Write the wrapper in a Client Component:
+        Write the wrapper in a Client Component. A Server Component can pass only the Server
+        Function itself:
       </p>
       <CodeBlock>{`"use client";
 import { ToggleGroup } from "@funstack/ui/toggle-group";
@@ -236,20 +211,19 @@ export function TextStyles({ initial }: { initial: string[] }) {
 
       <h4 id="errors-in-production">Thrown errors are redacted in production</h4>
       <p>
-        When a Server Function throws, the action rejects and the error reaches the nearest Error
-        Boundary. Under <code>next dev</code> the boundary receives your message. In a production
-        build the server leaves the message out, and the boundary receives the minified React error
-        #441, whose full text is:
+        In a production build, an Error Boundary does not receive the message of an error that a
+        Server Function threw. Under <code>next dev</code> it does. In production, it receives this
+        text instead:
       </p>
       <CodeBlock language="bash">{`An error occurred in the Server Components render. The specific message is omitted in production builds to avoid leaking sensitive details. A digest property is included on this error instance which may provide additional details about the nature of the error.`}</CodeBlock>
       <p>
-        A thrown error is still right for &quot;something went wrong&quot;. For a failure the user
-        should read, return it as a result instead, and wrap the Server Function on the client: show
-        the message, then call{" "}
+        A thrown error is still right for "something went wrong". For a failure that the user should
+        read, return it as a result. Wrap the Server Function on the client, show the message, and
+        call{" "}
         <a href="/concepts/action-props#reject-server">
           <code>details.reject()</code>
-        </a>{" "}
-        so that the control rolls back without an Error Boundary.
+        </a>
+        . The control then rolls back without an Error Boundary.
       </p>
       <CodeBlock>{`// app/actions.ts
 "use server";
@@ -274,27 +248,38 @@ export async function setPinned(id: string, pinned: boolean) {
 
       <h3 id="dialog-toast">A dialog that saves and reports with a toast</h3>
       <p>
-        A common shape: a dialog with a form whose Server Function saves, a toast that reports the
-        result, and a dialog that stays open with the errors when the save fails. It combines{" "}
-        <code>Dialog.Form</code> rendered as <code>Form.Root</code> (
-        <a href="/components/field#dialog-form">Field and Form: in a Dialog</a>), a{" "}
-        <code>useActionState</code> inside the Popup, and <code>toast.promise</code> (
-        <a href="/components/toast">Toast</a>, with a <code>Toast.Viewport</code> rendered once in
-        your layout). Two facts decide how they fit:
+        This recipe is a dialog with a form. A Server Function saves the form, and a toast reports
+        the result. If the save fails, the dialog stays open and shows the errors. The recipe
+        combines three things:
       </p>
       <ul>
         <li>
-          The Server Function <strong>returns</strong> its failure (see{" "}
-          <a href="#errors-in-production">above</a>), so the promise fulfils either way.{" "}
-          <code>toast.promise</code> shows its <code>error</code> toast only for a rejection: turn a
-          failed result into one.
+          <code>Dialog.Form</code> rendered as <code>Form.Root</code> (
+          <a href="/components/field#dialog-form">Field and Form: in a Dialog</a>).
         </li>
         <li>
-          <code>toast.promise</code> with an <code>error</code> option <strong>resolves</strong>{" "}
-          when its promise rejects (the toast is the handler). Its result cannot keep the dialog
-          open. The form state does: a result with <code>errors</code> or <code>error</code> keeps
-          the dialog open, focuses the first errored field or announces the form-level message, and
-          one with neither closes it.
+          <code>useActionState</code> inside the Popup.
+        </li>
+        <li>
+          <code>toast.promise</code>, with a <code>Toast.Viewport</code> rendered once in your
+          layout (<a href="/components/toast">Toast</a>).
+        </li>
+      </ul>
+      <p>Two facts decide how they fit together:</p>
+      <ul>
+        <li>
+          The Server Function{" "}
+          <a href="#errors-in-production">
+            <strong>returns</strong> its failure
+          </a>
+          , so its promise fulfils in both cases. <code>toast.promise</code> shows its{" "}
+          <code>error</code> toast only for a rejection, so turn a failed result into one.
+        </li>
+        <li>
+          With an <code>error</code> option, the promise that <code>toast.promise</code> returns{" "}
+          <strong>resolves</strong> even when yours rejects. It cannot keep the dialog open, but the
+          form state can. A result with <code>errors</code> or <code>error</code> keeps the dialog
+          open, and a result with neither closes it.
         </li>
       </ul>
       <CodeBlock>{`// app/actions.ts
@@ -376,36 +361,37 @@ export function InviteDialog() {
   );
 }`}</CodeBlock>
       <p>
-        A field error (&quot;Enter at least one address&quot;) blocks resubmitting the same value
-        until it is edited; a form-level <code>error</code> allows the retry (
-        <a href="/components/field#form-level-errors">Form-level errors</a>). Here both also show an
-        error toast.
+        A field error blocks the user from submitting the same value again until they edit it. A
+        form-level <code>error</code> allows a retry: see{" "}
+        <a href="/components/field#form-level-errors">Form-level errors</a>. In this recipe, both
+        also show an error toast.
       </p>
 
       <h3 id="cache-components">Cache Components</h3>
       <p>
         <code>create-next-app</code> turns on <code>cacheComponents</code>. The library needs no
-        configuration for it; the rules you meet are Next.js rules:
+        configuration for it, but two Next.js rules matter:
       </p>
       <ul>
         <li>
-          A Server Component that reads data at request time (cookies, or uncached data after{" "}
-          <code>await connection()</code> from <code>next/server</code>) must render inside a{" "}
-          <code>&lt;Suspense&gt;</code> boundary; Next.js reports an error otherwise.
+          A Server Component that reads data at request time must render inside a{" "}
+          <code>{"<Suspense>"}</code> boundary. Examples are cookies, and uncached data after{" "}
+          <code>await connection()</code> from <code>next/server</code>. Otherwise Next.js reports
+          an error.
         </li>
         <li>
-          A <code>GET</code> Route Handler is prerendered at build time like a page. One that serves
-          client reads must call <code>await connection()</code> before it reads the request, as in{" "}
-          <a href="#reads">Reads</a>. In the test app, a handler that did not read the request kept
-          answering with its build-time response until it awaited <code>connection()</code>.
+          A <code>GET</code> Route Handler is prerendered at build time, like a page. If it serves
+          reads from the browser, call <code>await connection()</code> in it before you read the
+          request, as in <a href="#reads">Reads</a>. Otherwise it can keep answering with its
+          response from the build.
         </li>
       </ul>
 
       <h3 id="csp">Content Security Policy</h3>
       <p>
-        Next.js gives React the nonce as a string, which leaves the library's server-rendered{" "}
-        <code>&lt;style&gt;</code> elements without it. Allow them by hash and render{" "}
-        <code>CSPProvider</code> without <code>nonce</code>: see{" "}
+        Next.js gives React the nonce in a form that does not reach the library's{" "}
+        <code>{"<style>"}</code> elements. Allow those elements by hash instead, and render{" "}
+        <code>CSPProvider</code> without a <code>nonce</code>. See{" "}
         <a href="/concepts/content-security-policy#framework-nonce">
           What your framework passes to React
         </a>

@@ -25,29 +25,34 @@ export function GettingStartedPage() {
         </p>
       </Callout>
       <p>
-        React <strong>19.3 or later</strong> is a peer dependency (<code>react</code> and{" "}
-        <code>react-dom</code> <code>&gt;=19.3.0</code>). The library relies on React 19.3 features
-        such as <code>&lt;ViewTransition&gt;</code> and <code>addTransitionType</code>. The package
-        is ESM only and has no other runtime dependencies. A project template can still ask for an
-        older React: TanStack's <code>@tanstack/cli create</code> writes{" "}
-        <code>"react": "^19.2.0"</code>. A fresh install resolves that range to the latest 19.x, but
-        a lockfile made earlier may hold 19.2, so raise the range to <code>^19.3.0</code>.
+        React <strong>19.3 or later</strong> is a peer dependency, because the library uses React
+        19.3 features such as <code>{"<ViewTransition>"}</code>. The package is ESM only and has no
+        other runtime dependencies.
       </p>
       <p>
-        With the Next.js App Router, which runs its own React canary, see{" "}
-        <a href="/concepts/nextjs">Next.js App Router</a>. With React Router in framework mode,
-        which has no Server Functions, see{" "}
-        <a href="/concepts/react-router">React Router framework mode</a>. With TanStack Start under
-        a Content Security Policy with nonces, the default server handler gives React the nonce in a
-        form that leaves the library's <code>&lt;style&gt;</code> elements without it, so it needs a
-        custom server entry (
-        <a href="/concepts/content-security-policy#tanstack-start">Content Security Policy</a>).
+        Check the version if your project comes from a template. For example, TanStack's{" "}
+        <code>@tanstack/cli create</code> writes <code>{'"react": "^19.2.0"'}</code>, and an old
+        lockfile may still hold 19.2. Raise the range to <code>^19.3.0</code>.
       </p>
+      <p>Some frameworks have a page or a section of their own:</p>
+      <ul>
+        <li>
+          <a href="/concepts/nextjs">Next.js App Router</a>, which runs its own React canary.
+        </li>
+        <li>
+          <a href="/concepts/react-router">React Router framework mode</a>, which has no Server
+          Functions.
+        </li>
+        <li>
+          <a href="/concepts/content-security-policy#tanstack-start">TanStack Start</a>, which needs
+          a custom server entry if your Content Security Policy uses nonces.
+        </li>
+      </ul>
 
       <h3>Imports</h3>
       <p>
-        Every component has its own subpath, which is the documented form. The root entry re-exports
-        everything, and both resolve to the same files.
+        Import each component from its own subpath. The root entry also exports everything, from the
+        same files.
       </p>
       <CodeBlock>{`import { Toggle } from "@funstack/ui/toggle";
 import { Tabs } from "@funstack/ui/tabs";
@@ -60,39 +65,44 @@ import { Tabs, Toggle } from "@funstack/ui";
 // Shared types live in @funstack/ui/types (the root entry exports them too).
 import type { ActionDetails, ChangeAction } from "@funstack/ui/types";`}</CodeBlock>
       <p>
-        <code>@funstack/ui/types</code> holds the types that several components share and none owns:{" "}
+        <code>@funstack/ui/types</code> holds the types that several components share:{" "}
         <code>Action</code>, <code>ActionDetails</code>, <code>ChangeAction</code>,{" "}
         <code>ChangeReason</code>, <code>Rejectable</code>, <code>RenderProp</code>,{" "}
         <code>StateValue</code>, <code>UrgentChangeHandler</code>, <code>UrgentHandler</code> and{" "}
-        <code>WhilePending</code>. It contains types only, so importing it costs nothing at runtime.
-        A type that belongs to one component (<code>TabsValueChangeDetails</code>) comes from that
-        component's subpath; the component subpaths do not re-export the shared types.
+        <code>WhilePending</code>. It contains only types, so importing it costs nothing at runtime.
+        A type that belongs to one component, such as <code>TabsValueChangeDetails</code>, comes
+        from that component's subpath.
       </p>
       <p>
-        Single-element components are plain components (<code>Toggle</code>). Compound components
-        are a namespace of parts (<code>Tabs.Root</code>, <code>Tabs.Tab</code>, ...). The namespace
-        itself is not a component.
+        A component with a single element, such as <code>Toggle</code>, is a plain React component.
+        A component with several parts, called a compound component, is a namespace:{" "}
+        <code>Tabs.Root</code>, <code>Tabs.Tab</code> and so on. The namespace itself is not a
+        component.
       </p>
       <p>
-        A <Term id="part">part</Term> is one piece of a component that you render yourself and that
-        usually renders one element: <code>Tabs.Tab</code> is a part, and so is a whole{" "}
-        <code>Toggle</code>. The <Term id="root">Root</Term> is the part of a compound component
-        that holds its state (and its transition, when it has one) and provides them to the other
-        parts through context; it is usually, not always, the outermost part. Other recurring words
-        (trigger, content region, optimistic and committed value) are defined on{" "}
-        <a href="/concepts/pending-and-optimistic#terms">Pending & optimistic state</a>.
+        A <Term id="part">part</Term> is one piece of a component that you render yourself. It
+        usually renders one element. For example, <code>Tabs.Tab</code> is a part, and so is a whole{" "}
+        <code>Toggle</code>.
+      </p>
+      <p>
+        The <Term id="root">Root</Term> is the part of a compound component that holds its state and
+        shares it with the other parts. It is usually the outermost part.
+      </p>
+      <p>
+        <a href="/concepts/pending-and-optimistic#terms">Pending &amp; optimistic state</a> defines
+        the other terms that these docs use, such as trigger, content region, and optimistic and
+        committed value.
       </p>
 
       <h4 id="vite-dev">With the Vite dev server</h4>
       <p>
-        When the dev server starts, Vite scans your code (lazy <code>import()</code>s included) and
-        pre-bundles each dependency it finds; every subpath counts as one. When the dev server meets
-        a subpath for the first time after it has started (an import you added while it was
-        running), it pre-bundles again, logs "optimized dependencies changed. reloading" and reloads
-        the page. Until that reload the page can run two copies of React and fail with "Invalid hook
-        call" ("Cannot read properties of null (reading 'useState')"). After the reload it works. To
-        avoid it, list the subpaths you use in <code>optimizeDeps.include</code>, so they are
-        pre-bundled when the server starts:
+        Vite's dev server may reload the page when you add an import of a new subpath. Vite
+        pre-bundles each subpath that it finds when it starts. When it meets a new one later, it
+        logs "optimized dependencies changed. reloading" and reloads the page. Until then, the page
+        can fail with "Invalid hook call" or "Cannot read properties of null (reading 'useState')".
+      </p>
+      <p>
+        To avoid this, list the subpaths that you use in <code>optimizeDeps.include</code>:
       </p>
       <CodeBlock>{`// vite.config.ts
 export default defineConfig({
@@ -101,10 +111,10 @@ export default defineConfig({
   },
 });`}</CodeBlock>
       <p>
-        Excluding the package, <code>{'optimizeDeps: { exclude: ["@funstack/ui"] }'}</code>, avoids
-        it too, and is the setting a React Server Components setup needs anyway (
-        <a href="/concepts/server-components#vite-dev">With the Vite dev server</a>). Production
-        builds are not affected.
+        You can also exclude the package with{" "}
+        <code>{'optimizeDeps: { exclude: ["@funstack/ui"] }'}</code>. A React Server Components
+        setup <a href="/concepts/server-components#vite-dev">needs this setting anyway</a>.
+        Production builds are not affected.
       </p>
 
       <h3>A first component</h3>
@@ -124,20 +134,20 @@ export function FavoriteButton({ postId, initial }: { postId: string; initial: b
   );
 }`}</CodeBlock>
       <p>
-        <code>pressedChangeAction</code> is an <a href="/concepts/action-props#action">action</a>:
-        it runs inside a transition. While the returned promise is pending, the button already shows
-        the new pressed state (<a href="/concepts/pending-and-optimistic#optimistic">optimistic</a>)
-        and carries <code>data-pending</code>. If it rejects, the pressed state rolls back and the
-        error goes to the nearest Error Boundary. The{" "}
-        <a href="/concepts/action-props">Action props</a> page explains the details.
+        <code>pressedChangeAction</code> is an <a href="/concepts/action-props#action">action</a>.
+        While its promise is pending, the button already shows the new state, which is the{" "}
+        <a href="/concepts/pending-and-optimistic#optimistic">optimistic</a> value, and carries{" "}
+        <code>data-pending</code>. If the promise rejects, the state rolls back and the error goes
+        to the nearest Error Boundary. See <a href="/concepts/action-props">Action props</a> for the
+        details.
       </p>
 
       <h3 id="styling">Styling: data attributes and CSS</h3>
       <p>
-        Components render plain, accessible HTML and ship no styles. Library state appears as{" "}
-        <code>data-*</code> attributes, emitted by presence (<code>data-pending=""</code> when true,
-        absent when false). Enum-like states carry a value (<code>data-orientation="vertical"</code>
-        ).
+        Components render plain, accessible HTML and ship no styles. Their state appears as{" "}
+        <code>data-*</code> attributes. A true state is present with an empty value, such as{" "}
+        <code>{'data-pending=""'}</code>, and a false one is absent. A state with several values
+        carries the value, such as <code>{'data-orientation="vertical"'}</code>.
       </p>
       <CodeBlock language="css">{`.favorite[data-pressed] { background: gold; }
 .favorite[data-pending] { cursor: progress; opacity: 0.8; }
@@ -147,24 +157,22 @@ export function FavoriteButton({ postId, initial }: { postId: string; initial: b
 .favorite:hover { filter: brightness(1.05); }
 .favorite:focus-visible { outline: 2px solid; }`}</CodeBlock>
       <p>
-        Hover, focus and active state are deliberately not attributes: use <code>:hover</code>,{" "}
-        <code>:focus-visible</code> and <code>:active</code>. Tailwind's <code>data-*</code>{" "}
-        variants work as is: <code>data-pressed:bg-amber-300 data-pending:opacity-80</code>.
+        Hover, focus and active state have no attributes. Use <code>:hover</code>,{" "}
+        <code>:focus-visible</code> and <code>:active</code>. The <code>data-*</code> variants of
+        Tailwind work as they are, for example{" "}
+        <code>data-pressed:bg-amber-300 data-pending:opacity-80</code>.
       </p>
       <p id="popup-display">
-        A closed popup is hidden by the browser&apos;s own stylesheet, with{" "}
-        <code>display: none</code> on a popover that is not <code>:popover-open</code> and on a{" "}
-        <code>&lt;dialog&gt;</code> that is not open. A <code>display</code> in your stylesheet
-        overrides it, whatever the selector, so a popup class with <code>display: grid</code> shows
-        the popup while it is closed. Set <code>display</code> on the open state only:
+        Set <code>display</code> on a popup only in its open state. The browser hides a closed popup
+        with <code>display: none</code> in its own stylesheet, and any <code>display</code> of yours
+        overrides that. For example, a popup class with <code>display: grid</code> shows the popup
+        while it is closed.
       </p>
       <CodeBlock language="css">{`.card:popover-open { display: grid; } /* a popover */
 .sheet:open { display: flex; }        /* a <dialog>: Dialog, AlertDialog, Drawer */`}</CodeBlock>
       <p>
-        In development, a Popup that is closed but displayed logs a <code>console.error</code>{" "}
-        naming the part and where its <code>display</code> comes from (the <code>style</code> prop
-        or a stylesheet rule), once per part and cause. The check runs when the Popup mounts and
-        after each close, once its exit transition has finished.
+        In development, a closed Popup that is displayed logs a <code>console.error</code>. The
+        message names the part and says where its <code>display</code> comes from.
       </p>
       <p>
         When CSS is not enough, <code>className</code>, <code>style</code> and <code>children</code>{" "}
@@ -181,8 +189,8 @@ export function FavoriteButton({ postId, initial }: { postId: string; initial: b
         line under the part's props table.
       </p>
       <p>
-        To render a different element (your design system's button, a link), pass{" "}
-        <code>render</code>; see{" "}
+        To render a different element, such as a link or your design system's button, pass{" "}
+        <code>render</code>. See{" "}
         <a href="/concepts/render">
           Replacing the element: <code>render</code>
         </a>
@@ -200,20 +208,19 @@ export function FavoriteButton({ postId, initial }: { postId: string; initial: b
           ],
           [
             "`transition`",
-            "On parts whose content is driven by library state: renders a `<ViewTransition>` around the part. A class animates only this instance's own changes (the ones the library dispatched for it) and its own mount and unmount (when the part is the top of what mounts or unmounts); a map from transition type to class follows React's rules. Without it the part renders no `<ViewTransition>`. See [The transition prop](/concepts/transitions#transition-prop).",
+            "On a part whose content depends on the component's state. It renders a `<ViewTransition>` around the part, which animates the part's changes. See [The transition prop](/concepts/transitions#transition-prop).",
           ],
           [
             "`render`",
-            "Replaces the rendered element (no `asChild`, no `as`). See [Replacing the element](/concepts/render).",
+            "Replaces the rendered element. There is no `asChild` and no `as`. See [Replacing the element](/concepts/render).",
           ],
           ["`ref`", "An ordinary prop on every part that renders an element."],
           ["`experimental_*`", "Opt-in use of a platform feature that is not in every engine yet."],
         ]}
       />
       <p>
-        One attribute is shared too, but it is not a prop: every component with an action renders{" "}
-        <code>data-pending</code> while an action dispatched through it is in flight (see{" "}
-        <a href="#styling">Styling</a> above).
+        Every component with an action also has the attribute <code>data-pending</code> while that
+        action is pending.
       </p>
     </DocPage>
   );
