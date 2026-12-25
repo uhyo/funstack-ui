@@ -665,3 +665,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-16 Grid merged (60428e8a); #319 closed (collection plan complete). Next: #321 shared perf (dev), then release beta.23 (ask user).
 2026-12-16 #321 merged (0d2f4760), closed. Unreleased: Grid, #321 (breaking inlineStyles). Next: ask user — release beta.23.
 2026-12-16 0.1.0-beta.23 RELEASED (Grid, #321 incl. breaking inlineStyles). Collection plan done. Next: ask user what's next (open backlog).
+2026-12-25 User approved order #250, #278/#279, plus #267 (filled in). arch-250: #250 severity rule + inventory, #267 API questions (platform reason, Set values; proposals for the user). writer-267: docs prose on dev/267. dev-279: #278 then #279 on dev/279. #250 implementation after the rule and after dev/279 merges.
