@@ -53,7 +53,7 @@ export function BrowserOwnedStatePage() {
             id: "platform-path",
             term: "Platform path",
             definition:
-              'A change that the library finds without a click it could hear. Examples are a form reset, find-in-page opening an item, and a click before hydration. The component dispatches it like a user\'s change, with `details.reason: "platform"`. When the action has settled, the DOM shows the committed state.',
+              'A change in the browser for which the library saw no event of the user. Examples are a form reset, find-in-page opening an item, and a click before hydration. The component dispatches it like a user\'s change, with `details.reason: "platform"`. When the action has settled, the DOM shows the committed state.',
           },
           {
             id: "request-and-fact",
@@ -160,9 +160,11 @@ export function BrowserOwnedStatePage() {
       <p>
         The browser can still change the state in library mode, for example through find-in-page or
         a click before hydration. The component dispatches such a change with{" "}
-        <code>{'details.reason === "platform"'}</code>. When the action has settled, the component
-        applies the committed state to the DOM again. So if you do not adopt the change in
-        controlled mode, the DOM returns to your state.
+        <a href="/concepts/action-props#reason">
+          <code>{'details.reason === "platform"'}</code>
+        </a>
+        . When the action has settled, the component applies the committed state to the DOM again.
+        So if you do not adopt the change in controlled mode, the DOM returns to your state.
       </p>
       <ConceptExample component="Accordion" href="/components/accordion">
         <p>
@@ -418,9 +420,10 @@ export function BrowserOwnedStatePage() {
         </p>
       </ConceptExample>
       <p>
-        The browser can still change a native input without a click that the library hears. The
-        component dispatches each such change with <code>{'details.reason === "platform"'}</code>,
-        and afterwards the DOM shows the committed value. There are two cases:
+        The browser can still change a native input without an event of the user that the library
+        sees. The component dispatches each such change with{" "}
+        <code>{'details.reason === "platform"'}</code>, and afterwards the DOM shows the committed
+        value. There are two cases:
       </p>
       <ul>
         <li>

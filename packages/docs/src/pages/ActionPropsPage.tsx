@@ -186,9 +186,10 @@ type ChangeAction<T, Details extends ActionDetails = ActionDetails> =
       <p>
         A component whose value is picked from its items accepts your own union type as the type of
         the value. These components are RadioGroup, <code>Menu.RadioGroup</code>, Tabs, Select,
-        ToggleGroup, Accordion, CheckboxGroup, MultiSelect and Combobox. In the action,{" "}
-        <code>next</code>, <code>details.added</code> and <code>details.removed</code> then have
-        that type, and so does the <code>value</code> in the component's state. No cast is needed:
+        ToggleGroup, Accordion, CheckboxGroup, MultiSelect, Combobox, Listbox, Tree and Grid. In the
+        action, <code>next</code>, <code>details.added</code> and <code>details.removed</code> then
+        have that type, and so does the <code>value</code> in the component's state. No cast is
+        needed:
       </p>
       <CodeBlock>{`type Visibility = "public" | "team" | "private";
 const [visibility, setVisibility] = useState<Visibility>("team");
@@ -292,6 +293,47 @@ const [visibility, setVisibility] = useState<Visibility | null>("team");
         <code>string</code>: <code>RadioGroupRootProps</code> means{" "}
         <code>{"RadioGroupRootProps<string>"}</code>.
       </p>
+
+      <h3 id="multiple-values">Several values</h3>
+      <p>
+        Some components can have several values at once, such as the checked boxes of a
+        CheckboxGroup. Such a value is always an array. You pass a <code>{"readonly V[]"}</code>,
+        and the action receives a new <code>{"V[]"}</code>.
+      </p>
+      <p>
+        <strong>The order of the array that you pass does not change what is selected.</strong> The
+        component compares values as sets, and ignores duplicates. The exception is a Slider with
+        several thumbs, whose array has one number for each thumb. The rest of this section is not
+        about it.
+      </p>
+      <p>
+        <strong>The arrays that you receive have a defined order.</strong> These are{" "}
+        <code>next</code>, <code>details.added</code>, <code>details.removed</code> and the{" "}
+        <code>value</code> in the component's state. The order depends on the component:
+      </p>
+      <Table
+        head={["Components", "Order"]}
+        rows={[
+          [
+            "Accordion, ToggleGroup, CheckboxGroup",
+            "The order of the items in the document. A value without an item comes last.",
+          ],
+          [
+            "Listbox, Combobox, MultiSelect, Tree, Grid",
+            "The order of your `value` or `defaultValue`, and then each new value at the end. For values that the user picks one by one, this is the order of the picks. If one action adds several values, such as a range, they are added in document order.",
+          ],
+        ]}
+      />
+      <p>
+        The open branches of a Tree follow the second rule too. If you need another order, sort the
+        array.
+      </p>
+      <p>
+        In a large list, do not call <code>value.includes(id)</code> for every row. Build a{" "}
+        <code>Set</code> once, and look the rows up in it:
+      </p>
+      <CodeBlock>{`const selected = new Set(value);
+const rows = items.map((item) => ({ ...item, selected: selected.has(item.id) }));`}</CodeBlock>
 
       <h3 id="handlers">
         Requests and facts: <code>on*</code> handlers
@@ -407,7 +449,7 @@ type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: De
           ],
           [
             '`"platform"`',
-            "The state changed without an event on one of the component's parts. Examples are the browser's find-in-page and a form reset. A change that the user made before hydration also has this reason: the user did interact, but React was not running yet. The library finds the new state when the component mounts, and has no event that says how it came about.",
+            "The state changed in the browser, and the library saw no event of the user for it. Examples are a form reset, the browser's find-in-page, and a click before hydration.",
             "The browser's event (`beforematch`, `toggle` or `reset`). `undefined` for a change found at mount.",
           ],
           [
@@ -422,6 +464,31 @@ type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: De
           ],
         ]}
       />
+      <p>
+        <code>{'"platform"'}</code> says what the library saw, not who made the change. When a
+        component mounts, it can find that its state in the browser has already changed. There are
+        several possible causes:
+      </p>
+      <ul>
+        <li>The user clicked or typed before hydration.</li>
+        <li>The browser restored the form after a reload, or filled it in.</li>
+        <li>
+          The browser opened a <code>{"<details>"}</code>, because the URL has a fragment that
+          points into it.
+        </li>
+      </ul>
+      <p>
+        The library cannot tell these cases apart, so all of them have the reason{" "}
+        <code>{'"platform"'}</code>. If a value changes with <code>{'"activate"'}</code>, the
+        library did see the user's event. For example, you can count only those changes:
+      </p>
+      <CodeBlock>{`<Checkbox
+  checkedChangeAction={async (next, { reason }) => {
+    // Not for a form reset, and not for a change found when the page became interactive.
+    if (reason === "activate") track("newsletter", next);
+    await save(next);
+  }}
+/>`}</CodeBlock>
       <p>
         A component uses only the reasons that can happen to it. Its page lists them with its change
         action and its <code>on*</code> handler.

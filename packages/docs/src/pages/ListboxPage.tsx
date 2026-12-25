@@ -150,7 +150,7 @@ export function ListboxPage() {
             name: "value",
             type: "V | null, or readonly V[] in multiple mode",
             description:
-              "Controlled selection. `null` or `[]` selects nothing, and `undefined` means uncontrolled. A value without an option is kept. `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
+              "Controlled selection. `null` or `[]` selects nothing, and `undefined` means uncontrolled. A value without an option is kept. For the order of an array, see [Several values](/concepts/action-props#multiple-values). `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
           },
           {
             name: "defaultValue",

@@ -100,7 +100,7 @@ export function ToggleGroupPage() {
             name: "value",
             type: "readonly V[] | (exclusive) V | null",
             description:
-              "Controlled pressed values. `[]` / `null` presses nothing; `undefined` means uncontrolled. Order is not significant. `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
+              "Controlled pressed values. `[]` / `null` presses nothing; `undefined` means uncontrolled. The order does not matter ([Several values](/concepts/action-props#multiple-values)). `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
           },
           {
             name: "defaultValue",

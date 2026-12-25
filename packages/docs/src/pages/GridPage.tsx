@@ -213,7 +213,7 @@ export function GridPage() {
             name: "value",
             type: 'V | null ("single"), or readonly V[] ("multiple")',
             description:
-              "Controlled selection. `null` or `[]` selects nothing, and `undefined` means uncontrolled. `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
+              "Controlled selection. `null` or `[]` selects nothing, and `undefined` means uncontrolled. For the order of an array and fast lookups, see [Several values](/concepts/action-props#multiple-values). `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
           },
           {
             name: "defaultValue",

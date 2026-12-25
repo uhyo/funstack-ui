@@ -179,7 +179,7 @@ export function MultiSelectPage() {
             name: "value",
             type: "readonly V[]",
             description:
-              "Controlled selection. `[]` selects nothing, and `undefined` means uncontrolled. Duplicates are ignored. `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
+              "Controlled selection. `[]` selects nothing, and `undefined` means uncontrolled. Duplicates are ignored. For the order, see [Several values](/concepts/action-props#multiple-values). `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
           },
           {
             name: "defaultValue",

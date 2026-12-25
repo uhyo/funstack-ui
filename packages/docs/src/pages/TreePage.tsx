@@ -152,7 +152,7 @@ export function TreePage() {
             name: "open",
             type: "readonly V[]",
             description:
-              "Controlled open branches. `undefined` means uncontrolled. A value without a branch is kept. `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
+              "Controlled open branches. `undefined` means uncontrolled. A value without a branch is kept. For the order, see [Several values](/concepts/action-props#multiple-values). `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
           },
           {
             name: "defaultOpen",
@@ -171,7 +171,7 @@ export function TreePage() {
             name: "value",
             type: 'V | null ("single"), or readonly V[] ("multiple")',
             description:
-              "Controlled selection. `null` or `[]` selects nothing, and `undefined` means uncontrolled. A value without an item is kept.",
+              "Controlled selection. `null` or `[]` selects nothing, and `undefined` means uncontrolled. A value without an item is kept. For the order of an array, see [Several values](/concepts/action-props#multiple-values).",
           },
           {
             name: "defaultValue",

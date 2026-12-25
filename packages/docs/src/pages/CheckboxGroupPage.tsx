@@ -93,7 +93,8 @@ export function CheckboxGroupPage() {
       <p>
         <code>value</code> and <code>defaultValue</code> are arrays, but the group treats them as
         sets: the order does not matter, and duplicates are ignored. The <code>next</code> value is
-        always a new array, in the document order of the Items.
+        always a new array, in the document order of the Items. See{" "}
+        <a href="/concepts/action-props#multiple-values">Several values</a>.
       </p>
       <p>
         <code>details.added</code> and <code>details.removed</code> say what changed. A click on an
@@ -147,7 +148,7 @@ export function CheckboxGroupPage() {
             name: "value",
             type: "readonly V[]",
             description:
-              "Controlled checked values; `[]` checks nothing. undefined means uncontrolled. Order is not significant; duplicates are ignored. `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
+              "Controlled checked values; `[]` checks nothing. undefined means uncontrolled. The order does not matter, and duplicates are ignored ([Several values](/concepts/action-props#multiple-values)). `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
           },
           {
             name: "defaultValue",
@@ -160,7 +161,7 @@ export function CheckboxGroupPage() {
             name: "valueChangeAction",
             type: "ChangeAction<V[], CheckboxGroupValueChangeDetails<V>>",
             description:
-              'Runs in the Root\'s transition when the set changes. May be a Server Function. If it rejects, the change is undone, and the error reaches the nearest Error Boundary. `details` is `{ reason, added, removed, valid, event }`. `reason` is `"activate"` for a click on an Item or a Parent. It is `"platform"` for a form reset or a click before hydration. `valid` is `true` if the group is valid with the next set ([details.valid](/components/field#details-valid)). ' +
+              'Runs in the Root\'s transition when the set changes. May be a Server Function. If it rejects, the change is undone, and the error reaches the nearest Error Boundary. `details` is `{ reason, added, removed, valid, event }`. `reason` is `"activate"` for a click on an Item or a Parent. It is `"platform"` for a form reset or a change found at hydration ([details.reason](/concepts/action-props#reason)). `valid` is `true` if the group is valid with the next set ([details.valid](/components/field#details-valid)). ' +
               ACTION_WAITS,
           },
           {

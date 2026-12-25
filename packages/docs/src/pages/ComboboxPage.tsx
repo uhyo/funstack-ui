@@ -430,7 +430,7 @@ if (shownLocale !== locale) {
             name: "value",
             type: "V | null; readonly V[] in multiple mode",
             description:
-              'Controlled selection. `null` selects nothing, and `undefined` means uncontrolled. With `selectionMode="multiple"`, an array in the order of the chips, `[]` for nothing. `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values). With `allowCustomValue`, it must be `string`.',
+              'Controlled selection. `null` selects nothing, and `undefined` means uncontrolled. With `selectionMode="multiple"`, an array in the order of the chips, `[]` for nothing ([Several values](/concepts/action-props#multiple-values)). `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values). With `allowCustomValue`, it must be `string`.',
           },
           {
             name: "defaultValue",

@@ -98,7 +98,7 @@ export function AccordionPage() {
             name: "value",
             type: "readonly V[]  |  V | null (exclusive)",
             description:
-              "Controlled open items. `[]` or `null` means that none is open. Selects library mode. `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
+              "Controlled open items. `[]` or `null` means that none is open. The order does not matter ([Several values](/concepts/action-props#multiple-values)). Selects library mode. `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
           },
           {
             name: "defaultValue",
