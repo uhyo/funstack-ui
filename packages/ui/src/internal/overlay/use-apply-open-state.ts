@@ -222,7 +222,7 @@ export function useApplyOpenState<Popup extends HTMLElement>(
       // leaves the popup in the top layer under `display: none`.
       // Step out (the popups inside first); its listeners are already detached, the echo rules
       // of the step out cover that. Committed open, it comes back when the effects reconnect,
-      // without moving focus.
+      // without moving focus, unless it was never shown (`markReturning`).
       gate.stepOut(false);
       gate.markReturning();
       return;

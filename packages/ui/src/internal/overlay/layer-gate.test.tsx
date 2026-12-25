@@ -11,6 +11,7 @@ import { flushTasks } from "../../__tests__/helpers.js";
 import { Combobox } from "../../combobox/index.js";
 import { Dialog } from "../../dialog/index.js";
 import { Menu } from "../../menu/index.js";
+import { NavigationMenu } from "../../navigation-menu/index.js";
 import { Popover } from "../../popover/index.js";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
@@ -195,6 +196,34 @@ describe("createLayerGate", () => {
     onCleanup(() => node.remove());
     return node;
   }
+
+  it("markReturning marks only a popup that was shown since it was committed open (#278)", () => {
+    let shown = false;
+    const gate = createLayerGate(
+      { current: element("popup") },
+      driver(() => shown),
+    );
+    // Never shown (it waits in a closed panel).
+    gate.commit(true);
+    gate.markReturning();
+    expect(gate.returning()).toBe(false);
+    // Shown by the library, then hidden by something else (a fact).
+    gate.shown();
+    gate.markReturning();
+    expect(gate.returning()).toBe(true);
+    // Committed closed and open again: a new open, not shown yet.
+    gate.commit(false);
+    expect(gate.returning()).toBe(false);
+    gate.commit(true);
+    gate.markReturning();
+    expect(gate.returning()).toBe(false);
+    // Found shown by a run (opened natively before hydration), then hidden.
+    shown = true;
+    gate.commit(true);
+    shown = false;
+    gate.markReturning();
+    expect(gate.returning()).toBe(true);
+  });
 
   it("stepOutNested steps the deepest popups out first, and only shown ones (#258)", () => {
     const shown = new Set(["inner", "deepest", "dialog"]);
@@ -607,6 +636,57 @@ describe("a menu closes when what is around it hides (#263)", () => {
     await act(flushTasks);
     expect(screen.getByTestId("dates").matches(":popover-open")).toBe(true);
     expect(onOpenChange).not.toHaveBeenCalled();
+  });
+});
+
+describe("an open after a close that came while stepped out (review of #259, S1; #278)", () => {
+  it("a NavigationMenu panel closed by a boundary, opened again by its Trigger: focus leaving supersedes the pending open", async () => {
+    // The boundary hides it once (no second walk finds it hidden), so only the commit that finds
+    // it closed ends "stepped out"; still set, the pending open would be left to open.
+    const action = vi.fn<(open: boolean) => void>();
+    let resolve = () => {};
+    const ui = (mode: "visible" | "hidden") => (
+      <>
+        <button type="button" data-testid="elsewhere">
+          Elsewhere
+        </button>
+        <Activity mode={mode}>
+          <NavigationMenu.Root aria-label="Main">
+            <NavigationMenu.List>
+              <NavigationMenu.Item
+                defaultOpen
+                openChangeAction={async (open) => {
+                  action(open);
+                  if (open) await new Promise<void>((r) => (resolve = r));
+                }}
+              >
+                <NavigationMenu.Trigger data-testid="trigger">Products</NavigationMenu.Trigger>
+                <NavigationMenu.Popup data-testid="panel">
+                  <NavigationMenu.Link href="#a">A</NavigationMenu.Link>
+                </NavigationMenu.Popup>
+              </NavigationMenu.Item>
+            </NavigationMenu.List>
+          </NavigationMenu.Root>
+        </Activity>
+      </>
+    );
+    const { rerender } = render(ui("visible"));
+    await act(flushTasks);
+    expect(screen.getByTestId("panel").matches(":popover-open")).toBe(true);
+    rerender(ui("hidden"));
+    await act(flushTasks);
+    expect(screen.getByTestId("panel").matches(":popover-open")).toBe(false);
+    rerender(ui("visible"));
+    await act(flushTasks);
+    const trigger = screen.getByTestId("trigger");
+    act(() => trigger.focus());
+    await act(async () => trigger.click());
+    expect(action.mock.calls).toEqual([[true]]);
+    await act(async () => screen.getByTestId("elsewhere").focus());
+    expect(action.mock.calls).toEqual([[true], [false]]);
+    await act(async () => resolve());
+    await act(flushTasks);
+    expect(screen.getByTestId("panel").matches(":popover-open")).toBe(false);
   });
 });
 

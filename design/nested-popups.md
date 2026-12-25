@@ -192,8 +192,10 @@ paints or handles input). The check does nothing when the effects have run again
 element has left the document (an unmount, which fires no event, as before).
 
 Otherwise the popup steps out (the popups inside it first; a popup that focus or interest holds
-open closes instead, section 6) and, when it is committed open, remembers that it did. Its
-listeners are detached by then; the echo rules of 2.1 and 2.2 cover that. When the effects
+open closes instead, section 6) and, when it is committed open and was shown since it was last
+committed closed, counts as returning (4.1), also when something else hid it first (a refused
+fact whose hide the boundary was hidden in): what is open inside it then comes back as quietly
+as it does (8.2). Its listeners are detached by then; the echo rules of 2.1 and 2.2 cover that. When the effects
 reconnect, the apply effect runs and shows it again (8.2).
 
 A popover part whose own hide is under way (its closing `beforetoggle` heard, its `toggle` not
@@ -236,8 +238,11 @@ kinds back).
 ### 4.1 What returns, and what is a first open
 
 A popup **returns** when it was stepped out while committed open and has not been shown since
-(any step out: a container's walk, a panel's, a boundary's, its own before its layer's show); it
-is no longer returning once shown or committed closed.
+(any step out: a container's walk, a panel's, a boundary's, its own before its layer's show), or
+when it was shown and hidden while committed open and a boundary hid it since (section 3); it
+is no longer returning once shown or committed closed. One never shown since it was committed
+open does not return: a boundary that hides and comes back while it waits in a closed panel
+leaves its first show an open, with initial focus.
 
 A panel that opens runs its queue and its `rejoin`s with `returnsQuietly()` true: a popup that
 returns comes back without moving focus, one shown there for the first time is an open. Not
