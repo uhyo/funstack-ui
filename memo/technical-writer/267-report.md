@@ -18,12 +18,8 @@ Decided:
 - `"activate"` on the open state of a popup does not promise a user event (conventions 2.2). The
   docs promise it for changes of a value only.
 
-## `SKILL.md` (not edited)
+## `SKILL.md`
 
-- Item 3 of "Things agents get wrong" and the mental-model bullets "Requests and facts" and
-  "`transition` prop" each cover many subjects in one paragraph.
-- Terms without a definition: "state owner", "controlled parent", "label rule", "gesture".
-- Most conditions and exceptions are in parentheses.
-- Item 1 opens with "No ... `onValueChange`" and then lists the one on OTPField.
-- The MultiSelect and TagGroup lines say `Combobox multiple`, which is deprecated in favour of
-  `selectionMode="multiple"`.
+Fixed in its own commit: the long items are split into sub-items, "adopt", "veto", "request" and
+"fact" are defined, "state owner", "controlled parent", "label rule" and "gesture" are gone, item 1
+names the `onValueChange` of OTPField, and `Combobox multiple` is now `selectionMode="multiple"`.
