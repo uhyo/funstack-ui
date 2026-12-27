@@ -69,6 +69,7 @@ export function CollapsiblePage() {
             "emitted (optimistic)",
           ],
           ["Works before hydration", "yes, fully", "yes; reconciled on mount"],
+          ["[Event log](/concepts/event-log#js-free-details) entries", "facts", "requests"],
           [
             "`transition` (Root, Panel)",
             "no effect, and a warning in development",

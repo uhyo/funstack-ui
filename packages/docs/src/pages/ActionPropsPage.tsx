@@ -1067,10 +1067,11 @@ useEffect(() => {
           <strong>
             In the <a href="/concepts/event-log">event log</a>
           </strong>
-          , for an overlay. One <code>EventLogProvider</code> above your overlays receives every
-          request to open or close and every dismissal, as plain data. It is called synchronously,
-          makes nothing wait, and needs no prop on the overlays. It also covers overlays in JS-free
-          mode.
+          , for almost every component. One <code>EventLogProvider</code> above your app receives
+          every change that a component asks for, such as an opened menu, a selected tab or a
+          committed field, and every dismissal, as plain data. It is called synchronously, makes
+          nothing wait, and needs no prop on the components. It does not include{" "}
+          <a href="/concepts/event-log#privacy">text that the user typed</a>, unless you ask for it.
         </li>
         <li>
           <strong>In an action that the component needs anyway</strong>, such as a save or the

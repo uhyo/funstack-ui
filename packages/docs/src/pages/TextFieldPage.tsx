@@ -268,7 +268,8 @@ export function TextFieldPage() {
             type: "ChangeAction<string, TextFieldValueCommitDetails>",
             description:
               "Saves the text. Called when the user leaves the field or presses the commit key after an edit. Also called for a form reset and for a text typed before hydration. Runs in the field's transition, with `data-pending`. `details.keepDraft(message?)` keeps the text on screen, not saved, and `details.reject()` shows the saved text ([A save that fails](#a-save-that-fails)). May be a Server Function. " +
-              ACTION_WAITS,
+              ACTION_WAITS +
+              " The event log has an entry for each commit, [without the text](/concepts/event-log#privacy).",
           },
           {
             name: "name",

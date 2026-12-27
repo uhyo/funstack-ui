@@ -224,6 +224,7 @@ export function SelectRoot({
     action: valueChangeAction,
     transitionTypes: () => transitionTypes("select"),
     warn: { component: "Select.Root", prop: "value" },
+    log: { component: "Select", state: "value" },
   });
   // Inside a Field: a value React writes with no event (a rejected action rolling back, a
   // controlled change) re-reads validity and `validate` after the commit.

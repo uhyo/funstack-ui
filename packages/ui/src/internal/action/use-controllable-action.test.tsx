@@ -28,6 +28,7 @@ function Probe({
     initialValue: "",
     action,
     warn: { component: "Probe", prop: "value" },
+    log: undefined,
   });
   onHook(hook);
   return (
@@ -199,6 +200,7 @@ describe("useControllableAction: referential stability", () => {
       transitionTypes: (next, prev) => types?.(next, prev) ?? [],
       reducer: (_prev, next) => next,
       warn: { component: "Stable", prop: "value" },
+      log: undefined,
     });
     onHook(hook);
     return <output data-testid="value">{hook.optimistic}</output>;
@@ -266,6 +268,7 @@ describe("useControllableAction: superseded rejections", () => {
         initialValue: "",
         action: () => runs[call++]!.promise,
         warn: { component: "BurstProbe", prop: "value" },
+        log: undefined,
       });
       onHook(h);
       return <output data-testid="value">{h.committed}</output>;
@@ -409,6 +412,7 @@ describe("useControllableAction: uncontrolled reducer commits", () => {
         action: () => runs[call++]!.promise,
         reducer: (prev, _next, details) => apply(prev, details),
         warn: { component: "SetProbe", prop: "value" },
+        log: undefined,
       });
       onHook(h);
       return (
@@ -536,6 +540,7 @@ describe("useControllableAction: details.reject()", () => {
       initialValue: "a",
       action,
       warn: { component: "RejectProbe", prop: "value" },
+      log: undefined,
     });
     onHook(hook);
     return (
@@ -763,6 +768,7 @@ describe("useControllableAction: details.reject() in set-valued state", () => {
         },
         reducer: (prev, _next, details) => apply(prev, details),
         warn: { component: "SetProbe", prop: "value" },
+        log: undefined,
       });
       hook = h;
       return (
@@ -901,6 +907,7 @@ describe("useControllableAction: the urgent path (#206)", () => {
       initialValue: "",
       action,
       warn: { component: "Probe", prop: "value" },
+      log: undefined,
     });
     onHook(hook);
     const { committed, deferred, optimistic, pending } = hook;
@@ -1052,6 +1059,7 @@ describe("useControllableAction: the urgent path (#206)", () => {
         action: undefined,
         transitionTypes: () => ["fsui-probe"],
         warn: { component: "Probe", prop: "value" },
+        log: undefined,
       });
       return null;
     }
@@ -1134,6 +1142,7 @@ describe("useControllableAction: a mixed burst (#206 S4)", () => {
         action,
         reducer: (prev, _next, details) => add(prev, details),
         warn: { component: "SetProbe", prop: "value" },
+        log: undefined,
       });
       return (
         <output data-testid="value">
@@ -1165,6 +1174,7 @@ describe("useControllableAction: a fact next to an urgent write (#206 review)", 
       initialValue: "",
       action: undefined,
       warn: { component: "Probe", prop: "value" },
+      log: undefined,
     });
     onHook(hook);
     const { committed, deferred } = hook;

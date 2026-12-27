@@ -1,7 +1,7 @@
 // The event log across owners (#288, conventions 16.5, testing.md 10.1 "Event log"), jsdom: the
 // rows the shared open-state suite does not reach. The context menu and a submenu are `Menu`
-// Roots too; what is not covered in v1 logs nothing (a `Menu.Item` action, a value pick of
-// Combobox or MultiSelect: only the close the library asks for is logged). The shared rows run per
+// Roots too; a `Menu.Item` action logs nothing, only the close the library asks for; a value pick
+// of Combobox or MultiSelect is an entry of its own next to the popup's (#293). The shared rows run per
 // owner in `__tests__/overlay-event-log-suite.tsx`; HoverCard's are in hover-card.test.tsx.
 import { act, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -118,8 +118,8 @@ describe("Menu", () => {
   });
 });
 
-describe("value picks are not logged", () => {
-  it("Combobox: a pick logs only the close the library asks for", async () => {
+describe("two states, two entries (16.5)", () => {
+  it("Combobox: a pick logs the value, then the close the library asks for", async () => {
     const user = setupUser();
     const { log, rows } = logger();
     const valueChangeAction = vi.fn();
@@ -146,11 +146,12 @@ describe("value picks are not logged", () => {
     await flushTasks(2);
     expect(valueChangeAction).toHaveBeenCalledTimes(1);
     expect(rows().slice(opened)).toEqual([
+      { kind: "request", component: "Combobox", value: "tea", reason: "activate" },
       { kind: "request", component: "Combobox", value: false, reason: "activate" },
     ]);
   });
 
-  it("MultiSelect: a pick logs nothing (the listbox stays open)", async () => {
+  it("MultiSelect: a pick logs the value only (the listbox stays open)", async () => {
     const user = setupUser();
     const { log, rows } = logger();
     const valueChangeAction = vi.fn();
@@ -178,6 +179,8 @@ describe("value picks are not logged", () => {
     await user.click(screen.getByRole("option", { name: "Ham" }));
     await flushTasks(2);
     expect(valueChangeAction).toHaveBeenCalledTimes(1);
-    expect(log).toHaveBeenCalledTimes(1);
+    expect(rows().slice(1)).toEqual([
+      { kind: "request", component: "MultiSelect", value: ["ham"], reason: "activate" },
+    ]);
   });
 });

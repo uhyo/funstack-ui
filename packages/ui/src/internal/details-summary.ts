@@ -99,6 +99,20 @@ export function cancelSummaryClick(event: MouseEvent<HTMLElement>): void {
 }
 
 /**
+ * Whether the click landed on `element`'s own `<summary>` (the first one that is its child) and
+ * outside a control nested in it: the browser toggles `element` unless the click is cancelled.
+ */
+export function isOwnSummaryClick(event: Event, element: HTMLDetailsElement): boolean {
+  const summary = element.querySelector<HTMLElement>(":scope > summary");
+  return (
+    summary !== null &&
+    event.target instanceof Node &&
+    summary.contains(event.target) &&
+    nestedInteractive(event.target, summary) === null
+  );
+}
+
+/**
  * The development check of a part that must render a `<details>` (`Accordion.Item`,
  * `Collapsible.Root`); `part` is its public name and `semantics` the platform behaviours the
  * part relies on, named in the message. Pass `semantics` as `isDev && "..."` so the text folds

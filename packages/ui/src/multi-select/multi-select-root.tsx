@@ -256,6 +256,7 @@ export function MultiSelectRoot(props: MultiSelectRootProps) {
   const multi = useMultipleSelection<Record<never, never>>({
     component: "multi-select",
     part: "MultiSelect.Root",
+    log: { component: "MultiSelect" },
     enabled: true,
     value,
     defaultValue,

@@ -116,6 +116,9 @@ sortChangeAction?: (next: GridSort | null, details: GridSortChangeDetails) => vo
 - **A press on a `SortTrigger`** requests its column: ascending first (`firstDirection`
   changes that), then it flips. A press on another column starts at that column's first
   direction. There is no third "unsorted" step in v1; `null` is reachable only from props.
+- **`details` is `{ reason, column, previous }`.** `reason` is `"activate"`: the press is the only
+  thing that asks. It is there because every change details type has one (conventions 2.2), and
+  the event log's entry takes it (conventions 16.5).
 - **One sorted column in v1.** Multi-column sorting would be a `sortMode` on the Root and a
   list value, as `selectionMode` is (3.1); the single descriptor stays the default shape.
 - **What shows when** (3.2):
@@ -267,6 +270,7 @@ interface GridRootBaseProps {
 // GridRootMultipleProps: selectionMode: "multiple"; value?: readonly V[]; ...
 
 interface GridSortChangeDetails {
+  reason: ChangeReason; // always "activate" today: a SortTrigger is the only thing that asks
   column: string;
   previous: GridSort | null;
   event: Event;

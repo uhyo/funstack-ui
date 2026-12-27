@@ -25855,3 +25855,94 @@ starts from bef40a91 (`dev-293`); until it lands, only the nine overlay owners e
    an OTPField's code completes.
 5. A JS-free Collapsible and Accordion log their toggles as facts, with listeners only under a
    provider. Not taken: no entries unless the Root is given `defaultOpen` / `defaultValue`.
+
+## 2026-12-27, #293: the event log beyond the overlays, implemented (`dev/293`)
+
+All states of conventions 16.5 log except **Grid's `sort`, which is open**: 16.5 takes `reason`
+from the dispatch's `details`, and `GridSortChangeDetails` is `{ column, previous }` without one.
+It passes `log: undefined` until that is decided; the inventory test lists it as such.
+
+**Amended.** Conventions 16.7 items 4 and 5, 16.8 (the example's order, items 2 and 4);
+`internal-hooks.md` 3.4 and its file list; `testing.md` 10.1 (where the state rows live).
+
+- **`log` is a required key** of `useControllableAction`: an owner that logs by itself passes
+  `undefined`. With the inventory test (public `default<State>` and `<state>ChangeAction` /
+  `CommitAction` props against the table), a new state fails until its row is decided.
+- **The emit comes after `dispatch` has read its props**, not as its first statement: an `onEvent`
+  that renders synchronously cannot change the action the dispatch calls.
+- **`typed` is one option**, a function to the input element, in place of the plan's `typed` and
+  `secret`. An owner whose input cannot be found is treated as secret.
+- **A cancelled press** on a JS-free Trigger is recognised at the `toggle`: the listener on the
+  `<details>` runs before React's handlers, a disabled Trigger's `preventDefault()` included.
+- **Found while implementing, documented and not changed in code.** The Combobox "create new"
+  recipe of the docs puts the query in an option's `value`, which is a chosen value and is
+  logged. `Combobox.Input` overwrites `type` and `autocomplete`, so the secret rule can apply
+  there only through a `render` function.
+
+**The points that were not verified.**
+
+- Every `dispatch` call site was read: each is a call of the owner's action. TextField's early
+  return for an invalid draft with no commit action now goes on to the stateless dispatch.
+- The two `toggle` events of an exclusive `name` group fire for the opened item first, then for
+  the closed one (Chromium and Firefox; asserted in the browser tests, WebKit in CI).
+- Cost, production build, median of 15 mounts, 45 picks and 15 picks with 3,000 selected, before
+  (7cda01b4) and after, in ms. The differences are within noise, and the after side is not
+  consistently slower:
+
+| | Chromium before / after | Firefox before / after |
+| --- | --- | --- |
+| Listbox 3,000: mount | 23.5 / 24.9 | 91 / 82 |
+| pick | 2.1 / 2.3 | 4 / 4 |
+| pick, 3,000 selected | 3.0 / 2.8 | 9 / 8 |
+| the same three under a listening provider | 26.9 / 27.1, 2.1 / 2.2, 3.0 / 2.8 | 96 / 87, 4 / 4, 9 / 8 |
+| Grid 3,000 x 10: mount | 138 / 134 | 307 / 305 |
+| pick | 3.7 / 3.7 | 9 / 9 |
+| pick, 3,000 selected | 4.2 / 4.4 | 11 / 12 |
+| the same three under a listening provider | 125 / 123, 3.8 / 3.6, 4.0 / 3.9 | 313 / 292, 8 / 9, 11 / 11 |
+
+The minified bundle of that benchmark grew from 297,986 to 299,179 bytes.
+
+**Behaviour change for apps with an `EventLogProvider`**: they now receive entries for `value`,
+`checked`, `pressed`, a Collapsible's `open` and a Tree's `open` (an array), chosen values
+included, and a pick in a Combobox or MultiSelect logs `value` besides `open`.
+
+## 2026-12-27, #293: the toggle order in WebKit (addendum)
+
+Verified in CI (run 52117624180): WebKit too fires the opened item's `toggle` first and then the
+closed one's, as Chromium and Firefox do.
+
+## 2026-12-27, #293: `GridSortChangeDetails` has a `reason`, and Grid's `sort` logs
+
+Decided by the team lead. Every change details type carries `reason` (conventions 2.2); Grid's sort
+was the only one without. It is typed `ChangeReason` and always `"activate"` today (additive).
+Amended: `grid.md` 3 and 10. With it 16.5 holds without an exception and the `sort` row is wired
+as the others, which closes the open point of the entry "implemented" above: all 22 states log.
+Not taken: a reason known only to the log.
+
+**The "create new" recipe keeps the query in the option's `value`** (conventions 16.7 item 5). A
+constant value, with the action reading the text from the controlled input, was tried and loses a
+second create started while the first is pending: in single mode the value is already intended and
+nothing is dispatched; in multiple mode the pick removes the pending one. Item 4 now says that the
+secret rule does not protect a Combobox in practice.
+
+## 2026-12-27, #293: review fixes, and a Combobox stays typed (`dev/293`)
+
+Decided by the team lead after the review of 3819be05 (no blocker; no route by which typed text
+reaches `onEvent` by default). Amended: conventions 16.2 item 1, 16.4, 16.5, 16.6 item 1, 16.7
+items 1 and 4; `testing.md` 10.1.
+
+- **A Combobox Root that has had `allowCustomValue` is typed for its life.** Before, a custom value
+  still selected after the prop was turned off was logged. The latch is state adjusted during
+  render, so turning the prop on later costs that Root one extra render pass, with or without a
+  provider. A Root remounted without the prop is a new Root: a custom value the app passes to it is
+  the app's value and is carried.
+- **An entry's arrays and Grid's sort object are copies.** `added` and `removed` were the arrays of
+  the dispatch's `details`, and `value` could be the object that becomes the state, so an
+  `onEvent` that redacted an entry in place changed the selection. Copied only when a provider
+  listens.
+- **The secret rule is wider**: any `cc-` token (was `cc-number`, `cc-csc`), and any element that is
+  not an `<input>` or a `<textarea>`.
+- **Counting opens** tests `state`, `value` and `component`. `value === true` alone, the advice of
+  the page until now, also counts checked boxes, pressed Toggles and opened Collapsibles.
+- The inventory test reads every spelling of an action or default prop, and lists the calls with
+  `log: undefined`.

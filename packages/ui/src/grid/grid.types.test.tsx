@@ -1,5 +1,5 @@
 import { describe, expectTypeOf, it } from "vitest";
-import type { Rejectable } from "../internal/types.js";
+import type { ChangeReason, Rejectable } from "../internal/types.js";
 import { Grid } from "./index.js";
 import type {
   GridMultipleValueChangeDetails,
@@ -25,6 +25,7 @@ describe("Grid value types", () => {
         sortChangeAction={(next, details) => {
           expectTypeOf(next).toEqualTypeOf<GridSort | null>();
           expectTypeOf(details).toEqualTypeOf<GridSortChangeDetails & Rejectable>();
+          expectTypeOf(details.reason).toEqualTypeOf<ChangeReason>();
           expectTypeOf(details.previous).toEqualTypeOf<GridSort | null>();
         }}
       >

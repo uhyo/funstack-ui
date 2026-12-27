@@ -69,6 +69,11 @@ export function AccordionPage() {
           ],
           ["Works before hydration", "yes, fully", "yes; reconciled on mount"],
           [
+            "[Event log](/concepts/event-log#js-free-details) entries",
+            "facts, one for each item, in `added` or `removed`",
+            "requests, with the `value`",
+          ],
+          [
             "`transition` (Item, Panel)",
             "no effect, and a warning in development",
             "animates the commit that ends an action",

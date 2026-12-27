@@ -46,11 +46,17 @@ export function describeOverlayEventLog<D extends OverlayDetailsLike>(
   const content = () => screen.queryByTestId("content");
   const busy = () => screen.getByTestId("unrelated");
   const anyPending = () => document.querySelector("[data-pending]");
-  /** The `onEvent` spy and the entries it got, reduced to the fields a row compares. */
+  /**
+   * The `onEvent` spy and the `open` entries it got, reduced to the fields a row compares. A
+   * part's close can be a change of another state too (a picked option: its `value` entry is
+   * event-log-states.test.tsx's).
+   */
   function logger() {
     const log = vi.fn<(entry: EventLogEntry) => void>();
     const rows = (): Row[] =>
-      log.mock.calls.map(([e]) => ({ kind: e.kind, value: e.value, reason: e.reason }));
+      log.mock.calls
+        .filter(([e]) => e.state === "open")
+        .map(([e]) => ({ kind: e.kind, value: e.value, reason: e.reason }));
     return { log, rows };
   }
   const request = (value: boolean, reason = "activate"): Row => ({

@@ -7,6 +7,8 @@ import type {
   SyntheticEvent,
   ViewTransitionClass,
 } from "react";
+import { emitEntry } from "../internal/action/event-log.js";
+import { useDetailsLog } from "../internal/action/use-details-log.js";
 import { useTransitionBoundary } from "../internal/transition-boundary.js";
 import { dataAttr } from "../internal/data-attr.js";
 import {
@@ -153,6 +155,19 @@ export function AccordionItem({
     isDev && "toggle, find-in-page, exclusive groups",
   );
   const detailsRef = useRef<HTMLDetailsElement | null>(null);
+  // JS-free mode: the browser's toggles as facts, under an EventLogProvider (conventions 16.8).
+  // No `value`: React holds no set here. An Item outside any Root logs nothing.
+  const attachLog = useDetailsLog(root?.mode === "static", staticOpen, (node, open, reason) =>
+    emitEntry(node, () => ({
+      kind: "fact",
+      component: "Accordion",
+      state: "value",
+      added: open ? [value] : [],
+      removed: open ? [] : [value],
+      reason,
+      scope: node.scope,
+    })),
+  );
   const libraryRef = useCallback(
     (element: HTMLDetailsElement) => {
       checkElement?.(element);
@@ -160,12 +175,14 @@ export function AccordionItem({
       if (isLibrary) noteOpen(element);
       detailsRef.current = element;
       const unregister = registerItem?.(value, element);
+      const detachLog = attachLog?.(element);
       return () => {
         detailsRef.current = null;
         unregister?.();
+        detachLog?.();
       };
     },
-    [checkElement, registerItem, value, isLibrary],
+    [checkElement, registerItem, value, isLibrary, attachLog],
   );
   useCommittedOpenRecord(detailsRef, isLibrary ? committedOpen : undefined);
 

@@ -66,6 +66,7 @@ function Group({
     initialValue: null,
     action,
     warn: { component: "Group", prop: "value" },
+    log: undefined,
   });
   const read = (prop: "checked" | "defaultChecked") => {
     const radios = fieldset.current?.querySelectorAll<HTMLInputElement>('input[type="radio"]');

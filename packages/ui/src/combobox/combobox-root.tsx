@@ -348,6 +348,13 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
   // Uncontrolled with no `valueChangeAction` the hook gets none, and the value is written on the
   // urgent path (nothing to await, nothing to roll back).
   const wrapsValue = value !== undefined || valueChangeAction !== undefined;
+  // With `allowCustomValue` the value can be text the user typed, so the event log treats every
+  // value of this Root as typed, an option's too (conventions 16.7). For the Root's life once the
+  // prop was set: a custom value can stay selected after it is turned off. State adjusted during
+  // render, so a render that never commits latches nothing.
+  const [hadCustomValues, setHadCustomValues] = useState(allowCustomValue);
+  if (allowCustomValue && !hadCustomValues) setHadCustomValues(true);
+  const typedInput = allowCustomValue || hadCustomValues ? () => inputRef.current : undefined;
   const selection = useControllableAction<string | null, ComboboxValueChangeDetails>({
     controlled: value,
     defaultValue,
@@ -355,6 +362,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     action: wrapsValue ? runValueAction : undefined,
     transitionTypes: () => VALUE_TRANSITION_TYPES,
     warn: { component: "Combobox.Root", prop: "value" },
+    log: { component: "Combobox", state: "value", typed: typedInput },
   });
   // Read by `runValueAction` above, which only runs after a commit.
   const committedRef = useLatest(selection.committed);
@@ -391,6 +399,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
   const multi = useMultipleSelection<{ custom: boolean }>({
     component: "combobox",
     part: "Combobox.Root",
+    log: { component: "Combobox", typed: typedInput },
     resetFields: { custom: false },
     enabled: multiple,
     value: multiple ? (valueProp as readonly string[] | undefined) : undefined,

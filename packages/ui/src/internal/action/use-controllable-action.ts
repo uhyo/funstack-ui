@@ -2,6 +2,7 @@
 import {
   addTransitionType,
   startTransition,
+  use,
   useCallback,
   useDeferredValue,
   useMemo,
@@ -12,6 +13,8 @@ import {
 } from "react";
 import type { ActionDetails, ChangeAction } from "../types.js";
 import { useLatest } from "../use-latest.js";
+import { emitRequest, EventLogContext } from "./event-log.js";
+import type { EventLogOptions } from "./event-log.js";
 import { callAction, isHandledRejection, isKeptDraft } from "./call-action.js";
 import type { KeepDraftRecord } from "./call-action.js";
 import { reportDropped } from "./report-dropped.js";
@@ -53,6 +56,13 @@ export interface UseControllableActionOptions<T, Details extends ActionDetails> 
    * with (`"Select.Root"`, conventions 7.2), `prop` the controlled prop (`"value"`, `"open"`).
    */
   warn: { readonly component: string; readonly prop: string };
+  /**
+   * How `dispatch` names the state's `"request"` entry in the event log (conventions 16.5), and
+   * whether its value is withheld (16.7). Read from the last committed render. A required key,
+   * so that a new owner decides: `undefined` only for one that logs by itself
+   * (`useOverlayRoot`).
+   */
+  log: EventLogOptions<T> | undefined;
 }
 
 export interface ControllableAction<T, Details extends ActionDetails> {
@@ -203,8 +213,10 @@ export function intendedValue<T>(
 export function useControllableAction<T, Details extends ActionDetails = ActionDetails>(
   options: UseControllableActionOptions<T, Details>,
 ): ControllableAction<T, Details> {
-  const { controlled, defaultValue, initialValue, action, transitionTypes, reducer, warn } =
+  const { controlled, defaultValue, initialValue, action, transitionTypes, reducer, warn, log } =
     options;
+  // Read once per state owner, never per item (conventions 16.4); `null` outside a provider.
+  const eventLog = use(EventLogContext);
 
   const [internal, setInternal] = useState<T>(
     defaultValue === undefined ? initialValue : defaultValue,
@@ -284,6 +296,8 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
     transitionTypes,
     reducer,
     component: warn.component,
+    eventLog,
+    log,
   });
 
   /**
@@ -326,7 +340,14 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
         transitionTypes,
         reducer,
         component,
+        eventLog,
+        log,
       } = props.current;
+
+      // Conventions 16.4: every dispatch is where the action is or would be called, so this one
+      // emit covers the urgent path, the awaited path and a stateless dispatch. Before the path
+      // is taken: the entry comes before the action, outside its transition.
+      if (eventLog !== null && log !== undefined) emitRequest(eventLog, log, next, details);
 
       // The urgent path (conventions 2.3, 3.3): uncontrolled with no action prop, nothing to
       // await. Any action prop, even one that returns no promise, takes the awaited path below:

@@ -359,6 +359,8 @@ export function useOverlayRoot<
         ...(next !== prev ? [instanceType] : []),
       ],
       warn: { component: part, prop: "open" },
+      // Logged below, at `send` and `notifyClosed`: a second emit in `dispatch` would double it.
+      log: undefined,
     });
   const triggerRef = useRef<HTMLElement | null>(null);
   const popupRef = useRef<Popup | null>(null);

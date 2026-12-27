@@ -432,6 +432,7 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
     stepTypes: STEP_TYPES,
     commitTypes: COMMIT_TYPES,
     warn: { component: "Slider.Root", prop: "value" },
+    log: { component: "Slider", state: "value" },
     toShown: toArray,
     fromShown: fromArray,
     equals: equalValues,

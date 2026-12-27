@@ -172,6 +172,7 @@ export function TabsRoot({
       return [...transitionTypes("tabs", direction), instance];
     },
     warn: { component: "Tabs.Root", prop: "value" },
+    log: { component: "Tabs", state: "value" },
   });
   // `null` is a legitimate default (no panel), but forgetting both props is the likelier cause
   // of an empty Tabs (design/components/tabs.md, resolved question 2).

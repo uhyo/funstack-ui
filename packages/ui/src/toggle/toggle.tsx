@@ -120,6 +120,7 @@ export function Toggle({
     action: pressedChangeAction,
     transitionTypes: (next) => transitionTypes("toggle", next ? "press" : "release"),
     warn: { component: "Toggle", prop: "pressed" },
+    log: { component: "Toggle", state: "pressed" },
   });
 
   const avail = availability(rest, render, { disabled: disabledProp });

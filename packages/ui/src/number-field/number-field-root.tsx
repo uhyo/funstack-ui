@@ -494,6 +494,8 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
     stepTypes: STEP_TYPES,
     commitTypes: COMMIT_TYPES,
     warn: { component: "NumberField.Root", prop: "value" },
+    // Typed, though a number: a card number, a phone number, a salary (conventions 16.7).
+    log: { component: "NumberField", state: "value", typed: () => visibleRef.current },
     toShown: identity,
     fromShown: identity,
     equals: Object.is,

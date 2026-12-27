@@ -201,7 +201,7 @@ export function GridPage() {
             name: "sortChangeAction",
             type: "ChangeAction<GridSort | null, GridSortChangeDetails>",
             description:
-              "Runs in the Root's transition when the user presses a SortTrigger. May be a Server Function. The library does not sort: read the sort to order or load your rows. If the action rejects, the sort is undone, and the error reaches the nearest Error Boundary. `details` is `{ column, previous, event }`. " +
+              'Runs in the Root\'s transition when the user presses a SortTrigger. May be a Server Function. The library does not sort: read the sort to order or load your rows. If the action rejects, the sort is undone, and the error reaches the nearest Error Boundary. `details` is `{ reason, column, previous, event }`, and `reason` is always `"activate"` today. ' +
               ACTION_WAITS,
           },
           {

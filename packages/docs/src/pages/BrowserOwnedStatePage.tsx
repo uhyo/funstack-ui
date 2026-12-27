@@ -143,7 +143,7 @@ export function BrowserOwnedStatePage() {
         <li>
           <strong>JS-free mode.</strong> You pass no controlled value, no default value, no change
           action and no <code>on*</code> handler. The browser owns the state, and no JavaScript of
-          the library runs when it changes. The exception is an overlay under an{" "}
+          the library runs when it changes. The exception is a component under an{" "}
           <a href="/concepts/event-log#js-free">EventLogProvider</a>, which logs the change once it
           has hydrated.
         </li>

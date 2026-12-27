@@ -126,6 +126,7 @@ export function MenuRadioGroup({
       : undefined,
     transitionTypes: () => transitionTypes("menu", "select"),
     warn: { component: "Menu.RadioGroup", prop: "value" },
+    log: { component: "Menu", state: "value" },
   });
 
   // Memoised: `dispatch` is stable.

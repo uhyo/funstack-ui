@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useRef } from "react";
 import { createActionDetails } from "./action-details.js";
+import type { EventLogOptions } from "./event-log.js";
 import { intendedValue, useControllableAction } from "./use-controllable-action.js";
 import { transitionTypes } from "../transition-types.js";
 import type { ActionDetails, ChangeAction, ChangeReason } from "../types.js";
@@ -30,6 +31,8 @@ export interface MultipleSelectionOptions<Extra extends object> {
   readonly component: string;
   /** Public name of the Root for the development warnings (`"Combobox.Root"`). */
   readonly part: string;
+  /** The event log's name of the component, and whether its values are typed (16.5, 16.7). */
+  readonly log: Pick<EventLogOptions<ValueSet>, "component" | "typed">;
   /** `false`: the hook is idle (no value, no action); Combobox in single mode. */
   readonly enabled: boolean;
   readonly value: readonly string[] | undefined;
@@ -67,6 +70,9 @@ export interface MultipleSelection<Extra extends object> {
   readonly reset: (target: ValueSet, event: Event) => void;
 }
 
+/** The list the action receives. */
+const listOf = (next: ValueSet): string[] => [...next];
+
 /**
  * The set-valued selection of a listbox component, `Combobox.Root selectionMode="multiple"` and
  * `MultiSelect.Root` (design/components/combobox.md 15.4, multi-select.md B.6): a set-valued
@@ -81,6 +87,7 @@ export interface MultipleSelection<Extra extends object> {
 export function useMultipleSelection<Extra extends object>({
   component,
   part,
+  log,
   enabled,
   value,
   defaultValue,
@@ -113,6 +120,7 @@ export function useMultipleSelection<Extra extends object>({
     // it.
     reducer: (prev, _next, details) => applyPatch(prev, details),
     warn: { component: part, prop: "value" },
+    log: { ...log, state: "value", value: listOf },
   });
 
   const key = JSON.stringify([...optimistic]);
