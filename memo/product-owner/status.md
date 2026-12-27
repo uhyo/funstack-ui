@@ -682,3 +682,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-27 #293 design proposed (5dcb6eb6); 5 questions WAITING for user; arch-293 closing the allowCustomValue privacy gap.
 2026-12-27 #293 approved (all 5). dev-293 implementing on dev/293; review focus: privacy.
 2026-12-27 #293 merged (f4586ad3, privacy-reviewed). Unreleased: #293 (more log entries; release note text in memo/developer/issue-293.md). Next: ask user - release beta.26.
+2026-12-28 0.1.0-beta.26 RELEASED (#293 event log). Next: ask user (visible-rows rendering, Grid typeahead, #327, or FUNSTACK Static #208/#206).
