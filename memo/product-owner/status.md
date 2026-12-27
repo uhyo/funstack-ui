@@ -679,3 +679,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-25 0.1.0-beta.25 RELEASED (#325, breaking). Next: ask user (#293, #234, or a deferred collection feature).
 2026-12-27 User approved #293 design (arch-293) and filing an issue in uhyo/funstack-static for #234 if needed.
 2026-12-27 FUNSTACK Static: nothing new to file; #234 = uhyo/funstack-static#208, #224/#301 = uhyo/funstack-static#206 (both open). #301 closed as duplicate.
+2026-12-27 #293 design proposed (5dcb6eb6); 5 questions WAITING for user; arch-293 closing the allowCustomValue privacy gap.
