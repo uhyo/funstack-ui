@@ -52,7 +52,7 @@ export function EventLogPage() {
           ],
           [
             "**Secret**: a password, a one-time code or a card number",
-            'A typed value whose input has `type="password"`, or has `current-password`, `new-password`, `one-time-code`, `cc-number` or `cc-csc` in `autocomplete`',
+            'The value of a TextField or a NumberField whose input has `type="password"`, or has `current-password`, `new-password`, `one-time-code`, `cc-number` or `cc-csc` in `autocomplete`',
             "Never",
           ],
         ]}
@@ -127,9 +127,9 @@ export function EventLogPage() {
           password managers need too. Without the token, <code>typedValues</code> logs the password.
         </li>
         <li>
-          <strong>A Combobox is not a place for secrets.</strong> <code>Combobox.Input</code> sets
-          its own <code>type</code> and <code>autocomplete</code>, so the library cannot recognize a
-          secret there.
+          <strong>Never put it around a Combobox that takes a secret.</strong> The password rule
+          does not protect a Combobox. <code>Combobox.Input</code> sets its own <code>type</code>{" "}
+          and <code>autocomplete</code>, so the library cannot recognize a secret there.
         </li>
       </ul>
 
@@ -171,7 +171,7 @@ export function EventLogPage() {
             type: "boolean",
             default: "the provider's above, `false` at the top",
             description:
-              "The entries from below have the text that the user typed ([Logging typed text](#typed-values)). A password, a one-time code or a card number is never in an entry.",
+              "The entries from below have the text that the user typed ([Logging typed text](#typed-values)). A password, a one-time code or a card number in a TextField or a NumberField is never in an entry. Never set it around a Combobox that takes a secret.",
           },
           { name: "children", type: "ReactNode", description: "The components to log." },
         ]}
@@ -192,7 +192,7 @@ export function EventLogPage() {
   readonly kind: "request" | "fact";
   /** The component as imported: "Menu", "AlertDialog", "Checkbox". */
   readonly component: string;
-  /** The state, named as its controlled prop: "open", "value", "checked", "pressed". */
+  /** The state, named as its controlled prop: "open", "value", "checked", "sort". */
   readonly state: string;
   /**
    * The value asked for or reported, as the action receives it. Absent when it is withheld,
@@ -251,7 +251,7 @@ export function EventLogPage() {
 
       <h3 id="coverage">What is logged</h3>
       <p>
-        The log covers the states that a component owns: each <code>openChangeAction</code>,{" "}
+        The log covers every state that a component owns: each <code>openChangeAction</code>,{" "}
         <code>valueChangeAction</code> and so on. An entry belongs to the component, not to one of
         its parts. You do not need to pass the action, and it makes no difference whether the
         component is controlled.
@@ -282,6 +282,7 @@ export function EventLogPage() {
             '`string | null`. With `selectionMode="multiple"`: `string[]`',
             '`"multiple"` only',
           ],
+          ['`"Grid"`', '`"sort"`', "`{ column, direction }` or `null`", ""],
           ['`"Menu"` (CheckboxItem)', '`"checked"`', "`boolean`", ""],
           ['`"Menu"` (RadioGroup)', '`"value"`', "`string`", ""],
           ['`"MultiSelect"`', '`"value"`', "`string[]`", "yes"],
@@ -378,12 +379,6 @@ export function EventLogPage() {
         </li>
         <li>
           <strong>A Tooltip or a Toast.</strong> For a toast, log in its <code>onClose</code>.
-        </li>
-        <li>
-          <strong>
-            The <code>sort</code> of a Grid.
-          </strong>{" "}
-          Log it in <code>sortChangeAction</code>.
         </li>
         <li>
           <strong>Focus, hover and validity</strong>, and the steps of a drag.

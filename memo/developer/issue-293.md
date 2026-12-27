@@ -19,13 +19,15 @@ Design: conventions 16.5, 16.7, 16.8. Measurements and amended rules: the CHANGE
 
 ## Final report
 
-**Open: Grid `sort`.** 16.5 takes `reason` from `details`, and `GridSortChangeDetails` has none.
-Asked the lead. Until then `log: undefined` in `grid-root.tsx`, no table row, "not logged" on the
-docs page and in the skill. Options: A (recommended) Grid's `log` option names `"activate"`, as a
-press of a SortTrigger is the only dispatch; B `reason` in the public details; C stay out. A
-needs an optional `reason` in `EventLogOptions`, the row in `event-log-rows.tsx` back (its
-`entry` is `{ value: { column: "name", direction: "ascending" } }`), 22 in the inventory test,
-the docs row, 16.5.
+**Grid `sort`** (lead's decision): `GridSortChangeDetails` gained `reason`, always `"activate"`
+today, and the state logs like the others.
+
+**The "create new" recipe keeps `new:${query}`.** Tried a constant `new` with the text read from the
+controlled input text, single and multiple. The same: the active option as the query changes, the
+pending label, a rejected create, a second create after the first. Worse: a second create while
+the first is being saved. Single: it is already the intended value, so nothing is dispatched; the
+Input shows `Create "Cat"`, only Bob is created and Bob ends up selected. Multiple: the pick
+toggles the pending `new` off, so Bob's chip goes and Cat is never created.
 
 **Differences from the design as accepted** (amended in the design documents): the emit is after
 the props are read; one `typed` function instead of `typed` + `secret`; the mount check runs when
@@ -39,7 +41,7 @@ token. 26 of 26 mutations killed (18 on withholding, 8 on the emit and the `<det
 **Findings to know.**
 - A "create new" option (docs recipe) has the query in its `value`: chosen, so logged. Documented.
 - `Combobox.Input` overwrites `type` and `autocomplete`: a secret declared there is not seen, and
-  `typedValues` + `allowCustomValue` would log it. Documented ("not a place for secrets").
+  `typedValues` + `allowCustomValue` would log it. Documented ("never put it around a Combobox that takes a secret").
 - The class follows `allowCustomValue` at the dispatch: if an app turns the prop off while a
   custom value is selected, a later entry carries that value.
 - A click on a text input inside a JS-free summary that toggles it is `"platform"`.
@@ -48,5 +50,4 @@ token. 26 of 26 mutations killed (18 on withholding, 8 on the emit and the `<det
 Collapsible's and Tree's `open` (an array), chosen values included; Combobox and MultiSelect picks
 log `value` besides `open`; JS-free Accordion and Collapsible get listeners.
 
-**CI**: run 52117624180 on 7f571502, green (ci, chromium, firefox, webkit). Later commits on the
-branch change only this file and the CHANGELOG.
+**CI**: the run ids are in the reply to the lead; run 52117624180 (7f571502, before Grid sort) was green.

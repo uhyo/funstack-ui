@@ -1405,7 +1405,8 @@ const [text, setText] = useState("");
           <a href="/concepts/event-log#filter">
             remove the value in <code>onEvent</code>
           </a>
-          .
+          . Do not use one constant value for every new record instead: a second record that the
+          user creates while the first is still being saved is then the same value, and is lost.
         </li>
       </ul>
       <p>
