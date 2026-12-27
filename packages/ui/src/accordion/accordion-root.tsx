@@ -337,6 +337,8 @@ export function AccordionRoot(props: AccordionRootProps) {
   const sortedItems = (): [HTMLDetailsElement, string][] =>
     sortByDocumentOrder([...items.current], ([element]) => element);
   const registeredValues = () => sortedItems().map(([, v]) => v);
+  /** The value the action receives. Reads the DOM: handlers and effects only. */
+  const valueOf = (next: OpenSet) => fromSet(next, exclusive, registeredValues());
 
   // Each item's instance type (conventions 5.1): the Root id plus the item's `value`, added for
   // every item in `details.added` and `details.removed`; the key of a string `transition` on
@@ -356,8 +358,7 @@ export function AccordionRoot(props: AccordionRootProps) {
     controlled: controlledSet,
     defaultValue: defaultSet,
     initialValue: EMPTY_SET,
-    action:
-      action && ((next, details) => action(fromSet(next, exclusive, registeredValues()), details)),
+    action: action && ((next, details) => action(valueOf(next), details)),
     // One kind per non-empty side of the diff: an exclusive switch carries both (conventions 5.3).
     transitionTypes: (_next, _prev, details) => [
       ...transitionTypes("accordion"),
@@ -380,6 +381,7 @@ export function AccordionRoot(props: AccordionRootProps) {
     // optimistic value, so `next` equals the intended value and nothing is dispatched.
     reducer: exclusive ? undefined : (prev, _next, details) => applyPatch(prev, details),
     warn: { component: "Accordion.Root", prop: "value" },
+    log: { component: "Accordion", state: "value", value: valueOf },
   });
 
   const registerItem = useCallback((itemValue: string, element: HTMLDetailsElement) => {

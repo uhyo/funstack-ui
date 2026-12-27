@@ -4950,10 +4950,15 @@ part of the contract, and the default is what a developer can check by reading t
    button is `type="text"` while shown, so the docs tell consumers to give it its
    `autocomplete` token (which they should for password managers anyway) and not to put
    `typedValues` around it. `OTPField` has no entry at all (16.5).
+   The attributes are read from the rendered element. `Combobox.Input` sets its own `type` and
+   `autocomplete`, over those of its props and of a `render` element, so in a Combobox only a
+   `render` function can make the input a secret one; the docs say not to use it for secrets.
 5. **Chosen values can be personal data too** (a diagnosis in a RadioGroup, the user id of an
    assignee in a Combobox, the selected rows of a Grid), and an item's `value` prop is the
    app's to choose: a list whose items are keyed by a name or by text a user wrote earlier
-   logs that text when an item is picked. The library cannot tell; the app can,
+   logs that text when an item is picked, and so does a "create new" option whose value is
+   built from the query (`` value={`new:${query}`} ``, combobox.md; the docs warn at that
+   recipe). The library cannot tell; the app can,
    and it removes what it must in `onEvent`, where every entry carries the `scope` to decide
    by: `if (entry.scope.includes("medical")) return;`. The docs page says this in its first
    section. There is no prop that withholds chosen values: a filter in `onEvent` does the
@@ -4975,8 +4980,8 @@ no `data-open`).
   <Accordion.Root exclusive>…</Accordion.Root> {/* JS-free, and logged */}
 </EventLogProvider>
 // A press on "b" while "a" is open: two entries, in the order the browser fires the toggles.
-// { kind: "fact", component: "Accordion", state: "value", added: [], removed: ["a"], reason: "platform", scope: [] }
 // { kind: "fact", component: "Accordion", state: "value", added: ["b"], removed: [], reason: "activate", scope: [] }
+// { kind: "fact", component: "Accordion", state: "value", added: [], removed: ["a"], reason: "platform", scope: [] }
 ```
 
 1. **Facts only**, one per `<details>` that toggled, as 16.6 item 1: the library holds
@@ -4991,17 +4996,17 @@ no `data-open`).
    These are the reasons library mode gives the same gestures, except that library mode
    reports an exclusive switch as one request with both arrays. The press is known from a
    `click` listener on the same `<details>`, attached with the `toggle` listener (item 5): it
-   records a click inside the element's own `<summary>` that the browser will act on (not
-   cancelled, which a disabled Trigger's is, and not on interactive content nested in the
-   summary: the test `internal/details-summary.ts` has), and the next `toggle` of that element
-   uses the record up. The Trigger gets no handler for it, so a `render` element keeps its own
+   records a click inside the element's own `<summary>` that the browser will act on (not on
+   interactive content nested in the summary: the test `internal/details-summary.ts` has), and
+   the next `toggle` of that element uses the record up. Whether the click was cancelled, as a
+   disabled Trigger's is, is read at that `toggle`: React's handlers run after this listener. The Trigger gets no handler for it, so a `render` element keeps its own
    `onClick`.
 3. **Logged once per change, at `toggle`**, and only when `details.open` differs from the
    state last logged for the element (the server-rendered state at first: closed, or the
    Item's `defaultOpen`). `toggle` is coalesced and arrives a task later, so an open and a
    close inside one task log nothing.
 4. **Hydration.** A `<details>` whose `open` differs from what was rendered when its part
-   mounts (toggled before hydration, a fragment link) is logged once from the mount effect,
+   mounts (toggled before hydration, a fragment link) is logged once when its ref attaches,
    `reason: "platform"`; its queued `toggle` then logs nothing (item 3).
 5. **The listener exists only under a provider.** The part that renders the `<details>`
    (`Collapsible.Root`, `Accordion.Item`) reads the log's context and attaches `toggle` and

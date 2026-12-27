@@ -375,6 +375,8 @@ export function GridRoot(publicProps: GridRootProps) {
       ...(next === null ? [] : [`fsui-grid-sort-${next.direction}`]),
     ],
     warn: { component: "Grid.Root", prop: "sort" },
+    // Not logged yet: its `details` have no `reason` for the entry (conventions 16.5, #293).
+    log: undefined,
   });
   const sortShown = sortState.deferred;
 
@@ -392,10 +394,12 @@ export function GridRoot(publicProps: GridRootProps) {
       : undefined,
     transitionTypes: () => SINGLE_TYPES,
     warn: { component: "Grid.Root", prop: "value" },
+    log: { component: "Grid", state: "value" },
   });
   const multi = useMultipleSelection<Record<never, never>>({
     component: "grid",
     part: "Grid.Root",
+    log: { component: "Grid" },
     enabled: multiple,
     value: multiple ? (props.value as readonly string[] | undefined) : undefined,
     defaultValue: multiple ? (props.defaultValue as readonly string[] | undefined) : undefined,

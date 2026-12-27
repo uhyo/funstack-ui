@@ -127,6 +127,7 @@ export function MenuCheckboxItem({
       : undefined,
     transitionTypes: (next) => transitionTypes("menu", next ? "check" : "uncheck"),
     warn: { component: "Menu.CheckboxItem", prop: "checked" },
+    log: { component: "Menu", state: "checked" },
   });
 
   // Its prop, its `render` element's `disabled` or an outer part (conventions 3.6.2).

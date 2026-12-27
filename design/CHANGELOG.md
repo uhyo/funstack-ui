@@ -25855,3 +25855,53 @@ starts from bef40a91 (`dev-293`); until it lands, only the nine overlay owners e
    an OTPField's code completes.
 5. A JS-free Collapsible and Accordion log their toggles as facts, with listeners only under a
    provider. Not taken: no entries unless the Root is given `defaultOpen` / `defaultValue`.
+
+## 2026-12-27, #293: the event log beyond the overlays, implemented (`dev/293`)
+
+All states of conventions 16.5 log except **Grid's `sort`, which is open**: 16.5 takes `reason`
+from the dispatch's `details`, and `GridSortChangeDetails` is `{ column, previous }` without one.
+It passes `log: undefined` until that is decided; the inventory test lists it as such.
+
+**Amended.** Conventions 16.7 items 4 and 5, 16.8 (the example's order, items 2 and 4);
+`internal-hooks.md` 3.4 and its file list; `testing.md` 10.1 (where the state rows live).
+
+- **`log` is a required key** of `useControllableAction`: an owner that logs by itself passes
+  `undefined`. With the inventory test (public `default<State>` and `<state>ChangeAction` /
+  `CommitAction` props against the table), a new state fails until its row is decided.
+- **The emit comes after `dispatch` has read its props**, not as its first statement: an `onEvent`
+  that renders synchronously cannot change the action the dispatch calls.
+- **`typed` is one option**, a function to the input element, in place of the plan's `typed` and
+  `secret`. An owner whose input cannot be found is treated as secret.
+- **A cancelled press** on a JS-free Trigger is recognised at the `toggle`: the listener on the
+  `<details>` runs before React's handlers, a disabled Trigger's `preventDefault()` included.
+- **Found while implementing, documented and not changed in code.** The Combobox "create new"
+  recipe of the docs puts the query in an option's `value`, which is a chosen value and is
+  logged. `Combobox.Input` overwrites `type` and `autocomplete`, so the secret rule can apply
+  there only through a `render` function.
+
+**The points that were not verified.**
+
+- Every `dispatch` call site was read: each is a call of the owner's action. TextField's early
+  return for an invalid draft with no commit action now goes on to the stateless dispatch.
+- The two `toggle` events of an exclusive `name` group fire for the opened item first, then for
+  the closed one (Chromium and Firefox; asserted in the browser tests, WebKit in CI).
+- Cost, production build, median of 15 mounts, 45 picks and 15 picks with 3,000 selected, before
+  (7cda01b4) and after, in ms. The differences are within noise, and the after side is not
+  consistently slower:
+
+| | Chromium before / after | Firefox before / after |
+| --- | --- | --- |
+| Listbox 3,000: mount | 23.5 / 24.9 | 91 / 82 |
+| pick | 2.1 / 2.3 | 4 / 4 |
+| pick, 3,000 selected | 3.0 / 2.8 | 9 / 8 |
+| the same three under a listening provider | 26.9 / 27.1, 2.1 / 2.2, 3.0 / 2.8 | 96 / 87, 4 / 4, 9 / 8 |
+| Grid 3,000 x 10: mount | 138 / 134 | 307 / 305 |
+| pick | 3.7 / 3.7 | 9 / 9 |
+| pick, 3,000 selected | 4.2 / 4.4 | 11 / 12 |
+| the same three under a listening provider | 125 / 123, 3.8 / 3.6, 4.0 / 3.9 | 313 / 292, 8 / 9, 11 / 11 |
+
+The minified bundle of that benchmark grew from 297,986 to 299,179 bytes.
+
+**Behaviour change for apps with an `EventLogProvider`**: they now receive entries for `value`,
+`checked`, `pressed`, a Collapsible's `open` and a Tree's `open` (an array), chosen values
+included, and a pick in a Combobox or MultiSelect logs `value` besides `open`.

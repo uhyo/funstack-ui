@@ -219,6 +219,7 @@ export function TextField(props: TextFieldProps) {
 
   // --- State (design 2) -----------------------------------------------------------------------
 
+  const elementRef = useRef<TextElement | null>(null);
   const { optimistic, pending, dispatch, latestInFlight } = useControllableAction<
     string,
     TextFieldValueCommitDetails & DraftKeepable
@@ -229,6 +230,7 @@ export function TextField(props: TextFieldProps) {
     action: valueCommitAction,
     transitionTypes: commitTypes,
     warn: { component: "TextField", prop: "value" },
+    log: { component: "TextField", state: "value", typed: () => elementRef.current },
   });
 
   const [draft, setDraft] = useState<string | null>(null);
@@ -246,7 +248,6 @@ export function TextField(props: TextFieldProps) {
   const unsavedRef = useRef(false);
   /** The refusal message handed to the Field (field-form.md 2.2), `undefined` for none. */
   const refusalRef = useRef<string | undefined>(undefined);
-  const elementRef = useRef<TextElement | null>(null);
 
   const text = draft ?? optimistic;
   // Never on a draft equal to the shown value: a parent that adopted the text has nothing unsaved.
@@ -398,11 +399,9 @@ export function TextField(props: TextFieldProps) {
         // A dispatch ends the unsaved mark and the message (rule 11); the settle sets them again.
         markUnsaved(false);
         showRefusal(undefined);
-        // Rule 10: no action, nothing to settle: unsaved at the commit.
-        if (!hasAction) {
-          markUnsaved(true);
-          return;
-        }
+        // Rule 10: no action, nothing to settle: unsaved at the commit. The dispatch below then
+        // only logs the commit (conventions 16.5) and calls neither callback.
+        if (!hasAction) markUnsaved(true);
         dispatch(open, commitDetails, {
           stateless: true,
           keepDraft: true,

@@ -327,6 +327,10 @@ export function ToggleGroupRoot(props: ToggleGroupRootProps) {
       sortedItems().map(([, v]) => v),
     );
 
+  /** The value the action receives. Reads the DOM: handlers and effects only. */
+  const valueOf = (next: ValueSet) =>
+    mountExclusive ? ([...next][0] ?? null) : sortByDocument(next);
+
   const { optimistic, committed, pending, dispatch } = useControllableAction<
     ValueSet,
     ToggleGroupValueChangeDetails
@@ -334,10 +338,7 @@ export function ToggleGroupRoot(props: ToggleGroupRootProps) {
     controlled: controlledSet,
     defaultValue: defaultSet,
     initialValue: EMPTY_SET,
-    action:
-      valueChangeAction &&
-      ((next, details) =>
-        valueChangeAction(mountExclusive ? ([...next][0] ?? null) : sortByDocument(next), details)),
+    action: valueChangeAction && ((next, details) => valueChangeAction(valueOf(next), details)),
     transitionTypes: (_next, _prev, details) => [
       ...transitionTypes("toggle-group"),
       ...(details.added.length > 0 ? ["fsui-toggle-group-press"] : []),
@@ -348,6 +349,7 @@ export function ToggleGroupRoot(props: ToggleGroupRootProps) {
     // reducer, so the optimistic value is `next` and the latest dispatch commits it, like Tabs.
     reducer: mountExclusive ? undefined : (prev, _next, details) => applyPatch(prev, details),
     warn: { component: "ToggleGroup.Root", prop: "value" },
+    log: { component: "ToggleGroup", state: "value", value: valueOf },
   });
 
   // Read by the stable `toggle`: a handler only runs against the committed UI.

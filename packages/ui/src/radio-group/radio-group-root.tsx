@@ -226,6 +226,7 @@ export function RadioGroupRoot({
     action: valueChangeAction,
     transitionTypes: () => transitionTypes("radio-group"),
     warn: { component: "RadioGroup.Root", prop: "value" },
+    log: { component: "RadioGroup", state: "value" },
   });
   // Inside a Field: a value React writes with no event (a rejected action rolling back, a
   // controlled change) re-reads validity and `validate` after the commit.

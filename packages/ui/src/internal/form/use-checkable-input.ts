@@ -96,6 +96,7 @@ export function useCheckableInput(options: UseCheckableInputOptions): CheckableI
     action: checkedChangeAction,
     transitionTypes,
     warn: { component, prop: "checked" },
+    log: { component, state: "checked" },
   });
   // Inside a Field: a value React writes with no event (a rejected action rolling back, a
   // controlled change) re-reads validity and `validate` after the commit.

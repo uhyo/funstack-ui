@@ -2,6 +2,7 @@
 import { addTransitionType, startTransition, useCallback, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { createActionDetails } from "./action-details.js";
+import type { EventLogOptions } from "./event-log.js";
 import { callAction, isKeptDraft } from "./call-action.js";
 import type { KeepDraftRecord } from "./call-action.js";
 import type { ActionDetails, ChangeAction, ChangeReason } from "../types.js";
@@ -30,6 +31,8 @@ export interface StepCommitOptions<T, V, S, F extends object> {
   readonly commitTypes: readonly string[];
   /** `useControllableAction`'s mode-switch warning. */
   readonly warn: { readonly component: string; readonly prop: string };
+  /** The commit's event log entry (conventions 16.5). The steps have none. */
+  readonly log: EventLogOptions<T>;
   /** The value as the control works with it internally. Stable (a module-level function). */
   readonly toShown: (value: T) => V;
   /** Back to the prop's shape, for the actions. */
@@ -289,6 +292,7 @@ export function useStepCommit<T, V, S, F extends object>(
     action: wraps ? runCommit : undefined,
     transitionTypes: () => commitTypes,
     warn,
+    log: options.log,
   });
   const { optimistic, committed, dispatch } = commitState;
   const committedRef = useLatest(committed);

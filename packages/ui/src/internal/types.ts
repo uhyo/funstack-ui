@@ -121,15 +121,26 @@ export type ChangeReason = "activate" | "dismiss" | "platform" | "timeout";
 export interface EventLogEntry {
   /**
    * Asked (where the owner's action is or would be called) or told (where its fact handler is,
-   * or what the browser did to a JS-free popup, an open included: conventions 16.6).
+   * or what the browser did in JS-free mode, an open included: conventions 16.6, 16.8).
    */
   readonly kind: "request" | "fact";
-  /** The component as imported: `"Menu"`, `"AlertDialog"`, `"NavigationMenu"`. */
+  /** The component as imported: `"Menu"`, `"AlertDialog"`, `"NavigationMenu"`, `"Checkbox"`. */
   readonly component: string;
-  /** The state, named as its controlled prop: `"open"`. */
+  /** The state, named as its controlled prop: `"open"`, `"value"`, `"checked"`, `"pressed"`. */
   readonly state: string;
-  /** The value asked for or reported: `true` / `false` for `open`. */
+  /**
+   * The value asked for or reported, as the state's action receives it: `true` / `false`, an
+   * item's value or `null`, an array of them, a number. **Absent when it is withheld**: the text
+   * the user typed (a `TextField`, a `NumberField`, a `Combobox` with `allowCustomValue`) is in
+   * an entry only under a provider with `typedValues`, and a password, one-time code or
+   * payment-card field's never (conventions 16.7). Also absent for a JS-free Accordion, which has
+   * only `added` and `removed`.
+   */
   readonly value?: unknown;
+  /** A set-valued state only: the items this change added. Absent when `value` is withheld. */
+  readonly added?: readonly string[];
+  /** A set-valued state only: the items this change removed. Absent when `value` is withheld. */
+  readonly removed?: readonly string[];
   /** Why (conventions 2.2). */
   readonly reason: ChangeReason;
   /** The `id`s of the `EventLogProvider`s above the owner, outermost first. */

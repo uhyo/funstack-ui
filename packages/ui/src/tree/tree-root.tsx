@@ -308,6 +308,7 @@ export function TreeRoot(publicProps: TreeRootProps) {
     // resolved dispatches (conventions 3.3).
     reducer: (prev, _next, details) => applyPatch(prev, details),
     warn: { component: "Tree.Root", prop: "open" },
+    log: { component: "Tree", state: "open", value: (next) => [...next] },
   });
   const openOptimistic = openState.optimistic;
   const openShown = openState.deferred;
@@ -327,10 +328,12 @@ export function TreeRoot(publicProps: TreeRootProps) {
       : undefined,
     transitionTypes: () => SINGLE_TYPES,
     warn: { component: "Tree.Root", prop: "value" },
+    log: { component: "Tree", state: "value" },
   });
   const multi = useMultipleSelection<Record<never, never>>({
     component: "tree",
     part: "Tree.Root",
+    log: { component: "Tree" },
     enabled: multiple,
     value: multiple ? (props.value as readonly string[] | undefined) : undefined,
     defaultValue: multiple ? (props.defaultValue as readonly string[] | undefined) : undefined,

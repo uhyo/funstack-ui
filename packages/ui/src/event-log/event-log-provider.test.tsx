@@ -261,6 +261,7 @@ describe("EventLogProvider", () => {
         get scope() {
           return scopeRead();
         },
+        typedValues: false,
         handler: { current: undefined },
       };
       const node: EventLogNode = {
@@ -268,6 +269,7 @@ describe("EventLogProvider", () => {
         get scope() {
           return scopeRead();
         },
+        typedValues: false,
         handler: { current: undefined },
       };
       emitEventLog(node, "request", "Popover", "open", true, "activate");

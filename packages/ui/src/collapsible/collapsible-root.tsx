@@ -8,10 +8,12 @@ import type {
   ViewTransitionClass,
 } from "react";
 import { createActionDetails } from "../internal/action/action-details.js";
+import { emitEventLog } from "../internal/action/event-log.js";
 import {
   intendedValue,
   useControllableAction,
 } from "../internal/action/use-controllable-action.js";
+import { useDetailsLog } from "../internal/action/use-details-log.js";
 import { dataAttr } from "../internal/data-attr.js";
 import {
   isEcho,
@@ -212,6 +214,7 @@ export function CollapsibleRoot({
     ],
     // Single-valued: no reducer, latest dispatch wins (design 4.1).
     warn: { component: "Collapsible.Root", prop: "open" },
+    log: { component: "Collapsible", state: "open" },
   });
 
   useDevAdvice(
@@ -228,17 +231,23 @@ export function CollapsibleRoot({
     "Collapsible.Root",
     isDev && "toggle, find-in-page, ::details-content",
   );
+  // JS-free mode: the browser's toggles as facts, under an EventLogProvider (conventions 16.8).
+  const attachLog = useDetailsLog(!isLibrary, false, (node, next, reason) =>
+    emitEventLog(node, "fact", "Collapsible", "open", next, reason),
+  );
   const libraryRef = useCallback(
     (element: HTMLDetailsElement) => {
       checkElement?.(element);
       // The known value starts as the DOM value read at attach (design 2.2).
       if (isLibrary) noteOpen(element);
       detailsRef.current = element;
+      const detachLog = attachLog?.(element);
       return () => {
         detailsRef.current = null;
+        detachLog?.();
       };
     },
-    [checkElement, isLibrary],
+    [checkElement, isLibrary, attachLog],
   );
 
   const dispatchActivate = useCallback<CollapsibleContextValue["dispatch"]>(

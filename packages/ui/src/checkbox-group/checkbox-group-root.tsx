@@ -310,6 +310,7 @@ export function CheckboxGroupRoot({
     // survive the reset.
     reducer: (prev, _next, details) => applyPatch(prev, details),
     warn: { component: "CheckboxGroup.Root", prop: "value" },
+    log: { component: "CheckboxGroup", state: "value", value: sortByDocument },
   });
   // Deliberately no warning when neither `value` nor `defaultValue` is given: an empty group is
   // the HTML default (design 3.1).

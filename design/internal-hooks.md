@@ -77,15 +77,16 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   goes to `reportDropped` (`internal/action/report-dropped.ts`). The hook holds no error state, so it
   has no ordering constraint against `useTransition` and takes no capture option.
 - **The event log** (conventions 16).
-  `dispatch` is the one place a request of a non-overlay state is logged: its first statement,
-  before the path is chosen, emits the `"request"` entry, so the urgent path, the awaited path
+  `dispatch` is the one place a request of a non-overlay state is logged: right after it has
+  read its props, so that an `onEvent` that renders cannot change what this dispatch sees, and
+  before the path is chosen, it emits the `"request"` entry, so the urgent path, the awaited path
   and a stateless dispatch (with or without an action) are all covered by one call, and no
   component emits by itself. The hook reads the log's context once per owner. The owner names
-  the entry with a `log` option: the `component` and `state` strings, the state's class
+  the entry with a required `log` option (a new owner must decide): the `component` and `state` strings, the state's class
   (16.7), and for a state the hook holds in another shape than the action receives (a
   `ValueSet`, Accordion's open set, Slider's tuple) a function to the public value, called
   only when a provider listens. `reason`, `added` and `removed` are read from the dispatch's
-  `details`. An owner that logs by itself passes no `log` and the hook emits nothing for it:
+  `details`. An owner that logs by itself passes `log: undefined` and the hook emits nothing for it:
   `useOverlayRoot`, whose `send` and `notifyClosed` are the overlays' two emit points (a
   request there is not always a `dispatch`, and facts never are). `useStepCommit` passes
   `log` to its commit state only, so steps have no entry; `useMultipleSelection` and
@@ -381,7 +382,7 @@ packages/ui/src/internal/
   menubar-context.ts      # section 7.1: MenubarContext (the registry of the bar's menus and the switch), read by Menu.Trigger and Menu.Popup
   use-roving-focus.ts     # section 7.4: DOM-written roving tabindex
   arrow-keys.ts           # resolveArrowKey, isPlainKey (the modifier and `defaultPrevented` guard of conventions 3.10), focusWithRing: used by Tabs.List, Accordion.Root, the Menubar and the roving engine alike; directive-free
-  details-summary.ts      # the <details> / <summary> pair of Accordion and Collapsible: interceptSummaryClick (the Trigger click rule, accordion.md 2.2), useDetailsCheck / useSummaryCheck (the element checks)
+  details-summary.ts      # the <details> / <summary> pair of Accordion and Collapsible: interceptSummaryClick (the Trigger click rule, accordion.md 2.2), useDetailsCheck / useSummaryCheck (the element checks), isOwnSummaryClick (a click the browser will toggle for; the event log's press, conventions 16.8)
   use-native-focusgroup.ts  # useNativeFocusgroup(flag): the native `focusgroup` detection (section 8)
   announce.ts             # announce(target, message, priority?), canAnnounce(target) (section 8, number-field.md 8.3); directive-free
   shipped-styles.ts       # FSUI_PRECEDENCE, FSUI_INLINE_PRECEDENCE, INLINE_STYLES_HREF, FSUI_VALUES_PRECEDENCE (section 12, placement.md 12.1); directive-free
@@ -414,7 +415,8 @@ packages/ui/src/internal/
     report-dropped.ts     # section 2.4: reportDropped(error) -> global reportError, console.error fallback; directive-free (callUrgentHandler imports it)
     use-connected.ts      # section 2.4: useConnected(), whether the owner's effects are connected; both hooks and Form.Root call it
     call-urgent-handler.ts # callUrgentHandler: the one rule of every `on*` handler (2.1); directive-free
-    event-log.ts          # EventLogContext (one node per <EventLogProvider>: parent, frozen scope, onEvent ref) and emitEventLog, called by overlay/use-overlay-root.ts where `openChangeAction` / `onOpenChange` is or would be called, and through its `logShown` for a JS-free popup's open and close facts (conventions 16, 16.6); in action/ because it calls callUrgentHandler
+    event-log.ts          # EventLogContext (one node per <EventLogProvider>: parent, frozen scope, typedValues, onEvent ref); emitRequest, called by `dispatch` of use-controllable-action.ts, the one place a value is withheld (16.7, with isSecretInput); and emitEventLog, called by overlay/use-overlay-root.ts where `openChangeAction` / `onOpenChange` is or would be called, and through its `logShown` for a JS-free popup's open and close facts (conventions 16, 16.6); in action/ because it calls callUrgentHandler
+    use-details-log.ts    # useDetailsLog: the facts of a JS-free <details> (Collapsible.Root, Accordion.Item), its `click` and `toggle` listeners only under a provider (conventions 16.8)
     use-multiple-selection.ts # the set-valued selection of a listbox (Combobox in multiple mode, MultiSelect, Listbox, Tree): patch reducer, replay, absolute reset (combobox.md 15.4); `validOf: undefined` leaves `valid` out of the details (Tree)
   form/                   # native form controls and Field (section 3.8); imports action/ and flat modules
     use-form-reset.ts     # section 3.8; also useResetTarget(value, defaultValue), the reset target by mode (rule 6)

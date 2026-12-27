@@ -328,11 +328,13 @@ export function ListboxRoot(publicProps: ListboxRootProps) {
         ),
     transitionTypes: () => SINGLE_TYPES,
     warn: { component: "Listbox.Root", prop: "value" },
+    log: { component: "Listbox", state: "value" },
   });
 
   const multi = useMultipleSelection<Record<never, never>>({
     component: "listbox",
     part: "Listbox.Root",
+    log: { component: "Listbox" },
     enabled: multiple,
     value: multiple ? (props.value as readonly string[] | undefined) : undefined,
     defaultValue: multiple ? (props.defaultValue as readonly string[] | undefined) : undefined,
