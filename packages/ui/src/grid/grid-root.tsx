@@ -67,6 +67,11 @@ const isDev = process.env.NODE_ENV !== "production";
 
 /** Details passed as the second argument of `Grid.Root`'s `sortChangeAction`. */
 export interface GridSortChangeDetails extends ActionDetails {
+  /**
+   * The shared vocabulary (conventions 2.2); a sort dispatches one of its values. `"activate"`:
+   * the user pressed a `SortTrigger`.
+   */
+  readonly reason: ChangeReason;
   /** The column whose `SortTrigger` was pressed. */
   readonly column: string;
   /** The sort before this request (optimistic: what the triggers showed). */
@@ -375,8 +380,7 @@ export function GridRoot(publicProps: GridRootProps) {
       ...(next === null ? [] : [`fsui-grid-sort-${next.direction}`]),
     ],
     warn: { component: "Grid.Root", prop: "sort" },
-    // Not logged yet: its `details` have no `reason` for the entry (conventions 16.5, #293).
-    log: undefined,
+    log: { component: "Grid", state: "sort" },
   });
   const sortShown = sortState.deferred;
 
@@ -566,7 +570,10 @@ export function GridRoot(publicProps: GridRootProps) {
         : first;
     const next: GridSort = { column, direction };
     requestedSort.current = next;
-    sortState.dispatch(next, createActionDetails(event, { column, previous }));
+    sortState.dispatch(
+      next,
+      createActionDetails(event, { reason: "activate" as const, column, previous }),
+    );
   };
 
   // Stable for the memoized Row views (collection.md 17.8); they read the latest handlers.

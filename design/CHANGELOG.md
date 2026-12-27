@@ -25910,3 +25910,17 @@ included, and a pick in a Combobox or MultiSelect logs `value` besides `open`.
 
 Verified in CI (run 52117624180): WebKit too fires the opened item's `toggle` first and then the
 closed one's, as Chromium and Firefox do.
+
+## 2026-12-27, #293: `GridSortChangeDetails` has a `reason`, and Grid's `sort` logs
+
+Decided by the team lead. Every change details type carries `reason` (conventions 2.2); Grid's sort
+was the only one without. It is typed `ChangeReason` and always `"activate"` today (additive).
+Amended: `grid.md` 3 and 10. With it 16.5 holds without an exception and the `sort` row is wired
+as the others, which closes the open point of the entry "implemented" above: all 22 states log.
+Not taken: a reason known only to the log.
+
+**The "create new" recipe keeps the query in the option's `value`** (conventions 16.7 item 5). A
+constant value, with the action reading the text from the controlled input, was tried and loses a
+second create started while the first is pending: in single mode the value is already intended and
+nothing is dispatched; in multiple mode the pick removes the pending one. Item 4 now says that the
+secret rule does not protect a Combobox in practice.

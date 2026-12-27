@@ -4951,14 +4951,16 @@ part of the contract, and the default is what a developer can check by reading t
    `autocomplete` token (which they should for password managers anyway) and not to put
    `typedValues` around it. `OTPField` has no entry at all (16.5).
    The attributes are read from the rendered element. `Combobox.Input` sets its own `type` and
-   `autocomplete`, over those of its props and of a `render` element, so in a Combobox only a
-   `render` function can make the input a secret one; the docs say not to use it for secrets.
+   `autocomplete`, over those of its props and of a `render` element, so the rule does
+   not protect a Combobox in practice (only a `render` function can make its input a secret
+   one); the docs say never to put `typedValues` around a Combobox that takes a secret.
 5. **Chosen values can be personal data too** (a diagnosis in a RadioGroup, the user id of an
    assignee in a Combobox, the selected rows of a Grid), and an item's `value` prop is the
    app's to choose: a list whose items are keyed by a name or by text a user wrote earlier
    logs that text when an item is picked, and so does a "create new" option whose value is
    built from the query (`` value={`new:${query}`} ``, combobox.md; the docs warn at that
-   recipe). The library cannot tell; the app can,
+   recipe). A constant value there is no way out: a second create during the first's save is
+   an already intended value and is dropped, and with multiple selection it removes the first. The library cannot tell; the app can,
    and it removes what it must in `onEvent`, where every entry carries the `scope` to decide
    by: `if (entry.scope.includes("medical")) return;`. The docs page says this in its first
    section. There is no prop that withholds chosen values: a filter in `onEvent` does the

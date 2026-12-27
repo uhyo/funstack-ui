@@ -27,7 +27,6 @@ const OVERLAYS = [
 const NOT_LOGGED = {
   "OTPField value": "each call is a keystroke; it could be a one-time code",
   "Combobox inputValue": "each call is a keystroke",
-  "Grid sort": "a row of 16.5 not wired yet: its `details` have no `reason` (#293)",
   "Accordion open": "Accordion.Item's `defaultOpen`, JS-free only: facts of the Root's `value`",
 };
 
@@ -63,7 +62,7 @@ describe("the event log's inventory (16.5)", () => {
     expect([...publicStates()].sort()).toEqual([...decided].sort());
   });
 
-  it("the table is conventions 16.5's 22 states, less Grid's sort", () => {
-    expect(new Set(stateRows.map((row) => `${row.component} ${row.state}`)).size).toBe(21);
+  it("the table is conventions 16.5's: 22 states", () => {
+    expect(new Set(stateRows.map((row) => `${row.component} ${row.state}`)).size).toBe(22);
   });
 });

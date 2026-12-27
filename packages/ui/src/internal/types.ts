@@ -126,14 +126,14 @@ export interface EventLogEntry {
   readonly kind: "request" | "fact";
   /** The component as imported: `"Menu"`, `"AlertDialog"`, `"NavigationMenu"`, `"Checkbox"`. */
   readonly component: string;
-  /** The state, named as its controlled prop: `"open"`, `"value"`, `"checked"`, `"pressed"`. */
+  /** The state, named as its controlled prop: `"open"`, `"value"`, `"checked"`, `"sort"`. */
   readonly state: string;
   /**
    * The value asked for or reported, as the state's action receives it: `true` / `false`, an
    * item's value or `null`, an array of them, a number. **Absent when it is withheld**: the text
    * the user typed (a `TextField`, a `NumberField`, a `Combobox` with `allowCustomValue`) is in
-   * an entry only under a provider with `typedValues`, and a password, one-time code or
-   * payment-card field's never (conventions 16.7). Also absent for a JS-free Accordion, which has
+   * an entry only under a provider with `typedValues`, and that of a `TextField` or
+   * `NumberField` for a password, one-time code or payment card never (conventions 16.7). Also absent for a JS-free Accordion, which has
    * only `added` and `removed`.
    */
   readonly value?: unknown;

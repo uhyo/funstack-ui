@@ -73,9 +73,13 @@ export const gridSortDriver: ValueActionDriver<GridSort | null, GridSortChangeDe
   eventType: () => "click",
   detailsFields: (i) =>
     [
-      { column: "name", previous: null },
-      { column: "name", previous: { column: "name", direction: "ascending" } },
-      { column: "joined", previous: { column: "name", direction: "descending" } },
+      { reason: "activate", column: "name", previous: null },
+      { reason: "activate", column: "name", previous: { column: "name", direction: "ascending" } },
+      {
+        reason: "activate",
+        column: "joined",
+        previous: { column: "name", direction: "descending" },
+      },
     ][i]!,
   expectShown: (v) => {
     for (const c of COLUMNS) {

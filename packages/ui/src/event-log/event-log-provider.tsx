@@ -26,8 +26,9 @@ export interface EventLogProviderProps {
    * `TextField`, a `NumberField` and a `Combobox` with `allowCustomValue`. Without it their
    * entries have no `value`. Put it on a provider around the one control whose text you have
    * decided to log (a search box), not on the provider at the root. `false` turns it off again
-   * below a provider that set it. A password, one-time code or payment-card field never carries
-   * its value.
+   * below a provider that set it. A `TextField` or `NumberField` for a password,
+   * one-time code or payment card never carries its value. That rule does not protect a
+   * `Combobox`: never put `typedValues` around one that takes a secret.
    *
    * @defaultValue the provider's above; `false` at the top
    */

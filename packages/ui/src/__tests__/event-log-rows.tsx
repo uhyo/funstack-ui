@@ -469,6 +469,18 @@ export const stateRows: readonly StateRow[] = [
     reset: SET_RESET,
   },
   {
+    label: "Grid sort",
+    component: "Grid",
+    state: "sort",
+    action: "sortChangeAction",
+    initial: { defaultSort: null },
+    controlled: { sort: null },
+    render: grid,
+    change: click("sort"),
+    shown: () => has(q("sort"), "data-sort"),
+    entry: { value: { column: "name", direction: "ascending" } },
+  },
+  {
     label: "Menu checked",
     component: "Menu",
     state: "checked",
