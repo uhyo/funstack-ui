@@ -246,6 +246,11 @@ export function ComboboxPage() {
         listbox is closed, Enter also submits the form, with the new text.
       </p>
       <p>
+        Such a value can be anything that the user typed, so the{" "}
+        <a href="/concepts/event-log#privacy">event log</a> does not include the values of this
+        Combobox by default.
+      </p>
+      <p>
         Without <code>allowCustomValue</code>, a text that is not the label of the selection goes
         back to the label when the user leaves the field.
       </p>
@@ -1374,7 +1379,7 @@ const [text, setText] = useState("");
 </Combobox.Root>`}</CodeBlock>
       <p>
         While the record is being created, the Input shows <code>Create “Zed”</code> with{" "}
-        <code>data-pending</code>. Three things are important:
+        <code>data-pending</code>. Four things are important:
       </p>
       <ul>
         <li>
@@ -1390,6 +1395,17 @@ const [text, setText] = useState("");
         <li>
           <strong>Add the new record to the data that your List renders</strong> (
           <code>agents</code> above).
+        </li>
+        <li>
+          <strong>
+            The <code>new:</code> value contains the text.
+          </strong>{" "}
+          Under an <code>EventLogProvider</code>, a pick of this option logs it, like the value of
+          any other option. If the text must not be logged,{" "}
+          <a href="/concepts/event-log#filter">
+            remove the value in <code>onEvent</code>
+          </a>
+          .
         </li>
       </ul>
       <p>

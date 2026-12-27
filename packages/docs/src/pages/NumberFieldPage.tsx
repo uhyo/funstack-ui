@@ -307,7 +307,8 @@ export function NumberFieldPage() {
             type: "ChangeAction<number | null, NumberFieldValueCommitDetails>",
             description:
               "Called once at the end of a change, for example at the release of a held button. Saves the number. Runs in the Root's transition, and the field shows the new number with `data-pending` until the action has settled. If it rejects or calls `details.reject()`, the old number comes back. `details.keepDraft(message?)` keeps the new one on screen, not saved ([Keep the number after a failed save](#a-refused-commit-that-keeps-the-draft)). May be a Server Function. " +
-              ACTION_WAITS,
+              ACTION_WAITS +
+              " The event log has an entry for each commit, [without the number](/concepts/event-log#privacy).",
           },
           {
             name: "min, max",
