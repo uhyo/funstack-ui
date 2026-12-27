@@ -349,8 +349,12 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
   // urgent path (nothing to await, nothing to roll back).
   const wrapsValue = value !== undefined || valueChangeAction !== undefined;
   // With `allowCustomValue` the value can be text the user typed, so the event log treats every
-  // value of this Root as typed, an option's too (conventions 16.7).
-  const typedInput = allowCustomValue ? () => inputRef.current : undefined;
+  // value of this Root as typed, an option's too (conventions 16.7). For the Root's life once the
+  // prop was set: a custom value can stay selected after it is turned off. State adjusted during
+  // render, so a render that never commits latches nothing.
+  const [hadCustomValues, setHadCustomValues] = useState(allowCustomValue);
+  if (allowCustomValue && !hadCustomValues) setHadCustomValues(true);
+  const typedInput = allowCustomValue || hadCustomValues ? () => inputRef.current : undefined;
   const selection = useControllableAction<string | null, ComboboxValueChangeDetails>({
     controlled: value,
     defaultValue,

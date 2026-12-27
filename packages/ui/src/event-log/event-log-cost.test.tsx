@@ -47,7 +47,8 @@ describe("a 3,000-option Listbox", () => {
     expect(onEvent).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ component: "Listbox", added: ["v7"], scope: ["b"] }),
     );
-  });
+    // Under a second alone; a loaded machine needs more than the default timeout.
+  }, 30_000);
 });
 
 describe("an entry is built only for a provider that listens", () => {

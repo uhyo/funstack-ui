@@ -132,9 +132,10 @@ export interface EventLogEntry {
    * The value asked for or reported, as the state's action receives it: `true` / `false`, an
    * item's value or `null`, an array of them, a number. **Absent when it is withheld**: the text
    * the user typed (a `TextField`, a `NumberField`, a `Combobox` with `allowCustomValue`) is in
-   * an entry only under a provider with `typedValues`, and that of a `TextField` or
-   * `NumberField` for a password, one-time code or payment card never (conventions 16.7). Also absent for a JS-free Accordion, which has
-   * only `added` and `removed`.
+   * an entry only under a provider with `typedValues`, and never when the
+   * field's input has `type="password"`, or an `autocomplete` token of a password, a one-time
+   * code or a payment card (conventions 16.7). Also absent for a JS-free Accordion, which has only
+   * `added` and `removed`.
    */
   readonly value?: unknown;
   /** A set-valued state only: the items this change added. Absent when `value` is withheld. */

@@ -4,7 +4,7 @@
 // one-time-code or card field never carries it. Withheld means an absent key, and nothing else in
 // the entry leads to the text.
 import { act, render, screen } from "@testing-library/react";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { describe, expect, it } from "vitest";
 import { combobox } from "../__tests__/event-log-rows.js";
 import { flushTasks, hydrateFromServer, setupUser, silenceErrors } from "../__tests__/helpers.js";
@@ -144,6 +144,10 @@ describe.each(FIELDS)("$name", (field) => {
       "one-time-code",
       "cc-number",
       "cc-csc",
+      "cc-exp",
+      "cc-exp-month",
+      "cc-name",
+      "cc-type",
       "section-pay billing cc-number",
       "username webauthn CURRENT-PASSWORD",
       "  new-password\n",
@@ -161,7 +165,9 @@ describe.each(FIELDS)("$name", (field) => {
     it("a token that is not on the list carries", async () => {
       const user = setupUser();
       const entries: EventLogEntry[] = [];
-      render(wrap(entries, field.render({ autoComplete: "cc-name" }), { typedValues: true }));
+      render(
+        wrap(entries, field.render({ autoComplete: "section-cc-x name" }), { typedValues: true }),
+      );
       await typeInto(user);
       await leave(user);
       expect(entries[0]!.value).toBe(field.typed);
@@ -226,6 +232,16 @@ describe("TextField secrets", () => {
     await leave(user);
     expect(entries).toHaveLength(2);
     for (const entry of entries) expectWithheld(entry, "4111");
+  });
+
+  it("a <textarea> without a token carries its text under typedValues", async () => {
+    const user = setupUser();
+    const entries: EventLogEntry[] = [];
+    const area = <TextField aria-label="P" data-testid="input" render={<textarea />} />;
+    render(wrap(entries, area, { typedValues: true }));
+    await user.type(input(), "note");
+    await leave(user);
+    expect(entries.map((e) => e.value)).toEqual(["note"]);
   });
 
   it("an invalid draft withholds and says nothing about its validity", async () => {
@@ -454,7 +470,59 @@ describe("Combobox with allowCustomValue", () => {
     },
   );
 
-  it("the class follows the prop at the dispatch; without it the values are carried", async () => {
+  it("an input the Root cannot check counts as secret: a render that wraps it", async () => {
+    const user = setupUser();
+    const entries: EventLogEntry[] = [];
+    // The element check warns about the wrapper.
+    silenceErrors();
+    type WrapProps = { ref?: Ref<HTMLElement> };
+    const wrapped = ({ ref, ...props }: WrapProps) => (
+      <div ref={ref as Ref<HTMLDivElement>}>
+        <input {...props} type="password" autoComplete="current-password" />
+      </div>
+    );
+    render(wrap(entries, multiple({}, { render: wrapped }), { typedValues: true }));
+    await user.type(input(), "hunter2");
+    await user.keyboard("{Enter}");
+    await flushTasks(2);
+    expect(values(entries)).toHaveLength(1);
+    expectWithheld(values(entries)[0]!, "hunter2", "seed");
+  });
+
+  it("multiple: a custom value still selected after the prop is turned off stays withheld", async () => {
+    const user = setupUser();
+    const entries: EventLogEntry[] = [];
+    const { rerender } = render(wrap(entries, multiple()));
+    await user.type(input(), "hunter2");
+    await user.keyboard("{Enter}");
+    await flushTasks(2);
+    rerender(wrap(entries, multiple({ allowCustomValue: false })));
+    await user.click(screen.getByRole("button", { name: "Remove hunter2" }));
+    await flushTasks(2);
+    await user.click(screen.getByRole("button", { name: "Remove seed" }));
+    await flushTasks(2);
+    await reset();
+    expect(values(entries)).toHaveLength(4);
+    for (const entry of values(entries)) expectWithheld(entry, ...TEXTS);
+  });
+
+  it("single: a reset to a custom value after the prop is turned off stays withheld", async () => {
+    const user = setupUser();
+    const entries: EventLogEntry[] = [];
+    const custom = { defaultValue: "hunter2", defaultInputValue: "hunter2" };
+    const { rerender } = render(wrap(entries, single(custom)));
+    rerender(wrap(entries, single({ ...custom, allowCustomValue: false })));
+    await user.click(input());
+    await user.keyboard("{ArrowDown}");
+    await flushTasks(2);
+    await user.click(screen.getByTestId("b"));
+    await flushTasks(2);
+    await reset();
+    expect(values(entries)).toHaveLength(2);
+    for (const entry of values(entries)) expectWithheld(entry, "hunter2");
+  });
+
+  it("a Root is typed from the moment it gets the prop; before that its values are carried", async () => {
     const user = setupUser();
     const entries: EventLogEntry[] = [];
     const { rerender } = render(wrap(entries, multiple({ allowCustomValue: false })));
@@ -467,5 +535,11 @@ describe("Combobox with allowCustomValue", () => {
     await flushTasks(2);
     expect(values(entries)).toHaveLength(2);
     expectWithheld(values(entries)[1]!, "hunter2");
+    // Turned on after mount, it latches as well.
+    rerender(wrap(entries, multiple({ allowCustomValue: false })));
+    await user.click(screen.getByRole("button", { name: "Remove hunter2" }));
+    await flushTasks(2);
+    expect(values(entries)).toHaveLength(3);
+    expectWithheld(values(entries)[2]!, "hunter2");
   });
 });

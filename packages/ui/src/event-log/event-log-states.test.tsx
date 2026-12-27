@@ -90,6 +90,42 @@ describe.each(stateRows)("$label", (row) => {
     expect(entries).toStrictEqual([expected(row)]);
   });
 
+  it.each([
+    ["no action", false],
+    ["an action", true],
+  ])("an onEvent that edits the entry changes nothing else (%s)", async (_label, withAction) => {
+    const user = setupUser();
+    const action = vi.fn();
+    // `Object.assign` and `length` write through `readonly`, as a JavaScript app would.
+    const spoil = (value: unknown) => {
+      if (Array.isArray(value)) value.splice(0, value.length, "spoiled");
+      else if (typeof value === "object" && value !== null) {
+        for (const key of Object.keys(value)) Object.assign(value, { [key]: "spoiled" });
+      }
+    };
+    render(
+      <EventLogProvider
+        typedValues
+        onEvent={(entry) => {
+          for (const value of [entry.value, entry.added, entry.removed]) spoil(value);
+        }}
+      >
+        {row.render({ ...row.initial, ...(withAction && { [row.action]: action }) })}
+      </EventLogProvider>,
+    );
+    await change(row, user);
+    await flushTasks(2);
+    expect(row.shown()).toBe(true);
+    if (!withAction) return;
+    expect(action).toHaveBeenCalledTimes(1);
+    const [next, { added, removed }] = action.mock.calls[0]!;
+    expect({
+      value: next,
+      ...(added !== undefined && { added }),
+      ...(removed !== undefined && { removed }),
+    }).toStrictEqual(row.entry);
+  });
+
   it("a controlled parent that does not adopt adds no entry", async () => {
     const user = setupUser();
     const { entries } = setup(row, row.controlled);
@@ -186,6 +222,25 @@ describe.each(stateRows)("$label", (row) => {
 });
 
 describe("one entry per gesture (16.5)", () => {
+  it("Slider: the entry of several thumbs is a copy of the tuple the action receives", async () => {
+    const action = vi.fn();
+    render(
+      <EventLogProvider onEvent={(e) => (e.value as number[]).fill(0)}>
+        <Slider.Root defaultValue={[10, 90]} valueCommitAction={action}>
+          <Slider.Track>
+            <Slider.Thumb index={0} aria-label="Low" data-testid="low" />
+            <Slider.Thumb index={1} aria-label="High" />
+          </Slider.Track>
+        </Slider.Root>
+      </EventLogProvider>,
+    );
+    const low = screen.getByRole<HTMLInputElement>("slider", { name: "Low" });
+    await slide("low", "20");
+    await flushTasks(2);
+    expect(action.mock.calls.map(([next]) => next)).toEqual([[20, 90]]);
+    expect(low.value).toBe("20");
+  });
+
   it("Slider: a burst of steps between press and release is one entry; the actions' steps none", async () => {
     const steps = vi.fn();
     const entries: EventLogEntry[] = [];

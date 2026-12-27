@@ -25924,3 +25924,25 @@ constant value, with the action reading the text from the controlled input, was 
 second create started while the first is pending: in single mode the value is already intended and
 nothing is dispatched; in multiple mode the pick removes the pending one. Item 4 now says that the
 secret rule does not protect a Combobox in practice.
+
+## 2026-12-27, #293: review fixes, and a Combobox stays typed (`dev/293`)
+
+Decided by the team lead after the review of 3819be05 (no blocker; no route by which typed text
+reaches `onEvent` by default). Amended: conventions 16.2 item 1, 16.4, 16.5, 16.6 item 1, 16.7
+items 1 and 4; `testing.md` 10.1.
+
+- **A Combobox Root that has had `allowCustomValue` is typed for its life.** Before, a custom value
+  still selected after the prop was turned off was logged. The latch is state adjusted during
+  render, so turning the prop on later costs that Root one extra render pass, with or without a
+  provider. A Root remounted without the prop is a new Root: a custom value the app passes to it is
+  the app's value and is carried.
+- **An entry's arrays and Grid's sort object are copies.** `added` and `removed` were the arrays of
+  the dispatch's `details`, and `value` could be the object that becomes the state, so an
+  `onEvent` that redacted an entry in place changed the selection. Copied only when a provider
+  listens.
+- **The secret rule is wider**: any `cc-` token (was `cc-number`, `cc-csc`), and any element that is
+  not an `<input>` or a `<textarea>`.
+- **Counting opens** tests `state`, `value` and `component`. `value === true` alone, the advice of
+  the page until now, also counts checked boxes, pressed Toggles and opened Collapsibles.
+- The inventory test reads every spelling of an action or default prop, and lists the calls with
+  `log: undefined`.

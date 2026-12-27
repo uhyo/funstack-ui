@@ -31,8 +31,8 @@ export interface EventLogOptions<T> {
   readonly state: string;
   /**
    * The value as the state's action receives it, for a state the hook holds in another shape (a
-   * `ValueSet`). Called only when a provider listens and the value is not withheld. Default: the
-   * value itself.
+   * `ValueSet`). Called only when a provider listens and the value is not withheld. It returns a
+   * new array, never one the state keeps (16.2 item 1). Default: the value, copied.
    */
   readonly value?: ((next: T) => unknown) | undefined;
   /**
@@ -44,28 +44,33 @@ export interface EventLogOptions<T> {
   readonly typed?: (() => Element | null) | undefined;
 }
 
-/** The `autocomplete` tokens of a password, a one-time code and a payment-card field (16.7). */
-const SECRET_TOKENS = new Set([
-  "current-password",
-  "new-password",
-  "one-time-code",
-  "cc-number",
-  "cc-csc",
-]);
+/** The `autocomplete` tokens of a password and a one-time code field (16.7). */
+const SECRET_TOKENS = new Set(["current-password", "new-password", "one-time-code"]);
+
+/** Every token of a payment card starts with this: `cc-number`, `cc-csc`, `cc-exp`, `cc-name`. */
+const CARD_TOKEN = "cc-";
 
 /**
  * Whether the log must never carry the text of this input (16.7 item 4), with or without
- * `typedValues`. No input to look at counts as secret: what cannot be checked is withheld.
+ * `typedValues`. No input to look at (`null`, or a wrapper a `render` put the ref on) counts as
+ * secret: what cannot be checked is withheld.
  */
 export function isSecretInput(input: Element | null): boolean {
-  if (input === null) return true;
+  if (input === null || !(input.localName === "input" || input.localName === "textarea"))
+    return true;
   if ((input as HTMLInputElement).type === "password") return true;
   const autocomplete = input.getAttribute("autocomplete");
   if (autocomplete === null) return false;
   return autocomplete
     .toLowerCase()
     .split(/\s+/)
-    .some((token) => SECRET_TOKENS.has(token));
+    .some((token) => token.startsWith(CARD_TOKEN) || SECRET_TOKENS.has(token));
+}
+
+/** A copy of a value of plain data (16.2 item 1): an array, Grid's sort object, or a primitive. */
+function copyOf(value: unknown): unknown {
+  if (Array.isArray(value)) return [...value];
+  return typeof value === "object" && value !== null ? { ...value } : value;
 }
 
 /**
@@ -105,6 +110,8 @@ export function emitEventLog(
  * Emits the `"request"` entry of a dispatch of `useControllableAction` (conventions 16.5):
  * `reason`, `added` and `removed` are the dispatch's `details`', `next` its value. This is the
  * one place a value is withheld (16.7): a withheld one is an absent key, never `undefined`.
+ * Arrays and objects are copies: the dispatch goes on to use its own, so an `onEvent` that edits
+ * an entry changes nothing else (16.2 item 1).
  */
 export function emitRequest<T>(
   node: EventLogNode,
@@ -122,9 +129,9 @@ export function emitRequest<T>(
       component,
       state,
       ...(carried && {
-        value: value === undefined ? next : value(next),
-        ...(added !== undefined && { added }),
-        ...(removed !== undefined && { removed }),
+        value: value === undefined ? copyOf(next) : value(next),
+        ...(added !== undefined && { added: [...added] }),
+        ...(removed !== undefined && { removed: [...removed] }),
       }),
       reason,
       scope: node.scope,

@@ -432,12 +432,7 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
     stepTypes: STEP_TYPES,
     commitTypes: COMMIT_TYPES,
     warn: { component: "Slider.Root", prop: "value" },
-    // A copy: the dispatched tuple becomes the state itself.
-    log: {
-      component: "Slider",
-      state: "value",
-      value: (next) => (Array.isArray(next) ? [...next] : next),
-    },
+    log: { component: "Slider", state: "value" },
     toShown: toArray,
     fromShown: fromArray,
     equals: equalValues,

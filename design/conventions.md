@@ -4579,8 +4579,10 @@ interface EventLogEntry {
 
 1. **Plain data.** Strings, numbers, booleans, `null`, arrays of them and, for Grid's `sort`,
    one object of two strings: no DOM event, no element, no function, no `details`. An entry can
-   be stored, posted and passed to a Server Function as it is. Its arrays are read-only; some
-   are shared with the `details` of the same dispatch.
+   be stored, posted and passed to a Server Function as it is. Its arrays and Grid's sort
+   object are copies, made only when a provider listens: an `onEvent` that edits an entry (to
+   redact it in place) cannot change the state, the action's arguments or the `details`. The
+   type is `readonly` all the same, because every `onEvent` above receives the same entry.
 2. **One entry per call the library makes or would make.** A `"request"` entry is emitted
    exactly where the owner's `<state>ChangeAction` is called, or would be if it were passed; a
    `"fact"` entry where its `on<State>Change` is or would be. The two cases with nobody to ask
@@ -4696,9 +4698,8 @@ sets `<Profiler id>`:
 - **Per owner, never per item.** The context is read by the part that owns the state (a Root;
   `Menu.CheckboxItem`, `Menu.RadioGroup` and `NavigationMenu.Item` for theirs) and by no
   Option, Row, Cell, Tab or Thumb, so a collection of 3,000 items pays one read. Under a
-  provider that listens, an entry is built per dispatch, not per item: `added` and `removed`
-  are the arrays the dispatch's `details` already hold, and `value` is the array the action
-  receives (for a set, a copy of the selection: what calling the action costs). Under a
+  provider that listens, an entry is built per dispatch, not per item: `value`, `added` and
+  `removed` are one copy each of the arrays the action receives (16.2 item 1). Under a
   provider nobody listens to (`id` only), no entry and no array is built.
 - **On the server** nothing is emitted, and nothing for what happens in the page before the
   owner hydrates. **JS-free mode** emits facts from the element's platform events once it has
@@ -4773,7 +4774,8 @@ fact handler, so in library mode none has a `"fact"` entry.
   and an `open` request; a `Menu.CheckboxItem` that closes its menu is a `checked` request and
   the menu's `open` request. A Tree row logs `open` and `value` apart.
 - **`open` is not always a boolean**: `Tree`'s is the list of open branches. A consumer that
-  counts overlay opens tests `value === true`, which a list never is.
+  counts overlay opens tests `state === "open"`, `value === true` (a list never is; a checked
+  `Checkbox` is `true` too, hence `state`) and `component !== "Collapsible"`.
 - **Not a dispatch, not logged**: the value a Select adopts from the browser at mount with
   neither `value` nor `defaultValue` (3.1); a controlled parent changing its prop; a script
   writing `input.checked` or `input.value`, which fires no event.
@@ -4820,7 +4822,7 @@ HTML (the content is in it), the markup, `state.open` (`false`), the props types
    library holds nothing, so there is no request entry, and the open is logged when it has
    happened: `kind: "fact"`, `value: true`. It is the one fact with `true` (`onOpenChange` is
    still never called with `true`: this Root has no callback). A consumer that counts opens
-   reads `value === true` in both kinds.
+   ignores `kind` and tests the rest as 16.5 says.
 2. **`reason` is library mode's reason for the same gesture.** In JS-free mode every invoker,
    the library's parts included, is what library mode calls a consumer's own invoker, and the
    close is classified as that row of the component's table is (`popover.md` 2.8, `dialog.md`
@@ -4922,8 +4924,10 @@ part of the contract, and the default is what a developer can check by reading t
    **A Combobox with `allowCustomValue` is typed as a whole**: its `value` can be text the
    user typed (`details.custom`), in single and in multiple mode, so every `value` entry of
    that Root withholds `value`, `added` and `removed`, also for a pick of an option, a removed
-   chip, a reset and a value found at mount. The class follows the prop, read at the dispatch,
-   and not the single value: whether a Root's values are logged is then visible in its JSX, a
+   chip, a reset and a value found at mount. The class follows the prop and not the single
+   value, and it stays for the life of the Root once the prop was set (a custom value can still
+   be selected after the prop is turned off, and nothing marks it): whether a Root's values are
+   logged is then visible in its JSX, a
    removed chip may be custom text that no option matches any more, and "this one was an
    option" would itself tell what the others were. Its `open` entries are unchanged. No other
    state of 16.5 can hold typed text: a Select the browser autofills, a group restored at
@@ -4945,12 +4949,15 @@ part of the contract, and the default is what a developer can check by reading t
 4. **Secrets are not opted in.** Under `typedValues` a TextField, a NumberField or a Combobox
    with `allowCustomValue` still withholds its value when, at the commit, its input has `type="password"`, or its
    `autocomplete` attribute has one of the tokens `current-password`, `new-password`,
-   `one-time-code`, `cc-number`, `cc-csc`. There is no prop that overrides this: an app that
+   `one-time-code`, or any token that starts with `cc-` (expiry and holder included). There is
+   no prop that overrides this: an app that
    wants such a value reads it in its own `valueCommitAction`. A password field with a "show"
    button is `type="text"` while shown, so the docs tell consumers to give it its
    `autocomplete` token (which they should for password managers anyway) and not to put
    `typedValues` around it. `OTPField` has no entry at all (16.5).
-   The attributes are read from the rendered element. `Combobox.Input` sets its own `type` and
+   The attributes are read from the rendered element. What cannot be checked is secret: no
+   element, or one that is not an `<input>` or a `<textarea>` (a wrapper a `render` put the ref
+   on). `Combobox.Input` sets its own `type` and
    `autocomplete`, over those of its props and of a `render` element, so the rule does
    not protect a Combobox in practice (only a `render` function can make its input a secret
    one); the docs say never to put `typedValues` around a Combobox that takes a secret.
