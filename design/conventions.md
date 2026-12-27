@@ -49,7 +49,7 @@ Ark UI, Headless UI), and a handful of React 19.3.1 behaviour probes recorded in
 | 12 | Anchored placement | Top-layer popups are placed by CSS Anchor Positioning through one shared helper (`internal/overlay/anchor-position.ts`): `side` is physical (`top` / `bottom` / `left` / `right`) or inline-logical (`inline-start` / `inline-end`, through `self-x-*`), `align` `start` / `end` is **inline-relative** on a horizontal side (`span-self-x-*`) and physical on a vertical one; **never a plain logical keyword** (it resolves against the root, not the popup's container) and **never a JS direction read to pick keywords**. `data-side` / `data-align` / `state.side` / `state.align` are the **resolved** placement while the popup is shown, read from `getComputedStyle(popup).positionArea` by a shared observer (`internal/overlay/use-resolved-placement.ts`), and the requested values otherwise. A point-placed popup (no anchor) reads the popup's computed `direction` once per open to mirror its insets (section 13). |
 | 13 | Shipped CSS and CSP | Shipped functional CSS (section 12) may, besides selector-less at-rules, carry a rule whose selector matches only elements the library marks (`[data-fsui-…]`) and that either sets only a `--fsui-` custom property (Tooltip's skip-delay) or stands in for the part's own withheld inline style (12.1): shipped CSS covers placement and interaction timing, never visuals. A client-inserted `<style>` is **not** covered by the directive that allows inline `style` attributes: the library exports the SHA-256 of every shipped stylesheet (`@funstack/ui/csp`, `STYLE_SHA256`) for hash-based policies and one provider, `<CSPProvider nonce>`, for nonce-based ones, read by every part that renders a hoisted `<style>`. **A policy without `style-src-attr 'unsafe-inline'` has one switch, `<CSPProvider inlineStyles="after-hydration">`**: no library part renders a `style` attribute into server HTML, every part applies its style through the CSSOM after its own hydration, and until then a stylesheet the provider renders stands in for the constant styles and, under a nonce, a rule per instance for the values (a slider's percentage). No per-part opt-out. |
 | 14 | Direction and locale | **Direction is the computed CSS `direction` of an element, read at the event**: no direction provider, no library `dir` prop (the native `dir` attribute passes through), no default. Only ArrowLeft / ArrowRight of a horizontal orientation mirror. Keys the browser handles on a native control stay native, engine differences included (RadioGroup in WebKit); Slider is the recorded exception. **Locale is a `locale` prop on the Root** of a component that formats or parses, `string \| readonly string[]`, default the runtime's locale: no locale provider, no `lang` or `navigator.language` detection. Locale never sets direction. The first date or time component reopens the locale rule (section 14). |
-| 15 | Event log | Observing the library is not a component prop. One provider, `<EventLogProvider onEvent id>` (`@funstack/ui/event-log`), is called with an entry of plain data, `{ kind, component, state, value, reason, scope }`, for each request and each fact of the state owners below it: exactly where the owner's action or fact handler is or would be called, synchronously, outside any transition, not awaited. It never puts an owner on the awaited path and never changes a mode. Identity is `scope`, the `id`s of the providers above the owner. Covered: the nine owners of an overlay's `open` (section 16). |
+| 15 | Event log | Observing the library is not a component prop. One provider, `<EventLogProvider onEvent id>` (`@funstack/ui/event-log`), is called with an entry of plain data, `{ kind, component, state, value, reason, scope }`, for each request and each fact of the state owners below it: exactly where the owner's action or fact handler is or would be called, synchronously, outside any transition, not awaited. It never puts an owner on the awaited path and never changes a mode. Identity is `scope`, the `id`s of the providers above the owner. Every entry belongs to a component, never to a part. Covered: every state a component owns and asks about, the list of 16.5 (an overlay's `open`, and the values of the other components; **the rows beyond the overlays are proposed, #293**). A continuous control logs its commit, once per gesture. Text the user typed is never in an entry unless a provider around that control asks for it (`typedValues`), and a password or a one-time code never (16.7). Pure triggers have no entry yet. |
 
 ---
 
@@ -4533,14 +4533,19 @@ interface EventLogProviderProps {
   onEvent?: (entry: EventLogEntry) => void;
   /** A label: the entries from below carry it in `scope`. */
   id?: string;
+  /**
+   * The entries of the owners below carry the text the user typed (16.7). Default: inherited
+   * from the provider above; `false` at the top.
+   */
+  typedValues?: boolean;
   children?: ReactNode;
 }
 ```
 
 A client module with its own subpath, `@funstack/ui/event-log`, also exported from the root
-entry, as `CSPProvider` is (9.2). Both props are optional: a provider with only `id` labels, one
-with only `onEvent` listens. No part has a prop for the log, and no part behaves differently
-under a provider.
+entry, as `CSPProvider` is (9.2). Every prop is optional: a provider with only `id` labels, one
+with only `onEvent` listens, one with only `typedValues` marks the controls whose text may be
+logged. No part has a prop for the log, and no part behaves differently under a provider.
 
 `onEvent` follows the handler rule of 2.1: synchronous, outside any transition (a `setState` in
 it is urgent), not awaited, the return value not read; a throw or a rejected promise goes to
@@ -4552,12 +4557,19 @@ it is urgent), not awaited, the return value not read; a throw or a rejected pro
 interface EventLogEntry {
   /** Asked (where the owner's action is called) or told (where its fact handler is). */
   readonly kind: "request" | "fact";
-  /** The component as imported: "Menu", "AlertDialog", "NavigationMenu". */
+  /** The component as imported: "Menu", "AlertDialog", "NavigationMenu", "Checkbox". */
   readonly component: string;
-  /** The state, named as its controlled prop: "open". */
+  /** The state, named as its controlled prop: "open", "value", "checked", "pressed", "sort". */
   readonly state: string;
-  /** The value asked for or reported: `true` / `false` for `open`. */
+  /**
+   * The value asked for or reported, as the state's action receives it: `true` / `false`, an
+   * item's value or `null`, an array of them, a number. Absent when it is withheld (16.7).
+   */
   readonly value?: unknown;
+  /** A set-valued state only: the items this change added (2.2). */
+  readonly added?: readonly string[];
+  /** A set-valued state only: the items this change removed (2.2). */
+  readonly removed?: readonly string[];
   /** Why (2.2). */
   readonly reason: ChangeReason;
   /** The `id`s of the providers above the owner, outermost first. */
@@ -4565,32 +4577,44 @@ interface EventLogEntry {
 }
 ```
 
-1. **Plain data.** Strings, the value and an array of strings: no DOM event, no element, no
-   function, no `details`. An entry can be stored, posted and passed to a Server Function as
-   it is.
+1. **Plain data.** Strings, numbers, booleans, `null`, arrays of them and, for Grid's `sort`,
+   one object of two strings: no DOM event, no element, no function, no `details`. An entry can
+   be stored, posted and passed to a Server Function as it is. Its arrays are read-only; some
+   are shared with the `details` of the same dispatch.
 2. **One entry per call the library makes or would make.** A `"request"` entry is emitted
    exactly where the owner's `<state>ChangeAction` is called, or would be if it were passed; a
    `"fact"` entry where its `on<State>Change` is or would be. The two cases with nobody to ask
    are filed where the rules already file them: an uncontrolled owner's urgent write (2.3) is a
    request, and a part's close on a controlled overlay without `openChangeAction` is a fact
    (3.9.14). A Root in JS-free mode has neither prop and the library makes no call: what the
-   browser did there is a fact, an open included (16.6). **No change is reported twice.** A
-   request the owner drops (the value is already intended, a disabled part, the open of 3.9.14)
-   has no entry.
+   browser did there is a fact, an open included (16.6, 16.8). **No change is reported twice.**
+   A request the owner drops (the value is already intended, a disabled or read-only control,
+   the open of 3.9.14) has no entry.
 3. **`kind` + `component` + `state` name one prop of one part**, so the entry needs neither:
    `{ kind: "request", component: "Menu", state: "open" }` is `Menu.Root`'s `openChangeAction`,
-   and the docs of that prop say when the entry occurs and with which `reason`. A component is
-   covered only while this holds for it (16.5).
+   `{ kind: "request", component: "Menu", state: "checked" }` is `Menu.CheckboxItem`'s
+   `checkedChangeAction`, and the docs of that prop say when the entry occurs and with which
+   `reason`. For a control with a commit action (Slider, NumberField, TextField) the request of
+   `value` is `valueCommitAction`: the steps have no entry (16.5). A component is covered only
+   while this holds for it.
 4. **A request entry is an attempt.** It is emitted before the action is called, so a request
-   that the action rejects, that a controlled parent does not adopt or that a later request or
-   a fact supersedes was still logged. The log has no outcome entries.
-5. **It may grow.** Fields and values of `kind` may be added. A consumer ignores an entry whose
-   `kind` it does not know and fields it does not know; the docs say so next to the type.
-   `component` and `state` are typed `string` so that covering a component is not a type change.
+   that the action rejects or refuses (`details.reject()`, `details.keepDraft()`), that a
+   controlled parent does not adopt or that a later request or a fact supersedes was still
+   logged. The log has no outcome entries: an outcome exists only where an action or a
+   controlled parent decides it, and that is the app's own code, already on the awaited path,
+   which can log there at no cost. So the revert of a rejected request is not logged either
+   (the `"dismiss"` step a Slider or a NumberField sends after a rejected commit is a step).
+5. **It may grow.** Fields and values of `kind` may be added. A consumer checks `kind` first,
+   ignores an entry whose `kind` it does not know, and ignores fields it does not know; the
+   docs say so next to the type. `component` and `state` are typed `string` so that covering a
+   component is not a type change. `component` and `scope` are the fields every kind will
+   have: a kind added later (16.5, pure triggers) need not have `state` or `value`, and is
+   added to the type as a member of a union on `kind`, so code that checked `kind` first keeps
+   compiling.
 6. **Not in the entry**, by decision: the part and prop names (item 3), the DOM event, the
-   component's `details` fields, Dialog's `returnValue` among them (a dialog whose result
-   matters has an action that receives it). `value` is absent for a state whose value is text
-   the user typed (16.5).
+   component's `details` fields other than `reason`, `added` and `removed` (`valid`,
+   `returnValue`, `source`, `custom`: a dialog whose result matters has an action that receives
+   it), and whether the request succeeded (item 4). `value` is absent where 16.7 withholds it.
 
 ### 16.3 Identity: `scope`
 
@@ -4628,6 +4652,13 @@ sets `<Profiler id>`:
   entries do not carry the label. The provider renders no element, so the submenu is still an
   item of its parent menu. There is no `submenu` or depth field: every entry belongs to a
   component root, and the instance is the app's to name.
+- **Items.** Where the Root owns the state, the entry names the item in its value: an
+  Accordion's, a ToggleGroup's or a CheckboxGroup's item is the string in `value`, `added` and
+  `removed`, a tab or a radio is `value`, a Tree's branch is in the `open` entry's `added` or
+  `removed`. No provider is needed to tell such items apart. Where an item owns its state
+  (`NavigationMenu.Item`'s `open`, `Menu.CheckboxItem`'s `checked`), its entries equal its
+  siblings', as two menus' do, and an `id`-only provider around the item labels it (it renders
+  no element, so the item keeps its place in the list or the menu).
 - No `id` prop on parts, and no element in the entry (most owners render none).
 
 ```tsx
@@ -4652,24 +4683,44 @@ sets `<Profiler id>`:
 - **Never a path, never a mode.** A provider is not an action prop (2.3): an uncontrolled owner
   with no action stays on the urgent path under it, and a JS-free Root stays JS-free (3.9.11).
 - **Not always in a DOM event**: a popup found open at hydration is emitted from the mount
-  effect (`reason: "platform"`), a HoverCard open from its timer, a Close part's close after
-  its own `action` settled.
+  effect (`reason: "platform"`), and so is a value found changed there (a box checked, an
+  option picked or text typed before hydration, restored form state: the `"platform"` dispatch
+  of mount reconciliation, 3.5); a HoverCard open from its timer, a Close part's close after
+  its own `action` settled. A form reset is emitted in the form's `reset` event, one entry per
+  control whose value it changes.
 - **Nested providers bubble.** Every provider above the owner with an `onEvent` is called with
   the same entry object, innermost first. Nothing stops it: a feature's logger cannot hide
   entries from the app's.
 - **Outside every provider**: nothing is emitted and nothing is built. The owner reads one
   context that is `null`; a dispatch costs one check. There is no global listener.
+- **Per owner, never per item.** The context is read by the part that owns the state (a Root;
+  `Menu.CheckboxItem`, `Menu.RadioGroup` and `NavigationMenu.Item` for theirs) and by no
+  Option, Row, Cell, Tab or Thumb, so a collection of 3,000 items pays one read. Under a
+  provider that listens, an entry is built per dispatch, not per item: `added` and `removed`
+  are the arrays the dispatch's `details` already hold, and `value` is the array the action
+  receives (for a set, a copy of the selection: what calling the action costs). Under a
+  provider nobody listens to (`id` only), no entry and no array is built.
 - **On the server** nothing is emitted, and nothing for what happens in the page before the
-  Popup hydrates. **JS-free mode** emits facts from the popup's platform events once it has
-  hydrated, and no request (16.6).
+  owner hydrates. **JS-free mode** emits facts from the element's platform events once it has
+  hydrated, and no request (16.6, 16.8).
 - **A Server Function as `onEvent`** works, since an entry is plain data, and is not awaited.
   It costs one network call per entry, and a framework may run such calls one at a time; an
   app with more than a few entries batches them in a client function instead.
 
 ### 16.5 Coverage
 
-The log covers **the nine owners of an overlay's `open`** (the list of 2.1), with
-`state: "open"`:
+**Every entry belongs to a component, not to a part**: it says that a state of the component
+was asked to change (`"request"`) or has changed (`"fact"`), and `reason` says how. The entry
+has no `part` field. The log covers every state a component owns and asks about: each
+`<state>ChangeAction` and `<state>CommitAction` of the library, and the facts of an overlay's
+`open`. The table below is the complete list; a state that is not in it has no entry.
+
+**Status.** The overlays' rows are implemented. The other rows, 16.7 and 16.8 are **proposed**
+(#293): designed, not implemented, and open on the questions the changelog entry lists.
+
+#### The overlays' `open`
+
+The nine owners of an overlay's `open` (the list of 2.1), with `state: "open"`:
 
 | `kind` | Emitted | `value` |
 | --- | --- | --- |
@@ -4682,14 +4733,73 @@ own name, a context menu and a submenu report `"Menu"` (each is a `Menu.Root`), 
 `NavigationMenu`'s entries are its `Item`'s. A part's close that a dismissal overtakes (3.9.5)
 is two entries, a request and then a fact: two calls were made.
 
-Covering another component is an amendment of this section. The rules any extension keeps:
+#### The other states
 
-1. **Item 3 of 16.2 must hold.** A pure trigger (`action`, `<event>Action`) has no entry: it
-   has no state, and several parts of one component have an `action`; its own action is where
-   it is logged. A continuous control (Slider, NumberField) logs its commit and not its steps,
-   which share the state name.
-2. **Text the user typed carries no `value`**: a Combobox's input text, an OTPField's code, a
-   TextField's text. The entry says that the text changed, not what it is.
+Each row is one `"request"` entry per dispatch of the owner, with or without the action prop,
+controlled or not: a user's change, a form reset and a value found at mount (`reason:
+"platform"`). `reason` is the `details.reason` of that dispatch. None of these states has a
+fact handler, so in library mode none has a `"fact"` entry.
+
+| `component` | `state` | The request is | `value` | `added` / `removed` |
+| --- | --- | --- | --- | --- |
+| `Collapsible` | `open` | `Collapsible.Root` `openChangeAction` | `boolean` | |
+| `Accordion` | `value` | `Accordion.Root` `valueChangeAction` | `string[]`; with `exclusive`, `string \| null` | yes, both modes |
+| `Tabs` | `value` | `Tabs.Root` `valueChangeAction` | `string` | |
+| `Toggle` | `pressed` | `pressedChangeAction` | `boolean` | |
+| `ToggleGroup` | `value` | `ToggleGroup.Root` `valueChangeAction` | `string[]`; with `exclusive`, `string \| null` | yes, both modes |
+| `Checkbox` | `checked` | `checkedChangeAction` | `boolean` | |
+| `Switch` | `checked` | `checkedChangeAction` | `boolean` | |
+| `CheckboxGroup` | `value` | `CheckboxGroup.Root` `valueChangeAction` (an Item, the Parent, a reset: one entry each) | `string[]` | yes |
+| `RadioGroup` | `value` | `RadioGroup.Root` `valueChangeAction` | `string \| null` | |
+| `Select` | `value` | `Select.Root` `valueChangeAction` | `string` | |
+| `MultiSelect` | `value` | `MultiSelect.Root` `valueChangeAction` | `string[]` | yes |
+| `Combobox` | `value` | `Combobox.Root` `valueChangeAction` | `string \| null`; `"multiple"`: `string[]` | `"multiple"` only |
+| `Listbox` | `value` | `Listbox.Root` `valueChangeAction` | `string \| null`; `"multiple"`: `string[]` | `"multiple"` only |
+| `Tree` | `value` | `Tree.Root` `valueChangeAction` | `string \| null`; `"multiple"`: `string[]` | `"multiple"` only |
+| `Tree` | `open` | `Tree.Root` `openChangeAction` | `string[]` (the open branches) | yes |
+| `Grid` | `value` | `Grid.Root` `valueChangeAction` | `string \| null`; `"multiple"`: `string[]` | `"multiple"` only |
+| `Grid` | `sort` | `Grid.Root` `sortChangeAction` | `{ column, direction } \| null` | |
+| `Menu` | `checked` | `Menu.CheckboxItem` `checkedChangeAction` | `boolean` | |
+| `Menu` | `value` | `Menu.RadioGroup` `valueChangeAction` | `string` | |
+| `Slider` | `value` | `Slider.Root` `valueCommitAction` | `number`; several thumbs: `number[]` | |
+| `NumberField` | `value` | `NumberField.Root` `valueCommitAction` | typed (16.7): `number \| null` when asked for | |
+| `TextField` | `value` | `valueCommitAction` | typed (16.7): `string` when asked for | |
+
+- **A continuous control logs its commit, one entry per gesture**: a Slider's drag or key
+  press, a NumberField's edit or held step button, a TextField's edit from the first keystroke
+  to the blur or the commit key. The steps (`valueChangeAction` of Slider and NumberField) have
+  no entry, and neither has the `"dismiss"` step that reverts a rejected commit.
+- **A commit that writes nothing is still one entry**: the commit of an invalid typed draft
+  (3.3.1) calls the commit action and keeps the draft, so it is logged, also on a control with
+  no commit action (the action would be called).
+- **Two states, two entries.** A pick in a Combobox that closes its popup is a `value` request
+  and an `open` request; a `Menu.CheckboxItem` that closes its menu is a `checked` request and
+  the menu's `open` request. A Tree row logs `open` and `value` apart.
+- **`open` is not always a boolean**: `Tree`'s is the list of open branches. A consumer that
+  counts overlay opens tests `value === true`, which a list never is.
+- **Not a dispatch, not logged**: the value a Select adopts from the browser at mount with
+  neither `value` nor `defaultValue` (3.1); a controlled parent changing its prop; a script
+  writing `input.checked` or `input.value`, which fires no event.
+- **JS-free Collapsible and Accordion** log facts (16.8). The native elements the docs show as
+  JS-free form-control recipes (7.3) are not library parts and log nothing.
+
+#### What has no entry
+
+| Not logged | Why |
+| --- | --- |
+| Pure triggers: `action` (`Button`, `Menu.Item`, the Close parts, `AlertDialog.Action`, `Toast.Action`), `completeAction` (`OTPField.Root`), `removeAction` (`TagGroup.Root`), `Form.Root`'s `action` | **Not in this phase; a later entry kind may cover them.** They have no state to name, several parts of one component have an `action`, and each already has an action of the app's where it is logged at no cost (the trigger is on the awaited path whenever it does anything). The open question for that kind is how a trigger is named without a part field: a name the app gives, or one trigger name per component. Item 5 of 16.2 keeps the entry open for it. |
+| `OTPField`'s `value` (`onValueChange`), `Combobox`'s `inputValue` (`onInputValueChange`) | Each call is one keystroke: a step, and steps are not logged. Neither state has a commit: an OTPField's is `completeAction` (a pure trigger, the row above), a Combobox's text ends in a `value` request or in nothing. So no entry ever carries a one-time code or a search text. |
+| A toast: `toast()`, `onClose` | A toast is created by a command of the app's and has no controlled state; its `onClose` is a fact with no state (2.1). With the pure triggers, for the later kind. |
+| `Tooltip` | No state prop, no action and no handler (2.1). |
+| `Field`, `Form` validity; `Avatar`'s image status; `Progress`, `Meter` | Mirrors of a browser fact or of props, with no request and no consumer callback. |
+| `Button`, `Toolbar`, `Menubar`, `Separator`, `NavigationMenu.Root` | No state of their own (a Menubar's menus and a NavigationMenu's panels are their Roots' and Items'). |
+| The active item, focus, hover, typeahead, a pointer drag in progress, scroll, placement | Not a state with a controlled prop. |
+
+Covering another state is an amendment of this section. The rules any extension keeps:
+
+1. **Item 3 of 16.2 must hold**: one `component` and `state` pair names one prop of one part.
+2. **The commit, not the steps**, for a state that changes many times in one gesture.
+3. **The value follows 16.7**: a state whose value the user types is withheld by default.
 
 ### 16.6 JS-free mode
 
@@ -4781,6 +4891,114 @@ HTML (the content is in it), the markup, `state.open` (`false`), the props types
 Not offered: a request entry in JS-free mode (nothing was asked), an entry before hydration
 (replaying is guessing: the DOM keeps the state, not its history), and `onOpenChange` on a
 JS-free Root (3.9.11: a Root with it is in library mode).
+
+### 16.7 Values: what an entry carries and what it withholds
+
+An entry usually goes to an analytics service: it leaves the page. So what `value` may hold is
+part of the contract, and the default is what a developer can check by reading their own JSX.
+
+```tsx
+<EventLogProvider onEvent={(entry) => analytics.track(entry)}>
+  <Checkbox name="news" />                {/* value: true */}
+  <TextField name="email" />              {/* no value */}
+  <EventLogProvider id="search" typedValues>
+    <TextField name="q" />                {/* value: "blue shoes", scope: ["search"] */}
+  </EventLogProvider>
+  <TextField name="pw" type="password" /> {/* never a value */}
+</EventLogProvider>
+```
+
+1. **Three classes of state.**
+
+   | Class | States | `value` |
+   | --- | --- | --- |
+   | **Chosen**: the value is one the app's code wrote, or a number in a range it set | Every state of 16.5 but the two below: `open`, `checked`, `pressed`, `sort`, every `value` picked from items (their `value` props), a Slider's number | Carried |
+   | **Typed**: the user typed the value | `TextField`'s `value`, `NumberField`'s `value` | Withheld; carried under a provider with `typedValues` |
+   | **Secret** | A typed state whose input is a password, a one-time code or a payment-card field (item 4) | Never carried |
+
+   The line is who wrote the value. A chosen value is a string from the app's own source, so
+   the developer knows every value the log can carry without knowing what a user will do. Text
+   is whatever the user types: a name, an address, a password in the wrong field. A NumberField
+   is typed too (a card number, a phone number, a salary), though its value is a number; a
+   Slider is not, because its range and steps are the app's.
+2. **A withheld value is an absent `value` key.** The entry still says that the control was
+   committed, with `reason` and `scope`. Nothing derived from the text is in it either: no
+   length, no "empty" flag, no `valid`. No state of 16.5 has `undefined` as a value (none
+   selected is `null`), so an absent key always means withheld (or, in 16.8, a set React does
+   not hold).
+3. **`typedValues` is the opt-in, and it is a property of the place, not of the listener.** A
+   provider with `typedValues` makes every typed state below it carry its value; a provider
+   without the prop inherits, and `typedValues={false}` turns it off again for a subtree. The
+   prop is meant for an `id` provider around the one control whose text the app has decided to
+   log (a search box), not for the provider at the root. It is read when the entry is built,
+   so every `onEvent` above receives the same entry. No part has a prop for it (16.1). The
+   alternative, an `onEvent` that asks for typed values, would deliver every text below the
+   listener, which at the root is every text in the app.
+4. **Secrets are not opted in.** Under `typedValues` a TextField or a NumberField still
+   withholds its value when, at the commit, its input has `type="password"`, or its
+   `autocomplete` attribute has one of the tokens `current-password`, `new-password`,
+   `one-time-code`, `cc-number`, `cc-csc`. There is no prop that overrides this: an app that
+   wants such a value reads it in its own `valueCommitAction`. A password field with a "show"
+   button is `type="text"` while shown, so the docs tell consumers to give it its
+   `autocomplete` token (which they should for password managers anyway) and not to put
+   `typedValues` around it. `OTPField` has no entry at all (16.5).
+5. **Chosen values can be personal data too** (a diagnosis in a RadioGroup, the user id of an
+   assignee in a Combobox, the selected rows of a Grid). The library cannot tell; the app can,
+   and it removes what it must in `onEvent`, where every entry carries the `scope` to decide
+   by: `if (entry.scope.includes("medical")) return;`. The docs page says this in its first
+   section. There is no prop that withholds chosen values: a filter in `onEvent` does the
+   same, and a log that carried no value by default would not say which tab or which option.
+6. **A large set.** A set-valued entry carries the whole next `value` and the change
+   (`added`, `removed`). A consumer that posts entries of a large collection (select-all in a
+   3,000-row Grid) sends the change and drops `value`; the docs say so.
+
+### 16.8 JS-free Collapsible and Accordion
+
+`Collapsible.Root` with none of `open`, `defaultOpen`, `openChangeAction` and `Accordion.Root`
+with none of `value`, `defaultValue`, `valueChangeAction` are in JS-free mode: the browser owns
+each `<details>`. Under a provider they log what the browser did, as the JS-free overlays do
+(16.6), and nothing else about the mode changes (the markup, `state.open` and `state.value`,
+no `data-open`).
+
+```tsx
+<EventLogProvider onEvent={track}>
+  <Accordion.Root exclusive>…</Accordion.Root> {/* JS-free, and logged */}
+</EventLogProvider>
+// A press on "b" while "a" is open: two entries, in the order the browser fires the toggles.
+// { kind: "fact", component: "Accordion", state: "value", added: [], removed: ["a"], reason: "platform", scope: [] }
+// { kind: "fact", component: "Accordion", state: "value", added: ["b"], removed: [], reason: "activate", scope: [] }
+```
+
+1. **Facts only**, one per `<details>` that toggled, as 16.6 item 1: the library holds
+   nothing here. A Collapsible's entry is `state: "open"` with `value: true` or `false`. An
+   Accordion's is `state: "value"` with the item in `added` (it opened) or `removed` (it
+   closed), the other array empty, and **no `value`**: React holds no set in this mode
+   (`state.value` is `[]`), and the entry does not read one from the DOM. A consumer that
+   handles both modes of an Accordion reads `added` and `removed`, which both have.
+2. **`reason`**: `"activate"` when the toggle follows a press or key on that item's own
+   Trigger, `"platform"` for every other toggle: find-in-page, a link into the panel, a
+   script, and the item the browser closed because another one of its `name` group opened.
+   These are the reasons library mode gives the same gestures, except that library mode
+   reports an exclusive switch as one request with both arrays. The press is known from a
+   `click` listener on the same `<details>`, attached with the `toggle` listener (item 5): it
+   records a click inside the element's own `<summary>` that the browser will act on (not
+   cancelled, which a disabled Trigger's is, and not on interactive content nested in the
+   summary: the test `internal/details-summary.ts` has), and the next `toggle` of that element
+   uses the record up. The Trigger gets no handler for it, so a `render` element keeps its own
+   `onClick`.
+3. **Logged once per change, at `toggle`**, and only when `details.open` differs from the
+   state last logged for the element (the server-rendered state at first: closed, or the
+   Item's `defaultOpen`). `toggle` is coalesced and arrives a task later, so an open and a
+   close inside one task log nothing.
+4. **Hydration.** A `<details>` whose `open` differs from what was rendered when its part
+   mounts (toggled before hydration, a fragment link) is logged once from the mount effect,
+   `reason: "platform"`; its queued `toggle` then logs nothing (item 3).
+5. **The listener exists only under a provider.** The part that renders the `<details>`
+   (`Collapsible.Root`, `Accordion.Item`) reads the log's context and attaches `toggle` and
+   `click` only when it is not `null`. Outside every provider the mode runs exactly what it ran before:
+   nothing on toggle. Under a provider no React state is written and nothing re-renders.
+6. An `Accordion.Item` outside any Root is a JS-free disclosure with no Root to belong to and
+   logs nothing.
 
 ## 17. Collections
 

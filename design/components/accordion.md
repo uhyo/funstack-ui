@@ -100,7 +100,8 @@ changing `exclusive` after mount (dev warning; the Root keeps the mode it mounte
 
 ### 2.1 JS-free mode
 
-The parts render markup and nothing else runs on toggle. The browser handles click, Enter, Space,
+The parts render markup and nothing else runs on toggle (under an `EventLogProvider` each
+Item logs its toggles as facts and still writes no state: conventions 16.8). The browser handles click, Enter, Space,
 `name` exclusivity, find-in-page, `::details-content`, `:open`.
 
 ```tsx

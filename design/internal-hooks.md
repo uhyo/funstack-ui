@@ -76,6 +76,20 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   owner is connected (`useConnected`); a superseded one, or the latest once the owner is gone,
   goes to `reportDropped` (`internal/action/report-dropped.ts`). The hook holds no error state, so it
   has no ordering constraint against `useTransition` and takes no capture option.
+- **The event log** (conventions 16; the rows beyond the overlays are proposed, #293).
+  `dispatch` is the one place a request of a non-overlay state is logged: its first statement,
+  before the path is chosen, emits the `"request"` entry, so the urgent path, the awaited path
+  and a stateless dispatch (with or without an action) are all covered by one call, and no
+  component emits by itself. The hook reads the log's context once per owner. The owner names
+  the entry with a `log` option: the `component` and `state` strings, the state's class
+  (16.7), and for a state the hook holds in another shape than the action receives (a
+  `ValueSet`, Accordion's open set, Slider's tuple) a function to the public value, called
+  only when a provider listens. `reason`, `added` and `removed` are read from the dispatch's
+  `details`. An owner that logs by itself passes no `log` and the hook emits nothing for it:
+  `useOverlayRoot`, whose `send` and `notifyClosed` are the overlays' two emit points (a
+  request there is not always a `dispatch`, and facts never are). `useStepCommit` passes
+  `log` to its commit state only, so steps have no entry; `useMultipleSelection` and
+  `useCheckableInput` pass their caller's through. `adopt` and `adoptFact` log nothing.
 - `transitionTypes(next, prev, details)` receives `details` so a component can take the
   dispatch's origin into account; `prev` is the committed value at dispatch time, not the
   optimistic one. `details.event.currentTarget` is **not** the dispatching element (for a

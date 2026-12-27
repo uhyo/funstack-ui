@@ -25639,3 +25639,173 @@ settled or corrected; each rule is edited in place.
   consumer ref attached the library's listener again after it.
 - Tests: a row for each in `dialog-script-open.test.tsx`, `foreign-open.browser.test.tsx` (the
   first two) and `drawer-swipe-lifecycle.test.tsx` (the last).
+
+## 2026-12-27, #293: the event log beyond the overlays (design, proposed)
+
+Follow-up of #288 and #299. Notes: `memo/architect/293-notes.md`. **Status: proposed.** The
+rules are written on master (conventions decision 15, 16.1 to 16.5, new 16.7 and 16.8;
+`internal-hooks.md` 3.4; `testing.md` 10.1 "Event log"; one sentence each in `accordion.md` 2.1
+and `collapsible.md` 2.1). Nothing is implemented: `EventLogProviderProps` has no `typedValues`,
+`EventLogEntry` no `added` / `removed`, and only the nine overlay owners emit. The questions at
+the end are the user's.
+
+### The user's decisions (2026-12-06, in #293), applied
+
+- **The root rule.** An entry belongs to the component, with no `part` field. 16.5 now opens
+  with it.
+- **A continuous control logs the commit only, one entry per gesture** (Slider, NumberField,
+  and TextField, whose only action is the commit).
+- **Pure triggers are not logged now, and the door stays open.** 16.5 says "not in this phase;
+  a later entry kind may cover them" and names the open question (how a trigger is named
+  without a part field). 16.2 item 5 now says what a later kind may lack (`state`, `value`),
+  which fields every kind has (`component`, `scope`), and that a consumer checks `kind` first:
+  a kind added as a union member then breaks no code that did.
+
+### Decided by the architect within that direction
+
+1. **Coverage is "every `<state>ChangeAction` and `<state>CommitAction`"**, 22 rows in 16.5,
+   found by listing every `default<State>` prop and every action prop in `packages/ui/src`.
+   Two states with a controlled prop are deliberately out: OTPField's `value` and Combobox's
+   `inputValue`. Both are fact handlers called per keystroke, so by the commit rule they are
+   steps; OTPField's commit is `completeAction`, which the user filed with the pure triggers,
+   and a Combobox's text has no commit. Side effect: no entry can carry a one-time code or a
+   search text, with or without an opt-in. TagGroup's `removeAction`, a toast and Tooltip are
+   out with the reasons in 16.5's second table.
+2. **All non-overlay entries are requests in library mode.** None of these states has a fact
+   handler: a form reset, a find-in-page reveal and a value found at mount are `"platform"`
+   requests already (2.1's test), so they are `"platform"` request entries, the same shape as
+   a popup found open at hydration. The only new facts are the JS-free ones (item 7).
+3. **`value` is what the action receives; a set-valued entry adds `added` and `removed`.** The
+   whole next value keeps one rule for every state ("the action's first argument"). The diff
+   is added because "which item did the user toggle" is the analytics question and the
+   `details` already hold both arrays, so the entry shares them at no cost; without them a
+   consumer would diff two consecutive entries, which fails as soon as a controlled parent
+   changes the value in between. Present exactly when the action's `details` have them, so
+   also for `exclusive` Accordion and ToggleGroup. Additive: an overlay's entry is unchanged.
+4. **Items.** A Root-owned set names its items in the value (Accordion, ToggleGroup,
+   CheckboxGroup, Tree's `open`); no provider is needed. An item that owns its state
+   (`NavigationMenu.Item`, `Menu.CheckboxItem`) is labelled by an `id`-only provider, the
+   submenu rule of #299. An `item` field was not added: `NavigationMenu.Item` and
+   `Menu.CheckboxItem` have no `value` prop to fill it with, and it would be a part field
+   under another name.
+5. **Privacy (16.7).** The line is who wrote the value. Chosen values (booleans, item values
+   the app wrote in its JSX, a Slider's number) are carried: the developer can list everything
+   the log can hold by reading their own code. Typed values (TextField, NumberField) are
+   withheld as an absent `value` key, and an `EventLogProvider` with the new `typedValues`
+   prop turns them on for the controls below it. A password, a one-time code and a card field
+   (`type="password"`, or `autocomplete` with `current-password`, `new-password`,
+   `one-time-code`, `cc-number`, `cc-csc`) are never carried, opt-in or not.
+   - The opt-in is on a provider around the control, not on the listener: a listener at the
+     root asking for typed values would get every text in the app. Not on the part either
+     (16.1: no part has a prop for the log).
+   - NumberField is typed although its value is a number: people enter card numbers, phone
+     numbers and salaries in number fields. Slider is chosen: its range is the app's.
+   - No prop withholds chosen values. `onEvent` is a filter with `scope` in hand, and a
+     default with no values at all would make the log unable to say which tab was picked.
+     This is question 1.
+   - Nothing derived from withheld text is logged (no length: it would leak a password's).
+6. **No outcome entries, and no entry for a revert** (16.2 item 4). An outcome exists only
+   where an action or a controlled parent decides it; that code is the app's and is already
+   awaited, so logging there costs nothing, which is not true of a request (the reason the log
+   exists). Outcome entries would also need an id to pair them with their request and rules
+   for superseded requests. `kind` can still grow.
+7. **JS-free Collapsible and Accordion log facts (16.8)**, as the JS-free overlays do since
+   #299: otherwise removing `defaultValue` from an Accordion would silently remove it from the
+   log. One fact per `<details>` toggled; an Accordion's has the item in `added` or `removed`
+   and no `value` (React holds no set there, and reading one from the DOM needs a registry the
+   mode does not have). `"activate"` for the item's own Trigger, `"platform"` otherwise,
+   including the item an exclusive group closed. The listeners exist only under a provider, so
+   "nothing runs on toggle" stays true without one. This differs from 16.6 item 7 (the Popup's
+   listeners do not depend on the provider) because the Popup had the listeners already.
+8. **One mechanism: `useControllableAction`'s `dispatch`** (`internal-hooks.md` 3.4). Every
+   non-overlay request goes through it, urgent, awaited or stateless, so one emit at its top
+   covers all 22 rows, steps are excluded for free (`useStepCommit` sends them through
+   `useActionTrigger`), and no component file emits. The overlays keep their two emit points in
+   `useOverlayRoot`.
+9. **No breaking change.** `typedValues`, `added` and `removed` are additions; `component` and
+   `state` were already `string`. One documented sentence changes meaning: "a consumer that
+   counts opens reads `value === true`" still holds, but `state: "open"` is no longer always a
+   boolean (`Tree`).
+
+### Alternatives rejected
+
+| Alternative | Why not |
+| --- | --- |
+| No `value` on any form control by default | Safe, but the log could not say which option was picked, and every app would opt in at the root, which is the unsafe default again with one more step. Question 1. |
+| A three-level `values` prop (`"none"` / `"chosen"` / `"all"`) | `"none"` is a filter `onEvent` already is; one boolean says the one thing a handler cannot do (get a withheld value). |
+| The opt-in on the listening provider | Delivers every typed text below the listener. |
+| A marker such as `redacted: true` | An absent key already says it, since no state's value is `undefined`. |
+| Per-keystroke facts for OTPField and Combobox text, without `value` | Steps; hundreds of entries that say "something was typed". |
+| An entry at `completeAction` | The user filed it with the pure triggers. |
+| `added` / `removed` only, no `value`, for sets | Two shapes of entry by cardinality; a consumer of a single-or-multiple component would branch. The cost of the array is paid only under a listening provider. |
+| An emit call in each component | 20 call sites to keep in step with the dispatch; the hook already is the one place. |
+| Deriving the names from the hook's `warn` option (`"Select.Root"` to `"Select"`) | Works today for every call site, but ties a public string to a warning's wording; an explicit `log` option also carries the class and the value mapping. |
+
+### Implementation plan
+
+1. `internal/types.ts`: `EventLogEntry` gains `added?` and `removed?` (`readonly string[]`);
+   JSDoc of `value` and `state` per 16.2. `event-log-provider.tsx`: `typedValues?: boolean`;
+   `EventLogNode` gains `typedValues: boolean` (the prop, else the parent's, else `false`),
+   in the memo's dependencies.
+2. `internal/action/event-log.ts`: `emitEventLog` takes the value lazily (a function called
+   once, only when a handler is found) and optional `added` / `removed`; the entry omits the
+   keys that are absent. The overlay call sites pass their boolean as before.
+3. `useControllableAction`: option `log?: { component, state, typed?: boolean, secret?: () =>
+   boolean, value?: (next: T) => unknown }`; `use(EventLogContext)`; the emit as the first
+   statement of `dispatch`. `typed` states pass no value unless `node.typedValues` and not
+   `secret()`. `useOverlayRoot` passes no `log`.
+4. Call sites pass `log`: Collapsible, Accordion (open set to `string[]` or `string | null`),
+   Tabs, Toggle, ToggleGroup, `useCheckableInput` (Checkbox, Switch), CheckboxGroup,
+   RadioGroup, Select, `useMultipleSelection` (`[...next]`) and the single-mode hooks of
+   Combobox, Listbox, Tree and Grid, Tree's `open`, Grid's `sort`, `Menu.CheckboxItem`,
+   `Menu.RadioGroup`, `useStepCommit`'s commit state (Slider, NumberField), TextField.
+5. Paths that skip `dispatch` today because there is no action must still log: TextField's
+   invalid draft with no commit action (`text-field.tsx`, the `!hasAction` return before the
+   stateless dispatch) and NumberField's `commitStateless`. Call `dispatch` (it returns after
+   the emit when there is no action) rather than emitting in the component. Then check every
+   `dispatch(` call site once for the reverse: a dispatch that is not a call of the action.
+6. `secret` for TextField and NumberField: read `type` and `autocomplete` from the input
+   element at the commit.
+7. JS-free details (16.8): `Collapsible.Root` and `Accordion.Item` in JS-free mode, under a
+   non-null context only: `toggle` and `click` listeners on the `<details>`, the last-logged
+   state in a ref, the mount check in a layout effect.
+8. Docs: the event log page (coverage tables, `typedValues`, the privacy section first, the
+   large-set note, the Accordion both-modes note), a line on each covered component's page,
+   the agent skill. JSDoc of `EventLogProviderProps` and `EventLogEntry`.
+
+Suggested order: 1 to 3 with Checkbox and Listbox as the first two owners; then 4 and 5; then
+6; then 7 (browser tests); docs last.
+
+### Test plan
+
+`testing.md` 10.1 "Event log" has the rows. In short: per state, one request per dispatch with
+the documented shape, before the action, with and without it, not held by an unrelated pending
+action; attempts (reject, `keepDraft`, not adopted) add nothing; resets and mount values are
+`"platform"`; one entry per gesture for Slider, NumberField and TextField; typed values absent
+by default, present under `typedValues`, never for the secret inputs; nothing from OTPField,
+Combobox text, TagGroup, Button, a toast; JS-free `<details>` facts in three engines; one
+context read for a 3,000-option Listbox and no entry object without a listener.
+
+### Not verified
+
+- That every `dispatch` call is a call of the action: read for Accordion, Tabs, Collapsible,
+  TextField and `useStepCommit`, assumed for the rest (plan step 5).
+- The order in which a browser fires the two `toggle` events of an exclusive `name` group; the
+  rule only says "the browser's order".
+- The cost statements are by construction, not measured.
+- The five `autocomplete` tokens are a judgement, not a standard's list.
+
+### Questions for the user
+
+1. Chosen values (which option, which rows, checked or not) are carried by default, and the
+   app filters in `onEvent`. Recommended. Alternative: no value on any form control unless a
+   provider opts in.
+2. `typedValues` on a provider around the control as the way to log typed text.
+   Recommended. Alternative: no opt-in in this phase (typed text is never in an entry).
+3. A password, one-time code or card field is never carried, with no override. Recommended.
+   Alternative: `typedValues` overrides it.
+4. OTPField and a Combobox's typed text log nothing at all. Recommended. Alternative: one
+   entry without a value when an OTPField's code completes.
+5. A JS-free Accordion and Collapsible log their toggles as facts, with listeners only under a
+   provider. Recommended. Alternative: they log nothing unless given `defaultValue` /
+   `defaultOpen`.

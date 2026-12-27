@@ -107,7 +107,8 @@ renders
 ```
 
 The browser handles click, Enter, Space, find-in-page, `::details-content` and `:open`. The one
-JS behaviour left after hydration is `disabled` (section 6).
+JS behaviour left after hydration is `disabled` (section 6). Under an `EventLogProvider` the
+Root also logs its toggles as facts, and writes no state (conventions 16.8).
 
 **A Collapsible that starts open is in library mode.** `defaultOpen` selects library mode, so
 `<Collapsible.Root defaultOpen>` server-renders `<details open>`, toggles natively before and
