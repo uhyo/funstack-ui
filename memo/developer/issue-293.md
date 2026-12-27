@@ -13,8 +13,9 @@ Design: conventions 16.5, 16.7, 16.8. Measurements and amended rules: the CHANGE
   the event and `defaultPrevented` is read at the `toggle`: React's root listener runs later.
 - Mutation script and benchmark: session scratchpad `bench293` (`mut.py`, `entry.tsx`, `run.mjs`).
   Browser failures are on stderr, so a script that reads only stdout reports false survivors.
-- jsdom printed React's "called use() to suspend in a previous render but did not call use()"
-  once in one full run. Not seen in four later full runs here or two on master; not explained.
+- React's "called use() to suspend in a previous render" in the jsdom output is from a suspending
+  test of `tree.test.tsx`, on master too. The default local reporter hides console output; run
+  through turbo to see it.
 
 ## Final report
 
@@ -33,7 +34,7 @@ the ref attaches; a cancelled press is read at the `toggle`; the state rows are 
 **Privacy.** `event-log-privacy.test.tsx`: keys absent (own keys compared), text searched for in the
 whole entry; resets, mount values, custom text, picks and removed chips of a Combobox, inherited
 and switched-off `typedValues`, `type="password"`, the five tokens, a shown password with its
-token. 26 of 26 mutations killed (17 on withholding, 9 on the emit and the `<details>` facts).
+token. 26 of 26 mutations killed (18 on withholding, 8 on the emit and the `<details>` facts).
 
 **Findings to know.**
 - A "create new" option (docs recipe) has the query in its `value`: chosen, so logged. Documented.
@@ -46,3 +47,6 @@ token. 26 of 26 mutations killed (17 on withholding, 9 on the emit and the `<det
 **Behaviour change for apps with a provider**: entries for `value`, `checked`, `pressed`,
 Collapsible's and Tree's `open` (an array), chosen values included; Combobox and MultiSelect picks
 log `value` besides `open`; JS-free Accordion and Collapsible get listeners.
+
+**CI**: run 52117624180 on 7f571502, green (ci, chromium, firefox, webkit). Later commits on the
+branch change only this file and the CHANGELOG.

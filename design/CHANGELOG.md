@@ -25905,3 +25905,8 @@ The minified bundle of that benchmark grew from 297,986 to 299,179 bytes.
 **Behaviour change for apps with an `EventLogProvider`**: they now receive entries for `value`,
 `checked`, `pressed`, a Collapsible's `open` and a Tree's `open` (an array), chosen values
 included, and a pick in a Combobox or MultiSelect logs `value` besides `open`.
+
+## 2026-12-27, #293: the toggle order in WebKit (addendum)
+
+Verified in CI (run 52117624180): WebKit too fires the opened item's `toggle` first and then the
+closed one's, as Chromium and Firefox do.
