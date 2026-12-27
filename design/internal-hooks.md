@@ -76,7 +76,7 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   owner is connected (`useConnected`); a superseded one, or the latest once the owner is gone,
   goes to `reportDropped` (`internal/action/report-dropped.ts`). The hook holds no error state, so it
   has no ordering constraint against `useTransition` and takes no capture option.
-- **The event log** (conventions 16; the rows beyond the overlays are proposed, #293).
+- **The event log** (conventions 16).
   `dispatch` is the one place a request of a non-overlay state is logged: its first statement,
   before the path is chosen, emits the `"request"` entry, so the urgent path, the awaited path
   and a stateless dispatch (with or without an action) are all covered by one call, and no

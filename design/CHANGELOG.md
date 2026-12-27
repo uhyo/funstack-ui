@@ -25836,3 +25836,22 @@ is implemented.
   text a user wrote earlier logs it on a pick (16.7 item 5).
 - Implementation plan step 3: the `typed` flag of the `log` option is read per dispatch for
   Combobox (the prop, from the last committed render), and `added` / `removed` follow it.
+
+## 2026-12-27, #293: the event log beyond the overlays, accepted
+
+Decided by the user: all five recommendations of the two entries above. The design is
+**accepted**; the rules do not change, only their status wording (conventions decision 15 and
+16.5, `internal-hooks.md` 3.4, `testing.md` 10.1 no longer say "proposed"). Implementation
+starts from bef40a91 (`dev-293`); until it lands, only the nine overlay owners emit.
+
+1. Chosen values (which option, which rows, checked or not) are carried by default; an app
+   that must not send some of them filters in `onEvent` by `scope`. Not taken: no value on
+   any form control unless a provider opts in.
+2. `typedValues` on a provider around the control is the way to log typed text (TextField,
+   NumberField, a Combobox with `allowCustomValue`). Not taken: no opt-in in this phase.
+3. A password, one-time-code or card field is never carried, and nothing overrides it. Not
+   taken: `typedValues` overriding it.
+4. OTPField and a Combobox's input text log nothing. Not taken: one entry without a value when
+   an OTPField's code completes.
+5. A JS-free Collapsible and Accordion log their toggles as facts, with listeners only under a
+   provider. Not taken: no entries unless the Root is given `defaultOpen` / `defaultValue`.
