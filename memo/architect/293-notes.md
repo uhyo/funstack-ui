@@ -31,7 +31,9 @@ questions for the user are at the end of the changelog entry.
 - `useOverlayRoot` calls `useControllableAction` too: it must not get a `log`, or opens are
   logged twice.
 - TextField passes `type` through (`password` does not warn), so a password TextField exists.
-- Combobox has no custom (typed) value: its `value` is always an option's.
+- Combobox has `allowCustomValue` (`details.custom`): its `value` can be typed text. The first
+  version of the design missed it (a case-sensitive grep for `customValue`); corrected the same
+  day, the whole Root is typed when the prop is set.
 
 ## Thinking kept out of the documents
 

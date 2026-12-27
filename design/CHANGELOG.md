@@ -25809,3 +25809,30 @@ context read for a 3,000-option Listbox and no entry object without a listener.
 5. A JS-free Accordion and Collapsible log their toggles as facts, with listeners only under a
    provider. Recommended. Alternative: they log nothing unless given `defaultValue` /
    `defaultOpen`.
+
+## 2026-12-27, #293: a Combobox with `allowCustomValue` is typed (correction)
+
+Corrects the entry above (decision 5 and decision 1's "no entry can carry a search text"),
+found by the product owner in review: the design classed every `value` picked from items as
+chosen, but `Combobox.Root` with `allowCustomValue` commits text the user typed
+(`details.custom: true`), in single and multiple mode, and would have logged it by default.
+The architect had searched the source for the prop under a wrong name. Still proposed; nothing
+is implemented.
+
+**Amended: conventions 16.5 (the Combobox row), 16.7 items 1, 4 and 5, the JSDoc of `added` /
+`removed` in 16.2; `testing.md` 10.1 "Event log".**
+
+- **The whole Root is typed when the prop is set** (the product owner's preference, adopted):
+  every `value` entry withholds `value`, `added` and `removed`, a pick of an option included.
+  Per-value matching was rejected: the class would not be readable from the JSX, a removed
+  chip can be custom text no option matches, and marking one value as an option says the rest
+  were typed. `typedValues` turns the three fields on; the secret rule applies to its input.
+- **Checked for other typed paths, none found**: `allowCustomValue` and `details.custom` exist
+  in Combobox only (MultiSelect, Listbox, Tree and Grid have neither); a TagGroup holds no
+  value and has no entry, and chips in a Combobox are that Combobox's `value`; a Select the
+  browser autofills, a radio or checkbox group restored at mount and a form reset arrive at a
+  value one of the control's own items has. Read from the source and the rules, not tested.
+- **Stated, not changed**: an item's `value` prop is the app's, so a list keyed by names or by
+  text a user wrote earlier logs it on a pick (16.7 item 5).
+- Implementation plan step 3: the `typed` flag of the `log` option is read per dispatch for
+  Combobox (the prop, from the last committed render), and `added` / `removed` follow it.

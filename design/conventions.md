@@ -4566,9 +4566,9 @@ interface EventLogEntry {
    * item's value or `null`, an array of them, a number. Absent when it is withheld (16.7).
    */
   readonly value?: unknown;
-  /** A set-valued state only: the items this change added (2.2). */
+  /** A set-valued state only: the items this change added (2.2). Absent when withheld (16.7). */
   readonly added?: readonly string[];
-  /** A set-valued state only: the items this change removed (2.2). */
+  /** A set-valued state only: the items this change removed (2.2). Absent when withheld (16.7). */
   readonly removed?: readonly string[];
   /** Why (2.2). */
   readonly reason: ChangeReason;
@@ -4753,7 +4753,7 @@ fact handler, so in library mode none has a `"fact"` entry.
 | `RadioGroup` | `value` | `RadioGroup.Root` `valueChangeAction` | `string \| null` | |
 | `Select` | `value` | `Select.Root` `valueChangeAction` | `string` | |
 | `MultiSelect` | `value` | `MultiSelect.Root` `valueChangeAction` | `string[]` | yes |
-| `Combobox` | `value` | `Combobox.Root` `valueChangeAction` | `string \| null`; `"multiple"`: `string[]` | `"multiple"` only |
+| `Combobox` | `value` | `Combobox.Root` `valueChangeAction` | `string \| null`; `"multiple"`: `string[]`. With `allowCustomValue`: typed (16.7), all three fields only when asked for | `"multiple"` only |
 | `Listbox` | `value` | `Listbox.Root` `valueChangeAction` | `string \| null`; `"multiple"`: `string[]` | `"multiple"` only |
 | `Tree` | `value` | `Tree.Root` `valueChangeAction` | `string \| null`; `"multiple"`: `string[]` | `"multiple"` only |
 | `Tree` | `open` | `Tree.Root` `openChangeAction` | `string[]` (the open branches) | yes |
@@ -4912,8 +4912,8 @@ part of the contract, and the default is what a developer can check by reading t
 
    | Class | States | `value` |
    | --- | --- | --- |
-   | **Chosen**: the value is one the app's code wrote, or a number in a range it set | Every state of 16.5 but the two below: `open`, `checked`, `pressed`, `sort`, every `value` picked from items (their `value` props), a Slider's number | Carried |
-   | **Typed**: the user typed the value | `TextField`'s `value`, `NumberField`'s `value` | Withheld; carried under a provider with `typedValues` |
+   | **Chosen**: the value is one the app's code wrote, or a number in a range it set | Every state of 16.5 but those below: `open`, `checked`, `pressed`, `sort`, every `value` that can only be an item's `value` prop, a Slider's number | Carried |
+   | **Typed**: the user typed the value, or may have | `TextField`'s `value`, `NumberField`'s `value`, the `value` of a `Combobox.Root` with `allowCustomValue` | Withheld, with `added` and `removed`; carried under a provider with `typedValues` |
    | **Secret** | A typed state whose input is a password, a one-time code or a payment-card field (item 4) | Never carried |
 
    The line is who wrote the value. A chosen value is a string from the app's own source, so
@@ -4921,6 +4921,17 @@ part of the contract, and the default is what a developer can check by reading t
    is whatever the user types: a name, an address, a password in the wrong field. A NumberField
    is typed too (a card number, a phone number, a salary), though its value is a number; a
    Slider is not, because its range and steps are the app's.
+
+   **A Combobox with `allowCustomValue` is typed as a whole**: its `value` can be text the
+   user typed (`details.custom`), in single and in multiple mode, so every `value` entry of
+   that Root withholds `value`, `added` and `removed`, also for a pick of an option, a removed
+   chip, a reset and a value found at mount. The class follows the prop, read at the dispatch,
+   and not the single value: whether a Root's values are logged is then visible in its JSX, a
+   removed chip may be custom text that no option matches any more, and "this one was an
+   option" would itself tell what the others were. Its `open` entries are unchanged. No other
+   state of 16.5 can hold typed text: a Select the browser autofills, a group restored at
+   mount and a form reset can only arrive at a value one of the control's own items has, and
+   a TagGroup holds no value and has no entry.
 2. **A withheld value is an absent `value` key.** The entry still says that the control was
    committed, with `reason` and `scope`. Nothing derived from the text is in it either: no
    length, no "empty" flag, no `valid`. No state of 16.5 has `undefined` as a value (none
@@ -4934,8 +4945,8 @@ part of the contract, and the default is what a developer can check by reading t
    so every `onEvent` above receives the same entry. No part has a prop for it (16.1). The
    alternative, an `onEvent` that asks for typed values, would deliver every text below the
    listener, which at the root is every text in the app.
-4. **Secrets are not opted in.** Under `typedValues` a TextField or a NumberField still
-   withholds its value when, at the commit, its input has `type="password"`, or its
+4. **Secrets are not opted in.** Under `typedValues` a TextField, a NumberField or a Combobox
+   with `allowCustomValue` still withholds its value when, at the commit, its input has `type="password"`, or its
    `autocomplete` attribute has one of the tokens `current-password`, `new-password`,
    `one-time-code`, `cc-number`, `cc-csc`. There is no prop that overrides this: an app that
    wants such a value reads it in its own `valueCommitAction`. A password field with a "show"
@@ -4943,7 +4954,9 @@ part of the contract, and the default is what a developer can check by reading t
    `autocomplete` token (which they should for password managers anyway) and not to put
    `typedValues` around it. `OTPField` has no entry at all (16.5).
 5. **Chosen values can be personal data too** (a diagnosis in a RadioGroup, the user id of an
-   assignee in a Combobox, the selected rows of a Grid). The library cannot tell; the app can,
+   assignee in a Combobox, the selected rows of a Grid), and an item's `value` prop is the
+   app's to choose: a list whose items are keyed by a name or by text a user wrote earlier
+   logs that text when an item is picked. The library cannot tell; the app can,
    and it removes what it must in `onEvent`, where every entry carries the `scope` to decide
    by: `if (entry.scope.includes("medical")) return;`. The docs page says this in its first
    section. There is no prop that withholds chosen values: a filter in `onEvent` does the
