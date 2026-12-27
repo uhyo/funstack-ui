@@ -42,9 +42,14 @@ token. 26 of 26 mutations killed (18 on withholding, 8 on the emit and the `<det
 - A "create new" option (docs recipe) has the query in its `value`: chosen, so logged. Documented.
 - `Combobox.Input` overwrites `type` and `autocomplete`: a secret declared there is not seen, and
   `typedValues` + `allowCustomValue` would log it. Documented ("never put it around a Combobox that takes a secret").
-- The class follows `allowCustomValue` at the dispatch: if an app turns the prop off while a
-  custom value is selected, a later entry carries that value.
+- A Combobox that has had `allowCustomValue` stays typed after the prop is turned off (a latch per
+  Root). A remounted Root starts anew.
 - A click on a text input inside a JS-free summary that toggles it is `"platform"`.
+
+**Review of 3819be05**: all five should-fix items and the three nits are taken (CHANGELOG "review
+fixes"). 10 of 10 further mutations killed (copies, wrapper, `<textarea>`, `cc-`, latch, an
+unlogged owner). The cost table was not measured again: the extra work is one copy of `added` and
+`removed` per logged change.
 
 **Behaviour change for apps with a provider**: entries for `value`, `checked`, `pressed`,
 Collapsible's and Tree's `open` (an array), chosen values included; Combobox and MultiSelect picks

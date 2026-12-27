@@ -52,7 +52,7 @@ export function EventLogPage() {
           ],
           [
             "**Secret**: a password, a one-time code or a card number",
-            'The value of a TextField or a NumberField whose input has `type="password"`, or has `current-password`, `new-password`, `one-time-code`, `cc-number` or `cc-csc` in `autocomplete`',
+            'The value of a TextField or a NumberField whose input has `type="password"`, or has one of these tokens in `autocomplete`: `current-password`, `new-password`, `one-time-code`, or any token that starts with `cc-`',
             "Never",
           ],
         ]}
@@ -124,7 +124,8 @@ export function EventLogPage() {
         <li>
           <strong>Keep it away from passwords.</strong> A password field with a "show" button is a
           text field while the password is shown. Give it its <code>autocomplete</code> token, which
-          password managers need too. Without the token, <code>typedValues</code> logs the password.
+          password managers need too. Without the token, the library does not recognize it, and{" "}
+          <code>typedValues</code> logs the password.
         </li>
         <li>
           <strong>Never put it around a Combobox that takes a secret.</strong> The password rule
@@ -144,7 +145,7 @@ export function EventLogPage() {
       <p>
         An <code>on*</code> handler such as <code>onOpenChange</code> makes nothing wait, but it
         hears only the closes that the browser performed, and most components have no such handler.
-        The event log hears every change.
+        The event log hears the opens too, and every <a href="#coverage">state in its tables</a>.
       </p>
       <p>
         An entry is a record, not a way to react to a change. To act when a popup opens, pass{" "}
@@ -171,7 +172,7 @@ export function EventLogPage() {
             type: "boolean",
             default: "the provider's above, `false` at the top",
             description:
-              "The entries from below have the text that the user typed ([Logging typed text](#typed-values)). A password, a one-time code or a card number in a TextField or a NumberField is never in an entry. Never set it around a Combobox that takes a secret.",
+              'The entries from below have the text that the user typed ([Logging typed text](#typed-values)). A TextField or NumberField that the library [recognizes as secret](#privacy) still has no value in its entries: its input has `type="password"`, or the `autocomplete` token of a password, a one-time code or a card. Never set it around a Combobox that takes a secret.',
           },
           { name: "children", type: "ReactNode", description: "The components to log." },
         ]}
@@ -311,9 +312,12 @@ export function EventLogPage() {
         </li>
         <li>
           <strong>
-            To count opened popups, check <code>value === true</code>.
+            To count opened popups, check <code>state</code>, <code>value</code> and{" "}
+            <code>component</code>.
           </strong>{" "}
-          The <code>open</code> of a Tree is a list.
+          A checked box and a pressed Toggle also have the value <code>true</code>. A Collapsible
+          also has the state <code>open</code>, but it is not a popup. The <code>open</code> of a
+          Tree is a list, so it is never <code>true</code>.
         </li>
       </ul>
 
@@ -324,6 +328,12 @@ export function EventLogPage() {
         and a submenu are each a <code>Menu.Root</code>, and a NavigationMenu logs for each{" "}
         <code>Item</code>.
       </p>
+      <p id="count-opens">To count how often popups are opened:</p>
+      <CodeBlock>{`function onEvent(entry: EventLogEntry) {
+  if (entry.state === "open" && entry.value === true && entry.component !== "Collapsible") {
+    analytics.count("popup-opened", entry.component);
+  }
+}`}</CodeBlock>
       <Table
         head={["kind", "Logged for", "value"]}
         rows={[
@@ -394,10 +404,16 @@ export function EventLogPage() {
         its Root has none of <code>open</code>, <code>defaultOpen</code>,{" "}
         <code>openChangeAction</code> and <code>onOpenChange</code>. For a NavigationMenu, this is
         decided on each <code>Item</code>. Popover, Dialog, AlertDialog, Drawer and NavigationMenu
-        have this mode. So do <a href="#js-free-details">Accordion and Collapsible</a>.
+        have this mode.
       </p>
       <p>
-        Under a provider, such a component logs what the browser did to its popup, once it has
+        A Collapsible is in JS-free mode when its Root has none of <code>open</code>,{" "}
+        <code>defaultOpen</code> and <code>openChangeAction</code>. For an Accordion, the props are{" "}
+        <code>value</code>, <code>defaultValue</code> and <code>valueChangeAction</code>. Their
+        entries are <a href="#js-free-details">described below</a>.
+      </p>
+      <p>
+        Under a provider, a popup in this mode logs what the browser did to it, once it has
         hydrated. Nothing else changes. It stays JS-free, and its content is still in the server
         HTML.
       </p>
@@ -410,8 +426,8 @@ export function EventLogPage() {
       <ul>
         <li>
           <strong>Every entry is a fact, also for an open.</strong> The browser opens and closes the
-          popup, so the library has no request to report. To count opens in both modes, check{" "}
-          <code>value === true</code> and ignore <code>kind</code>.
+          popup, so the library has no request to report. To count opens in both modes, use{" "}
+          <a href="#count-opens">the same check</a>, and ignore <code>kind</code>.
         </li>
         <li>
           <strong>The reasons are the same as in library mode:</strong>
