@@ -4,10 +4,11 @@
 // ends; the control must show what was asked for meanwhile, and the next request must build on it.
 // The saves are real pending actions, not a raised count: only then does React hold anything.
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { startTransition, useActionState, useLayoutEffect, useState } from "react";
+import { startTransition, useActionState, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { deferred } from "../../__tests__/helpers.js";
+import { ActionErrorProvider } from "../../action-error/index.js";
 import { Button } from "../../button/index.js";
 import { CheckboxGroup } from "../../checkbox-group/index.js";
 import { Dialog } from "../../dialog/index.js";
@@ -454,6 +455,179 @@ function randomOf(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+// #329 step 4: an older awaited dispatch asked for the same value as the request. That is no answer
+// of the parent's: taken as one, the next render showed the parent's old value.
+describe("a request for the value an older awaited dispatch asked for", () => {
+  function Scene({ first, save }: { first: Promise<void>; save: Promise<void> }) {
+    const [speed, setSpeed] = useState(1);
+    const [, rerender] = useState(0);
+    const calls = useRef(0);
+    const hook = useControllableAction<number, ActionDetails>({
+      controlled: speed,
+      defaultValue: undefined,
+      initialValue: 1,
+      action: (next) => {
+        if (calls.current++ === 0) return first;
+        startTransition(() => setSpeed(next));
+        return undefined;
+      },
+      warn: { component: "Owner", prop: "value" },
+      log: undefined,
+    });
+    return (
+      <ActionErrorProvider onError={() => {}}>
+        <Button action={() => save}>Save</Button>
+        <button
+          type="button"
+          onClick={({ nativeEvent }) => hook.dispatch(2, { event: nativeEvent })}
+        >
+          Two
+        </button>
+        <button type="button" onClick={() => rerender((n) => n + 1)}>
+          Again
+        </button>
+        <output data-pending={hook.pending}>{hook.optimistic}</output>
+      </ActionErrorProvider>
+    );
+  }
+
+  it("shows at every render until the parent's update lands, though the older one failed", async () => {
+    const first = deferred();
+    const save = deferred();
+    vi.spyOn(globalThis, "reportError").mockImplementation(() => {});
+    render(<Scene first={first.promise} save={save.promise} />);
+    const shown = () => screen.getByRole("status");
+    click("Save");
+    click("Two");
+    click("Two");
+    expect(shown()).toHaveTextContent("2");
+    click("Again");
+    expect(shown()).toHaveTextContent("2");
+    await act(async () => first.reject(new Error("no")));
+    click("Again");
+    expect(shown()).toHaveTextContent("2");
+    expect(shown()).toHaveAttribute("data-pending", "true");
+    await act(async () => save.resolve());
+    expect(shown()).toHaveTextContent("2");
+    expect(shown()).toHaveAttribute("data-pending", "false");
+  });
+});
+
+// #329 step 4: a controlled overlay whose parent leaves `open` as it was. The request stays on
+// screen while a save is pending, and the user can ask again.
+describe("a refused request of an overlay, during a save", () => {
+  type Answer = (next: boolean) => unknown;
+  function scene(initial: boolean, answer: Answer) {
+    const asked = vi.fn<Answer>(answer);
+    const save = deferred();
+    const ref: { current: HTMLDialogElement | null } = { current: null };
+    function Scene() {
+      const [open] = useState(initial);
+      return (
+        <>
+          <Button action={() => save.promise}>Save</Button>
+          <Dialog.Root open={open} openChangeAction={(next) => asked(next)} modal={false}>
+            <Dialog.Trigger>Edit</Dialog.Trigger>
+            <Dialog.Popup ref={ref}>
+              <Dialog.Title>Unsaved changes</Dialog.Title>
+              <Dialog.Close>Close</Dialog.Close>
+            </Dialog.Popup>
+          </Dialog.Root>
+        </>
+      );
+    }
+    render(<Scene />);
+    click("Save");
+    return { asked, save, dialog: () => ref.current! };
+  }
+
+  it("every later click on Close asks again; two clicks in one task ask once", async () => {
+    const { asked, save, dialog } = scene(true, () => undefined);
+    for (const times of [1, 2, 3]) {
+      act(() => {
+        button("Close").click();
+        button("Close").click();
+      });
+      expect(asked.mock.calls).toEqual(Array.from({ length: times }, () => [false]));
+    }
+    await act(async () => save.resolve());
+    expect(dialog().open).toBe(true);
+    expect(button("Edit")).toHaveAttribute("data-open", "");
+    click("Close");
+    expect(asked).toHaveBeenCalledTimes(4);
+    await act(async () => {});
+  });
+
+  it("not while React holds an answer the library cannot see coming: a second click asks nothing", async () => {
+    const save = deferred();
+    const asked = vi.fn();
+    function Scene() {
+      const [open, setOpen] = useState(true);
+      return (
+        <>
+          <button type="button" onClick={() => startTransition(() => save.promise)}>
+            Save
+          </button>
+          <Dialog.Root
+            open={open}
+            openChangeAction={(next) => (asked(next), setOpen(next))}
+            modal={false}
+          >
+            <Dialog.Popup aria-label="Edit">
+              <Dialog.Close>Close</Dialog.Close>
+            </Dialog.Popup>
+          </Dialog.Root>
+        </>
+      );
+    }
+    render(<Scene />);
+    // The app's own transition: not counted, so the close is held (conventions 2.3.1).
+    click("Save");
+    click("Close");
+    await act(async () => {}); // the action has settled, its transition has not committed
+    click("Close");
+    expect(asked).toHaveBeenCalledTimes(1);
+    await act(async () => save.resolve());
+    expect(asked).toHaveBeenCalledTimes(1);
+  });
+
+  it("nor for a popup that is hidden while the parent has not answered a dismissal", async () => {
+    const told = deferred();
+    const { asked, save, dialog } = scene(true, () => told.promise);
+    await act(async () => dialog().requestClose());
+    expect(dialog().open).toBe(false);
+    click("Close");
+    expect(asked).toHaveBeenCalledTimes(1);
+    await act(async () => told.resolve());
+    await act(async () => save.resolve());
+    expect(dialog().open).toBe(true);
+  });
+
+  it("not while the action asked is still unsettled; again once it has refused", async () => {
+    const confirm = deferred();
+    const { asked, save, dialog } = scene(true, () => confirm.promise);
+    click("Close");
+    click("Close");
+    expect(asked).toHaveBeenCalledTimes(1);
+    await act(async () => confirm.resolve());
+    click("Close");
+    expect(asked).toHaveBeenCalledTimes(2);
+    expect(dialog().open).toBe(true);
+    await act(async () => save.resolve());
+  });
+
+  it("a refused open: the script's next showModal() asks again", async () => {
+    const { asked, save, dialog } = scene(false, () => undefined);
+    for (const times of [1, 2]) {
+      act(() => dialog().show());
+      expect(asked.mock.calls).toEqual(Array.from({ length: times }, () => [true]));
+      expect(dialog().open).toBe(false);
+    }
+    await act(async () => save.resolve());
+    expect(button("Edit")).not.toHaveAttribute("data-open");
+  });
+});
 
 describe("random parents: adopt at once, adopt in a transition, refuse", () => {
   for (const kind of ["single", "set"] as const) {

@@ -30,8 +30,8 @@ export interface DialogOpenChangeDetails extends ActionDetails {
   readonly reason: ChangeReason;
   /**
    * On close: `dialog.returnValue`: the `value` of the Close button or the form submitter that
-   * closed it; for a fact (`onOpenChange`), what the browser left (`""` for Escape or a click
-   * outside, the argument of a script `close(value)`). On open: `undefined`.
+   * closed it; for a dismissal, what the browser left (`""` for Escape or a click outside, the
+   * argument of a script `close(value)`). On open: `undefined`.
    */
   readonly returnValue: string | undefined;
 }
@@ -54,8 +54,10 @@ export interface DialogRootState {
 export interface DialogRootProps {
   /**
    * Controlled open state. `undefined` means uncontrolled (and, with `defaultOpen`,
-   * `openChangeAction` and `onOpenChange` also absent, JS-free mode). A controlled Root needs
-   * `onOpenChange` too: the browser closes the dialog without asking (development warns).
+   * `openChangeAction` and `onOpenChange` also absent, JS-free mode). A controlled Root needs one
+   * callback: `openChangeAction={setOpen}` or `onOpenChange={setOpen}`, each alone, hears every
+   * change, also when the browser closes the dialog without asking (development warns when both are
+   * missing).
    */
   open?: boolean;
   /**
@@ -64,26 +66,28 @@ export interface DialogRootProps {
    */
   defaultOpen?: boolean;
   /**
-   * Requests only. Awaited for `true` (the dialog opens when it resolves and the content has
-   * rendered) and for a `false` the user asked a part for (`Dialog.Close`, a `Dialog.Form` submit
-   * or settled action, a foreign close command: the dialog closes with `details.returnValue` when
-   * it resolves, with a view transition if the Popup's `transition` is set; a controlled parent
-   * that keeps `open` vetoes it). Never called for a dismissal: that goes to `onOpenChange`. May be
-   * a Server Function. A rejection leaves `open` as it was and is reported to the nearest
-   * `ActionErrorProvider`.
+   * Requests. Awaited for `true` (the dialog opens when it resolves and the content has rendered)
+   * and for a `false` the user asked a part for (`Dialog.Close`, a `Dialog.Form` submit or settled
+   * action, a foreign close command: the dialog closes with `details.returnValue` when it resolves,
+   * with a view transition if the Popup's `transition` is set; a controlled parent that keeps
+   * `open` vetoes it). A dismissal goes to `onOpenChange`; without that prop it is told here
+   * (`false`, `"dismiss"`), in its event and not awaited: the dialog is closed already, so
+   * `details.reject()` does nothing. May be a Server Function. A rejection leaves `open` as it was
+   * and is reported to the nearest `ActionErrorProvider`.
    *
    * A `setState` placed after your own `await` is not a Transition update; wrap it in
    * `startTransition` (React limitation).
    */
   openChangeAction?: ChangeAction<boolean, DialogOpenChangeDetails>;
   /**
-   * Facts only: the dialog was closed without the library closing it (Escape, Android back, an
+   * Facts: the dialog was closed without the library closing it (Escape, Android back, an
    * assistive-technology dismiss, a click outside with `lightDismiss`, script `close()` /
-   * `requestClose()`). Always `false`, with `returnValue` as the browser left it. Called
-   * synchronously in the platform's `close` event, outside any Transition, and not awaited:
-   * nothing is pending and no view transition runs; the dialog is already closed and its
-   * committed state is already `false` (uncontrolled). A dismissal while a part's close is in
-   * flight is reported at once and supersedes that close.
+   * `requestClose()`). Called with `false` and the `returnValue` the browser left. On a controlled
+   * Root without `openChangeAction` it is also told each open a part asks for (`true`). Called
+   * synchronously in the platform's `close` event, outside any Transition, and not awaited: nothing
+   * is pending and no view transition runs; the dialog is already closed and its committed state is
+   * already `false` (uncontrolled). A dismissal while a part's close is in flight is reported at
+   * once and supersedes that close.
    *
    * Controlled: set your state **directly** here (`onOpenChange={setOpen}`), not in
    * `startTransition` and not after an `await`; a parent that keeps `open={true}` gets the
@@ -121,15 +125,15 @@ const closeDialog = (dialog: HTMLDialogElement, returnValue: string): void => {
  * Owns the ids, the mode, the open state and the context. Renders no DOM, so it has no `ref`,
  * `className` or `style`; `pending` is exposed through `children(state)` and the Trigger.
  *
- * Without `open`, `defaultOpen`, `openChangeAction` and `onOpenChange` the Dialog runs in
- * **JS-free mode**: the Trigger is a native `command="show-modal"` invoker and the browser owns
- * everything (an `EventLogProvider` above still logs each open and close, as facts, once
- * hydrated). With any of them it runs in **library mode**: opening is a request, a transition
- * (the Trigger shows `data-pending`, content renders from committed state, `showModal()` runs
- * when it has committed), and so is a close a part asks for (Close, Form, a foreign close
- * command: `openChangeAction(false)` is awaited, `close(returnValue)` runs when it has
- * committed). Dismissals (Escape, a click outside) are the browser's facts, reported to
- * `onOpenChange`.
+ * Without `open`, `defaultOpen`, `openChangeAction` and `onOpenChange` the Dialog runs in **JS-free
+ * mode**: the Trigger is a native `command="show-modal"` invoker and the browser owns everything
+ * (an `EventLogProvider` above still logs each open and close, as facts, once hydrated). With any
+ * of them it runs in **library mode**: opening is a request, a transition (the Trigger shows
+ * `data-pending`, content renders from committed state, `showModal()` runs when it has committed),
+ * and so is a close a part asks for (Close, Form, a foreign close command:
+ * `openChangeAction(false)` is awaited, `close(returnValue)` runs when it has committed).
+ * Dismissals (Escape, a click outside) are the browser's facts, told to `onOpenChange`, or to
+ * `openChangeAction` when it is the only callback.
  *
  * @see https://ui.funstack.work/components/dialog
  */
@@ -172,7 +176,7 @@ export function useDialogRoot(
     isShown: isDialogOpen,
     hide: closeDialog,
   });
-  const { mode, intended, latestInFlight, optimistic, requestClose: closeRoot } = root;
+  const { mode, latestInFlight, optimistic, wouldAsk, requestClose: closeRoot } = root;
 
   // The `returnValue` of a pending part-initiated close (design 2.3), handed to the apply
   // effect's `close()`. Stale once `true` is intended again (a vetoed close snapped back, or a
@@ -192,11 +196,11 @@ export function useDialogRoot(
   // records no `returnValue`.
   const requestClose = useCallback(
     (event: Event | undefined, reason: ChangeReason, returnValue: string): void => {
-      if (mode !== "library" || !intended()) return;
+      if (mode !== "library" || !wouldAsk(false)) return;
       closeReturnValue.current = returnValue;
       closeRoot(event, reason, returnValue);
     },
-    [mode, intended, closeRoot],
+    [mode, wouldAsk, closeRoot],
   );
 
   // Memoised: `root` changes only with the open state and pending, so the value changes only

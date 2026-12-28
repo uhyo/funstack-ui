@@ -408,19 +408,18 @@ export interface HoverCardRootState {
 }
 
 export interface HoverCardRootProps {
-  /** Controlled open state. A controlled Root needs `onOpenChange` too (conventions 3.9.13). */
+  /** Controlled open state. A controlled Root needs one of the two callbacks (conventions 3.9.13). */
   open?: boolean;
   /** Initial open state when uncontrolled. Shown after hydration. Default `false`. */
   defaultOpen?: boolean;
-  /**
-   * Requests only. Awaited for `true` when the user shows interest: the card appears when it
+  /** Requests. Awaited for `true` when the user shows interest: the card appears when it
    * resolves and the content has rendered. Called with `false` only to cancel an open that has
-   * not appeared yet (the user moved on). Never called for the close of a shown card. May be a
-   * Server Function. Rejections are reported (conventions 2.4).
+   * not appeared yet (the user moved on). Without `onOpenChange` it is told the
+   * close of a shown card too, not awaited (conventions 3.9.1). May be a Server Function. Rejections are reported (conventions 2.4).
    */
   openChangeAction?: ChangeAction<boolean, HoverCardOpenChangeDetails>;
-  /**
-   * Facts only: the card was closed (lost interest, Escape, a press outside). Always `false`.
+  /** Facts: the card was closed (lost interest, Escape, a press outside). A controlled Root without
+   * `openChangeAction` is told an open the user's interest asks for too (conventions 3.9.14).
    * Called synchronously, outside any Transition, not awaited. A controlled Root adopts it
    * directly (`onOpenChange={setOpen}`); a parent that keeps `open={true}` gets the card
    * re-shown.
@@ -679,7 +678,7 @@ card offers, the action buttons included, must also exist where the link leads. 
 this first.
 
 Development warnings (once per instance): the mounted Trigger is not focusable; a controlled
-Root without `onOpenChange` (conventions 3.9.13); a Popup or Trigger mounted without a Root
+Root with neither callback (conventions 3.9.13); a Popup or Trigger mounted without a Root
 (throws).
 
 **Touch.** The JS path ignores `pointerType === "touch"`, and a tap moves focus without
@@ -857,10 +856,10 @@ const [open, setOpen] = useState(false);
 `setOpen` in the action is a transition update, in the handler an urgent one (conventions
 3.9.1). Never wrap the handler's update in `startTransition`.
 
-A controlled HoverCard needs `openChangeAction` to open by interest: without it every open the
-Trigger asks for (hover, focus) is dropped, with the development warning of conventions 3.9.14
-once per Root, because the library cannot ask and cannot show a card whose content the parent
-has not mounted. `open` + `onOpenChange` alone is a card the parent opens itself.
+Either callback alone is enough (conventions 3.9.1, 3.9.14): `openChangeAction={setOpen}` is told the
+close too, and `onOpenChange={setOpen}` is told the open that hover or focus asks for. When the
+pointer leaves while the content of an adopted open is still loading, `onOpenChange(false)` takes the
+open back.
 
 ### 11.5 Both flags
 

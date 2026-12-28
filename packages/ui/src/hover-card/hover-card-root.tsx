@@ -44,30 +44,33 @@ export interface HoverCardRootState {
  */
 export interface HoverCardRootProps {
   /**
-   * Controlled open state. A controlled Root needs `onOpenChange` too: every close the user
-   * causes is a fact (development warns without it).
+   * Controlled open state. A controlled Root needs one callback: `openChangeAction={setOpen}` or
+   * `onOpenChange={setOpen}`, each alone, hears every change, also when the browser closes the card
+   * without asking (development warns when both are missing).
    */
   open?: boolean;
   /** Initial open state when uncontrolled. Shown after hydration, never in the server HTML. */
   defaultOpen?: boolean;
   /**
-   * Requests only. Awaited for `true` when the user shows interest: the card appears when it
-   * resolves and the content has rendered. Called with `false` only to cancel an open that has not
-   * appeared yet (the user moved on). Never called for the close of a shown card: that goes to
-   * `onOpenChange`. May be a Server Function. A rejection leaves the card closed and is reported to
-   * the nearest `ActionErrorProvider`. Content that fails to load needs an Error Boundary of its
-   * own inside the Popup.
+   * Requests. Awaited for `true` when the user shows interest: the card appears when it resolves
+   * and the content has rendered. Called with `false` only to cancel an open that has not appeared
+   * yet (the user moved on). The close of a shown card is a dismissal: it goes to `onOpenChange`;
+   * without that prop it is told here (`false`, `"dismiss"`), in its event and not awaited: the
+   * card is closed already, so `details.reject()` does nothing. May be a Server Function. A
+   * rejection leaves the card closed and is reported to the nearest `ActionErrorProvider`. Content
+   * that fails to load needs an Error Boundary of its own inside the Popup.
    *
    * A `setState` placed after your own `await` is not a Transition update; wrap it in
    * `startTransition` (React limitation).
    */
   openChangeAction?: ChangeAction<boolean, HoverCardOpenChangeDetails>;
   /**
-   * Facts only: the card was closed (lost interest, Escape, a press outside). Always `false`.
-   * Called synchronously in the closing `beforetoggle`, while the card is still shown, outside
-   * any Transition, not awaited. A controlled Root adopts it
-   * directly (`onOpenChange={setOpen}`); a parent that keeps `open={true}` gets the card
-   * re-shown. May return a promise; a rejection or a throw goes to `reportError`.
+   * Facts: the card was closed (lost interest, Escape, a press outside). Always `false`, except on
+   * a controlled Root without `openChangeAction`: it is also told an open the user's interest asks
+   * for. Called synchronously in the closing `beforetoggle`, while the card is still shown, outside
+   * any Transition, not awaited. A controlled Root adopts it directly (`onOpenChange={setOpen}`); a
+   * parent that keeps `open={true}` gets the card re-shown. May return a promise; a rejection or a
+   * throw goes to `reportError`.
    */
   onOpenChange?: UrgentChangeHandler<boolean, HoverCardOpenChangeDetails>;
   /**

@@ -26382,3 +26382,46 @@ Tests: `held-request.test.tsx` and `held-request.browser.test.tsx` use a real pe
 count, because only then does React hold anything: FUNSTACK Router, `startTransition`, a wrapped
 dispatch and an ordinary `setState`, on Toggle, Tabs, CheckboxGroup, Dialog, Popover and a Menu item,
 and 400 random sequences with parents that adopt, wait or refuse.
+
+## 2026-12-29, #329 step 4: one callback is enough for a controlled overlay, implemented
+
+`dev/329-4`. As designed in the entry "#329: good by default", with these amendments. "The design" is
+that entry and the text it amended.
+
+1. **A fact told to `openChangeAction` waits for the promise before it re-opens** (3.9.1, 3.9.4). The
+   design said that the promise is not awaited, and that a parent which sets its state after an
+   `await` gets the popup back until then. With one callback that is the ordinary
+   `async (open) => { await save(); setOpen(open) }`: on Escape the popup would have closed, come
+   back for the length of the save, and closed again. Now it stays hidden, and is shown again only if
+   the parent has answered and kept `open`. The promise is still not counted and nothing is pending.
+   Not taken: treating the fact as adopted (committed `false`), which unmounts the content that a
+   refusing parent brings back.
+2. **The callback runs in React's action scope for a fact** (3.9.1), so that a `useOptimistic` in it
+   does not log an error on Escape only.
+3. **`onOpenChange` alone is told a close before the popup was ever shown** (3.9.14 item 4). The
+   design said that nothing happens. The parent had adopted an open whose content was loading, so a
+   second click on the Trigger, or the pointer leaving a hover card's link, was lost and the popup
+   appeared anyway.
+4. **Asking again** (new 3.9.5.1). While another action is pending, a controlled Dialog whose parent
+   refused a close ignored every later click on Close until that action settled: the kept request
+   of step 3 counted as intended.
+5. **A form holds repeats while the close it asked for is awaited** (field-form.md 3.6).
+6. **When a kept request is answered** is judged by the controlled value, not by the value under an
+   older pending patch (`use-controllable-action.ts`). With an awaited change to X in flight and then
+   a synchronous one to X, whose parent used `startTransition`, the second lost its place on screen
+   when the first failed.
+
+The prototype called HoverCard's action twice around the focus return. That was an open and a fact,
+not one fact twice; each change is told once, and rows assert it for every owner.
+
+Known limits, not changed:
+
+- A parent that only starts a transition for a dismissal and returns nothing (a router that owns
+  `open`) may still see the popup come back until the transition lands (3.9.4).
+- A close that is refused synchronously while another action is pending holds a form's repeats
+  until that action settles.
+
+Existing rows that changed, by reason: the warning needs both callbacks missing (five rows); a
+controlled Root with `onOpenChange` alone is told an open instead of dropping it (five rows, the #256 and
+#325 rows about dropped opens); `openChangeAction` alone hears the dismissal (seven rows in HoverCard,
+Menu, Dialog and the layer gate).

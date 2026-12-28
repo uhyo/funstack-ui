@@ -139,8 +139,8 @@ committed content. One anatomy, two modes, chosen by the Root's props (research,
 | Content | Always mounted | Rendered from committed `open`; unmounted while closed unless `keepMounted` |
 | `data-open` on Trigger | **DOM-synced**: written from the `<dialog>`'s `toggle` event (reading `dialog.open`), as Popover's and NavigationMenu's Triggers do from their popup's (conventions 7.4), so `[data-open]` on a Trigger styles both modes. `state.open` stays `false` (conventions 4.1 rule 3) | optimistic, rendered |
 | `data-pending` on Trigger | never emitted (nothing pends) | emitted |
-| `openChangeAction` | n/a | requests only: awaited for `true` and for a part-initiated `false` |
-| `onOpenChange` | n/a | facts only: called synchronously for a dismissal, not awaited |
+| `openChangeAction` | n/a | requests: awaited for `true` and for a part-initiated `false`; told dismissals too when it is the only callback (conventions 3.9.1) |
+| `onOpenChange` | n/a | facts: called synchronously for a dismissal, not awaited; on a controlled Root without `openChangeAction` every change (conventions 3.9.14) |
 | Works before hydration | yes | the native open happens; the library reconciles on mount (2.4) |
 | `transition` (ViewTransition) on Popup | accepted, no effect, dev warning | yes |
 
@@ -378,8 +378,8 @@ non-modal dialog (`modal={false}`) is re-shown with `show()` without moving focu
 writes no `autofocus` and is `inert` for the duration of the call (unless the consumer set
 `inert`), so the dialog focusing steps focus nothing (conventions 3.9.4). It is **not a veto
 mechanism**: the user sees the dialog close and come back. The docs say so and recommend
-adopting a dismissal's `false` unconditionally (`onOpenChange={setOpen}`); a controlled Root
-without `onOpenChange` warns in development.
+adopting a dismissal's `false` unconditionally (`openChangeAction={setOpen}` or
+`onOpenChange={setOpen}`); a controlled Root with neither callback warns in development.
 
 **A controlled parent that refuses a part-initiated close** (keeps `open={true}` after a Close
 click, a Form submit or settle) gets a plain snap-back: nothing was closed, the Trigger's
@@ -700,20 +700,18 @@ export interface DialogRootProps {
    * cannot be server-rendered).
    */
   defaultOpen?: boolean;
-  /**
-   * Requests only. Awaited for `true` (the dialog opens when it resolves and the content has
+  /** Requests. Awaited for `true` (the dialog opens when it resolves and the content has
    * rendered) and for a `false` the user asked a part for (`Dialog.Close`, a `Dialog.Form`
    * submit or settled action, a foreign close command: the dialog closes with
    * `details.returnValue` when it resolves, with a view transition if `transition` is set; a
-   * controlled parent that keeps `open` vetoes it). Never called for a dismissal. May be a
-   * Server Function. Rejections are reported (conventions 2.4).
+   * controlled parent that keeps `open` vetoes it). Without `onOpenChange` it is
+   * told a dismissal too, not awaited (conventions 3.9.1). May be a Server Function. Rejections are reported (conventions 2.4).
    *
    * A `setState` placed after your own `await` is not a Transition update; wrap it in
    * `startTransition` (React limitation).
    */
   openChangeAction?: ChangeAction<boolean, DialogOpenChangeDetails>;
-  /**
-   * Facts only: the dialog was closed without the library performing the close (Escape,
+  /** Facts: the dialog was closed without the library performing the close (Escape,
    * Android back, a click outside, script). Called synchronously with `false`, outside any
    * Transition, not awaited; `details.returnValue` is the browser's (`""` for Escape). A
    * returned promise's rejection and a throw go to `reportError`. A controlled Root adopts it

@@ -280,7 +280,8 @@ Rules, which component docs cite instead of restating:
    user already intends: the latest in-flight dispatch's `next` if there is one, else the
    optimistic value. Always through `intendedValue(latestInFlight, optimistic)`, which checks the
    *dispatch* for null; `latestInFlight()?.next ?? optimistic` silently drops an in-flight
-   dispatch *to* `null` (RadioGroup's pending reset to "nothing checked"). Reading the DOM alone
+   dispatch *to* `null` (RadioGroup's pending reset to "nothing checked"). An overlay Root adds one
+   exception, asking a parent that refused again (overlay-open-state.md 3.9.5.1). Reading the DOM alone
    would lose a pending optimistic change. The comparison also makes the StrictMode double
    layout effect dispatch once.
 2. **One dispatch per state owner.** A single control dispatches for itself; a group's Root
@@ -452,6 +453,7 @@ packages/ui/src/internal/
     pending-actions.ts    # conventions 2.3.1: the count of awaited actions on globalThis; directive-free
     use-dispatch-check.ts # conventions 2.3.1: the development error for a useActionState dispatch passed as an action prop
     call-action.ts        # callAction: runs an action, settles its `details`, counts it while pending, and tells a refusal (`reject()`, `keepDraft()`, a rejection kept as a draft) from a failure; chainAction, a follow-up that stays synchronous after a synchronous action; ActionRefusal, failureOf; directive-free
+    tell-action.ts        # tellAction: calls `openChangeAction` with a fact (overlay-open-state.md 3.9.1): in the event, in React's action scope, not counted, `reject()` a no-op with a warning
     is-thenable.ts        # isThenable; directive-free
     report-dropped.ts     # section 2.4: reportDropped(error) -> global reportError, console.error fallback: `on*` handler errors, and action errors without a provider; directive-free
     use-connected.ts      # section 2.4: useConnected(), whether the owner's effects are connected; both hooks and Form.Root call it

@@ -342,15 +342,14 @@ export function describeOverlayEventLog<D extends OverlayDetailsLike>(
           expect(rows()).toEqual([fact("activate")]);
         });
 
-      it("an open requested there is dropped: no entry", async () => {
+      it("an open asked for there, told to onOpenChange, is exactly one request entry", async () => {
         const user = setupUser();
-        silenceErrors();
-        const { log } = logger();
+        const { log, rows } = logger();
         render(<Harness mode="handler-only" log={log} fact={() => {}} />);
         await user.click(trigger());
         await flushTasks(2);
-        expect(isOpen()).toBe(false);
-        expect(log).not.toHaveBeenCalled();
+        expect(isOpen()).toBe(true);
+        expect(rows()).toEqual([request(true, "activate")]);
       });
     });
 

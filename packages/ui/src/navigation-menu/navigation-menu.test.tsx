@@ -651,11 +651,13 @@ describe("NavigationMenu", () => {
       expect(warn).toHaveBeenCalledWith(expect.stringContaining("`keepMounted={false}`"));
     });
 
-    it("a controlled Item without onOpenChange names the panel", () => {
+    it("a controlled Item with neither callback names the panel", () => {
       const error = silenceErrors();
-      render(<Harness mode="controlled" factAdoption="omit" />);
+      render(<Harness mode="handler-only" factAdoption="omit" />);
       expect(error).toHaveBeenCalledWith(
-        expect.stringContaining("NavigationMenu.Item: `open` is set without `onOpenChange`"),
+        expect.stringContaining(
+          "NavigationMenu.Item: `open` is set without `openChangeAction` or `onOpenChange`",
+        ),
       );
       expect(error).toHaveBeenCalledWith(expect.stringContaining("this panel"));
     });

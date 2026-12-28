@@ -238,7 +238,7 @@ Popover's table (popover.md 2.8) applies to each Item. This component's rows:
 | Escape, a press outside (a right- or middle-click: its event), another panel opening | **`onOpenChange`** | `false` | `"dismiss"` |
 | Found open at hydration | `openChangeAction` | `true` | `"platform"` |
 
-A controlled Item needs `onOpenChange`, as every controlled overlay (conventions 3.9.13).
+A controlled Item needs one of the two callbacks, as every controlled overlay (conventions 3.9.13).
 
 ---
 
@@ -366,7 +366,7 @@ keys" line, `Item` and `List` included (conventions 1.5).
 
 Development warnings: a Popup that does not directly follow its Trigger; more than one Trigger
 or Popup in an Item; a Trigger or Popup outside an Item (throws: no context); Popover's
-warnings for a non-button Trigger, a controlled Item without `onOpenChange`, and `transition` /
+warnings for a non-button Trigger, a controlled Item with neither callback, and `transition` /
 `keepMounted` in JS-free mode.
 
 ---

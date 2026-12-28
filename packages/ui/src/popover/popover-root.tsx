@@ -45,8 +45,10 @@ export interface PopoverRootState {
 export interface PopoverRootProps {
   /**
    * Controlled open state. `undefined` means uncontrolled (and, with `defaultOpen`,
-   * `openChangeAction` and `onOpenChange` also absent, JS-free mode). A controlled Root needs
-   * `onOpenChange` too: the browser closes the popover without asking (development warns).
+   * `openChangeAction` and `onOpenChange` also absent, JS-free mode). A controlled Root needs one
+   * callback: `openChangeAction={setOpen}` or `onOpenChange={setOpen}`, each alone, hears every
+   * change, also when the browser closes the popover without asking (development warns when both
+   * are missing).
    */
   open?: boolean;
   /**
@@ -55,26 +57,29 @@ export interface PopoverRootProps {
    */
   defaultOpen?: boolean;
   /**
-   * Requests only. Awaited for `true` (the popover opens when it resolves and the content has
-   * rendered) and for a `false` the user asked a part for (Trigger, Close: the popover hides when
-   * it resolves, with a view transition if `transition` is set; a controlled parent that keeps
-   * `open` vetoes it). Never called for a dismissal: that goes to `onOpenChange`. May be a Server
-   * Function. A rejection leaves `open` as it was and is reported to the nearest
-   * `ActionErrorProvider`.
+   * Requests. Awaited for `true` (the popover opens when it resolves and the content has rendered)
+   * and for a `false` the user asked a part for (Trigger, Close: the popover hides when it
+   * resolves, with a view transition if `transition` is set; a controlled parent that keeps `open`
+   * vetoes it). A dismissal goes to `onOpenChange`; without that prop it is told here (`false`,
+   * `"dismiss"`), in its event and not awaited: the popover is closed already, so
+   * `details.reject()` does nothing. May be a Server Function. A rejection leaves `open` as it was
+   * and is reported to the nearest `ActionErrorProvider`.
    *
    * A `setState` placed after your own `await` is not a Transition update; wrap it in
    * `startTransition` (React limitation).
    */
   openChangeAction?: ChangeAction<boolean, PopoverOpenChangeDetails>;
   /**
-   * Facts only: the popover was closed without the library closing it (Escape, a click outside,
-   * a right- or middle-click outside, Android back, another top-layer element, script `hidePopover()`, a foreign invoker button,
-   * lost interest). Always `false`. Called synchronously in the platform's closing
-   * `beforetoggle` event, outside any Transition, and not awaited: nothing is pending and no view
-   * transition runs. The hide can no longer be stopped, but the popover is still shown (the
-   * platform has not restored focus yet), and the committed state becomes `false` in the commit
-   * that follows (uncontrolled). Nested popovers report innermost first, before any dialog closed
-   * by the same gesture. It may run inside a React commit: set state, do not call `flushSync`.
+   * Facts: the popover was closed without the library closing it (Escape, a click outside, a right-
+   * or middle-click outside, Android back, another top-layer element, script `hidePopover()`, a
+   * foreign invoker button, lost interest). Always `false`, except on a controlled Root without
+   * `openChangeAction`: it is also told each open a part asks for. Called synchronously in the
+   * platform's closing `beforetoggle` event, outside any Transition, and not awaited: nothing is
+   * pending and no view transition runs. The hide can no longer be stopped, but the popover is
+   * still shown (the platform has not restored focus yet), and the committed state becomes `false`
+   * in the commit that follows (uncontrolled). Nested popovers report innermost first, before any
+   * dialog closed by the same gesture. It may run inside a React commit: set state, do not call
+   * `flushSync`.
    *
    * Controlled: set your state **directly** here (`onOpenChange={setOpen}`), not in
    * `startTransition` and not after an `await`; a parent that keeps `open={true}` gets the
@@ -91,13 +96,13 @@ export interface PopoverRootProps {
  * `className` or `style`; `pending` is exposed through `children(state)` and the Trigger.
  *
  * Without `open`, `defaultOpen`, `openChangeAction` and `onOpenChange` the Popover runs in
- * **JS-free mode**: the Trigger is a native `popovertarget` invoker and the browser owns
- * everything (an `EventLogProvider` above still logs each open and close, as facts, once
- * hydrated). With any of them it runs in **library mode**: opening and the closes the user asks
- * a part for are requests, transitions through `openChangeAction` (the Trigger shows
- * `data-pending`, content renders from committed state, `showPopover()` / `hidePopover()` run
- * when the change has committed); dismissals are the browser's facts, reported to
- * `onOpenChange`.
+ * **JS-free mode**: the Trigger is a native `popovertarget` invoker and the browser owns everything
+ * (an `EventLogProvider` above still logs each open and close, as facts, once hydrated). With any
+ * of them it runs in **library mode**: opening and the closes the user asks a part for are
+ * requests, transitions through `openChangeAction` (the Trigger shows `data-pending`, content
+ * renders from committed state, `showPopover()` / `hidePopover()` run when the change has
+ * committed); dismissals are the browser's facts, told to `onOpenChange`, or to `openChangeAction`
+ * when it is the only callback.
  *
  * @see https://ui.funstack.work/components/popover
  */

@@ -158,6 +158,11 @@ export interface ControllableAction<T, Details extends ActionDetails> {
    * into native inputs includes it (as with `epoch`).
    */
   readonly writes: number;
+  /**
+   * The route of a failed action (conventions 2.4, `useActionErrorReport`), for an owner that calls
+   * its action outside a dispatch (an overlay Root that tells it a fact). Stable.
+   */
+  readonly report: (error: unknown) => void;
 }
 
 /** Per-dispatch options of `ControllableAction.dispatch`. Internal. */
@@ -308,10 +313,16 @@ function showControlled<T, Details>(
       if (!rebased) continue;
     }
     const next = applyChanges(value, [patch], reducer);
-    if (request !== undefined && sameValue(next, value)) {
+    if (
+      request !== undefined &&
+      !answered.includes(request) &&
+      sameValue(applyChanges(controlled, [patch], reducer), controlled)
+    ) {
       // The parent has the value (it adopted a slider's steps, or another update brought it).
+      // Compared with the parent's value: an older patch with the same value is no answer, it goes
+      // away when its action fails. The value still comes after the older patches.
       answered.push(request);
-      continue;
+      if (reducer !== undefined && !rebased) continue;
     }
     if (request !== undefined && !answered.includes(request)) waiting = true;
     value = next;
@@ -738,6 +749,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       adoptFact,
       epoch,
       writes: written,
+      report,
     }),
     [
       committed,
@@ -750,6 +762,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       adoptFact,
       epoch,
       written,
+      report,
     ],
   );
 }

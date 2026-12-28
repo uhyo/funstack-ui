@@ -820,4 +820,111 @@ describe.each([
     await flushTasks(3);
     expect(popup().open).toBe(true);
   });
+
+  // #329 step 4: the action is done, and the dialog waits for its own close.
+  describe("while the close it asked for is awaited", () => {
+    async function submitted(options: {
+      readonly autoReset?: boolean;
+      readonly whilePending?: "run";
+      /** The close's outcome, once `closing` has settled. */
+      readonly refuses?: boolean;
+    }) {
+      const closing = deferred();
+      const errors = errorProbe();
+      const action = vi.fn<(formData: FormData) => void>();
+      const asked = vi.fn();
+      function Scene() {
+        const [open, setOpen] = useState(true);
+        return (
+          <Overlay.Root
+            open={open}
+            openChangeAction={async (next) => {
+              asked(next);
+              await closing.promise;
+              if (!options.refuses) setOpen(next);
+            }}
+          >
+            <Overlay.Popup data-testid="popup">
+              <Overlay.Title>Rename</Overlay.Title>
+              <Overlay.Form
+                action={action}
+                render={
+                  <Form.Root
+                    autoReset={options.autoReset ?? true}
+                    whilePending={options.whilePending}
+                  />
+                }
+              >
+                <input aria-label="Title" name="title" />
+                <Form.Submit value="save">Save</Form.Submit>
+              </Overlay.Form>
+            </Overlay.Popup>
+          </Overlay.Root>
+        );
+      }
+      render(
+        <ErrorWatch probe={errors}>
+          <Scene />
+        </ErrorWatch>,
+      );
+      const user = setupUser();
+      await flushTasks(2);
+      await user.type(title(), "one");
+      await user.click(save());
+      await flushTasks(2);
+      expect(action).toHaveBeenCalledTimes(1);
+      expect(asked.mock.calls).toEqual([[false]]);
+      expect(popup().open).toBe(true);
+      return { user, action, asked, closing, errors };
+    }
+
+    it.each([
+      ["reset", true],
+      ["not reset", false],
+    ] as const)("a repeat runs nothing (the form was %s)", async (_label, autoReset) => {
+      const { user, action, asked, closing } = await submitted({ autoReset });
+      expect(title()).toHaveValue(autoReset ? "" : "one");
+      await user.click(save());
+      await user.type(title(), "{Enter}");
+      await flushTasks(2);
+      expect(action).toHaveBeenCalledTimes(1);
+      const dialog = popup();
+      await act(async () => closing.resolve());
+      await flushTasks(3);
+      expect(dialog.open).toBe(false);
+      expect(asked).toHaveBeenCalledTimes(1);
+    });
+
+    it('other data still runs, and so does a repeat with whilePending="run"', async () => {
+      const first = await submitted({});
+      await first.user.clear(title());
+      await first.user.type(title(), "two");
+      await first.user.click(save());
+      expect(first.action.mock.calls.map(([data]) => data.get("title"))).toEqual(["one", "two"]);
+      await act(async () => first.closing.resolve());
+      document.body.replaceChildren();
+      const second = await submitted({ whilePending: "run", autoReset: false });
+      await second.user.click(save());
+      expect(second.action).toHaveBeenCalledTimes(2);
+      await act(async () => second.closing.resolve());
+    });
+
+    it.each(["refused", "failed"] as const)(
+      "a close that is %s lets the next one run",
+      async (how) => {
+        const { user, action, closing, errors } = await submitted({
+          refuses: true,
+          autoReset: false,
+        });
+        const error = new Error("still open");
+        await act(async () => (how === "failed" ? closing.reject(error) : closing.resolve()));
+        await flushTasks(2);
+        expectReported(errors, ...(how === "failed" ? [error] : []));
+        expect(popup().open).toBe(true);
+        await user.click(save());
+        expect(action).toHaveBeenCalledTimes(2);
+        await flushTasks(2);
+      },
+    );
+  });
 });

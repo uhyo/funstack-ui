@@ -594,6 +594,14 @@ is announced instead (3.7).
     end its count as a pending action (conventions 2.3.1); every overlapping submission counts
     for itself. The submission itself always runs in the Form's transition, never in the event. A throw, a rejection and a framework's
     navigation error end it too. The record is a ref, so two submits in one task are one.
+  - *While the dialog around it is closing.* `Dialog.Form` (Drawer's and AlertDialog's too) asks for
+    its close when the action has settled, and an awaited `openChangeAction(false)` can keep the
+    dialog on screen after that. A repeat of the settled submission stays a duplicate until that
+    close ends (`holdRepeats` of the form context), so a click there does not save twice. The form
+    may have been reset meanwhile, so data that equals the form's data right after the reset is a
+    repeat too. A close that the parent refuses, or whose action fails, ends the hold, and the
+    submit button works again. As everywhere, other data runs, and `whilePending="run"` runs
+    everything. Nothing shows on the submit button for the hold: the Root's `data-pending` does.
   - *Before hydration* the browser submits, and nothing is ignored. A submission that React replays
     after hydration has no submit event for the Form to see: the Form takes its data from the
     form's status, and it is pending until that status ends.

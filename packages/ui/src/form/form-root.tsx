@@ -133,6 +133,10 @@ function newSubmission(event: SubmitEvent, previous: Submission | null): Submiss
 interface PendingRun {
   readonly id: number;
   readonly data: FormData | null;
+  /** It has settled: a repeat is ignored only while `holdRepeats` says so. */
+  over: boolean;
+  /** The form's data after the reset of its success: untouched, it is a repeat too. */
+  reset: FormData | null;
 }
 
 /** The id of a submission that React replayed at hydration; the Form's own are numbered from 1. */
@@ -214,20 +218,26 @@ export function FormRoot({
   const pendingRun = useRef<PendingRun | null>(null);
   // The user edited a control that the form data does not show (no `name`) since that submission.
   const editedUnnamed = useRef(false);
-  const begin = (run: PendingRun): void => {
-    pendingRun.current = run;
+  const begin = (id: number, data: FormData | null): void => {
+    pendingRun.current = { id, data, over: false, reset: null };
     editedUnnamed.current = false;
   };
   const release = (id: number): void => {
-    if (pendingRun.current?.id === id) pendingRun.current = null;
+    if (pendingRun.current?.id === id) pendingRun.current.over = true;
   };
-  /** A submit to ignore: it repeats the newest submission, which is pending. */
+  const heldBy = useRef<(() => boolean) | null>(null);
+  const holdRepeats = useCallback((isHeld: (() => boolean) | null): void => {
+    heldBy.current = isHeld;
+  }, []);
+  /** A submit to ignore: it repeats the newest submission, which is pending (or held). */
   const ignored = useLatest((event: SubmitEvent): boolean => {
-    const data = pendingRun.current?.data;
-    if (!guards || data == null || editedUnnamed.current) return false;
+    const run = pendingRun.current;
+    if (!guards || run === null || run.data === null || editedUnnamed.current) return false;
+    if (run.over && heldBy.current?.() !== true) return false;
     const { submitter } = event;
     if (submitter?.hasAttribute("formaction") === true) return false;
-    return sameData(data, new FormData(event.target as HTMLFormElement, submitter));
+    const data = new FormData(event.target as HTMLFormElement, submitter);
+    return sameData(run.data, data) || (run.reset !== null && sameData(run.reset, data));
   });
   // The newest submission without a promise whose transition has committed. Written in that
   // transition, so it always commits with the form's status, also if nobody saw that one begin.
@@ -325,7 +335,7 @@ export function FormRoot({
     current.intercepted = true;
     current.formData = formData;
     const id = ++latestRun.current;
-    begin({ id, data: formData });
+    begin(id, formData);
     // Always in the Form's transition, also while something is pending (conventions 2.3.1): a
     // `useActionState` dispatch must be called in one, and the Form cannot know that it has one.
     const run = async (): Promise<void> => {
@@ -401,6 +411,13 @@ export function FormRoot({
     announce(form, formMessages);
     if (autoReset && submission.current?.intercepted === true && !hasFormError(errors, error)) {
       form.reset();
+      const run = pendingRun.current;
+      if (run !== null) {
+        const { submitter } = submission.current.event as SubmitEvent;
+        const own =
+          submitter?.isConnected === true && (submitter as HTMLButtonElement).form === form;
+        run.reset = new FormData(form, own ? submitter : null);
+      }
     }
   }, [latest]);
 
@@ -411,7 +428,7 @@ export function FormRoot({
       setStatusPending(next);
       if (!next) uncount(REPLAYED);
       else if (submission.current === null) {
-        begin({ id: REPLAYED, data });
+        begin(REPLAYED, data);
         counts.set(REPLAYED, countPending());
       }
     },
@@ -445,6 +462,7 @@ export function FormRoot({
       refreshFields,
       failed,
       newestSubmission,
+      holdRepeats,
     }),
     [
       errors,
@@ -455,6 +473,7 @@ export function FormRoot({
       refreshFields,
       failed,
       newestSubmission,
+      holdRepeats,
     ],
   );
 

@@ -263,18 +263,20 @@ export function describeOverlayForeignOpen<D extends OverlayDetailsLike>(
       ]);
     });
 
-    it("no openChangeAction, controlled: dropped with the development error, no entry", async () => {
-      const error = silenceErrors();
+    it("no openChangeAction, controlled: told to onOpenChange, shown when it adopts; one request entry", async () => {
       const log = vi.fn<(entry: EventLogEntry) => void>();
       const fact = vi.fn<Action>();
       render(<Harness mode="handler-only" log={log} fact={fact} />);
       const event = await run(script);
       await flushTasks(2);
       expect(event.defaultPrevented).toBe(true);
-      expect(isOpen()).toBe(false);
-      expect(error).toHaveBeenCalledWith(expect.stringContaining("an open was requested"));
-      expect(log).not.toHaveBeenCalled();
-      expect(fact).not.toHaveBeenCalled();
+      expect(isOpen()).toBe(true);
+      expect(fact.mock.calls.map(([next, d]) => [next, d.reason, d.event])).toEqual([
+        [true, "platform", event],
+      ]);
+      expect(log.mock.calls.map(([e]) => [e.kind, e.value, e.reason])).toEqual([
+        ["request", true, "platform"],
+      ]);
     });
 
     for (const { name, open } of foreignOpens.byInvoker)

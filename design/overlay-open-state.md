@@ -67,7 +67,12 @@ dismissal urgently, in the fact's commit, exactly as `onOpenChange={setOpen}` do
 It is not a request:
 
 - nothing is pending or optimistic for it, and the popup is already closed;
-- a promise it returns is not awaited and does not count as pending (conventions 2.3.1);
+- a promise it returns is not awaited and does not count as pending (conventions 2.3.1). On a
+  controlled Root it is the parent's answer on its way: until it settles the popup is not shown
+  again (3.9.4);
+- its synchronous part runs inside React's action scope (`internal/action/tell-action.ts`), so the
+  callback's own `useOptimistic` may be set for a fact as for a request. The scope is not a
+  transition: a `setState` there is urgent;
 - `details.reject()` does nothing, with a development warning: a dismissal cannot be refused
   (a popup that must not be dismissed is configured on the platform side, 3.9.4);
 - a throw or a rejected promise is the action prop's failure and is reported as one
@@ -498,6 +503,17 @@ hidden popup, and the apply effect shows it again (`showPopover({ source })` / `
   view transition runs (the commit is urgent).
 - While a request is in flight the apply effect waits, and re-opens when it has settled
   (3.9.15: the refused value is not the latest intent).
+- **While a promise that `openChangeAction` returned for the fact is unsettled, the popup is not
+  shown again** (`factUnanswered` in `use-overlay-root.ts`). `async (open) => { await save(); setOpen(open) }`
+  is the ordinary way to write that prop, and with one callback (3.9.1) it also hears Escape: the
+  popup closes at once and stays closed. Meanwhile its content stays mounted (committed is
+  `true`), the Trigger has neither `data-open` nor `data-pending`, and a Trigger click is a new
+  open request, which ends the wait. When the promise settles, a parent that kept `open={true}`
+  gets the popup shown again, with its content's state; so does one whose promise rejected, and
+  the error is reported. The end of the wait is a transition, so it commits together with a
+  `startTransition(() => setOpen(false))` made after the `await`, and the popup does not flash. The
+  cost: while another action is pending, the popup of a parent that refused is shown again only
+  when that action has settled. A promise returned from `onOpenChange` has no such effect.
 
 This is **not a veto**: the user sees the popup go and come back. A popup that must not be
 dismissed is configured on the platform side (Dialog without `lightDismiss`,
@@ -505,8 +521,9 @@ dismissed is configured on the platform side (Dialog without `lightDismiss`,
 
 **The callback that is told a fact must write state directly**, whether it is `onOpenChange`
 or an `openChangeAction` that is the only callback (3.9.1). `onOpenChange={(o) =>
-startTransition(() => setOpen(o))}`, or a `setOpen` after an `await`, leaves `open={true}` in
-the event's own commit.
+startTransition(() => setOpen(o))}`, or a `setOpen` after an `await` in `onOpenChange`, leaves
+`open={true}` in the event's own commit. (After an `await` in `openChangeAction` is fine: the
+promise it returns says that the answer is coming, see above.)
 The popup ends closed, but what happens until the late update lands is not the library's to
 promise:
 
@@ -539,7 +556,7 @@ filter controlled state.
 
 | In flight when the fact arrives | What happens |
 | --- | --- |
-| A part's close (`openChangeAction(false)` awaited, popup still shown), then Escape | `onOpenChange(false, { reason: "dismiss" })` at once. Uncontrolled: committed `false` now. The request keeps running; its outcome decides nothing. Both callbacks were called: the consumer was asked, then told. |
+| A part's close (`openChangeAction(false)` awaited, popup still shown), then Escape | `onOpenChange(false, { reason: "dismiss" })` at once. Uncontrolled: committed `false` now. The request keeps running; its outcome decides nothing. The consumer was asked, then told: with both props each callback was called once, with `openChangeAction` alone it was called twice (`"activate"`, then `"dismiss"`). |
 | A Close part's own `action` (the Close's transition; no Root request yet), then Escape | The fact, at once. The continuation's close request is a no-op (open-generation guard), so `openChangeAction(false)` is never called for this close. |
 | Trigger clicked twice while shown (close requested, then open requested again), then Escape | The fact wins: the pending open request does not show the popup again when it resolves. |
 
@@ -552,6 +569,27 @@ is still running; a dismissal by itself never produces `data-pending`.
 
 Controlled: the handler is called at once and the parent adopts urgently. If the parent keeps
 `open={true}`, the re-open waits until nothing is in flight.
+
+#### 3.9.5.1 Asking again
+
+Two requests for one value ask once: `requestOpen` and `requestClose` do nothing when the value is
+already intended (internal-hooks.md 3.8 rule 1). There is one exception (`wouldAsk` in
+`use-overlay-root.ts`). On the event path a controlled Root keeps a refused request on screen until
+the other action settles (conventions 2.3). A user who clicks Close, is told "you have unsaved
+changes" and clicks Close again must be heard, so a request is made again when all of these hold:
+
+- the Root is controlled, and `open` still differs from what is asked for;
+- nothing the parent was asked is unsettled, and no request of this task waits for its commit, so
+  two fast clicks on one awaited close still ask once;
+- an action that the library counts is pending (conventions 2.3.1). With none, a refused request
+  has left the screen by itself, and one that has not is held by React (a router's transition, the
+  app's own `startTransition(async)`): its answer is on the way, and a second request would be a
+  duplicate;
+- no fact is unanswered (3.9.4): the popup is already hidden.
+
+A Trigger toggles by what is on screen, so its second click asks for the opposite value, as always.
+A Close part or `Menu.Item` with an `action` of its own ignores clicks while its close is pending
+(conventions 2.5.1): asking again would run the action twice.
 
 ### 3.9.6 The handler's contract
 
@@ -714,7 +752,10 @@ Combobox pick, a routed foreign close command) on a Root with `open` set and no
 3. Nothing is dispatched: no transition, no optimistic value, no `data-pending` on the Root,
    the Trigger or the part (conventions 4.3), no view transition and no `fsui-<c>-close` type
    (3.9.8, a fact: the CSS exit animates it). An async action pending elsewhere delays nothing.
-4. If the popup is not shown (nothing to hide), nothing happens.
+4. If the popup is not shown, there is nothing to hide. When it has not been shown since the
+   parent adopted the open (its content is still loading: a second Trigger click, a hover card
+   whose link the pointer left), the close is told directly: `onOpenChange(false, { reason, event })`
+   in the event, a fact in the event log. Otherwise nothing happens: its hide was told already.
 
 It is every close on such a Root, not only a Close part without `action`: the Root, not the
 part, is what has nobody to ask. A part's own `action` still runs first, in the part's
@@ -726,8 +767,9 @@ content is not mounted, and mounting it is the parent's value. It is told:
 `onOpenChange(true, { reason, event })`, in the event, synchronous and urgent, as a fact is
 told. A parent that adopts (`setOpen(true)`) shows the popup in that commit; its content
 follows in a deferred render, so nothing falls back. A parent that does not adopt shows
-nothing, and a popup found open at hydration is then hidden (the refused pre-hydration open of
-3.9.12). Nothing is dispatched, pending or optimistic, and the event log's entry for it is a
+nothing, is told again by the next click, and a popup found open at hydration is then hidden
+(the refused pre-hydration open of 3.9.12). Until a commit contains the parent's answer, the
+open counts as in flight, so two events in one task tell it once. Nothing is dispatched, pending or optimistic, and the event log's entry for it is a
 request (conventions 16).
 
 What the consumer chooses with the prop:

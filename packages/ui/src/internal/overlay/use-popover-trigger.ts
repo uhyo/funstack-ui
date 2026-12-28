@@ -69,8 +69,8 @@ export function nonInvokerMessage(
   return (
     `${part}: rendered a <${tag}>. Only a <button> is the ${popover}'s invoker: a press on ` +
     `this element while the ${popup} is open closes it through light dismiss before the ` +
-    "click, so the close is a dismissal (reported to onOpenChange) rather than a request: " +
-    "openChangeAction(false) is not called, cannot veto it and there is no view transition. " +
+    "click, so the close is a dismissal (told to onOpenChange, if there is one) rather than a " +
+    "request: openChangeAction cannot veto it and there is no view transition. " +
     "Render a <button>."
   );
 }

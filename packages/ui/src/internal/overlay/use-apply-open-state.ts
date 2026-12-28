@@ -18,7 +18,13 @@ import type { OverlayRootValue } from "./use-overlay-root.js";
 /** What the apply effect reads from the Root (both Popups' contexts have it). */
 export type ApplyOpenStateContext<Popup extends HTMLElement> = Pick<
   OverlayRootValue<Popup, never[]>,
-  "mode" | "deferred" | "pending" | "latestInFlight" | "latestIntent" | "recordCloseIntent"
+  | "mode"
+  | "deferred"
+  | "pending"
+  | "factUnanswered"
+  | "latestInFlight"
+  | "latestIntent"
+  | "recordCloseIntent"
 > & { readonly popupRef: RefObject<Popup | null> };
 
 export interface ApplyOpenStateOptions<Popup extends HTMLElement> {
@@ -266,14 +272,17 @@ export function useApplyOpenState<Popup extends HTMLElement>(
     // nothing returns, it is no longer stepped out, and a later show is a new open, with initial
     // focus.
     gate.commit(ctx.deferred);
-    if (!ctx.deferred) flags.clearQuiet();
+    // Or opened again by a request while a fact is unanswered (conventions 3.9.4).
+    if (!ctx.deferred || ctx.latestIntent() === true) flags.clearQuiet();
     let cancel: (() => void) | undefined;
     // Conventions 3.9.15: when nothing is in flight, or when the value rendered is what the
     // latest request or fact asked for, even while that request is still held (an urgent
     // controlled value wins over a held request). Not keyed on `latestInFlight()`: a synchronous
-    // `openChangeAction` has settled while React still holds its transition.
+    // `openChangeAction` has settled while React still holds its transition. A fact the parent has
+    // not answered yet waits like a request (3.9.4).
     const settled = (): boolean =>
-      (!ctx.pending && ctx.latestInFlight() === null) || ctx.latestIntent() === ctx.deferred;
+      (!ctx.pending && !ctx.factUnanswered && ctx.latestInFlight() === null) ||
+      ctx.latestIntent() === ctx.deferred;
     // What the popup needs now, from this run's committed `open` and the state read at the call.
     const decide = (now: Pick<ApplyFacts, "settled" | "layerShown">): ApplyDecision =>
       decideApply({

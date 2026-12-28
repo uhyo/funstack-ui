@@ -327,9 +327,9 @@ export interface MultiSelectRootProps<V extends string = string> {
 
   open?: boolean;
   defaultOpen?: boolean;
-  /** Requests only: awaited for opens and for the closes the parts ask for. Never called for a dismissal. */
+  /** Requests: awaited for opens and for the closes the parts ask for. Without `onOpenChange` it is told a dismissal too, not awaited (conventions 3.9.1). */
   openChangeAction?: ChangeAction<boolean, MultiSelectOpenChangeDetails>;
-  /** Facts only: a dismissal. Always `false`; synchronous, not awaited. */
+  /** Facts: a dismissal. Synchronous, not awaited. A controlled Root without `openChangeAction` is told every change (conventions 3.9.14). */
   onOpenChange?: UrgentChangeHandler<boolean, MultiSelectOpenChangeDetails>;
 
   /** Wrap from the last option to the first and back with the arrow keys. Default `false`. */

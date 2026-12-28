@@ -98,7 +98,7 @@ export function createActionDetails<T extends object>(
  * keyed by a dispatch's details (Menu's close continuations, Combobox's dispatch records) still
  * find it; a later call (a library wrapper that calls the consumer's action through `callAction`
  * again) replaces the earlier `reject`. Any other object is copied into a new details object.
- * Internal: `callAction` is the only caller.
+ * Internal: called by `callAction`, and by `tellAction` with a `reject` that does nothing.
  */
 export function attachReject<D extends ActionDetails>(
   details: D,

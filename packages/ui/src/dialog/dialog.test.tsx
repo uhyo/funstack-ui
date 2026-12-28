@@ -724,9 +724,9 @@ describe("Dialog", () => {
         </Dialog.Root>,
       );
       await openThroughTrigger(user);
-      action.mockImplementationOnce(() => opening.promise);
       await act(async () => popup().requestClose());
       await flushTasks(2);
+      action.mockImplementationOnce(() => opening.promise);
       expect(screen.getByTestId("root")).toHaveTextContent("open=false pending=false");
       await user.click(trigger());
       expect(screen.getByTestId("root")).toHaveTextContent("open=true pending=true");

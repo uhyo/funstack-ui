@@ -10,6 +10,7 @@ import type {
 import { FormRoot } from "../form/form-root.js";
 import { FormActionContext, FormContext } from "../internal/form/field-context.js";
 import type { FormSubmission } from "../internal/form/field-context.js";
+import { useOwnerRequest } from "../internal/action/use-owner-request.js";
 import { FormStatusWatcher } from "../internal/form/form-status-watcher.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
@@ -149,6 +150,9 @@ export function useDialogForm(
   // The newest submission when the dialog last closed (Escape, a Close part): its settle must not
   // close the dialog again, also when the user re-opened it meanwhile.
   const closedDuring = useRef<FormSubmission | null | undefined>(undefined);
+  // The close asked for once the action has settled: until it has an outcome, a submit that repeats
+  // the submission is ignored (conventions 2.5.1). It would run a completed action again.
+  const { requested: closeRequested, isPending: isClosing } = useOwnerRequest(ctx.pending);
   const watches = typeof action === "function";
   // Already the element of a `Form.Root` (`<Form.Root render={<Dialog.Form />}>`), which passed it
   // its own action: that one runs the submission.
@@ -193,13 +197,14 @@ export function useDialogForm(
       if (isLibrary) {
         // A library-owned close (design 2.3): `openChangeAction(false)` awaited, then
         // `close(returnValue)` in the commit, inside the view transition if set.
+        closeRequested();
         requestClose(submitted?.event, "activate", returnValue);
         return;
       }
       recordCloseIntent({ reason: "activate", event: submitted?.event });
       dialog.close(returnValue);
     },
-    [newest, closeOnSettle, popupRef, isLibrary, recordCloseIntent, requestClose],
+    [newest, closeOnSettle, popupRef, isLibrary, recordCloseIntent, requestClose, closeRequested],
   );
 
   const state: DialogFormState = { pending };
@@ -218,6 +223,7 @@ export function useDialogForm(
           watches={watches}
           missingAction={action === undefined}
           formNewest={formNewest}
+          isClosing={isClosing}
           onPendingChange={setPending}
           onSettled={onSettled}
         />
@@ -259,6 +265,7 @@ function DialogFormSettle({
   watches,
   missingAction,
   formNewest,
+  isClosing,
   onPendingChange,
   onSettled,
 }: {
@@ -266,6 +273,7 @@ function DialogFormSettle({
   readonly watches: boolean;
   readonly missingAction: boolean;
   readonly formNewest: RefObject<(() => FormSubmission | null) | null>;
+  readonly isClosing: () => boolean;
   readonly onPendingChange: (pending: boolean) => void;
   readonly onSettled: (clean: boolean) => void;
 }) {
@@ -289,6 +297,11 @@ function DialogFormSettle({
   useLayoutEffect(() => {
     formNewest.current = newestSubmission;
   }, [formNewest, newestSubmission]);
+  const holdRepeats = form?.holdRepeats;
+  useLayoutEffect(() => {
+    holdRepeats?.(isClosing);
+    return () => holdRepeats?.(null);
+  }, [holdRepeats, isClosing]);
   const isForm = form !== null;
   const errors = form?.errors;
   const error = form?.error;

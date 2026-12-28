@@ -1456,7 +1456,7 @@ describeStrictStyle(
 );
 // #256 (conventions 3.9.14): MultiSelect is not in the shared overlay suite. On a controlled Root
 // with no `openChangeAction`, the Trigger's close is performed at once and told to
-// `onOpenChange(false, "activate")`; an open requested there is dropped with a warning.
+// `onOpenChange(false, "activate")`, and its open to `onOpenChange(true, "activate")`.
 describe("MultiSelect: a controlled Root without openChangeAction holds no close (#256)", () => {
   function HandlerOnly({ fact }: { fact: (next: boolean, details: { reason: string }) => void }) {
     const [open, setOpen] = useState(false);
@@ -1479,13 +1479,10 @@ describe("MultiSelect: a controlled Root without openChangeAction holds no close
     );
   }
 
-  it("the Trigger while open closes at once as a fact; a Trigger open is dropped and warns once", async () => {
+  it("the Trigger while open closes at once as a fact; a Trigger open is told to onOpenChange", async () => {
     const user = setupUser();
-    const errors = silenceErrors();
     const fact = vi.fn<(next: boolean, details: { reason: string }) => void>();
     render(<HandlerOnly fact={fact} />);
-    const warnings = () =>
-      errors.mock.calls.filter(([m]) => String(m).includes("an open was requested"));
     await user.click(screen.getByTestId("app-open"));
     await flushTasks(2);
     expect(isOpen()).toBe(true);
@@ -1497,16 +1494,15 @@ describe("MultiSelect: a controlled Root without openChangeAction holds no close
     expect(fact.mock.calls[0]![0]).toBe(false);
     expect(fact.mock.calls[0]![1].reason).toBe("activate");
     expect(screen.getByTestId("committed")).toHaveTextContent("false");
-    expect(warnings()).toHaveLength(0);
     await user.click(trigger());
     await flushTasks(2);
-    expect(isOpen()).toBe(false);
-    expect(trigger()).not.toHaveAttribute("data-open");
-    await user.click(trigger());
-    await flushTasks(2);
-    expect(isOpen()).toBe(false);
-    expect(warnings()).toHaveLength(1);
-    expect(fact).toHaveBeenCalledTimes(1);
+    expect(isOpen()).toBe(true);
+    expect(trigger()).toHaveAttribute("data-open", "");
+    expectNotPending(trigger());
+    expect(fact.mock.calls.map(([next, { reason }]) => [next, reason])).toEqual([
+      [false, "activate"],
+      [true, "activate"],
+    ]);
   });
 });
 

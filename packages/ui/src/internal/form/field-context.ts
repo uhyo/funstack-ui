@@ -169,6 +169,12 @@ export interface FormContextValue {
    * submit that was ignored or that the consumer's `onSubmit` vetoed.
    */
   readonly newestSubmission: () => FormSubmission | null;
+  /**
+   * For what the form's success started (a `Dialog.Form`'s close, dialog.md 8): while `isHeld()`,
+   * a submit that repeats the newest submission is still ignored after that one has settled.
+   * `null`: nothing.
+   */
+  readonly holdRepeats: (isHeld: (() => boolean) | null) => void;
 }
 
 export const FormContext = createContext<FormContextValue | null>(null);

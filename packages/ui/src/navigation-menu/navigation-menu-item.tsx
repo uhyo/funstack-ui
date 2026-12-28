@@ -57,21 +57,26 @@ export interface NavigationMenuItemProps extends Omit<
   /**
    * Controlled open state of this Item's panel. `undefined` means uncontrolled (and, with
    * `defaultOpen`, `openChangeAction` and `onOpenChange` also absent, JS-free mode). A controlled
-   * Item needs `onOpenChange` too: the browser closes the panel without asking.
+   * Item needs one callback: `openChangeAction={setOpen}` or `onOpenChange={setOpen}`, each alone,
+   * hears every change, also when the browser closes the panel without asking (development warns
+   * when both are missing).
    */
   open?: boolean;
   /** Initial open state in uncontrolled library mode. Opens after hydration, never in the HTML. */
   defaultOpen?: boolean;
   /**
-   * Requests only: the Trigger's toggle and a followed Link's close. Awaited: the panel opens when
-   * it resolves and the content has rendered, and closes when a close resolves. May be a Server
-   * Function. A rejection leaves `open` as it was and is reported to the nearest
+   * Requests: the Trigger's toggle and a followed Link's close. Awaited: the panel opens when
+   * it resolves and the content has rendered, and closes when a close resolves. A dismissal
+   * goes to `onOpenChange`; without that prop it is told here (`false`, `"dismiss"`), in its event
+   * and not awaited: the panel is closed already, so `details.reject()` does nothing. May be a
+   * Server Function. A rejection leaves `open` as it was and is reported to the nearest
    * `ActionErrorProvider`.
    */
   openChangeAction?: ChangeAction<boolean, NavigationMenuOpenChangeDetails>;
   /**
-   * Facts only: the panel was dismissed (Escape, a press outside, another panel opening, focus
-   * leaving the Item, script). Always `false`, called synchronously in the closing
+   * Facts: the panel was dismissed (Escape, a press outside, another panel opening, focus
+   * leaving the Item, script), and on a controlled Item without `openChangeAction` also each open a
+   * part asks for. Called synchronously in the closing
    * `beforetoggle` (the panel still shown), outside any Transition, and not awaited. Controlled:
    * set your state directly here (`onOpenChange={setOpen}`).
    */

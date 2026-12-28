@@ -95,7 +95,8 @@ export type UrgentHandler<Details extends ActionDetails = ActionDetails> = (
  *   also a close nobody caused through the component (script, another top-layer element, focus
  *   leaving). `details.event` is the platform's `close` event (a dialog) or closing
  *   `beforetoggle` event (a popover). On an overlay Root most
- *   such closes are facts, reported to `onOpenChange`, not to `openChangeAction`
+ *   such closes are facts, told to `onOpenChange`, or to `openChangeAction` when it is the only
+ *   callback
  *   (conventions 3.9.5).
  * - `"platform"`: the state changed in the browser and the library saw no user event for it. A
  *   change the browser made (find-in-page, a form reset, restored or autofilled form state, a

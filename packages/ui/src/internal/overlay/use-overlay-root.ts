@@ -1,9 +1,21 @@
 "use client";
-import { use, useCallback, useId, useInsertionEffect, useMemo, useRef, useState } from "react";
+import {
+  startTransition,
+  use,
+  useCallback,
+  useId,
+  useInsertionEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { RefObject } from "react";
 import { createActionDetails } from "../action/action-details.js";
 import { callUrgentHandler } from "../action/call-urgent-handler.js";
 import { emitEventLog, EventLogContext } from "../action/event-log.js";
+import { isThenable } from "../action/is-thenable.js";
+import { isActionPending } from "../action/pending-actions.js";
+import { tellAction } from "../action/tell-action.js";
 import { dismissShown } from "./fact-hide.js";
 import { isPopoverOpen } from "./popover-open.js";
 import { instanceTransitionType, transitionTypes } from "../transition-types.js";
@@ -19,7 +31,8 @@ const isDev = process.env.NODE_ENV !== "production";
  * "static": JS-free mode, the browser owns open and close through Invoker Commands. "library":
  * opening and part-initiated closing are library-owned requests (`openChangeAction`; the Popup is
  * keyed on the deferred committed state); dismissals are the browser's facts, adopted urgently
- * and reported to `onOpenChange` (design/components/popover.md section 2, conventions 3.9).
+ * and told to `onOpenChange`, or to `openChangeAction` when it is the only callback
+ * (design/components/popover.md section 2, conventions 3.9).
  */
 export type OverlayMode = "static" | "library";
 
@@ -66,11 +79,18 @@ export interface OverlayRootState {
    */
   readonly pending: boolean;
   /**
-   * Grows with every fact (`notifyClosed`). No part reads it: it is part of the memoised value so
-   * that a fact always re-renders the parts, even when a controlled parent keeps `open={true}` and
-   * nothing else changed: the Popup's apply effect then re-opens the popup (design 2.4).
+   * Grows with every fact (`notifyClosed`) and every open told to `onOpenChange` (conventions
+   * 3.9.14). No part reads it: it is part of the memoised value so that both always re-render the
+   * parts, even when a controlled parent kept its value and nothing else changed: the Popup's
+   * apply effect then re-opens the popup (design 2.4), or hides one found open at hydration.
    */
   readonly epoch: number;
+  /**
+   * The parent has not answered a fact yet: a controlled Root told it to its `openChangeAction`,
+   * whose promise is unsettled (conventions 3.9.4). The popup stays hidden although `deferred` is
+   * `true`, its content mounted; `optimistic` is `false`.
+   */
+  readonly factUnanswered: boolean;
 }
 
 /**
@@ -86,17 +106,23 @@ export interface OverlayRootRequests<CloseArgs extends unknown[]> {
    */
   readonly intended: () => boolean;
   /**
+   * Whether a request for `next` would be made: it is not intended yet, or a controlled parent was
+   * asked, has not changed `open`, and another pending action keeps the request on screen
+   * (conventions 3.9.5.1). Handlers only.
+   */
+  readonly wouldAsk: (next: boolean) => boolean;
+  /**
    * Open through the Root's transition (library mode): a Trigger click, a foreign open caught at
-   * `beforetoggle`, or mount reconciliation. A no-op when `true` is already intended, and on a
-   * controlled Root with no `openChangeAction` (dropped with a development warning, conventions
-   * 3.9.14).
+   * `beforetoggle`, or mount reconciliation. A no-op when `true` is already intended
+   * (`wouldAsk`). On a controlled Root with no `openChangeAction` it is told to `onOpenChange` at
+   * once (conventions 3.9.14).
    */
   readonly requestOpen: (event: Event | undefined, reason: ChangeReason) => void;
   /**
    * A library-owned close (library mode): a Trigger click while open, a Close part, Menu's item
    * activation. `openChangeAction(false)` is awaited and the popup hides in the commit. A no-op
-   * when `false` is already intended. On a controlled Root with no `openChangeAction` the library
-   * hides the popup at once and the hide is told to `onOpenChange` as a fact (conventions
+   * when `false` is already intended (`wouldAsk`). On a controlled Root with no `openChangeAction`
+   * the library hides the popup at once and the hide is told to `onOpenChange` as a fact (conventions
    * 3.9.14).
    */
   readonly requestClose: (
@@ -130,8 +156,9 @@ export interface OverlayRootPopupChannel<CloseArgs extends unknown[]> {
    * A fact (#148, conventions 3.9.2): the browser hid the popup and the library did not
    * hide it (the caller has already excluded the library's own hide). Supersedes every request in
    * flight, writes committed `false` urgently (uncontrolled), and calls `onOpenChange(false,
-   * details)` synchronously through the handler rule (`callUrgentHandler`). Call it from the
-   * platform event's listener (`toggle` / `close`), never inside a transition.
+   * details)` synchronously through the handler rule (`callUrgentHandler`), or
+   * `openChangeAction(false, details)` when there is no `onOpenChange` (`tellAction`). Call it from
+   * the platform event's listener (`toggle` / `close`), never inside a transition.
    */
   readonly notifyClosed: (
     event: Event | undefined,
@@ -144,7 +171,7 @@ export interface OverlayRootPopupChannel<CloseArgs extends unknown[]> {
    * no-op in library mode. The Popup calls it once per change (`logShownIfChanged`).
    */
   readonly logShown: (shown: boolean, reason: ChangeReason) => void;
-  /** Advance `openGeneration` (the Popup's `beforetoggle` for an open). */
+  /** The popup is being shown: advances `openGeneration` (the Popup's `beforetoggle`). */
   readonly nextOpenGeneration: () => void;
   /** Read and clear the recorded intent (the Popup's `toggle` / `close` listener). */
   readonly takeCloseIntent: () => OverlayCloseIntent | undefined;
@@ -226,7 +253,10 @@ export interface UseOverlayRootOptions<
   readonly open: boolean | undefined;
   readonly defaultOpen: boolean | undefined;
   readonly openChangeAction: ChangeAction<boolean, Details> | undefined;
-  /** The fact handler (#148): called for a hide the library did not perform. */
+  /**
+   * The fact handler (#148): called for a hide the library did not perform. A controlled Root with
+   * no `openChangeAction` tells it the opens too.
+   */
   readonly onOpenChange: UrgentChangeHandler<boolean, Details> | undefined;
   /**
    * `"library"` forces library mode whatever the props (Menu, which has no JS-free mode). Default:
@@ -276,7 +306,7 @@ function clearLater<Popup extends HTMLElement>(
   }, 0);
 }
 
-/** What the popup is called in the controlled-without-`onOpenChange` warning. */
+/** What the popup is called in the controlled-without-a-callback warning. */
 const nouns: Record<string, string> = {
   combobox: "listbox",
   "hover-card": "card",
@@ -337,31 +367,61 @@ export function useOverlayRoot<
   // re-open, so nothing at runtime warns.
   const noun = nouns[component] ?? component;
   useDevWarning(
-    isLibrary && open !== undefined && onOpenChange === undefined,
+    isLibrary && open !== undefined && onOpenChange === undefined && openChangeAction === undefined,
     isDev &&
-      `${part}: \`open\` is set without \`onOpenChange\`. The browser can close this ${noun} ` +
-        "without asking (Escape, a click outside), and `onOpenChange` is where a controlled " +
-        `${part} is told. Without it the ${noun} re-opens after every dismissal. Pass ` +
-        "`onOpenChange={setOpen}`, or `onOpenChange={() => {}}` if re-opening is what you want.",
+      `${part}: \`open\` is set without \`openChangeAction\` or \`onOpenChange\`. The browser can ` +
+        `close this ${noun} without asking (Escape, a click outside), and one of the two is where ` +
+        `a controlled ${part} is told. Without it the ${noun} re-opens after every dismissal. ` +
+        "Pass `openChangeAction={setOpen}`.",
   );
 
   // Hooks cannot be conditional: JS-free mode calls the hook too and never dispatches.
   const id = useId();
   const instanceType = useMemo(() => instanceTransitionType(id), [id]);
-  const { deferred, optimistic, pending, dispatch, latestInFlight, adoptFact, epoch } =
-    useControllableAction<boolean, Details>({
-      controlled: isLibrary ? open : undefined,
-      defaultValue: isLibrary ? defaultOpen : undefined,
-      initialValue: false,
-      action: isLibrary ? openChangeAction : undefined,
-      transitionTypes: (next, prev) => [
-        ...transitionTypes(component, next ? "open" : "close"),
-        ...(next !== prev ? [instanceType] : []),
-      ],
-      warn: { component: part, prop: "open" },
-      // Logged below, at `send` and `notifyClosed`: a second emit in `dispatch` would double it.
-      log: undefined,
-    });
+  const state = useControllableAction<boolean, Details>({
+    controlled: isLibrary ? open : undefined,
+    defaultValue: isLibrary ? defaultOpen : undefined,
+    initialValue: false,
+    action: isLibrary ? openChangeAction : undefined,
+    transitionTypes: (next, prev) => [
+      ...transitionTypes(component, next ? "open" : "close"),
+      ...(next !== prev ? [instanceType] : []),
+    ],
+    warn: { component: part, prop: "open" },
+    // Logged below, at `send` and `notifyClosed`: a second emit in `dispatch` would double it.
+    log: undefined,
+  });
+  const { deferred, pending, dispatch, adoptFact, report } = state;
+
+  // A fact told to `openChangeAction` whose promise is unsettled (conventions 3.9.4): its number,
+  // `null` for none. Over once the parent has changed `open`.
+  const [unanswered, setUnanswered] = useState<number | null>(null);
+  if (unanswered !== null && open !== true) setUnanswered(null);
+  const factUnanswered = unanswered !== null && open === true;
+  const facts = useRef(0);
+  const optimistic = state.optimistic && !factUnanswered;
+
+  // What was told to `onOpenChange` as the only callback without a hide of the popup (conventions
+  // 3.9.14), until a commit contains it: like a dispatch in flight, so that it is told once and the
+  // apply effect waits for the parent's answer. `told` makes that commit, also for a parent that
+  // refuses.
+  const [told, setTold] = useState(0);
+  const committedTold = useLatest(told);
+  const latestTold = useRef<{ readonly next: boolean; readonly serial: number }>({
+    next: false,
+    serial: 0,
+  });
+  const markTold = useCallback((next: boolean) => {
+    const serial = latestTold.current.serial + 1;
+    latestTold.current = { next, serial };
+    setTold(serial);
+  }, []);
+  const dispatchInFlight = state.latestInFlight;
+  const latestInFlight = useCallback(
+    (): { readonly next: boolean } | null =>
+      latestTold.current.serial > committedTold.current ? latestTold.current : dispatchInFlight(),
+    [committedTold, dispatchInFlight],
+  );
   const triggerRef = useRef<HTMLElement | null>(null);
   const popupRef = useRef<Popup | null>(null);
   const popupsInStepOne = useRef(0);
@@ -384,13 +444,15 @@ export function useOverlayRoot<
     details,
     onDispatch,
     onOpenChange,
+    openChangeAction,
+    open: isLibrary ? open : undefined,
+    factUnanswered,
     isShown: options.isShown,
     hide: options.hide,
   });
   // Conventions 3.9.14: a controlled Root with no `openChangeAction` has nobody to ask. Read from
   // the last committed render, as the dispatch reads its props.
   const factOnly = useLatest(isLibrary && open !== undefined && openChangeAction === undefined);
-  const openWarned = useRef(false);
   // Conventions 3.9.15: the `next` of the latest request or fact, never cleared.
   const latestIntentRef = useRef<boolean | null>(null);
   const latestIntent = useCallback(() => latestIntentRef.current, []);
@@ -408,8 +470,14 @@ export function useOverlayRoot<
   });
   const generation = useRef(0);
   const openGeneration = useCallback(() => generation.current, []);
+  // The popup has been shown since the Root was last closed: a hide of it is told by its own event.
+  const wasShown = useRef(false);
+  useInsertionEffect(() => {
+    if (!renderedOpen) wasShown.current = false;
+  }, [renderedOpen]);
   const nextOpenGeneration = useCallback(() => {
     generation.current++;
+    wasShown.current = true;
   }, []);
 
   const recordCloseIntent = useCallback(
@@ -436,45 +504,102 @@ export function useOverlayRoot<
     [latestInFlight, committedOptimistic],
   );
 
+  const wouldAsk = useCallback(
+    (next: boolean): boolean => {
+      if (intended() !== next) return true;
+      // The parent was asked and left `open` as it was. While another action is pending the request
+      // stays on screen (conventions 3.9.5.1), and the user may ask again. Not while the action asked
+      // is still unsettled, nor before the request is on screen.
+      const { open, factUnanswered } = callbacks.current;
+      return (
+        open !== undefined &&
+        open !== next &&
+        !factUnanswered &&
+        latestInFlight() === null &&
+        isActionPending()
+      );
+    },
+    [intended, callbacks, latestInFlight],
+  );
+
   const send = useCallback(
     (next: boolean, event: Event | undefined, reason: ChangeReason, args: CloseArgs | []): void => {
       const { details, onDispatch, eventLog } = callbacks.current;
       const built = details(event, reason, ...args);
       // Conventions 16.2, 16.4: a request, where `openChangeAction` is or would be called.
       emitEventLog(eventLog, "request", logName, "open", next, reason);
-      if (next) nextOpenGeneration();
+      if (next) generation.current++;
       latestIntentRef.current = next;
       onDispatch?.(next, built);
+      setUnanswered(null);
+      if (factOnly.current) {
+        // Conventions 3.9.14: nobody to ask, so the handler is told, in the event.
+        markTold(next);
+        callUrgentHandler(callbacks.current.onOpenChange, next, built);
+        return;
+      }
       dispatch(next, built);
     },
-    [callbacks, nextOpenGeneration, dispatch, logName],
+    [callbacks, dispatch, logName, factOnly, markTold],
   );
 
   const requestOpen = useCallback(
     (event: Event | undefined, reason: ChangeReason): void => {
-      if (!isLibrary || intended()) return;
-      if (factOnly.current) {
-        // Conventions 3.9.14: an open cannot be a fact (the content is not mounted, and mounting
-        // it is the parent's value). Dropped; a popup found open at hydration is hidden by the
-        // apply effect, as a refused pre-hydration open.
-        if (isDev && !openWarned.current) {
-          openWarned.current = true;
-          console.error(
-            `${part}: an open was requested, but \`open\` is controlled and there is no ` +
-              "`openChangeAction` to ask. Pass `openChangeAction={setOpen}`, or open it with " +
-              "`setOpen(true)` from your own handler.",
-          );
-        }
+      if (isLibrary && wouldAsk(true)) send(true, event, reason, []);
+    },
+    [isLibrary, wouldAsk, send],
+  );
+
+  const notifyClosed = useCallback(
+    (event: Event | undefined, reason: ChangeReason, ...args: CloseArgs): void => {
+      if (!isLibrary) return;
+      const { details, onDispatch, onOpenChange, openChangeAction, open, eventLog } =
+        callbacks.current;
+      const built = details(event, reason, ...args);
+      onDispatch?.(false, built);
+      latestIntentRef.current = false;
+      // Supersede the requests in flight and write committed `false` (urgent), then tell the
+      // consumer; both in the platform event, so one discrete commit follows (design 2.3).
+      adoptFact(false);
+      // Conventions 16.2: a fact, where the callback is or would be called. The close of
+      // 3.9.14 arrives here too, and only here: one entry.
+      emitEventLog(eventLog, "fact", logName, "open", false, reason);
+      if (onOpenChange !== undefined || openChangeAction === undefined) {
+        callUrgentHandler(onOpenChange, false, built);
         return;
       }
-      send(true, event, reason, []);
+      // Conventions 3.9.1: the only callback hears the fact too, under the handler's rule but with
+      // an action's failures (2.4).
+      let result: unknown;
+      try {
+        result = tellAction(part, built, (d) => openChangeAction(false, d));
+      } catch (error) {
+        report(error);
+        return;
+      }
+      if (!isThenable(result)) return;
+      if (open === undefined) {
+        result.then(undefined, report);
+        return;
+      }
+      // Conventions 3.9.4: `await save(); setOpen(false)`. The parent answers when the promise
+      // settles; until then the popup is not shown again. A transition, so that the answer of a
+      // parent that sets its state in one is in the same commit.
+      const fact = ++facts.current;
+      setUnanswered(fact);
+      const settle = (): void =>
+        startTransition(() => setUnanswered((latest) => (latest === fact ? null : latest)));
+      result.then(settle, (error: unknown) => {
+        settle();
+        report(error);
+      });
     },
-    [isLibrary, intended, send, factOnly, part],
+    [isLibrary, callbacks, adoptFact, logName, part, report],
   );
 
   const requestClose = useCallback(
     (event: Event | undefined, reason: ChangeReason, ...args: CloseArgs): void => {
-      if (!isLibrary || !intended()) return;
+      if (!isLibrary || !wouldAsk(false)) return;
       if (factOnly.current) {
         // Conventions 3.9.14: nobody to ask, so the library performs the close in the event,
         // without the library-hide marker: its `toggle` / `close` is the fact that tells
@@ -484,30 +609,16 @@ export function useOverlayRoot<
         if (popup !== null && isShown(popup)) {
           recordCloseIntent({ reason, event });
           hide(popup, ...args);
+        } else if (!wasShown.current) {
+          // The parent adopted an open whose content is still on its way: no hide will tell it.
+          markTold(false);
+          notifyClosed(event, reason, ...args);
         }
         return;
       }
       send(false, event, reason, args);
     },
-    [isLibrary, intended, send, factOnly, callbacks, recordCloseIntent],
-  );
-
-  const notifyClosed = useCallback(
-    (event: Event | undefined, reason: ChangeReason, ...args: CloseArgs): void => {
-      if (!isLibrary) return;
-      const { details, onDispatch, onOpenChange, eventLog } = callbacks.current;
-      const built = details(event, reason, ...args);
-      onDispatch?.(false, built);
-      latestIntentRef.current = false;
-      // Supersede the requests in flight and write committed `false` (urgent), then tell the
-      // consumer; both in the platform event, so one discrete commit follows (design 2.3).
-      adoptFact(false);
-      // Conventions 16.2: a fact, where `onOpenChange` is or would be called. The close of
-      // 3.9.14 arrives here too, and only here: one entry.
-      emitEventLog(eventLog, "fact", logName, "open", false, reason);
-      callUrgentHandler(onOpenChange, false, built);
-    },
-    [isLibrary, callbacks, adoptFact, logName],
+    [isLibrary, wouldAsk, send, factOnly, callbacks, recordCloseIntent, markTold, notifyClosed],
   );
 
   // Conventions 16.6: the event log of a JS-free Root, from the Popup's platform listeners. The
@@ -535,8 +646,10 @@ export function useOverlayRoot<
       deferred: isLibrary && deferred,
       optimistic: isLibrary && optimistic,
       pending: isLibrary && pending,
-      epoch,
+      epoch: state.epoch + told,
+      factUnanswered,
       intended,
+      wouldAsk,
       openGeneration,
       nextOpenGeneration,
       requestOpen,
@@ -559,8 +672,11 @@ export function useOverlayRoot<
       deferred,
       optimistic,
       pending,
-      epoch,
+      state.epoch,
+      told,
+      factUnanswered,
       intended,
+      wouldAsk,
       openGeneration,
       nextOpenGeneration,
       requestOpen,

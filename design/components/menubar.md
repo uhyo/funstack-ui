@@ -161,7 +161,7 @@ event)`:
 Consequences:
 
 - The old menu's close is a **fact** on its Root: `onOpenChange(false, { reason: "dismiss" })`.
-  A controlled Root needs `onOpenChange`, as every controlled menu does.
+  A controlled Root needs one of the two callbacks, as every controlled menu does.
 - The new menu's open is a **request** on its Root: a transition, awaited, `data-open` and
   `data-pending` on its Trigger until its items have rendered. Items that suspend hold the open;
   meanwhile no menu is shown and focus is on the pending Trigger.
@@ -364,7 +364,7 @@ Everything is Menu's (menu.md 12), per Root. What a bar makes visible:
    "Save" is reported (conventions 2.4).
 4. **Controlled menus.** Each Root follows conventions 3.9.4: a Root that keeps `open={true}`
    after the switch's fact is re-shown, which hides the menu the switch opened. A bar of
-   controlled menus needs `onOpenChange` on each, and the existing development warning says so.
+   controlled menus needs a callback on each, and the existing development warning says so.
 
 ---
 

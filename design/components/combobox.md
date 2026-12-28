@@ -435,9 +435,9 @@ export interface ComboboxRootProps<V extends string = string> {
 
   open?: boolean;
   defaultOpen?: boolean;
-  /** As Popover, requests only: awaited for opens and for the closes a part asks for (an accepted option, the Trigger, Alt+ArrowUp; in multiple mode, the cancel when a chip takes focus during an open, 15.6). Never called for a dismissal. */
+  /** As Popover, requests: awaited for opens and for the closes a part asks for (an accepted option, the Trigger, Alt+ArrowUp; in multiple mode, the cancel when a chip takes focus during an open, 15.6). Without `onOpenChange` it is told a dismissal too, not awaited (conventions 3.9.1). */
   openChangeAction?: ChangeAction<boolean, ComboboxOpenChangeDetails>;
-  /** As Popover, facts only: a dismissal (Escape, focus leaving, light dismiss, a foreign invoker). Always `false`; synchronous, not awaited (5.6). */
+  /** As Popover, facts: a dismissal (Escape, focus leaving, light dismiss, a foreign invoker). Synchronous, not awaited (5.6). A controlled Root without `openChangeAction` is told every change (conventions 3.9.14). */
   onOpenChange?: UrgentChangeHandler<boolean, ComboboxOpenChangeDetails>;
 
   /**
@@ -1335,7 +1335,7 @@ focused. Screen-reader pass (NVDA, JAWS, VoiceOver) in the example app before le
 
 Development warnings: an Option outside a List; a List outside a Popup; a part outside a Root
 (throws, as every component); two Options with one value; `value` / `defaultValue` set with no
-text prop (2.2); `open` without `onOpenChange` (a promise returned from `onInputValueChange`
+text prop (2.2); `open` with neither callback (a promise returned from `onInputValueChange`
 does not warn, conventions 2.1); a Trigger with
 no accessible name; a List with no `Label` and no `aria-label`; a `render` element of the wrong
 kind (section 1); `transition` toggled between `undefined` and a value (conventions 5.1).
