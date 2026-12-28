@@ -26249,4 +26249,4 @@ Tests: 24 jsdom rows and 7 browser rows asserted the old default; they keep thei
 `whilePending="run"`, and the old `"ignore"` rows now run without the prop. New:
 `form-double-submit.test.tsx`, `while-pending.test.tsx` (every part, an async and a synchronous
 action), rows in `use-action-trigger.test.tsx`, `button-transition-types.test.tsx` and
-`form.browser.test.tsx`. 29 mutations of the central code are each caught by a row.
+`form.browser.test.tsx`. 28 mutations of the central code are each caught by a row.
