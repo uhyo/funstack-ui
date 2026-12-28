@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 /**
  * #329 prototype only: lets one build be judged as option (a) or option (b).
@@ -99,7 +99,7 @@ export function useTransitionBusy(pending: boolean): () => void {
     },
     [],
   );
-  return () => {
+  return useCallback(() => {
     if (protoMode() === "d2") release.current ??= markBusy();
-  };
+  }, []);
 }
