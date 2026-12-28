@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import type { ComponentPropsWithRef, CSSProperties, FormEvent, ReactNode } from "react";
 import { dataAttr } from "../internal/data-attr.js";
 import { sortByDocumentOrder } from "../internal/dom-order.js";
@@ -7,9 +7,9 @@ import { FormContext } from "../internal/form/field-context.js";
 import type { FormContextValue, FormFieldRegistration } from "../internal/form/field-context.js";
 import { announce } from "../internal/announce.js";
 import { FormStatusWatcher } from "../internal/form/form-status-watcher.js";
-import { reportDropped } from "../internal/action/report-dropped.js";
+import { useActionErrorReport } from "../internal/action/action-error.js";
 import { useConnected } from "../internal/action/use-connected.js";
-import type { RenderProp, StateValue } from "../internal/types.js";
+import type { RenderProp, StateValue, WhilePending } from "../internal/types.js";
 import { useElementCheck } from "../internal/use-element-check.js";
 import { useLatest } from "../internal/use-latest.js";
 import { resolveStateValue, useRender } from "../internal/use-render.js";
@@ -69,6 +69,14 @@ export interface FormRootProps extends Omit<
    * @defaultValue `true`
    */
   autoReset?: boolean;
+  /**
+   * #329 prototype. What a submit does while a submission the Form ran is still in flight.
+   * `"ignore"`: nothing (no second save). `"run"`: it is submitted too (a `useActionState`
+   * queue).
+   *
+   * @defaultValue `"ignore"`
+   */
+  whilePending?: WhilePending;
   /** Only with a string `action`. Owned otherwise (React's own with a function action). */
   method?: ComponentPropsWithRef<"form">["method"];
   /** Class name, or a function of the part's state that returns one. */
@@ -109,6 +117,7 @@ export function FormRoot({
   errors,
   error,
   autoReset = true,
+  whilePending = "ignore",
   method,
   className,
   style,
@@ -122,6 +131,15 @@ export function FormRoot({
   // The newest submission the Form ran, and whether the Form is connected (use-connected.ts).
   const latestRun = useRef(0);
   const connected = useConnected();
+  // #329: runs in flight (the double-submit guard), whether the last one rejected, the report.
+  // A submission lasts until the form's status settles, not until `action()` returns: a
+  // `useActionState` dispatch returns at once and its work is the transition's.
+  const inFlight = useRef(0);
+  const failedRun = useRef(false);
+  useEffect(() => {
+    if (!pending) inFlight.current = 0;
+  }, [pending]);
+  const report = useActionErrorReport("Form.Root");
 
   const formRef = useRef<HTMLFormElement | null>(null);
   const submission = useRef<Submission | null>(null);
@@ -169,20 +187,27 @@ export function FormRoot({
     const submitter = native.submitter;
     // A per-button action: React's own path (and its automatic reset).
     if (submitter?.hasAttribute("formaction") === true) return;
+    // #329 (3): one submission at a time by default. Cancelled before react-dom's own handler,
+    // so nothing starts (no action run, no form status).
+    if (whilePending !== "run" && inFlight.current > 0) {
+      event.preventDefault();
+      return;
+    }
     // react-dom now skips its action run and its reset, and still starts the form's status.
     event.preventDefault();
     const formData = new FormData(event.currentTarget, submitter);
     submission.current = { intercepted: true, formData };
-    const id = ++latestRun.current;
+    latestRun.current += 1;
+    inFlight.current += 1;
+    failedRun.current = false;
     startTransition(async () => {
       try {
         await action(formData);
       } catch (error) {
-        // The latest submission's rejection takes React's route to the boundary while the Form
-        // is there to render it; a superseded one's, or one after the Form unmounted or was
-        // hidden, React would drop: reported instead (conventions 2.4, `useActionTrigger`).
-        if (id === latestRun.current && connected.current) throw error;
-        reportDropped(error);
+        // #329 (1): a failed submission keeps the form as it is (no reset, a dialog stays open)
+        // and is reported; it never reaches an Error Boundary by itself.
+        failedRun.current = true;
+        report(error);
       }
     });
   };
@@ -211,7 +236,7 @@ export function FormRoot({
         (entry): entry is { field: FormFieldRegistration; target: HTMLElement } =>
           entry.target !== null && entry.target.isConnected,
       );
-    if (shown.length > 0) {
+    if (shown.length > 0 && !failedRun.current) {
       const first = sortByDocumentOrder(shown, (entry) => entry.target)[0]!;
       // Focus already there (the user pressed Enter in that field): `focus()` does nothing and
       // nothing reads the new description, so the message is announced instead (design 5.3).
@@ -229,6 +254,7 @@ export function FormRoot({
     }
     // No focus move for a form-level error (3.7 rule 4): it is announced on the form.
     announce(form, formMessages);
+    if (failedRun.current) return;
     if (autoReset && settled?.intercepted === true && !hasFormError(errors, error)) form.reset();
   }, [latest]);
 
@@ -249,6 +275,7 @@ export function FormRoot({
   }, []);
 
   const formMessages = useMemo(() => normaliseErrorValue(error), [error]);
+  const failed = useCallback(() => failedRun.current, []);
 
   const context = useMemo<FormContextValue>(
     () => ({
@@ -258,8 +285,9 @@ export function FormRoot({
       registerField,
       submittedData,
       refreshFields,
+      failed,
     }),
-    [errors, formMessages, registerFormError, registerField, submittedData, refreshFields],
+    [errors, formMessages, registerFormError, registerField, submittedData, refreshFields, failed],
   );
 
   const state: FormRootState = { pending };

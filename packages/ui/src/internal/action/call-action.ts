@@ -8,27 +8,65 @@ import type { ActionDetails, DraftKeepable, Rejectable } from "../types.js";
  * roll something back on a rejection) either rethrows it to one of those two hooks or takes the
  * rejection path itself, and the two hooks swallow it instead of rethrowing or reporting it.
  */
-const HANDLED_REJECTION: object = Object.freeze({ handledRejection: true });
-
-/**
- * What `callAction` throws for an action that called `details.keepDraft()` (conventions 2.4.2):
- * a refusal, so everything `HANDLED_REJECTION` does, and the caller puts the dispatched text back
- * as a kept draft. Shared and frozen, so it carries no message: the message is in the caller's
- * `KeepDraftRecord`.
- */
-const KEPT_DRAFT: object = Object.freeze({ handledRejection: true, keptDraft: true });
+/** #329 prototype: a refusal. `cause` is set when a draft control's action really rejected. */
+class Refusal {
+  constructor(
+    readonly keptDraft: boolean,
+    readonly cause: { readonly error: unknown } | undefined,
+  ) {}
+}
+const HANDLED_REJECTION = new Refusal(false, undefined);
+const KEPT_DRAFT = new Refusal(true, undefined);
 
 /**
  * `error` is the sentinel of an action that called `details.reject()` or `details.keepDraft()`,
- * not a real rejection.
+ * or (#329) of a draft control's action that rejected: the text is kept by default.
  */
 export function isHandledRejection(error: unknown): boolean {
-  return error === HANDLED_REJECTION || error === KEPT_DRAFT;
+  return error instanceof Refusal;
 }
 
-/** `error` is the sentinel of an action that called `details.keepDraft()` (conventions 2.4.2). */
+/** `error` is the sentinel of a kept draft (conventions 2.4.2; #329: also a real rejection). */
 export function isKeptDraft(error: unknown): boolean {
-  return error === KEPT_DRAFT;
+  return error instanceof Refusal && error.keptDraft;
+}
+
+/** #329: the real error behind a refusal (a draft control's rejected action), to be reported. */
+export function refusalCause(error: unknown): { readonly error: unknown } | undefined {
+  return error instanceof Refusal ? error.cause : undefined;
+}
+
+/** #329: a thenable, as `callAction` judges it. */
+export function isThenable(value: unknown): value is PromiseLike<unknown> {
+  return (
+    (typeof value === "object" || typeof value === "function") &&
+    value !== null &&
+    typeof (value as { then?: unknown }).then === "function"
+  );
+}
+
+/**
+ * #329: `then` after `run()`, synchronously when `run()` returned no thenable, so a wrapper
+ * around a consumer's action stays synchronous when the action is. `caught` may rethrow.
+ */
+export function chainAction(
+  run: () => unknown,
+  then: () => void,
+  caught?: (error: unknown) => void,
+): Promise<void> | undefined {
+  let result: unknown;
+  try {
+    result = run();
+  } catch (error) {
+    if (caught === undefined) throw error;
+    caught(error);
+    return undefined;
+  }
+  if (!isThenable(result)) {
+    then();
+    return undefined;
+  }
+  return Promise.resolve(result).then(then, caught);
 }
 
 /**
@@ -39,14 +77,6 @@ export function isKeptDraft(error: unknown): boolean {
  */
 export interface KeepDraftRecord {
   message: string | undefined;
-}
-
-function isThenable(value: unknown): value is PromiseLike<unknown> {
-  return (
-    (typeof value === "object" || typeof value === "function") &&
-    value !== null &&
-    typeof (value as { then?: unknown }).then === "function"
-  );
 }
 
 /**
@@ -128,11 +158,15 @@ export function callAction<D extends ActionDetails>(
     if (rejected) throw HANDLED_REJECTION;
   };
   let result: unknown;
+  // #329: a draft control's action that really rejects keeps the text (the default); the error
+  // travels in the sentinel and is reported by the hook that owns the dispatch.
+  const real = (error: unknown): unknown =>
+    keepDraft !== undefined && !(error instanceof Refusal) ? new Refusal(true, { error }) : error;
   try {
     result = call(target);
   } catch (error) {
     settled = true;
-    throw error;
+    throw real(error);
   }
   if (!isThenable(result)) {
     outcome();
@@ -140,6 +174,6 @@ export function callAction<D extends ActionDetails>(
   }
   return Promise.resolve(result).then(outcome, (error: unknown) => {
     settled = true;
-    throw error;
+    throw real(error);
   });
 }

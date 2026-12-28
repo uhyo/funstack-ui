@@ -1,0 +1,139 @@
+diff --git a/src/App.tsx b/src/App.tsx
+index bc04fd8..ee069e7 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -128,7 +128,7 @@ function Depot() {
+           }}
+         />
+         <Tooltip.Root>
+-          <Tooltip.Trigger render={<Button action={refresh} />} className="icon-button" aria-label="Refresh">
++          <Tooltip.Trigger render={<Button render={<button onClick={refresh} />} />} className="icon-button" aria-label="Refresh">
+             ⟳
+           </Tooltip.Trigger>
+           <Tooltip.Popup className="tooltip">Reload the asset list</Tooltip.Popup>
+diff --git a/src/AssetGrid.tsx b/src/AssetGrid.tsx
+index 4b73078..5633d5e 100644
+--- a/src/AssetGrid.tsx
++++ b/src/AssetGrid.tsx
+@@ -1,3 +1,4 @@
++import { handler } from "@funstack/ui/action-error";
+ import { Suspense, use } from "react";
+ import { AlertDialog } from "@funstack/ui/alert-dialog";
+ import { Button } from "@funstack/ui/button";
+@@ -54,7 +55,7 @@ function RowMenu({ asset, mutations }: { asset: api.Asset; mutations: Mutations
+         <Tooltip.Popup className="tooltip">Row actions</Tooltip.Popup>
+       </Tooltip.Root>
+       <Menu.Popup className="menu">
+-        <Menu.Item className="menu-item" action={() => mutations.edit(asset.id)}>
++        <Menu.Item className="menu-item" render={<button onClick={() => mutations.edit(asset.id)} />} /* (a): onClick */>
+           Edit details…
+         </Menu.Item>
+         <Menu.Root>
+@@ -136,13 +137,13 @@ function Pager({
+   return (
+     <div className="pager">
+       <span className="muted">{total} assets</span>
+-      <Button className="button" disabled={page <= 1} action={() => pageChangeAction(page - 1)}>
++      <Button className="button" disabled={page <= 1} render={<button onClick={() => pageChangeAction(page - 1)} />} /* (a): onClick */>
+         Previous
+       </Button>
+       <span>
+         Page {page} of {pages}
+       </span>
+-      <Button className="button" disabled={page >= pages} action={() => pageChangeAction(page + 1)}>
++      <Button className="button" disabled={page >= pages} render={<button onClick={() => pageChangeAction(page + 1)} />} /* (a): onClick */>
+         Next
+       </Button>
+     </div>
+@@ -225,16 +226,16 @@ export function AssetGrid({
+             </Suspense>
+           </Menu.Popup>
+         </Menu.Root>
+-        <Button className="button" disabled={none} action={() => selectedChangeAction([])}>
++        <Button className="button" disabled={none} render={<button onClick={() => selectedChangeAction([])} />} /* (a): onClick */>
+           Clear selection
+         </Button>
+       </div>
+       <Grid.Root
+         selectionMode="multiple"
+         value={selected}
+-        valueChangeAction={selectedChangeAction}
++        valueChangeAction={handler(selectedChangeAction)} /* (a): onValueChange */
+         sort={q.sort}
+-        sortChangeAction={sortChangeAction}
++        sortChangeAction={handler(sortChangeAction)} /* (a): onSortChange */
+       >
+         <div className="scroller">
+           <Grid.Table aria-label="Assets" className="grid">
+diff --git a/src/FolderTree.tsx b/src/FolderTree.tsx
+index e4b6e67..3f40289 100644
+--- a/src/FolderTree.tsx
++++ b/src/FolderTree.tsx
+@@ -1,3 +1,4 @@
++import { handler } from "@funstack/ui/action-error";
+ import { Suspense, use } from "react";
+ import { Tree } from "@funstack/ui/tree";
+ import * as api from "./api.ts";
+@@ -30,7 +31,7 @@ export function FolderTree({
+   folderChangeAction: (folder: string | null) => void;
+ }) {
+   return (
+-    <Tree.Root selectionMode="single" value={folder} valueChangeAction={folderChangeAction}>
++    <Tree.Root selectionMode="single" value={folder} valueChangeAction={handler(folderChangeAction)} /* (a): onValueChange */>
+       <Tree.Label className="side-label">Folders</Tree.Label>
+       <Tree.List className="tree">
+         <Tree.Item value="all">
+diff --git a/src/TagFilters.tsx b/src/TagFilters.tsx
+index 1459dec..c328396 100644
+--- a/src/TagFilters.tsx
++++ b/src/TagFilters.tsx
+@@ -1,3 +1,4 @@
++import { handler } from "@funstack/ui/action-error";
+ import { Suspense, use } from "react";
+ import { Combobox } from "@funstack/ui/combobox";
+ import { TagGroup } from "@funstack/ui/tag-group";
+@@ -59,7 +60,7 @@ export function TagFilters({
+ }) {
+   return (
+     <div className="filters">
+-      <TagGroup.Root removeAction={removeAction}>
++      <TagGroup.Root removeAction={handler(removeAction)} /* (a): onRemove */>
+         <TagGroup.Label className="filters-label">Tags</TagGroup.Label>
+         <TagGroup.List className="tags">
+           <Suspense>
+diff --git a/src/Views.tsx b/src/Views.tsx
+index 3d2362f..2e18cd9 100644
+--- a/src/Views.tsx
++++ b/src/Views.tsx
+@@ -1,3 +1,4 @@
++import { handler } from "@funstack/ui/action-error";
+ import { Suspense, use } from "react";
+ import { Listbox } from "@funstack/ui/listbox";
+ import * as api from "./api.ts";
+@@ -14,10 +15,10 @@ function ViewList({
+   return (
+     <Listbox.Root
+       value={view}
+-      valueChangeAction={(id) => {
++      valueChangeAction={handler((id: string | null) => {
+         const next = views.find((v) => v.id === id);
+         if (next) viewChangeAction(next);
+-      }}
++      })} /* (a): onValueChange */
+     >
+       <Listbox.Label className="side-label">Saved views</Listbox.Label>
+       <Listbox.List className="views">
+diff --git a/src/main.tsx b/src/main.tsx
+index 6a662b4..93d8221 100644
+--- a/src/main.tsx
++++ b/src/main.tsx
+@@ -3,6 +3,9 @@ import { createRoot } from "react-dom/client";
+ import { App } from "./App.tsx";
+ import "./styles.css";
+ 
++// #329 prototype: judge option (a).
++(globalThis as { __FSUI_329__?: string }).__FSUI_329__ = "a";
++
+ createRoot(document.getElementById("root")!).render(
+   <StrictMode>
+     <App />

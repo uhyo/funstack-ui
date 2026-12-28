@@ -3,6 +3,7 @@ import { useMemo, useRef } from "react";
 import { createActionDetails } from "./action-details.js";
 import type { EventLogOptions } from "./event-log.js";
 import { intendedValue, useControllableAction } from "./use-controllable-action.js";
+import { keepHandler } from "./proto-mode.js";
 import { transitionTypes } from "../transition-types.js";
 import type { ActionDetails, ChangeAction, ChangeReason } from "../types.js";
 import { useValueSet } from "../use-value-set.js";
@@ -108,7 +109,11 @@ export function useMultipleSelection<Extra extends object>({
     initialValue: EMPTY_SET,
     action:
       enabled && valueChangeAction
-        ? (next, details) => valueChangeAction([...next], details)
+        ? keepHandler(
+            valueChangeAction,
+            (next: ValueSet, details: MultipleSelectionDetails<Extra>) =>
+              valueChangeAction([...next], details as never),
+          )
         : undefined,
     transitionTypes: (_next, _prev, details) => [
       ...transitionTypes(component),

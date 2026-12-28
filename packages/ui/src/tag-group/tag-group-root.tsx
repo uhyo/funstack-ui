@@ -11,6 +11,7 @@ import {
 import type { ReactNode } from "react";
 import { createActionDetails } from "../internal/action/action-details.js";
 import { callAction } from "../internal/action/call-action.js";
+import { isHandler } from "../internal/action/proto-mode.js";
 import { useActionTrigger } from "../internal/action/use-action-trigger.js";
 import { announce, canAnnounce } from "../internal/announce.js";
 import {
@@ -217,6 +218,11 @@ export function TagGroupRoot(props: TagGroupRootProps) {
 
       // 2. The dispatch: hidden at once, the action awaited in the Root's transition.
       const details = createActionDetails(event, {}) as TagGroupRemoveDetails;
+      // #329 prototype, option (a): an `onRemove` handler, called in the event.
+      if (isHandler(action)) {
+        action(value, details as TagGroupRemoveDetails & Rejectable);
+        return;
+      }
       latest.current.trigger.run(() => {
         for (const type of TYPES) addTransitionType(type);
         addRemoving(value);

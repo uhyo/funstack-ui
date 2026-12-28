@@ -2,6 +2,8 @@
 import { use, useCallback, useId, useInsertionEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { createActionDetails } from "../action/action-details.js";
+import { useActionErrorReport } from "../action/action-error.js";
+import { callAction, isHandledRejection } from "../action/call-action.js";
 import { callUrgentHandler } from "../action/call-urgent-handler.js";
 import { emitEventLog, EventLogContext } from "../action/event-log.js";
 import { dismissShown } from "./fact-hide.js";
@@ -337,7 +339,8 @@ export function useOverlayRoot<
   // re-open, so nothing at runtime warns.
   const noun = nouns[component] ?? component;
   useDevWarning(
-    isLibrary && open !== undefined && onOpenChange === undefined,
+    // #329: one callback is enough, and either prop can be it.
+    isLibrary && open !== undefined && onOpenChange === undefined && openChangeAction === undefined,
     isDev &&
       `${part}: \`open\` is set without \`onOpenChange\`. The browser can close this ${noun} ` +
         "without asking (Escape, a click outside), and `onOpenChange` is where a controlled " +
@@ -348,20 +351,32 @@ export function useOverlayRoot<
   // Hooks cannot be conditional: JS-free mode calls the hook too and never dispatches.
   const id = useId();
   const instanceType = useMemo(() => instanceTransitionType(id), [id]);
-  const { deferred, optimistic, pending, dispatch, latestInFlight, adoptFact, epoch } =
-    useControllableAction<boolean, Details>({
-      controlled: isLibrary ? open : undefined,
-      defaultValue: isLibrary ? defaultOpen : undefined,
-      initialValue: false,
-      action: isLibrary ? openChangeAction : undefined,
-      transitionTypes: (next, prev) => [
-        ...transitionTypes(component, next ? "open" : "close"),
-        ...(next !== prev ? [instanceType] : []),
-      ],
-      warn: { component: part, prop: "open" },
-      // Logged below, at `send` and `notifyClosed`: a second emit in `dispatch` would double it.
-      log: undefined,
-    });
+  const {
+    committed,
+    deferred: deferredOpen,
+    optimistic,
+    pending,
+    dispatch,
+    latestInFlight,
+    adoptFact,
+    epoch,
+  } = useControllableAction<boolean, Details>({
+    controlled: isLibrary ? open : undefined,
+    defaultValue: isLibrary ? defaultOpen : undefined,
+    initialValue: false,
+    action: isLibrary ? openChangeAction : undefined,
+    transitionTypes: (next, prev) => [
+      ...transitionTypes(component, next ? "open" : "close"),
+      ...(next !== prev ? [instanceType] : []),
+    ],
+    warn: { component: part, prop: "open" },
+    // Logged below, at `send` and `notifyClosed`: a second emit in `dispatch` would double it.
+    log: undefined,
+  });
+  // #329: a close is not deferred. Hiding cannot suspend, and a deferred close would wait for
+  // whatever else the same event started loading (an app's own `useDeferredValue`): measured,
+  // a Combobox pick that also changes a filter kept its list open until the table had loaded.
+  const deferred = committed && deferredOpen;
   const triggerRef = useRef<HTMLElement | null>(null);
   const popupRef = useRef<Popup | null>(null);
   const popupsInStepOne = useRef(0);
@@ -379,18 +394,19 @@ export function useOverlayRoot<
   // `"AlertDialog"`, `"NavigationMenu.Item"` gives `"NavigationMenu"`; 16.5).
   const eventLog = use(EventLogContext);
   const logName = part.split(".")[0]!;
+  const report = useActionErrorReport(part);
   const callbacks = useLatest({
     eventLog,
     details,
     onDispatch,
     onOpenChange,
+    openChangeAction: isLibrary ? openChangeAction : undefined,
     isShown: options.isShown,
     hide: options.hide,
   });
   // Conventions 3.9.14: a controlled Root with no `openChangeAction` has nobody to ask. Read from
   // the last committed render, as the dispatch reads its props.
   const factOnly = useLatest(isLibrary && open !== undefined && openChangeAction === undefined);
-  const openWarned = useRef(false);
   // Conventions 3.9.15: the `next` of the latest request or fact, never cleared.
   const latestIntentRef = useRef<boolean | null>(null);
   const latestIntent = useCallback(() => latestIntentRef.current, []);
@@ -454,22 +470,20 @@ export function useOverlayRoot<
     (event: Event | undefined, reason: ChangeReason): void => {
       if (!isLibrary || intended()) return;
       if (factOnly.current) {
-        // Conventions 3.9.14: an open cannot be a fact (the content is not mounted, and mounting
-        // it is the parent's value). Dropped; a popup found open at hydration is hidden by the
-        // apply effect, as a refused pre-hydration open.
-        if (isDev && !openWarned.current) {
-          openWarned.current = true;
-          console.error(
-            `${part}: an open was requested, but \`open\` is controlled and there is no ` +
-              "`openChangeAction` to ask. Pass `openChangeAction={setOpen}`, or open it with " +
-              "`setOpen(true)` from your own handler.",
-          );
-        }
+        // #329: `open` + `onOpenChange` alone is a complete controlled overlay. With nobody to
+        // ask, the open is told to the handler at once (urgent), as a part's close is (3.9.14).
+        const { details, onDispatch, onOpenChange, eventLog } = callbacks.current;
+        const built = details(event, reason);
+        emitEventLog(eventLog, "request", logName, "open", true, reason);
+        nextOpenGeneration();
+        latestIntentRef.current = true;
+        onDispatch?.(true, built);
+        callUrgentHandler(onOpenChange, true, built);
         return;
       }
       send(true, event, reason, []);
     },
-    [isLibrary, intended, send, factOnly, part],
+    [isLibrary, intended, send, factOnly, callbacks, nextOpenGeneration, logName],
   );
 
   const requestClose = useCallback(
@@ -505,9 +519,25 @@ export function useOverlayRoot<
       // Conventions 16.2: a fact, where `onOpenChange` is or would be called. The close of
       // 3.9.14 arrives here too, and only here: one entry.
       emitEventLog(eventLog, "fact", logName, "open", false, reason);
-      callUrgentHandler(onOpenChange, false, built);
+      if (onOpenChange !== undefined) {
+        callUrgentHandler(onOpenChange, false, built);
+        return;
+      }
+      // #329: with no `onOpenChange`, `openChangeAction` is the one callback and hears a
+      // dismissal too. It is called in the event, outside any transition, so `setOpen(false)`
+      // in it is urgent; the browser has already hidden the popup, so nothing is pending.
+      const { openChangeAction } = callbacks.current;
+      if (openChangeAction === undefined) return;
+      const failed = (error: unknown): void => {
+        if (!isHandledRejection(error)) report(error);
+      };
+      try {
+        callAction(part, built, (d) => openChangeAction(false, d))?.then(undefined, failed);
+      } catch (error) {
+        failed(error);
+      }
     },
-    [isLibrary, callbacks, adoptFact, logName],
+    [isLibrary, callbacks, adoptFact, logName, part, report],
   );
 
   // Conventions 16.6: the event log of a JS-free Root, from the Popup's platform listeners. The

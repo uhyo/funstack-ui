@@ -1,7 +1,9 @@
 "use client";
 import { useRef, useTransition } from "react";
-import { isHandledRejection } from "./call-action.js";
-import { reportDropped } from "./report-dropped.js";
+import { isHandledRejection, isThenable, refusalCause } from "./call-action.js";
+import { openActionScope } from "./action-scope.js";
+import { protoMode } from "./proto-mode.js";
+import { useActionErrorReport } from "./action-error.js";
 import { useConnected } from "./use-connected.js";
 
 export interface ActionTriggerOptions {
@@ -20,6 +22,10 @@ export interface ActionTriggerOptions {
    * `usePureTrigger`.
    */
   readonly ignoreWhilePending?: boolean | undefined;
+  /** #329: the part's name, for the error report. */
+  readonly part?: string | undefined;
+  /** #329: runs inside the transition of a run whose work returned a promise (transition types). */
+  readonly onAwait?: (() => void) | undefined;
 }
 
 export interface ActionTrigger {
@@ -65,7 +71,8 @@ export interface ActionTrigger {
  * 2.4): React would route it only through a render of the part.
  */
 export function useActionTrigger(options: ActionTriggerOptions = {}): ActionTrigger {
-  const { openGeneration, ignoreWhilePending = false } = options;
+  const { openGeneration, ignoreWhilePending = false, onAwait } = options;
+  const report = useActionErrorReport(options.part ?? "A part");
 
   const [pending, startOwnTransition] = useTransition();
   const latest = useRef(0);
@@ -91,36 +98,73 @@ export function useActionTrigger(options: ActionTriggerOptions = {}): ActionTrig
     // The own counter only, not the rendered `pending` (design/components/button.md 5.2): after
     // the work settled, a commit held by entanglement must not drop a new activation.
     if (ignoreWhilePending && inFlight.current > 0) return false;
-    inFlight.current++;
-    const id = ++latest.current;
-    // The open this run belongs to (design/components/popover.md 3.4): if the
-    // user dismisses and re-opens while the action runs, its close must not close the new open.
     const generation = openGeneration?.();
-    resolvedThen.current = null;
-    startOwnTransition(async () => {
-      try {
-        await work();
-      } catch (error) {
-        // The work's action called `details.reject()` (`callAction`, 2.4.1): as a rejection,
-        // `then` does not run, but nothing is rethrown or reported.
-        if (isHandledRejection(error)) {
+    const guarded =
+      then === undefined
+        ? undefined
+        : () => {
+            if (openGeneration !== undefined && openGeneration() !== generation) return;
+            then();
+          };
+    const failed = (error: unknown): void => {
+      const cause = refusalCause(error);
+      if (cause !== undefined) report(cause.error);
+      else if (!isHandledRejection(error)) report(error);
+    };
+    if (protoMode() === "a") {
+      // Option (a) of the prototype: the work runs inside the transition, as in beta.26.
+      inFlight.current++;
+      const id = ++latest.current;
+      resolvedThen.current = null;
+      startOwnTransition(async () => {
+        onAwait?.();
+        try {
+          await work();
+        } catch (error) {
+          failed(error);
           settled();
           return;
         }
-        // The latest run's rejection takes React's own route to the boundary while the part is
-        // there to render it; otherwise React would drop it, as it drops a superseded one (2.4).
-        const rethrow = id === latest.current && connected.current;
-        if (!rethrow) reportDropped(error);
+        if (id === latest.current && guarded !== undefined) resolvedThen.current = guarded;
         settled();
-        if (rethrow) throw error;
+      });
+      return true;
+    }
+    // #329 (b): the work (the consumer's action) is called here, in the event, outside any
+    // transition, inside an open scope (action-scope.ts).
+    const release = openActionScope();
+    let result: unknown;
+    try {
+      result = work();
+    } catch (error) {
+      release();
+      failed(error);
+      return true;
+    }
+    if (!isThenable(result)) {
+      // No promise: nothing to await, nothing pending. The continuation runs in the event.
+      release();
+      latest.current++;
+      resolvedThen.current = null;
+      guarded?.();
+      return true;
+    }
+    const promise = Promise.resolve(result);
+    promise.then(release, release);
+    inFlight.current++;
+    const id = ++latest.current;
+    resolvedThen.current = null;
+    startOwnTransition(async () => {
+      onAwait?.();
+      try {
+        await promise;
+      } catch (error) {
+        // #329: rolled back (no continuation) and reported; never a boundary by itself.
+        failed(error);
+        settled();
         return;
       }
-      if (id === latest.current && then !== undefined) {
-        resolvedThen.current = () => {
-          if (openGeneration !== undefined && openGeneration() !== generation) return;
-          then();
-        };
-      }
+      if (id === latest.current && guarded !== undefined) resolvedThen.current = guarded;
       settled();
     });
     return true;

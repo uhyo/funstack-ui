@@ -198,10 +198,16 @@ export function Button({
     clickType !== "button" || rest.commandfor !== undefined || rest.popoverTarget !== undefined;
   // Button is the fully user-owned trigger: every activation runs unless the consumer opts in
   // (conventions 2.5.1, design 18).
-  const trigger = usePureTrigger({ whilePending, defaultWhilePending: "run" });
   // The key of a string `transition` (conventions 5.1, "The instance type").
   const id = useId();
   const instanceType = useMemo(() => instanceTransitionType(id), [id]);
+  // #329 (3): one run at a time by default; `whilePending="run"` for a counter or a queue.
+  const trigger = usePureTrigger({
+    whilePending,
+    defaultWhilePending: "ignore",
+    part: "Button",
+    onAwait: () => addTransitionTypes(instanceType),
+  });
   const { ignoring } = trigger;
 
   // Per-submitter pending (design 6.2): React reports the latest submitter's function as
@@ -281,18 +287,11 @@ export function Button({
         }
         const details: ButtonActionDetails = createActionDetails(event.nativeEvent, {});
         // Ignored while pending (`"ignore"` only): do not navigate, submit or run a command either.
-        trigger.runActivation(event, async () => {
-          // `fsui-button` (conventions 5.3) and this Button's instance type, the key of a string
-          // `transition` (5.1), in the sync prefix like every other emission.
-          addTransitionTypes(instanceType);
-          await callAction("Button", details, action);
-          // react-dom 19.3 queues a transition's types on a root only while that root has a
-          // transition-lane update pending (`queueTransitionTypes`); at the end of the sync
-          // prefix it has none (the `pending` flip is sync and its reset is scheduled after),
-          // so an action that schedules no transition update of its own would end in a commit
-          // without the type. Naming it again while the action is still entangled queues it on
-          // the pending reset, the commit that ends the action (conventions 5.5).
-          startTransition(() => addTransitionTypes(instanceType));
+        // #329: called in the event; an action that returns no promise is never pending.
+        trigger.runActivation(event, () => {
+          const result = callAction("Button", details, action);
+          // Conventions 5.5: name the types again on the commit that ends an awaited run.
+          return result?.then(() => startTransition(() => addTransitionTypes(instanceType)));
         });
       },
     },

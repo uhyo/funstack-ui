@@ -125,6 +125,9 @@ export interface Settling {
   ) => F | undefined;
 }
 
+// #329 prototype (proto-mode.ts).
+import { handler, isHandler } from "../action/proto-mode.js";
+
 const isThenable = (value: unknown): value is PromiseLike<unknown> =>
   typeof value === "object" &&
   value !== null &&
@@ -142,7 +145,7 @@ export function useSettling(): Settling {
       const action = given ?? (() => undefined);
       // Inside the action's transition: after an `await`, a `startTransition` joins it.
       const settle = () => startTransition(() => setEpoch((e) => e + 1));
-      return ((...args: never[]) => {
+      const wrapped = ((...args: never[]) => {
         let result: unknown;
         try {
           result = action(...args);
@@ -154,6 +157,8 @@ export function useSettling(): Settling {
         settle();
         return result;
       }) as F;
+      // #329 prototype: a handler of option (a) stays one through the wrapper.
+      return isHandler(given) ? handler(wrapped) : wrapped;
     },
     [],
   );

@@ -15,9 +15,12 @@ import type { ActionDetails, ChangeAction } from "../types.js";
 import { useLatest } from "../use-latest.js";
 import { emitRequest, EventLogContext } from "./event-log.js";
 import type { EventLogOptions } from "./event-log.js";
-import { callAction, isHandledRejection, isKeptDraft } from "./call-action.js";
+import { callAction, isHandledRejection, isKeptDraft, refusalCause } from "./call-action.js";
+import { openActionScope } from "./action-scope.js";
+import { isHandler, protoMode } from "./proto-mode.js";
+import { isThenable } from "./call-action.js";
+import { useActionErrorReport } from "./action-error.js";
 import type { KeepDraftRecord } from "./call-action.js";
-import { reportDropped } from "./report-dropped.js";
 import { useConnected } from "./use-connected.js";
 import { useModeWarnings } from "../use-dev-warning.js";
 
@@ -282,6 +285,8 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
   /** The uncontrolled reducer-mode dispatches of the current burst (overlapping), in order. */
   const burst = useRef<BurstEntry<T, Details>[]>([]);
   const connected = useConnected();
+  // #329: where a rejection goes (the app-level handler, else `reportError`).
+  const report = useActionErrorReport(warn.component);
 
   useModeWarnings(isControlled, defaultValue !== undefined, warn);
 
@@ -349,12 +354,9 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       // is taken: the entry comes before the action, outside its transition.
       if (eventLog !== null && log !== undefined) emitRequest(eventLog, log, next, details);
 
-      // The urgent path (conventions 2.3, 3.3): uncontrolled with no action prop, nothing to
-      // await. Any action prop, even one that returns no promise, takes the awaited path below:
-      // its `setState` calls are transition updates that a pending action holds, and content
-      // they drive would show the new value with stale consumer state meanwhile.
-      // A stateless dispatch writes nothing and has no urgent path.
-      if (!isControlled && !stateless && action === undefined) {
+      // The urgent write (conventions 2.3, 3.3). #329: also what a dispatch whose action
+      // returned no promise does, in both modes: nothing to await, so nothing waits.
+      const writeUrgently = (): void => {
         // Supersede every dispatch in flight as a later awaited dispatch would: none of them
         // commits, and a later rejection of one is reported (2.4). Their settles still count.
         latest.current += 1;
@@ -364,20 +366,13 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
         urgentIntent.current = { next, serial: urgentSerial.current };
         setWritten(urgentSerial.current);
         if (reducer && !whole) {
-          // Set-valued: the change applies to the current value; the dispatches in flight keep
-          // their burst entries and are replayed onto it when they settle.
           setInternal((value) => reducer(value, next, details));
         } else {
-          // Single-valued, or a whole dispatch: the optimistic values of the dispatches in
-          // flight are dropped in this write's own commit, so the trigger shows `next`.
           if (reducer) burst.current = [];
           dropEpochRef.current += 1;
           setDropEpoch(dropEpochRef.current);
           setInternal(next);
         }
-        // The companion transition (conventions 5.1): the dispatch's types on the deferred
-        // commit. Started whenever there are types: it starts no view transition of its own,
-        // idle or held, a consumer's boundary nearby included (internal-hooks.md 3.4).
         const types = transitionTypes?.(next, prev, details) ?? [];
         if (types.length > 0) {
           startTransition(() => {
@@ -385,13 +380,67 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
             setTypeTick((tick) => tick + 1);
           });
         }
+      };
+      /** #329: a rejection never reaches a boundary by itself: told to the caller, then reported. */
+      const rejected = (error: unknown, isLatest: boolean): void => {
+        const keptDraft = isKeptDraft(error);
+        onReject?.({
+          keptDraft,
+          message: keptDraft ? keepDraft?.message : undefined,
+          latest: isLatest,
+          connected: connected.current,
+        });
+        const cause = refusalCause(error);
+        if (cause !== undefined) report(cause.error);
+        else if (!isHandledRejection(error)) report(error);
+      };
+
+      if (!isControlled && !stateless && action === undefined) {
+        writeUrgently();
         return;
       }
 
-      // A stateless dispatch with no action (conventions 3.3.1 rule 10): nothing to run, nothing
-      // to write, nothing to show pending. A transition with nothing in it would only be held by
-      // any action pending elsewhere.
+      // A stateless dispatch with no action (conventions 3.3.1 rule 10): nothing to run.
       if (stateless && action === undefined) return;
+
+      // #329 (b): the action is called here, in the event, outside any transition, so its own
+      // `setState` calls are ordinary updates that no pending action holds. The scope is opened
+      // first so that its `useOptimistic` and `addTransitionType` still work (action-scope.ts).
+      let result: Promise<void> | undefined;
+      // Option (a) of the prototype: the action is called inside the transition, as in beta.26.
+      let inTransition = false;
+      if (action !== undefined && isHandler(action)) {
+        // Option (a): an `onXChange` handler. Called in the event, urgent, not awaited.
+        try {
+          const returned = action(next, details as never);
+          if (isThenable(returned)) returned.then(undefined, report);
+        } catch (error) {
+          report(error);
+        }
+        if (!stateless) writeUrgently();
+        return;
+      }
+      if (action !== undefined && protoMode() === "a") {
+        inTransition = true;
+      } else if (action !== undefined) {
+        const release = openActionScope();
+        try {
+          result = callAction(component, details, (d) => action(next, d), keepDraft);
+        } catch (error) {
+          release();
+          rejected(error, true);
+          return;
+        }
+        if (result === undefined) {
+          // No promise: nothing to await. The value is written now, in both modes (a controlled
+          // parent has adopted it or not, in the same batch).
+          release();
+          onResolve?.();
+          if (!stateless) writeUrgently();
+          return;
+        }
+        result.then(release, release);
+      }
 
       const id = ++latest.current;
       const writeId = stateless ? null : ++latestWrite.current;
@@ -406,34 +455,19 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
           ? { next, details, reducer, whole, resolved: false }
           : null;
       if (entry) burst.current.push(entry);
-      // The awaited path: controlled, an action prop, or stateless. The action is called here,
-      // inside the own transition, and its result awaited.
+      // The awaited path: the action returned a promise (or a controlled owner has no action).
       startOwnTransition(async () => {
         if (!stateless) {
           for (const type of transitionTypes?.(next, prev, details) ?? []) addTransitionType(type);
           setOptimistic({ next, details, epoch: dispatchEpoch, whole });
         }
         try {
-          await (action === undefined
-            ? undefined
-            : callAction(component, details, (d) => action(next, d), keepDraft));
+          await (inTransition && action !== undefined
+            ? callAction(component, details, (d) => action(next, d), keepDraft)
+            : result);
         } catch (error) {
           if (!stateless) settle();
-          const keptDraft = isKeptDraft(error);
-          onReject?.({
-            keptDraft,
-            message: keptDraft ? keepDraft?.message : undefined,
-            latest: id === latest.current,
-            connected: connected.current,
-          });
-          // The action called `details.reject()` (2.4.1): the rejection path above and below,
-          // minus the boundary and `reportError`, whether latest, superseded or owner gone.
-          if (isHandledRejection(error)) return;
-          // The latest dispatch's rejection takes React's own route to the boundary while the
-          // owner is there to render it. React drops a superseded one (it keeps only the newest
-          // thenable) and one whose owner unmounted or is hidden: reported instead (2.4).
-          if (id === latest.current && connected.current) throw error;
-          reportDropped(error);
+          rejected(error, id === latest.current);
           return;
         }
         onResolve?.();
@@ -445,7 +479,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
         }
       });
     },
-    [props, settle, setOptimistic, connected],
+    [props, settle, setOptimistic, connected, report],
   );
 
   const latestInFlight = useCallback((): { readonly next: T } | null => {

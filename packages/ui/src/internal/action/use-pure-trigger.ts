@@ -19,6 +19,10 @@ export interface PureTriggerOptions {
   readonly defaultWhilePending: WhilePending;
   /** The overlay's open generation, for a `then` that closes it (`useActionTrigger`). */
   readonly openGeneration?: (() => number) | undefined;
+  /** #329: the part's name, for the error report. */
+  readonly part?: string | undefined;
+  /** #329: runs inside the transition of a run whose action returned a promise. */
+  readonly onAwait?: (() => void) | undefined;
 }
 
 export interface PureTrigger extends ActionTrigger {
@@ -56,6 +60,8 @@ export function usePureTrigger(options: PureTriggerOptions): PureTrigger {
   const { pending, run, ignoresNow } = useActionTrigger({
     openGeneration: options.openGeneration,
     ignoreWhilePending: ignoring,
+    part: options.part,
+    onAwait: options.onAwait,
   });
   return {
     pending,

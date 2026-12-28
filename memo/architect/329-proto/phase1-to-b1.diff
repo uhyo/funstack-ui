@@ -1,0 +1,138 @@
+diff --git a/src/App.tsx b/src/App.tsx
+index bc04fd8..ed9da68 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -1,4 +1,5 @@
+-import { useState } from "react";
++import { useDeferredValue, useMemo, useState } from "react";
++import { ActionErrorProvider } from "@funstack/ui/action-error";
+ import { Button } from "@funstack/ui/button";
+ import { EventLogProvider } from "@funstack/ui/event-log";
+ import { Tabs } from "@funstack/ui/tabs";
+@@ -62,13 +63,14 @@ function Depot() {
+   const [tagsVersion, setTagsVersion] = useState(0);
+ 
+   const refresh = () => setVersion((v) => v + 1);
+-  const q: api.AssetQuery = {
+-    folder: folder === null || folder === "all" ? null : folder,
+-    tags: filterTags,
+-    search,
+-    sort,
+-    page,
+-  };
++  const q: api.AssetQuery = useMemo(
++    () => ({ folder: folder === null || folder === "all" ? null : folder, tags: filterTags, search, sort, page }),
++    [folder, filterTags, search, sort, page],
++  );
++  // What loads reads the state one render behind: no fallback over shown rows, no wait for a save.
++  const shown = useDeferredValue(q);
++  const shownVersion = useDeferredValue(version);
++  const shownTagsVersion = useDeferredValue(tagsVersion);
+ 
+   const mutations: Mutations = {
+     async rename(id, name) {
+@@ -168,7 +170,7 @@ function Depot() {
+           <Tabs.Panel value="assets" className="panel">
+             <TagFilters
+               filterTags={filterTags}
+-              tagsVersion={tagsVersion}
++              tagsVersion={shownTagsVersion}
+               addAction={(id) => {
+                 setFilterTags((t) => (t.includes(id) ? t : [...t, id]));
+                 setPage(1);
+@@ -181,8 +183,9 @@ function Depot() {
+             />
+             <AssetGrid
+               q={q}
+-              version={version}
+-              tagsVersion={tagsVersion}
++              shown={shown}
++              version={shownVersion}
++              tagsVersion={shownTagsVersion}
+               selected={selected}
+               selectedChangeAction={setSelected}
+               sortChangeAction={(next) => {
+@@ -201,8 +204,8 @@ function Depot() {
+       <EditDrawer
+         editing={editing}
+         close={() => setEditing(null)}
+-        version={version}
+-        tagsVersion={tagsVersion}
++        version={shownVersion}
++        tagsVersion={shownTagsVersion}
+         saved={refresh}
+       />
+       <Toasts />
+@@ -213,9 +216,13 @@ function Depot() {
+ export function App() {
+   return (
+     <ErrorBoundary>
+-      <EventLogProvider onEvent={track}>
+-        <Depot />
+-      </EventLogProvider>
++      <ActionErrorProvider
++        onError={(error) => toast({ type: "error", title: "That did not work", description: String((error as Error).message) })}
++      >
++        <EventLogProvider onEvent={track}>
++          <Depot />
++        </EventLogProvider>
++      </ActionErrorProvider>
+     </ErrorBoundary>
+   );
+ }
+diff --git a/src/AssetGrid.tsx b/src/AssetGrid.tsx
+index 4b73078..f7f34ab 100644
+--- a/src/AssetGrid.tsx
++++ b/src/AssetGrid.tsx
+@@ -124,14 +124,16 @@ function Rows({
+ 
+ function Pager({
+   q,
++  shown,
+   version,
+   pageChangeAction,
+ }: {
+   q: api.AssetQuery;
++  shown: api.AssetQuery;
+   version: number;
+   pageChangeAction: (page: number) => void;
+ }) {
+-  const { total, pages } = use(assetsQuery(q, version));
++  const { total, pages } = use(assetsQuery(shown, version));
+   const page = Math.min(q.page, pages);
+   return (
+     <div className="pager">
+@@ -168,6 +170,7 @@ function SortHeader({ column, children }: { column: string; children: string })
+ 
+ export function AssetGrid({
+   q,
++  shown,
+   version,
+   tagsVersion,
+   selected,
+@@ -177,6 +180,7 @@ export function AssetGrid({
+   mutations,
+ }: {
+   q: api.AssetQuery;
++  shown: api.AssetQuery;
+   version: number;
+   tagsVersion: number;
+   selected: readonly string[];
+@@ -255,7 +259,7 @@ export function AssetGrid({
+             </Grid.Head>
+             <Grid.Body>
+               <Suspense fallback={<Grid.Status colSpan={7}>Loading assets…</Grid.Status>}>
+-                <Rows q={q} version={version} tagsVersion={tagsVersion} mutations={mutations} />
++                <Rows q={shown} version={version} tagsVersion={tagsVersion} mutations={mutations} />
+               </Suspense>
+             </Grid.Body>
+           </Grid.Table>
+@@ -263,7 +267,7 @@ export function AssetGrid({
+         <Grid.Empty className="empty">No assets match.</Grid.Empty>
+       </Grid.Root>
+       <Suspense fallback={<div className="pager muted">Loading…</div>}>
+-        <Pager q={q} version={version} pageChangeAction={pageChangeAction} />
++        <Pager q={q} shown={shown} version={version} pageChangeAction={pageChangeAction} />
+       </Suspense>
+     </>
+   );

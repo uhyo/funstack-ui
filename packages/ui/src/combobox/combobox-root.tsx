@@ -11,7 +11,7 @@ import {
 } from "react";
 import type { ReactNode } from "react";
 import { createActionDetails } from "../internal/action/action-details.js";
-import { callAction } from "../internal/action/call-action.js";
+import { callAction, chainAction } from "../internal/action/call-action.js";
 import { announce, canAnnounce } from "../internal/announce.js";
 import { FieldContext } from "../internal/form/field-context.js";
 import { dismissShown } from "../internal/overlay/fact-hide.js";
@@ -314,34 +314,36 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
   const [dispatchMeta] = useState(() => new WeakMap<object, DispatchMeta>());
   const textRecord = useRef<TextRecord | null>(null);
 
-  const runValueAction = async (
+  // #329: synchronous when the consumer's action is (`chainAction`).
+  const runValueAction = (
     next: string | null,
     details: ComboboxValueChangeDetails,
-  ): Promise<void> => {
+  ): Promise<void> | undefined => {
     const meta = dispatchMeta.get(details);
-    try {
+    return chainAction(
       // Through `callAction`: a `details.reject()` must roll the text back and skip the close
       // too (conventions 2.4.1).
-      await (valueChangeAction === undefined
-        ? undefined
-        : callAction("Combobox.Root", details, (d) => valueChangeAction(next, d)));
-    } catch (error) {
-      // Walkthrough 4: the text rolls back with the optimistic value. A synchronous throw lands
-      // here inside the Root's `startTransition` callback; yield once so the write (and the
-      // consumer's `onInputValueChange`) is urgent, as every text write (conventions 2.6).
-      await undefined;
-      const record = textRecord.current;
-      if (meta !== undefined && record !== null && record.id === meta.id) {
-        textRecord.current = null;
-        if (textRef.current === record.text) {
-          writeText(labelFor(committedRef.current), "dismiss", undefined, true);
+      () =>
+        valueChangeAction === undefined
+          ? undefined
+          : callAction("Combobox.Root", details, (d) => valueChangeAction(next, d)),
+      () => {
+        // The listbox does not wait for this (design 5.2: one state's action holds one state).
+        const record = textRecord.current;
+        if (meta !== undefined && record !== null && record.id === meta.id) record.settled = true;
+      },
+      (error) => {
+        // Walkthrough 4: the text rolls back with the optimistic value.
+        const record = textRecord.current;
+        if (meta !== undefined && record !== null && record.id === meta.id) {
+          textRecord.current = null;
+          if (textRef.current === record.text) {
+            writeText(labelFor(committedRef.current), "dismiss", undefined, true);
+          }
         }
-      }
-      throw error;
-    }
-    // The listbox does not wait for this (design 5.2: one state's action holds one state).
-    const record = textRecord.current;
-    if (meta !== undefined && record !== null && record.id === meta.id) record.settled = true;
+        throw error;
+      },
+    );
   };
 
   // Conventions 2.3, "Action prop means the consumer's": the wrapper above is the library's.

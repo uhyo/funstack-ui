@@ -1,6 +1,7 @@
 "use client";
 import { use, useCallback, useRef, useState } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
+import { FormRoot } from "../form/form-root.js";
 import { FormContext } from "../internal/form/field-context.js";
 import { FormStatusWatcher } from "../internal/form/form-status-watcher.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
@@ -181,7 +182,9 @@ export function useDialogForm(
 
   return useRender<ComponentPropsWithRef<"form">, DialogFormState>({
     defaultElement: "form",
-    render,
+    // #329: with a function `action` the form is a `Form.Root` unless the consumer renders their
+    // own: the library runs the action, so one submission at a time and a failure is reported.
+    render: render ?? (watches ? <FormRoot /> : undefined),
     state,
     className,
     style,
@@ -239,8 +242,9 @@ function DialogFormSettle({
   const errors = form?.errors;
   const error = form?.error;
   const settled = useCallback(
-    () => onSettled(!isForm || !hasFormError(errors, error)),
-    [isForm, errors, error, onSettled],
+    // #329: a submission that rejected keeps the dialog open.
+    () => onSettled(!isForm || (!hasFormError(errors, error) && !form.failed())),
+    [isForm, form, errors, error, onSettled],
   );
   if (!watches) return null;
   return <FormStatusWatcher onPendingChange={onPendingChange} onSettled={settled} />;

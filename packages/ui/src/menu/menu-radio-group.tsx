@@ -2,7 +2,7 @@
 import { useMemo, useRef } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
 import { createActionDetails } from "../internal/action/action-details.js";
-import { callAction } from "../internal/action/call-action.js";
+import { callAction, chainAction } from "../internal/action/call-action.js";
 import { dataAttr } from "../internal/data-attr.js";
 import { transitionTypes } from "../internal/transition-types.js";
 import type {
@@ -113,16 +113,16 @@ export function MenuRadioGroup({
     defaultValue,
     initialValue: null,
     action: wraps
-      ? async (next, details) => {
-          // Through `callAction`: a `details.reject()` must skip the close too (conventions
-          // 2.4.1).
-          if (next !== null) {
-            await (valueChangeAction === undefined
-              ? undefined
-              : callAction("Menu.RadioGroup", details, (d) => valueChangeAction(next, d)));
-          }
-          after.current.get(details)?.();
-        }
+      ? (next, details) =>
+          // #329: synchronous when the consumer's action is. Through `callAction`: a
+          // `details.reject()` must skip the close too (conventions 2.4.1).
+          chainAction(
+            () =>
+              next === null || valueChangeAction === undefined
+                ? undefined
+                : callAction("Menu.RadioGroup", details, (d) => valueChangeAction(next, d)),
+            () => after.current.get(details)?.(),
+          )
       : undefined,
     transitionTypes: () => transitionTypes("menu", "select"),
     warn: { component: "Menu.RadioGroup", prop: "value" },

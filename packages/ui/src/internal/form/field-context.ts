@@ -152,6 +152,8 @@ export interface FormContextValue {
   readonly submittedData: () => FormData | null;
   /** Refreshes every registered Field except `source` (a change no DOM event carried). */
   readonly refreshFields: (source: FormFieldRegistration | null) => void;
+  /** #329: the last submission the Form ran rejected (reported, form kept as it is). */
+  readonly failed: () => boolean;
 }
 
 export const FormContext = createContext<FormContextValue | null>(null);

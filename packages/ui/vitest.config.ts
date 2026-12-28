@@ -157,7 +157,7 @@ export default defineConfig({
           // Files share a worker's module graph and jsdom window (#107): vitest.setup.ts resets
           // what one file could leave behind for the next, and the files whose leftovers it
           // cannot reset run in `jsdom-isolated` (src/__tests__/isolated-files.ts).
-          isolate: false,
+          isolate: process.env.FUNSTACK_ISOLATE === "1",
           // No `typecheck` here: the type-level rows (`*.types.test.tsx`, `expectTypeOf`) fail
           // through `pnpm typecheck` (tsc over src, test files included). vitest's typecheck
           // matched no file (#101, audit T17).
