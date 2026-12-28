@@ -1,6 +1,6 @@
 import { startTransition, useRef, useState, ViewTransition } from "react";
 import { Toggle } from "@funstack/ui/toggle";
-import { DemoErrorBoundary } from "./shared/DemoErrorBoundary.js";
+import { DemoActionErrors } from "./shared/DemoActionErrors.js";
 import { fakeSave } from "./shared/fake-backend.js";
 import { Spinner } from "./shared/Spinner.js";
 import { Demo } from "./shared/Demo.js";
@@ -110,12 +110,12 @@ function ControlledVetoDemo() {
 function RejectingDemo() {
   return (
     <section>
-      <h3>Rejecting action inside an Error Boundary</h3>
+      <h3>Rejecting action</h3>
       <p>
-        The action rejects after 800 ms. The rejection reaches the boundary around the Toggle, which
-        replaces it with its fallback; the optimistic flip is rolled back underneath.
+        The action rejects after 800 ms. The optimistic flip is rolled back, and the error goes to
+        the <code>ActionErrorProvider</code> around the Toggle.
       </p>
-      <DemoErrorBoundary>
+      <DemoActionErrors>
         <Toggle
           className="chip"
           pressedChangeAction={(next) => fakeSave("rejecting", next, { fail: true })}
@@ -127,7 +127,7 @@ function RejectingDemo() {
             </>
           )}
         </Toggle>
-      </DemoErrorBoundary>
+      </DemoActionErrors>
     </section>
   );
 }

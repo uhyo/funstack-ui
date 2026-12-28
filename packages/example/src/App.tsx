@@ -31,53 +31,67 @@ import { NumberFieldDemo } from "./number-field-demo.js";
 import { OTPFieldDemo } from "./otp-field-demo.js";
 import { TextFieldDemo } from "./text-field-demo.js";
 import { SeparatorDemo } from "./separator-demo.js";
+import { ActionErrorProvider } from "@funstack/ui/action-error";
+import { toast } from "@funstack/ui/toast";
 import { AvatarDemo } from "./avatar-demo.js";
 
 export function App() {
   return (
-    <main>
-      <h1>FUNSTACK UI Playground</h1>
-      <p>
-        Each demo below exercises one component of <code>@funstack/ui</code>. Open the console to
-        follow the fake backend calls.
-      </p>
-      {/* Same order as the docs sidebar: buttons, disclosure, overlays, forms, output. */}
-      <ButtonDemo />
-      <ToggleDemo />
-      <ToolbarDemo />
-      <TabsDemo />
-      <AccordionDemo />
-      <CollapsibleDemo />
-      <TooltipDemo />
-      <HoverCardDemo />
-      <PopoverDemo />
-      <DialogDemo />
-      <AlertDialogDemo />
-      <DrawerDemo />
-      <MenuDemo />
-      <MenubarDemo />
-      <NavigationMenuDemo />
-      <ToastDemo />
-      <FieldFormDemo />
-      <SwitchCheckboxDemo />
-      <CheckboxGroupDemo />
-      <RadioGroupDemo />
-      <SelectDemo />
-      <ComboboxDemo />
-      <MultiSelectDemo />
-      <ListboxDemo />
-      <TagGroupDemo />
-      <TreeDemo />
-      <GridDemo />
-      <SliderDemo />
-      <NumberFieldDemo />
-      <OTPFieldDemo />
-      <TextFieldDemo />
-      <ProgressMeterDemo />
-      <AvatarDemo />
-      <SeparatorDemo />
-      {/* The toast region (a Toast.Viewport) that renders the toasts ToastDemo queues. */}
-      <Notifications />
-    </main>
+    // The app's one place for the message of a failed action. The demos that fail on purpose have
+    // a nearer provider, which shows the message next to them.
+    <ActionErrorProvider
+      onError={(error, { component }) =>
+        toast({
+          type: "error",
+          title: `${component}: the action failed`,
+          description: String(error),
+        })
+      }
+    >
+      <main>
+        <h1>FUNSTACK UI Playground</h1>
+        <p>
+          Each demo below exercises one component of <code>@funstack/ui</code>. Open the console to
+          follow the fake backend calls.
+        </p>
+        {/* Same order as the docs sidebar: buttons, disclosure, overlays, forms, output. */}
+        <ButtonDemo />
+        <ToggleDemo />
+        <ToolbarDemo />
+        <TabsDemo />
+        <AccordionDemo />
+        <CollapsibleDemo />
+        <TooltipDemo />
+        <HoverCardDemo />
+        <PopoverDemo />
+        <DialogDemo />
+        <AlertDialogDemo />
+        <DrawerDemo />
+        <MenuDemo />
+        <MenubarDemo />
+        <NavigationMenuDemo />
+        <ToastDemo />
+        <FieldFormDemo />
+        <SwitchCheckboxDemo />
+        <CheckboxGroupDemo />
+        <RadioGroupDemo />
+        <SelectDemo />
+        <ComboboxDemo />
+        <MultiSelectDemo />
+        <ListboxDemo />
+        <TagGroupDemo />
+        <TreeDemo />
+        <GridDemo />
+        <SliderDemo />
+        <NumberFieldDemo />
+        <OTPFieldDemo />
+        <TextFieldDemo />
+        <ProgressMeterDemo />
+        <AvatarDemo />
+        <SeparatorDemo />
+        {/* The toast region (a Toast.Viewport) that renders the toasts ToastDemo queues. */}
+        <Notifications />
+      </main>
+    </ActionErrorProvider>
   );
 }

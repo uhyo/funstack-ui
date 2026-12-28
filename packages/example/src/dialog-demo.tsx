@@ -1,11 +1,11 @@
-import { Component, startTransition, use, useState } from "react";
-import type { ReactNode } from "react";
+import { startTransition, use, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Dialog } from "@funstack/ui/dialog";
 import type { DialogOpenChangeDetails } from "@funstack/ui/dialog";
 import { sleep } from "./shared/fake-backend.js";
 import { Spinner } from "./shared/Spinner.js";
 import { Demo } from "./shared/Demo.js";
+import { DemoActionErrors } from "./shared/DemoActionErrors.js";
 import "./dialog-demo.css";
 
 function logChange(label: string) {
@@ -23,28 +23,6 @@ function logFact(label: string) {
       `[${label}] onOpenChange open=${open} reason=${reason} returnValue=${JSON.stringify(returnValue)}`,
     );
   };
-}
-
-class InlineErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
-  state = { error: null as Error | null };
-
-  static getDerivedStateFromError(error: Error) {
-    return { error };
-  }
-
-  render() {
-    if (this.state.error) {
-      return (
-        <div role="alert" className="dlg-error">
-          <p>{this.state.error.message}</p>
-          <button type="button" className="dlg-btn" onClick={() => this.setState({ error: null })}>
-            Try again
-          </button>
-        </div>
-      );
-    }
-    return this.props.children;
-  }
 }
 
 /* 1. JS-free ------------------------------------------------------------------------------ */
@@ -187,8 +165,8 @@ function FormDemo() {
       <p>
         <code>Dialog.Form action</code> runs the React form action and closes the dialog when it has
         settled, with the submitter's value as <code>returnValue</code>. Type a name containing
-        "fail" to see a rejected save: the Error Boundary inside the dialog shows it and the dialog
-        stays open. Current name: <strong>{name}</strong>
+        "fail" to see a rejected save: the dialog stays open with the typed name and shows the
+        message. Current name: <strong>{name}</strong>
       </p>
       <Dialog.Root
         defaultOpen={false}
@@ -199,7 +177,7 @@ function FormDemo() {
         <Dialog.Popup className="dlg" initialFocus="[name=name]">
           <Dialog.Title>Edit profile</Dialog.Title>
           <Dialog.Description>Changes are saved to your account.</Dialog.Description>
-          <InlineErrorBoundary>
+          <DemoActionErrors className="dlg-error">
             <Dialog.Form
               className="dlg-form"
               action={async (formData) => {
@@ -217,7 +195,7 @@ function FormDemo() {
                 <SaveButton />
               </div>
             </Dialog.Form>
-          </InlineErrorBoundary>
+          </DemoActionErrors>
         </Dialog.Popup>
       </Dialog.Root>
     </section>

@@ -3,7 +3,7 @@ import { Field } from "@funstack/ui/field";
 import { Form } from "@funstack/ui/form";
 import type { FormErrors } from "@funstack/ui/form";
 import { NumberField } from "@funstack/ui/number-field";
-import { DemoErrorBoundary } from "./shared/DemoErrorBoundary.js";
+import { DemoActionErrors } from "./shared/DemoActionErrors.js";
 import { fakeSave, sleep } from "./shared/fake-backend.js";
 import { Demo } from "./shared/Demo.js";
 import "./number-field-demo.css";
@@ -90,7 +90,7 @@ function FormatsDemo() {
           ))}
         </select>
       </label>
-      <DemoErrorBoundary className="nf-error">
+      <DemoActionErrors className="nf-error">
         <NumberField.Root
           className="nf-root"
           locale={locale}
@@ -114,7 +114,7 @@ function FormatsDemo() {
             </NumberField.Increment>
           </div>
         </NumberField.Root>
-      </DemoErrorBoundary>
+      </DemoActionErrors>
       <p>Value: {String(price)}</p>
       <NumberField.Root
         className="nf-root"

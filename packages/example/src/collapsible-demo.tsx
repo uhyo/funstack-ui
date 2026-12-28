@@ -1,7 +1,7 @@
 import { use, useState } from "react";
 import { Button } from "@funstack/ui/button";
 import { Collapsible } from "@funstack/ui/collapsible";
-import { DemoErrorBoundary } from "./shared/DemoErrorBoundary.js";
+import { DemoActionErrors } from "./shared/DemoActionErrors.js";
 import { fakeSave, sleep } from "./shared/fake-backend.js";
 import { Spinner } from "./shared/Spinner.js";
 import { Demo } from "./shared/Demo.js";
@@ -33,14 +33,14 @@ function AsyncDemo() {
       <p>
         <code>openChangeAction</code> is awaited for 800 ms: the chevron flips at once (
         <code>data-open</code>) with a spinner (<code>data-pending</code>); the{" "}
-        <code>&lt;details&gt;</code> opens when the save resolves. A rejection reverts and reaches
-        the Error Boundary.
+        <code>&lt;details&gt;</code> opens when the save resolves. A rejection reverts it, and the
+        message shows below.
       </p>
       <label>
         <input type="checkbox" checked={fail} onChange={(e) => setFail(e.target.checked)} /> fail
         the next save
       </label>
-      <DemoErrorBoundary>
+      <DemoActionErrors>
         <Collapsible.Root
           className="col"
           openChangeAction={(open) => fakeSave("collapsible", open, { fail })}
@@ -52,7 +52,7 @@ function AsyncDemo() {
             <p>Price, brand and rating filters.</p>
           </Collapsible.Panel>
         </Collapsible.Root>
-      </DemoErrorBoundary>
+      </DemoActionErrors>
     </section>
   );
 }

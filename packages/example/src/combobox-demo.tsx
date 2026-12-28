@@ -1,7 +1,7 @@
 import { Suspense, startTransition, use, useState } from "react";
 import { Combobox } from "@funstack/ui/combobox";
 import { Dialog } from "@funstack/ui/dialog";
-import { DemoErrorBoundary } from "./shared/DemoErrorBoundary.js";
+import { DemoActionErrors } from "./shared/DemoActionErrors.js";
 import { fakeSave, sleep } from "./shared/fake-backend.js";
 import { Demo } from "./shared/Demo.js";
 import "./combobox-demo.css";
@@ -96,7 +96,7 @@ function CountryPicker() {
         <input type="checkbox" checked={fail} onChange={(e) => setFail(e.target.checked)} /> Make
         the save fail
       </label>
-      <DemoErrorBoundary className="cb-error-box">
+      <DemoActionErrors className="cb-error-box">
         <Combobox.Root
           name="country"
           valueChangeAction={async (next) => {
@@ -127,7 +127,7 @@ function CountryPicker() {
             </Combobox.Popup>
           </div>
         </Combobox.Root>
-      </DemoErrorBoundary>
+      </DemoActionErrors>
       <p className="cb-note">Saved: {saved ?? "(none)"}</p>
     </section>
   );
@@ -199,7 +199,7 @@ function CountryChips() {
         <input type="checkbox" checked={fail} onChange={(e) => setFail(e.target.checked)} /> Make
         the saves fail
       </label>
-      <DemoErrorBoundary className="cb-error-box">
+      <DemoActionErrors className="cb-error-box">
         <Combobox.Root
           selectionMode="multiple"
           name="countries"
@@ -253,7 +253,7 @@ function CountryChips() {
             </Combobox.Popup>
           </div>
         </Combobox.Root>
-      </DemoErrorBoundary>
+      </DemoActionErrors>
       <p className="cb-note">Saved: {saved.join(", ") || "(none)"}</p>
     </section>
   );

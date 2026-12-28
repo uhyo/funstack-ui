@@ -5,22 +5,22 @@ import { Form } from "@funstack/ui/form";
 import { TextField } from "@funstack/ui/text-field";
 import { toast } from "@funstack/ui/toast";
 import { Demo } from "./shared/Demo.js";
-import { DemoErrorBoundary } from "./shared/DemoErrorBoundary.js";
+import { DemoActionErrors } from "./shared/DemoActionErrors.js";
 import { fakeSave } from "./shared/fake-backend.js";
 import "./text-field-demo.css";
 
-/** Uncontrolled: the save throws when asked to, and the boundary replaces the field. */
+/** Uncontrolled: the save throws when asked to, and the text stays, unsaved. */
 function Uncontrolled() {
   const [fail, setFail] = useState(false);
   const [log, setLog] = useState<string[]>([]);
   return (
     <section>
-      <h3>Uncontrolled (a rejection reaches the boundary)</h3>
+      <h3>Uncontrolled (a rejection keeps the text, unsaved)</h3>
       <label>
         <input type="checkbox" checked={fail} onChange={(e) => setFail(e.target.checked)} /> Make
         the save fail
       </label>
-      <DemoErrorBoundary>
+      <DemoActionErrors>
         <TextField
           aria-label="Document title"
           className="text-field title"
@@ -30,7 +30,7 @@ function Uncontrolled() {
             await fakeSave("text-field", next, { fail });
           }}
         />
-      </DemoErrorBoundary>
+      </DemoActionErrors>
       <pre className="log">{log.join("\n")}</pre>
     </section>
   );

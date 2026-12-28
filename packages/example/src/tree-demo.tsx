@@ -1,6 +1,6 @@
 import { Suspense, use, useState } from "react";
 import { Tree } from "@funstack/ui/tree";
-import { DemoErrorBoundary } from "./shared/DemoErrorBoundary.js";
+import { DemoActionErrors } from "./shared/DemoActionErrors.js";
 import { fakeSave, sleep } from "./shared/fake-backend.js";
 import { Demo } from "./shared/Demo.js";
 import "./tree-demo.css";
@@ -82,7 +82,7 @@ function Files() {
   return (
     <section>
       <h3>Files (selectionMode: {mode})</h3>
-      <DemoErrorBoundary>
+      <DemoActionErrors>
         {mode === "none" ? (
           <Tree.Root key="none" disabled={disabled} openChangeAction={openChangeAction}>
             <Tree.Label>Files</Tree.Label>
@@ -124,7 +124,7 @@ function Files() {
             )}
           </Tree.Root>
         )}
-      </DemoErrorBoundary>
+      </DemoActionErrors>
       <p>
         <select
           aria-label="selectionMode"

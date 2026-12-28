@@ -1,6 +1,6 @@
 import { Suspense, startTransition, use, useState } from "react";
 import { Listbox } from "@funstack/ui/listbox";
-import { DemoErrorBoundary } from "./shared/DemoErrorBoundary.js";
+import { DemoActionErrors } from "./shared/DemoActionErrors.js";
 import { fakeSave, sleep } from "./shared/fake-backend.js";
 import { Demo } from "./shared/Demo.js";
 import "./listbox-demo.css";
@@ -47,7 +47,7 @@ function Assignees() {
   return (
     <section>
       <h3>Assignees (multiple, options load, slow saves, filter removes the focused option)</h3>
-      <DemoErrorBoundary className="lb-error-box">
+      <DemoActionErrors className="lb-error-box">
         <Listbox.Root
           selectionMode="multiple"
           name="assignees"
@@ -70,7 +70,7 @@ function Assignees() {
           </Listbox.List>
           <Listbox.Empty className="lb-muted">Nobody matches.</Listbox.Empty>
         </Listbox.Root>
-      </DemoErrorBoundary>
+      </DemoActionErrors>
       <p>
         <label>
           Filter{" "}
