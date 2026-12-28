@@ -16,7 +16,9 @@ import { describe, expect, it, vi } from "vitest";
 import {
   createSuspender,
   deferred,
-  ErrorCatcher,
+  errorProbe,
+  ErrorWatch,
+  expectReported,
   expectNotPending,
   expectPending,
   flushMicrotasks,
@@ -24,6 +26,8 @@ import {
   setupUser,
   silenceErrors,
 } from "./helpers.js";
+import type { ErrorProbe } from "./helpers.js";
+import { ActionErrorProvider } from "../action-error/index.js";
 import type { Rejectable } from "../internal/types.js";
 import { unrelatedAction } from "./unrelated-action.js";
 
@@ -83,6 +87,11 @@ export interface CommitActionDriver<
   readonly sourceKey: keyof C & keyof M;
   /** Before hydration: makes the server HTML's control hold `v`, as a user would. */
   setPlatformValue(container: HTMLElement, v: V): void;
+  /**
+   * Set for a control with a draft stage (conventions 2.4.2): after a failed commit of `v` it
+   * still shows `v`, marked unsaved. Without it a failed commit returns to the saved value.
+   */
+  expectDraftKept?(v: V): void;
   /** Leaves an uncommitted edit that a form reset discards (NumberField: a typed draft). */
   openDraft?(): void;
 }
@@ -103,12 +112,20 @@ export interface CommitFixtureProps<V, C, M, P> {
   readonly rootProps?: Partial<P>;
   /** Content under the Root, rendered from the parent's committed value. */
   readonly below?: (value: V) => ReactNode;
-  readonly boundary?: (error: unknown) => void;
-  /** Wrap the Root in a boundary whose fallback has a "retry" button (a remount). */
+  /** Wrap the Root in an `ErrorWatch`: where its failed actions go. */
+  readonly errors?: ErrorProbe;
+  /**
+   * Opt in to the boundary (an `onError` that throws), one whose fallback has a "retry" button
+   * (a remount).
+   */
   readonly retry?: boolean;
   /** Suite props for the Root (a form `name`, `disabled`). */
   readonly props?: CommitRootProps<V, C, M>;
 }
+
+const rethrow = (error: unknown): never => {
+  throw error;
+};
 
 /** An error boundary with a retry button: the control remounts from what its parent holds. */
 class RetryBoundary extends Component<{ children: ReactNode }, { error: unknown }> {
@@ -142,7 +159,7 @@ export function CommitFixture<V, C extends ChannelDetails, M extends ChannelDeta
   onCommit,
   rootProps,
   below,
-  boundary,
+  errors,
   retry,
   props: suiteProps,
 }: CommitFixtureProps<V, C, M, P> & {
@@ -172,8 +189,14 @@ export function CommitFixture<V, C extends ChannelDetails, M extends ChannelDeta
     };
   }
   let control = driver.render({ ...props, ...suiteProps }, rootProps);
-  if (boundary) control = <ErrorCatcher onError={boundary}>{control}</ErrorCatcher>;
-  if (retry) control = <RetryBoundary>{control}</RetryBoundary>;
+  if (errors) control = <ErrorWatch probe={errors}>{control}</ErrorWatch>;
+  if (retry) {
+    control = (
+      <RetryBoundary>
+        <ActionErrorProvider onError={rethrow}>{control}</ActionErrorProvider>
+      </RetryBoundary>
+    );
+  }
   return (
     <>
       {control}
@@ -281,10 +304,23 @@ export function describeCommitAction<V, C extends ChannelDetails, M extends Chan
     });
 
     eachCommitMode("rejection", (mode) => {
-      it('reaches the boundary, which replaces the control; uncontrolled reports the revert as a "dismiss" step', async () => {
-        silenceErrors();
+      /** The commit of `values[4]` over `values[3]` failed: what the control shows then. */
+      const expectAfterFailure = () => {
+        for (const el of driver.pendingOn(3)) expectNotPending(el);
+        if (driver.expectDraftKept !== undefined && mode !== "adopt") {
+          driver.expectDraftKept(values[4]);
+        } else {
+          // An adopting parent took the value in the step and owns its own rollback.
+          driver.expectShown(mode === "adopt" ? values[4] : values[3]);
+          expect(root()).not.toHaveAttribute("data-unsaved");
+        }
+      };
+
+      it("is reported once; the control stays, with the saved value or, with a draft stage, the kept draft", async () => {
+        const reportError = vi.fn();
+        vi.stubGlobal("reportError", reportError);
         const d = deferred();
-        const caught = vi.fn();
+        const errors = errorProbe();
         const onChange = vi.fn<ChangeFn>();
         render(
           <Fixture
@@ -292,18 +328,21 @@ export function describeCommitAction<V, C extends ChannelDetails, M extends Chan
             initial={values[3]}
             onChange={onChange}
             onCommit={() => d.promise}
-            boundary={caught}
+            errors={errors}
           />,
         );
         await gesture(3);
         driver.expectShown(values[4]);
         onChange.mockClear();
-        await act(async () => d.reject(new Error("save failed")));
-        expect(caught).toHaveBeenCalledTimes(1);
-        expect((caught.mock.calls[0]![0] as Error).message).toBe("save failed");
-        // The boundary is above the Root: the rollback is not a slide-back but a remount.
-        expect(screen.queryByTestId("root")).toBeNull();
-        if (mode === "uncontrolled") {
+        const err = new Error("save failed");
+        await act(async () => d.reject(err));
+        await flushMicrotasks();
+        expectReported(errors, err);
+        expect(errors.reported).toHaveBeenCalledWith(err, { component: driver.name, scope: [] });
+        expect(reportError).not.toHaveBeenCalled();
+        expectAfterFailure();
+        // The preview channel hears the rollback, when there is one and the value is the control's.
+        if (mode === "uncontrolled" && driver.expectDraftKept === undefined) {
           expect(onChange).toHaveBeenCalledTimes(1);
           const [next, details] = onChange.mock.calls[0]!;
           expect(next).toEqual(values[3]);
@@ -315,7 +354,19 @@ export function describeCommitAction<V, C extends ChannelDetails, M extends Chan
         }
       });
 
-      it("after a retry the remounted control shows the value its parent holds", async () => {
+      it("goes to reportError without a provider; the control stays", async () => {
+        silenceErrors();
+        const reportError = vi.fn();
+        vi.stubGlobal("reportError", reportError);
+        const err = new Error("save failed");
+        render(<Fixture mode={mode} initial={values[3]} onCommit={() => Promise.reject(err)} />);
+        await gesture(3);
+        await act(async () => {});
+        expect(reportError).toHaveBeenCalledExactlyOnceWith(err);
+        expectAfterFailure();
+      });
+
+      it("onError throws: the boundary; after a retry the remounted control shows the value its parent holds", async () => {
         silenceErrors();
         const d = deferred();
         render(<Fixture mode={mode} initial={values[0]} onCommit={() => d.promise} retry />);
@@ -345,12 +396,12 @@ export function describeCommitAction<V, C extends ChannelDetails, M extends Chan
     });
 
     // #207 (conventions 2.4.1): each channel's `details.reject()` is that channel's rejection,
-    // minus the boundary and `reportError`; the other channel is unaffected.
+    // minus the report; the other channel is unaffected.
     describe("details.reject() (uncontrolled)", () => {
-      it('in valueCommitAction: the control returns to the committed value through a "dismiss" step, no boundary', async () => {
+      it('in valueCommitAction: the control returns to the committed value through a "dismiss" step, nothing is reported', async () => {
         const reportError = vi.fn();
         vi.stubGlobal("reportError", reportError);
-        const caught = vi.fn();
+        const errors = errorProbe();
         const d = deferred();
         const onChange = vi.fn<ChangeFn>();
         render(
@@ -362,7 +413,7 @@ export function describeCommitAction<V, C extends ChannelDetails, M extends Chan
               await d.promise;
               details.reject();
             }}
-            boundary={caught}
+            errors={errors}
           />,
         );
         await gesture(0);
@@ -370,7 +421,7 @@ export function describeCommitAction<V, C extends ChannelDetails, M extends Chan
         onChange.mockClear();
         await act(async () => d.resolve());
         await flushMicrotasks();
-        expect(caught).not.toHaveBeenCalled();
+        expectReported(errors);
         expect(reportError).not.toHaveBeenCalled();
         expect(screen.getByTestId("root")).toBeInTheDocument();
         driver.expectShown(values[0]);
@@ -378,10 +429,10 @@ export function describeCommitAction<V, C extends ChannelDetails, M extends Chan
         expect(onChange.mock.calls.filter((c) => c[1].reason === "dismiss")).toHaveLength(1);
       });
 
-      it("in valueChangeAction: nothing reaches a boundary; the commit channel still commits", async () => {
+      it("in valueChangeAction: nothing is reported; the commit channel still commits", async () => {
         const reportError = vi.fn();
         vi.stubGlobal("reportError", reportError);
-        const caught = vi.fn();
+        const errors = errorProbe();
         const onCommit = vi.fn<CommitFn>();
         render(
           <Fixture
@@ -389,12 +440,12 @@ export function describeCommitAction<V, C extends ChannelDetails, M extends Chan
             initial={values[0]}
             onChange={(_next, details) => details.reject()}
             onCommit={onCommit}
-            boundary={caught}
+            errors={errors}
           />,
         );
         await gesture(0);
         await act(async () => {});
-        expect(caught).not.toHaveBeenCalled();
+        expectReported(errors);
         expect(reportError).not.toHaveBeenCalled();
         expect(onCommit).toHaveBeenCalledTimes(1);
         driver.expectShown(values[1]);
@@ -405,16 +456,16 @@ export function describeCommitAction<V, C extends ChannelDetails, M extends Chan
     describe("rejection, synchronous throw", () => {
       // #157 review M6: a synchronous throw lands in the catch while the commit's transition
       // scope is still open; the rollback must leave it first (conventions 2.6).
-      it('a valueCommitAction that throws synchronously reports the "dismiss" step after the event, outside the commit\'s transition', async () => {
-        silenceErrors();
+      it('a valueCommitAction that throws synchronously reports the "dismiss" step after the event, outside the commit\'s transition; a control with a draft stage keeps the draft and has none', async () => {
         const order: string[] = [];
-        const caught = vi.fn();
+        const errors = errorProbe();
         const onChange = vi.fn<ChangeFn>((_next, details) => {
           order.push(details.reason);
         });
+        const err = new Error("sync failure");
         const onCommit = vi.fn<CommitFn>(() => {
           order.push("commit");
-          throw new Error("sync failure");
+          throw err;
         });
         render(
           <Fixture
@@ -422,7 +473,7 @@ export function describeCommitAction<V, C extends ChannelDetails, M extends Chan
             initial={values[1]}
             onChange={onChange}
             onCommit={onCommit}
-            boundary={caught}
+            errors={errors}
           />,
         );
         // Not awaited before the mark: an `await` here would itself yield to the microtasks.
@@ -430,12 +481,17 @@ export function describeCommitAction<V, C extends ChannelDetails, M extends Chan
         order.push("event done");
         await done;
         await flushMicrotasks();
+        expectReported(errors, err);
+        if (driver.expectDraftKept !== undefined) {
+          expect(order).toEqual(["activate", "commit", "event done"]);
+          driver.expectDraftKept(values[2]);
+          return;
+        }
         expect(order).toEqual(["activate", "commit", "event done", "dismiss"]);
+        driver.expectShown(values[1]);
         const [next, details] = onChange.mock.calls[1]!;
         expect(next).toEqual(values[1]);
         expect(source(details)).toBeNull();
-        expect(caught).toHaveBeenCalledTimes(1);
-        expect((caught.mock.calls[0]![0] as Error).message).toBe("sync failure");
       });
     });
 
@@ -523,12 +579,12 @@ export function describeCommitAction<V, C extends ChannelDetails, M extends Chan
         ["while the newer is pending", false],
         ["after the newer resolved", true],
       ] as const)(
-        "reports the superseded commit's rejection %s, not thrown",
+        "reports the superseded commit's rejection %s, and nothing is rolled back",
         async (_label, newerFirst) => {
           const reportError = vi.fn();
           vi.stubGlobal("reportError", reportError);
           const { first, second, onCommit } = sequencedCommits();
-          const caught = vi.fn();
+          const errors = errorProbe();
           const onChange = vi.fn<ChangeFn>();
           render(
             <Fixture
@@ -536,7 +592,7 @@ export function describeCommitAction<V, C extends ChannelDetails, M extends Chan
               initial={values[1]}
               onChange={onChange}
               onCommit={onCommit}
-              boundary={caught}
+              errors={errors}
             />,
           );
           await gesture(1);
@@ -544,10 +600,10 @@ export function describeCommitAction<V, C extends ChannelDetails, M extends Chan
           if (newerFirst) await act(async () => second.resolve());
           const err = new Error("older");
           await act(async () => first.reject(err));
-          expect(reportError).toHaveBeenCalledExactlyOnceWith(err);
+          expectReported(errors, err);
           if (!newerFirst) await act(async () => second.resolve());
-          expect(caught).not.toHaveBeenCalled();
-          expect(reportError).toHaveBeenCalledTimes(1);
+          expectReported(errors, err);
+          expect(reportError).not.toHaveBeenCalled();
           expectNotPending(root());
           driver.expectShown(values[3]);
           // A superseded commit's rejection is no "dismiss" step: only the latest one reverts.
@@ -564,7 +620,7 @@ export function describeCommitAction<V, C extends ChannelDetails, M extends Chan
         vi.stubGlobal("reportError", reportError);
         const steps = [deferred(), deferred()];
         const commits = [deferred(), deferred()];
-        const caught = vi.fn();
+        const errors = errorProbe();
         const onChange = vi
           .fn<ChangeFn>()
           .mockImplementationOnce(() => steps[0]!.promise)
@@ -579,41 +635,41 @@ export function describeCommitAction<V, C extends ChannelDetails, M extends Chan
             initial={values[1]}
             onChange={onChange}
             onCommit={onCommit}
-            boundary={caught}
+            errors={errors}
           />,
         );
         const settleRest = async () => {
           await act(async () => {
             for (const d of [...steps, ...commits]) d.resolve();
           });
-          expect(caught).not.toHaveBeenCalled();
+          expect(errors.reported).toHaveBeenCalledOnce();
+          expect(errors.caught).not.toHaveBeenCalled();
+          expect(reportError).not.toHaveBeenCalled();
           expectNotPending(root());
           driver.expectShown(values[3]);
         };
-        return { steps, commits, caught, reportError, onChange, onCommit, settleRest };
+        return { steps, commits, errors, onChange, onCommit, settleRest };
       }
 
       it("a superseded step's rejection is reported while commits are pending", async () => {
-        const { steps, caught, reportError, onChange, onCommit, settleRest } = setup();
+        const { steps, errors, onChange, onCommit, settleRest } = setup();
         await gesture(1);
         await gesture(2);
         expect(onChange).toHaveBeenCalledTimes(2);
         expect(onCommit).toHaveBeenCalledTimes(2);
         const err = new Error("older step");
         await act(async () => steps[0]!.reject(err));
-        expect(reportError).toHaveBeenCalledExactlyOnceWith(err);
-        expect(caught).not.toHaveBeenCalled();
+        expectReported(errors, err);
         await settleRest();
       });
 
       it("a superseded commit's rejection is reported while a step is pending", async () => {
-        const { commits, caught, reportError, settleRest } = setup();
+        const { commits, errors, settleRest } = setup();
         await gesture(1);
         await gesture(2);
         const err = new Error("older commit");
         await act(async () => commits[0]!.reject(err));
-        expect(reportError).toHaveBeenCalledExactlyOnceWith(err);
-        expect(caught).not.toHaveBeenCalled();
+        expectReported(errors, err);
         await settleRest();
       });
     });

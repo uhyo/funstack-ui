@@ -55,7 +55,8 @@ export interface ToggleProps extends Omit<
   defaultPressed?: boolean;
   /**
    * Called with the next pressed state on every user-initiated change. Runs inside the Toggle's
-   * transition; may be sync or async. Rejections reach the nearest Error Boundary.
+   * transition; may be sync or async. A rejection rolls the change back and is reported to the
+   * nearest `ActionErrorProvider`.
    *
    * A `setState` placed after your own `await` is not a Transition update; wrap it in
    * `startTransition` (React limitation).

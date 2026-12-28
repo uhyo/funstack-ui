@@ -11,14 +11,13 @@
 // return value (results reach the Fields as the `errors` prop). Rejection, overlap and suspending
 // content apply to the submission and are covered below.
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { Activity, StrictMode, Suspense, useActionState, useState } from "react";
+import { Activity, startTransition, StrictMode, Suspense, useActionState, useState } from "react";
 import type { ReactNode } from "react";
 import { createPortal, useFormStatus } from "react-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createSuspender,
   deferred,
-  ErrorCatcher,
   expectNotPending,
   expectPending,
   setupUser,
@@ -26,6 +25,9 @@ import {
   flushMicrotasks,
   sequencedDeferreds,
   silenceErrors,
+  errorProbe,
+  ErrorWatch,
+  expectReported,
 } from "../__tests__/helpers.js";
 import { Checkbox } from "../checkbox/index.js";
 import { Dialog } from "../dialog/index.js";
@@ -521,103 +523,172 @@ describe("Form: reset policy", () => {
 });
 
 describe("Form: rejection", () => {
-  it("a rejected action reaches the Error Boundary above the Form; nothing is reset or focused", async () => {
-    silenceErrors();
+  it("a rejected action is reported; nothing is reset, no focus moves, the values stay", async () => {
     const d = deferred();
-    const onError = vi.fn();
+    const errors = errorProbe();
     const reset = vi.fn();
     render(
-      <ErrorCatcher onError={onError}>
-        <Form.Root action={() => d.promise} onReset={reset}>
+      <ErrorWatch probe={errors}>
+        <Form.Root action={() => d.promise} onReset={reset} data-testid="form">
           <EmailField />
           <Form.Submit>Save</Form.Submit>
         </Form.Root>
-      </ErrorCatcher>,
+      </ErrorWatch>,
     );
     const user = setupUser();
     await user.type(control(), "a@b.c");
     await user.click(submit());
     await act(async () => d.reject(new Error("network")));
     await flushMicrotasks();
-    expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: "network" }));
-    expect(screen.getByTestId("error-catcher")).toHaveTextContent("network");
+    expectReported(errors, expect.objectContaining({ message: "network" }));
+    expect(errors.reported.mock.calls[0]![1]).toEqual({ component: "Form", scope: [] });
     expect(reset).not.toHaveBeenCalled();
+    // The form is as the user left it: what was typed, no focus moved, ready to submit again.
+    expect(control()).toHaveValue("a@b.c");
+    expect(document.activeElement).toBe(submit());
+    expectNotPending(screen.getByTestId("form"));
+    await user.click(submit());
+    await flushMicrotasks();
+    const network = expect.objectContaining({ message: "network" });
+    expectReported(errors, network, network);
   });
 
-  // #157, conventions 2.4: the rejections React would drop go to `reportError`.
+  // Conventions 2.4: every rejection is reported, whichever submission it belongs to.
   function setupRuns(count: number) {
-    silenceErrors();
-    const reportError = vi.fn();
-    vi.stubGlobal("reportError", reportError);
-    const onError = vi.fn();
-    const deferreds = sequencedDeferreds(count);
+    const errors = errorProbe();
+    const deferreds = sequencedDeferreds(count + 1);
     const action = vi.fn(() => deferreds.next());
     const view = render(
-      <ErrorCatcher onError={onError}>
+      <ErrorWatch probe={errors}>
         <Form.Root action={action} data-testid="form">
           <EmailField />
           <Form.Submit>Save</Form.Submit>
         </Form.Root>
-      </ErrorCatcher>,
+      </ErrorWatch>,
     );
     for (let i = 0; i < count; i++) fireEvent.click(submit());
     expect(action).toHaveBeenCalledTimes(count);
-    return { reportError, onError, deferreds, view };
+    return { errors, deferreds, view };
   }
 
   it.each([
     ["while the newer submission is pending", false],
     ["after the newer submission resolved", true],
-  ] as const)(
-    "a superseded submission's rejection %s is reported once, not caught",
-    async (_l, newerFirst) => {
-      const { reportError, onError, deferreds } = setupRuns(2);
-      if (newerFirst) await act(async () => deferreds[1]!.resolve());
-      const older = new Error("older");
-      await act(async () => deferreds[0]!.reject(older));
-      if (!newerFirst) await act(async () => deferreds[1]!.resolve());
-      await flushMicrotasks();
-      expect(reportError).toHaveBeenCalledExactlyOnceWith(older);
-      expect(onError).not.toHaveBeenCalled();
-      expectNotPending(screen.getByTestId("form"));
-    },
-  );
+  ] as const)("a superseded submission's rejection %s is reported once", async (_l, newerFirst) => {
+    const { errors, deferreds } = setupRuns(2);
+    const reset = vi.fn();
+    screen.getByTestId("form").addEventListener("reset", reset);
+    if (newerFirst) await act(async () => deferreds[1]!.resolve());
+    const older = new Error("older");
+    await act(async () => deferreds[0]!.reject(older));
+    if (!newerFirst) await act(async () => deferreds[1]!.resolve());
+    await flushMicrotasks();
+    expectReported(errors, older);
+    expectNotPending(screen.getByTestId("form"));
+    // The newest submission succeeded: the form resets as after any clean settle.
+    expect(reset).toHaveBeenCalledTimes(1);
+  });
 
-  it("the latest submission's rejection reaches the boundary, not reportError", async () => {
-    const { reportError, onError, deferreds } = setupRuns(2);
+  it("the latest submission's rejection is reported once", async () => {
+    const { errors, deferreds } = setupRuns(2);
+    const reset = vi.fn();
+    screen.getByTestId("form").addEventListener("reset", reset);
     const latest = new Error("latest");
     await act(async () => deferreds[1]!.reject(latest));
     await act(async () => deferreds[0]!.resolve());
     await flushMicrotasks();
-    expect(onError).toHaveBeenCalledExactlyOnceWith(latest);
-    expect(reportError).not.toHaveBeenCalled();
+    expectReported(errors, latest);
+    // The older one's success is not the newest submission's: nothing is reset.
+    expect(reset).not.toHaveBeenCalled();
+    expectNotPending(screen.getByTestId("form"));
+  });
+
+  it("a failure is forgotten by the next submission: a clean one resets", async () => {
+    const { errors, deferreds } = setupRuns(1);
+    const reset = vi.fn();
+    screen.getByTestId("form").addEventListener("reset", reset);
+    const failure = new Error("first");
+    await act(async () => deferreds[0]!.reject(failure));
+    await flushMicrotasks();
+    expect(reset).not.toHaveBeenCalled();
+    fireEvent.click(submit());
+    await act(async () => deferreds[1]!.resolve());
+    await flushMicrotasks();
+    expect(reset).toHaveBeenCalledTimes(1);
+    expectReported(errors, failure);
+  });
+
+  // Design 3.6: a submission that failed brought no result, so `errors` is still the last one's.
+  it("a server error the user dismissed stays hidden when the next submission fails", async () => {
+    const errors = errorProbe();
+    const failure = new Error("offline");
+    let next: () => Promise<ActionResult> = async () => ({ errors: { email: "Taken" } });
+    function App() {
+      const [result, setResult] = useState<ActionResult>({});
+      return (
+        <ErrorWatch probe={errors}>
+          <Form.Root
+            errors={result.errors}
+            action={async () => {
+              const settled = await next();
+              startTransition(() => setResult(settled));
+            }}
+          >
+            <EmailField />
+            <EmailField name="name" />
+            <Form.Submit>Save</Form.Submit>
+          </Form.Root>
+        </ErrorWatch>
+      );
+    }
+    render(<App />);
+    const user = setupUser();
+    await user.type(control(), "a@b.c");
+    await user.click(submit());
+    await flushMicrotasks();
+    expect(screen.getByTestId("email-error")).toHaveTextContent("Taken");
+    await user.type(control(), "x");
+    expect(screen.queryByTestId("email-error")).toBeNull();
+
+    next = () => Promise.reject(failure);
+    await user.click(submit());
+    await flushMicrotasks();
+    expectReported(errors, failure);
+    expect(screen.queryByTestId("email-error")).toBeNull();
+    expect(control().validationMessage).toBe("");
+    expect(control().value).toBe("a@b.cx");
+    // Not moved to the field with the old error.
+    expect(submit()).toHaveFocus();
+
+    // A submission that settles shows its result again.
+    next = async () => ({ errors: { email: "Taken" } });
+    await user.click(submit());
+    await flushMicrotasks();
+    expect(screen.getByTestId("email-error")).toHaveTextContent("Taken");
+    expect(control()).toHaveFocus();
   });
 
   it("a rejection that settles after the form unmounted is reported", async () => {
-    const { reportError, onError, deferreds, view } = setupRuns(1);
+    const { errors, deferreds, view } = setupRuns(1);
     view.unmount();
     const late = new Error("late");
     await act(async () => deferreds[0]!.reject(late));
     await flushMicrotasks();
-    expect(reportError).toHaveBeenCalledExactlyOnceWith(late);
-    expect(onError).not.toHaveBeenCalled();
+    expectReported(errors, late);
   });
 
   it("a rejection that settles while an <Activity> hides the form is reported once", async () => {
-    silenceErrors();
-    const reportError = vi.fn();
-    vi.stubGlobal("reportError", reportError);
-    const onError = vi.fn();
+    const errors = errorProbe();
     const d = deferred();
     const ui = (mode: "visible" | "hidden") => (
-      <ErrorCatcher onError={onError}>
+      <ErrorWatch probe={errors}>
         <Activity mode={mode}>
           <Form.Root action={() => d.promise}>
             <EmailField />
             <Form.Submit>Save</Form.Submit>
           </Form.Root>
         </Activity>
-      </ErrorCatcher>
+      </ErrorWatch>
     );
     const { rerender } = render(ui("visible"));
     fireEvent.click(submit());
@@ -627,8 +698,7 @@ describe("Form: rejection", () => {
     await flushMicrotasks();
     rerender(ui("visible"));
     await flushMicrotasks();
-    expect(reportError).toHaveBeenCalledExactlyOnceWith(hidden);
-    expect(onError).not.toHaveBeenCalled();
+    expectReported(errors, hidden);
   });
 });
 

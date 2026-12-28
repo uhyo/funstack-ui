@@ -697,7 +697,8 @@ describe("Dialog", () => {
       await flushTasks(2);
       expect(formStates.at(-1)).toEqual({ pending: true });
       expect(screen.getByTestId("form")).toHaveClass("saving");
-      expect(screen.getByTestId("form")).not.toHaveAttribute("data-pending");
+      // With a function `action` the form is a `Form.Root` (conventions 2.7).
+      expect(screen.getByTestId("form")).toHaveAttribute("data-pending", "");
       await user.click(screen.getByRole("button", { name: "Delete" }));
       expect(closeStates.at(-1)).toEqual({ pending: true, disabled: false });
       await act(async () => {

@@ -10,6 +10,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { ReactNode } from "react";
+import { isThenable } from "../action/is-thenable.js";
 import { resolveStateValue } from "../render-element.js";
 import type { StateValue } from "../types.js";
 
@@ -124,11 +125,6 @@ export interface Settling {
     controlled: boolean,
   ) => F | undefined;
 }
-
-const isThenable = (value: unknown): value is PromiseLike<unknown> =>
-  typeof value === "object" &&
-  value !== null &&
-  typeof (value as { then?: unknown }).then === "function";
 
 /** The epoch of the Root's settled actions (17.11 rule 1); see `Settling`. */
 export function useSettling(): Settling {

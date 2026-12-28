@@ -114,11 +114,12 @@ export interface TextFieldProps extends Omit<
   defaultValue?: string;
   /**
    * Runs inside the field's transition once per edit (blur, or the commit key: Enter in an
-   * `<input>`, Ctrl+Enter or Cmd+Enter in a `<textarea>`), and for a platform change (a form
-   * reset, text adopted at mount). Where the save goes: uncontrolled state is committed when it
-   * resolves; a rejection shows the saved text again. `details.keepDraft(message?)` refuses and
-   * keeps the text as an unsaved draft instead (the commit key tries again; inside a Field the
-   * message is its error). May be a Server Function.
+   * `<input>`, Ctrl+Enter or Cmd+Enter in a `<textarea>`), and for a platform change (a form reset,
+   * text adopted at mount). Where the save goes: uncontrolled state is committed when it resolves;
+   * a rejection keeps the text as an unsaved draft (the commit key tries again) and is reported to
+   * the nearest `ActionErrorProvider`. `details.keepDraft(message?)` keeps it the same way and
+   * reports nothing; inside a Field the message is its error. `details.reject()` shows the saved
+   * text again. May be a Server Function.
    */
   valueCommitAction?: ChangeAction<string, TextFieldValueCommitDetails & DraftKeepable>;
   /**
@@ -175,10 +176,10 @@ interface KeptDraft {
 /**
  * A text field that saves itself (design/components/text-field.md). The typed text is an urgent
  * internal draft; a blur or the commit key (Enter in an `<input>`, Ctrl+Enter or Cmd+Enter in a
- * `<textarea>`) commits it through `valueCommitAction` in the
- * field's transition (`data-pending` meanwhile; a rejection shows the saved text again). Escape
- * with an edited draft puts the saved text back and consumes the key (conventions 15). One
- * element: it carries `name`, the constraints and the text the form posts.
+ * `<textarea>`) commits it through `valueCommitAction` in the field's transition (`data-pending`
+ * meanwhile; a failed save keeps the text, marked `data-unsaved`). Escape with an edited draft puts
+ * the saved text back and consumes the key (conventions 15). One element: it carries `name`, the
+ * constraints and the text the form posts.
  *
  * Owned keys (conventions 1.2): `value` (the shown text), `onChange`, `onKeyDown`, `onBlur`,
  * `data-pending`, `data-unsaved`, `data-disabled`, `data-readonly`; inside a `Field.Root` also
@@ -413,7 +414,8 @@ export function TextField(props: TextFieldProps) {
           onReject: (refusal) => {
             // Settles act on the draft they were dispatched for, not a newer one.
             if (keptRef.current !== token) return;
-            // `keepDraft()` here is a bare `return` (2.4.2 item 11), with its message.
+            // `keepDraft()` here is a bare `return` (2.4.2 item 11), with its message; so is a
+            // throw or a rejection (rule 6).
             if (refusal.keptDraft) {
               // The owner left (unmounted, hidden): no effect, and no message for the Field.
               if (!refusal.connected) return;
@@ -423,7 +425,7 @@ export function TextField(props: TextFieldProps) {
               });
               return;
             }
-            // Rule 6: a rejection drops the draft.
+            // Rule 6: `details.reject()` drops the draft.
             clearDraft();
           },
         });

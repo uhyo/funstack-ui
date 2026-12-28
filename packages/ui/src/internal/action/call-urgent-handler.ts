@@ -1,13 +1,5 @@
+import { isThenable } from "./is-thenable.js";
 import { reportDropped } from "./report-dropped.js";
-
-/** Whether `value` is a thenable (a promise, or anything with a callable `then`). */
-function isThenable(value: unknown): value is PromiseLike<unknown> {
-  return (
-    (typeof value === "object" || typeof value === "function") &&
-    value !== null &&
-    typeof (value as { then?: unknown }).then === "function"
-  );
-}
 
 /**
  * Calls an `on*` handler under the rule every handler the library defines follows (conventions

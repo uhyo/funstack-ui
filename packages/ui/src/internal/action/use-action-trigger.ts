@@ -1,10 +1,12 @@
 "use client";
 import { useRef, useTransition } from "react";
-import { isHandledRejection } from "./call-action.js";
-import { reportDropped } from "./report-dropped.js";
+import { outsideScope, useActionErrorReport } from "./action-error.js";
+import { failureOf } from "./call-action.js";
 import { useConnected } from "./use-connected.js";
 
 export interface ActionTriggerOptions {
+  /** The public part name (`"Menu.Item"`), for the error report (conventions 2.4.3). */
+  readonly part: string;
   /**
    * Open generation of the overlay a `then` belongs to: `then` is skipped when a newer open of
    * the overlay started after the run began.
@@ -29,13 +31,10 @@ export interface ActionTrigger {
    * Runs `work` inside the part's own transition and, once it resolves, `then` (still inside the
    * transition: a Close part's close, a menu item's close). `work` calls a consumer's action
    * through `callAction`, so an action that called `details.reject()` counts as rejected: `then`
-   * is skipped and nothing reaches a boundary or `reportError` (conventions 2.4.1). With overlapping runs, `then` runs
+   * is skipped and nothing is reported (conventions 2.4.1). With overlapping runs, `then` runs
    * once, when the last run in flight settles, and only if the latest run resolved: it is the
-   * latest run's `then` (conventions 2.5.1). A rejection skips `then` and reaches
-   * the nearest Error Boundary above the part; a run that a later run superseded, or any run
-   * once the part unmounted or was hidden by `<Activity>`, passes its rejection to `reportError`
-   * instead (conventions 2.4). With
-   * `openGeneration`, `then` is skipped when a newer open of the overlay started after the run
+   * latest run's `then` (conventions 2.5.1). A rejection skips `then` and is reported, whichever
+   * run it was and also once the part has gone (conventions 2.4). With `openGeneration`, `then` is skipped when a newer open of the overlay started after the run
    * began. Returns `false` when the run was ignored (a run is in flight and `ignoreWhilePending`
    * is on), so the part can
    * `preventDefault()` the activation, and `true` otherwise.
@@ -56,23 +55,19 @@ export interface ActionTrigger {
  * ignored only with `ignoreWhilePending` (a part whose `whilePending` is `"ignore"`, conventions
  * 2.5.1).
  *
- * Without it (`whilePending="run"`, the steps) runs overlap, and the hook handles superseded
- * rejections as `useControllableAction` does: React keeps only the newest
- * thenable per `useTransition`, so the rejection of a run that a later run superseded reaches no
- * boundary. The hook passes it to `reportError` (`reportDropped`); the latest run's rejection
- * is rethrown inside the transition and reaches the boundary. In both modes, a latest rejection
- * that arrives after the part unmounted or was hidden by `<Activity>` is reported too (conventions
- * 2.4): React would route it only through a render of the part.
+ * Without it (`whilePending="run"`, the steps) runs overlap. Every run that fails is reported
+ * once, as it fails (`useActionErrorReport`, conventions 2.4), and the transition itself
+ * resolves: no rejection reaches React.
  */
-export function useActionTrigger(options: ActionTriggerOptions = {}): ActionTrigger {
-  const { openGeneration, ignoreWhilePending = false } = options;
+export function useActionTrigger(options: ActionTriggerOptions): ActionTrigger {
+  const { part, openGeneration, ignoreWhilePending = false } = options;
 
   const [pending, startOwnTransition] = useTransition();
   const latest = useRef(0);
   // Runs whose work has not settled yet. Updated synchronously, so a second activation in the
   // same task (React's `pending` is still the stale render value) is seen (conventions 2.5).
   const inFlight = useRef(0);
-  const connected = useConnected();
+  const report = useActionErrorReport(part, useConnected());
   // The latest run's continuation once it resolved, waiting for the other runs in flight to
   // settle. Cleared by every new run: only the latest run's outcome decides (conventions 2.5.1).
   const resolvedThen = useRef<(() => void) | null>(null);
@@ -97,22 +92,14 @@ export function useActionTrigger(options: ActionTriggerOptions = {}): ActionTrig
     // user dismisses and re-opens while the action runs, its close must not close the new open.
     const generation = openGeneration?.();
     resolvedThen.current = null;
-    startOwnTransition(async () => {
+    const attempt = async (later: (run: () => void) => void): Promise<void> => {
       try {
         await work();
       } catch (error) {
-        // The work's action called `details.reject()` (`callAction`, 2.4.1): as a rejection,
-        // `then` does not run, but nothing is rethrown or reported.
-        if (isHandledRejection(error)) {
-          settled();
-          return;
-        }
-        // The latest run's rejection takes React's own route to the boundary while the part is
-        // there to render it; otherwise React would drop it, as it drops a superseded one (2.4).
-        const rethrow = id === latest.current && connected.current;
-        if (!rethrow) reportDropped(error);
+        // `then` does not run; `details.reject()` is no failure to report (2.4, 2.4.1).
+        const failure = failureOf(error);
+        if (failure !== null) later(() => report(failure.error));
         settled();
-        if (rethrow) throw error;
         return;
       }
       if (id === latest.current && then !== undefined) {
@@ -122,7 +109,8 @@ export function useActionTrigger(options: ActionTriggerOptions = {}): ActionTrig
         };
       }
       settled();
-    });
+    };
+    outsideScope((later) => startOwnTransition(() => attempt(later)));
     return true;
   };
 

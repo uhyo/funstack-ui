@@ -17,7 +17,6 @@ import {
   createSuspender,
   deferred,
   sequencedDeferreds,
-  ErrorCatcher,
   expectNotPending,
   expectPending,
   renderBoth,
@@ -28,7 +27,9 @@ import {
   fulfilledPromise,
   hydrationGate,
   Gate,
+  ErrorWatch,
 } from "../__tests__/helpers.js";
+import type { ErrorProbe } from "../__tests__/helpers.js";
 import type { ControlMode } from "../__tests__/helpers.js";
 import { radioGroupDriver } from "../__tests__/drivers/radio-group.js";
 import { describeNativeGroupPlatform } from "../__tests__/native-group-platform-suite.js";
@@ -60,8 +61,8 @@ interface HarnessProps extends Omit<
   catchErrors?: boolean;
   /** Controlled only: refuse `"platform"` dispatches (default: adopt them). */
   refusePlatform?: boolean;
-  /** Wrap only the group in an `ErrorCatcher` that reports to this callback. */
-  boundary?: (error: unknown) => void;
+  /** Wrap the component in an `ErrorWatch`: where its failed actions go. */
+  errors?: ErrorProbe;
   /** Render the committed value through a suspender, everything inside one Suspense boundary. */
   suspender?: ReturnType<typeof createSuspender>;
   /** Wrap the group in a `<form>` with a reset button. */
@@ -81,7 +82,7 @@ function Harness({
   action,
   catchErrors = false,
   refusePlatform = false,
-  boundary,
+  errors,
   suspender,
   inForm = false,
   items = ["a", "b", "c"],
@@ -116,7 +117,7 @@ function Harness({
       ))}
     </RadioGroup.Root>
   );
-  if (boundary) group = <ErrorCatcher onError={boundary}>{group}</ErrorCatcher>;
+  if (errors) group = <ErrorWatch probe={errors}>{group}</ErrorWatch>;
   if (inForm) {
     group = (
       <form data-testid="form">

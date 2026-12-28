@@ -89,6 +89,7 @@ type NonTransitionActionKeys<P> = {
 type OwnHandlerKeys<P> = Exclude<Extract<keyof P, `on${string}`>, DomPassThroughKeys<P>>;
 
 type PublicProps = {
+  ActionErrorProviderProps: UI.ActionErrorProviderProps;
   AccordionItemProps: UI.AccordionItemProps;
   AccordionPanelProps: UI.AccordionPanelProps;
   AccordionRootBaseProps: UI.AccordionRootBaseProps;
@@ -308,6 +309,7 @@ type PublicProps = {
 };
 
 const listedKeys = {
+  ActionErrorProviderProps: true,
   AccordionItemProps: true,
   AccordionPanelProps: true,
   AccordionRootBaseProps: true,
@@ -603,7 +605,7 @@ describe("action naming (conventions 10.1)", () => {
 
   it("the library's own `on*` props are the handlers of conventions 2.1 (#148)", () => {
     expectTypeOf<OwnHandlers>().toEqualTypeOf<
-      "onEvent" | "onInputValueChange" | "onOpenChange" | "onValueChange"
+      "onError" | "onEvent" | "onInputValueChange" | "onOpenChange" | "onValueChange"
     >();
     expectTypeOf<UI.ComboboxRootProps["onInputValueChange"]>().toEqualTypeOf<
       UI.UrgentChangeHandler<string, UI.ComboboxInputValueChangeDetails> | undefined
@@ -618,6 +620,10 @@ describe("action naming (conventions 10.1)", () => {
       [K in keyof PublicProps]: "onEvent" extends OwnHandlerKeys<PublicProps[K]> ? K : never;
     }[keyof PublicProps];
     expectTypeOf<WithEvent>().toEqualTypeOf<"EventLogProviderProps">();
+    type WithError = {
+      [K in keyof PublicProps]: "onError" extends OwnHandlerKeys<PublicProps[K]> ? K : never;
+    }[keyof PublicProps];
+    expectTypeOf<WithError>().toEqualTypeOf<"ActionErrorProviderProps">();
     expectTypeOf<UI.EventLogProviderProps["onEvent"]>().toEqualTypeOf<
       ((entry: UI.EventLogEntry) => void) | undefined
     >();

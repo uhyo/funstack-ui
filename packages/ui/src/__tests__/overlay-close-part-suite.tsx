@@ -9,14 +9,12 @@
 // popup is opened. Component-specific rows (Dialog's forms and `returnValue` leaks, Popover's
 // native invoker without `action`) stay in the components' files.
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { useState } from "react";
 import type { ComponentPropsWithRef, ComponentType, ReactElement, ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { MockInstance } from "vitest";
 import type { ActionDetails, Rejectable, WhilePending } from "../internal/types.js";
 import {
   deferred,
-  ErrorCatcher,
   expectNotPending,
   expectPending,
   flushTasks,
@@ -24,7 +22,9 @@ import {
   recordClicks,
   renderBoth,
   setupUser,
-  silenceErrors,
+  errorProbe,
+  ErrorWatch,
+  expectReported,
 } from "./helpers.js";
 import type {
   OpenChangeFn,
@@ -128,23 +128,22 @@ export function describeOverlayClosePart<D extends OverlayDetailsLike>(
         if (config.value !== undefined) expect(returnValueOf(notify)).toBe(config.value);
       });
 
-      it("a rejection reaches the boundary inside the popup; the popup stays open", async () => {
+      it("a rejection is reported; the popup stays open, focus stays on the part", async () => {
         const user = setupUser();
-        silenceErrors();
         const action = vi.fn<Action>();
-        const caught = vi.fn();
+        const errors = errorProbe();
         render(
           <Harness
             mode={mode}
             action={action}
             content={
-              <ErrorCatcher onError={caught}>
+              <ErrorWatch probe={errors}>
                 {withClose({
                   action: async () => {
                     throw new Error("save failed");
                   },
                 })}
-              </ErrorCatcher>
+              </ErrorWatch>
             }
           />,
         );
@@ -152,19 +151,21 @@ export function describeOverlayClosePart<D extends OverlayDetailsLike>(
         const close = spyClose();
         await user.click(part());
         await flushTasks(2);
-        expect(caught).toHaveBeenCalledWith(expect.objectContaining({ message: "save failed" }));
+        expectReported(errors, expect.objectContaining({ message: "save failed" }));
         expect(close).not.toHaveBeenCalled();
         expect(action).toHaveBeenCalledTimes(1);
         expect(isOpen()).toBe(true);
+        expectNotPending(part());
+        expect(document.activeElement).toBe(part());
       });
 
       // #207 (conventions 2.4.1): the action shows its own message and keeps the popup open.
-      it("details.reject(): no close, no boundary, focus stays on the part; the next click runs again", async () => {
+      it("details.reject(): no close, nothing reported, focus stays on the part; the next click runs again", async () => {
         const user = setupUser();
         const reportError = vi.fn();
         vi.stubGlobal("reportError", reportError);
         const action = vi.fn<Action>();
-        const caught = vi.fn();
+        const errors = errorProbe();
         const work = deferred();
         let call = 0;
         render(
@@ -172,7 +173,7 @@ export function describeOverlayClosePart<D extends OverlayDetailsLike>(
             mode={mode}
             action={action}
             content={
-              <ErrorCatcher onError={caught}>
+              <ErrorWatch probe={errors}>
                 {withClose({
                   action: async (details) => {
                     if (call++ > 0) return;
@@ -180,7 +181,7 @@ export function describeOverlayClosePart<D extends OverlayDetailsLike>(
                     details.reject();
                   },
                 })}
-              </ErrorCatcher>
+              </ErrorWatch>
             }
           />,
         );
@@ -193,7 +194,7 @@ export function describeOverlayClosePart<D extends OverlayDetailsLike>(
         expect(isOpen()).toBe(true);
         expect(close).not.toHaveBeenCalled();
         expect(action).toHaveBeenCalledTimes(1);
-        expect(caught).not.toHaveBeenCalled();
+        expectReported(errors);
         expect(reportError).not.toHaveBeenCalled();
         expectNotPending(part());
         expect(part()).not.toHaveAttribute("aria-disabled");
@@ -205,37 +206,32 @@ export function describeOverlayClosePart<D extends OverlayDetailsLike>(
         expect(isOpen()).toBe(false);
       });
 
-      it("a rejection reaches the boundary; after a reset the Close runs again", async () => {
+      it("after a rejection the Close runs again, with no reset of any boundary", async () => {
         const user = setupUser();
-        silenceErrors();
         const action = vi.fn<Action>();
-        const caught = vi.fn();
+        const errors = errorProbe();
         const runs = [deferred(), deferred()];
         let call = 0;
-        function Resettable() {
-          const [key, setKey] = useState(0);
-          return (
-            <>
-              <button type="button" data-testid="reset" onClick={() => setKey((k) => k + 1)} />
-              <ErrorCatcher key={key} onError={caught}>
+        render(
+          <Harness
+            mode={mode}
+            action={action}
+            content={
+              <ErrorWatch probe={errors}>
                 {withClose({ action: () => runs[call++]!.promise })}
-              </ErrorCatcher>
-            </>
-          );
-        }
-        render(<Harness mode={mode} action={action} content={<Resettable />} />);
+              </ErrorWatch>
+            }
+          />,
+        );
         await openThroughTrigger(user);
         const close = spyClose();
         await user.click(part());
         await act(async () => runs[0]!.reject(new Error("first failed")));
         await flushTasks(2);
-        expect(caught).toHaveBeenCalledWith(expect.objectContaining({ message: "first failed" }));
-        expect(screen.getByTestId("error-catcher")).toBeInTheDocument();
+        expectReported(errors, expect.objectContaining({ message: "first failed" }));
         expect(isOpen()).toBe(true);
         expect(close).not.toHaveBeenCalled();
         expect(action).toHaveBeenCalledTimes(1);
-        // The boundary sits above the Close: reset it and the next click runs the action again.
-        fireEvent.click(screen.getByTestId("reset"));
         await user.click(part());
         expect(call).toBe(2);
         await act(async () => runs[1]!.resolve());
@@ -412,22 +408,19 @@ export function describeOverlayClosePart<D extends OverlayDetailsLike>(
         ["while the newer run is pending", false],
         ["after the newer run resolved", true],
       ] as const)(
-        'whilePending="run": an older run rejecting %s is reported, not caught',
+        'whilePending="run": an older run rejecting %s is reported; the newer one closes',
         async (_l, newerFirst) => {
           const user = setupUser();
-          silenceErrors();
-          const reportError = vi.fn();
-          vi.stubGlobal("reportError", reportError);
-          const caught = vi.fn();
+          const errors = errorProbe();
           const runs = [deferred(), deferred()];
           let call = 0;
           render(
             <Harness
               mode={mode}
               content={
-                <ErrorCatcher onError={caught}>
+                <ErrorWatch probe={errors}>
                   {withClose({ action: () => runs[call++]!.promise, whilePending: "run" })}
-                </ErrorCatcher>
+                </ErrorWatch>
               }
             />,
           );
@@ -439,28 +432,24 @@ export function describeOverlayClosePart<D extends OverlayDetailsLike>(
           await act(async () => runs[0]!.reject(older));
           if (!newerFirst) await act(async () => runs[1]!.resolve());
           await flushTasks(2);
-          expect(reportError).toHaveBeenCalledExactlyOnceWith(older);
-          expect(caught).not.toHaveBeenCalled();
+          expectReported(errors, older);
           // The newer run resolved: the popup closes.
           expect(isOpen()).toBe(false);
         },
       );
 
-      it('whilePending="run": the first run resolves, the latest rejects: the boundary; no close, the popup stays open', async () => {
+      it('whilePending="run": the first run resolves, the latest rejects: reported; no close, the popup stays open', async () => {
         const user = setupUser();
-        silenceErrors();
-        const reportError = vi.fn();
-        vi.stubGlobal("reportError", reportError);
-        const caught = vi.fn();
+        const errors = errorProbe();
         const runs = [deferred(), deferred()];
         let call = 0;
         render(
           <Harness
             mode={mode}
             content={
-              <ErrorCatcher onError={caught}>
+              <ErrorWatch probe={errors}>
                 {withClose({ action: () => runs[call++]!.promise, whilePending: "run" })}
-              </ErrorCatcher>
+              </ErrorWatch>
             }
           />,
         );
@@ -477,8 +466,7 @@ export function describeOverlayClosePart<D extends OverlayDetailsLike>(
         const latest = new Error("latest");
         await act(async () => runs[1]!.reject(latest));
         await flushTasks(2);
-        expect(caught).toHaveBeenCalledExactlyOnceWith(latest);
-        expect(reportError).not.toHaveBeenCalled();
+        expectReported(errors, latest);
         // A rejection leaves the popup open, in "run" mode as in "ignore" mode.
         expect(close).not.toHaveBeenCalled();
         expect(isOpen()).toBe(true);
@@ -750,17 +738,16 @@ export function describeOverlayClosePart<D extends OverlayDetailsLike>(
 
       it('whilePending="run": the first run resolves, the latest rejects: no native close, the popup stays open', async () => {
         const user = setupUser();
-        silenceErrors();
-        const caught = vi.fn();
+        const errors = errorProbe();
         const runs = [deferred(), deferred()];
         let call = 0;
         render(
           <Harness
             mode="static"
             content={
-              <ErrorCatcher onError={caught}>
+              <ErrorWatch probe={errors}>
                 {withClose({ action: () => runs[call++]!.promise, whilePending: "run" })}
-              </ErrorCatcher>
+              </ErrorWatch>
             }
           />,
         );
@@ -774,7 +761,7 @@ export function describeOverlayClosePart<D extends OverlayDetailsLike>(
         const latest = new Error("latest");
         await act(async () => runs[1]!.reject(latest));
         await flushTasks(2);
-        expect(caught).toHaveBeenCalledExactlyOnceWith(latest);
+        expectReported(errors, latest);
         expect(close).not.toHaveBeenCalled();
         expect(isOpen()).toBe(true);
       });

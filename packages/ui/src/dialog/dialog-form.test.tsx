@@ -6,13 +6,15 @@ import { useActionState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import {
   deferred,
-  ErrorCatcher,
   expectNotPending,
   expectPending,
   renderBoth,
   setupUser,
   flushTasks,
   silenceErrors,
+  errorProbe,
+  ErrorWatch,
+  expectReported,
 } from "../__tests__/helpers.js";
 import { Dialog } from "./index.js";
 import {
@@ -79,12 +81,12 @@ describe("Dialog", () => {
       const user = setupUser();
       silenceErrors();
       const close = spyClose();
-      const caught = vi.fn();
+      const errors = errorProbe();
       render(
         <Harness
           mode="uncontrolled"
           content={
-            <ErrorCatcher onError={caught}>
+            <ErrorWatch probe={errors}>
               <Dialog.Form
                 action={async () => {
                   throw new Error("invalid");
@@ -92,14 +94,14 @@ describe("Dialog", () => {
               >
                 <button type="submit">Save</button>
               </Dialog.Form>
-            </ErrorCatcher>
+            </ErrorWatch>
           }
         />,
       );
       await openThroughTrigger(user);
       await user.click(screen.getByRole("button", { name: "Save" }));
       await flushTasks(2);
-      expect(caught).toHaveBeenCalledWith(expect.objectContaining({ message: "invalid" }));
+      expectReported(errors, expect.objectContaining({ message: "invalid" }));
       expect(close).not.toHaveBeenCalled();
       expect(popup().open).toBe(true);
     });

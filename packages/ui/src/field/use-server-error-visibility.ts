@@ -30,11 +30,14 @@ export interface ServerErrorVisibility {
  *
  * The settle edge is seen in the render that commits the result (the action's result and
  * `useFormStatus`'s NotPending land together), so the next submission's errors are shown in that
- * same commit, before the Form's settle effect focuses them.
+ * same commit, before the Form's settle effect focuses them. A submission whose action threw
+ * (`failed`) brought no result: `errors` is still the previous one, so what the user dismissed
+ * stays dismissed (design 3.6).
  */
 export function useServerErrorVisibility(
   formPending: boolean,
   serverMessages: readonly string[],
+  failed: boolean,
 ): ServerErrorVisibility {
   /** Settles seen so far: an edit dismisses the errors of the settle it was made after. */
   const [settles, setSettles] = useState(0);
@@ -57,7 +60,7 @@ export function useServerErrorVisibility(
     setPreviousFormPending(formPending);
     if (formPending) {
       setSuppressNext(false);
-    } else {
+    } else if (!failed) {
       setSettles(settles + 1);
       setSuppressed(suppressNext);
       setSuppressNext(false);

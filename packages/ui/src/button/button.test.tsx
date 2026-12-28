@@ -17,7 +17,6 @@ import {
   createSuspender,
   deferred,
   sequencedDeferreds,
-  ErrorCatcher,
   expectNotPending,
   expectPending,
   flushMicrotasks,
@@ -26,6 +25,9 @@ import {
   silenceErrors,
   PlainButton,
   recordClicks,
+  errorProbe,
+  ErrorWatch,
+  expectReported,
 } from "../__tests__/helpers.js";
 import { Dialog } from "../dialog/index.js";
 import { Form } from "../form/index.js";
@@ -288,15 +290,14 @@ describe("Button", () => {
   });
 
   describe("rejection (row 4)", () => {
-    it("reaches the boundary above the Button", async () => {
-      silenceErrors();
+    it("is reported; the Button stays, focused, and runs again", async () => {
       const d = deferred();
-      const onError = vi.fn();
+      const errors = errorProbe();
       render(
         <>
-          <ErrorCatcher onError={onError}>
+          <ErrorWatch probe={errors}>
             <Button action={() => d.promise}>Go</Button>
-          </ErrorCatcher>
+          </ErrorWatch>
           <Button>Other</Button>
         </>,
       );
@@ -305,19 +306,23 @@ describe("Button", () => {
       await act(async () => {
         d.reject(err);
       });
-      expect(onError).toHaveBeenCalledWith(err);
-      expect(screen.getByTestId("error-catcher")).toHaveTextContent("failed");
+      expectReported(errors, err);
+      expect(errors.reported.mock.calls[0]![1]).toEqual({ component: "Button", scope: [] });
+      expectNotPending(button("Go"));
+      expect(button("Go")).toHaveFocus();
       expectNotPending(button("Other"));
+      await setupUser().click(button("Go"));
+      expect(errors.reported).toHaveBeenCalledTimes(2);
     });
 
     // #207 (conventions 2.4.1): a Button has no continuation, so reject() only ends pending.
-    it("details.reject(): data-pending ends, nothing reaches a boundary or reportError", async () => {
+    it("details.reject(): data-pending ends, nothing is reported", async () => {
       const reportError = vi.fn();
       vi.stubGlobal("reportError", reportError);
       const d = deferred();
-      const onError = vi.fn();
+      const errors = errorProbe();
       render(
-        <ErrorCatcher onError={onError}>
+        <ErrorWatch probe={errors}>
           <Button
             action={async (details) => {
               await d.promise;
@@ -326,13 +331,13 @@ describe("Button", () => {
           >
             Go
           </Button>
-        </ErrorCatcher>,
+        </ErrorWatch>,
       );
       await setupUser().click(button("Go"));
       expectPending(button("Go"));
       await act(async () => d.resolve());
       expectNotPending(button("Go"));
-      expect(onError).not.toHaveBeenCalled();
+      expectReported(errors);
       expect(reportError).not.toHaveBeenCalled();
     });
 
@@ -520,79 +525,74 @@ describe("Button", () => {
   // a Button's runs overlap; N/A under "ignore" (never two runs in flight).
   describe('overlap and superseded rejection, "run" mode (row 5c)', () => {
     function setupRuns(count: number) {
-      silenceErrors();
-      const reportError = vi.fn();
-      vi.stubGlobal("reportError", reportError);
-      const onError = vi.fn();
+      const errors = errorProbe();
       const deferreds = sequencedDeferreds(count);
       const action = vi.fn(() => deferreds.next());
       render(
-        <ErrorCatcher onError={onError}>
+        <ErrorWatch probe={errors}>
           <Button action={action}>Go</Button>
-        </ErrorCatcher>,
+        </ErrorWatch>,
       );
       for (let i = 0; i < count; i++) click(button("Go"));
       expect(action).toHaveBeenCalledTimes(count);
-      return { reportError, onError, deferreds };
+      return { errors, deferreds };
     }
 
     it.each([
       ["while the newer run is pending", false],
       ["after the newer run resolved", true],
-    ] as const)(
-      "an older run's rejection %s is reported once, not caught",
-      async (_l, newerFirst) => {
-        const { reportError, onError, deferreds } = setupRuns(2);
-        if (newerFirst) {
-          await act(async () => {
-            deferreds[1]!.resolve();
-          });
-        }
-        const older = new Error("older");
+    ] as const)("an older run's rejection %s is reported once", async (_l, newerFirst) => {
+      const { errors, deferreds } = setupRuns(2);
+      if (newerFirst) {
         await act(async () => {
-          deferreds[0]!.reject(older);
+          deferreds[1]!.resolve();
         });
-        if (!newerFirst) {
-          expectPending(button("Go"));
-          await act(async () => {
-            deferreds[1]!.resolve();
-          });
-        }
-        expect(reportError).toHaveBeenCalledExactlyOnceWith(older);
-        expect(onError).not.toHaveBeenCalled();
-        expectNotPending(button("Go"));
-      },
-    );
+      }
+      const older = new Error("older");
+      await act(async () => {
+        deferreds[0]!.reject(older);
+      });
+      if (!newerFirst) {
+        expectPending(button("Go"));
+        await act(async () => {
+          deferreds[1]!.resolve();
+        });
+      }
+      expectReported(errors, older);
+      expectNotPending(button("Go"));
+    });
 
-    it("the latest run's rejection reaches the boundary, after the older run settled", async () => {
-      const { reportError, onError, deferreds } = setupRuns(2);
+    it("the latest run's rejection is reported once, before the older run settled", async () => {
+      const { errors, deferreds } = setupRuns(2);
       const latest = new Error("latest");
       await act(async () => {
         deferreds[1]!.reject(latest);
       });
+      // At once: it does not wait for the older run.
+      expectReported(errors, latest);
       await act(async () => {
         deferreds[0]!.resolve();
       });
-      expect(onError).toHaveBeenCalledExactlyOnceWith(latest);
-      expect(reportError).not.toHaveBeenCalled();
+      expectReported(errors, latest);
+      expectNotPending(button("Go"));
     });
 
-    it("a burst of three: both older rejections are reported, the latest is caught", async () => {
-      const { reportError, onError, deferreds } = setupRuns(3);
+    it("a burst of three: every rejection is reported, each once and as it arrives", async () => {
+      const { errors, deferreds } = setupRuns(3);
       const first = new Error("first");
       const second = new Error("second");
       await act(async () => {
         deferreds[0]!.reject(first);
         deferreds[1]!.reject(second);
       });
-      expect(reportError.mock.calls).toEqual([[first], [second]]);
-      expect(onError).not.toHaveBeenCalled();
+      expectReported(errors, first, second);
+      expectPending(button("Go"));
       const latest = new Error("latest");
       await act(async () => {
         deferreds[2]!.reject(latest);
       });
-      expect(onError).toHaveBeenCalledExactlyOnceWith(latest);
-      expect(reportError).toHaveBeenCalledTimes(2);
+      expectReported(errors, first, second, latest);
+      expectNotPending(button("Go"));
     });
   });
 

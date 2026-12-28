@@ -76,9 +76,10 @@ export interface SwitchProps extends Omit<
    */
   defaultChecked?: boolean;
   /**
-   * Called with the next checked state on every change. Runs inside the Switch's transition; may
-   * be sync or async (also a Server Function). Rejections reach the nearest Error Boundary.
-   * Also called with `details.reason === "platform"` for a form reset or a pre-hydration click.
+   * Called with the next checked state on every change. Runs inside the Switch's transition; may be
+   * sync or async (also a Server Function). A rejection rolls the change back and is reported to
+   * the nearest `ActionErrorProvider`. Also called with `details.reason === "platform"` for a form
+   * reset or a pre-hydration click.
    *
    * A `setState` placed after your own `await` is not a Transition update; wrap it in
    * `startTransition` (React limitation). `details.event.preventDefault()` is not a veto and is

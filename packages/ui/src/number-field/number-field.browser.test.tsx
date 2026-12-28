@@ -13,7 +13,7 @@ import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { cdp, userEvent } from "vitest/browser";
-import { ErrorCatcher, silenceErrors, flushMicrotasks } from "../__tests__/helpers.js";
+import { silenceErrors, flushMicrotasks, errorProbe, ErrorWatch } from "../__tests__/helpers.js";
 import { user } from "../__tests__/browser-user.js";
 import { browserName, supportsAriaNotify } from "../__tests__/engine.js";
 import { Field } from "../field/index.js";
@@ -703,11 +703,11 @@ describe("NumberField (browser)", () => {
     // "None started" also holds on an engine without the API (as before #101): opt in.
     const vt = spyViewTransitions(undefined, { allowMissing: true });
     silenceErrors();
-    const caught = vi.fn();
+    const errors = errorProbe();
     let reject!: (error: Error) => void;
     const onChange = vi.fn<Fn>();
     render(
-      <ErrorCatcher onError={caught}>
+      <ErrorWatch probe={errors}>
         <Fixture
           defaultValue={1}
           valueChangeAction={onChange}
@@ -717,7 +717,7 @@ describe("NumberField (browser)", () => {
             })
           }
         />
-      </ErrorCatcher>,
+      </ErrorWatch>,
     );
     await focusInput();
     await user.keyboard("{ArrowUp}");
@@ -725,7 +725,7 @@ describe("NumberField (browser)", () => {
     expect(input().value).toBe("2");
     expect(screen.getByTestId("root")).toHaveAttribute("data-pending");
     await act(async () => reject(new Error("save failed")));
-    await vi.waitFor(() => expect(caught).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(errors.reported).toHaveBeenCalledTimes(1));
     // Uncontrolled: the rollback step ("dismiss") ran, and the boundary replaced the field.
     expect(onChange.mock.calls.at(-1)?.[1].reason).toBe("dismiss");
     expect(screen.queryByTestId("root")).toBeNull();

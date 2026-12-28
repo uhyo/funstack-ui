@@ -113,9 +113,9 @@ export interface CheckboxGroupRootProps<V extends string = string> extends Omit<
    */
   defaultValue?: readonly V[];
   /**
-   * Runs inside the Root's transition whenever the set of checked values changes. May be sync
-   * or async (also a Server Function); rejections reach the nearest Error Boundary and roll the
-   * change back.
+   * Runs inside the Root's transition whenever the set of checked values changes. May be sync or
+   * async (also a Server Function); a rejection rolls the change back and is reported to the
+   * nearest `ActionErrorProvider`.
    *
    * `next` is the whole set as a fresh array in document order of the Items; treat it as a set.
    * `details.added` / `details.removed` say what changed. When controlled and updating after

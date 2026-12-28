@@ -3,11 +3,11 @@ import { useCallback, useMemo, useRef, useState, useTransition } from "react";
 import type { ComponentPropsWithRef, CSSProperties, FormEvent, ReactNode } from "react";
 import { dataAttr } from "../internal/data-attr.js";
 import { sortByDocumentOrder } from "../internal/dom-order.js";
-import { FormContext } from "../internal/form/field-context.js";
+import { FormActionContext, FormContext } from "../internal/form/field-context.js";
 import type { FormContextValue, FormFieldRegistration } from "../internal/form/field-context.js";
 import { announce } from "../internal/announce.js";
 import { FormStatusWatcher } from "../internal/form/form-status-watcher.js";
-import { reportDropped } from "../internal/action/report-dropped.js";
+import { outsideScope, useActionErrorReport } from "../internal/action/action-error.js";
 import { useConnected } from "../internal/action/use-connected.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useElementCheck } from "../internal/use-element-check.js";
@@ -44,6 +44,11 @@ export interface FormRootProps extends Omit<
    * kept, and run by the Form inside its own transition after hydration (no automatic reset; see
    * `autoReset`). A string is a navigating form. A submitter with its own `formAction` is left to
    * React (automatic reset applies to it).
+   *
+   * An action that throws or rejects is reported to the nearest `ActionErrorProvider`: the form
+   * keeps its values, is not reset, and no focus moves. This does not cover the function of
+   * `useActionState`: React rethrows its error where the hook was called, so return a failure
+   * from it (`errors`, `error`).
    */
   action?: string | ((formData: FormData) => unknown);
   /**
@@ -97,7 +102,8 @@ interface Submission {
  * When a submission settles, the Form focuses the first Field that shows a server error (from
  * `errors`), or, when the form has no error (`errors` has no entry and `error` is empty) and
  * `autoReset` is on, resets the form. A form-level `error` is announced at the settle while a
- * `Form.Error` is mounted (design 3.7).
+ * `Form.Error` is mounted (design 3.7). A submission whose action threw or rejected does none of
+ * this: it is reported and the form stays as it is (design 3.6).
  *
  * Owned keys (conventions 1.2): `action`, `method` (except with a string `action`), `onSubmit`,
  * `data-pending`.
@@ -119,14 +125,17 @@ export function FormRoot({
   const [isPending, startTransition] = useTransition();
   const [statusPending, setStatusPending] = useState(false);
   const pending = isPending || statusPending;
-  // The newest submission the Form ran, and whether the Form is connected (use-connected.ts).
+  // The newest submission the Form ran: only its failure is the form's (design 3.6).
   const latestRun = useRef(0);
-  const connected = useConnected();
+  // The newest submission threw or rejected. State, not a ref: the Fields read it in the render
+  // that sees the status settle. Written urgently, so it commits no later than that edge.
+  const [failed, setFailed] = useState(false);
+  const report = useActionErrorReport("Form.Root", useConnected());
 
   const formRef = useRef<HTMLFormElement | null>(null);
   const submission = useRef<Submission | null>(null);
   const fields = useRef(new Set<FormFieldRegistration>());
-  const latest = useLatest({ errors, error, autoReset });
+  const latest = useLatest({ errors, error, autoReset, failed });
   // `Form.Error` parts mounted (design 3.7 rule 3): the form-level announcement is theirs.
   const formErrorCount = useRef(0);
   const isFunction = typeof action === "function";
@@ -167,6 +176,7 @@ export function FormRoot({
     }
     const native = event.nativeEvent as SubmitEvent;
     const submitter = native.submitter;
+    setFailed(false);
     // A per-button action: React's own path (and its automatic reset).
     if (submitter?.hasAttribute("formaction") === true) return;
     // react-dom now skips its action run and its reset, and still starts the form's status.
@@ -174,17 +184,18 @@ export function FormRoot({
     const formData = new FormData(event.currentTarget, submitter);
     submission.current = { intercepted: true, formData };
     const id = ++latestRun.current;
-    startTransition(async () => {
+    const run = async (later: (run: () => void) => void): Promise<void> => {
       try {
         await action(formData);
       } catch (error) {
-        // The latest submission's rejection takes React's route to the boundary while the Form
-        // is there to render it; a superseded one's, or one after the Form unmounted or was
-        // hidden, React would drop: reported instead (conventions 2.4, `useActionTrigger`).
-        if (id === latestRun.current && connected.current) throw error;
-        reportDropped(error);
+        // Reported, whichever submission it was, and not rethrown (conventions 2.4, 2.7).
+        later(() => {
+          if (id === latestRun.current) setFailed(true);
+          report(error);
+        });
       }
-    });
+    };
+    outsideScope((later) => startTransition(() => run(later)));
   };
 
   const registerField = useCallback((registration: FormFieldRegistration) => {
@@ -201,7 +212,9 @@ export function FormRoot({
     submission.current = null;
     const form = formRef.current;
     if (form === null) return;
-    const { errors, error, autoReset } = latest.current;
+    const { errors, error, autoReset, failed } = latest.current;
+    // The action threw: there is no result, and the form stays as it is (design 3.6).
+    if (failed) return;
     // The form-level messages, spoken once per settle while a `Form.Error` is mounted (3.7).
     const formMessages = formErrorCount.current > 0 ? normaliseErrorValue(error).join(" ") : "";
     const shown = [...fields.current]
@@ -258,8 +271,9 @@ export function FormRoot({
       registerField,
       submittedData,
       refreshFields,
+      failed,
     }),
-    [errors, formMessages, registerFormError, registerField, submittedData, refreshFields],
+    [errors, formMessages, registerFormError, registerField, submittedData, refreshFields, failed],
   );
 
   const state: FormRootState = { pending };
@@ -290,7 +304,13 @@ export function FormRoot({
     ref: libraryRef,
   });
 
-  return <FormContext value={context}>{element}</FormContext>;
+  return (
+    <FormContext value={context}>
+      <FormActionContext value={typeof action === "function" ? action : null}>
+        {element}
+      </FormActionContext>
+    </FormContext>
+  );
 }
 
 FormRoot.displayName = "FormRoot";

@@ -15,7 +15,9 @@ import { describe, expect, it, vi } from "vitest";
 import { field, textFieldDriver } from "../__tests__/drivers/text-field.js";
 import {
   deferred,
-  ErrorCatcher,
+  errorProbe,
+  ErrorWatch,
+  expectReported,
   expectNotPending,
   expectPending,
   flushMicrotasks,
@@ -1258,23 +1260,26 @@ describe("TextField: an invalid draft stays a draft (#220)", () => {
     expect(reportError).not.toHaveBeenCalled();
   });
 
-  it("a throw from the invalid dispatch reaches the boundary", async () => {
-    silenceErrors();
-    const onError = vi.fn();
+  it("a throw from the invalid dispatch keeps the draft and is reported (rule 6)", async () => {
+    const errors = errorProbe();
+    const err = new Error("no");
     render(
-      <ErrorCatcher onError={onError}>
+      <ErrorWatch probe={errors}>
         <Inline
           action={async () => {
-            throw new Error("no");
+            throw err;
           }}
         />
-      </ErrorCatcher>,
+      </ErrorWatch>,
     );
     typeText("ab");
     blur();
     await flushTasks(2);
-    expect(onError).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId("error-catcher")).toHaveTextContent("no");
+    expectReported(errors, err);
+    expect(field().value).toBe("ab");
+    expect(field()).toHaveAttribute("data-unsaved", "");
+    key("Escape");
+    expect(field().value).toBe("Untitled draft");
   });
 
   it("a rejection after the user typed more: the newer draft stays", async () => {
@@ -1323,18 +1328,19 @@ describe("TextField: an invalid draft stays a draft (#220)", () => {
     expect(field().value).toBe("Alpha");
   });
 
-  it("overlap: valid A in flight, invalid B, A throws: reportError, the saved text is unchanged", async () => {
-    const reportError = vi.fn();
-    vi.stubGlobal("reportError", reportError);
+  it("overlap: valid A in flight, invalid B, A throws: reported, B stays, the saved text is unchanged", async () => {
+    const errors = errorProbe();
     const seen: TextFieldState[] = [];
     const a = deferred();
     render(
-      <Inline
-        seen={seen}
-        action={async (next) => {
-          if (next === "Alpha") await a.promise;
-        }}
-      />,
+      <ErrorWatch probe={errors}>
+        <Inline
+          seen={seen}
+          action={async (next) => {
+            if (next === "Alpha") await a.promise;
+          }}
+        />
+      </ErrorWatch>,
     );
     typeText("Alpha");
     blur();
@@ -1343,7 +1349,7 @@ describe("TextField: an invalid draft stays a draft (#220)", () => {
     await flushMicrotasks();
     await act(async () => a.reject(new Error("A failed")));
     await flushMicrotasks();
-    expect(reportError).toHaveBeenCalledTimes(1);
+    expectReported(errors, expect.objectContaining({ message: "A failed" }));
     expect(field().value).toBe("ab");
     expect(seen.at(-1)).toMatchObject({ value: "Untitled draft", text: "ab" });
   });

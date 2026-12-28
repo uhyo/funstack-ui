@@ -1,71 +1,74 @@
 import { attachReject } from "./action-details.js";
+import { isThenable } from "./is-thenable.js";
 import type { ActionDetails, DraftKeepable, Rejectable } from "../types.js";
 
 /**
- * What `callAction` throws for an action that called `details.reject()` (conventions 2.4.1). A
- * frozen object, not an `Error`: it never leaves the library, because every catch that sees an
- * action's outcome (`useControllableAction`, `useActionTrigger`, and the library wrappers that
- * roll something back on a rejection) either rethrows it to one of those two hooks or takes the
- * rejection path itself, and the two hooks swallow it instead of rethrowing or reporting it.
+ * What `callAction` throws for an action that refused the request without an error to report
+ * (`details.reject()`, `details.keepDraft()`; conventions 2.4.1, 2.4.2), and for a draft control's
+ * commit that really failed, which keeps the text in the same way (2.4.2): then `cause` holds the
+ * error. Not an `Error`: it never leaves the library. Every catch that sees an action's outcome
+ * (the owners of a transition, and the library wrappers that roll something back) either
+ * rethrows it to its owner or takes the rejection path itself; the owner reports
+ * `failureOf(error)` and nothing else.
  */
-const HANDLED_REJECTION: object = Object.freeze({ handledRejection: true });
-
-/**
- * What `callAction` throws for an action that called `details.keepDraft()` (conventions 2.4.2):
- * a refusal, so everything `HANDLED_REJECTION` does, and the caller puts the dispatched text back
- * as a kept draft. Shared and frozen, so it carries no message: the message is in the caller's
- * `KeepDraftRecord`.
- */
-const KEPT_DRAFT: object = Object.freeze({ handledRejection: true, keptDraft: true });
-
-/**
- * `error` is the sentinel of an action that called `details.reject()` or `details.keepDraft()`,
- * not a real rejection.
- */
-export function isHandledRejection(error: unknown): boolean {
-  return error === HANDLED_REJECTION || error === KEPT_DRAFT;
+class ActionRefusal {
+  readonly keptDraft: boolean;
+  readonly cause: { readonly error: unknown } | null;
+  constructor(keptDraft: boolean, cause: { readonly error: unknown } | null) {
+    this.keptDraft = keptDraft;
+    this.cause = cause;
+  }
 }
 
-/** `error` is the sentinel of an action that called `details.keepDraft()` (conventions 2.4.2). */
+/** For `details.reject()`. */
+const HANDLED_REJECTION = new ActionRefusal(false, null);
+/** For `details.keepDraft()`; the message is in the caller's `KeepDraftRecord`. */
+const KEPT_DRAFT = new ActionRefusal(true, null);
+
+/**
+ * What to report of an outcome `callAction` threw (conventions 2.4): the error of an action that
+ * threw or rejected, boxed (an action may throw anything, `undefined` included), or `null` for
+ * one that called `details.reject()` or `details.keepDraft()`, which handled its failure.
+ */
+export function failureOf(error: unknown): { readonly error: unknown } | null {
+  return error instanceof ActionRefusal ? error.cause : { error };
+}
+
+/**
+ * The refusal keeps the text (conventions 2.4.2): the action called `details.keepDraft()`, or it
+ * threw or rejected and its caller opted in with a `KeepDraftRecord`.
+ */
 export function isKeptDraft(error: unknown): boolean {
-  return error === KEPT_DRAFT;
+  return error instanceof ActionRefusal && error.keptDraft;
 }
 
 /**
  * The caller's opt-in to `details.keepDraft()` for one dispatch (conventions 2.4.2): only the
- * commit action of a draft control passes one. `callAction` writes `message` when the action
- * settled with `keepDraft()` called: the message of the last call, `undefined` for none or an
- * empty string.
+ * commit action of a draft control passes one. With it, an action that throws or rejects keeps the
+ * text too. `callAction` writes `message` when the action settled: the message of the last
+ * `keepDraft()` call, `undefined` for none or an empty string.
  */
 export interface KeepDraftRecord {
   message: string | undefined;
 }
 
-function isThenable(value: unknown): value is PromiseLike<unknown> {
-  return (
-    (typeof value === "object" || typeof value === "function") &&
-    value !== null &&
-    typeof (value as { then?: unknown }).then === "function"
-  );
-}
-
 /**
  * Calls a consumer's action with `details` given a `reject` (conventions 2.4.1), and turns a
  * `reject()` the action made before it settled into a throw of the internal sentinel
- * (`isHandledRejection`), so the caller's existing rejection path runs: optimistic state reverts,
- * uncontrolled state is not written, a continuation does not run. The two hooks that own an
- * action's transition recognise the sentinel and neither rethrow it (no Error Boundary) nor
- * report it (no `reportError`).
+ * (`ActionRefusal`), so the caller's existing rejection path runs: optimistic state reverts,
+ * uncontrolled state is not written, a continuation does not run. The owner of the action's
+ * transition reports a failure (`failureOf`), and there is none in it.
  *
  * With `keepDraft` (a draft control's commit, conventions 2.4.2), `details` also gets a
  * `keepDraft`, read at the same moment: called, the action throws the second sentinel
- * (`isKeptDraft`, also a handled rejection) and the record holds the message. It wins over
- * `reject()` in either order, with one development warning.
+ * (`isKeptDraft`) and the record holds the message. It wins over `reject()` in either order, with
+ * one development warning. An action that throws or rejects keeps the text as well: the sentinel
+ * then carries the error, for the owner to report.
  *
  * - **Read once, when the action settles**: at its synchronous return, or when the thenable it
  *   returned resolved. Until then nothing changes (pending does not end early).
- * - A synchronous throw, or a rejection of the returned thenable, propagates as is, even after
- *   `reject()` or `keepDraft()`: the throw wins.
+ * - A synchronous throw, or a rejection of the returned thenable, propagates as is (with
+ *   `keepDraft`: inside the sentinel), even after `reject()` or `keepDraft()`: the throw wins.
  * - Calling either twice is calling it once (`keepDraft`: with the last message). Calling one
  *   after the action settled does nothing, and warns in development (once per dispatch and
  *   function), with `part` as the prefix.
@@ -127,19 +130,24 @@ export function callAction<D extends ActionDetails>(
     }
     if (rejected) throw HANDLED_REJECTION;
   };
+  /** What to throw for an action that threw or rejected with `error`. */
+  const failure = (error: unknown): unknown => {
+    settled = true;
+    if (keepDraft === undefined || error instanceof ActionRefusal) return error;
+    keepDraft.message = kept ? message : undefined;
+    return new ActionRefusal(true, { error });
+  };
   let result: unknown;
   try {
     result = call(target);
   } catch (error) {
-    settled = true;
-    throw error;
+    throw failure(error);
   }
   if (!isThenable(result)) {
     outcome();
     return undefined;
   }
   return Promise.resolve(result).then(outcome, (error: unknown) => {
-    settled = true;
-    throw error;
+    throw failure(error);
   });
 }

@@ -1,11 +1,13 @@
 import { Component, use } from "react";
 import type { ComponentPropsWithRef, ReactNode } from "react";
 import { expect, describe, vi } from "vitest";
-import type { MockInstance } from "vitest";
+import type { Mock, MockInstance } from "vitest";
 import { userEvent } from "@testing-library/user-event";
 import { act, configure, getConfig, render } from "@testing-library/react";
 import type { RenderResult } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
+import { ActionErrorProvider } from "../action-error/index.js";
+import type { ActionErrorHandler } from "../action-error/index.js";
 import { onCleanup } from "./cleanups.js";
 
 /** A promise whose settlement the test controls. */
@@ -163,6 +165,40 @@ export class ErrorCatcher extends Component<
     }
     return this.props.children;
   }
+}
+
+/**
+ * Where the failed actions of a subtree went (conventions 2.4): to the app's
+ * `ActionErrorProvider`, or to an Error Boundary around it, which nothing reaches unless `onError`
+ * throws.
+ */
+export interface ErrorProbe {
+  /** The provider's `onError`. Give it an implementation that throws for the boundary opt-in. */
+  readonly reported: Mock<ActionErrorHandler>;
+  /** Every error the boundary caught. */
+  readonly caught: Mock<(error: unknown) => void>;
+}
+
+export function errorProbe(onError?: ActionErrorHandler): ErrorProbe {
+  return { reported: vi.fn(onError), caught: vi.fn() };
+}
+
+/** An `ActionErrorProvider` inside an `ErrorCatcher`, both recording into `probe`. */
+export function ErrorWatch({ probe, children }: { probe: ErrorProbe; children: ReactNode }) {
+  return (
+    <ErrorCatcher onError={probe.caught}>
+      <ActionErrorProvider onError={probe.reported}>{children}</ActionErrorProvider>
+    </ErrorCatcher>
+  );
+}
+
+/**
+ * Exactly these errors were reported to the provider, once each and in this order (none: nothing
+ * failed), and the boundary caught none.
+ */
+export function expectReported(probe: ErrorProbe, ...errors: readonly unknown[]): void {
+  expect(probe.reported.mock.calls.map(([error]) => error)).toEqual(errors);
+  expect(probe.caught).not.toHaveBeenCalled();
 }
 
 export type ControlMode = "uncontrolled" | "controlled";

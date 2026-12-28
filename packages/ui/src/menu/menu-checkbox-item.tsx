@@ -58,9 +58,8 @@ export interface MenuCheckboxItemProps extends Omit<
    */
   defaultChecked?: boolean;
   /**
-   * Awaited inside the item's transition; `aria-checked` flips at once and rolls back on
-   * rejection (which reaches the nearest Error Boundary above the item). May be a Server
-   * Function.
+   * Awaited inside the item's transition; `aria-checked` flips at once and rolls back on rejection,
+   * which is reported to the nearest `ActionErrorProvider`. May be a Server Function.
    */
   checkedChangeAction?: ChangeAction<boolean, MenuCheckboxItemCheckedChangeDetails>;
   /**

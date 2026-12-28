@@ -7,14 +7,17 @@ import {
   createSuspender,
   deferred,
   sequencedDeferreds,
-  ErrorCatcher,
   expectNotPending,
   expectPending,
   renderBoth,
   setupUser,
   silenceErrors,
   PlainButton,
+  errorProbe,
+  ErrorWatch,
+  expectReported,
 } from "../__tests__/helpers.js";
+import type { ErrorProbe } from "../__tests__/helpers.js";
 import type { ControlMode } from "../__tests__/helpers.js";
 import { toggleGroupDriver } from "../__tests__/drivers/toggle-group.js";
 import { describeValueAction } from "../__tests__/value-action-suite.js";
@@ -42,7 +45,7 @@ interface HarnessProps extends Omit<
   initial?: string[];
   action?: ActionFn;
   catchErrors?: boolean;
-  boundary?: (error: unknown) => void;
+  errors?: ErrorProbe;
   suspender?: ReturnType<typeof createSuspender>;
 }
 
@@ -55,7 +58,7 @@ function Harness({
   initial = [],
   action,
   catchErrors = false,
-  boundary,
+  errors,
   suspender,
   ...rest
 }: HarnessProps) {
@@ -92,7 +95,7 @@ function Harness({
       ))}
     </ToggleGroup.Root>
   );
-  if (boundary) group = <ErrorCatcher onError={boundary}>{group}</ErrorCatcher>;
+  if (errors) group = <ErrorWatch probe={errors}>{group}</ErrorWatch>;
   const content = (
     <>
       {group}
@@ -284,9 +287,9 @@ describe("ToggleGroup", () => {
           vi.stubGlobal("reportError", reportError);
           const ds = sequencedDeferreds(2);
           const action = vi.fn<ExclusiveActionFn>(() => ds.next());
-          const caught = vi.fn();
+          const errors = errorProbe();
           render(
-            <ErrorCatcher onError={caught}>
+            <ErrorWatch probe={errors}>
               <ToggleGroup.Root
                 exclusive
                 deselectable
@@ -297,7 +300,7 @@ describe("ToggleGroup", () => {
                 <ToggleGroup.Item value="left">Left</ToggleGroup.Item>
                 <ToggleGroup.Item value="center">Center</ToggleGroup.Item>
               </ToggleGroup.Root>
-            </ErrorCatcher>,
+            </ErrorWatch>,
           );
           const user = setupUser();
           await user.click(item("Center"));
@@ -310,8 +313,7 @@ describe("ToggleGroup", () => {
               else ds[1]!.resolve();
             });
           }
-          expect(caught).not.toHaveBeenCalled();
-          expect(reportError).toHaveBeenCalledExactlyOnceWith(err);
+          expectReported(errors, err);
           expect(item("Left")).toHaveAttribute("aria-pressed", "false");
           expect(item("Center")).toHaveAttribute("aria-pressed", "false");
           expectNotPending(root());
@@ -327,9 +329,9 @@ describe("ToggleGroup", () => {
           const reportError = vi.fn();
           vi.stubGlobal("reportError", reportError);
           const ds = sequencedDeferreds(2);
-          const caught = vi.fn();
+          const errors = errorProbe();
           render(
-            <ErrorCatcher onError={caught}>
+            <ErrorWatch probe={errors}>
               <ToggleGroup.Root
                 exclusive
                 aria-label="Alignment"
@@ -340,7 +342,7 @@ describe("ToggleGroup", () => {
                 <ToggleGroup.Item value="center">Center</ToggleGroup.Item>
                 <ToggleGroup.Item value="right">Right</ToggleGroup.Item>
               </ToggleGroup.Root>
-            </ErrorCatcher>,
+            </ErrorWatch>,
           );
           const user = setupUser();
           await user.click(item("Center"));
@@ -352,8 +354,7 @@ describe("ToggleGroup", () => {
               else ds[1]!.resolve();
             });
           }
-          expect(caught).not.toHaveBeenCalled();
-          expect(reportError).toHaveBeenCalledExactlyOnceWith(err);
+          expectReported(errors, err);
           expect(item("Left")).toHaveAttribute("aria-pressed", "false");
           expect(item("Center")).toHaveAttribute("aria-pressed", "false");
           expect(item("Right")).toHaveAttribute("aria-pressed", "true");

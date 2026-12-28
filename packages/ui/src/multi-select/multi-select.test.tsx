@@ -18,14 +18,17 @@ import { multiSelectDriver } from "../__tests__/drivers/multi-select.js";
 import {
   createSuspender,
   deferred,
-  ErrorCatcher,
   expectNotPending,
   expectPending,
   flushTasks,
   setupUser,
   silenceErrors,
   silenceWarnings,
+  errorProbe,
+  ErrorWatch,
+  expectReported,
 } from "../__tests__/helpers.js";
+import type { ErrorProbe } from "../__tests__/helpers.js";
 import {
   createOverlayHarness,
   describeOverlayOpenState,
@@ -142,7 +145,7 @@ interface HarnessProps {
   root?: Partial<MultiSelectRootProps>;
   value?: ReactNode;
   list?: ReactNode;
-  boundary?: (error: unknown) => void;
+  errors?: ErrorProbe;
   disabledOptions?: readonly string[];
 }
 
@@ -164,10 +167,10 @@ function Box({ root, value, list, disabledOptions }: HarnessProps) {
 }
 
 function Harness(props: HarnessProps) {
-  const box = props.boundary ? (
-    <ErrorCatcher onError={props.boundary}>
+  const box = props.errors ? (
+    <ErrorWatch probe={props.errors}>
       <Box {...props} />
-    </ErrorCatcher>
+    </ErrorWatch>
   ) : (
     <Box {...props} />
   );
@@ -475,19 +478,14 @@ describe("MultiSelect (jsdom)", () => {
 
     it("a rejection rolls back that pick only; the listbox, the active option and focus stay", async () => {
       const user = setupUser();
-      const errors = silenceErrors();
-      // The superseded rejection goes to `reportError` (jsdom 31 has one; an unhandled report
-      // there is an uncaught error of the run).
-      const reportError = vi.fn();
-      vi.stubGlobal("reportError", reportError);
       const first = deferred();
       const second = deferred();
       const calls = [first, second];
-      const boundary = vi.fn();
+      const errors = errorProbe();
       render(
         <Harness
           root={{ name: "toppings", valueChangeAction: () => calls.shift()!.promise }}
-          boundary={boundary}
+          errors={errors}
         />,
       );
       await openWithClick(user);
@@ -502,16 +500,13 @@ describe("MultiSelect (jsdom)", () => {
       const failure = new Error("ham failed");
       await act(async () => first.reject(failure));
       await flushTasks(2);
-      expect(reportError).toHaveBeenCalledExactlyOnceWith(failure);
+      expectReported(errors, failure);
       expect(shown()).toBe("Olive");
       expect(option("ham")).toHaveAttribute("aria-selected", "false");
       expectNotPending(trigger());
       expect(isOpen()).toBe(true);
       expect(activeValue()).toBe("opt-olive");
       expect(document.activeElement).toBe(trigger());
-      // Superseded: reported, not thrown to the boundary.
-      expect(boundary).not.toHaveBeenCalled();
-      errors.mockRestore();
     });
 
     it("a dismissal while a pick is pending closes at once; the pick still commits", async () => {
@@ -935,13 +930,16 @@ describe("MultiSelect (jsdom)", () => {
         expect(shown()).toBe("Ham");
       });
 
-      it("a first pick that rolls back returns to the placeholder", async () => {
-        // A rejection unmounts the control into the boundary (the value-action suite); the
-        // rollback a user sees is a controlled parent that does not adopt the pick.
+      it.each<[string, (gate: ReturnType<typeof deferred<void>>) => void]>([
+        ["a parent that does not adopt it", (gate) => gate.resolve()],
+        ["a rejection", (gate) => gate.reject(new Error("no"))],
+      ])("a first pick that rolls back (%s) returns to the placeholder", async (_label, settle) => {
+        const errors = errorProbe();
         const user = setupUser();
         const gate = deferred();
         render(
           <Harness
+            errors={errors}
             root={{ value: [], valueChangeAction: () => gate.promise }}
             value={
               <MultiSelect.Value data-testid="value" placeholder="Choose">
@@ -955,7 +953,7 @@ describe("MultiSelect (jsdom)", () => {
         expect(shown()).toBe("1 toppings");
         expect(screen.getByTestId("value")).not.toHaveAttribute("data-empty");
         await act(async () => {
-          gate.resolve();
+          settle(gate);
           await flushTasks(2);
         });
         expect(shown()).toBe("Choose");

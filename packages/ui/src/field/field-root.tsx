@@ -287,6 +287,7 @@ export function FieldRoot({
   const { serverShown, dismiss, recordEdit, setSuppressNext } = useServerErrorVisibility(
     formPending,
     serverMessages,
+    form?.failed ?? false,
   );
 
   // --- The mirror -----------------------------------------------------------------------------

@@ -13,7 +13,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { onCleanup } from "../__tests__/cleanups.js";
 import {
   deferred,
-  ErrorCatcher,
   expectNotPending,
   expectPending,
   flushMicrotasks,
@@ -21,6 +20,9 @@ import {
   renderBoth,
   setupUser,
   silenceErrors,
+  errorProbe,
+  ErrorWatch,
+  expectReported,
 } from "../__tests__/helpers.js";
 import type { ControlMode } from "../__tests__/helpers.js";
 import { Field } from "../field/index.js";
@@ -677,11 +679,11 @@ renderBoth("completeAction", (mode) => {
     expect(completeAction).toHaveBeenCalledTimes(2);
   });
 
-  it("a rejection reaches the nearest Error Boundary", async () => {
-    silenceErrors();
+  it("a rejection is reported; the code stays", async () => {
+    const errors = errorProbe();
     const user = setupUser();
     render(
-      <ErrorCatcher>
+      <ErrorWatch probe={errors}>
         <Harness
           mode={mode}
           length={2}
@@ -689,23 +691,25 @@ renderBoth("completeAction", (mode) => {
             throw new Error("check failed");
           }}
         />
-      </ErrorCatcher>,
+      </ErrorWatch>,
     );
     await user.click(input());
     await user.keyboard("12");
     await flushMicrotasks(2);
-    expect(screen.getByTestId("error-catcher")).toHaveTextContent("check failed");
+    expectReported(errors, expect.objectContaining({ message: "check failed" }));
+    expect(input().value).toBe("12");
+    expectNotPending(root());
   });
 
   // #207 (conventions 2.4.1): a rejection here has nothing to undo, so neither has reject().
-  it("details.reject(): the code stays, pending ends, no boundary and no reportError", async () => {
+  it("details.reject(): the code stays, pending ends, nothing is reported", async () => {
     const reportError = vi.fn();
     vi.stubGlobal("reportError", reportError);
-    const caught = vi.fn();
+    const errors = errorProbe();
     const d = deferred();
     const user = setupUser();
     render(
-      <ErrorCatcher onError={caught}>
+      <ErrorWatch probe={errors}>
         <Harness
           mode={mode}
           length={2}
@@ -714,7 +718,7 @@ renderBoth("completeAction", (mode) => {
             details.reject();
           }}
         />
-      </ErrorCatcher>,
+      </ErrorWatch>,
     );
     await user.click(input());
     await user.keyboard("12");
@@ -723,7 +727,7 @@ renderBoth("completeAction", (mode) => {
     await flushMicrotasks(2);
     expectNotPending(root());
     expect(input().value).toBe("12");
-    expect(caught).not.toHaveBeenCalled();
+    expectReported(errors);
     expect(reportError).not.toHaveBeenCalled();
   });
 

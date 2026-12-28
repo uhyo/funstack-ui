@@ -16,14 +16,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { comboboxMultipleDriver } from "../__tests__/drivers/combobox-multiple.js";
 import {
   deferred,
-  ErrorCatcher,
   expectNotPending,
   expectPending,
   flushTasks,
   setupUser,
   silenceErrors,
   silenceWarnings,
+  errorProbe,
+  ErrorWatch,
+  expectReported,
 } from "../__tests__/helpers.js";
+import type { ErrorProbe } from "../__tests__/helpers.js";
 import { describeValueAction } from "../__tests__/value-action-suite.js";
 import { Field } from "../field/index.js";
 import { Combobox } from "./index.js";
@@ -58,7 +61,7 @@ function Options({ query }: { query: string }) {
 interface HarnessProps {
   root?: Partial<ComboboxRootMultipleProps>;
   required?: boolean;
-  boundary?: (error: unknown) => void;
+  errors?: ErrorProbe;
   /** Render the chips (default true). */
   chips?: boolean;
   chip?: (value: string) => ReactNode;
@@ -102,10 +105,10 @@ function Box({ root, required, chips = true, chip }: HarnessProps) {
 }
 
 function Harness(props: HarnessProps) {
-  const box = props.boundary ? (
-    <ErrorCatcher onError={props.boundary}>
+  const box = props.errors ? (
+    <ErrorWatch probe={props.errors}>
       <Box {...props} />
-    </ErrorCatcher>
+    </ErrorWatch>
   ) : (
     <Box {...props} />
   );
@@ -292,12 +295,11 @@ describe("Combobox multiple (jsdom)", () => {
       expect(chipTexts()).toEqual(["France", "Japan"]);
     });
 
-    it("a pick shows data-pending on the chip, the option, the Input and Chips; the latest rejection reaches the boundary", async () => {
-      silenceErrors();
-      const onError = vi.fn();
+    it("a pick shows data-pending on the chip, the option, the Input and Chips; a rejection removes the chip again and is reported", async () => {
+      const errors = errorProbe();
       const save = deferred();
       const user = setupUser();
-      render(<Harness root={{ valueChangeAction: () => save.promise }} boundary={onError} />);
+      render(<Harness root={{ valueChangeAction: () => save.promise }} errors={errors} />);
       await typeText(user, "fr");
       await user.click(option("fr"));
       expectPending(chip("fr"));
@@ -307,28 +309,33 @@ describe("Combobox multiple (jsdom)", () => {
       expect(input().value).toBe("");
       await typeText(user, "ja");
       await act(async () => save.reject(new Error("nope")));
-      expect(onError).toHaveBeenCalledTimes(1);
+      await flushTasks(2);
+      expectReported(errors, expect.objectContaining({ message: "nope" }));
+      expect(chipTexts()).toEqual([]);
+      expectNotPending(input());
+      // What the user typed meanwhile stays.
+      expect(input().value).toBe("ja");
     });
 
-    it("the text typed after a pick survives the pick's rejection (no error boundary in the way)", async () => {
-      const reportError = vi.fn();
-      vi.stubGlobal("reportError", reportError);
+    it("the text typed after a pick survives the pick's rejection", async () => {
+      const errors = errorProbe();
       const first = deferred();
       const second = deferred();
       const saves = [first, second];
       const user = setupUser();
-      render(<Harness root={{ valueChangeAction: () => saves.shift()!.promise }} />);
+      render(
+        <Harness root={{ valueChangeAction: () => saves.shift()!.promise }} errors={errors} />,
+      );
       await typeText(user, "fr");
       await user.click(option("fr"));
       await user.click(option("jp"));
       await typeText(user, "ge");
       await act(async () => first.reject(new Error("superseded")));
       await act(async () => second.resolve());
-      expect(reportError).toHaveBeenCalledTimes(1);
+      expectReported(errors, expect.objectContaining({ message: "superseded" }));
       // Walkthrough 2: only the resolved change is kept.
       expect(chipTexts()).toEqual(["Japan"]);
       expect(input().value).toBe("ge");
-      vi.unstubAllGlobals();
     });
 
     it("Alt+ArrowUp closes without picking", async () => {
@@ -439,13 +446,13 @@ describe("Combobox multiple (jsdom)", () => {
       const reportError = vi.fn();
       vi.stubGlobal("reportError", reportError);
       silenceErrors();
-      const onError = vi.fn();
+      const errors = errorProbe();
       const save = deferred();
       const user = setupUser();
       render(
         <Harness
           root={{ defaultValue: ["jp", "fr", "de"], valueChangeAction: () => save.promise }}
-          boundary={onError}
+          errors={errors}
         />,
       );
       await user.click(screen.getByTestId("remove-fr"));
@@ -454,7 +461,7 @@ describe("Combobox multiple (jsdom)", () => {
       expectPending(chipsEl());
       expectNotPending(chip("jp"));
       await act(async () => save.reject(new Error("no")));
-      expect(onError).toHaveBeenCalledTimes(1);
+      expect(errors.reported).toHaveBeenCalledTimes(1);
       vi.unstubAllGlobals();
     });
 

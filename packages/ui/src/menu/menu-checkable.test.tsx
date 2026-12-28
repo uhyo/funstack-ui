@@ -2,20 +2,22 @@
 // RadioGroup and the checkable items' urgent path.
 // Split by topic from menu.test.tsx, whose header lists what only the browser tests cover;
 // the harness is src/__tests__/menu-harness.tsx.
-import { act, render, screen } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
 import { startTransition, useState } from "react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import type { ChangeReason, Rejectable } from "../internal/types.js";
 import {
   deferred,
-  ErrorCatcher,
   expectNotPending,
   expectPending,
   renderBoth,
   setupUser,
   flushTasks,
   silenceErrors,
+  errorProbe,
+  ErrorWatch,
+  expectReported,
 } from "../__tests__/helpers.js";
 import { Menu } from "./index.js";
 import type {
@@ -147,29 +149,30 @@ describe("Menu.CheckboxItem", () => {
       expect(isOpen()).toBe(true);
     });
 
-    it("a rejection reaches the boundary", async () => {
+    it("a rejection is reported and rolls back; the menu stays open", async () => {
       const user = setupUser();
-      silenceErrors();
-      const caught = vi.fn();
+      const errors = errorProbe();
       render(
-        <ErrorCatcher onError={caught}>
+        <ErrorWatch probe={errors}>
           <Box
             action={async () => {
               throw new Error("save failed");
             }}
           />
-        </ErrorCatcher>,
+        </ErrorWatch>,
       );
       await openMenu(user);
       await user.click(item("box"));
       await flushTasks(2);
-      expect(caught).toHaveBeenCalledWith(expect.objectContaining({ message: "save failed" }));
+      expectReported(errors, expect.objectContaining({ message: "save failed" }));
+      expect(item("box")).toHaveAttribute("aria-checked", "false");
+      expect(isOpen()).toBe(true);
     });
   });
 
-  it("a rejection with the boundary above Root: optimistic until then, the menu unmounts", async () => {
+  it("a rejection with the provider above Root: optimistic until then, rolled back, the menu stays open", async () => {
     const user = setupUser();
-    silenceErrors();
+    const errors = errorProbe();
     const failing = deferred();
     render(
       <Harness
@@ -178,7 +181,7 @@ describe("Menu.CheckboxItem", () => {
             Compact
           </Menu.CheckboxItem>
         }
-        boundary={() => {}}
+        errors={errors}
       />,
     );
     await openMenu(user);
@@ -186,7 +189,9 @@ describe("Menu.CheckboxItem", () => {
     expect(item("box")).toHaveAttribute("aria-checked", "true");
     await act(async () => failing.reject(new Error("save failed")));
     await flushTasks(2);
-    expect(screen.getByTestId("error-catcher")).toHaveTextContent("save failed");
+    expectReported(errors, expect.objectContaining({ message: "save failed" }));
+    expect(item("box")).toHaveAttribute("aria-checked", "false");
+    expect(isOpen()).toBe(true);
   });
 
   it("a controlled parent that catches the error itself: aria-checked rolls back, menu open", async () => {
@@ -222,21 +227,19 @@ describe("Menu.CheckboxItem", () => {
     expect(isOpen()).toBe(true);
   });
 
-  it("an older toggle rejecting while a newer one is pending is reported, not thrown", async () => {
+  it("an older toggle rejecting while a newer one is pending is reported; the newer one stands", async () => {
     const user = setupUser();
-    const reportError = vi.fn();
-    vi.stubGlobal("reportError", reportError);
-    const caught = vi.fn();
+    const errors = errorProbe();
     const runs = [deferred(), deferred()];
     let call = 0;
     render(
       <Harness
         content={
-          <ErrorCatcher onError={caught}>
+          <ErrorWatch probe={errors}>
             <Menu.CheckboxItem data-testid="box" checkedChangeAction={() => runs[call++]!.promise}>
               Compact
             </Menu.CheckboxItem>
-          </ErrorCatcher>
+          </ErrorWatch>
         }
       />,
     );
@@ -247,10 +250,10 @@ describe("Menu.CheckboxItem", () => {
     const err = new Error("older failed");
     await act(async () => runs[0]!.reject(err));
     await flushTasks(2);
-    expect(reportError).toHaveBeenCalledExactlyOnceWith(err);
+    expectReported(errors, err);
     await act(async () => runs[1]!.resolve());
     await flushTasks(2);
-    expect(caught).not.toHaveBeenCalled();
+    expectReported(errors, err);
     expect(item("box")).toHaveAttribute("aria-checked", "false");
   });
 });
@@ -414,23 +417,25 @@ describe("Menu.RadioGroup", () => {
       }
     });
 
-    it("a rejection reaches the boundary", async () => {
+    it("a rejection is reported and rolls back; the menu stays open", async () => {
       const user = setupUser();
-      silenceErrors();
-      const caught = vi.fn();
+      const errors = errorProbe();
       render(
-        <ErrorCatcher onError={caught}>
+        <ErrorWatch probe={errors}>
           <Radios
             action={async () => {
               throw new Error("sort failed");
             }}
           />
-        </ErrorCatcher>,
+        </ErrorWatch>,
       );
       await openMenu(user);
       await user.click(item("date"));
       await flushTasks(2);
-      expect(caught).toHaveBeenCalledWith(expect.objectContaining({ message: "sort failed" }));
+      expectReported(errors, expect.objectContaining({ message: "sort failed" }));
+      expect(item("name")).toHaveAttribute("aria-checked", "true");
+      expect(item("date")).toHaveAttribute("aria-checked", "false");
+      expect(isOpen()).toBe(true);
     });
 
     it("closeOnActivate: dismissed and re-opened while the change runs, the menu stays open", async () => {
@@ -470,11 +475,11 @@ describe("Menu.RadioGroup", () => {
   it("a rejection caught inside the popup rolls the selection back", async () => {
     const user = setupUser();
     silenceErrors();
-    const caught = vi.fn();
+    const errors = errorProbe();
     render(
       <Harness
         content={
-          <ErrorCatcher onError={caught}>
+          <ErrorWatch probe={errors}>
             <Menu.RadioGroup
               defaultValue="a"
               valueChangeAction={async () => {
@@ -488,28 +493,26 @@ describe("Menu.RadioGroup", () => {
                 B
               </Menu.RadioItem>
             </Menu.RadioGroup>
-          </ErrorCatcher>
+          </ErrorWatch>
         }
       />,
     );
     await openMenu(user);
     await user.click(item("b"));
     await flushTasks(2);
-    expect(caught).toHaveBeenCalled();
+    expect(errors.reported).toHaveBeenCalled();
     expect(isOpen()).toBe(true);
   });
 
-  it("a superseded rejection is reported, not thrown", async () => {
+  it("a superseded rejection is reported; the newer one stands", async () => {
     const user = setupUser();
-    const reportError = vi.fn();
-    vi.stubGlobal("reportError", reportError);
-    const caught = vi.fn();
+    const errors = errorProbe();
     const runs = [deferred(), deferred()];
     let call = 0;
     render(
       <Harness
         content={
-          <ErrorCatcher onError={caught}>
+          <ErrorWatch probe={errors}>
             <Menu.RadioGroup defaultValue="a" valueChangeAction={() => runs[call++]!.promise}>
               <Menu.RadioItem data-testid="a" value="a">
                 A
@@ -518,7 +521,7 @@ describe("Menu.RadioGroup", () => {
                 B
               </Menu.RadioItem>
             </Menu.RadioGroup>
-          </ErrorCatcher>
+          </ErrorWatch>
         }
       />,
     );
@@ -529,8 +532,7 @@ describe("Menu.RadioGroup", () => {
     const err = new Error("older failed");
     await act(async () => runs[0]!.reject(err));
     await flushTasks(2);
-    expect(reportError).toHaveBeenCalledExactlyOnceWith(err);
-    expect(caught).not.toHaveBeenCalled();
+    expectReported(errors, err);
     expect(item("a")).toHaveAttribute("aria-checked", "true");
     expect(item("b")).toHaveAttribute("aria-checked", "false");
   });

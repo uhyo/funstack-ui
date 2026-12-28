@@ -53,13 +53,13 @@ export interface NumberFieldValueChangeDetails extends ActionDetails {
   /**
    * `"activate"`: the user typed, pressed a key, a button or turned the wheel (`details.event` is
    * the `focusout` / Enter `keydown` of a typed value, the `keydown` of a key, the `pointerdown` /
-   * `pointerup` of a button (`undefined` for the repeats of a held button and for a hold that
-   * ended at its bound), the `wheel` event). `"platform"`: a form reset (the `reset`
-   * event) or text typed before hydration (`undefined`). `"dismiss"` (uncontrolled;
-   * `valueChangeAction` only): the value this action last heard is no longer shown and the field
-   * shows this one again. The commit action rejected and the field reverted to the committed
-   * value, or an invalid typed value it heard (kept as a draft) ended without a step: Escape,
-   * `disabled` / `readOnly`, a form reset to the shown value, or its own commit rejected.
+   * `pointerup` of a button (`undefined` for the repeats of a held button and for a hold that ended
+   * at its bound), the `wheel` event). `"platform"`: a form reset (the `reset` event) or text typed
+   * before hydration (`undefined`). `"dismiss"` (uncontrolled; `valueChangeAction` only): the value
+   * this action last heard is no longer shown and the field shows this one again. The commit action
+   * called `details.reject()` and the field reverted to the committed value, or an invalid typed
+   * value it heard (kept as a draft) ended without a step: Escape, `disabled` / `readOnly`, a form
+   * reset to the shown value, or `details.reject()` in its own commit.
    */
   readonly reason: ChangeReason;
   /** What produced the value: typed text, a button, a key, the wheel; `null` for "platform" and "dismiss". */
@@ -102,10 +102,10 @@ export interface NumberFieldState {
   /** The shown text: the draft while the user is editing, else `value` formatted. */
   readonly text: string;
   /**
-   * `text` is a draft a commit left unsaved (`data-unsaved` on the Root and the Input): the
-   * typed value was invalid, or `valueCommitAction` called `details.keepDraft()`. Stays while the
-   * user types on; `false` once the draft is cleared (saved, reverted, dropped, a step), while a
-   * new commit is pending, and whenever the text is the shown value's.
+   * `text` is a draft a commit left unsaved (`data-unsaved` on the Root and the Input): the typed
+   * value was invalid, or `valueCommitAction` failed or called `details.keepDraft()`. Stays while
+   * the user types on; `false` once the draft is cleared (saved, reverted, dropped, a step), while
+   * a new commit is pending, and whenever the text is the shown value's.
    */
   readonly unsaved: boolean;
   /** A step or commit dispatched through this NumberField is in flight. */
@@ -148,21 +148,23 @@ export interface NumberFieldRootProps extends Omit<
    */
   defaultValue?: number | null;
   /**
-   * Runs inside the Root's step transition on every step: the parse of typed text at commit,
-   * each key press, each tick of a hold, each wheel event, each platform change, and
-   * `reason: "dismiss"` (uncontrolled) when a value it heard is no longer shown: the revert after
-   * a rejected commit, or the end of an invalid typed value kept as a draft (Escape, `disabled` /
-   * `readOnly`, a reset to the shown value, its commit rejected). Keep it cheap: adopt the value
-   * (`setValue(next)` in the sync prefix is a transition update), start a deferred render.
+   * Runs inside the Root's step transition on every step: the parse of typed text at commit, each
+   * key press, each tick of a hold, each wheel event, each platform change, and `reason: "dismiss"`
+   * (uncontrolled) when a value it heard is no longer shown: the revert after a commit action
+   * called `details.reject()`, or the end of an invalid typed value kept as a draft (Escape,
+   * `disabled` / `readOnly`, a reset to the shown value, `details.reject()` in its commit). Keep it
+   * cheap: adopt the value (`setValue(next)` in the sync prefix is a transition update), start a
+   * deferred render.
    */
   valueChangeAction?: ChangeAction<number | null, NumberFieldValueChangeDetails>;
   /**
    * Runs inside the Root's commit transition once per gesture: a typed text's blur or Enter, a
    * hold's release, each key press, each wheel event, a form reset, text typed before hydration.
-   * Where the save goes; uncontrolled state is committed when it resolves and reverts when it
-   * rejects. `details.keepDraft(message?)` refuses and keeps what was entered as an unsaved
-   * draft instead (Enter tries again; inside a Field the message is its error). May be a Server
-   * Function.
+   * Where the save goes; uncontrolled state is committed when it resolves. A rejection keeps what
+   * was entered as an unsaved draft (Enter tries again) and is reported to the nearest
+   * `ActionErrorProvider`. `details.keepDraft(message?)` keeps it the same way and reports nothing;
+   * inside a Field the message is its error. `details.reject()` reverts to the saved value. May be
+   * a Server Function.
    */
   valueCommitAction?: ChangeAction<number | null, NumberFieldValueCommitDetails & DraftKeepable>;
   /** Native `min` on the hidden input (a constraint) and the lower bound of stepping. */
@@ -675,8 +677,8 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
           if (valueCommitAction === undefined) markUnsaved(true);
           commitStateless(next, "input", "activate", event, {
             onReject: () => {
-              // Rule 6: a rejection drops the draft it was dispatched for, not a newer one, and
-              // the hidden input returns to the shown value at once (the `"dismiss"` notice
+              // Rule 6: `details.reject()` drops the draft it was dispatched for, not a newer one,
+              // and the hidden input returns to the shown value at once (the `"dismiss"` notice
               // reads it).
               if (keptRef.current !== token) return false;
               clearDraft();

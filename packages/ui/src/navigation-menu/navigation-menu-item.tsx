@@ -63,9 +63,10 @@ export interface NavigationMenuItemProps extends Omit<
   /** Initial open state in uncontrolled library mode. Opens after hydration, never in the HTML. */
   defaultOpen?: boolean;
   /**
-   * Requests only: the Trigger's toggle and a followed Link's close. Awaited: the panel opens
-   * when it resolves and the content has rendered, and closes when a close resolves. May be a
-   * Server Function. Rejections reach the nearest Error Boundary above the Item.
+   * Requests only: the Trigger's toggle and a followed Link's close. Awaited: the panel opens when
+   * it resolves and the content has rendered, and closes when a close resolves. May be a Server
+   * Function. A rejection leaves `open` as it was and is reported to the nearest
+   * `ActionErrorProvider`.
    */
   openChangeAction?: ChangeAction<boolean, NavigationMenuOpenChangeDetails>;
   /**

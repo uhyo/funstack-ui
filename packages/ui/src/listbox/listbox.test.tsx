@@ -19,7 +19,6 @@ import {
   fulfilledPromise,
   hydrationGate,
   deferred,
-  ErrorCatcher,
   expectNotPending,
   expectPending,
   flushTasks,
@@ -27,6 +26,9 @@ import {
   setupUser,
   silenceErrors,
   silenceWarnings,
+  errorProbe,
+  ErrorWatch,
+  expectReported,
 } from "../__tests__/helpers.js";
 import { describeValueAction } from "../__tests__/value-action-suite.js";
 import { Field } from "../field/index.js";
@@ -463,19 +465,18 @@ describe("Listbox (jsdom)", () => {
       expect(action).not.toHaveBeenCalled();
     });
 
-    it("optimistic aria-selected and data-pending on the options and the List; a rejection goes to the boundary", async () => {
-      silenceErrors();
+    it("optimistic aria-selected and data-pending on the options and the List; a rejection rolls back and is reported", async () => {
       const d = deferred();
-      const caught = vi.fn();
+      const errors = errorProbe();
       const user = setupUser();
       render(
-        <ErrorCatcher onError={caught}>
+        <ErrorWatch probe={errors}>
           <Listbox.Root defaultValue="apple" valueChangeAction={() => d.promise}>
             <Listbox.List aria-label="Fruits">
               <Fruits />
             </Listbox.List>
           </Listbox.Root>
-        </ErrorCatcher>,
+        </ErrorWatch>,
       );
       await user.click(opt("cherry"));
       expect(selected()).toEqual(["cherry"]);
@@ -486,7 +487,9 @@ describe("Listbox (jsdom)", () => {
       await act(async () => {
         d.reject(new Error("no"));
       });
-      expect(caught).toHaveBeenCalled();
+      expectReported(errors, expect.objectContaining({ message: "no" }));
+      expect(selected()).toEqual(["apple"]);
+      expectNotPending(list());
     });
 
     it("details.reject(): the selection rolls back and focus stays", async () => {

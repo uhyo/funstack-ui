@@ -153,8 +153,8 @@ export interface ToggleGroupRootMultipleProps<
   defaultValue?: readonly V[];
   /**
    * Runs inside the Root's transition whenever the set of pressed Items changes. Sync or async (a
-   * Server Function may be passed directly); rejections reach the nearest Error Boundary and roll
-   * the change back. `next` is the whole set as a fresh array in document order;
+   * Server Function may be passed directly); a rejection rolls the change back and is reported to
+   * the nearest `ActionErrorProvider`. `next` is the whole set as a fresh array in document order;
    * `details.added` / `details.removed` say what changed. A `setState` after your own `await` is
    * not a Transition update; wrap it in `startTransition`. Prefer a functional update keyed by
    * `added` / `removed` when controlled.

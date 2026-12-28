@@ -10,7 +10,6 @@ import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  ErrorCatcher,
   Gate,
   deferred,
   expectNotPending,
@@ -20,7 +19,9 @@ import {
   hydrateFromServer,
   hydrationGate,
   setupUser,
-  silenceErrors,
+  errorProbe,
+  ErrorWatch,
+  expectReported,
 } from "../__tests__/helpers.js";
 import type { Rejectable } from "../internal/types.js";
 import { TagGroup } from "./index.js";
@@ -394,39 +395,40 @@ describe("TagGroup (jsdom)", () => {
       expectNotPending(list());
     });
 
-    it("rejected: the tag returns in its place, remounted; the error reaches the boundary", async () => {
-      silenceErrors();
+    it("rejected: the tag returns in its place, remounted; the error is reported", async () => {
       const d = deferred();
-      const onError = vi.fn();
+      const errors = errorProbe();
       render(
-        <ErrorCatcher onError={onError}>
+        <ErrorWatch probe={errors}>
           <App wait={() => d.promise} />
-        </ErrorCatcher>,
+        </ErrorWatch>,
       );
       await setupUser().click(rm("docs"));
       expect(shown()).toEqual(["bug", "ui"]);
       await act(async () => d.reject(new Error("offline")));
-      expect(onError).toHaveBeenCalledTimes(1);
-      expect(screen.getByTestId("error-catcher")).toHaveTextContent("offline");
+      expectReported(errors, expect.objectContaining({ message: "offline" }));
+      expect(errors.reported.mock.calls[0]![1]).toEqual({ component: "TagGroup", scope: [] });
+      expect(shown()).toEqual(["bug", "docs", "ui"]);
+      expectNotPending(list());
     });
 
-    it("details.reject(): the tag returns in its place; nothing reaches a boundary", async () => {
+    it("details.reject(): the tag returns in its place; nothing is reported", async () => {
       const d = deferred<boolean>();
-      const onError = vi.fn();
+      const errors = errorProbe();
       render(
-        <ErrorCatcher onError={onError}>
+        <ErrorWatch probe={errors}>
           <Tags
             removeAction={async (_value, details) => {
               if (!(await d.promise)) details.reject();
             }}
           />
-        </ErrorCatcher>,
+        </ErrorWatch>,
       );
       await setupUser().click(rm("docs"));
       expect(shown()).toEqual(["bug", "ui"]);
       await act(async () => d.resolve(false));
       expect(shown()).toEqual(["bug", "docs", "ui"]);
-      expect(onError).not.toHaveBeenCalled();
+      expectReported(errors);
       expectNotPending(list());
     });
 
@@ -464,32 +466,27 @@ describe("TagGroup (jsdom)", () => {
       expectNotPending(list());
     });
 
-    it("a thrown error of a superseded removal goes to reportError; the latest one's to the boundary", async () => {
-      silenceErrors();
-      const reportError = vi.fn();
-      vi.stubGlobal("reportError", reportError);
-      const onError = vi.fn();
+    it("the errors of two overlapping removals are both reported; both tags return", async () => {
+      const errors = errorProbe();
       const waits = new Map([
         ["bug", deferred()],
         ["docs", deferred()],
       ]);
       render(
-        <ErrorCatcher onError={onError}>
+        <ErrorWatch probe={errors}>
           <Tags removeAction={(value) => waits.get(value)!.promise} />
-        </ErrorCatcher>,
+        </ErrorWatch>,
       );
       const user = setupUser();
       await user.click(rm("bug"));
       await user.click(rm("docs"));
-      // "bug" is superseded by the later "docs" removal (conventions 2.4).
+      // At once, although the later "docs" removal is in flight (conventions 2.4).
       await act(async () => waits.get("bug")!.reject(new Error("bug failed")));
-      expect(reportError).toHaveBeenCalledTimes(1);
-      expect((reportError.mock.calls[0]![0] as Error).message).toBe("bug failed");
-      expect(onError).not.toHaveBeenCalled();
+      const bug = expect.objectContaining({ message: "bug failed" });
+      expectReported(errors, bug);
       await act(async () => waits.get("docs")!.reject(new Error("docs failed")));
-      expect(onError).toHaveBeenCalledTimes(1);
-      expect(screen.getByTestId("error-catcher")).toHaveTextContent("docs failed");
-      expect(reportError).toHaveBeenCalledTimes(1);
+      expectReported(errors, bug, expect.objectContaining({ message: "docs failed" }));
+      expect(shown()).toEqual(["bug", "docs", "ui"]);
     });
 
     it("the action refetches and the tags suspend in its transition: the old tags minus the hidden one stay, no fallback", async () => {

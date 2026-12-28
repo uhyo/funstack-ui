@@ -38,6 +38,16 @@ export const textFieldDriver: NativeGroupPlatformDriver<string, TextFieldValueCo
   expectShown: (v) => {
     expect(field().value).toBe(v);
   },
+  draft: {
+    expectKept: (v) => {
+      expect(field().value).toBe(v);
+      expect(field()).toHaveAttribute("data-unsaved", "");
+    },
+    retry: async (user) => {
+      act(() => field().focus());
+      await user.keyboard("{Enter}");
+    },
+  },
   readShown: () => field().value,
   shown: (v) => v,
   pendingOn: () => [field()],

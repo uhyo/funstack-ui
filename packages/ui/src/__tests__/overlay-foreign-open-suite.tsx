@@ -17,6 +17,8 @@ import {
   renderBoth,
   setupUser,
   silenceErrors,
+  errorProbe,
+  expectReported,
 } from "./helpers.js";
 import type {
   ForeignOpen,
@@ -171,15 +173,14 @@ export function describeOverlayForeignOpen<D extends OverlayDetailsLike>(
         expect(fact).not.toHaveBeenCalled();
       });
 
-      it("an action that rejects: nothing is shown, the error reaches the boundary", async () => {
-        silenceErrors();
-        const caught = vi.fn();
+      it("an action that rejects: nothing is shown, the error is reported", async () => {
+        const errors = errorProbe();
         const fact = vi.fn<Action>();
         const error = new Error("nope");
         render(
           <Harness
             mode={mode}
-            boundary={caught}
+            errors={errors}
             fact={fact}
             action={async () => {
               throw error;
@@ -188,7 +189,9 @@ export function describeOverlayForeignOpen<D extends OverlayDetailsLike>(
         );
         await run(script);
         await flushTasks(2);
-        expect(caught).toHaveBeenCalledExactlyOnceWith(error);
+        expectReported(errors, error);
+        expect(isOpen()).toBe(false);
+        expect(trigger()).not.toHaveAttribute("data-open");
         expect(fact).not.toHaveBeenCalled();
       });
 

@@ -9,7 +9,13 @@ import type { ReactNode } from "react";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { blur, hidden, Parts, typeText, key } from "../__tests__/drivers/number-field.js";
 import { press as pressThumb, thumbInput } from "../__tests__/drivers/slider.js";
-import { ErrorCatcher, flushTasks, setupUser, silenceErrors } from "../__tests__/helpers.js";
+import {
+  flushTasks,
+  setupUser,
+  errorProbe,
+  ErrorWatch,
+  expectReported,
+} from "../__tests__/helpers.js";
 import { Checkbox } from "../checkbox/index.js";
 import type { CheckboxCheckedChangeDetails } from "../checkbox/index.js";
 import { CheckboxGroup } from "../checkbox-group/index.js";
@@ -731,38 +737,49 @@ describe("details.valid: NumberField", () => {
     expect(hidden().validity.valid).toBe(true);
   });
 
-  it('the "dismiss" notice of a rejected commit carries it', async () => {
-    silenceErrors();
+  it('the "dismiss" notice of a refused commit carries it; a failed commit keeps the text and sends none', async () => {
     const change = vi.fn();
-    const onError = vi.fn();
+    const errors = errorProbe();
+    const commit = vi.fn(async (_next: number | null, details: Rejectable): Promise<void> => {
+      details.reject();
+    });
     render(
-      <ErrorCatcher onError={onError}>
+      <ErrorWatch probe={errors}>
         <NumberField.Root
           name="qty"
           min={1}
           defaultValue={3}
           locale="en-US"
           valueChangeAction={change}
-          valueCommitAction={async () => {
-            throw new Error("no");
-          }}
+          valueCommitAction={commit}
         >
           <Parts />
         </NumberField.Root>
-      </ErrorCatcher>,
+      </ErrorWatch>,
     );
     typeText("0");
     blur();
     await act(async () => {
       await flushTasks(3);
     });
-    const dismiss = change.mock.calls.find(
-      (c) => (c[1] as NumberFieldValueChangeDetails).reason === "dismiss",
-    );
-    expect(dismiss).toBeDefined();
-    expect(dismiss![0]).toBe(3);
-    expect((dismiss![1] as NumberFieldValueChangeDetails).valid).toBe(true);
-    expect(onError).toHaveBeenCalledTimes(1);
+    const dismissed = () =>
+      change.mock.calls.find((c) => (c[1] as NumberFieldValueChangeDetails).reason === "dismiss");
+    expect(dismissed()?.[0]).toBe(3);
+    expect((dismissed()![1] as NumberFieldValueChangeDetails).valid).toBe(true);
+    expectReported(errors);
+
+    change.mockClear();
+    commit.mockImplementation(async () => {
+      throw new Error("no");
+    });
+    typeText("0");
+    blur();
+    await act(async () => {
+      await flushTasks(3);
+    });
+    expect(commit).toHaveBeenCalledTimes(2);
+    expect(dismissed()).toBeUndefined();
+    expectReported(errors, expect.objectContaining({ message: "no" }));
   });
 });
 

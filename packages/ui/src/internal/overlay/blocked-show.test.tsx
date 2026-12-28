@@ -7,7 +7,7 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { act } from "react";
-import { flushTasks, setupUser } from "../../__tests__/helpers.js";
+import { flushTasks, setupUser, errorProbe } from "../../__tests__/helpers.js";
 import { Harness, isOpen, popup, trigger } from "../../__tests__/popover-harness.js";
 import type { ActionFn } from "../../__tests__/popover-harness.js";
 
@@ -67,16 +67,18 @@ describe("a blocked show of a popover part (conventions 3.9.2.3)", () => {
   it("blocked in every task: the third blocked retry is thrown (no loop)", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const user = setupUser();
-    const caught = vi.fn<(error: unknown) => void>();
-    render(<Harness mode="uncontrolled" boundary={caught} />);
+    const errors = errorProbe();
+    render(<Harness mode="uncontrolled" errors={errors} />);
     const counts = blockShows(Infinity);
     await user.click(trigger());
-    await flushUntil(() => caught.mock.calls.length > 0);
+    await flushUntil(() => errors.caught.mock.calls.length > 0);
     // The click's task, then two retry tasks; the third is thrown.
     expect(counts.tasks).toBe(3);
     const calls = counts.calls;
-    expect(caught).toHaveBeenCalledTimes(1);
-    expect((caught.mock.calls[0]![0] as DOMException).name).toBe("InvalidStateError");
+    expect(errors.caught).toHaveBeenCalledTimes(1);
+    expect((errors.caught.mock.calls[0]![0] as DOMException).name).toBe("InvalidStateError");
+    // Not a failed action.
+    expect(errors.reported).not.toHaveBeenCalled();
     await flushTasks(3);
     expect(counts.calls).toBe(calls);
     expect(counts.tasks).toBe(3);

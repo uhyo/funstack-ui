@@ -25,7 +25,6 @@ import { beforeAll, describe, expect, expectTypeOf, it, vi } from "vitest";
 import {
   createSuspender,
   deferred,
-  ErrorCatcher,
   expectNotPending,
   expectPending,
   renderBoth,
@@ -36,7 +35,9 @@ import {
   fulfilledPromise,
   hydrationGate,
   Gate,
+  ErrorWatch,
 } from "../__tests__/helpers.js";
+import type { ErrorProbe } from "../__tests__/helpers.js";
 import type { ControlMode } from "../__tests__/helpers.js";
 import { selectDriver, takeSelectedContentWarning } from "../__tests__/drivers/select.js";
 import { describeNativeGroupPlatform } from "../__tests__/native-group-platform-suite.js";
@@ -71,8 +72,8 @@ interface HarnessProps extends Omit<
   catchErrors?: boolean;
   /** Controlled only: refuse `"platform"` dispatches (default: adopt them). */
   refusePlatform?: boolean;
-  /** Wrap only the Select in an `ErrorCatcher` that reports to this callback. */
-  boundary?: (error: unknown) => void;
+  /** Wrap the component in an `ErrorWatch`: where its failed actions go. */
+  errors?: ErrorProbe;
   /** Render the committed value through a suspender, everything inside one Suspense boundary. */
   suspender?: ReturnType<typeof createSuspender>;
   /** Wrap the Select in a `<form>` with a reset button. */
@@ -93,7 +94,7 @@ function Harness({
   action,
   catchErrors = false,
   refusePlatform = false,
-  boundary,
+  errors,
   suspender,
   inForm = false,
   options = ["a", "b", "c"],
@@ -131,7 +132,7 @@ function Harness({
       ))}
     </Select.Root>
   );
-  if (boundary) select = <ErrorCatcher onError={boundary}>{select}</ErrorCatcher>;
+  if (errors) select = <ErrorWatch probe={errors}>{select}</ErrorWatch>;
   if (inForm) {
     select = (
       <form data-testid="form">

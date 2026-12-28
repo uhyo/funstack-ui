@@ -28,11 +28,10 @@ export interface Rejectable {
   /**
    * Call before the action returns or its promise resolves: the request counts as rejected
    * (optimistic state reverts, uncontrolled state is not written, a trigger's container stays
-   * open), and **nothing is thrown or reported**, so no Error Boundary shows. Use it after
-   * catching an error and showing your own message. It does not throw, does not end pending
-   * early and cannot be taken back; a call after the action settled has no effect (a
-   * development warning). A virtual property, like `event`: not serialised, so a Server
-   * Function passed directly has none.
+   * open), and **nothing is reported**: `ActionErrorProvider` is not called. Use it after catching
+   * an error and showing your own message. It does not throw, does not end pending early and cannot
+   * be taken back; a call after the action settled has no effect (a development warning). A virtual
+   * property, like `event`: not serialised, so a Server Function passed directly has none.
    */
   readonly reject: () => void;
 }
@@ -45,11 +44,11 @@ export interface Rejectable {
 export interface DraftKeepable {
   /**
    * Call before the action returns or its promise resolves: the request is refused, as with
-   * `reject()` (nothing is written, nothing is thrown or reported), and what it asked to save
-   * stays in the field as an unsaved draft (`data-unsaved`). The commit key tries again.
-   * Inside a Field, `message` is shown as the field's error until the user edits, retries or
-   * gives up. Wins over `reject()` in the same action. A call after the action settled has no
-   * effect (a development warning). A virtual property, like `reject`.
+   * `reject()` (nothing is written or reported), and what it asked to save stays in the field as an
+   * unsaved draft (`data-unsaved`). The commit key tries again. Inside a Field, `message` is shown
+   * as the field's error until the user edits, retries or gives up. Wins over `reject()` in the
+   * same action. A call after the action settled has no effect (a development warning). A virtual
+   * property, like `reject`.
    */
   readonly keepDraft: (message?: string) => void;
 }
@@ -66,9 +65,9 @@ export type ChangeAction<T, Details extends ActionDetails = ActionDetails> = Act
  * `(next) => setOpen(next)` is an urgent update. Used by Combobox's `onInputValueChange` (the
  * text of a controlled input) and the overlay Roots' `onOpenChange` (a dismissal). Not an action.
  *
- * It may return a promise (an `async` function, a Server Function): a rejection, like a
- * synchronous throw, is passed to `reportError`. Nothing reaches an Error Boundary and nothing
- * warns.
+ * It may return a promise (an `async` function, a Server Function): a rejection, like a synchronous
+ * throw, is passed to `reportError`. It is not an action's error, so `ActionErrorProvider` is not
+ * called, and nothing warns.
  */
 export type UrgentChangeHandler<T, Details extends ActionDetails = ActionDetails> = (
   next: T,

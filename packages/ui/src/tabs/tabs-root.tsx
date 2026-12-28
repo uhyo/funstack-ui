@@ -69,8 +69,8 @@ export interface TabsRootProps<V extends string = string> extends Omit<
    */
   defaultValue?: V | null;
   /**
-   * Runs inside the Root's transition whenever the user selects a tab. May be sync or async;
-   * rejections reach the nearest Error Boundary and roll the selection back.
+   * Runs inside the Root's transition whenever the user selects a tab. May be sync or async; a
+   * rejection rolls the selection back and is reported to the nearest `ActionErrorProvider`.
    *
    * With `activationMode="automatic"` every arrow key press calls it; prefer `"manual"` when the
    * action awaits a server round trip. A `setState` placed after your own `await` is not a

@@ -58,16 +58,15 @@ export interface DialogCloseProps extends Omit<
   | "children"
 > {
   /**
-   * Runs inside this part's own transition (`data-pending` on the button), then closes the
-   * dialog with `value` as `returnValue`: in library mode through the Root
-   * (`openChangeAction(false)` awaited, view transition if set), in JS-free mode with
-   * `close(value)`. A rejection reaches the nearest Error Boundary above the Close part and
-   * leaves the dialog open; `details.reject()` keeps it open with no boundary (conventions
-   * 2.4.1). If the dialog was dismissed and opened again while the action ran,
-   * the close is dropped: it belonged to the earlier open. With `action` the button is no native
-   * close invoker (no `commandfor` / `command`), so a click before hydration does nothing
-   * instead of closing the dialog without running the action. Without `action` in JS-free mode
-   * the button is a native `command="request-close"` invoker.
+   * Runs inside this part's own transition (`data-pending` on the button), then closes the dialog
+   * with `value` as `returnValue`: in library mode through the Root (`openChangeAction(false)`
+   * awaited, view transition if set), in JS-free mode with `close(value)`. A rejection leaves the
+   * dialog open and is reported to the nearest `ActionErrorProvider`; `details.reject()` keeps it
+   * open and reports nothing (conventions 2.4.1). If the dialog was dismissed and opened again
+   * while the action ran, the close is dropped: it belonged to the earlier open. With `action` the
+   * button is no native close invoker (no `commandfor` / `command`), so a click before hydration
+   * does nothing instead of closing the dialog without running the action. Without `action` in
+   * JS-free mode the button is a native `command="request-close"` invoker.
    */
   action?: Action<[details: DialogCloseActionDetails & Rejectable]>;
   /**

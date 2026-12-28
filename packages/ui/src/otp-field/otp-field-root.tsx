@@ -138,8 +138,8 @@ export interface OTPFieldRootProps extends Omit<
    * An edit left the code complete: runs in the Root's transition and is awaited, with
    * `data-pending` on the Root and the Input. Runs for every such edit, also while an earlier run
    * is pending (a different code), and for the same code pasted again. Not at mount, on a reset,
-   * for a controlled change, or while disabled or read-only. A rejection reaches the nearest Error
-   * Boundary. May be a Server Function.
+   * for a controlled change, or while disabled or read-only. A rejection leaves the code as it is
+   * and is reported to the nearest `ActionErrorProvider`. May be a Server Function.
    */
   completeAction?: Action<[value: string, details: OTPFieldCompleteDetails & Rejectable]>;
   /**
@@ -352,7 +352,7 @@ export function OTPFieldRoot(props: OTPFieldRootProps) {
   /** `submitOnComplete` was held back by an open composition. */
   const submitAfterComposition = useRef(false);
 
-  const { pending, run } = useActionTrigger();
+  const { pending, run } = useActionTrigger({ part: "OTPField.Root" });
   const nextValidity = useNextValidity();
 
   // The latest committed props and `run`, for the stable callbacks below. Named `*Ref` so that

@@ -2,21 +2,23 @@
 // re-entry, whilePending and details.reject() (the header of menu.test.tsx has the N/A rows).
 // Split by topic from menu.test.tsx, whose header lists what only the browser tests cover;
 // the harness is src/__tests__/menu-harness.tsx.
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render } from "@testing-library/react";
 import { startTransition, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Rejectable } from "../internal/types.js";
 import {
   deferred,
-  ErrorCatcher,
   expectNotPending,
   expectPending,
   renderBoth,
   setupUser,
   flushTasks,
-  silenceErrors,
   recordClicks,
+  errorProbe,
+  ErrorWatch,
+  expectReported,
 } from "../__tests__/helpers.js";
+import type { ErrorProbe } from "../__tests__/helpers.js";
 import { Menu } from "./index.js";
 import type { MenuItemActionDetails, MenuItemState, MenuRootProps } from "./index.js";
 import { spyHide } from "../__tests__/overlay-helpers.js";
@@ -178,15 +180,14 @@ describe("Menu.Item actions", () => {
       expect(isOpen()).toBe(false);
     });
 
-    it("a rejection reaches the boundary inside the popup; the menu stays open", async () => {
+    it("a rejection is reported; the menu stays open, focus stays on the item", async () => {
       const user = setupUser();
-      silenceErrors();
-      const caught = vi.fn();
+      const errors = errorProbe();
       const hide = spyHide();
       render(
         <Harness
           content={
-            <ErrorCatcher onError={caught}>
+            <ErrorWatch probe={errors}>
               <Menu.Item
                 data-testid="archive"
                 action={async () => {
@@ -195,16 +196,18 @@ describe("Menu.Item actions", () => {
               >
                 Archive
               </Menu.Item>
-            </ErrorCatcher>
+            </ErrorWatch>
           }
         />,
       );
       await openMenu(user);
       await user.click(item("archive"));
       await flushTasks(2);
-      expect(caught).toHaveBeenCalledWith(expect.objectContaining({ message: "archive failed" }));
+      expectReported(errors, expect.objectContaining({ message: "archive failed" }));
       expect(hide).not.toHaveBeenCalled();
       expect(isOpen()).toBe(true);
+      expect(document.activeElement).toBe(item("archive"));
+      expectNotPending(item("archive"));
     });
 
     // #148, menu.md 2.4
@@ -392,24 +395,15 @@ describe("Menu.Item actions", () => {
       await act(async () => work.resolve());
     });
 
-    it("a rejection reaches the boundary above the item; the menu stays open; after a reset it runs again", async () => {
+    it("a rejection is reported; the menu stays open, focus stays on the item, and it runs again", async () => {
       const user = setupUser();
-      silenceErrors();
-      const caught = vi.fn();
+      const errors = errorProbe();
       const runs = [deferred(), deferred()];
       let call = 0;
-      function Resettable() {
-        const [key, setKey] = useState(0);
-        return (
-          <>
-            <Menu.Item
-              data-testid="reset"
-              closeOnActivate={false}
-              action={() => setKey((k) => k + 1)}
-            >
-              Reset
-            </Menu.Item>
-            <ErrorCatcher key={key} onError={caught}>
+      render(
+        <Harness
+          content={
+            <ErrorWatch probe={errors}>
               <Menu.Item
                 data-testid="archive"
                 closeOnActivate={false}
@@ -417,19 +411,19 @@ describe("Menu.Item actions", () => {
               >
                 Archive
               </Menu.Item>
-            </ErrorCatcher>
-          </>
-        );
-      }
-      render(<Harness content={<Resettable />} />);
+            </ErrorWatch>
+          }
+        />,
+      );
       await openMenu(user);
       await user.click(item("archive"));
       await act(async () => runs[0]!.reject(new Error("first failed")));
       await flushTasks(2);
-      expect(caught).toHaveBeenCalledWith(expect.objectContaining({ message: "first failed" }));
-      expect(screen.getByTestId("error-catcher")).toBeInTheDocument();
+      expectReported(errors, expect.objectContaining({ message: "first failed" }));
+      expect(errors.reported.mock.calls[0]![1]).toEqual({ component: "Menu", scope: [] });
       expect(isOpen()).toBe(true);
-      await user.click(item("reset"));
+      expect(document.activeElement).toBe(item("archive"));
+      expectNotPending(item("archive"));
       await user.click(item("archive"));
       expect(call).toBe(2);
       await act(async () => runs[1]!.resolve());
@@ -589,16 +583,16 @@ describe("Menu.Item actions", () => {
 
     function KeepOpen({
       runs,
-      caught,
+      errors,
     }: {
       runs: { promise: Promise<void> }[];
-      caught: () => void;
+      errors: ErrorProbe;
     }) {
       let call = 0;
       return (
         <Harness
           content={
-            <ErrorCatcher onError={caught}>
+            <ErrorWatch probe={errors}>
               <Menu.Item
                 data-testid="zoom"
                 closeOnActivate={false}
@@ -606,7 +600,7 @@ describe("Menu.Item actions", () => {
               >
                 Zoom in
               </Menu.Item>
-            </ErrorCatcher>
+            </ErrorWatch>
           }
         />
       );
@@ -615,64 +609,50 @@ describe("Menu.Item actions", () => {
     it.each([
       ["while the newer run is pending", false],
       ["after the newer run resolved", true],
-    ] as const)(
-      '"run": an older run rejecting %s is reported, not caught',
-      async (_l, newerFirst) => {
-        const user = setupUser();
-        silenceErrors();
-        const reportError = vi.fn();
-        vi.stubGlobal("reportError", reportError);
-        const caught = vi.fn();
-        const runs = [deferred(), deferred()];
-        render(<KeepOpen runs={runs} caught={caught} />);
-        await openMenu(user);
-        await user.click(item("zoom"));
-        await user.click(item("zoom"));
-        if (newerFirst) await act(async () => runs[1]!.resolve());
-        const older = new Error("older");
-        await act(async () => runs[0]!.reject(older));
-        if (!newerFirst) await act(async () => runs[1]!.resolve());
-        expect(reportError).toHaveBeenCalledExactlyOnceWith(older);
-        expect(caught).not.toHaveBeenCalled();
-        expectNotPending(item("zoom"));
-      },
-    );
-
-    it('"run": the latest run rejecting reaches the boundary above the item', async () => {
+    ] as const)('"run": an older run rejecting %s is reported', async (_l, newerFirst) => {
       const user = setupUser();
-      silenceErrors();
-      const reportError = vi.fn();
-      vi.stubGlobal("reportError", reportError);
-      const caught = vi.fn();
+      const errors = errorProbe();
       const runs = [deferred(), deferred()];
-      render(<KeepOpen runs={runs} caught={caught} />);
+      render(<KeepOpen runs={runs} errors={errors} />);
+      await openMenu(user);
+      await user.click(item("zoom"));
+      await user.click(item("zoom"));
+      if (newerFirst) await act(async () => runs[1]!.resolve());
+      const older = new Error("older");
+      await act(async () => runs[0]!.reject(older));
+      if (!newerFirst) await act(async () => runs[1]!.resolve());
+      expectReported(errors, older);
+      expectNotPending(item("zoom"));
+    });
+
+    it('"run": the latest run rejecting is reported; the menu stays open', async () => {
+      const user = setupUser();
+      const errors = errorProbe();
+      const runs = [deferred(), deferred()];
+      render(<KeepOpen runs={runs} errors={errors} />);
       await openMenu(user);
       await user.click(item("zoom"));
       await user.click(item("zoom"));
       const latest = new Error("latest");
       await act(async () => runs[1]!.reject(latest));
       await act(async () => runs[0]!.resolve());
-      expect(caught).toHaveBeenCalledExactlyOnceWith(latest);
-      expect(reportError).not.toHaveBeenCalled();
+      expectReported(errors, latest);
       expect(isOpen()).toBe(true);
     });
 
-    it('"run" on a closing item: the first run resolves, the latest rejects: the boundary, the menu stays open', async () => {
+    it('"run" on a closing item: the first run resolves, the latest rejects: reported, the menu stays open', async () => {
       const user = setupUser();
-      silenceErrors();
-      const reportError = vi.fn();
-      vi.stubGlobal("reportError", reportError);
-      const caught = vi.fn();
+      const errors = errorProbe();
       const runs = [deferred(), deferred()];
       let call = 0;
       render(
         <Harness
           content={
-            <ErrorCatcher onError={caught}>
+            <ErrorWatch probe={errors}>
               <Menu.Item data-testid="log" whilePending="run" action={() => runs[call++]!.promise}>
                 Log
               </Menu.Item>
-            </ErrorCatcher>
+            </ErrorWatch>
           }
         />,
       );
@@ -689,28 +669,24 @@ describe("Menu.Item actions", () => {
       const late = new Error("late");
       await act(async () => runs[1]!.reject(late));
       await flushTasks(2);
-      // The latest run rejected: the boundary, not reportError, and no close.
-      expect(caught).toHaveBeenCalledExactlyOnceWith(late);
-      expect(reportError).not.toHaveBeenCalled();
+      // The latest run rejected: reported, and no close.
+      expectReported(errors, late);
       expect(isOpen()).toBe(true);
     });
 
     it('"run" on a closing item: the latest resolves first, an older run rejects later: reported, then the menu closes', async () => {
       const user = setupUser();
-      silenceErrors();
-      const reportError = vi.fn();
-      vi.stubGlobal("reportError", reportError);
-      const caught = vi.fn();
+      const errors = errorProbe();
       const runs = [deferred(), deferred()];
       let call = 0;
       render(
         <Harness
           content={
-            <ErrorCatcher onError={caught}>
+            <ErrorWatch probe={errors}>
               <Menu.Item data-testid="log" whilePending="run" action={() => runs[call++]!.promise}>
                 Log
               </Menu.Item>
-            </ErrorCatcher>
+            </ErrorWatch>
           }
         />,
       );
@@ -723,8 +699,7 @@ describe("Menu.Item actions", () => {
       const older = new Error("older");
       await act(async () => runs[0]!.reject(older));
       await flushTasks(2);
-      expect(reportError).toHaveBeenCalledExactlyOnceWith(older);
-      expect(caught).not.toHaveBeenCalled();
+      expectReported(errors, older);
       expect(isOpen()).toBe(false);
     });
   });
@@ -809,17 +784,17 @@ describe("details.reject() in menu items", () => {
     return reportError;
   }
 
-  it("Menu.Item: the menu stays open, no boundary; the next activation closes it", async () => {
+  it("Menu.Item: the menu stays open, nothing is reported; the next activation closes it", async () => {
     const user = setupUser();
     const reportError = stubReport();
-    const caught = vi.fn();
+    const errors = errorProbe();
     let call = 0;
     const action = vi.fn((details: MenuItemActionDetails & Rejectable) => {
       if (call++ === 0) details.reject();
     });
     render(
       <Harness
-        boundary={caught}
+        errors={errors}
         content={
           <Menu.Item data-testid="rename" action={action}>
             Rename
@@ -832,7 +807,7 @@ describe("details.reject() in menu items", () => {
     await flushTasks(2);
     expect(action).toHaveBeenCalledTimes(1);
     expect(isOpen()).toBe(true);
-    expect(caught).not.toHaveBeenCalled();
+    expectReported(errors);
     expect(reportError).not.toHaveBeenCalled();
     expectNotPending(item("rename"));
     await user.click(item("rename"));
@@ -843,11 +818,11 @@ describe("details.reject() in menu items", () => {
   it("Menu.CheckboxItem: the check rolls back and the menu stays open", async () => {
     const user = setupUser();
     const reportError = stubReport();
-    const caught = vi.fn();
+    const errors = errorProbe();
     const d = deferred();
     render(
       <Harness
-        boundary={caught}
+        errors={errors}
         content={
           <Menu.CheckboxItem
             data-testid="box"
@@ -869,17 +844,17 @@ describe("details.reject() in menu items", () => {
     await flushTasks(2);
     expect(item("box")).toHaveAttribute("aria-checked", "false");
     expect(isOpen()).toBe(true);
-    expect(caught).not.toHaveBeenCalled();
+    expectReported(errors);
     expect(reportError).not.toHaveBeenCalled();
   });
 
   it("Menu.RadioGroup: the selection rolls back and the menu stays open", async () => {
     const user = setupUser();
     const reportError = stubReport();
-    const caught = vi.fn();
+    const errors = errorProbe();
     render(
       <Harness
-        boundary={caught}
+        errors={errors}
         content={
           <Menu.RadioGroup
             defaultValue="name"
@@ -901,7 +876,7 @@ describe("details.reject() in menu items", () => {
     expect(item("by-name")).toHaveAttribute("aria-checked", "true");
     expect(item("by-date")).toHaveAttribute("aria-checked", "false");
     expect(isOpen()).toBe(true);
-    expect(caught).not.toHaveBeenCalled();
+    expectReported(errors);
     expect(reportError).not.toHaveBeenCalled();
   });
 });

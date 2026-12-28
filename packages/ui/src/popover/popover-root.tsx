@@ -56,10 +56,11 @@ export interface PopoverRootProps {
   defaultOpen?: boolean;
   /**
    * Requests only. Awaited for `true` (the popover opens when it resolves and the content has
-   * rendered) and for a `false` the user asked a part for (Trigger, Close: the popover hides
-   * when it resolves, with a view transition if `transition` is set; a controlled parent that
-   * keeps `open` vetoes it). Never called for a dismissal: that goes to `onOpenChange`. May be a
-   * Server Function. Rejections reach the nearest Error Boundary above Root.
+   * rendered) and for a `false` the user asked a part for (Trigger, Close: the popover hides when
+   * it resolves, with a view transition if `transition` is set; a controlled parent that keeps
+   * `open` vetoes it). Never called for a dismissal: that goes to `onOpenChange`. May be a Server
+   * Function. A rejection leaves `open` as it was and is reported to the nearest
+   * `ActionErrorProvider`.
    *
    * A `setState` placed after your own `await` is not a Transition update; wrap it in
    * `startTransition` (React limitation).

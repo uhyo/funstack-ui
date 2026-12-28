@@ -122,6 +122,11 @@ export const numberFieldDriver: CommitActionDriver<
   readDefault: () => input().defaultValue,
   pendingOn: (i) => (i === 0 ? [root(), input(), inc()] : [root(), input()]),
   sourceKey: "source",
+  expectDraftKept: (v) => {
+    expect(input().value).toBe(format(v));
+    expect(hidden().value).toBe(v === null ? "" : String(v));
+    for (const el of [root(), input()]) expect(el).toHaveAttribute("data-unsaved", "");
+  },
   setPlatformValue: (container, v) => {
     (container.querySelector('input[type="text"]') as HTMLInputElement).value = format(v);
   },

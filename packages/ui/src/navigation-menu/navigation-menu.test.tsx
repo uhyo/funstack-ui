@@ -11,7 +11,6 @@ import { describe, expect, it, vi } from "vitest";
 import {
   createSuspender,
   deferred,
-  ErrorCatcher,
   expectNotPending,
   expectPending,
   flushTasks,
@@ -20,6 +19,8 @@ import {
   silenceErrors,
   silenceWarnings,
   serializedStyle,
+  errorProbe,
+  ErrorWatch,
 } from "../__tests__/helpers.js";
 import { spyHide, spyShow } from "../__tests__/overlay-helpers.js";
 import { describeOverlayDisabledRenders } from "../__tests__/overlay-disabled-render-suite.js";
@@ -535,15 +536,15 @@ describe("NavigationMenu", () => {
     it("library: a rejected close reaches the Error Boundary and the panel stays open", async () => {
       silenceErrors();
       const user = setupUser();
-      const onError = vi.fn();
+      const errors = errorProbe();
       const action = vi.fn<ActionFn>((next) =>
         next ? undefined : Promise.reject(new Error("nope")),
       );
-      render(<Harness mode="uncontrolled" action={action} boundary={onError} />);
+      render(<Harness mode="uncontrolled" action={action} errors={errors} />);
       await openThroughTrigger(user);
       await user.click(link());
       await flushTasks(2);
-      expect(onError).toHaveBeenCalledTimes(1);
+      expect(errors.reported).toHaveBeenCalledTimes(1);
     });
 
     it("the consumer's onClick and a rendered router link's own handler still run", async () => {
@@ -761,18 +762,18 @@ describe("NavigationMenu", () => {
   it("a rejected open reaches the Error Boundary above the Item", async () => {
     silenceErrors();
     const user = setupUser();
-    const onError = vi.fn();
+    const errors = errorProbe();
     render(
-      <ErrorCatcher onError={onError}>
+      <ErrorWatch probe={errors}>
         <NavigationMenu.Item openChangeAction={() => Promise.reject(new Error("no"))}>
           <NavigationMenu.Trigger data-testid="trigger">Products</NavigationMenu.Trigger>
           <NavigationMenu.Popup data-testid="popup">panel</NavigationMenu.Popup>
         </NavigationMenu.Item>
-      </ErrorCatcher>,
+      </ErrorWatch>,
     );
     await user.click(trigger());
     await flushTasks(2);
-    expect(onError).toHaveBeenCalledTimes(1);
+    expect(errors.reported).toHaveBeenCalledTimes(1);
   });
 });
 

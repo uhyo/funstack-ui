@@ -8,7 +8,13 @@
 import { act, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { flushTasks, setupUser, silenceErrors } from "../__tests__/helpers.js";
+import {
+  flushTasks,
+  setupUser,
+  errorProbe,
+  ErrorWatch,
+  expectReported,
+} from "../__tests__/helpers.js";
 import { unrelatedAction } from "../__tests__/unrelated-action.js";
 import { Button } from "../button/index.js";
 import { Combobox } from "../combobox/index.js";
@@ -427,17 +433,25 @@ describe("no entry (16.5)", () => {
     expect(onEvent).not.toHaveBeenCalled();
   });
 
-  it("a rejected action that throws reaches the boundary and adds no entry", async () => {
-    silenceErrors();
+  it("neither an action that calls reject() nor one that throws adds an entry for the outcome", async () => {
     const user = setupUser();
     const onEvent = vi.fn();
+    const errors = errorProbe();
+    const error = new Error("save failed");
     render(
-      <EventLogProvider onEvent={onEvent}>
-        <Toggle pressedChangeAction={(_, d) => d.reject()}>Bold</Toggle>
-      </EventLogProvider>,
+      <ErrorWatch probe={errors}>
+        <EventLogProvider onEvent={onEvent}>
+          <Toggle pressedChangeAction={(_, d) => d.reject()}>Bold</Toggle>
+          <Toggle pressedChangeAction={() => Promise.reject(error)}>Italic</Toggle>
+        </EventLogProvider>
+      </ErrorWatch>,
     );
     await user.click(screen.getByRole("button", { name: "Bold" }));
     await flushTasks(2);
     expect(onEvent).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole("button", { name: "Italic" }));
+    await flushTasks(2);
+    expect(onEvent).toHaveBeenCalledTimes(2);
+    expectReported(errors, error);
   });
 });
