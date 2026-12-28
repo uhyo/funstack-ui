@@ -1,6 +1,7 @@
 # 329: Good by default. Proposal and prototype results
 
-Architect, 2026-12-28. Prototype: branch `proto/329` (commit `81f035a7`, not for merging).
+Architect, 2026-12-28. Prototype: branch `proto/329` (`81f035a7` for (a) and (b), `5ab9f614` with
+(d); not for merging).
 Nothing in `design/` or `docs/vision.md` is changed by this note; the proposed wording is in
 section 9.
 
@@ -23,6 +24,12 @@ good under (b), 4 under (a). With about 30 changed lines that contain no library
 three `useDeferredValue`), 13 are good under (b), 12 under (a). 10 of the 26 are other problems
 (focus, Combobox modes, toast queue) and are untouched. One thing gets worse and needs an answer:
 section 4.
+
+**Update, second round: option (d), section 13.** After prototyping (d), "a transition unless
+something would hold it", **my recommendation for item 2 changes from (b) to (d).** (d) has no
+regression among the 25 interactions that were good, needs no new rule, and keeps principle 2. It
+fixes less than (b) plus its rule. Sections 3 to 11 below are the first round and are kept as
+written; section 13 has the comparison, the rules for (d) and the reduced questions.
 
 ## 1. What React does (measured, Chromium, React 19.3.1)
 
@@ -488,3 +495,225 @@ Branch `proto/329`. Option (a) is behind a global switch (`globalThis.__FSUI_329
 a proposed API. Not done in the prototype: T1 / T4 development messages, the T3 final rule, test
 updates, docs, the `design/` rules. Trial scripts and diffs: `memo/architect/329-proto/` on the
 branch.
+
+## 13. Second round: option (d), "a transition unless something would hold it"
+
+### 13.1 What it is
+
+At each dispatch the library asks `wouldBeHeld()`:
+
+- **No:** the action is called inside the component's transition, as today. Old content stays
+  while the new loads, view transitions run, `data-pending` shows for the whole load.
+- **Yes:** the (b) path. The action is called in the event; its state updates are urgent; a
+  returned promise is awaited.
+
+Items 1 and 3 are the same in both paths. `open` + `openChangeAction={setOpen}` is complete in both.
+The overlay close stays deferred (T3's change is not needed).
+
+Prototype: `globalThis.__FSUI_329__ = "d"`; tests with `VITE_FSUI_329=d`.
+
+### 13.2 The six points
+
+**1. How "pending" is known.**
+
+- The library's own count: every action that returned a promise (counted in `callAction`) and every
+  `Form.Root` submission until its status settles. Synchronous, exact.
+- Router navigations: `navigation.transition != null` (Navigation API). In the prototype, **not
+  tested** against FUNSTACK Router.
+- An app's own `startTransition(async …)`, a plain `<form action>`, another library's actions:
+  **cannot be detected.** I looked for a probe:
+  - A probe transition's `isPending` does stay true while React holds it, but it is only known
+    after a render, not in the event that must decide. A probe started at `pointerdown` would be
+    ready by the `click`; Enter and Space give no such gap. Not sound enough to build on.
+  - React's internal hook for finished transitions (`ReactSharedInternals.S`) sees every async
+    transition. It is private; not acceptable.
+  - Where it cannot be seen, the behaviour is today's: the change waits. No new failure, no fix.
+- A third source is undecided: **a library transition that is still loading** (a sync action whose
+  content has not arrived). React holds some later transitions behind it: measured, the "N selected"
+  count waits 3 s for a sort that is loading, while a Drawer opened from a menu does not wait. The
+  variant "d2" counts these too. It fixes the count (0.4 s) and makes the second of two quick sorts
+  show the fallback, which is a regression of a good interaction. I would not take d2.
+
+**2. An action that returns a promise while idle.** State set in its synchronous part commits with
+the save (today's behaviour); under load it applies at once. Trial item 17 shows it: the filter chip
+appears with the table when idle (1 s) and at once while a save is pending. I could not do better:
+the library must choose the path before it calls the action, and it cannot know then whether a
+promise will come back. Calling it outside the transition first is (b). The app's `useOptimistic`
+works in both paths.
+
+**3. Cases (slow mode, 3 s per request; Chromium and Firefox agree).**
+
+| Case | today | (b) | (d) |
+| --- | --- | --- | --- |
+| State set after an `await` | urgent: fallback | same | same (React loses the transition after `await`; the library cannot change it) |
+| Refetch after save | fallback, focus thrown | same without `useDeferredValue` | same; fixed by `startTransition` after the `await`, or `useDeferredValue` |
+| Sort 300 ms after a rename starts (the unsolved item) | nothing for 3.4 s, rows at 6.8 s | fallback at 0.4 s, rows at 6.1 s | as (b) |
+| A save starts while a sort is loading | old rows, sorted rows at 3.1 s (not held) | fallback from the sort | as today |
+| Two loads in a row under a save (sort, then Next) | both held 3.1 s | fallback at 0.4 s | as (b) |
+| Next, a save starts, Next again | page 2 | page 3 | page 3; no flash before the refetch |
+| Tick rows under a save | count at 3.1 s | 0.4 s | 0.4 s |
+| Three sorts 400 ms apart, idle | old rows, last wins | fallback | as today |
+| Tick rows while an idle sort loads | count waits 3.1 s | fallback, no rows to tick | as today (d2: 0.4 s) |
+
+Tearing and reordering: none seen, and none expected. An earlier transition update and a later
+urgent update to the same state are rebased by React in order; with `setPage(page + 1)` the urgent
+one reads the rendered page, as any event handler does.
+
+**4. A `useActionState` dispatch passed directly.** Idle: works as today. Under load it is called
+outside a transition: React logs its development error, the action still runs and its result
+arrives, but nothing is pending meanwhile (the dispatch returns nothing to await). So it degrades;
+it does not break. But it is "fine in development, different under load", which was asked not to
+happen. Proposal: a development error in **both** paths when the function given to a non-form action
+prop is React's dispatch (its name is `bound dispatchActionState` in development builds), so the
+mistake is found idle. A wrapper `(v) => dispatch(v)` escapes it. Not prototyped.
+
+**5. T2, T3, T5.** All three are gone when idle. Under load: T2, the table shows its fallback
+instead of `data-pending`; T3 cannot occur without `useDeferredValue` in the app, and with it a
+close can wait for a load started by the same event (the close is deferred again); T5, the app's
+own `<ViewTransition>` does not run for that one change.
+
+**6. Is `useDeferredValue` an optimization then?** Yes for the fallback under load. But it does
+**not** give what it gives under (b): inside a transition React does not defer the value, so a
+label (page number, chip, count) still changes only with the loaded content. Measured with the same
+lines added to both: pager label at once under (b), with the rows under (d); count while a sort
+loads 0.4 s under (b), 3.1 s under (d). Under (d) the way to an immediate label is today's
+`useOptimistic` copy. One rule also stays that is React's own: state set after an `await` is urgent,
+so wrap it in `startTransition` (or read it deferred) when content loads from it.
+
+### 13.3 All 51 interactions (phase 1 + the error provider only; idle, slow and overlapping)
+
+G good, H half, B bad. Without the provider, 26, 32, 34 and 38 are H in (b) and (d): the app stays,
+no message. 46 to 50 were not re-run (no code path of theirs changed).
+
+| # | Interaction | today | (b) | (d) |
+| --- | --- | --- | --- | --- |
+| 1, 2, 3 | First load; tree branch; tree keys | G | G | G |
+| 4 | Tree: pick a folder | G | H (table falls back) | G |
+| 5 | The table shows it is about to change | B | H (by its fallback) | B |
+| 6 | Grid: sort | G | **B** (fallback) | G |
+| 7 | Grid: three quick sorts | G | **B** (fallback) | G |
+| 8 | Tick, select all, range | G | G | G |
+| 9 | "N selected" follows the tick | B | G | G |
+| 10 | Tick rows while a sort loads | B | B | B |
+| 11 | Pager label follows the press | B | H (fallback at once) | B |
+| 12 | Next three times | B | G | B (see note) |
+| 13, 14, 16, 18, 19 | Pager focus; search fallback; Enter in Combobox; field after a pick; create a tag | B | B | B |
+| 15 | Combobox: open, type, arrows | G | G | G |
+| 17 | Picked filter shows as a chip | B | G | H (idle: with the table) |
+| 20 | TagGroup: remove | G | H (table falls back) | G |
+| 21 | Saved views | G | H (table falls back) | G |
+| 22, 24, 27 | Tabs; inline rename; row menu | G | G | G |
+| 23, 28, 30, 35, 39, 41, 50 | Tabs draft; submenu Escape; Move to; bulk focus; toast queue; Drawer exit; log text | B | B | B |
+| 25 | After a save the list reloads | B | B | B |
+| 26, 32, 34, 38 | Rename, delete, bulk delete, Undo fails | B | G | G |
+| 29 | Menu item opens the Drawer | B | G | G |
+| 31, 33, 36, 37, 40, 42, 43, 45 | Menu delete; AlertDialog; lazy menus; toast; Drawer; form | G | G | G |
+| 44 | Double click on Save | B | G | G |
+| 46 to 49 | Tooltips; keyboard; reduced motion; event log | G | G | G |
+| 51 | A load started while a save is pending | B | H | H |
+
+| | good | half | bad | good ones that got worse |
+| --- | --- | --- | --- | --- |
+| today | 25 | 0 | 26 | – |
+| (b) | 29 | 6 | 16 | 5 (6, 7 to bad; 4, 20, 21 to half) |
+| (d) | 32 | 2 | 17 | 0 |
+| (b) + `useDeferredValue` lines (measured in round 1 and again now) | 37 | 3 | 11 | 1 (6: `data-pending` on the table) |
+| (d) + the same lines | 34 | 3 | 14 | 0 |
+
+Note on 12: the script reached page 5 under (d) only because Playwright waits for the Button, which
+is `aria-disabled` while its transition is pending. A person's quick clicks run with the stale
+page, as today. This also shows a detail to fix under (d): with "ignore" as the Button default, a
+Button whose synchronous action starts a load looks disabled for the whole load although its
+clicks run. "Ignore" and `aria-disabled` should apply only while a returned promise is pending.
+
+Double click on the Drawer's Save: 2 saves today, 1 under (b) and (d), both browsers.
+
+### 13.4 Existing tests
+
+| | jsdom (9792) | browser, Chromium (2075) |
+| --- | --- | --- |
+| (b) | 389 fail | 46 (16 with the close deferred) |
+| (d) | 369 fail | 14 |
+
+Under (d) the failures are items 1 and 3 and the overlay callbacks: 228 expect the boundary, about
+80 other rejection semantics, 23 `whilePending` and form, about 30 rows around rejections and
+"controlled Root without `openChangeAction`", 6 overlay facts, 3 Button rows. I found none that is
+about item 2. Browser: 5 latest-intent rows that assert the old hold, 4 Button default rows, 2
+HoverCard, 2 field rollback rows that expect the boundary, 1 Combobox. Firefox and WebKit suites
+not run. `tsc` and `pnpm lint` pass.
+
+### 13.5 Newcomer rules for (d) (about 150 words)
+
+> 1. A prop named `action` or `fooAction` is called when the user acts. Set state in it, or `await`
+>    a save.
+> 2. It runs in a transition: content that loads keeps showing the old content until the new is
+>    ready, and the component shows the new value and `data-pending` meanwhile.
+> 3. If something is being saved at that moment, your change applies at once instead of waiting for
+>    it. Content that loads may then show its fallback.
+> 4. If the action throws or rejects, the component goes back to the last saved value, stays open
+>    and keeps what was typed. The error goes to `<ActionErrorProvider onError>`: put one at the
+>    root and show a toast. `details.reject()` refuses a change without an error.
+> 5. A button or form does not run again while its action is pending. `whilePending="run"` allows
+>    it.
+> 6. After an `await`, set state that content loads from inside `startTransition` (React's rule).
+
+Nothing in it is new except 3, which asks nothing of the reader. For polish, not a rule: a label
+that must change before the content has loaded needs `useOptimistic`.
+
+### 13.6 Recommendation between (b) and (d)
+
+**(d).** Reasons, in order:
+
+1. No regression. (b) makes the most ordinary interactions (sort, folder, saved view, remove a
+   filter) worse until the developer learns a rule; the issue asks for the opposite.
+2. Nothing to learn, and principle 2 stays. The smallest code is today's code.
+3. It turns the worst failure (seconds of nothing while an unrelated save runs) into the mildest
+   one available (a fallback), without the developer doing anything.
+
+What (d) costs, plainly:
+
+- **Two behaviours.** Which one runs depends on timing, so a fallback, a missing view transition or
+  a missing `data-pending` appears only under overlap and is hard to reproduce. Each is milder than
+  the stall it replaces.
+- **It fixes less.** Idle immediacy (10, 11, 12, 17) stays as today, and its cure stays the
+  `useOptimistic` copy, the glue the trial found easiest to get wrong. (b) with one easy rule
+  reaches 37 good; (d) with the same lines 34.
+- **Blind spots:** an app's own async transition and a plain `<form action>` still hold.
+- T4 needs the development error.
+
+(d) does not close the door on (b): (b) is (d) with the idle path removed, with the same props. If
+React later makes transitions independent, (d) simply stops taking its second path.
+
+Unsound cases: I found none. The differences under load are degradations (fallback, no animation,
+no pending for a `useActionState` dispatch), not errors or lost updates.
+
+### 13.7 Vision wording under (d) (not applied)
+
+Principle 2 keeps its title and text. Add:
+
+> In React a transition waits for every action that is pending anywhere in the app. So when the
+> library knows that something is pending, it applies the change at once instead of starting a
+> transition: a user's action never waits for an unrelated save. The content may then show its
+> fallback; that is preferred to a stall.
+
+Principle 3: the changed sentences of section 9 about rejections and about not running twice apply
+unchanged; "inside a transition" becomes "inside a transition, or in the event when a transition
+would be held".
+
+### 13.8 Breaking changes under (d)
+
+Section 10 without item 3 and with item 7 softened: (1) rejections do not reach a boundary; (2)
+fields keep the draft; (4) `Button` and `Form.Root` ignore a second run while pending; (5)
+`openChangeAction` hears dismissals; (6) `Dialog.Form` / `Drawer.Form` are a `Form.Root`; and new:
+while a library action is pending, another action's state updates are urgent.
+
+### 13.9 Questions that remain for the user
+
+1. (d) as recommended, or (b) with its rule and the reworded principle 2?
+2. No provider: `reportError` plus a development warning (proposed), or keep throwing to the
+   boundary until a provider is added?
+3. Keep the typed text by default when a field's save fails (proposed)?
+4. Deprecate `onOpenChange`, now that `openChangeAction` alone is enough (proposed: yes, later)?
+
+Dropped from section 11: the `useDeferredValue` rule (not needed under (d)), the overlay close
+(stays deferred), "Later" item 6 (no longer required by this), one provider or two (my call: two).
