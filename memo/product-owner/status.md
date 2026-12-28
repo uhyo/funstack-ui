@@ -689,3 +689,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-28 User approved the 'good by default' round: #329 (umbrella). arch-329 prototyping items 1-3 on proto/329. New feature work paused until then.
 2026-12-28 arch-329 first results (329-notes.md, 501704ed): items 1 and 3 good; item 2 option (b) works but idle Suspense content flashes its fallback (sort, views, folder). PO asked for variant (d): transition when idle, urgent when a save is pending; judge all 51 interactions. Then user decisions. dev-328 fixing 2 review regressions + small follow-ups.
 2026-12-28 #328 merged (dd485608). Unreleased: #328 (release note: an app's onKeyDown around a Grid now sees Escape before the Grid prevents it). Follow-up filed (portalled field in option).
+2026-12-28 #329: user approved (d) + errors + ignore + single overlay callback. arch-329 writing the design; implementation in steps, each reviewed.
