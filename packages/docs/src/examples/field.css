@@ -118,7 +118,7 @@
   opacity: 0.5;
 }
 
-/* The form's submission: the whole form dims. A second submit is ignored without any CSS. */
+/* The form's submission: the whole form dims. A double click submits once without any CSS. */
 .demo-form[data-pending] .demo-fieldset {
   opacity: 0.7;
 }

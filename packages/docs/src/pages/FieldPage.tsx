@@ -311,12 +311,25 @@ import { Form } from "@funstack/ui/form";
           return an error instead, so that the form can show it.
         </li>
         <li id="form-root-while-pending">
-          <strong>A second submit during the first</strong> is ignored, whether it comes from a
-          click, from Enter in a field or from <code>requestSubmit()</code>. Every{" "}
-          <code>Form.Submit</code> of the form has <code>{'aria-disabled="true"'}</code> meanwhile,
-          and keeps the focus. To let submissions overlap, set <code>{'whilePending="run"'}</code>:{" "}
-          <code>useActionState</code> then runs them one after the other, and a plain function runs
-          them at the same time.
+          <strong>A double click submits once.</strong> While a submission is pending, a second
+          submit with the same data is ignored, whether it comes from a click, from Enter in a field
+          or from <code>requestSubmit()</code>. The data includes the <code>name</code> and{" "}
+          <code>value</code> of the submit button. To run it again, set{" "}
+          <code>{'whilePending="run"'}</code>.
+        </li>
+        <li>
+          <strong>A submit with changed data always runs</strong>, also during the first one, so
+          nothing that the user changed is lost. <code>useActionState</code> runs the two one after
+          the other, and a plain function runs them at the same time. The newest submission decides
+          whether the form is reset and whether a <code>Dialog.Form</code> closes.
+        </li>
+        <li>
+          <strong>
+            Give every control a <code>name</code>
+          </strong>
+          , also if your <code>action</code> reads its value from React state. The Form compares the
+          form data. It also notices typing in a control without a <code>name</code>, but not a
+          button that sets your state, and it then ignores the second submit.
         </li>
         <li>
           <strong>
@@ -682,7 +695,7 @@ function NewTaskForm() {
             type: '"run" | "ignore"',
             default: '"ignore"',
             description:
-              'What a submit does while a submission of the form is pending. With `"ignore"`, nothing: the event is cancelled, and `Form.Submit` has `aria-disabled="true"`. With `"run"`, the form is submitted again. The submission is pending until the promise of the `action` has settled. If the `action` returns no promise, as the dispatch function of `useActionState`, it is pending until the result is on screen. In a `Dialog.Form`, pass the prop with `render={<Form.Root whilePending="run" />}`.',
+              'What a submit does when it has the same data as the newest submission, and that one is pending. With `"ignore"`, nothing: the event is cancelled. With `"run"`, the form is submitted again. A submit with other data always runs. The submission is pending until the promise of the `action` has settled. If the `action` returns no promise, as the dispatch function of `useActionState`, it is pending until the result is on screen. In a `Dialog.Form`, pass the prop with `render={<Form.Root whilePending="run" />}`.',
           },
           {
             name: "method",
@@ -772,7 +785,7 @@ function NewTaskForm() {
           [
             "`aria-disabled`",
             "Form.Submit",
-            "The `Form.Root` around it ignores a submit now, because a submission is pending. Also a `disabled` button that is rendered as another element, such as `<a>`.",
+            "A `disabled` button that is rendered as another element, such as `<a>`.",
           ],
           [
             "`data-pending`",
@@ -806,7 +819,7 @@ function NewTaskForm() {
       <BehaviourSection
         id="optimistic-and-pending"
         summary={
-          "A `Form.Root` runs its action in a transition. The form, `Form.Submit` and every part of its Fields have `data-pending` during the submission. A second submit during that time [is ignored](#form-root-while-pending).\n\nAn error at a field appears and disappears at once, not in a transition."
+          "A `Form.Root` runs its action in a transition. The form, `Form.Submit` and every part of its Fields have `data-pending` during the submission. A second submit with the same data [is ignored](#form-root-while-pending) during that time.\n\nAn error at a field appears and disappears at once, not in a transition."
         }
       />
 

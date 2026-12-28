@@ -342,7 +342,7 @@ import { archive } from "./actions"; // "use server"
           ],
           [
             "A click while pending",
-            "ignored by the `Form.Root` around it, see [Form.Root](/components/field#form-root-while-pending)",
+            "ignored by the `Form.Root` around it if the data is the same, see [Form.Root](/components/field#form-root-while-pending)",
             'ignored; submits again with `whilePending="run"`',
             "none",
           ],

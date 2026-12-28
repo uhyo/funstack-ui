@@ -213,8 +213,9 @@ export function PendingOptimisticPage() {
         <code>aria-disabled</code>.
       </p>
       <p>
-        A <code>Form.Root</code> has the same prop: it ignores a second submit while a submission is
-        pending (<a href="/components/field#form-root-while-pending">Form.Root</a>).
+        A <code>Form.Root</code> has the same prop, for a second submit with the same data. A submit
+        with changed data always runs (
+        <a href="/components/field#form-root-while-pending">Form.Root</a>).
       </p>
       <p>
         A closing part with <code>{'whilePending="run"'}</code> closes once, when its last run has
