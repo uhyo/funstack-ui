@@ -5,6 +5,7 @@ import { createActionDetails } from "../action/action-details.js";
 import { useActionErrorReport } from "../action/action-error.js";
 import { callAction, isHandledRejection } from "../action/call-action.js";
 import { callUrgentHandler } from "../action/call-urgent-handler.js";
+import { protoMode } from "../action/proto-mode.js";
 import { emitEventLog, EventLogContext } from "../action/event-log.js";
 import { dismissShown } from "./fact-hide.js";
 import { isPopoverOpen } from "./popover-open.js";
@@ -376,7 +377,8 @@ export function useOverlayRoot<
   // #329: a close is not deferred. Hiding cannot suspend, and a deferred close would wait for
   // whatever else the same event started loading (an app's own `useDeferredValue`): measured,
   // a Combobox pick that also changes a filter kept its list open until the table had loaded.
-  const deferred = committed && deferredOpen;
+  const deferred =
+    protoMode() === "d" || protoMode() === "d2" ? deferredOpen : committed && deferredOpen;
   const triggerRef = useRef<HTMLElement | null>(null);
   const popupRef = useRef<Popup | null>(null);
   const popupsInStepOne = useRef(0);

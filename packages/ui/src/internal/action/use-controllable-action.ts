@@ -17,7 +17,7 @@ import { emitRequest, EventLogContext } from "./event-log.js";
 import type { EventLogOptions } from "./event-log.js";
 import { callAction, isHandledRejection, isKeptDraft, refusalCause } from "./call-action.js";
 import { openActionScope } from "./action-scope.js";
-import { isHandler, protoMode } from "./proto-mode.js";
+import { isHandler, runsInTransition, useTransitionBusy } from "./proto-mode.js";
 import { isThenable } from "./call-action.js";
 import { useActionErrorReport } from "./action-error.js";
 import type { KeepDraftRecord } from "./call-action.js";
@@ -265,6 +265,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
           : patch.next,
   );
   const [transitionPending, startOwnTransition] = useTransition();
+  const markTransitionBusy = useTransitionBusy(transitionPending);
   const pending = transitionPending || !Object.is(committed, deferred);
   // The companion transition's state update (`internal-hooks.md` 3.4): no visible effect, it
   // gives the transition types of an urgent-path dispatch a transition to ride on.
@@ -420,8 +421,9 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
         if (!stateless) writeUrgently();
         return;
       }
-      if (action !== undefined && protoMode() === "a") {
+      if (action !== undefined && runsInTransition()) {
         inTransition = true;
+        markTransitionBusy();
       } else if (action !== undefined) {
         const release = openActionScope();
         try {

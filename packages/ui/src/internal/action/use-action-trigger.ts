@@ -2,7 +2,7 @@
 import { useRef, useTransition } from "react";
 import { isHandledRejection, isThenable, refusalCause } from "./call-action.js";
 import { openActionScope } from "./action-scope.js";
-import { protoMode } from "./proto-mode.js";
+import { runsInTransition, useTransitionBusy } from "./proto-mode.js";
 import { useActionErrorReport } from "./action-error.js";
 import { useConnected } from "./use-connected.js";
 
@@ -75,6 +75,7 @@ export function useActionTrigger(options: ActionTriggerOptions = {}): ActionTrig
   const report = useActionErrorReport(options.part ?? "A part");
 
   const [pending, startOwnTransition] = useTransition();
+  const markTransitionBusy = useTransitionBusy(pending);
   const latest = useRef(0);
   // Runs whose work has not settled yet. Updated synchronously, so a second activation in the
   // same task (React's `pending` is still the stale render value) is seen (conventions 2.5).
@@ -111,7 +112,8 @@ export function useActionTrigger(options: ActionTriggerOptions = {}): ActionTrig
       if (cause !== undefined) report(cause.error);
       else if (!isHandledRejection(error)) report(error);
     };
-    if (protoMode() === "a") {
+    if (runsInTransition()) {
+      markTransitionBusy();
       // Option (a) of the prototype: the work runs inside the transition, as in beta.26.
       inFlight.current++;
       const id = ++latest.current;

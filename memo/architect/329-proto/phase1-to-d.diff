@@ -1,0 +1,13 @@
+diff --git a/src/main.tsx b/src/main.tsx
+index 6a662b4..9b543e7 100644
+--- a/src/main.tsx
++++ b/src/main.tsx
+@@ -3,6 +3,8 @@ import { createRoot } from "react-dom/client";
+ import { App } from "./App.tsx";
+ import "./styles.css";
+ 
++(globalThis as { __FSUI_329__?: string }).__FSUI_329__ = "d";
++
+ createRoot(document.getElementById("root")!).render(
+   <StrictMode>
+     <App />

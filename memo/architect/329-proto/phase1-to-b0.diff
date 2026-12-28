@@ -1,0 +1,27 @@
+diff --git a/src/App.tsx b/src/App.tsx
+index bc04fd8..8709e38 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -1,4 +1,5 @@
+ import { useState } from "react";
++import { ActionErrorProvider } from "@funstack/ui/action-error";
+ import { Button } from "@funstack/ui/button";
+ import { EventLogProvider } from "@funstack/ui/event-log";
+ import { Tabs } from "@funstack/ui/tabs";
+@@ -213,9 +214,13 @@ function Depot() {
+ export function App() {
+   return (
+     <ErrorBoundary>
+-      <EventLogProvider onEvent={track}>
+-        <Depot />
+-      </EventLogProvider>
++      <ActionErrorProvider
++        onError={(error) => toast({ type: "error", title: "That did not work", description: String((error as Error).message) })}
++      >
++        <EventLogProvider onEvent={track}>
++          <Depot />
++        </EventLogProvider>
++      </ActionErrorProvider>
+     </ErrorBoundary>
+   );
+ }

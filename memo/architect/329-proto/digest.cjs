@@ -1,7 +1,7 @@
 // usage: digest.cjs <browser> <script> <caseSubstring> <field,field,...>
 const fs=require("fs");const [B,sc,cs,fl]=process.argv.slice(2);const fields=fl.split(",");
 const short=(v)=>typeof v==="string"?v.replace(/\s+/g," ").slice(0,34):v;
-for(const v of ["before","b","b1","a","a1"]){
+for(const v of (process.env.VS||"before,b0,d0").split(",")){
   let txt="";try{txt=fs.readFileSync(`${process.env.S}/out/${v}-${B}-${sc}.txt`,"utf8");}catch{continue;}
   const blocks=txt.split(/\n== /).slice(1);
   for(const b of blocks){const [name,...lines]=b.split("\n");if(!name.includes(cs))continue;

@@ -62,3 +62,11 @@ afterEach(async () => {
   resetFocusVisibleOption();
   resetInvalidBatch();
 });
+
+// #329 prototype: `VITE_FSUI_329=d pnpm test:run` runs the suites against option (d).
+{
+  const mode = (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_FSUI_329;
+  if (mode !== undefined && mode !== "") {
+    (globalThis as { __FSUI_329__?: string }).__FSUI_329__ = mode;
+  }
+}

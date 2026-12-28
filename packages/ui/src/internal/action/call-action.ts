@@ -1,4 +1,5 @@
 import { attachReject } from "./action-details.js";
+import { trackBusy } from "./proto-mode.js";
 import type { ActionDetails, DraftKeepable, Rejectable } from "../types.js";
 
 /**
@@ -172,8 +173,11 @@ export function callAction<D extends ActionDetails>(
     outcome();
     return undefined;
   }
-  return Promise.resolve(result).then(outcome, (error: unknown) => {
+  const awaited = Promise.resolve(result).then(outcome, (error: unknown) => {
     settled = true;
     throw real(error);
   });
+  // Option (d): an awaited action is what holds other transitions.
+  trackBusy(awaited);
+  return awaited;
 }

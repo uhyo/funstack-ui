@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { markBusy } from "../internal/action/proto-mode.js";
 import type { ComponentPropsWithRef, CSSProperties, FormEvent, ReactNode } from "react";
 import { dataAttr } from "../internal/data-attr.js";
 import { sortByDocumentOrder } from "../internal/dom-order.js";
@@ -136,9 +137,21 @@ export function FormRoot({
   // `useActionState` dispatch returns at once and its work is the transition's.
   const inFlight = useRef(0);
   const failedRun = useRef(false);
+  // Option (d) of the prototype: a pending submission is something that holds transitions.
+  const busy = useRef<(() => void) | null>(null);
   useEffect(() => {
-    if (!pending) inFlight.current = 0;
+    if (pending) return;
+    inFlight.current = 0;
+    busy.current?.();
+    busy.current = null;
   }, [pending]);
+  useEffect(
+    () => () => {
+      busy.current?.();
+      busy.current = null;
+    },
+    [],
+  );
   const report = useActionErrorReport("Form.Root");
 
   const formRef = useRef<HTMLFormElement | null>(null);
@@ -199,6 +212,7 @@ export function FormRoot({
     submission.current = { intercepted: true, formData };
     latestRun.current += 1;
     inFlight.current += 1;
+    busy.current ??= markBusy();
     failedRun.current = false;
     startTransition(async () => {
       try {
