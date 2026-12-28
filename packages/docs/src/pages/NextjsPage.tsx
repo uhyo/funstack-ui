@@ -250,11 +250,9 @@ export async function setPinned(id: string, pinned: boolean) {
 
       <h4 id="redirects">redirect() and notFound() in an action</h4>
       <p>
-        <code>redirect()</code> and <code>notFound()</code> throw an error that Next.js catches in
-        an Error Boundary of its own. If an action rejects with such an error, it goes to your{" "}
-        <a href="/concepts/action-errors">ActionErrorProvider</a> first, which must{" "}
-        <a href="/concepts/action-errors#redirects">throw it again</a>. Otherwise, the page does not
-        change and the user sees an error message.
+        Both work in every action, on the server and on the client. They throw an error, but the
+        library passes it on to Next.js, and your{" "}
+        <a href="/concepts/action-errors">ActionErrorProvider</a> is not called.
       </p>
 
       <h3 id="dialog-toast">A dialog that saves and reports with a toast</h3>

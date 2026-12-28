@@ -1276,7 +1276,9 @@ useEffect(() => {
       </ul>
       <p>
         The library does not cancel the older action. If you want to cancel its request, keep an{" "}
-        <code>AbortController</code> in a ref and abort it in your action.
+        <code>AbortController</code> in a ref and abort it in your action. The{" "}
+        <code>AbortError</code> of the cancelled action{" "}
+        <a href="/concepts/action-errors#not-covered">is not reported</a>.
       </p>
       <p>
         A component whose value is a set of items commits each change on its own instead. When every

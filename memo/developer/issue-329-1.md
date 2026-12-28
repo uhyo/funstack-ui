@@ -18,5 +18,11 @@ Rules: `design/conventions.md` 2.4, 2.4.2, 2.4.3, 2.7. History: the 2026-12-29 e
 - **Mutations**: a mutation of the trigger's scope survives with Button only, because its work is
   asynchronous. Keep a synchronous trigger (Dialog.Close) among the owners of
   `action-error-provider.test.tsx`.
-- **Not verified**: the Next.js advice (`unstable_rethrow` in `onError`) follows from its docs and
-  from our rethrow row; it was not tried in a Next app.
+- **Next.js navigates by throwing**, and a Server Function's `redirect()` does both: the router
+  navigates and the promise rejects. So the library must recognise the error itself
+  (`isNextControlFlow`); a report would show a toast after a redirect. Checked in a production
+  build of Next 16.5.3 with React 19.3.1, in Chromium: `redirect()` and `notFound()` from a Server
+  Function through Button, Toggle, `Form.Root` and `Dialog.Form`, and from a client action through
+  Button, each with a provider and without. All navigate, `onError` is never called. An ordinary
+  error of the same five is reported and the page stays. When Next is upgraded, check
+  that the digests still start with `NEXT_`.

@@ -4,7 +4,6 @@ import { DocPage } from "../components/DocPage.js";
 import { Example } from "../components/Example.js";
 import { PropsTable, Table } from "../components/Tables.js";
 import { ActionErrors } from "../examples/ActionErrors.js";
-import { ToastNotifications } from "../examples/ToastNotifications.js";
 
 export function ActionErrorsPage() {
   return (
@@ -20,6 +19,7 @@ export function ActionErrorsPage() {
       <CodeBlock>{`"use client";
 import { ActionErrorProvider } from "@funstack/ui/action-error";
 import { toast } from "@funstack/ui/toast";
+import { Notifications } from "./notifications"; // your Toast.Viewport
 
 export function AppErrors({ children }: { children: React.ReactNode }) {
   return (
@@ -30,15 +30,15 @@ export function AppErrors({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
+      <Notifications />
     </ActionErrorProvider>
   );
 }`}</CodeBlock>
       <p>
-        The toast needs a <a href="/components/toast">Toast.Viewport</a> somewhere on the page.
+        The toast needs a <a href="/components/toast">Toast.Viewport</a>. Render it inside the
+        provider, because the button in a toast can fail too: a <code>Toast.Action</code> passes its
+        error to the provider above the Viewport.
       </p>
-
-      {/* This page's toast region, fed by the example's provider. */}
-      <ToastNotifications />
 
       <Example file="ActionErrors.tsx" css="menu.css">
         <ActionErrors />
@@ -159,21 +159,6 @@ export function AppErrors({ children }: { children: React.ReactNode }) {
         the error goes to <code>reportError</code>.
       </p>
 
-      <h4 id="redirects">Redirects of a framework</h4>
-      <p>
-        Some frameworks navigate by throwing: for example, <code>redirect()</code> and{" "}
-        <code>notFound()</code> in Next.js. Such an error is not a failure, so throw it again in{" "}
-        <code>onError</code>, before anything else. Next.js has a function for it:
-      </p>
-      <CodeBlock>{`import { unstable_rethrow } from "next/navigation";
-
-<ActionErrorProvider
-  onError={(error) => {
-    unstable_rethrow(error); // redirect() and notFound(): Next.js handles them
-    toast({ type: "error", title: "Something went wrong. Please try again." });
-  }}
->`}</CodeBlock>
-
       <h3 id="no-provider">Without a provider</h3>
       <p>
         The UI behaves in the same way, but nobody tells the user. The error goes to the global{" "}
@@ -187,6 +172,18 @@ export function AppErrors({ children }: { children: React.ReactNode }) {
         <li>
           <strong>An error that you handled</strong>: you called <code>details.reject()</code> or{" "}
           <code>details.keepDraft()</code>.
+        </li>
+        <li>
+          <strong>An action that you cancelled</strong>: it rejected with an error whose{" "}
+          <code>name</code> is <code>{'"AbortError"'}</code>, as an aborted <code>fetch</code> does.
+          The component rolls back, and nothing is reported. A <code>{'"TimeoutError"'}</code> is a
+          failure and is reported.
+        </li>
+        <li>
+          <strong>A navigation of Next.js</strong>: <code>redirect()</code> and{" "}
+          <code>notFound()</code> work in an action, also in a Server Function. You do not have to
+          do anything in <code>onError</code>. If another framework navigates with an error that
+          reaches <code>onError</code>, <a href="#error-boundary">throw it again</a> there.
         </li>
         <li>
           <strong>

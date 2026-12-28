@@ -384,7 +384,7 @@ export function DialogPage() {
             name: "action",
             type: "string | ((formData: FormData) => unknown)",
             description:
-              "The action of the form, which may be a Server Function. The dialog closes when the action has settled, including the wait for suspended content (see `closeOnSettle`). If it rejects, the dialog stays open with its values, and the error goes to the [ActionErrorProvider](/concepts/action-errors). For a failure that you expect, return an error instead ([a dialog that saves](/concepts/nextjs#dialog-toast)). Without this prop, a submit closes the dialog with the `value` of the submit button, unless your `onSubmit` calls `preventDefault()`. With a string, the form navigates.",
+              "The action of the form, which may be a Server Function. The dialog closes when the action has settled, including the wait for suspended content (see `closeOnSettle`). If it rejects, the dialog stays open with its values, and the error goes to the [ActionErrorProvider](/concepts/action-errors). For a failure that you expect, return an error instead ([a dialog that saves](/concepts/nextjs#dialog-toast)). Without this prop, a submit closes the dialog with the `value` of the submit button, unless your `onSubmit` calls `preventDefault()`. With a string, the form navigates. Pass the function from the first render on: a change to or from a function remounts the form, and typed text is lost.",
           },
           {
             name: "closeOnSettle",

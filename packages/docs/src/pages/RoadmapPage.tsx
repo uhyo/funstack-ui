@@ -59,8 +59,8 @@ export function RoadmapPage() {
           <code>details.reject()</code> to go back to the saved one. A <code>Dialog.Form</code>, an{" "}
           <code>AlertDialog.Form</code> and a <code>Drawer.Form</code> with a function{" "}
           <code>action</code> stay open with their values when the action throws. To keep the old
-          behaviour, throw the error again in <code>onError</code>. Do that for the{" "}
-          <code>redirect()</code> of a framework in any case.
+          behaviour, throw the error again in <code>onError</code>. An action that rejects with an{" "}
+          <code>AbortError</code> rolls back and is not reported.
         </li>
         <li>
           <a href="/concepts/action-props#reject">

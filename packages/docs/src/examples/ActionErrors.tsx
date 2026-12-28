@@ -6,10 +6,12 @@ import { Switch } from "@funstack/ui/switch";
 import { TextField } from "@funstack/ui/text-field";
 import { toast } from "@funstack/ui/toast";
 import { fakeSave } from "./fake-api.js";
+import { ToastNotifications } from "./ToastNotifications.js";
 
 // One provider for three components. None of them handles a failure itself: each action just
 // throws. The menu stays open, the switch goes back, the text stays as an unsaved draft, and the
-// provider shows the toast. An app renders the provider once, at its root.
+// provider shows the toast. An app renders the provider once, at its root, around its Toast.Viewport
+// too (here in ToastNotifications): the action of a button in a toast can fail as well.
 export function ActionErrors() {
   const [fail, setFail] = useState(true);
   return (
@@ -49,6 +51,7 @@ export function ActionErrors() {
           valueCommitAction={() => fakeSave("the title", { fail })}
         />
       </div>
+      <ToastNotifications />
     </ActionErrorProvider>
   );
 }
