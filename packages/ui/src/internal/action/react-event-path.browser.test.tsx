@@ -51,8 +51,10 @@ function renderState(): { app: Fixture; seen: string[] } {
     useLayoutEffect(() => {
       app.setValue = setValue;
       app.setOptimistic = setOptimistic;
+    }, [setOptimistic]);
+    useLayoutEffect(() => {
       if (seen.at(-1) !== text) seen.push(text);
-    });
+    }, [text]);
     return <output data-testid="shown">{text}</output>;
   }
   render(<App />);

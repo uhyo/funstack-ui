@@ -181,8 +181,7 @@ describe.each(names)("%s", (_name, row) => {
       await nextTask();
       expect(isActionPending()).toBe(false);
       expect(scopeOpen()).toBe(false);
-      await new Promise((resolve) => setTimeout(resolve, 10));
-      expect(pendingParts()).toEqual([]);
+      await expect.poll(pendingParts).toEqual([]);
     },
   );
 

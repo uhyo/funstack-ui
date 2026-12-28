@@ -18,9 +18,12 @@ import type { Deferred } from "../../__tests__/helpers.js";
 import { Button } from "../../button/index.js";
 import { CheckboxGroup } from "../../checkbox-group/index.js";
 import { Dialog } from "../../dialog/index.js";
+import { Menu } from "../../menu/index.js";
+import { RadioGroup } from "../../radio-group/index.js";
+import { TextField } from "../../text-field/index.js";
 import { Toggle } from "../../toggle/index.js";
 import type { ActionDetails } from "../types.js";
-import { isActionPending } from "./pending-actions.js";
+import { countPending, isActionPending } from "./pending-actions.js";
 import { useControllableAction } from "./use-controllable-action.js";
 import type { ControllableAction } from "./use-controllable-action.js";
 
@@ -212,6 +215,126 @@ describe("CheckboxGroup: the same item twice, the first change awaited, the seco
       else expect(box()).not.toBeChecked();
     });
   }
+});
+
+describe("an action that dispatches on its own owner: the inner dispatch is the newer one", () => {
+  // The action of "b" makes the change "c" on the same owner before it returns.
+  function setupNested(kind: "set" | "single", whole: boolean) {
+    const owner: { current: ControllableAction<Log, Step> | null } = { current: null };
+    const dispatch = (item: string) => {
+      const { optimistic, dispatch } = owner.current!;
+      const details = { reason: "activate", event: undefined, item, result: undefined } as Step;
+      dispatch(kind === "set" && !whole ? [...optimistic, item] : [item], details, {
+        whole: whole && item === "b",
+      });
+    };
+    function Owner() {
+      const hook = useControllableAction<Log, Step>({
+        controlled: undefined,
+        defaultValue: ["a"],
+        initialValue: [],
+        action: (_next, { item }) => {
+          if (item === "b") dispatch("c");
+        },
+        ...(kind === "set" && {
+          reducer: (prev: Log, _next: Log, { item }: Step) => [...prev, item],
+        }),
+        warn: { component: "Owner", prop: "value" },
+        log: undefined,
+      });
+      owner.current = hook;
+      return (
+        <output data-testid="owner">{`${hook.committed.join("")}|${hook.optimistic.join("")}`}</output>
+      );
+    }
+    const save = deferred();
+    render(
+      <>
+        <Button data-testid="save" action={() => save.promise}>
+          Save
+        </Button>
+        <Owner />
+      </>,
+    );
+    act(() => void fireEvent.click(screen.getByTestId("save")));
+    act(() => dispatch("b"));
+    return save;
+  }
+
+  it.each([
+    ["set", false, "abc"],
+    ["set", true, "bc"],
+    ["single", false, "c"],
+  ] as const)("%s-valued, whole: %s", async (kind, whole, expected) => {
+    const save = setupNested(kind, whole);
+    expect(screen.getByTestId("owner")).toHaveTextContent(`${expected}|${expected}`);
+    await act(async () => save.resolve());
+    expect(screen.getByTestId("owner")).toHaveTextContent(`${expected}|${expected}`);
+  });
+});
+
+describe("a form reset while a save is pending", () => {
+  const reset = async () => {
+    act(() => (document.querySelector("form") as HTMLFormElement).reset());
+    await flushTasks(1);
+  };
+
+  it("uncontrolled CheckboxGroup: the reset replaces an awaited change that resolves later", async () => {
+    const work = deferred();
+    render(
+      <form>
+        <CheckboxGroup.Root
+          aria-label="G"
+          defaultValue={["b"]}
+          valueChangeAction={(_next, { reason }) =>
+            reason === "activate" ? work.promise : undefined
+          }
+        >
+          <CheckboxGroup.Item value="a" aria-label="A" />
+          <CheckboxGroup.Item value="b" aria-label="B" />
+        </CheckboxGroup.Root>
+      </form>,
+    );
+    const checked = () =>
+      screen.getAllByRole<HTMLInputElement>("checkbox").map((input) => input.checked);
+    act(() => screen.getByRole("checkbox", { name: "A" }).click());
+    expect(checked()).toEqual([true, true]);
+    await reset();
+    expect(checked()).toEqual([false, true]);
+    await act(async () => work.resolve());
+    expect(checked()).toEqual([false, true]);
+  });
+
+  // The browser has already reset the inputs. Nothing is ever pending, so no commit of the parent
+  // or of `pending` puts the value back: the group has to re-render its members itself.
+  it("a controlled group whose parent refuses the reset shows its value again", async () => {
+    const save = deferred();
+    render(
+      <>
+        <Button action={() => save.promise}>Save</Button>
+        <form>
+          <CheckboxGroup.Root aria-label="G" value={["a"]} valueChangeAction={() => {}}>
+            <CheckboxGroup.Item value="a" aria-label="A" />
+          </CheckboxGroup.Root>
+          <RadioGroup.Root aria-label="R" value="m" valueChangeAction={() => {}}>
+            <RadioGroup.Item value="s" aria-label="S" />
+            <RadioGroup.Item value="m" aria-label="M" />
+          </RadioGroup.Root>
+        </form>
+      </>,
+    );
+    const box = screen.getByRole<HTMLInputElement>("checkbox");
+    const radio = screen.getByRole<HTMLInputElement>("radio", { name: "M" });
+    // What the server HTML of an earlier page state would have: other defaults than the value.
+    box.defaultChecked = false;
+    radio.defaultChecked = false;
+    screen.getByRole<HTMLInputElement>("radio", { name: "S" }).defaultChecked = true;
+    act(() => screen.getByRole("button", { name: "Save" }).click());
+    await reset();
+    expect(box.checked).toBe(true);
+    expect(radio.checked).toBe(true);
+    await act(async () => save.resolve());
+  });
 });
 
 describe("an earlier update still in a transition, a later one written at once", () => {
@@ -474,5 +597,133 @@ describe("actions that call other actions, under a pending save", () => {
     await act(async () => work.resolve());
     expect((screen.getByTestId("popup") as HTMLDialogElement).open).toBe(false);
     expect(console.info).not.toHaveBeenCalled();
+  });
+
+  it("nothing pending: an action that starts an async one, then clicks another component", async () => {
+    // The inner toggle is dispatched inside the outer transition, where nothing can be called in
+    // the event: it keeps the transition path, and its optimistic value shows at once.
+    const work = deferred();
+    render(
+      <>
+        <Button action={() => work.promise}>Inner save</Button>
+        <Toggle pressedChangeAction={() => {}}>Bold</Toggle>
+        <Button
+          action={() => {
+            button("Inner save").click();
+            button("Bold").click();
+          }}
+        >
+          Outer
+        </Button>
+      </>,
+    );
+    press("Outer");
+    expect(button("Bold")).toHaveAttribute("aria-pressed", "true");
+    expect(console.info).not.toHaveBeenCalled();
+    await act(async () => work.resolve());
+    await flushTasks(1);
+    expect(button("Bold")).toHaveAttribute("aria-pressed", "true");
+    expect(button("Bold")).not.toHaveAttribute("data-pending");
+  });
+
+  // The count can be up with nothing held by this copy of React (two copies of react-dom): the
+  // library opens the scope itself, and does not rely on the pending action's (`openActionScope`).
+  it("the app's useOptimistic in an action called in the event needs no scope of another action", () => {
+    const errors = silenceErrors();
+    countPending();
+    function Counter() {
+      const [count, setCount] = useState(0);
+      const [shown, setShown] = useOptimistic(count);
+      return (
+        <Button
+          action={() => {
+            setShown(1);
+            setCount(1);
+          }}
+        >
+          {`Count ${shown}`}
+        </Button>
+      );
+    }
+    render(<Counter />);
+    press("Count 0");
+    expect(button("Count 1")).toBeInTheDocument();
+    expect(errors).not.toHaveBeenCalled();
+  });
+
+  // The table of conventions 2.3: there is nothing to call, and the value is the parent's.
+  it("a controlled owner with no action stays on the transition path and shows its request", async () => {
+    const save = deferred();
+    render(
+      <>
+        <Save work={save} />
+        <Toggle pressed={false}>Bold</Toggle>
+      </>,
+    );
+    press("Save");
+    press("Bold");
+    expect(button("Bold")).toHaveAttribute("aria-pressed", "true");
+    expect(button("Bold")).toHaveAttribute("data-pending");
+    expect(console.info).not.toHaveBeenCalled();
+    await act(async () => save.resolve());
+    expect(button("Bold")).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("a text whose synchronous commit fails is kept and marked unsaved at once", async () => {
+    const errors = errorProbe();
+    const error = new Error("no");
+    const save = deferred();
+    render(
+      <ErrorWatch probe={errors}>
+        <Save work={save} />
+        <TextField
+          aria-label="Name"
+          defaultValue=""
+          valueCommitAction={() => {
+            throw error;
+          }}
+        />
+      </ErrorWatch>,
+    );
+    press("Save");
+    const input = screen.getByRole<HTMLInputElement>("textbox");
+    fireEvent.change(input, { target: { value: "Ada" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(input.value).toBe("Ada");
+    expect(input).toHaveAttribute("data-unsaved");
+    expect(input).not.toHaveAttribute("data-pending");
+    expectReported(errors, error);
+    await act(async () => save.resolve());
+    expect(input.value).toBe("Ada");
+    expect(input).toHaveAttribute("data-unsaved");
+  });
+
+  // The library wraps the item's action to close the menu after it. The wrapper's promise is not
+  // counted a second time, or the close would see its own item as pending.
+  it("a checkable Menu item's save, then the menu's close: the close runs in a transition", async () => {
+    const work = deferred();
+    const closing: boolean[] = [];
+    render(
+      <Menu.Root
+        defaultOpen
+        openChangeAction={() => {
+          closing.push(isActionPending());
+        }}
+      >
+        <Menu.Trigger>Menu</Menu.Trigger>
+        <Menu.Popup data-testid="menu">
+          <Menu.CheckboxItem closeOnActivate checkedChangeAction={() => work.promise}>
+            Wrap
+          </Menu.CheckboxItem>
+        </Menu.Popup>
+      </Menu.Root>,
+    );
+    await flushTasks(2);
+    act(() => screen.getByRole("menuitemcheckbox", { hidden: true }).click());
+    expect(closing).toEqual([]);
+    await act(async () => work.resolve());
+    await flushTasks(2);
+    expect(closing).toEqual([false]);
+    expect(screen.getByTestId("menu").matches(":popover-open")).toBe(false);
   });
 });

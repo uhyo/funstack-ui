@@ -55,8 +55,7 @@ export interface KeepDraftRecord {
 }
 
 /**
- * The promises of an action that is counted already: what `callAction` returned, and what
- * `chainAction` made of it. A wrapper of the library around the consumer's action is itself called
+ * The promises `chainAction` returned: their action is counted already, by the call inside. A wrapper of the library around the consumer's action is itself called
  * through `callAction`; counting its promise too would keep the count up while the wrapper goes on
  * with a request of its own (the close after a checkable Menu item).
  */
@@ -161,7 +160,7 @@ export function callAction<D extends ActionDetails>(
     return undefined;
   }
   const release = counted.has(result) ? () => {} : countPending();
-  const awaited = Promise.resolve(result).then(
+  return Promise.resolve(result).then(
     () => {
       release();
       outcome();
@@ -171,8 +170,6 @@ export function callAction<D extends ActionDetails>(
       throw failure(error);
     },
   );
-  counted.add(awaited);
-  return awaited;
 }
 
 /**
