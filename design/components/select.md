@@ -745,8 +745,8 @@ failure-prone saves add an `aria-live` region.
 `defaultValue="a"`, options a…e, `valueChangeAction={async (next) => { await save(next); }}`.
 `ArrowDown` three times on the closed select: three `change` events, three dispatches (b, c, d),
 `O` re-based each time, the pending option always the latest, `P` true until all settle, the
-latest-dispatch guard commits only d; a rejection of b's or c's save is passed to `reportError`,
-not to the boundary (conventions 2.4). In Chromium's customizable select the same presses open the
+latest-dispatch guard commits only d; a rejection of b's or c's save is reported and changes
+nothing on screen (conventions 2.4). In Chromium's customizable select the same presses open the
 picker and move focus, and only `Enter` dispatches once. The guidance is the conventions' own:
 await only what the UI must wait for (`(next) => { void save(next); }` for a preference), or
 leave `valueChangeAction` off and let the form carry the value. There is no manual activation

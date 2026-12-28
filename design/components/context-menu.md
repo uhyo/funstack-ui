@@ -895,8 +895,8 @@ pointer timing (`contextmenu` between `pointerdown` and `pointerup`).
    a descendant of the open popover, so the menu nests and the Popover stays open; Escape closes
    the menu only; a submenu nests in the menu as always.
 9. **Open rejected.** `openChangeAction` throws → optimistic reverts, `data-open` leaves the
-   region, nothing shown; the error reaches the boundary above the Root. The pointer capture
-   ends at `pointerup`.
+   region, nothing shown; the error is reported (conventions 2.4). The pointer capture ends at
+   `pointerup`.
 10. **A second region in the same Root.** Two `Menu.ContextTrigger`s before one Popup (two
     rows, one shared menu whose items read the "current row" from the consumer's own state set
     in `openChangeAction`): the one right-clicked is the `source`, but both regions read the

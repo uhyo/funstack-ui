@@ -620,9 +620,8 @@ renders committed state in the DOM, but Items and the Parent compare against it.
 - **Controlled, sync prefix** (`setToppings(next)`): writes land in dispatch order; correct.
 - **Controlled, update on success**: whole-value writes land in *completion* order and can lose a
   change; use the functional update of 2.6. Documented next to every such example.
-- A superseded dispatch's rejection (an older one, when a newer dispatch exists) is passed to
-  `reportError` by the shared hook, not to the boundary; the latest dispatch's rejection reaches
-  the boundary, after the earlier resolved changes were committed (conventions 2.4).
+- Every dispatch's rejection is reported once, when it arrives, a superseded one's (an older
+  dispatch, when a newer one exists) included (conventions 2.4).
 
 ---
 
@@ -931,10 +930,10 @@ none (commit; memory unchanged, since neither all nor none is partial). Click: `
 `added:[b]`, `next=[a,b]` (from `O`). `O={a,b}` throughout. B resolves first: its entry is
 marked resolved, nothing is written yet (A is still in flight). A resolves: the burst has
 settled, both patches are replayed in dispatch order onto `{}`: `C={a,b}`, one commit. If A
-**rejects** instead (before or after B resolved), A's error is passed to `reportError`
-(conventions 2.4; no boundary), only B's patch is replayed, `C={b}`, and A's box rolls back
-while B's stays checked. B's action was called with `[a,b]`: a server that stored that array now
-disagrees with the group, which is why actions persist the patch (2.6).
+**rejects** instead (before or after B resolved), A's error is reported (conventions 2.4), only
+B's patch is replayed, `C={b}`, and A's box rolls back while B's stays checked. B's action was
+called with `[a,b]`: a server that stored that array now disagrees with the group, which is why
+actions persist the patch (2.6).
 
 ### 10.6 Unchecking the last box in a required group, pending
 

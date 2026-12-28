@@ -619,7 +619,7 @@ Library mode, uncontrolled, unless stated. Everything not listed is `dialog.md` 
 2. **Open with content that suspends.** Dialog's: the Trigger is pending, the drawer slides in
    complete. There is nothing to swipe until it is shown.
 3. **Swipe while a `Drawer.Close action` is pending.** The fact supersedes; the action keeps
-   running; its close is a no-op; a rejection goes to `reportError` if the Close has unmounted
+   running; its close is a no-op; a rejection is reported, also if the Close has unmounted
    (conventions 2.4, 3.9.5).
 4. **Swipe while `openChangeAction(false)` is awaited** (a Close was clicked, the drawer is
    still shown): the swipe is reported at once; the request's outcome decides nothing.

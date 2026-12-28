@@ -612,6 +612,7 @@ prop, section 1.5):
 | `onOpenChange` | the nine owners of an overlay's `open`: `Popover.Root`, `Menu.Root`, `Combobox.Root`, `MultiSelect.Root`, `Dialog.Root`, `AlertDialog.Root`, `Drawer.Root`, `HoverCard.Root`, `NavigationMenu.Item` | the popup was closed by something other than a request: Escape, light dismiss, focus leaving, script, …, and a part's close on a controlled owner that has no `openChangeAction` to ask (3.9.14) (always `false`; 3.9) |
 | `onClose` | a toast (`ToastOptions`) | the toast left, with `details.reason` |
 | `onEvent` | `EventLogProvider` | an entry for each request and each fact of the state owners below it (section 16). Not a part's prop; typed `(entry: EventLogEntry) => void` |
+| `onError` | `ActionErrorProvider` | an action below it threw or rejected (2.4.3). Not a part's prop; typed `ActionErrorHandler`. The one handler whose own throw is rethrown from render (2.4.3 item 6) |
 
 For a state with a handler the triple reads `inputValue` / `defaultInputValue` /
 `onInputValueChange`; a state that has both requests and facts (an overlay's `open`) has four
@@ -1430,7 +1431,7 @@ import { ActionErrorProvider } from "@funstack/ui/action-error";
 
 ```ts
 export interface ActionErrorInfo {
-  /** The component whose action failed, as the event log names it (16.2): "Menu", "Form". */
+  /** The component whose action failed, as the event log names it (16.2): "Menu", "Form". Never a part: a `Menu.Item` is "Menu", the form of a `Dialog.Form` is "Form". */
   readonly component: string;
   /** The `id`s of the `EventLogProvider`s above it (16.3); empty without one. */
   readonly scope: readonly string[];
@@ -1440,9 +1441,10 @@ export type ActionErrorHandler = (error: unknown, info: ActionErrorInfo) => void
 
 1. **Called once for every action that threw or rejected** (2.4), with what was thrown. Never
    for `details.reject()` or `details.keepDraft()`, never for an `on*` handler.
-2. **When and where**: in the reaction to the rejection (for a synchronous throw, in the
-   event), outside render and outside any transition. `toast()` and a plain `setState` work
-   there. The rollback is already scheduled; the report does not wait for its commit.
+2. **When and where**: in the reaction to the rejection (for a synchronous throw, in the event,
+   or a microtask later where the component wraps the action in an `async` function), outside
+   render and outside any transition. `toast()` and a plain `setState` work there. The rollback
+   is already scheduled; the report does not wait for its commit.
 3. **The nearest provider above the component that owns the action**, as of that component's
    last committed render. Providers do not chain: an inner provider replaces the outer one for
    its subtree, which is how a region gets its own message, or its own Error Boundary (item 6).
@@ -1468,6 +1470,10 @@ export type ActionErrorHandler = (error: unknown, info: ActionErrorInfo) => void
 10. **Separate from `EventLogProvider`** (16). One decides what the user sees and may throw;
     the other observes and may never change or delay a component. The log has no entry for an
     outcome (16.2 item 4), and this rule adds none.
+11. **What the library cannot catch.** An action wrapped in `useActionState` never rejects: a
+    throw inside it is React's, from the render of the component that called the hook, so it
+    reaches an Error Boundary. A framework's control-flow error (a client-side `redirect()`)
+    is a rejection like any other: `onError` rethrows it.
 
 ### 2.5 Overlapping actions
 
@@ -1769,9 +1775,10 @@ are independent and the library does not couple them:
   submissions overlap, as React's form does. A submitter with its own `formaction` is React's
   path and is not guarded by the form.
 - **A submission that throws or rejects is rolled back and reported** (2.4): no reset, the
-  values stay, no focus moves, a dialog around the form stays open. An expected failure is
-  still better returned than thrown (`error`, `errors`), because then the form can show it
-  where it belongs.
+  values stay, no focus moves, nothing is announced, the errors shown before stay as they were,
+  a dialog around the form stays open. When submissions overlap, the newest one decides whether
+  the form resets and the dialog closes. An expected failure is still better returned than
+  thrown (`error`, `errors`), because then the form can show it where it belongs.
 - **`Dialog.Form`, `Drawer.Form` and `AlertDialog.Form` render a `Form.Root` when `action` is a
   function**, so the smallest dialog form has the guard, the error rule and `errors` without a
   `render` prop. With a string `action` or `method="dialog"` they render a plain `<form>`.

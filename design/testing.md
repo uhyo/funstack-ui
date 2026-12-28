@@ -115,6 +115,7 @@ jsdom cannot observe.
 | `deferred<T>()` | `{ promise, resolve, reject }` for actions whose settlement the test controls. |
 | `createSuspender<T>()` | A cached promise resource with `resolve(value)`; `<Suspender />` renders it via `use()` so tests can make content suspend deterministically. |
 | `<ErrorCatcher>` | Error Boundary that records the error and renders a marker element. |
+| `errorProbe()` / `<ErrorWatch probe>` / `expectReported(probe, …)` | An `ActionErrorProvider` with a recording `onError`, inside an `<ErrorCatcher>`: asserts that an error was reported once and that no boundary caught anything. |
 | `renderBoth(renderFn)` | Runs a test body against uncontrolled and controlled wrappers; the controlled wrapper follows the "update on success" pattern. |
 | `expectPending(el)` / `expectNotPending(el)` | `toHaveAttribute("data-pending", "")` wrappers so the attribute form is asserted in one place. |
 | `setupUser()` | `@testing-library/user-event` instance (to be added as a devDependency) for keyboard tests. |

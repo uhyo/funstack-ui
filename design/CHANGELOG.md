@@ -26128,3 +26128,47 @@ component family (`testing.md` 10.1, rows "Rejection", "Paths", "Superseded reje
 - **Trial.** The scripts of `memo/architect/329-proto/` on trial app 12's phase 1 code, in
   Chromium and Firefox: the table of `memo/architect/329-notes.md` 13.3 is the expected
   result.
+
+## 2026-12-29, #329 step 1: a failed action never removes the app (implemented)
+
+`dev/329-1`, commit `584cbf40`. Step 1 of the plan above; steps 2 to 5 are not in it. The rules
+are conventions 2.4, 2.4.2, 2.4.3 and 2.7; the walkthroughs of the component documents that
+still told the old routes were rewritten with it.
+
+Clarified while implementing (the rule was silent or ambiguous; the smallest reading):
+
+1. `info.component` is never a part: the component's name is the part's namespace, as the event
+   log has it. The form of a `Dialog.Form`, `Drawer.Form` or `AlertDialog.Form` is `"Form"`
+   (2.4.3).
+2. When submissions of one form overlap, the newest decides whether the form resets and the
+   dialog around it closes. Every failure is reported (2.7).
+3. A failed submission announces nothing and leaves the server errors shown before it as they
+   were; one the user has dismissed by editing stays dismissed (2.7).
+4. A part whose own wrapper is an `async` function (Button, Combobox's value, the commits of
+   Slider and NumberField) reports a synchronous throw a microtask after the event, not in it
+   (2.4.3 item 2). Step 3 makes those wrappers synchronous.
+5. `Dialog.Form` with a component or a function as `render` draws its own form and must render a
+   `Form.Root`; a `<form>` element is replaced by one. In `<Form.Root render={<Dialog.Form />}>`
+   the part must not add a second `Form.Root`: it finds the outer one through a new context that
+   holds the outer form's function `action` (`FormActionContext`, `field-context.ts`)
+   (dialog.md 8.1).
+6. The form of a `Dialog.Form` with a function `action` carries `data-pending`, which is
+   `Form.Root`'s.
+7. A throw of an **invalid** dispatch of TextField and NumberField keeps the draft like any
+   other throw; only `details.reject()` drops it (text-field.md 4.2, number-field.md 4.1).
+   NumberField's `"dismiss"` step, which follows a rollback, is therefore sent after
+   `details.reject()` only.
+8. `onError` is in the closed list of `on*` handlers of conventions 2.1.
+9. The message for a missing provider is advice (9.5): `console.warn`, once per page.
+10. What the library cannot catch is written down (2.4.3 item 11): a throw inside
+    `useActionState` is React's and reaches an Error Boundary. A framework's `redirect()` that
+    arrives as a rejection now reaches `onError`, which has to rethrow it; before, it reached
+    the framework's boundary by itself (field-form.md 3.6).
+
+Tests: 460 existing rows in 45 files failed on the first run and were rewritten to the new
+routes (the plan estimated 310). They assert one report, the rollback and a component that is
+still mounted, through `errorProbe`, `ErrorWatch` and `expectReported` (testing.md 10.2). New:
+`action-error-provider.test.tsx`, `dialog-form-failure.test.tsx`, and rows in the form, overlay,
+draft and toast suites. 24 mutations of the central code (double report, a superseded or
+disconnected owner not reported, commit in spite of a failure, scope, a throwing `onError`, a
+kept draft, the form and dialog guards) are each caught by a row.

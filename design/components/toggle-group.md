@@ -604,9 +604,8 @@ optimistic and the committed set; no part renders the committed set in the DOM.
 - **Controlled, sync prefix** (`setStyles(next)`): writes land in dispatch order; correct.
 - **Controlled, update on success**: whole-value writes land in completion order and can lose a
   change; use the functional update of 2.3. Shown next to every such example in the docs.
-- A superseded dispatch's rejection (an older one, when a newer dispatch exists) is passed to
-  `reportError` by the shared hook, not to the boundary; the latest dispatch's rejection reaches
-  the boundary (conventions 2.4).
+- Every dispatch's rejection is reported, a superseded one's (an older dispatch, when a newer
+  one exists) included (conventions 2.4).
 
 ---
 
@@ -914,7 +913,7 @@ click Bold (optimistic {} → {bold})
 Left pressed (committed). click Center
   ├─ optimistic {left} → {center}: Left aria-pressed=false, Center aria-pressed=true data-pending, Root data-pending
   │  valueChangeAction("center", { added:["center"], removed:["left"] })
-  └─ reject → optimistic reverts: Left pressed again, Center released; the error reaches the boundary above the Root
+  └─ reject → optimistic reverts: Left pressed again, Center released; the error is reported
 ```
 
 Focus stays on Center (the library never moves focus on rollback, RadioGroup 8); the Tab stop is
@@ -963,10 +962,10 @@ until the new preview's data is ready, then both land in one commit. The require
 - ToggleGroup has no content region; Items render from optimistic state and must not suspend
   (conventions 3.2). Content elsewhere keyed on the value is the consumer's and follows 11.6.
 - No `use()` inside either component; no Suspense boundary is required during SSR.
-- Errors: a ToggleGroup rejection reaches the boundary above `ToggleGroup.Root` (the owner); a
-  `Button` rejection reaches the boundary above that button (the part owns the transition).
-  Uncontrolled committed state is untouched by a rejection; a controlled parent vetoes by not
-  updating. Caught-inside counts as success (conventions 2.4).
+- Errors: a rejection is reported (conventions 2.4), a ToggleGroup's by `ToggleGroup.Root` (the
+  owner) and a `Button`'s by that button (the part owns the transition). Uncontrolled committed
+  state is untouched by a rejection; a controlled parent vetoes by not updating. Caught-inside
+  counts as success (conventions 2.4).
 - Overlap: 5.4 and 11.3; a `Button` in a Toolbar per 11.5.
 - Entanglement (conventions 2.3 item 5): a slow `valueChangeAction` holds every other transition in
   the app; the docs show `void save(next)` for fire-and-forget.

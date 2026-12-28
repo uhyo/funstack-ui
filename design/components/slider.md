@@ -32,9 +32,9 @@ pointer is, like focus).
 | # | Topic | Decision |
 | --- | --- | --- |
 | 1 | Anatomy | `Slider.Root` (`div`; `role="group"` only with several thumbs), `Slider.Label` (`label`), `Slider.Track` (`div`, owns pointer interaction), `Slider.Indicator` (`span`, the fill), `Slider.Thumb` (`span` **plus** a visually hidden `<input type="range">`, one per value; explicit `index`), `Slider.Value` (`span`, not `<output>`). No `HiddenInput`, `Control`, `Marker` or `Output` parts. |
-| 2 | Two actions | `valueChangeAction(next, details)` on every **step** (each `input` event, each pointer move) and `valueCommitAction(next, details)` once per **gesture** (pointer release, each key press, a platform reset). Both are ordinary `ChangeAction`s: awaited inside the Root's transitions, `data-pending` while in flight, errors to the boundary. The save belongs in `valueCommitAction`; a per-step network call is documented against. |
+| 2 | Two actions | `valueChangeAction(next, details)` on every **step** (each `input` event, each pointer move) and `valueCommitAction(next, details)` once per **gesture** (pointer release, each key press, a platform reset). Both are ordinary `ChangeAction`s: awaited inside the Root's transitions, `data-pending` while in flight, errors reported (conventions 2.4). The save belongs in `valueCommitAction`; a per-step network call is documented against. |
 | 3 | Lanes | A step is a **transition** (through `useActionTrigger`): a controlled parent adopting `setPrice(v)` in the sync prefix gets an interruptible render, and content that suspends keeps the old UI with `data-pending`. The gesture's commit is the state owner's dispatch (`useControllableAction`: optimistic, latest wins). The thumb under the pointer is driven by a **`live` value in the urgent lane** (`useState`, written in the event); what the thumbs render is `live` while a gesture or a dispatch is in flight, else the optimistic value (section 2.2). No `UrgentChangeHandler` (Combobox's `onInputValueChange`): React does not require urgency here, and the urgent state is library-internal. A step without a `valueChangeAction` starts no transition (nothing to run, nothing to keep interruptible), so a drag with only a commit action is never pending; `live` is held from a step to its gesture's commit by an internal `stepHeld` flag (2.2). |
-| 4 | Uncontrolled commit | Uncontrolled committed state is written when the **commit** action resolves, not per step. A rejected save therefore rolls the thumb back to the value before the gesture (the vision's "optimistic + rollback"), and a `valueChangeAction` consumer is told with one `"dismiss"` step (2.4). The slide-back itself is visible only while the Root stays mounted: the rejection reaches the boundary above the Root, which replaces it (2.3). |
+| 4 | Uncontrolled commit | Uncontrolled committed state is written when the **commit** action resolves, not per step. A rejected save therefore rolls the thumb back to the value before the gesture (the vision's "optimistic + rollback"), and a `valueChangeAction` consumer is told with one `"dismiss"` step (2.4).  |
 | 5 | Value shape | `value: number \| readonly number[]` (one thumb or several), inferred from `value` / `defaultValue`; the shape is fixed at mount. Thumbs cannot cross: each hidden input's native `min` / `max` are its neighbours' values (plus `minStepsBetweenThumbs × step`), so Home / End / PageUp / PageDown and the accessibility tree respect the neighbours natively. |
 | 6 | Platform first | `min`, `max`, `step`, `name`, `form`, `disabled`, `aria-valuetext` (from `getAriaValueText`) go on the native inputs; never `aria-valuemin` / `aria-valuemax` / `aria-valuenow`. Values snap and clamp exactly as the platform sanitises them (an unreachable `max` stays unreachable; dev warning). The default value is the platform's midpoint. |
 | 7 | Keyboard | Native for every key (Arrow, PageUp / PageDown, Home / End; vertical Up / Down from `writing-mode: vertical-lr; direction: rtl` on the input), with two JS normalisations of ArrowLeft / ArrowRight, both handled from `keydown`: on a vertical slider (Firefox decreases on Right, against the APG) and on a horizontal slider whose input has computed `direction: rtl` (Chromium and Firefox mirror a native range, WebKit does not; the track is mirrored, so Left increases). Those keys fire no native `input` / `change`. LTR horizontal keys stay fully native. |
@@ -160,7 +160,7 @@ properties, `touch-action`) land on whichever element renders (owned keys, conve
 | --- | --- | --- | --- | --- |
 | `value` (committed, optimistic) | Root, `useControllableAction<T>` with `valueCommitAction` as its action | the value of the slider | **transition** (optimistic through `useOptimistic`) | Library-owned; residual browser paths: pre-hydration keys and Firefox restoration (mount reconciliation), form reset. Uncontrolled state is written when a gesture's commit resolves (2.3). |
 | `live` | Root, `useState<{ value: readonly number[] } \| null>` (boxed, as NumberField's) | the value a gesture has reached | **urgent** (written in the DOM event, never in a transition) | Library-owned, internal: it is the thumb under the pointer, or the value a key press produced, before anything has committed. Not controllable, not in the public vocabulary; it shows up only as the value the thumbs render. |
-| step transition | Root, `useActionTrigger` | `valueChangeAction` in flight | transition | One `run` per step; latest run's rejection goes to React, older ones are surfaced (conventions 3.4). No state of its own. |
+| step transition | Root, `useActionTrigger` | `valueChangeAction` in flight | transition | One `run` per step; every run's rejection is reported (conventions 2.4). No state of its own. |
 | `gestureThumb` | Root, `useState<number \| null>` | the thumb a captured pointer moves (`null`: no pointer captured) | urgent | `dragging = gestureThumb !== null`; `data-dragging`, and `data-dragging` on that Thumb. Keyboard is never "dragging". |
 | `stepHeld` | Root, `useState<boolean>` | a step was taken and its gesture's commit has not been dispatched yet | urgent | Library-owned, internal. Set by every step except the `"dismiss"` revert, cleared by the commit (in the same batch as the dispatch, whose pending state takes over). Keeps `live` on screen between a key's native `input` and `change` when no step transition runs (2.2). |
 | `pendingThumb` | Root, `useState<number \| null>` | the thumb the latest step or commit was for | urgent | `data-pending` on that Thumb while the Root is pending; `null` for platform dispatches. |
@@ -250,15 +250,12 @@ for it. Consequences of a `valueCommitAction`, documented on the component page:
 
 - A rejected `valueCommitAction` (a failed save) rolls the thumb back to the value before the
   gesture in uncontrolled mode; a controlled parent gets the same by adopting on success only.
-  What the user sees differs: the rejection reaches the nearest boundary, which is above the
-  Root, so the uncontrolled slider is **unmounted** and replaced by the fallback (no
-  slide-back; a retry remounts it showing `defaultValue`). The slide-back of the 6.2 CSS is
-  visible only while the Root stays mounted: an update-on-success parent whose commit action
-  catches its own failure (walkthrough 4), or a non-adopting parent at release.
+  The slider stays mounted, the user sees the thumb slide back (the 6.2 CSS), and the error is
+  reported (conventions 2.4).
 - `valueChangeAction` resolving changes no library state; it is the preview channel.
 - Overlapping gestures (a new drag while a save is pending) follow latest intent: the last
-  commit's value is what lands; the earlier save's result is ignored, its rejection passed to
-  `reportError` (conventions 2.4; section 4.4).
+  commit's value is what lands; the earlier save's result is ignored, its rejection reported
+  (conventions 2.4; section 4.4).
 
 ### 2.4 Step, commit, and the "dismiss" revert
 
@@ -305,8 +302,9 @@ once (`await undefined`, which leaves the transition, conventions 2.6), runs
 The `"dismiss"` step exists so that a `valueChangeAction` consumer whose preview followed the
 drag follows the rollback too (the Combobox text-revert precedent). It is dispatched in
 uncontrolled mode only, for the latest commit only: a controlled parent owns its state and wrote
-it itself; a superseded commit's rejection is passed to `reportError` by the hook (conventions
-2.4) and rolls nothing back, because a newer commit owns the value. `details.event` is `undefined` and `details.thumb` is `null`.
+it itself; a superseded commit's rejection is reported by the hook (conventions 2.4) and rolls
+nothing back, because a newer commit owns the value. `details.event` is `undefined` and
+`details.thumb` is `null`.
 
 ---
 
@@ -615,8 +613,8 @@ acted on the whole form).
   The steps it dispatched remain; the preview saw them.
 - A new gesture while a commit is pending: `live` moves at once (urgent); its steps' transitions
   are entangled with the pending save (held until it settles; the thumb still follows); its
-  commit supersedes the earlier one (latest wins); the earlier commit's rejection is passed to
-  `reportError`, not to the boundary (conventions 2.4).
+  commit supersedes the earlier one (latest wins); the earlier commit's rejection is reported
+  and rolls nothing back (conventions 2.4).
 - A controlled parent that does not adopt steps sees the thumb follow the pointer anyway
   (`live`) and return to `value` when the gesture settles: a per-step veto is visible only at
   release, and it returns once (no `80 → 20 → 80` bounce: `stepHeld` is cleared in the same
@@ -624,11 +622,9 @@ acted on the whole form).
   Clamping is done with `min` / `max` / `step`, not by refusing steps.
 - A step without a `valueChangeAction` starts no transition at all (2.2); `data-pending` is
   then the commit's alone.
-- A superseded rejection, on either channel, is reported the moment it arrives, in every mode
-  (uncontrolled, update on success, adopting parent) and whatever the other channel is doing:
-  `reportError` is a plain call from the action's continuation, not a render. The **latest**
-  commit's rejection reaches the boundary, after every older overlapping action has settled
-  (conventions 2.4).
+- A rejection, on either channel, superseded or not, is reported the moment it arrives, in every
+  mode (uncontrolled, update on success, adopting parent) and whatever the other channel is
+  doing (conventions 2.4).
 
 ---
 
@@ -1041,9 +1037,9 @@ hook is the same post-commit layout effect Combobox and CheckboxGroup already us
 3. **RTL ArrowLeft.** A horizontal slider under `dir="rtl"` inside a Field with a server error:
    ArrowLeft is handled from `keydown` (4.2), no native events; the commit notifies with
    `edit = true` and dismisses the error.
-4. **Rejected save.** `valueCommitAction` rejects, caught inside (uncontrolled): the value
-   reverts (`"dismiss"`), the optimistic key changes, notify with `edit = false`: `validate`
-   re-runs on the reverted value; a server error that was shown stays shown.
+4. **Rejected save.** `valueCommitAction` rejects (uncontrolled): the value reverts
+   (`"dismiss"`), the optimistic key changes, notify with `edit = false`: `validate` re-runs on
+   the reverted value; a server error that was shown stays shown.
 5. **Form reset.** The `reset` event: the Field re-reads in its microtask (Field 2.2) and the
    Root's `"platform"` commit notifies with `edit = false`; both read the reset values.
 
@@ -1058,7 +1054,7 @@ jsdom, `slider.test.tsx`, "Inside a Field" (conventions 10.1 row), both shapes:
 | `required` | `Field.Root required` around a Slider warns once; no input is `required`; `data-required` is on the Field parts. |
 | Server error and a pointer commit | `Form.Root errors={{ volume: "Too loud" }}`: `Field.Error` shows it, the (first) input's `validationMessage` is the message and `validity.customError` is true, `aria-invalid="true"` on every input, `data-invalid` on the Root and the Thumb spans; a mocked-rect press, move and release: after the commit the error is gone, the slot is `""`, `aria-invalid="false"`. |
 | `validate` and a commit | `validate` reading `getAll(name)` runs at mount (slot set), after a pointer commit (cleared when the rule passes), after a vertical / RTL `keydown` commit, and after a `"platform"` reset; `Field.Error` renders the string after a `requestSubmit()` attempt (the `invalid` event, fallback mode) and the first thumb's input is focused. |
-| Rollback | A rejected commit caught inside (uncontrolled): one notification with `edit = false`: a shown server error stays shown; `validate` saw the reverted value. |
+| Rollback | A rejected commit (uncontrolled): one notification with `edit = false`: a shown server error stays shown; `validate` saw the reverted value. |
 | Form focus | `Form.Root` settle with `errors` for the Slider's Field: focus lands on the first thumb's input (several thumbs) / the input (one). |
 | Two channels | A `valueCommitAction` in flight: `data-pending` on the Root and the moved Thumb only; the Field's `data-pending` follows the form's submission only. |
 | Late Thumb | Thumb 1 mounts after Thumb 0 inside a Field: the slot moves to no other element (index 0 stays first); the Field's listeners on the group `div` hear the new input's `change`. |
@@ -1147,14 +1143,10 @@ Notation: `L` = `live`, `O` = optimistic, `C` = committed, `S` = shown (2.2), `P
    `dispatch([70])` → `O=[70]`, `P=true`, `data-pending` on Root and Thumb
    0; `await save(70)`. `S=[70]` throughout (`L` while pending, then `O`). Resolves: `C=[70]`,
    `P=false`, `S=O=[70]`; the thumb never moved after release.
-2. **Same, the save rejects.** The error reaches the boundary above `Slider.Root`, which
-   replaces the slider with its fallback: the Root is **unmounted**, so no slide-back is
-   visible (`O` reverts to `[40]` and `P` to `false` in the same commit, but nothing renders
-   them). The Root dispatched one `valueChangeAction([40], { reason: "dismiss" })` first (none
-   here). `C` was never written, so a retry that remounts the slider shows `defaultValue`
-   (`[40]`). The visible slide-back (the 6.2 CSS transition on `--slider-value`) belongs to
-   walkthrough 4's handled failure and to a non-adopting parent's release; the docs must not
-   promise it for uncontrolled mode.
+2. **Same, the save rejects.** The error is reported (conventions 2.4). The Root dispatches one
+   `valueChangeAction([40], { reason: "dismiss" })` (none here); `O` reverts to `[40]` and `P`
+   to `false` in one commit, and the thumb slides back (the 6.2 CSS transition on
+   `--slider-value`). `C` was never written.
 3. **Controlled live filter, `value={price}` `valueChangeAction={(v) => setPrice(v)}`, the
    list under it suspends for 300 ms per value.** Each move: `L` follows at once;
    `setPrice(v)` is a transition update held while the list loads (the old list stays, Root
@@ -1167,7 +1159,7 @@ Notation: `L` = `live`, `O` = optimistic, `C` = committed, `S` = shown (2.2), `P
    `L` moves, `C` stays; release: `O=[70]`, `P=true`; success: `C=[70]`; failure caught inside
    the action (the parent keeps its value): `O` reverts and the thumb slides back to `[40]` with
    the slider still mounted, no `"dismiss"` step (controlled); a failure that escapes the action
-   reaches the boundary and unmounts the slider as in 2.
+   looks the same and is reported as in 2.
 5. **Keyboard, ArrowRight with the 800 ms save.** Native `input` → `onChange`: `step([41])`,
    `L=[41]`, `stepHeld=true`, `S=[41]` in the sync flush (react-dom's end-of-event restore
    writes `41` back, not `40`: without `stepHeld`, and with no step transition to hold `live`,

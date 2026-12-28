@@ -437,29 +437,28 @@ click
      └─ the error is reported (conventions 2.4)
 ```
 
-What the user sees depends on where the boundary is. A boundary that wraps only the Toggle
-**replaces the Toggle with its fallback** (verified: the subtree becomes the fallback). That is
-the correct, documented behaviour for an uncaught error; it means the "flip back" render is
-usually never seen because the button is gone. Consumers who want the button to stay and flip
-back must catch inside the action, which turns the rejection into success for the library:
+The Toggle stays mounted, keeps focus and flips back. The message is the
+`ActionErrorProvider`'s (conventions 2.4.3). A consumer who shows its own message catches inside
+the action and calls `details.reject()` (conventions 2.4.1):
 
 ```tsx
-// Controlled: parent vetoes by not updating. Button flips back, stays mounted, shows an error.
+// The action handles its failure: the button flips back, and nothing is reported.
 <Toggle
   pressed={favorite}
-  pressedChangeAction={async (next) => {
+  pressedChangeAction={async (next, details) => {
     try {
       await api.setFavorite(id, next);
       startTransition(() => setFavorite(next));
     } catch (e) {
       startTransition(() => setError(e));
+      details.reject();
     }
   }}
 />
 ```
 
-In **uncontrolled** mode a caught error commits `next` (conventions 2.4, resolved question 3).
-The Toggle docs state this with the example above: "to veto, be controlled".
+Without that call a caught error is a success: in **uncontrolled** mode it commits `next`
+(conventions 2.4).
 
 ### 6.5 Sequence: two overlapping clicks (latest wins)
 
@@ -482,15 +481,10 @@ Verified in both resolution orders. Properties:
   an `AbortController` held in a ref inside the action (conventions 2.5).
 - Both dispatches' transition types are collected into the one final commit
   (`fsui-toggle`, `fsui-toggle-press`, `fsui-toggle-release` all present).
-- **If action 1 rejects**, React drops the rejection: `useTransition` keeps only the newest
-  thenable, so nothing reaches a boundary, `reportError` or `unhandledrejection` (verified by the
-  reviewer, both orders, both modes). The shared hook catches the rejection of a non-latest
-  dispatch and passes it to the global `reportError` (conventions 2.4): monitoring tools and the
-  console see it, no Error Boundary does, and the Toggle stays on screen. Action 2's outcome is
-  unaffected: if it resolved, `false` is committed; if it is still pending, the Toggle stays
-  pending and shows `false`. Only the latest dispatch's rejection replaces the Toggle with the
-  boundary's fallback. (Until #145 the hook threw the superseded error from render, so the
-  boundary took over for an intent the user had already replaced.)
+- **If action 1 rejects**, the error is reported (conventions 2.4) and nothing changes on screen:
+  if action 2 resolved, `false` is committed; if it is still pending, the Toggle stays pending
+  and shows `false`. Without the shared hook React would drop the rejection: `useTransition`
+  keeps only the newest thenable (verified in both orders and both modes).
 
 ### 6.6 Decision: not disabled while pending
 
@@ -554,7 +548,7 @@ What a consumer's own `<ViewTransition>` around a Toggle sees. The probe polyfil
 | Action settles, uncontrolled (`data-pending` removed, committed written) | Transition | Yes | `fsui-toggle`, `fsui-toggle-press`/`-release` |
 | Action settles, controlled, parent updated in the sync prefix | Transition | Yes | same |
 | Action settles, controlled, parent did not update (snap back) | Transition | Yes | **none** (default entry applies) |
-| Rejection caught by a boundary (Toggle replaced by fallback) | Transition | Yes | none |
+| Rejection (snap back) | Transition | Yes | **none** |
 | Two overlapping clicks, final commit | Transition | Yes, once | all types from both dispatches |
 
 The reason is in react-dom: `useOptimistic` setters enqueue on `SyncLane`, and the commit only

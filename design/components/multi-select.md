@@ -484,8 +484,8 @@ Nothing is disabled while pending (conventions 3.6).
 
 The set-valued contract of combobox.md 15.4, unchanged: normalised to a set at the prop
 boundary, the patch reducer, stacked optimistic updates, the replay of every resolved change in
-dispatch order, "the latest rejection reaches the boundary and a superseded one goes to
-`reportError`", the absolute dispatch for a form reset, and "persist the diff, not `next`".
+dispatch order, "every rejection is reported and undoes only its own change", the absolute
+dispatch for a form reset, and "persist the diff, not `next`".
 
 **Order: pick order** (combobox.md 15.2). A new value is appended; the order of `value` /
 `defaultValue` is kept. It is the order of `state.value`, of the hidden inputs and so of
@@ -711,9 +711,8 @@ No announcement is built in. Toggling changes `aria-selected` on the element
    committed yet. Ham's resolves: both are replayed, `V=["ham","olive"]`, `P=false`. The
    listbox was open throughout.
 3. **A save rejects.** As 2, but Ham's save rejects after Olive's resolved: `V=["olive"]`; Ham
-   loses `data-selected`, the Trigger reads "Olive". Ham's rejection was superseded and goes to
-   `reportError`; had it been the only dispatch, it would be reported the same way; nothing reaches the Error Boundary above the
-   Root. Focus and the active option do not move.
+   loses `data-selected`, the Trigger reads "Olive". Ham's rejection is reported (conventions
+   2.4). Focus and the active option do not move.
 4. **Toggle off and Escape while pending.** Space on a selected option: `removed: [value]`,
    `aria-selected="false"`, `data-pending`. Escape: the listbox closes at once (a fact); the
    value action is another state and still commits or rolls back.

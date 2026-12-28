@@ -943,16 +943,15 @@ awaited `openChangeAction(false)` and any pending action the close is entangled 
 **`whilePending`** (conventions 2.5.1). `Popover.Close` is a part whose activation the library
 owns (it hides the popover with no user code), so the default is `"ignore"`, also for a Close
 that is given an `action` (mixed ownership: the consumer's function, then the library's close):
-a repeated click while the Close's own action is pending is ignored (click
-`preventDefault()`ed) and the button renders `aria-disabled="true"` while it shows
-`data-pending` (the action and the hide commit; not while natively disabled, conventions 1.2). With `whilePending="run"` every click runs the
-action again in the part's transition: `data-pending` until every run has settled, **no**
-`aria-disabled` from pending. The close is requested once, when the last run in flight settles,
-and only if the latest run resolved, in library and JS-free mode alike, and still dropped for a
-stale open as below. So a rejection leaves the popover open in both modes. An older run's
-rejection goes to `reportError`, the latest one's to the boundary above the Close (conventions
-2.4). Without `action` the prop has no effect: nothing of the part's own is pending, and a
-repeated click finds the close already intended.
+a repeated click while the Close's own action is pending is ignored (click `preventDefault()`ed)
+and the button renders `aria-disabled="true"` while it shows `data-pending` (the action and the
+hide commit; not while natively disabled, conventions 1.2). With `whilePending="run"` every
+click runs the action again in the part's transition: `data-pending` until every run has
+settled, **no** `aria-disabled` from pending. The close is requested once, when the last run in
+flight settles, and only if the latest run resolved, in library and JS-free mode alike, and
+still dropped for a stale open as below. So a rejection leaves the popover open in both modes.
+Every run's rejection is reported (conventions 2.4). Without `action` the prop has no effect:
+nothing of the part's own is pending, and a repeated click finds the close already intended.
 
 **A stale close is dropped.** The action's continuation runs after an `await`; if the user
 dismissed the popover and opened it again meanwhile, `intended()` is `true` again and a naive
@@ -1065,14 +1064,14 @@ dim it selects `.popup:has([data-pending])` (a `Close` with `action`) or styles 
 
 ### 4.3 Error, rollback, veto
 
-- **`openChangeAction(true)` rejects.** Boundary above Root; optimistic reverts; nothing was
-  shown. Caught-inside variant: resolves, commits, opens.
+- **`openChangeAction(true)` rejects.** The error is reported (conventions 2.4); optimistic
+  reverts; nothing was shown. Caught-inside variant: resolves, commits, opens.
 - **Part-initiated `openChangeAction(false)` rejects.** The popup is still open (nothing was
-  hidden). The error reaches the boundary above Root, which unmounts the component, and the
-  removal hides the popover (the platform hides a removed popover without events). Caught
-  inside: resolves, commits `false`, hides.
+  hidden) and stays open with its content; the error is reported. Caught inside: resolves,
+  commits `false`, hides.
 - **`onOpenChange` throws, or its promise rejects.** `reportError`; the UI is untouched. A
-  request a fact superseded that later rejects goes to `reportError` too.
+  request a fact superseded that later rejects is an action error: it is reported (conventions
+  2.4).
 - **Controlled veto of an open**: snap-back of the Trigger's `data-open`; nothing opened.
 - **Controlled veto of a part-initiated close**: snap-back; the popup stays open (a real veto,
   2.3). **Controlled refusal of a dismissal**: re-shown at once, without moving focus; not a veto.
@@ -1501,12 +1500,10 @@ Notation: `C` = committed open, `O` = optimistic open, `P` = Root pending. Uncon
    or no CSS exit); both are normal updates. The user sees the popup fade with its content.
 5. **`Popover.Close` with `action` (apply filters), action rejects.** Click → `preventDefault`
    (cancels `hide-popover`) → the Close's transition: `data-pending` on the button; `await
-   applyFilters()` rejects → the error reaches the boundary nearest the Close (inside the popup
-   if the consumer placed one there; else above Root, which unmounts the component and thereby
-   hides the popover). `requestClose` never ran; `openChangeAction` never ran; a surviving popup
-   stays open. If the user instead dismisses the popover (Escape) and opens it again while
-   `applyFilters()` runs, the continuation finds the open generation changed and returns: the
-   new open stays (3.4).
+   applyFilters()` rejects → the error is reported (conventions 2.4), the button is idle again.
+   `requestClose` never ran; `openChangeAction` never ran; the popup stays open. If the user
+   instead dismisses the popover (Escape) and opens it again while `applyFilters()` runs, the
+   continuation finds the open generation changed and returns: the new open stays (3.4).
 6. **Controlled parent refuses a part-initiated close.** As 3, with `openChangeAction={(next)
    => { if (next || canClose()) setOpen(next); }}`: the action resolves, the parent keeps
    `open={true}`, `O` reverts to `true`, `C` never changed, the apply effect sees `C=true` and the
@@ -1515,19 +1512,18 @@ Notation: `C` = committed open, `O` = optimistic open, `P` = Root pending. Uncon
 7. **Overlap: second click during a pending open.** Click 1: dispatch `true` (`O=true`, slow
    action). Click 2: `intended()` is `true` → dispatch `false`: `O=false`, latest intent is the
    close. Action 1 resolves: superseded, no `setInternal(true)`. Action 2 resolves:
-   `setInternal(false)`, `C` already `false`, no change; the apply effect finds nothing to do. Net:
-   never opened, both actions called, `openChangeAction` saw `true` then `false`. A superseded
-   rejection (action 1's) is passed to `reportError` by the shared hook, not to the boundary
-   (conventions 2.4). The Trigger shows `data-pending`
-   from click 1 until action 2 settles.
+   `setInternal(false)`, `C` already `false`, no change; the apply effect finds nothing to do.
+   Net: never opened, both actions called, `openChangeAction` saw `true` then `false`. A
+   superseded rejection (action 1's) is reported and changes nothing (conventions 2.4). The
+   Trigger shows `data-pending` from click 1 until action 2 settles.
 8. **Dismissal during a pending part-initiated close.** As 3 with a slow action: `O=false`,
    `P=true`, `C=true`, popup still open. Escape → browser hides → `toggle(closed)`: not the
    library's hide → a fact: the pending close is superseded, `C=false` urgently,
    `onOpenChange(false, { reason: "dismiss" })` at once; `held` may be set for the fade. The
    consumer was asked (`openChangeAction(false)`), then told. The action keeps running; its
-   resolution changes nothing, its rejection goes to `reportError`; `P` (and the Trigger's
-   `data-pending`) stays until it settles (conventions 3.9.5). Focus returned to the Trigger by
-   the platform at the Escape.
+   resolution changes nothing, its rejection is reported; `P` (and the Trigger's `data-pending`)
+   stays until it settles (conventions 3.9.5). Focus returned to the Trigger by the platform at
+   the Escape.
 9. **Pre-hydration click, then hydration.** Server HTML: Trigger with `popovertarget` and no
    `aria-expanded`, empty `<dialog popover>`. Click → native open, anchored, focus on the popup
    element (nothing focusable inside); the browser exposes the Trigger as expanded. Hydration →
