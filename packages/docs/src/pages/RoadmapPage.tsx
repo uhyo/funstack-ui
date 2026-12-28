@@ -51,6 +51,34 @@ export function RoadmapPage() {
       </p>
       <ul>
         <li>
+          <strong>One callback is enough for an overlay</strong> (<a href={issue(329)}>#329</a>;{" "}
+          <a href="/concepts/browser-owned-state#controlled-open">Requests and facts</a>).
+          <ul>
+            <li>
+              An overlay with <code>openChangeAction</code> and no <code>onOpenChange</code> now
+              calls the action for a dismissal too, with <code>false</code> and{" "}
+              <code>{'reason: "dismiss"'}</code>. If the action does work for every{" "}
+              <code>false</code>, such as a save, check <code>details.reason</code>. An overlay with
+              both props is unchanged.
+            </li>
+            <li>
+              A controlled overlay with <code>onOpenChange</code> and no{" "}
+              <code>openChangeAction</code> now calls the handler with <code>true</code> when a
+              Trigger or a key asks for an open. Before, such an open did nothing. Check the first
+              argument if the handler assumes a close.
+            </li>
+            <li>
+              The development warning for a controlled overlay is logged only if both props are
+              missing.
+            </li>
+          </ul>
+        </li>
+        <li>
+          While the close that a <code>Dialog.Form</code>, an <code>AlertDialog.Form</code> or a{" "}
+          <code>Drawer.Form</code> asked for waits for an <code>openChangeAction</code>, a second
+          submit with the same data is ignored (<a href={issue(329)}>#329</a>).
+        </li>
+        <li>
           <strong>A double click runs an action once</strong> (<a href={issue(329)}>#329</a>).{" "}
           <code>whilePending</code> is now <code>{'"ignore"'}</code> by default on every part that
           has it: also on a <code>Button</code>, and on a <code>Menu.Item</code> and a{" "}

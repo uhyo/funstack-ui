@@ -474,7 +474,7 @@ if (shownLocale !== locale) {
             name: "open",
             type: "boolean",
             description:
-              "Controlled open state. `undefined` means uncontrolled. Pass `onOpenChange` too. Without it, a warning is logged in development.",
+              "Controlled open state. `undefined` means uncontrolled. Pass `openChangeAction={setOpen}` or `onOpenChange={setOpen}` with it. One of them is enough to hear every open and close. Without both, a warning is logged in development, because the browser closes the listbox without asking.",
           },
           {
             name: "defaultOpen",
@@ -486,14 +486,14 @@ if (shownLocale !== locale) {
             name: "openChangeAction",
             type: "ChangeAction<boolean, ComboboxOpenChangeDetails>",
             description:
-              'Called with `true` when the listbox is asked to open, for example by typing. Called with `false` when a part closes it: a picked option, the Trigger or Alt+ArrowUp. Runs in the Root\'s transition. Never called for a dismissal, which `onOpenChange` reports. `details.reason` is `"activate"`, or `"platform"` for a listbox that a script opens with `showPopover()`, before or after hydration. May be a Server Function. ' +
+              'Called with `true` when the listbox is asked to open, for example by typing. Called with `false` when a part closes it: a picked option, the Trigger or Alt+ArrowUp. Runs in the Root\'s transition. Without an `onOpenChange`, it is also told about a dismissal, when the listbox has already closed. Nothing waits for that call, and `details.reject()` does nothing in it ([one callback](/concepts/browser-owned-state#controlled-open)). `details.reason` is `"activate"`, or `"platform"` for a listbox that a script opens with `showPopover()`, before or after hydration. May be a Server Function. ' +
               ACTION_WAITS,
           },
           {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, ComboboxOpenChangeDetails>",
             description:
-              'Called with `false` when the listbox has closed without a request. `details.reason` is `"dismiss"` for Escape, a click outside, leaving the field, another popup or a script. It is `"activate"` for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). Called synchronously and not awaited. In controlled mode, set your state directly in it (`onOpenChange={setOpen}`), without `startTransition`, `await` or `flushSync`. If you keep `open`, the listbox is shown again at once. It may return a promise. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it also reports a close by a pick or the Trigger, with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
+              'Called with `false` when the listbox has closed without a request. `details.reason` is `"dismiss"` for Escape, a click outside, leaving the field, another popup or a script. It is `"activate"` for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). Called synchronously and not awaited. In controlled mode, set your state directly in it (`onOpenChange={setOpen}`), without `startTransition`, `await` or `flushSync`. If you keep `open`, the listbox is shown again at once. It may return a promise. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it also hears each open, and the closes by a pick or the Trigger, with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
           },
           {
             name: "allowCustomValue",
@@ -1283,7 +1283,7 @@ if (shownLocale !== locale) {
       </p>
       <CodeBlock>{`const [open, setOpen] = useState(false);
 
-<Dialog.Root open={open} openChangeAction={setOpen} onOpenChange={setOpen}>
+<Dialog.Root open={open} openChangeAction={setOpen}>
   <Dialog.Popup className="palette" aria-label="Command palette">
     <Combobox.Root
       autoHighlight

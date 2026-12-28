@@ -150,7 +150,7 @@ function Rename() {
       <p>
         Title: <strong>{title}</strong>
       </p>
-      <Popover.Root open={open} openChangeAction={setOpen} onOpenChange={setOpen}>
+      <Popover.Root open={open} openChangeAction={setOpen}>
         <Popover.Trigger className="pop-btn">Rename</Popover.Trigger>
         <Popover.Popup className="pop" initialFocus="[name=title]" align="start">
           <Popover.Title>Rename</Popover.Title>

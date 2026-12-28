@@ -183,7 +183,7 @@ export function HoverCardPage() {
             name: "open",
             type: "boolean",
             description:
-              "Controlled open state. Pass `onOpenChange` too, because the card closes without asking. Without it, a warning is logged in development. To keep a card open while you style it, use `open` with `onOpenChange={() => {}}`.",
+              "Controlled open state. Pass `openChangeAction={setOpen}` or `onOpenChange={setOpen}` with it. One of them is enough to hear every open and close. Without both, a warning is logged in development, because the card closes without asking. To keep a card open while you style it, use `open` with `onOpenChange={() => {}}`.",
           },
           {
             name: "defaultOpen",
@@ -195,14 +195,14 @@ export function HoverCardPage() {
             name: "openChangeAction",
             type: "ChangeAction<boolean, HoverCardOpenChangeDetails>",
             description:
-              "Called with `true` when the user hovers or focuses the link. Runs in the Root's transition, and the card appears when the action has resolved and the content is ready. Called with `false` only if the user leaves before the card has appeared, never when a shown card closes. If it rejects, no card appears, the link stays, and the error goes to the [ActionErrorProvider](/concepts/action-errors). To show the failure in the card, load the data in the content, with an Error Boundary inside the Popup. May be a Server Function. " +
+              "Called with `true` when the user hovers or focuses the link. Runs in the Root's transition, and the card appears when the action has resolved and the content is ready. Called with `false` if the user leaves before the card has appeared. Without an `onOpenChange`, it is also told about the close of a shown card, when the card has already closed. Nothing waits for that call, and `details.reject()` does nothing in it ([one callback](/concepts/browser-owned-state#controlled-open)). If it rejects, no card appears, the link stays, and the error goes to the [ActionErrorProvider](/concepts/action-errors). To show the failure in the card, load the data in the content, with an Error Boundary inside the Popup. May be a Server Function. " +
               ACTION_WAITS,
           },
           {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, HoverCardOpenChangeDetails>",
             description:
-              'Called with `false` when the card has closed: the user left it, pressed Escape or pressed outside. With `experimental_hint`, another popover or a dialog that opens closes it too. `details.reason` is `"dismiss"`. Called synchronously, outside any transition, and not awaited. In controlled mode, set your state directly in it (`onOpenChange={setOpen}`), without `startTransition`, `await` or `flushSync`. It may return a promise. A rejection goes to `reportError`. Without an `openChangeAction`, hover and focus do not open a controlled card: open it from your own state. A warning is logged in development.',
+              'Called with `false` when the card has closed: the user left it, pressed Escape or pressed outside. With `experimental_hint`, another popover or a dialog that opens closes it too. `details.reason` is `"dismiss"`. Called synchronously, outside any transition, and not awaited. In controlled mode, set your state directly in it (`onOpenChange={setOpen}`), without `startTransition`, `await` or `flushSync`. It may return a promise. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it is also called with `true` when the user hovers or focuses the link ([nothing waits](/concepts/action-props#urgent-open)).',
           },
           {
             name: "delay",
@@ -446,7 +446,8 @@ export function HoverCardPage() {
           </li>
           <li>
             If the user leaves an open card, presses Escape or clicks elsewhere,{" "}
-            <code>onOpenChange</code> is called at once. The action is not called.
+            <code>onOpenChange</code> is called at once. The action is not called, because the Root
+            has an <code>onOpenChange</code>.
           </li>
         </ol>
         <p>
@@ -523,7 +524,7 @@ export function HoverCardPage() {
 
       <h3 id="recipes">Recipes</h3>
       <h4>From a Server Component, with a Server Function</h4>
-      <CodeBlock>{`// A Server Component. \`recordPreview\` is a Server Function; it hears opens only.
+      <CodeBlock>{`// A Server Component. \`recordPreview\` is a Server Function; it hears each open and close.
 <HoverCard.Root openChangeAction={recordPreview.bind(null, repo.id)}>
   <HoverCard.Trigger href={repo.url}>{repo.name}</HoverCard.Trigger>
   <HoverCard.Popup className="card">
@@ -533,12 +534,12 @@ export function HoverCardPage() {
       <h4>Controlled</h4>
       <CodeBlock>{`const [open, setOpen] = useState(false);
 
-<HoverCard.Root open={open} openChangeAction={setOpen} onOpenChange={setOpen}>
+<HoverCard.Root open={open} openChangeAction={setOpen}>
   …
 </HoverCard.Root>`}</CodeBlock>
       <p>
-        <code>setOpen</code> runs in a transition in the action, and as an urgent update in the
-        handler. Never wrap the handler's update in <code>startTransition</code>.
+        <code>setOpen</code> hears the open and the close. Do not wrap it in{" "}
+        <code>startTransition</code>, or the card may come back for a moment when it closes.
       </p>
       <h4>A bridge over the gap</h4>
       <CodeBlock language="css">{`.card { margin: 6px; }

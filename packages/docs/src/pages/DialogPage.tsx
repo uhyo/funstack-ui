@@ -162,8 +162,7 @@ export function DialogPage() {
             <code>openChangeAction(true)</code> is called with <code>{'reason: "platform"'}</code>.
             The dialog is still closed when the call returns, and opens when the action has resolved
             and the content is ready. If you control <code>open</code> without an{" "}
-            <code>openChangeAction</code>, the dialog does not open, and an error is logged in
-            development.
+            <code>openChangeAction</code>, <code>onOpenChange(true)</code> is called instead.
           </p>
           <p>
             The <code>modal</code> prop decides how the dialog opens, and not the method. For
@@ -199,7 +198,7 @@ export function DialogPage() {
             name: "open",
             type: "boolean",
             description:
-              "Controlled open state. `undefined` means uncontrolled. Selects library mode. Pass `onOpenChange` too, because the browser closes the dialog without asking. Without it, a warning is logged in development.",
+              "Controlled open state. `undefined` means uncontrolled. Selects library mode. Pass `openChangeAction={setOpen}` or `onOpenChange={setOpen}` with it. One of them is enough to hear every open and close. Without both, a warning is logged in development, because the browser closes the dialog without asking.",
           },
           {
             name: "defaultOpen",
@@ -211,14 +210,14 @@ export function DialogPage() {
             name: "openChangeAction",
             type: "ChangeAction<boolean, DialogOpenChangeDetails>",
             description:
-              'Called with `true` for the Trigger, a `show-modal` button of your own or [a script](#scripts), and with `false` for a `Dialog.Close`, a `Dialog.Form` or a close command of your own button. `details.reason` is `"activate"`, or `"platform"` for a script and for a dialog that was already open at hydration. `details.returnValue` is the `value` of the button. Runs in the Root\'s transition, and the dialog opens or closes when it has resolved and the content is ready. If it rejects, the error goes to the [ActionErrorProvider](/concepts/action-errors). Never called for a dismissal, which `onOpenChange` reports. To keep a controlled dialog open, keep `open`. May be a Server Function. Selects library mode. ' +
+              'Called with `true` for the Trigger, a `show-modal` button of your own or [a script](#scripts), and with `false` for a `Dialog.Close`, a `Dialog.Form` or a close command of your own button. `details.reason` is `"activate"`, or `"platform"` for a script and for a dialog that was already open at hydration. `details.returnValue` is the `value` of the button. Runs in the Root\'s transition, and the dialog opens or closes when it has resolved and the content is ready. If it rejects, the error goes to the [ActionErrorProvider](/concepts/action-errors). Without an `onOpenChange`, it is also told about a dismissal, when the dialog has already closed. Nothing waits for that call, and `details.reject()` does nothing in it ([one callback](/concepts/browser-owned-state#controlled-open)). To keep a controlled dialog open, keep `open`. May be a Server Function. Selects library mode. ' +
               ACTION_WAITS,
           },
           {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, DialogOpenChangeDetails>",
             description:
-              'Called with `false` when the dialog has closed without a request: Escape, Android back, assistive technology, a script, or a click outside with `lightDismiss`. `details.reason` is `"dismiss"`, and `details.returnValue` is the one of the browser, which is `""` for Escape. Called synchronously, outside any transition, and not awaited. In controlled mode, set your state directly in it (`onOpenChange={setOpen}`), without `startTransition` or `await`. If you keep `open`, the dialog is shown again at once. It may return a promise. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it also reports a close by a part, with `reason: "activate"` ([nothing waits](/concepts/action-props#urgent-open)). Selects library mode.',
+              'Called with `false` when the dialog has closed without a request: Escape, Android back, assistive technology, a script, or a click outside with `lightDismiss`. `details.reason` is `"dismiss"`, and `details.returnValue` is the one of the browser, which is `""` for Escape. Called synchronously, outside any transition, and not awaited. In controlled mode, set your state directly in it (`onOpenChange={setOpen}`), without `startTransition` or `await`. If you keep `open`, the dialog is shown again at once. It may return a promise. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it also hears every open and close that a part asks for, with `reason: "activate"` ([nothing waits](/concepts/action-props#urgent-open)). Selects library mode.',
           },
           {
             name: "modal",
@@ -798,13 +797,12 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
         The dialog's action and the <a href="/concepts/action-props#form-channel">form's action</a>{" "}
         are independent. You can pass a Server Function to either from a Server Component:
       </p>
-      <CodeBlock>{`// Persist "seen" when the user closes an announcement: a Close button is a request,
-// Escape a fact, so pass the Server Function to both. It receives (open, details): with a
-// Trigger inside, the action is also called with true when the dialog opens.
+      <CodeBlock>{`// Persist "seen" when the user closes an announcement, with a Close button or with Escape.
+// The Server Function receives (open, details): with a Trigger inside, it is also called with
+// true when the dialog opens.
 <Dialog.Root
   defaultOpen={!user.seenAnnouncement}
   openChangeAction={markAnnouncementSeen}
-  onOpenChange={markAnnouncementSeen}
 >
   ...
 </Dialog.Root>
@@ -817,7 +815,8 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
           <strong>
             <code>openChangeAction</code>
           </strong>{" "}
-          is awaited, and the Trigger shows the pending state.
+          is awaited when a part asks for the change, and the Trigger shows the pending state. For
+          Escape it is not awaited.
         </li>
         <li>
           <strong>
@@ -869,13 +868,14 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
           The close animates with your CSS exit, not the Popup&apos;s <code>transition</code>.
         </li>
         <li>
-          A <code>Dialog.Trigger</code> does nothing, and logs a warning in development.
+          A <code>Dialog.Trigger</code> calls <code>onOpenChange(true)</code> in the click. An open
+          that must wait for work needs an <code>openChangeAction</code>.
         </li>
       </ul>
       <p>
-        For a dialog with a Trigger, or a close that you want to be asked about, add{" "}
-        <code>{"openChangeAction={setOpen}"}</code>. A Close part then asks first, and waits if the
-        action returns a promise. Escape still closes at once, and so does your own urgent{" "}
+        For a close that you want to be asked about, pass{" "}
+        <code>{"openChangeAction={setOpen}"}</code> instead. A Close part then asks first, and waits
+        if the action returns a promise. Escape still closes at once, and so does your own urgent{" "}
         <code>setOpen(false)</code>.
       </p>
       <h4 id="reopen-focus">Closing and reopening at once does not move the focus</h4>

@@ -143,13 +143,15 @@ export function EventLogPage() {
         until the request has finished.
       </p>
       <p>
-        An <code>on*</code> handler such as <code>onOpenChange</code> makes nothing wait, but it
-        hears only the closes that the browser performed, and most components have no such handler.
-        The event log hears the opens too, and every <a href="#coverage">state in its tables</a>.
+        An <code>on*</code> handler such as <code>onOpenChange</code> makes nothing wait, but next
+        to an <code>openChangeAction</code> it hears only the closes that the browser performed, and
+        most components have no such handler. The event log hears the opens too, and every{" "}
+        <a href="#coverage">state in its tables</a>.
       </p>
       <p>
         An entry is a record, not a way to react to a change. To act when a popup opens, pass{" "}
-        <code>openChangeAction</code>. To act on a dismissal, pass <code>onOpenChange</code>.
+        <code>openChangeAction</code>. It hears dismissals too, unless you also pass an{" "}
+        <code>onOpenChange</code> for them.
       </p>
 
       <h3 id="provider">The provider</h3>
