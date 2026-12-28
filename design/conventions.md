@@ -1004,8 +1004,8 @@ What a consumer can rely on:
    optimistically selected calls nothing, but clicking back to the committed tab while another is
    pending is a real dispatch that replaces the in-flight intent (section 2.5).
 9. **Parts are never natively disabled while pending.** A pure trigger whose `whilePending` is
-   `"ignore"` (by default or by prop, section 2.5.1) ignores activation while its own action is
-   pending and says so with `aria-disabled="true"`; one whose `whilePending` is `"run"` runs
+   `"ignore"` (by default or by prop, section 2.5.1) ignores activation while a promise of its own
+   action is unsettled and says so with `aria-disabled="true"`; one whose `whilePending` is `"run"` runs
    every activation and renders `data-pending` only (sections 2.5.1 and 3.6).
 
 #### 2.3.1 "Something is pending"
@@ -1588,7 +1588,7 @@ form has no activation of a part, and "settled" there means more than "the actio
 | `Dialog.Close`, `Popover.Close`, `Drawer.Close`, `AlertDialog.Cancel`, `AlertDialog.Action`, `Menu.Item` without `action` | the library closes the overlay | the prop has no effect: there is no run of the part's own to guard, and a repeated click is a no-op (2.3 item 8). The part still shows `data-pending` while the close it asked for waits (4.3), without `aria-disabled` |
 | the same parts with `action`, and `Toast.Action` | the consumer's `action`, then the library's close (with `closeOnActivate`) | `"ignore"` |
 | `Form.Root`, and `Dialog.Form`, `Drawer.Form`, `AlertDialog.Form`, which render it (2.7) | a submission | `"ignore"`: a submit while a submission is pending is cancelled |
-| `Form.Submit` | submits its form | no prop: the form's |
+| `Form.Submit` | submits its form | no prop: the form's. It renders the `aria-disabled` of a form that ignores (3.6) |
 | `Menu.CheckboxItem`, `Menu.RadioItem` | a state change (`useControllableAction`) | no prop: latest intent wins |
 | `Slider.Root`, `NumberField.Root` steps (`valueChangeAction`; `NumberField.Increment` / `Decrement` request them) | a state change, one step of a gesture | no prop: every step runs |
 | a toast's `onClose` | a handler, not an action (2.1): runs once when the toast leaves, by construction | no prop |
@@ -1597,7 +1597,7 @@ form has no activation of a part, and "settled" there means more than "the actio
 `toast({ action: { label, action } })` (`ToastActionOptions`) carries no `whilePending`: the
 behaviour props live on the part, so the consumer sets it on `<Toast.Action>`.
 
-**The effective value** is `whilePending ?? <the part's default>`, read when the activation
+**The effective value** is `whilePending ?? "ignore"`, read when the activation
 arrives (a change while a run is in flight applies to the next activation; the rendered
 `aria-disabled` follows the current render). At runtime only the string `"ignore"` ignores; any
 other value runs. No development warning for a part on which the prop has no effect. A closing
@@ -1783,7 +1783,8 @@ are independent and the library does not couple them:
   2.5.1): a submit event that arrives while a submission is pending (a second click, Enter in
   a field, `requestSubmit()`) is cancelled before anything starts. `whilePending="run"` lets
   submissions overlap, as React's form does. A submitter with its own `formaction` is React's
-  path and is not guarded by the form.
+  path: the form neither ignores it nor waits for it. How long the guard lasts:
+  `design/components/field-form.md` 3.6.
 - **A submission that throws or rejects is rolled back and reported** (2.4): no reset, the
   values stay, no focus moves, nothing is announced, the errors shown before stay as they were,
   a dialog around the form stays open. When submissions overlap, the newest one decides whether
@@ -2367,13 +2368,14 @@ action is in flight: native `disabled` drops keyboard focus to `<body>` in Chrom
 and leaves it on a dead element in WebKit (`docs/research/button.md` 1.2), so the user's place is
 lost either way. A **pure trigger** whose `whilePending` is `"ignore"` (by default or by prop,
 section 2.5.1) renders
-`aria-disabled="true"` while its own action is pending, the honest state of a control that will
+`aria-disabled="true"` while a promise of its own action is unsettled, the honest state of a control that will
 not act (React Aria does the same): focus stays, every listener keeps working (a Tooltip still
 opens), and a user who presses again or returns hears "unavailable" rather than nothing. A pure
 trigger whose `whilePending` is `"run"` renders **no** `aria-disabled` because of pending: it
 still acts on the next press, so "unavailable" would be false, and `data-pending` is its only
-pending mark. The rule in one line: `aria-disabled` while pending if and only if the part is
-ignoring; `data-pending` / `state.pending` always. A consumer who styles "pending and inert"
+pending mark. `Form.Submit`, which has no action of its own, renders it for its `Form.Root`.
+The rule in one line: `aria-disabled` from pending if and only if an activation now would be
+ignored; `data-pending` / `state.pending` always. A consumer who styles "pending and inert"
 selects `[data-pending][aria-disabled="true"]`; no extra attribute or state field is added.
 `data-disabled` and `state.disabled` stay the consumer's `disabled` only, so `[data-pending]` and
 `[data-disabled]` never need to look alike. A state owner (Toggle, Tabs, …) sets nothing: the

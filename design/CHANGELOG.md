@@ -26207,3 +26207,46 @@ Tests: rows for each item in `action-error-provider.test.tsx` and
 `dialog-form-failure.test.tsx`; 10 mutations are caught. The rejected reveal of Collapsible and
 the text rollback of Combobox assert again that no Error Boundary is reached. The five triggers of
 `memo/developer/issue-329-1.md` were run in a production build of Next.
+
+## 2026-12-29, #329 step 2: one run at a time by default (implemented)
+
+`dev/329-2`. Step 2 of the plan; steps 3 to 5 are not in it. The rules are conventions 2.5.1, 2.7
+and 3.6; the mechanics are button.md 5 and 18, field-form.md 3.6 and internal-hooks.md 3.4.
+`whilePending` defaults to `"ignore"` on every part that has it, `Form.Root` has the prop, and the
+component documents that still told `"run"` as a default were rewritten.
+
+Clarified or amended while implementing (the smallest reading):
+
+1. **`aria-disabled` is not `data-pending`** in the component documents either: it ends when the
+   last promise of the action settles, also for a Close part whose close is still pending, and
+   also while the commit is held. This removes the mismatch that button.md 5.2 accepted (a button
+   announced as unavailable that would run).
+2. `awaiting` is written in the event through `outsideScope`, not after the first `await`: the
+   mark is then in the same paint as `data-pending` (internal-hooks.md 3.4).
+3. **`Form.Submit` renders `aria-disabled="true"`** while its `Form.Root` ignores submits. The
+   plan named no element that tells a screen reader; an ignored press must not be silent
+   (field-form.md 4.5).
+4. A form's submission without a promise (a `useActionState` dispatch) holds the guard until its
+   transition commits. React gives no earlier moment (field-form.md 3.6).
+5. A submission that React replays after hydration has no submit event. It holds the guard from
+   the form's status. Two submits before hydration are both replayed: the library cannot prevent
+   it.
+6. A submitter with its own `formaction` neither is ignored by the form nor holds its guard, so a
+   pending "Save draft" does not block "Publish". A `Form.Submit formAction={fn}` therefore has no
+   guard; `Button formAction` has.
+7. An ignored submit is cancelled in the capture phase, and `Dialog.Form` and the Fields skip a
+   cancelled one. Otherwise it changed the `returnValue` of the submission in flight. A submit
+   that the consumer vetoes no longer makes the Form forget the one in flight, whose settle then
+   reset nothing.
+8. Button's run is synchronous for a synchronous action, or every action would look like a
+   promise. Its synchronous throw is now reported in the event; point 4 of the step 1 entry holds
+   for the other parts named there.
+9. `usePureTrigger` lost `defaultWhilePending`: there is one default.
+10. `OTPField`'s `submitOnComplete` goes through the form's guard: a completion while a submission
+    is pending submits nothing (otp-field.md 3.1).
+
+Tests: 24 jsdom rows and 7 browser rows asserted the old default; they keep their assertions with
+`whilePending="run"`, and the old `"ignore"` rows now run without the prop. New:
+`form-double-submit.test.tsx`, `while-pending.test.tsx` (every part, an async and a synchronous
+action), rows in `use-action-trigger.test.tsx`, `button-transition-types.test.tsx` and
+`form.browser.test.tsx`. 29 mutations of the central code are each caught by a row.

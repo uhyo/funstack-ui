@@ -30,7 +30,7 @@ on itself, closes the dialog when the action resolves and leaves it open when it
 | 5 | Escape closes | Escape, Android back and an assistive-technology dismiss close the dialog, as the APG and Radix have it. It is the platform's close request: a fact, `onOpenChange(false, { reason: "dismiss" })`, and it means "cancel". There is no prop to turn it off (section 4). |
 | 6 | Initial focus | The first enabled `AlertDialog.Cancel`, through Dialog's `autofocus` mechanism. `initialFocus` on Popup overrides it. Without a Cancel the platform chooses. |
 | 7 | `Cancel` | `Dialog.Close` under another name, plus being the default focus target. |
-| 8 | `Action` | `Dialog.Close` with an `action` under another name: the action runs in the part's own transition, `data-pending` and (by default) `aria-disabled` meanwhile, then the close goes through the Root; a rejection leaves the dialog open. With `action` it is not a native close invoker (section 3.2), as every Close part with an `action` (conventions 7.3). |
+| 8 | `Action` | `Dialog.Close` with an `action` under another name: the action runs in the part's own transition, `data-pending` meanwhile and, by default, `aria-disabled` until its promise settles, then the close goes through the Root; a rejection leaves the dialog open. With `action` it is not a native close invoker (section 3.2), as every Close part with an `action` (conventions 7.3). |
 | 9 | No-JS path | JS-free mode as Dialog's. The Trigger and Cancel are Invoker Commands; the confirm that works without JS is `AlertDialog.Form action={serverFunction}` with a submit button (section 6). |
 | 10 | Requests and facts | Unchanged from `dialog.md` 2.7, minus the rows that cannot occur (light dismiss, non-modal). |
 | 11 | Styling surface | The same as a Dialog's: `:open`, `:modal`, `::backdrop`, `data-modal`, `data-open` (both modes: DOM-synced in JS-free mode, `dialog.md` 2) / `data-pending` on the Trigger, `data-pending` on Cancel and Action, the `fsui-dialog*` transition types. One stylesheet styles both. |
@@ -226,7 +226,7 @@ export interface AlertDialogActionProps
    */
   action?: Action<[details: AlertDialogActionDetails]>;
   /**
-   * What a click does while the `action` is pending. `"ignore"`: nothing (`aria-disabled="true"`
+   * What a click does while the promise of the `action` is unsettled. `"ignore"`: nothing (`aria-disabled="true"`
    * meanwhile). `"run"`: the action runs again; the dialog still closes once. Default `"ignore"`.
    */
   whilePending?: WhilePending;
@@ -249,7 +249,7 @@ This is `Dialog.Close` with an `action`, rule for rule (`dialog.md` 3.4; convent
 | --- | --- |
 | Lane | the part's own transition (`useActionTrigger` through `useOverlayClose`); the Root's transition takes over for the close |
 | Pending | `data-pending` and `state.pending` on the Action from the click until the close commits; then also on the Trigger and Root (`dialog.md` 4.2) |
-| `whilePending` | default `"ignore"`: a second click, Enter or Space is cancelled and the button is `aria-disabled="true"` while pending. `"run"`: every click runs the action; one close, after the last run, if the latest resolved |
+| `whilePending` | default `"ignore"`: a second click, Enter or Space is cancelled and the button is `aria-disabled="true"` while the promise of the action is unsettled. `"run"`: every click runs the action; one close, after the last run, if the latest resolved |
 | Resolves | library mode: `requestClose(event, "activate", value ?? "")`; JS-free mode: `dialog.close(value ?? "")` |
 | Rejects | nothing is dispatched; the dialog stays open, focus stays on the Action; the error is reported (conventions 2.4)|
 | `openChangeAction(false)` rejects, or a controlled parent keeps `open` | as `dialog.md` 4.3: reported (conventions 2.4), the dialog stays open; snap-back (a real veto) |
@@ -461,7 +461,8 @@ Library mode, uncontrolled, unless stated. `C` committed open, `O` optimistic op
    deleteProject()` → resolves → `requestClose(click, "activate", "")`: `O=false`, the Trigger
    shows `data-pending`, `openChangeAction(false)` awaited → `C=false` commits, the apply effect
    calls `close("")` inside the view transition if `transition` is set; the platform returns
-   focus to the Trigger. The Action's `data-pending` clears in that same commit. If the action
+   focus to the Trigger. The Action's `data-pending` clears in that same commit; its `aria-disabled` went when the
+   promise settled. If the action
    re-renders the page (the deleted row leaves a list that suspends), the dialog stays open and
    the Action pending until that content has committed: one transition.
 2. **Confirm rejects.** As 1 until the rejection: nothing was dispatched, `C` and `O` stay
@@ -668,7 +669,7 @@ opens synchronously in the click, and the rule that no action awaits the user's 
 | --- | --- |
 | Popup | `role="alertdialog"`; `aria-modal="true"` from `showModal()`; `aria-labelledby` → Title, `aria-describedby` → Description |
 | Trigger | plain button (no `aria-expanded`, no `aria-haspopup`), as Dialog |
-| Cancel, Action | plain buttons; `aria-disabled="true"` while their own action is pending and ignoring |
+| Cancel, Action | plain buttons; `aria-disabled="true"` while they ignore (a promise of their own action is unsettled) |
 
 Development warnings, in addition to Dialog's: no Description and no consumer
 `aria-describedby` when first shown (2.2). To verify with NVDA, JAWS and VoiceOver before the
