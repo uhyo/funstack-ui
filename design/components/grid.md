@@ -196,7 +196,7 @@ Real focus (17.4), with the **cell** as the active item: every `Cell`, `RowHeade
 - **Escape closes or leaves one thing at a time.** The Table records it in capture and decides
   last (conventions 15 rule 4), so it comes after what is inside the cell and before what
   encloses the Grid. It does nothing when something inside handled the Escape, when a popup
-  opened from the cell is shown (in the cell, or a popover elsewhere that an element of the cell
+  opened from the cell is shown (in the cell, the picker of a `<select>` included, or a popover elsewhere that an element of the cell
   names with `popovertarget`, `commandfor` or `aria-controls`: a portalled Combobox list), or when
   a handler moved focus out of the cell. So with focus on a Combobox in a cell the first Escape
   closes the list and the second returns to the cell.

@@ -220,16 +220,26 @@ export function createGridKeyDown({
   };
 }
 
+/** The picker of a `<select>` in `cell` is open; `false` where the engine does not say (`:open`). */
+function hasOpenPicker(cell: Element): boolean {
+  try {
+    return cell.querySelector("select:open") !== null;
+  } catch {
+    return false;
+  }
+}
+
 /** The attributes by which an element names a popup that may be rendered anywhere. */
 const NAMES_POPUP = ["popovertarget", "commandfor", "aria-controls"] as const;
 
 /**
- * A popup opened from `cell` is shown, so an Escape is not the Grid's: one rendered in the cell, or
- * a popover that something in the cell names (rendered elsewhere, through a portal). The second
- * is for a popup that leaves focus in the cell: a Combobox, a MultiSelect.
+ * A popup opened from `cell` is shown, so an Escape is not the Grid's: one rendered in the cell
+ * (the Escape may come from it), the picker of a `<select>`, or a popover that something in the
+ * cell names (rendered elsewhere, through a portal). The last is for a popup that leaves focus in
+ * the cell: a Combobox, a MultiSelect.
  */
 function hasOpenPopup(cell: Element, event: Event): boolean {
-  if (containsOpenLayer(cell, event)) return true;
+  if (containsOpenLayer(cell, event) || hasOpenPicker(cell)) return true;
   const root = cell.ownerDocument;
   for (const name of NAMES_POPUP) {
     for (const element of cell.querySelectorAll(`[${name}]`)) {
@@ -254,7 +264,7 @@ export function listenGridEscape(table: HTMLElement, focus: GridFocus): () => vo
   const escape = createEscapeRecord();
   const onKeyDown = (event: KeyboardEvent): void => {
     const { target } = event;
-    if (!isEscapeRequest(event) || isFromPopup(table, target)) return;
+    if (!isEscapeRequest(event)) return;
     const cell = focus.cellOf(target);
     if (cell === null || cell === target || hasOpenPopup(cell, event)) return;
     escape.record(event, () => {

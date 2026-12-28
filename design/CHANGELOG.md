@@ -25964,4 +25964,6 @@ and 6.
   arrows and every printable key of a popup in an item, so its menu items did not run and nothing
   could be typed in it. A click in a popup picked the item, for a portalled one also on a button.
 - **Read from the DOM, not from a context.** It covers a consumer's own `popover` or `<dialog>`,
-  and needs no part to register. An in-place popup that is neither is content of the item.
+  and needs no part to register. The picker of a customizable `<select>` is neither, but its keys
+  come from inside the `<select>`, so the Grid's Escape asks for `select:open` too.
+  An in-place popup of any other kind is content of the item.

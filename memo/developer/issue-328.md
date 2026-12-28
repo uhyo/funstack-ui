@@ -17,3 +17,7 @@
   mounted (Popover, Tooltip), so a TagGroup announcement or a typeahead text can include it. Click
   and press handlers of `Combobox.Chips` still take presses from a popup inside a chip (they focus
   the Input); its keys act on the chip element only and are right.
+- `<select>` with `appearance: base-select`: the picker is neither a popover nor a dialog, and in
+  Chromium a prevented Escape leaves it open. Opened with Space in a test without the
+  `::picker(select)` rule it hid the bug; the row now opens a real picker.
+- Playwright's WebKit does not open a select from the keyboard; a press opens the base-select one.

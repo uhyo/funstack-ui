@@ -9,9 +9,9 @@ import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { centre, mouse } from "../../__tests__/browser-commands.js";
-import { flushFor, onCleanup, settle } from "../../__tests__/browser-helpers.js";
+import { addStyle, flushFor, onCleanup, settle } from "../../__tests__/browser-helpers.js";
 import { user } from "../../__tests__/browser-user.js";
-import { supportsBaseSelect } from "../../__tests__/engine.js";
+import { browserName, supportsBaseSelect } from "../../__tests__/engine.js";
 import { Combobox } from "../../combobox/index.js";
 import { Dialog } from "../../dialog/index.js";
 import { Grid } from "../../grid/index.js";
@@ -403,34 +403,41 @@ describe("a popup in a cell of an interactive Grid", () => {
     });
   });
 
-  it.runIf(supportsBaseSelect).each([
-    ["native", "auto"],
-    ["base-select", "base-select"],
-  ])("Select (%s): Escape closes the picker, the next one leaves the content", async (_n, look) => {
-    render(
-      <GridBox>
-        <Select.Root
-          aria-label="Fruit"
-          data-testid="trigger"
-          style={{ appearance: look as "auto" }}
-        >
-          <Select.Option value="a">Apple</Select.Option>
-          <Select.Option value="b">Fig</Select.Option>
-        </Select.Root>
-      </GridBox>,
-    );
-    const select = byId("trigger");
-    select.focus();
-    await user.keyboard(" ");
-    await flushFor(100);
-    expect(select.matches(":open")).toBe(true);
-    await user.keyboard("{Escape}");
-    await settle(() => expect(select.matches(":open")).toBe(false));
-    await flushFor();
-    expect(active()).toBe(select);
-    await user.keyboard("{Escape}");
-    expect(active()).toBe(byId("cell-b"));
-  });
+  // Only Chromium draws a native select's list where a headless run can open it; the engines
+  // with a customizable select open that one by a press.
+  it
+    .runIf(supportsBaseSelect)
+    .each([
+      ...(browserName === "chromium" ? [["native", "auto"]] : []),
+      ["base-select", "base-select"],
+    ])(
+    "Select (%s): Escape closes the picker, the next one leaves the content",
+    async (_n, look) => {
+      render(
+        <GridBox>
+          <Select.Root
+            aria-label="Fruit"
+            data-testid="trigger"
+            style={{ appearance: look as "auto" }}
+          >
+            <Select.Option value="a">Apple</Select.Option>
+            <Select.Option value="b">Fig</Select.Option>
+          </Select.Root>
+        </GridBox>,
+      );
+      const select = byId("trigger");
+      // The picker of a base select needs both rules.
+      addStyle(`select::picker(select) { appearance: ${look}; }`);
+      await user.click(select);
+      await settle(() => expect(select.matches(":open")).toBe(true));
+      await user.keyboard("{Escape}");
+      await settle(() => expect(select.matches(":open")).toBe(false));
+      await flushFor();
+      expect(active()).toBe(select);
+      await user.keyboard("{Escape}");
+      expect(active()).toBe(byId("cell-b"));
+    },
+  );
 
   it("closes an enclosing Dialog last: popup, then the cell, then the Dialog", async () => {
     render(
@@ -453,6 +460,28 @@ describe("a popup in a cell of an interactive Grid", () => {
     expect(shown("outer")).toBe(true);
     await user.keyboard("{Escape}");
     await settle(() => expect(shown("outer")).toBe(false));
+  });
+
+  it("a Grid in a Popover: a button in a cell that names the Popover does not hold its Escape", async () => {
+    render(
+      <Popover.Root defaultOpen>
+        <Popover.Popup data-testid="popup" aria-label="Rows">
+          <GridBox>
+            <button type="button" data-testid="closes">
+              Close
+            </button>
+          </GridBox>
+        </Popover.Popup>
+      </Popover.Root>,
+    );
+    await settle(() => expect(shown("popup")).toBe(true));
+    byId("closes").setAttribute("popovertarget", byId("popup").id);
+    focus("closes");
+    await user.keyboard("{Escape}");
+    expect(active()).toBe(byId("cell-b"));
+    expect(shown("popup")).toBe(true);
+    await user.keyboard("{Escape}");
+    await settle(() => expect(shown("popup")).toBe(false));
   });
 
   it("a Grid in a popup in a cell: the inner Grid's keys are its own", async () => {
