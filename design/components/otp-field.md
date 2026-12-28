@@ -314,7 +314,8 @@ The contract is conventions 2.3 with these particulars:
   re-validates comes after the event. While a composition is open the submission is held and
   made at `compositionend` (the IME has not committed the text; a cancelled composition then
   submits nothing). Constraint validation runs as for any submission; the submission is the form's channel (conventions 2.7), with
-  `Form.Root`'s pending, errors and reset. Nothing happens without a form or before hydration.
+  `Form.Root`'s pending, errors and reset. A corrected code is other data, so
+  it is submitted while the first one is still being checked (field-form.md 3.6). Nothing happens without a form or before hydration.
 
 ### 3.2 `value`, `defaultValue`, `onValueChange`
 

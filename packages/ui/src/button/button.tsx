@@ -70,8 +70,8 @@ export interface ButtonProps extends Omit<
   /**
    * Runs inside this Button's own transition on click, Enter or Space (`data-pending` meanwhile).
    * Sync or async; may be a Server Function. A rejection is reported to the nearest
-   * `ActionErrorProvider`. A click while it is pending runs it again unless `whilePending` is
-   * `"ignore"`. Not combinable with `formAction` (development error).
+   * `ActionErrorProvider`. A click while its promise is unsettled is ignored unless
+   * `whilePending` is `"run"`. Not combinable with `formAction` (development error).
    */
   action?: Action<[details: ButtonActionDetails & Rejectable]>;
   /**
@@ -79,20 +79,21 @@ export interface ButtonProps extends Omit<
    * function) or a URL, run by React instead of the form's `action` when this Button submits the
    * form. With a function, the Button is `pending` from its own submission until the form's
    * submissions have all finished (never for another submitter's alone) and defaults to
-   * `type="submit"`. A click meanwhile submits again
-   * unless `whilePending` is `"ignore"`; React drops the rejection of an older overlapping
-   * submission, so use `"ignore"` (or `useActionState`) for a submission that must not overlap.
+   * `type="submit"`. A click meanwhile is ignored
+   * unless `whilePending` is `"run"`; with `"run"`, React drops the rejection of an older
+   * overlapping submission.
    */
   formAction?: ComponentPropsWithRef<"button">["formAction"];
   /**
-   * What a click, Enter or Space does while this Button's own `action` (or its own function
-   * `formAction` submission) is pending. `"run"`: it runs as well; the Button shows
-   * `data-pending` until every run has settled. `"ignore"`: it starts nothing, its default action
-   * is cancelled (no second submission, navigation or command), and the Button renders
-   * `aria-disabled="true"` while pending. Use `"ignore"` for an action that must not run twice
-   * (Save, Pay, Delete). No effect on a Button with neither `action` nor a function `formAction`.
+   * What a click, Enter or Space does while a promise this Button's own `action` returned is
+   * unsettled, or while its own function `formAction` submission is pending. `"ignore"`: it starts
+   * nothing, its default action is cancelled (no second submission, navigation or command), and
+   * the Button renders `aria-disabled="true"` meanwhile, without losing focus. `"run"`: it runs as
+   * well; the Button shows `data-pending` until every run has settled. Use `"run"` for an async
+   * action that must run on every click (a queue). A synchronous action runs on every click either
+   * way. No effect on a Button with neither `action` nor a function `formAction`.
    *
-   * @defaultValue `"run"`
+   * @defaultValue `"ignore"`
    */
   whilePending?: WhilePending;
   /**
@@ -152,9 +153,9 @@ export interface ButtonProps extends Omit<
 
 /**
  * A button whose click is a transition (design/components/button.md): `<button type="button">`
- * that runs `action` in its own transition, with `data-pending` while it runs. A click meanwhile
- * runs it again, or with `whilePending="ignore"` is ignored while the Button is `aria-disabled`
- * (conventions 2.5.1). With a function
+ * that runs `action` in its own transition, with `data-pending` while it runs. A click while the
+ * action's promise is unsettled is ignored and the Button is `aria-disabled`, unless
+ * `whilePending` is `"run"` (conventions 2.5.1). With a function
  * `formAction` it is a form submitter, pending from its own submission until the form's
  * submissions have all finished. Inside a
  * `Toolbar.Root` a disabled Button stays focusable (`aria-disabled`).
@@ -196,9 +197,7 @@ export function Button({
       : resolvedType;
   const browserRun =
     clickType !== "button" || rest.commandfor !== undefined || rest.popoverTarget !== undefined;
-  // Button is the fully user-owned trigger: every activation runs unless the consumer opts in
-  // (conventions 2.5.1, design 18).
-  const trigger = usePureTrigger({ part: "Button", whilePending, defaultWhilePending: "run" });
+  const trigger = usePureTrigger({ part: "Button", whilePending });
   // The key of a string `transition` (conventions 5.1, "The instance type").
   const id = useId();
   const instanceType = useMemo(() => instanceTransitionType(id), [id]);
@@ -265,9 +264,9 @@ export function Button({
       // `undefined` (not `false`) when enabled or in the focusable branch, so the owned key
       // removes a render element's `disabled` too.
       disabled: disabledProps.disabled === true ? true : undefined,
-      // `aria-disabled` while pending only when ignoring: a Button that still acts is not
-      // unavailable (3.6). Native `disabled` wins over it. Both channels' pending.
-      ...trigger.pendingProps(disabledProps, pending),
+      // `aria-disabled` only while ignoring: a Button that still acts is not unavailable (3.6).
+      // Native `disabled` wins over it. Of both channels; the form's has only its status.
+      ...trigger.pendingProps(disabledProps, pending, trigger.awaiting || formPending),
       "data-disabled": dataAttr(disabled),
       // Never reached while unavailable (disabled, or ignoring while pending): the merge then
       // leaves `cancelClick` as the element's only `onClick` (conventions 3.6.2).
@@ -281,23 +280,27 @@ export function Button({
         }
         const details: ButtonActionDetails = createActionDetails(event.nativeEvent, {});
         // Ignored while pending (`"ignore"` only): do not navigate, submit or run a command either.
-        trigger.runActivation(event, async () => {
+        trigger.runActivation(event, () => {
           // `fsui-button` (conventions 5.3) and this Button's instance type, the key of a string
           // `transition` (5.1), in the sync prefix like every other emission.
           addTransitionTypes(instanceType);
-          await callAction("Button", details, action);
+          const settled = callAction("Button", details, action);
           // react-dom 19.3 queues a transition's types on a root only while that root has a
           // transition-lane update pending (`queueTransitionTypes`); at the end of the sync
           // prefix it has none (the `pending` flip is sync and its reset is scheduled after),
           // so an action that schedules no transition update of its own would end in a commit
           // without the type. Naming it again while the action is still entangled queues it on
           // the pending reset, the commit that ends the action (conventions 5.5).
-          startTransition(() => addTransitionTypes(instanceType));
+          const nameAgain = () => startTransition(() => addTransitionTypes(instanceType));
+          // No promise for a synchronous action: the Button would ignore clicks for it (2.5.1).
+          if (settled !== undefined) return settled.then(nameAgain);
+          queueMicrotask(nameAgain);
+          return undefined;
         });
       },
     },
     unavailable: avail.unavailable,
-    // Ignoring while pending (conventions 2.5.1, 3.6.2): the run's in-flight counter, or for a
+    // Ignoring while pending (conventions 2.5.1, 3.6.2): the unsettled promise, or for a
     // function `formAction` React's form status (design 6.2), so a held-commit window still
     // accepts an `action` click (design 5.2).
     ignoresNow: ignoring ? () => formPending || trigger.ignoresNow() : undefined,

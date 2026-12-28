@@ -51,7 +51,7 @@ describe('useActionTrigger: ignoreWhilePending: true (whilePending="ignore")', (
     let again!: boolean;
     act(() => {
       started = hook().run(work, then);
-      // Same task: React's `pending` is still the stale `false`, the in-flight counter is not.
+      // Same task: React's `pending` is still the stale `false`, the counter of unsettled promises is not.
       again = hook().run(work, then);
     });
     expect(started).toBe(true);
@@ -89,6 +89,58 @@ describe('useActionTrigger: ignoreWhilePending: true (whilePending="ignore")', (
       again = hook().run(() => undefined);
     });
     expect(again).toBe(true);
+  });
+});
+
+// #329, conventions 2.5.1: only an unsettled promise is waited for, and `awaiting` is its
+// rendered form, which does not wait for a commit that something else holds.
+describe("useActionTrigger: awaiting", () => {
+  it("a work that returns no promise is never waited for, also in the same task", async () => {
+    const { hook } = setup({ ignoreWhilePending: true });
+    const seen: boolean[] = [];
+    const work = vi.fn();
+    await act(async () => {
+      for (let i = 0; i < 3; i++) hook().run(work);
+      seen.push(hook().ignoresNow());
+    });
+    expect(work).toHaveBeenCalledTimes(3);
+    expect(seen).toEqual([false]);
+    expect(hook().awaiting).toBe(false);
+  });
+
+  it("is true while a promise is unsettled and false once it settled, under a held commit too", async () => {
+    const { hook } = setup({ ignoreWhilePending: true });
+    const other = setup();
+    const mine = deferred();
+    const held = deferred();
+    act(() => {
+      other.hook().run(() => held.promise);
+    });
+    act(() => {
+      hook().run(() => mine.promise);
+    });
+    expect(hook().awaiting).toBe(true);
+    expect(hook().ignoresNow()).toBe(true);
+    await act(async () => mine.resolve());
+    expect(hook().pending).toBe(true);
+    expect(hook().awaiting).toBe(false);
+    expect(hook().ignoresNow()).toBe(false);
+    await act(async () => held.resolve());
+    expect(hook().pending).toBe(false);
+  });
+
+  it("overlapping runs: true until the last promise settled, a rejected one included", async () => {
+    const errors = errorProbe();
+    const { hook } = setup({ ignoreWhilePending: false }, errors);
+    const runs = [deferred(), deferred()];
+    act(() => {
+      for (const run of runs) hook().run(() => run.promise);
+      hook().run(() => undefined);
+    });
+    await act(async () => runs[1]!.reject(new Error("x")));
+    expect(hook().awaiting).toBe(true);
+    await act(async () => runs[0]!.resolve());
+    expect(hook().awaiting).toBe(false);
   });
 });
 

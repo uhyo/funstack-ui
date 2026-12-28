@@ -12,7 +12,13 @@ import { getAXNodes } from "../__tests__/ax-tree.js";
 import { onCleanup } from "../__tests__/browser-helpers.js";
 import { user } from "../__tests__/browser-user.js";
 import { browserName, supportsAriaNotify } from "../__tests__/engine.js";
-import { deferred, expectNotPending, expectPending, flushTasks } from "../__tests__/helpers.js";
+import {
+  deferred,
+  expectNotPending,
+  expectPending,
+  flushTasks,
+  hydrateFromServer,
+} from "../__tests__/helpers.js";
 import type { Deferred } from "../__tests__/helpers.js";
 import { Field } from "../field/index.js";
 import { Form } from "./index.js";
@@ -180,6 +186,47 @@ describe("Form: editing while the submission is in flight", () => {
     expect(screen.queryByTestId("error")).toBeNull();
     expect(email().value).toBe("a@b.cx");
     expect(email().validationMessage).toBe("");
+  });
+});
+
+describe("Form: a duplicate submission (field-form.md 3.6, #329)", () => {
+  function SaveForm({ action }: { action: (formData: FormData) => Promise<void> }) {
+    return (
+      <Form.Root action={action} autoReset={false} data-testid="form">
+        <input aria-label="Title" name="title" />
+        <Form.Submit>Save</Form.Submit>
+      </Form.Root>
+    );
+  }
+  const save = () => screen.getByRole("button", { name: "Save" });
+
+  it("clicked before hydration: React replays the submission, and a click meanwhile is ignored", async () => {
+    const d = deferred();
+    const action = vi.fn<(formData: FormData) => Promise<void>>(() => d.promise);
+    onCleanup(() => {
+      delete (document as Document & { $$reactFormReplay?: unknown }).$$reactFormReplay;
+    });
+    await hydrateFromServer(<SaveForm action={action} />, {
+      flush: () => flushTasks(3),
+      mutate: (container) => {
+        // The inline script of React's server renderer; `innerHTML` does not run it.
+        const inert = container.querySelector("script")!;
+        const script = document.createElement("script");
+        script.textContent = inert.textContent;
+        inert.replaceWith(script);
+        container.querySelector("button")!.click();
+        script.replaceWith(inert);
+      },
+    });
+    await expect.poll(() => action.mock.calls.length).toBe(1);
+    await expect.poll(() => save().hasAttribute("data-pending")).toBe(true);
+    await user.click(save());
+    await flushTasks(3);
+    expect(action).toHaveBeenCalledTimes(1);
+    await act(async () => d.resolve());
+    await expect.poll(() => save().hasAttribute("data-pending")).toBe(false);
+    await user.click(save());
+    expect(action).toHaveBeenCalledTimes(2);
   });
 });
 

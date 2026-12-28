@@ -9,22 +9,18 @@ import type { ActionTrigger } from "./use-action-trigger.js";
 export interface PureTriggerOptions {
   /** The public part name (`"Menu.Item"`), for the error report (conventions 2.4.3). */
   readonly part: string;
-  /** The part's `whilePending` prop. */
-  readonly whilePending: WhilePending | undefined;
   /**
-   * The part's default when `whilePending` is omitted, which follows who owns the action
-   * (conventions 2.5.1): `"run"` for `Button`, `"ignore"` for a Close part, by `closeOnActivate`
-   * for `Menu.Item` / `Toast.Action`. A closing part without an `action` of its
-   * own passes `whilePending: "run"` instead: nothing of its own is in flight to ignore, so it
-   * shows `data-pending` while the close waits but never the pending `aria-disabled`.
+   * The part's `whilePending` prop; `"ignore"` when omitted, on every part (conventions 2.5.1). A
+   * closing part without an `action` passes `"run"`: its click is the close, which a promise of an
+   * `action` it had a moment ago must not hold back.
    */
-  readonly defaultWhilePending: WhilePending;
+  readonly whilePending: WhilePending | undefined;
   /** The overlay's open generation, for a `then` that closes it (`useActionTrigger`). */
   readonly openGeneration?: (() => number) | undefined;
 }
 
 export interface PureTrigger extends ActionTrigger {
-  /** The resolved `whilePending` is `"ignore"`: a run while one is in flight starts nothing. */
+  /** The resolved `whilePending` is `"ignore"`: a run during an unsettled one starts nothing. */
   readonly ignoring: boolean;
   /**
    * `run`, and `preventDefault()` on the activation when it was ignored, so an ignored click
@@ -37,39 +33,42 @@ export interface PureTrigger extends ActionTrigger {
   ) => void;
   /**
    * The owned pending keys (conventions 3.6): `aria-disabled` from the part's disabled branch
-   * merged with `pending && ignoring` (`pendingAriaDisabled`: native `disabled` wins), and
-   * `data-pending`. `pending` defaults to this hook's own; `Button` passes its own merged with
-   * its form-channel pending.
+   * merged with `awaiting && ignoring` (`pendingAriaDisabled`: native `disabled` wins), and
+   * `data-pending` from `pending`. Two things: a synchronous action whose content is loading is
+   * pending and not ignoring. Both default to this hook's own; a part with another source of
+   * pending (`Button`'s form channel, a Close part's owner) passes the merged value.
    */
   readonly pendingProps: (
     disabledProps: DisabledButton["props"],
     pending?: boolean,
+    awaiting?: boolean,
   ) => { "aria-disabled": true | undefined; "data-pending": "" | undefined };
 }
 
 /**
  * The `whilePending` wiring of a pure trigger (`Button`, `Dialog.Close` / `Popover.Close`,
- * `Menu.Item`, `Toast.Action`; conventions 2.5.1 and 3.6): resolves the part's default, passes
- * `ignoreWhilePending` to `useActionTrigger`, and renders `aria-disabled` while pending if and
- * only if the part is ignoring, plus `data-pending`.
+ * `Menu.Item`, `Toast.Action`; conventions 2.5.1 and 3.6): resolves the default, passes
+ * `ignoreWhilePending` to `useActionTrigger`, and renders `aria-disabled` if and only if the part
+ * ignores activations now, plus `data-pending`.
  */
 export function usePureTrigger(options: PureTriggerOptions): PureTrigger {
-  const ignoring = (options.whilePending ?? options.defaultWhilePending) === "ignore";
-  const { pending, run, ignoresNow } = useActionTrigger({
+  const ignoring = (options.whilePending ?? "ignore") === "ignore";
+  const { pending, awaiting, run, ignoresNow } = useActionTrigger({
     part: options.part,
     openGeneration: options.openGeneration,
     ignoreWhilePending: ignoring,
   });
   return {
     pending,
+    awaiting,
     run,
     ignoresNow,
     ignoring,
     runActivation: (event, work, then) => {
       if (!run(work, then)) event.preventDefault();
     },
-    pendingProps: (disabledProps, shown = pending) => ({
-      "aria-disabled": pendingAriaDisabled(disabledProps, shown && ignoring),
+    pendingProps: (disabledProps, shown = pending, waiting = awaiting) => ({
+      "aria-disabled": pendingAriaDisabled(disabledProps, waiting && ignoring),
       "data-pending": dataAttr(shown),
     }),
   };

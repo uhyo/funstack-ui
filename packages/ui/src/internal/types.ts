@@ -149,16 +149,17 @@ export interface EventLogEntry {
 
 /**
  * What a pure trigger (`Button`, `Dialog.Close`, `Popover.Close`, `Menu.Item`, `Toast.Action`)
- * does with an activation that arrives while its own action is pending (conventions 2.5.1):
+ * or a `Form.Root` does with an activation (a submission) that arrives while its own action is
+ * pending (conventions 2.5.1):
  *
  * - `"run"`: the activation runs the action again, in the same transition; the part shows
  *   `data-pending` until every run has settled and is never `aria-disabled` because of pending.
  * - `"ignore"`: the activation starts nothing and its default action (a link's navigation, a
- *   form submission, a command) is cancelled; the part renders `aria-disabled="true"` while
- *   pending.
+ *   form submission, a command) is cancelled; the part renders `aria-disabled="true"`
+ *   meanwhile (for a form, its `Form.Submit`).
  *
- * The default depends on the part: `"run"` where the action is the user's alone (`Button`),
- * `"ignore"` where the library closes something after it (a Close part, a closing menu item).
+ * `"ignore"` is the default everywhere. It applies only while a promise the action returned is
+ * unsettled: a synchronous action is never ignored.
  */
 export type WhilePending = "run" | "ignore";
 

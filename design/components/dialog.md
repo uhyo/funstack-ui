@@ -908,7 +908,7 @@ export interface DialogCloseProps
    */
   action?: Action<[details: DialogCloseActionDetails]>;
   /**
-   * What a click does while this part's `action` is pending. `"ignore"`: nothing (the click is
+   * What a click does while the promise of this part's `action` is unsettled. `"ignore"`: nothing (the click is
    * cancelled, `aria-disabled="true"` meanwhile). `"run"`: the action runs again; the dialog
    * still closes once. No effect without `action` (no `aria-disabled` either; the part still
    * shows `data-pending` while its close waits). Conventions 2.5.1 (#146).
@@ -973,10 +973,10 @@ Root's dispatch until that commit, as for every Root dispatch (4.2). Dim the dia
 **`whilePending`** (conventions 2.5.1). `Dialog.Close` is a part whose activation the library
 owns (it closes the dialog with no user code), so the default is `"ignore"`, also for a Close
 that is given an `action` (mixed ownership: the consumer's function, then the library's close):
-a repeated click, Enter or Space while the Close's own action is pending is ignored (the click
-is `preventDefault()`ed) and the button renders `aria-disabled="true"` for as long as it shows
-`data-pending`, which spans the action and the close commit (not while natively disabled,
-conventions 1.2). Without `action` the prop has no effect: a repeated click finds `false`
+a repeated click, Enter or Space is ignored (the click is `preventDefault()`ed) while the promise
+of the Close's own action is unsettled and while the close after it is pending, and the button
+renders `aria-disabled="true"` for that time (not while natively disabled, conventions 1.2). A
+close that is refused or fails ends it, and the next click runs the action again. Without `action` the prop has no effect: a repeated click finds `false`
 already intended and does nothing. With `whilePending="run"` every click runs the action again
 in the part's transition: `data-pending` until every run has settled, **no** `aria-disabled`
 from pending. The close is requested once, when the last run in flight settles, and only if the
@@ -1584,7 +1584,17 @@ completion; `closeOnSettle` and the flag only decide whether the Form closes aft
 
 An action that throws is caught by the `Form.Root` the part renders (conventions 2.7): the
 dialog stays open with its values and the error is reported (conventions 2.4). With overlapping
-submissions the newest one decides. A component or function `render` draws its own form, so it
+submissions (`whilePending="run"`) the newest one decides.
+
+The form ignores a duplicate submit (`Form.Root`'s `whilePending`, field-form.md 3.6), with no
+prop here: pass `render={<Form.Root whilePending="run" />}` to change it. A submit with other data
+overlaps, and the dialog closes after the newest one, with the `value` of its submitter. Which
+submission is the newest is the `Form.Root`'s to say (`newestSubmission` of its context): a
+duplicate it ignored and a submit that the consumer's `onSubmit` vetoed change neither the
+`returnValue` nor the "closed since the submit" test, which compares the submission at the
+dialog's last close with the one that settles.
+
+A component or function `render` draws its own form, so it
 must render a `Form.Root` for this (a development error says so if it does not); a `<form>`
 element is replaced by one. `<Form.Root render={<Dialog.Form />}>` with one `action` is one
 Form.Root, not two: the part finds the outer one through a context that holds its `action`. That

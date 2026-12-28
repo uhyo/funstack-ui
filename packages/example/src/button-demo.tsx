@@ -15,14 +15,15 @@ function CounterDemo() {
   const [count, setCount] = useState(0);
   return (
     <section>
-      <h3>Every click runs (the default)</h3>
+      <h3>whilePending="run": every click runs</h3>
       <p>
-        Click several times quickly: every click runs the action. The button shows{" "}
+        Click several times quickly: every click runs the async action. The button shows{" "}
         <code>data-pending</code> until the last run settles and is never <code>aria-disabled</code>{" "}
         meanwhile.
       </p>
       <Button
         className="btn"
+        whilePending="run"
         action={async () => {
           await fakeCall("+1");
           startTransition(() => setCount((c) => c + 1));
@@ -40,14 +41,13 @@ function SaveDemo() {
   const [saved, setSaved] = useState(0);
   return (
     <section>
-      <h3>whilePending="ignore": one save at a time</h3>
+      <h3>One save at a time (the default)</h3>
       <p>
         Click several times quickly: the action runs once. The button is <code>aria-disabled</code>{" "}
         and <code>data-pending</code> while it runs and keeps focus.
       </p>
       <Button
         className="btn"
-        whilePending="ignore"
         action={async () => {
           startTransition(() => setCalls((c) => c + 1));
           await fakeCall("save");
@@ -97,7 +97,6 @@ function FormDemo() {
         <Form.Submit className="btn">Publish</Form.Submit>{" "}
         <Button
           className="btn"
-          whilePending="ignore"
           formAction={async (data: FormData) => {
             await fakeCall(`save draft ${String(data.get("title"))}`);
             record("draft saved");
@@ -107,7 +106,6 @@ function FormDemo() {
         </Button>{" "}
         <Button
           className="btn"
-          whilePending="ignore"
           formAction={async () => {
             await fakeCall("discard", { ms: 1500 });
             record("discarded");

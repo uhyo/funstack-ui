@@ -946,7 +946,7 @@ both resolve → committed [] (latest wins)
 
 `Button`'s own rule (`button.md` 5 and 18): with `whilePending="run"` both runs
 execute and `data-pending` stays until both settle; with the default `"ignore"` the second click
-is dropped and the button renders `aria-disabled="true"` while pending. No optimistic state
+is dropped and the button renders `aria-disabled="true"` until the action's promise settles. No optimistic state
 (nothing to show).
 
 ### 11.6 Dependent content that suspends

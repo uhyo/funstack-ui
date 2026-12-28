@@ -218,10 +218,10 @@ Rules:
 - the toast is **not** optimistically removed: a failed Undo must leave the toast on screen;
 - parts are never *natively* disabled while pending (conventions 3.6).
 
-**`whilePending`** (conventions 2.5.1) says what a second click does while the Action's own run
-is pending. The default is `"ignore"` (#329), whatever `closeOnActivate` says: one Undo, one
+**`whilePending`** (conventions 2.5.1) says what a second click does while the promise of the
+Action's own run is unsettled. The default is `"ignore"` (#329), whatever `closeOnActivate` says: one Undo, one
 Retry at a time. Under `"ignore"` the second click is `preventDefault()`ed and the Action
-renders `aria-disabled="true"` while it shows `data-pending` (not while natively disabled:
+renders `aria-disabled="true"` for that time (not while natively disabled:
 native `disabled` wins, conventions 1.2). Under `"run"`: `data-pending` on the Action and the
 Root and the paused timer last until every run has settled, no `aria-disabled` from pending;
 with `closeOnActivate` the toast closes once, when the last run in flight settles, and only if

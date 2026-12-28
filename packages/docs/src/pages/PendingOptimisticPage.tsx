@@ -190,42 +190,33 @@ export function PendingOptimisticPage() {
         <a href="/concepts/action-props#overlapping-actions">Overlapping actions</a>.
       </p>
       <p>
-        A <a href="#pure-trigger">pure trigger</a> has no value to change. Its{" "}
-        <code>whilePending</code> prop decides what a second click, Enter or Space does while its
-        own action is pending:
+        A <a href="#pure-trigger">pure trigger</a> has no value to change. It ignores a second
+        click, Enter or Space while the promise of its own action has not settled, so a double click
+        on Save saves once. The <code>whilePending</code> prop changes this:
       </p>
       <ul>
+        <li>
+          <code>{'"ignore"'}</code>, the default, drops the activation and cancels its default
+          action, such as a link's navigation or a form submission. The part has{" "}
+          <code>{'aria-disabled="true"'}</code> meanwhile, so a screen reader announces it as
+          unavailable.
+        </li>
         <li>
           <code>{'"run"'}</code> runs the action again. The part shows <code>data-pending</code>{" "}
           until every run has settled. It does not get <code>aria-disabled</code>, because it still
           acts.
         </li>
-        <li>
-          <code>{'"ignore"'}</code> drops the activation and cancels its default action, such as a
-          link's navigation or a form submission. The part has <code>{'aria-disabled="true"'}</code>{" "}
-          for as long as it has <code>data-pending</code>, so a screen reader announces it as
-          unavailable.
-        </li>
       </ul>
-      <p>The default depends on whether the library does something after your action:</p>
-      <ul>
-        <li>
-          <strong>
-            <code>{'"run"'}</code> when it does not.
-          </strong>{" "}
-          For example, a <code>Button</code> runs your action on every click, because only you know
-          whether two overlapping runs are a mistake, as for Save, or the point, as for a counter.
-        </li>
-        <li>
-          <strong>
-            <code>{'"ignore"'}</code> when it closes something.
-          </strong>{" "}
-          For example, a <code>Dialog.Close</code> closes its dialog, a <code>Menu.Item</code> its
-          menu and a <code>Toast.Action</code> its toast. The first click already leads to that
-          close, so a second one is dropped. If you turn the close off with{" "}
-          <code>{"closeOnActivate={false}"}</code>, the default is <code>{'"run"'}</code> again.
-        </li>
-      </ul>
+      <p>
+        Only a promise is waited for. A synchronous action runs on every click, also while the
+        content that it changed is loading. The part then has <code>data-pending</code>, but not{" "}
+        <code>aria-disabled</code>.
+      </p>
+      <p>
+        A <code>Form.Root</code> has the same prop, for a second submit with the same data. A submit
+        with changed data always runs (
+        <a href="/components/field#form-root-while-pending">Form.Root</a>).
+      </p>
       <p>
         A closing part with <code>{'whilePending="run"'}</code> closes once, when its last run has
         settled. It closes only if the latest run resolved. In either mode, a rejection leaves the
@@ -234,11 +225,12 @@ export function PendingOptimisticPage() {
       <p>No part is ever natively disabled while pending, so focus stays where it is.</p>
       <ConceptExample component="Button" href="/components/button">
         <p>
-          A counter needs every click. A Save must not run twice, so it opts in to{" "}
-          <code>{'"ignore"'}</code>:
+          A Save must not run twice, and does not. An async action that needs every click says so
+          with <code>{'"run"'}</code>:
         </p>
-        <CodeBlock>{`<Button action={async () => { await incrementOnServer(); }}>+1</Button>  // every click runs
-<Button action={save} whilePending="ignore">Save</Button>                // one save at a time`}</CodeBlock>
+        <CodeBlock>{`<Button action={save}>Save</Button>                          // one save at a time
+<Button action={() => setCount((c) => c + 1)}>+1</Button>    // synchronous: every click runs
+<Button action={addJob} whilePending="run">Add job</Button>  // async, and every click runs`}</CodeBlock>
         <p>
           With <code>{'"run"'}</code>, the runs overlap. Each run that rejects reports its error to
           the <a href="/concepts/action-errors">ActionErrorProvider</a>.

@@ -1797,7 +1797,7 @@ const PENDING_ROWS: readonly PendingRow[] = [
     name: 'Button whilePending="ignore"',
     mode: "ignore",
     ui: (a) => (
-      <Button whilePending="ignore" action={a.action} render={a.render} {...a.pass}>
+      <Button action={a.action} render={a.render} {...a.pass}>
         Pay
       </Button>
     ),
@@ -1806,7 +1806,7 @@ const PENDING_ROWS: readonly PendingRow[] = [
     name: "Button (run)",
     mode: "run",
     ui: (a) => (
-      <Button action={a.action} render={a.render} {...a.pass}>
+      <Button whilePending="run" action={a.action} render={a.render} {...a.pass}>
         Pay
       </Button>
     ),

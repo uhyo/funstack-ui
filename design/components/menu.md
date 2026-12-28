@@ -317,7 +317,7 @@ the action runs with `data-pending` and the menu stays.
 
 **`whilePending`** (conventions 2.5.1) says what a second activation (click, Enter, Space)
 does while the item's own action is pending. The default is `"ignore"` (#329), whatever
-`closeOnActivate` says; it applies only while a promise the action returned is unsettled, so a
+`closeOnActivate` says; it applies only while a promise the action returned, or the menu close after it, is unsettled, so a
 synchronous keep-open item (a zoom step) runs on every activation. Under
 `"ignore"` the activation is dropped (the event is `preventDefault()`ed) and the item renders
 `aria-disabled="true"` meanwhile; `data-disabled` and `state.disabled` are
@@ -329,18 +329,12 @@ keys on **`data-disabled`** (the `disabled` prop), not on `aria-disabled`, so a 
 still an enabled item for the open focus.
 
 ```tsx
-<Menu.Item action={archive}>Archive</Menu.Item>                                 // "ignore": one run, then the menu closes
-<Menu.Item closeOnActivate={false} action={zoomIn}>Zoom in</Menu.Item>          // "run": every activation counts
-<Menu.Item closeOnActivate={false} action={refresh} whilePending="ignore">Refresh</Menu.Item>
+<Menu.Item action={archive}>Archive</Menu.Item>                                 // one run, then the menu closes
+<Menu.Item closeOnActivate={false} action={zoomIn}>Zoom in</Menu.Item>          // synchronous: every activation counts
+<Menu.Item closeOnActivate={false} action={refresh}>Refresh</Menu.Item>        // one refresh at a time
 <Menu.Item action={log} whilePending="run">Log</Menu.Item>                      // runs again; the menu closes once
 ```
 
-- **`closeOnActivate` (the default): `"ignore"`.** A resolved run makes the library close the
-  menu and the item leaves with it; there is nothing to count and a second Enter can only repeat
-  the side effect.
-- **`closeOnActivate={false}`: `"run"`.** The library does nothing but run the consumer's
-  function, so the item is a `Button` that lives in a menu, and takes `Button`'s default. This
-  is the counter case #146 was raised for.
 - In `"run"` mode the item renders `data-pending` until every run has settled and **no**
   `aria-disabled` from pending (`aria-disabled` is then the `disabled` prop alone); a closing
   item requests the close once, when the last run in flight settles, and only if the latest run
@@ -564,10 +558,9 @@ export interface MenuItemProps
   /** Close the whole menu once `action` settles. Default `true`. */
   closeOnActivate?: boolean;
   /**
-   * What an activation does while this item's `action` is pending. `"ignore"`: nothing (the
-   * event is cancelled, `aria-disabled="true"` meanwhile). `"run"`: the action runs again.
-   * Conventions 2.5.1 (#146). Default (user decision; conventions resolved question 44):
-   * `"ignore"` when `closeOnActivate`, `"run"` with `closeOnActivate={false}`.
+   * What an activation does while the promise of this item's `action` is unsettled. `"ignore"`:
+   * nothing (the event is cancelled, `aria-disabled="true"` meanwhile). `"run"`: the action runs
+   * again. Conventions 2.5.1 (#146, #329). Default `"ignore"`.
    */
   whilePending?: WhilePending;
   /** `aria-disabled`: focusable, skipped by nothing, never activates. */
@@ -594,7 +587,7 @@ call `open`), not the handler of a Trigger composed with it
 no invoker: `commandfor` and `command` are removed). The click is cancelled, so a disabled
 link item does not navigate. Enter and Space on a disabled item do not click it (5.3). The
 same holds for `CheckboxItem`, `RadioItem` and `SubmenuTrigger`, and for an item that is
-ignoring while pending (`whilePending="ignore"`).
+ignoring (`whilePending`, 2.3).
 
 ### 3.5 `Menu.CheckboxItem`
 

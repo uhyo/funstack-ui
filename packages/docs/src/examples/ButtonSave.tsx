@@ -6,8 +6,8 @@ import { DemoActionErrors } from "./DemoActionErrors.js";
 import { fakeSave } from "./fake-api.js";
 
 // Three Buttons with a 1.2 s fake save. Click Save several times quickly: the action runs once
-// (the call counter, optimistic so it counts at once), because whilePending="ignore" makes the
-// Button ignore activation while its own action is pending. The second Button rejects: the
+// (the call counter, optimistic so it counts at once), because a Button ignores clicks while its
+// own action is pending. The second Button rejects: the
 // message comes from the ActionErrorProvider in DemoActionErrors. The third shows its own toast.
 export function ButtonSave() {
   const [calls, setCalls] = useState(0);
@@ -19,7 +19,6 @@ export function ButtonSave() {
       <div className="demo-row">
         <Button
           className="demo-btn"
-          whilePending="ignore"
           action={async () => {
             addCall(undefined);
             setCalls((c) => c + 1);

@@ -202,7 +202,7 @@ a bare `action` and its own transition but no state (`Button`, `Dialog.Close`, `
 `internal/action/use-step-commit.ts`):
 
 ```ts
-const { pending, run } = useActionTrigger({ openGeneration, ignoreWhilePending }); // both optional
+const { pending, awaiting, run, ignoresNow } = useActionTrigger({ openGeneration, ignoreWhilePending }); // both optional
 const started = run(() => action(details), () => close());   // `then` runs once `work` resolved, after its `await`
 if (!started) event.preventDefault();                        // ignored while pending (2.5.1)
 ```
@@ -215,18 +215,19 @@ if (!started) event.preventDefault();                        // ignored while pe
   `Menu.Item`): it calls the owner's request directly from the event, outside any transition
   scope, so an owner on the urgent path writes urgently. It shows the owner's `pending` for
   the request it made (`internal/action/use-owner-request.ts`: set in the event, dropped in
-  the first render where the owner is not pending). `then` of a part with an `action` runs after `work`'s `await`, where
+  the first render where the owner is not pending). A part with an `action` makes the same request
+  in `then`, and ignores activation until it ends (`isPending()`, synchronous; 2.5.1). `then` of a part with an `action` runs after `work`'s `await`, where
   React's transition scope has ended, so the same holds for its request.
 - `ignoreWhilePending` (default `false`: the hook's baseline is React's): `run` returns
   `false` and starts nothing while a promise that `work` returned is unsettled, judged by the
   hook's synchronous counter of such promises alone, not by a render value (2.5.1). A `work`
   that returned no promise is never counted, whatever its transition is still loading. The
   hook also returns `awaiting`, an urgent state that is true while that counter is not zero
-  (written after the first `await` of the transition callback, where a `setState` is an
-  ordinary update, and when the last promise settles); `aria-disabled` reads it. The option is internal; the
+  (written in the event, after the transition callback returned (`outsideScope`), where a
+  `setState` is an ordinary update, and when the last promise settles); `aria-disabled` reads it. The option is internal; the
   public surface is the part's `whilePending` prop. The four kinds of part that have the prop
-  go through `usePureTrigger({ whilePending, defaultWhilePending, openGeneration? })`
-  (`internal/action/use-pure-trigger.ts`), which resolves `(whilePending ?? default) === "ignore"`
+  go through `usePureTrigger({ whilePending, openGeneration? })`
+  (`internal/action/use-pure-trigger.ts`), which resolves `(whilePending ?? "ignore") === "ignore"`
   per render, cancels an ignored activation (`runActivation`) and returns the owned pending
   keys (`pendingProps`: `data-pending` from `pending`, `aria-disabled` from `awaiting`, 3.6). The continuous controls
   reach `useActionTrigger` without `usePureTrigger` (through `useStepCommit`) and run every

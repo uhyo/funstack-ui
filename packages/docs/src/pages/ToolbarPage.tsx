@@ -177,7 +177,7 @@ import { Toolbar } from "@funstack/ui/toolbar";
           [
             "Enter / Space",
             "`Button`",
-            'Runs the `action`, unless the button is disabled, or pending with `whilePending="ignore"`.',
+            "Runs the `action`, unless the button is disabled, or its action is still pending.",
           ],
           [
             "A key the item handled itself",

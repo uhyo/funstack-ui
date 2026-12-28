@@ -199,7 +199,7 @@ import { Separator } from "@funstack/ui/separator";
             type: "boolean",
             default: "false",
             description:
-              "Submits the form of the Input when an edit has completed the code, right after the call of `completeAction`. Tell the user about it ([Auto-submit](#auto-submit)).",
+              "Submits the form of the Input when an edit has completed the code, right after the call of `completeAction`. Tell the user about it ([Auto-submit](#auto-submit)). A corrected code is submitted too, also while the first one is being checked.",
           },
           {
             name: "name, form",

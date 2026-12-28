@@ -86,12 +86,10 @@ export function useOverlayClose<Details extends ActionDetails>(
   // click would close the popup without running the action. It renders a plain button, and the
   // click handler is the only thing that closes it.
   const nativeCommand = action === undefined;
-  // The library owns the close, so a Close ignores clicks while pending by default (2.5.1).
-  // Without `action` there is no run of its own to guard: `"run"`, no pending `aria-disabled`.
+  // Without `action` there is no run of its own to guard: `"run"` (conventions 2.5.1).
   const trigger = usePureTrigger({
     part,
     whilePending: action === undefined ? "run" : options.whilePending,
-    defaultWhilePending: "ignore",
     openGeneration: options.openGeneration,
   });
   const request = useOwnerRequest(options.ownerPending);
@@ -132,7 +130,10 @@ export function useOverlayClose<Details extends ActionDetails>(
     // An ignored run needs no extra cancel: the click is already cancelled above.
     trigger.run(
       () => callAction(part, details, action),
-      () => options.close(native),
+      () => {
+        request.requested();
+        options.close(native);
+      },
     );
   };
 
@@ -147,10 +148,11 @@ export function useOverlayClose<Details extends ActionDetails>(
     command: nativeCommand && disabledProps.invoker && rendersButton(render) ? command : undefined,
     ...options.ownProps,
     ...(installClick && { onClick }),
-    // Exactly while `data-pending` when ignoring: a Close that will not act is unavailable to
-    // AT; one that runs again is not; native `disabled` wins. Owned, so an idle Close removes a
+    // `aria-disabled` when ignoring, while the own action's promise is unsettled and while the
+    // close after it waits: a Close that will not act is unavailable to AT; one that runs again,
+    // or that has no `action`, is not; native `disabled` wins. Owned, so an idle Close removes a
     // render element's own.
-    ...trigger.pendingProps(disabledProps.props, pending),
+    ...trigger.pendingProps(disabledProps.props, pending, trigger.awaiting || request.pending),
     "data-disabled": dataAttr(disabled),
   };
 
@@ -165,7 +167,7 @@ export function useOverlayClose<Details extends ActionDetails>(
     libraryProps,
     ref,
     unavailable: avail.unavailable,
-    // Ignoring while its own run is in flight (conventions 2.5.1, 3.6.2).
-    ignoresNow: trigger.ignoring ? trigger.ignoresNow : undefined,
+    // Ignoring while its own promise or the close after it is unsettled (conventions 2.5.1, 3.6.2).
+    ignoresNow: trigger.ignoring ? () => trigger.ignoresNow() || request.isPending() : undefined,
   });
 }

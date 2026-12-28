@@ -1,15 +1,20 @@
 "use client";
-import { useCallback, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
 import type { ComponentPropsWithRef, CSSProperties, FormEvent, ReactNode } from "react";
 import { dataAttr } from "../internal/data-attr.js";
 import { sortByDocumentOrder } from "../internal/dom-order.js";
 import { FormActionContext, FormContext } from "../internal/form/field-context.js";
-import type { FormContextValue, FormFieldRegistration } from "../internal/form/field-context.js";
+import type {
+  FormContextValue,
+  FormFieldRegistration,
+  FormSubmission,
+} from "../internal/form/field-context.js";
 import { announce } from "../internal/announce.js";
 import { FormStatusWatcher } from "../internal/form/form-status-watcher.js";
 import { outsideScope, useActionErrorReport } from "../internal/action/action-error.js";
+import { isThenable } from "../internal/action/is-thenable.js";
 import { useConnected } from "../internal/action/use-connected.js";
-import type { RenderProp, StateValue } from "../internal/types.js";
+import type { RenderProp, StateValue, WhilePending } from "../internal/types.js";
 import { useElementCheck } from "../internal/use-element-check.js";
 import { useLatest } from "../internal/use-latest.js";
 import { resolveStateValue, useRender } from "../internal/use-render.js";
@@ -43,7 +48,8 @@ export interface FormRootProps extends Omit<
    * or a client function), rendered on the form unwrapped so React's progressive enhancement is
    * kept, and run by the Form inside its own transition after hydration (no automatic reset; see
    * `autoReset`). A string is a navigating form. A submitter with its own `formAction` is left to
-   * React (automatic reset applies to it).
+   * React (automatic reset applies to it). A second submit with the same data is ignored while the
+   * first is pending (`whilePending`).
    *
    * An action that throws or rejects is reported to the nearest `ActionErrorProvider`: the form
    * keeps its values, is not reset, and no focus moves. This does not cover the function of
@@ -74,6 +80,19 @@ export interface FormRootProps extends Omit<
    * @defaultValue `true`
    */
   autoReset?: boolean;
+  /**
+   * What a submit (a click, Enter in a field, `requestSubmit()`) does when it repeats the newest
+   * submission while that one is pending: the same form data, the submitter's `name` and `value`
+   * included. `"ignore"`: nothing, the event is cancelled. `"run"`: it is submitted again. A submit
+   * with other data always runs, next to the pending one; a `useActionState` dispatch queues it.
+   *
+   * An edit of a control without a `name` counts as other data if the control fires `input`
+   * events. A submitter with its own `formAction` is React's and is never ignored here (`Button`
+   * has a `whilePending` of its own).
+   *
+   * @defaultValue `"ignore"`
+   */
+  whilePending?: WhilePending;
   /** Only with a string `action`. Owned otherwise (React's own with a function action). */
   method?: ComponentPropsWithRef<"form">["method"];
   /** Class name, or a function of the part's state that returns one. */
@@ -86,10 +105,47 @@ export interface FormRootProps extends Omit<
   render?: RenderProp<ComponentPropsWithRef<"form">, FormRootState>;
 }
 
-interface Submission {
+interface Submission extends FormSubmission {
+  /** The submission it replaced: a consumer may still veto this one. */
+  previous: Submission | null;
   /** The Form ran the action itself (`onSubmit` + its own transition). */
-  readonly intercepted: boolean;
-  readonly formData: FormData | null;
+  intercepted: boolean;
+  formData: FormData | null;
+}
+
+function newSubmission(event: SubmitEvent, previous: Submission | null): Submission {
+  const submitter = event.submitter as HTMLButtonElement | HTMLInputElement | null;
+  const value = submitter?.value ?? "";
+  return { event, value, previous, intercepted: false, formData: null };
+}
+
+/** The newest submission while it is pending: what a submit is compared with (`whilePending`). */
+interface PendingRun {
+  readonly id: number;
+  readonly data: FormData | null;
+}
+
+/** The id of a submission that React replayed at hydration; the Form's own are numbered from 1. */
+const REPLAYED = 0;
+
+/** The same entries in the same order; files by name, size, type and date, not by content. */
+function sameData(a: FormData, b: FormData): boolean {
+  const [entries, others] = [[...a], [...b]];
+  return (
+    entries.length === others.length &&
+    entries.every(([name, value], i) => {
+      const [otherName, other] = others[i]!;
+      if (name !== otherName) return false;
+      if (typeof value === "string" || typeof other === "string") return value === other;
+      return (
+        value.name === other.name &&
+        value.size === other.size &&
+        value.type === other.type &&
+        // An empty file input is a nameless empty file, dated when the data is read.
+        (value.lastModified === other.lastModified || (value.name === "" && value.size === 0))
+      );
+    })
+  );
 }
 
 /**
@@ -105,6 +161,9 @@ interface Submission {
  * `Form.Error` is mounted (design 3.7). A submission whose action threw or rejected does none of
  * this: it is reported and the form stays as it is (design 3.6).
  *
+ * A duplicate of the newest submission is cancelled while that one is pending, unless
+ * `whilePending` is `"run"` (conventions 2.5.1); a submit with other data overlaps it.
+ *
  * Owned keys (conventions 1.2): `action`, `method` (except with a string `action`), `onSubmit`,
  * `data-pending`.
  *
@@ -115,6 +174,7 @@ export function FormRoot({
   errors,
   error,
   autoReset = true,
+  whilePending = "ignore",
   method,
   className,
   style,
@@ -135,13 +195,42 @@ export function FormRoot({
   const formRef = useRef<HTMLFormElement | null>(null);
   const submission = useRef<Submission | null>(null);
   const fields = useRef(new Set<FormFieldRegistration>());
+  const isFunction = typeof action === "function";
+  const guards = isFunction && whilePending === "ignore";
   const latest = useLatest({ errors, error, autoReset, failed });
+
+  // The guard of `whilePending` (design 3.6). Written synchronously, so two submits in one task
+  // are one submission.
+  const pendingRun = useRef<PendingRun | null>(null);
+  // The user edited a control that the form data does not show (no `name`) since that submission.
+  const editedUnnamed = useRef(false);
+  const begin = (run: PendingRun): void => {
+    pendingRun.current = run;
+    editedUnnamed.current = false;
+  };
+  const release = (id: number): void => {
+    if (pendingRun.current?.id === id) pendingRun.current = null;
+  };
+  /** A submit to ignore: it repeats the newest submission, which is pending. */
+  const ignored = useLatest((event: SubmitEvent): boolean => {
+    const data = pendingRun.current?.data;
+    if (!guards || data == null || editedUnnamed.current) return false;
+    const { submitter } = event;
+    if (submitter?.hasAttribute("formaction") === true) return false;
+    return sameData(data, new FormData(event.target as HTMLFormElement, submitter));
+  });
+  // The newest submission without a promise whose transition has committed. Written in that
+  // transition, so it always commits with the form's status, also if nobody saw that one begin.
+  const [committedRun, setCommittedRun] = useState(0);
+  useLayoutEffect(() => {
+    if (committedRun > 0) release(committedRun);
+  }, [committedRun]);
   // `Form.Error` parts mounted (design 3.7 rule 3): the form-level announcement is theirs.
   const formErrorCount = useRef(0);
-  const isFunction = typeof action === "function";
 
   // A native capture listener sees every submission, React's path included (a submitter with its
-  // own `formAction`), before React's `onSubmit` runs and marks it intercepted.
+  // own `formAction`), before React's `onSubmit` runs and marks it intercepted. It also cancels an
+  // ignored one, before any other listener on the form runs.
   const checkElement = useElementCheck<HTMLFormElement>(
     isDev &&
       ((form) =>
@@ -155,41 +244,75 @@ export function FormRoot({
       checkElement?.(form);
       const onSubmit = (event: Event) => {
         if (event.target !== form) return;
-        submission.current = { intercepted: false, formData: null };
+        if (ignored.current(event as SubmitEvent)) {
+          event.preventDefault();
+          return;
+        }
+        submission.current = newSubmission(event as SubmitEvent, submission.current);
+      };
+      // `input` alone: a `change` can also come with the blur that a click on the submit button
+      // causes, for text that Enter has already submitted.
+      const onInput = ({ target }: Event) => {
+        const { name, form: owner } = target as HTMLInputElement;
+        if (!name || owner !== form) editedUnnamed.current = true;
       };
       form.addEventListener("submit", onSubmit, true);
+      form.addEventListener("input", onInput, true);
       return () => {
         form.removeEventListener("submit", onSubmit, true);
+        form.removeEventListener("input", onInput, true);
         if (formRef.current === form) formRef.current = null;
       };
     },
-    [checkElement],
+    [checkElement, ignored],
   );
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     if (typeof action !== "function") return; // a navigating form: the browser's
+    // React bubbles the submit of a form that is portalled out of this one.
+    if (event.target !== event.currentTarget) return;
     // A `render` element's own `onSubmit` (merged, it runs first) vetoed the submission
-    // (conventions: a `preventDefault()` in the consumer's handler cancels the library's work).
+    // (conventions: a `preventDefault()` in the consumer's handler cancels the library's work), or
+    // the listener above ignored it. One in flight stays the form's submission.
+    const native = event.nativeEvent as SubmitEvent;
     if (event.defaultPrevented) {
-      submission.current = null;
+      const current = submission.current;
+      if (current?.event === native) submission.current = current.previous;
       return;
     }
-    const native = event.nativeEvent as SubmitEvent;
-    const submitter = native.submitter;
+    const { submitter } = native;
+    // Only while the form is hidden (`<Activity>`, a Suspense fallback): the listener is off.
+    if (ignored.current(native)) {
+      event.preventDefault();
+      return;
+    }
     setFailed(false);
+    let current = submission.current;
+    if (current?.event !== native) submission.current = current = newSubmission(native, null);
+    current.previous = null; // no veto can come any more
     // A per-button action: React's own path (and its automatic reset).
     if (submitter?.hasAttribute("formaction") === true) return;
     // react-dom now skips its action run and its reset, and still starts the form's status.
     event.preventDefault();
     const formData = new FormData(event.currentTarget, submitter);
-    submission.current = { intercepted: true, formData };
+    current.intercepted = true;
+    current.formData = formData;
     const id = ++latestRun.current;
+    begin({ id, data: formData });
     const run = async (later: (run: () => void) => void): Promise<void> => {
       try {
-        await action(formData);
+        const result = action(formData);
+        if (isThenable(result)) {
+          await result;
+          release(id);
+        } else {
+          // A `useActionState` dispatch returns nothing: its work is this transition's.
+          setCommittedRun(id);
+        }
       } catch (error) {
         // Reported, whichever submission it was, and not rethrown (conventions 2.4, 2.7).
         later(() => {
+          release(id);
           if (id === latestRun.current) setFailed(true);
           report(error);
         });
@@ -208,8 +331,7 @@ export function FormRoot({
   // The settle (design 3.2): the form's status went `true → false`. The Fields rendered the
   // result's errors in that commit; this effect runs after it.
   const onSettled = useCallback(() => {
-    const settled = submission.current;
-    submission.current = null;
+    release(REPLAYED);
     const form = formRef.current;
     if (form === null) return;
     const { errors, error, autoReset, failed } = latest.current;
@@ -242,13 +364,21 @@ export function FormRoot({
     }
     // No focus move for a form-level error (3.7 rule 4): it is announced on the form.
     announce(form, formMessages);
-    if (autoReset && settled?.intercepted === true && !hasFormError(errors, error)) form.reset();
+    if (autoReset && submission.current?.intercepted === true && !hasFormError(errors, error)) {
+      form.reset();
+    }
   }, [latest]);
 
-  const submittedData = useCallback(() => {
-    const current = submission.current;
-    return current?.intercepted === true ? current.formData : null;
+  // A status that no submit event of this Form began: React replays a submission made before
+  // hydration without one. Its promise is React's, so it is over when the status ends.
+  const onPendingChange = useCallback((next: boolean, data: FormData | null) => {
+    setStatusPending(next);
+    if (next && submission.current === null) begin({ id: REPLAYED, data });
   }, []);
+
+  const submittedData = useCallback(() => submission.current?.formData ?? null, []);
+
+  const newestSubmission = useCallback(() => submission.current, []);
 
   const refreshFields = useCallback((source: FormFieldRegistration | null) => {
     for (const field of fields.current) if (field !== source) field.refresh();
@@ -272,8 +402,18 @@ export function FormRoot({
       submittedData,
       refreshFields,
       failed,
+      newestSubmission,
     }),
-    [errors, formMessages, registerFormError, registerField, submittedData, refreshFields, failed],
+    [
+      errors,
+      formMessages,
+      registerFormError,
+      registerField,
+      submittedData,
+      refreshFields,
+      failed,
+      newestSubmission,
+    ],
   );
 
   const state: FormRootState = { pending };
@@ -290,7 +430,7 @@ export function FormRoot({
             of this form with the same action, is a form of its own. */}
         <FormActionContext value={null}>{resolveStateValue(children, s)}</FormActionContext>
         {isFunction && (
-          <FormStatusWatcher onPendingChange={setStatusPending} onSettled={onSettled} />
+          <FormStatusWatcher onPendingChange={onPendingChange} onSettled={onSettled} />
         )}
       </>
     ),

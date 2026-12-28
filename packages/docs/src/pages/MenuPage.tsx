@@ -124,9 +124,10 @@ export function MenuPage() {
         old state.
       </p>
       <p>
-        While the action is pending, a second click on the item does nothing. An item with{" "}
-        <code>{"closeOnActivate={false}"}</code> differs: it runs the action on every click, because
-        a "Zoom in" item must count each one. <code>whilePending</code> changes either default.
+        While the promise of the action has not settled, a second click on the item does nothing. A
+        synchronous action runs on every click, so a "Zoom in" item with{" "}
+        <code>{"closeOnActivate={false}"}</code> counts each one. To run an async action on every
+        click too, set <code>{'whilePending="run"'}</code>.
       </p>
       <p>
         To close the menu at once and work in the background, do not return the promise:{" "}
@@ -399,9 +400,9 @@ export function MenuPage() {
           {
             name: "whilePending",
             type: '"run" | "ignore"',
-            default: '"ignore", or "run" with closeOnActivate={false}',
+            default: '"ignore"',
             description:
-              'What a second activation does while this item\'s `action` is pending. With `"ignore"`, nothing: the event is cancelled, and the item has `aria-disabled="true"`. With `"run"`, the action runs again, and the menu closes when the last run has settled, if the latest run resolved. No effect without an `action`. See [A second click while pending](/concepts/pending-and-optimistic#second-click).',
+              'What a second activation does while the promise of this item\'s `action` has not settled. With `"ignore"`, nothing: the event is cancelled, and the item has `aria-disabled="true"`. With `"run"`, the action runs again, and the menu closes when the last run has settled, if the latest run resolved. No effect without an `action`. See [A second click while pending](/concepts/pending-and-optimistic#second-click).',
           },
         ]}
       />

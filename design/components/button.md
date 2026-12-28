@@ -26,9 +26,9 @@ Moved to `design/CHANGELOG.md` (part "button.md"). Not part of the contract: the
 | --- | --- | --- |
 | 1 | Anatomy | One plain component, `Button` (`@funstack/ui/button`), a `<button type="button">` by default; `render` allowed (`<a href>` included). No parts, no `.Root`. |
 | 2 | Action | Bare `action(details)` in the Button's own transition through `useActionTrigger` (conventions 3.4). `data-pending` / `state.pending` while it runs. Without `action` the Button is a plain native button (a `formAction` submitter, an Invoker Command, a link). |
-| 3 | Re-entry | The prop **`whilePending`** (`"run"` \| `"ignore"`, section 18). Default **`"ignore"`** (#329): a click, Enter or Space while a promise the Button's own `action` returned (or its own `formAction` submission) is unsettled starts nothing and is `preventDefault()`ed, so a link does not navigate, a form does not submit and a command does not run twice. The guard is the Button's **own synchronous in-flight counter only** (section 5.2; the rendered `pending` is not a guard source). |
+| 3 | Re-entry | The prop **`whilePending`** (`"run"` \| `"ignore"`, section 18). Default **`"ignore"`** (#329): a click, Enter or Space while a promise the Button's own `action` returned (or its own `formAction` submission) is unsettled starts nothing and is `preventDefault()`ed, so a link does not navigate, a form does not submit and a command does not run twice. The guard is the Button's **own synchronous counter of unsettled promises only** (section 5.2; the rendered `pending` is not a guard source). |
 | 4 | AT state while pending | Under `whilePending="ignore"`, while a promise of the action is unsettled (not while a synchronous action's content loads, conventions 2.5.1): `aria-disabled="true"` (owned), `data-disabled` **not** set, `state.disabled` unchanged. Under `"run"`: nothing. Never native `disabled`, never `inert`, no `aria-busy`, no announcement. |
-| 5 | Library-wide rule | Every pure trigger has `whilePending`, default `"ignore"` (conventions 2.5.1; sections 16 and 18.4). `Form.Submit` has no guard of its own: the form's is `Form.Root whilePending` (section 6.4). |
+| 5 | Library-wide rule | Every pure trigger has `whilePending`, default `"ignore"` (conventions 2.5.1; sections 16 and 18.4). `Form.Submit` has no guard of its own: `Form.Root whilePending` ignores duplicates (section 6.4). |
 | 6 | `type` | Default `"button"`; `"submit"` when `formAction` is given. The Button's own `type` prop wins (`"submit"` / `"reset"` allowed); the computed value is owned on a `<button>` and on a **component** `render` element (assumed to render a `<button>`; library-wide in `rendersButton`), and omitted only for a host element of another tag (`<a href>`). `action` with a submitting `type` warns in development. |
 | 7 | `formAction` | First-class pass-through with **per-submitter pending**: latched once `useFormStatus().pending && status.action === <the function this Button submitted with>` has rendered, held until the form status is idle (6.2, #154). `action` and `formAction` together is a development error. Progressive enhancement is React's (a Server Function submits before hydration). |
 | 8 | `disabled` | Native `disabled` (owned) plus `data-disabled`, like `Dialog.Close` / `Form.Submit`. `focusableWhenDisabled` renders `aria-disabled="true"` instead (Base UI's name); it is implied `true` inside a `Toolbar.Root` (APG Toolbar). A host element of another tag (`<a href>`) and a component `render` whose click only the Button's handler acts on take the same `aria-disabled` branch (native `disabled` means nothing on a link and would expose an enabled link to AT). A component or host `<input>` `render` whose click the browser also acts on (a submit or reset `type`, the `formAction` default, `commandfor` / `popoverTarget`; with or without `action`) keeps native `disabled`, the only thing that stops it before hydration (conventions 1.2). Never dispatches either way; a disabled link does not navigate. Native `disabled` wins over the pending `aria-disabled`. |
@@ -248,8 +248,8 @@ export interface ButtonProps extends Omit<
    * function) or a URL, run by React instead of the form's `action` when this Button submits the
    * form. With a function, the Button is `pending` from its own submission until the form's
    * submissions have all finished (never for another submitter's alone, 6.2, #154) and defaults
-   * to `type="submit"`. A further activation meanwhile
-   * submits again unless `whilePending="ignore"` (section 18.3).
+   * to `type="submit"`. A further activation meanwhile is ignored, unless
+   * `whilePending="run"` (section 18.3).
    */
   formAction?: ComponentPropsWithRef<"button">["formAction"];
   /**
@@ -330,7 +330,7 @@ Root entry: `export { Button }` and the three types. Subpath `@funstack/ui/butto
 | `disabled` | boolean | `data-disabled` | The `disabled` prop. **Not** set by pending. |
 
 ARIA state the Button computes: `aria-disabled="true"` while `disabled && focusable`, and while
-pending (under `whilePending="ignore"`) unless natively disabled; absent otherwise. `focusable`
+it ignores activation (5.3) unless natively disabled; absent otherwise. `focusable`
 is `disabledButton(render, disabled, { handlesClick: !browserRun, alwaysFocusable:
 focusableWhenDisabled || inToolbar })` (conventions 1.2), where `browserRun` means a resolved
 `type` of `"submit"` / `"reset"` (a host `<input>` render: its own `type`) or a `commandfor` /
@@ -359,7 +359,7 @@ Owned keys (conventions 1.2; a `render` element cannot re-introduce them):
 | --- | --- | --- |
 | `type` | the Button's `type` prop, else `"submit"` with `formAction`, else `"button"` | no `render`, the function form, a host `<button>` or a **component** element (`rendersButton(render)` as amended library-wide, conventions 1.2); the key is omitted for a host element of another tag |
 | `disabled` | the prop, unless `focusable` (then `undefined`, which removes it) | always |
-| `aria-disabled` | `true` while focusable-disabled, or while pending (ignoring) and not natively disabled; `undefined` otherwise | always |
+| `aria-disabled` | `true` while focusable-disabled, or while ignoring (5.3) and not natively disabled; `undefined` otherwise | always |
 | `onClick` | the library handler (section 5.1) | always (a pass-through / render-element `onClick` runs first) |
 | `data-pending`, `data-disabled` | by presence | always |
 
@@ -375,15 +375,15 @@ CSS hooks next to the attributes: `:focus-visible`, `:hover`, `:active` (platfor
 
 ## 5. Pending and re-entry
 
-Which activations run while the Button is pending is the prop `whilePending` (section 18). The
+Which activations run while the Button's action is unsettled is the prop `whilePending` (section 18). The
 default is `"ignore"`, and it applies only while a promise the action returned is unsettled: a
 synchronous action is never ignored (conventions 2.5.1). 5.2 and 5.3 describe it.
 
 ### 5.1 The click handler
 
 ```ts
-// Never reached while disabled, nor while `ignoresNow()` is true at the click (the in-flight
-// guard of 5.2, not the rendered pending; conventions 3.6.2 rule 7): the merge then leaves
+// Never reached while disabled, nor while `ignoresNow()` is true at the click (the
+// counter of 5.2, not the rendered pending; conventions 3.6.2 rule 7): the merge then leaves
 // `cancelClick` as the element's only `onClick` (conventions 3.6.2), so a disabled link does not
 // navigate and neither a `render` element's `onClick` nor a composed Trigger's runs.
 onClick: (event) => {
@@ -405,11 +405,15 @@ action (decision 4; this is the complementary case to conventions 2.3 item 3, wh
 checkable inputs where a cancelled click reverts the DOM). The warning of 2.3 item 3 (a
 `preventDefault()` in the sync prefix) does not apply to a pure trigger: there is no DOM state to
 revert, and `details.event.preventDefault()` in the action is a legitimate way to stop a link's
-navigation or a command. `ignoring` is `(whilePending ?? "run") === "ignore"`.
+navigation or a command. `ignoring` is `(whilePending ?? "ignore") === "ignore"`.
+
+The run's work is a plain function that calls the action and returns the action's promise or
+nothing. It is never an `async` function: that would make every action look like a promise. So a
+synchronous throw is reported in the event.
 
 ### 5.2 What "ignored while pending" means
 
-Under `whilePending="ignore"`, while the Button's own run is in flight, an activation (pointer click, Enter, Space, a
+Under `whilePending="ignore"`, while a promise the Button's own action returned is unsettled, an activation (pointer click, Enter, Space, a
 programmatic `.click()`, the click an implicit form submission sends to the default button):
 
 - starts **no** second run of `action` (and sends no second submission when the pending is a
@@ -421,9 +425,9 @@ programmatic `.click()`, the click an implicit form submission sends to the defa
 - leaves every other listener alone: focus, blur, hover, pointer enter / leave, keydown all fire,
   which is what keeps a `Tooltip.Trigger` and the consumer's own pass-through handlers working.
 
-The guard reads **one** thing: the **in-flight counter in a ref** inside `useActionTrigger`,
-incremented synchronously when `run` starts the transition and decremented when the work
-settles (resolves or rejects). It is synchronous, so two activations in one task (a double
+The guard reads **one** thing: the **counter of unsettled promises in a ref** inside
+`useActionTrigger`, incremented synchronously when the action returns a promise and decremented
+when that promise settles (resolves or rejects). It is synchronous, so two activations in one task (a double
 `fireEvent.click`, a key repeat) see it where React's `isPending` is still the stale render
 value `false`.
 
@@ -431,12 +435,11 @@ The rendered `pending` is **not** a guard source. There is a
 window after the promise settled but before the commit that ends the transition, which React
 holds for as long as any other async action in the app is pending (entanglement, conventions
 2.3 item 5) or while the resulting render suspends. In that window the button still shows
-`data-pending` and `aria-disabled`, and a click starts a **new run**: the previous one has
+`data-pending`, but no `aria-disabled` (5.3), and a click starts a **new run**: the previous one has
 fully settled, so this is not a duplicate side effect, and the new run's commit joins the held
 one. The alternative, ignoring clicks whenever the button looks pending, silently dropped user
 intent: a non-awaiting "+1" Button clicked three times while an unrelated action was pending
-got **one** call. Losing intent is the worse failure; the cost accepted is
-that `aria-disabled="true"` can outlast the guard by the length of the held commit.
+got **one** call. Losing intent is the worse failure.
 
 For the `formAction` path the guard is `formPending` (section 6.2), a render value: React's form
 status is the only source of truth for a submission the Button did not run itself, and React
@@ -445,12 +448,14 @@ stale `false` there (a user cannot produce one; the native submission is already
 React); in a held-commit window a `formAction` click is ignored, unlike an `action` click, and
 the docs say so.
 
-### 5.3 `aria-disabled="true"` while pending
+### 5.3 `aria-disabled="true"` while ignoring
 
 A control that will not act is, to assistive technology, unavailable; that is what React Aria
 renders for `isPending` and what the research recommends (2.4). Under `whilePending="ignore"`
-the Button sets it while `pending` (either source) and removes it in the same commit that clears `data-pending`. It does
-**not** set `data-disabled` (that attribute is the consumer's `disabled`, and `[data-pending]`
+the Button sets it exactly while a click would be ignored: while a promise of the action is
+unsettled, or while `formPending`. The first is an urgent state (`awaiting`, internal-hooks.md
+3.4), so it goes when the promise settles, also when the commit that clears `data-pending` is
+held. It does **not** set `data-disabled` (that attribute is the consumer's `disabled`, and `[data-pending]`
 styles pending) and `state.disabled` stays `false`, so `children(state)` reads as before.
 
 Never native `disabled` (verified: Chromium and Firefox move focus to `<body>` two frames after a
@@ -472,8 +477,9 @@ while an earlier run is pending (section 18.2). An action that does not await it
 
 ### 5.5 The other pure triggers
 
-`Dialog.Close`, `Popover.Close`, `Menu.Item` and `Toast.Action` have the same prop with their
-own defaults: conventions 2.5.1, sections 16 and 18.4. `Form.Submit` has none (section 6.4).
+`Dialog.Close`, `Popover.Close`, `Menu.Item` and `Toast.Action` have the same prop with the same
+default: conventions 2.5.1, sections 16 and 18.4. `Form.Submit` has none: the prop is
+`Form.Root`'s (section 6.4).
 
 ---
 
@@ -568,28 +574,29 @@ through the same `useActionState` and passes its dispatch as `formAction`). `Dia
 observes the channel the same way, so `closeOnSettle` closes after a `formAction` submission
 too. Test row 12 guards the first two facts.
 
-### 6.4 `Form.Submit` stays, and is not guarded
+### 6.4 `Form.Submit` stays, and its form ignores duplicates
 
 | | `Form.Submit` | `Button formAction` | `Button type="submit"` |
 | --- | --- | --- | --- |
 | Submits | the form's own `action` | its own function instead | the form's own `action` |
 | `pending` | the form channel: any submitter | from its own submission until the form's submissions have all finished | none |
-| Re-entry while pending | **not blocked** (a `useActionState` dispatch queues it, in order; a plain action runs concurrently; `Form.Submit` has no action of its own to key a guard on, and the queue is React's documented semantics for forms, conventions 2.5) | `whilePending`: submits again (`"run"`, default) or cancelled (`"ignore"`) | none |
+| Re-entry while pending | a duplicate is cancelled by the `Form.Root` around it (its `whilePending`, field-form.md 3.6), changed data submits; none in a plain `<form>` | its own `whilePending`: cancelled (`"ignore"`, default) or submits again (`"run"`) | as `Form.Submit` |
 | Use | the one primary submit button | secondary submitters | rarely; `Form.Submit` is the documented spelling |
 
-`Form.Submit` does not block repeat submissions. Its pending is the form's, not its own:
-blocking on it would make "Save draft" pending (a `Button formAction`) also disable "Publish"
-(`Form.Submit`), which is exactly the coupling conventions 2.7 forbids in the other direction;
-and a `useActionState` form has the ordered queue React designed for repeat submits. A consumer
-who wants a hard block styles `Form.Submit[data-pending] { pointer-events: none }` or renders
-the primary button as `<Button formAction={dispatch} whilePending="ignore">` to get the guard.
+`Form.Submit` has no action of its own, so the guard is its form's: a `Form.Root` ignores a
+duplicate of the pending submission and runs one with other data (field-form.md 3.6). A press of
+`Form.Submit` after an edit submits, so it is never `aria-disabled` because of pending;
+`data-pending` is its mark. A `Button formAction` is not compared with it (3.1 there: React's
+path), so a pending "Save draft" does not hold "Publish" (conventions 2.7). For the same reason a
+`Form.Submit formAction={fn}` has no guard: use `Button formAction`.
 
 ### 6.5 Implicit submission
 
 Enter in a text field clicks the form's default button (the first submit button in tree order).
 If that is a pending `Button formAction`, the click goes through the Button's guard and is
 cancelled: no second submission, the honest result for a user who pressed Enter twice. If the
-default button is `Form.Submit` or a plain `Button type="submit"`, nothing is blocked (6.4).
+default button is `Form.Submit` or a plain `Button type="submit"`, the `Form.Root` cancels a
+duplicate (6.4).
 React Aria's trick of flipping a pending submit button to `type="button"` is not used: the probe
 shows a form with one text field then submits through implicit submission with **no** default
 button at all, running the form's action instead of the button's (research 3.2).
@@ -607,12 +614,12 @@ then the library's. For `<Dialog.Trigger render={<Button action={a} />}>` the Tr
 regardless of `defaultPrevented` (5.1).
 
 **An unavailable Button stops both** (conventions 3.6.2). While the Button is disabled, or
-ignoring while pending (`whilePending="ignore"`: it renders `aria-disabled="true"`), the
+ignoring (5.2: it renders `aria-disabled="true"`), the
 merge drops every `onClick` on the element, the Trigger's included, and cancels the click: a
 disabled `<Dialog.Trigger render={<Button disabled focusableWhenDisabled />}>` does not open,
 and a `Popover.Trigger` that renders an ignoring Button does not toggle its popover on a
-second click while the action runs (Escape and a press outside still close it). In the
-default `"run"` mode the Button is never unavailable because of pending, and the Trigger
+second click while the action runs (Escape and a press outside still close it). With
+`whilePending="run"` the Button is never unavailable because of pending, and the Trigger
 handles every click. The union goes both ways: `disabled` on the Trigger reaches the Button
 as `disabled` or `aria-disabled` and stops its `action`, and `disabled` on the Button is read
 by the Trigger (its `state.disabled`, `data-disabled`, no `commandfor`).
@@ -620,8 +627,7 @@ by the Trigger (its `state.disabled`, `data-disabled`, no `commandfor`).
 What the user sees depends on the Root (conventions 2.3). On the urgent path (uncontrolled, no
 `openChangeAction`) the dialog opens at once, whatever `a`
 does: the Button shows `data-pending` while `a` runs, and a second click while `a` pends is
-ignored by the Button and is a no-op for the Trigger (the dialog is open; with
-`whilePending="ignore"` the click does not reach the Trigger at all). On the awaited path
+ignored and does not reach the Trigger. On the awaited path
 (a controlled Root, or an `openChangeAction`) the open is a Root
 transition entangled with the Button's pending action, so with an **awaited** `a` the Trigger
 shows `data-open` and `data-pending`, the Button shows `data-pending`, and `showModal()` runs
@@ -687,7 +693,7 @@ set, not closing the menu. `Menu.Item` is the action item; the docs say so.
 | Rendered | Value |
 | --- | --- |
 | element | `<button type="button">` (implicit `button` role); any `render` element keeps its own role |
-| `aria-disabled` | `"true"` while pending (`whilePending="ignore"`) and not natively disabled, or while `disabled` with `focusableWhenDisabled`, inside a Toolbar, on a host element of another tag (`<a href>`), or on a component `render` whose click only the Button acts on (section 4); absent otherwise |
+| `aria-disabled` | `"true"` while ignoring (5.3) and not natively disabled, or while `disabled` with `focusableWhenDisabled`, inside a Toolbar, on a host element of another tag (`<a href>`), or on a component `render` whose click only the Button acts on (section 4); absent otherwise |
 | `disabled` | the prop, on a host `<button>` (no `render`, the function form, `render={<button />}`), and on a component or host `<input>` render whose click the browser acts on (submit, reset, an invoker; section 4); never on a host link, where it would mean nothing to the browser and hide the disabled state from AT, nor on a component whose click only the Button acts on |
 | name | the consumer's (`children`, `aria-label`, `aria-labelledby`); the Button never touches it, so a `{({ pending }) => pending ? "Saving…" : "Save"}` name change is the consumer's choice and, as every name change on the focused element, is not reliably spoken (field-form.md M2) |
 | `aria-describedby` | token-merged (a Tooltip adds its id) |
@@ -737,10 +743,10 @@ mount and unmount. Reduced motion is the consumer's CSS.
 
 ## 10. Async walkthroughs
 
-1. **Click, slow action, resolve.** Click → `run` starts the transition (ref `inFlight = 1`), sync
-   prefix of `action` runs during the event; render: `data-pending`, `aria-disabled="true"`,
-   focus unchanged. Resolve → `inFlight = 0`; commit: attributes gone. One call.
-2. **Click twice, pointer.** Second click while the action runs: the hook sees `inFlight > 0`,
+1. **Click, slow action, resolve.** Click → `run` starts the transition, the sync
+   prefix of `action` runs during the event and returns a promise (ref `unsettled = 1`); render: `data-pending`, `aria-disabled="true"`,
+   focus unchanged. Resolve → `unsettled = 0`; commit: attributes gone. One call.
+2. **Click twice, pointer.** Second click while the action runs: the hook sees `unsettled > 0`,
    `run` returns `false`, the handler `preventDefault()`s and returns. One call. After settle, a
    third click runs.
 3. **Enter held (key repeat).** Repeated `click`s in quick succession: the first starts the run,
@@ -749,8 +755,8 @@ mount and unmount. Reduced motion is the consumer's CSS.
    Button keeps focus and the next click runs. Caught inside: the action resolves, pending ends,
    the next click runs.
 5. **Settled, commit held.** `action` resolved while another async action elsewhere is pending:
-   the commit that clears `data-pending` waits for it (entanglement). The in-flight counter is
-   already zero, so a click in that window starts a **new run** (the action runs at once; its
+   the commit that clears `data-pending` waits for it (entanglement). The counter is
+   already zero and `aria-disabled` is gone, so a click in that window starts a **new run** (the action runs at once; its
    commit joins the held one); the button looks pending but accepts the click, which is the
    lesser failure (5.2). When the other action settles, one commit clears everything.
 6. **Two Buttons.** A's action pending; B is clicked: B's handler runs at once (its own counter
@@ -810,7 +816,7 @@ command Button runs its command; a `render={<a href>}` navigates. The server mar
   Button did not start: the library's pending is always a transition the part owns; the form case
   is `Form.Submit`; anything else is CSS on the consumer's own state.
 - A built-in announcement (8.3) and `aria-busy` (5.3).
-- An opt-out of the re-entry guard (5.4) and a library queue (conventions 2.5).
+- A library queue (conventions 2.5).
 - `href` as a prop: `render={<a href>}` or a router `Link`.
 - Toolbar-specific extras (`Toolbar.Link`, `Toolbar.Group`): the Toolbar design has none.
 - A `details.reason`: a Button has one way to activate.
@@ -831,8 +837,7 @@ Moved to `design/CHANGELOG.md` (part "button.md"). Not part of the contract: the
 
 ## 16. The other pure triggers
 
-The users of `useActionTrigger`, and what `whilePending="ignore"` means on each part. The
-defaults are in 18.4 and conventions 2.5.1.
+The users of `useActionTrigger`, and what `whilePending="ignore"` means on each part.
 
 ### 16.1 Which `useActionTrigger` users are pure triggers
 
@@ -849,36 +854,35 @@ defaults are in 18.4 and conventions 2.5.1.
 ### 16.2 The hook's option
 
 `useActionTrigger({ openGeneration?, ignoreWhilePending? })`. `ignoreWhilePending` is `false`
-by default; a part passes `(whilePending ?? <its default>) === "ignore"`, read per render.
+by default; a part passes `(whilePending ?? "ignore") === "ignore"`, read per render.
 `run` returns `false` when the run was ignored. The four pure triggers with a `whilePending`
 prop (Button, the Close parts through `useOverlayClose`, Menu.Item, Toast.Action) do this
-through `usePureTrigger({ whilePending, defaultWhilePending, openGeneration? })`
+through `usePureTrigger({ whilePending, openGeneration? })`
 (`internal/action/use-pure-trigger.ts`), which also returns `ignoring`, `runActivation(event, work,
 then?)` (`run` plus the `preventDefault()` of an ignored activation) and `pendingProps(
-disabledProps, pending?)`, the owned `aria-disabled` (through `pendingAriaDisabled`, 17.2) and
-`data-pending`. Button passes its pending merged with the form channel; Slider and NumberField
+disabledProps, pending?, awaiting?)`, the owned `aria-disabled` (through `pendingAriaDisabled`, 17.2) and
+`data-pending`. Button passes both merged with the form channel; Slider and NumberField
 call `useActionTrigger` directly (no `whilePending`).
 
 ### 16.3 Per-part behaviour
 
-Under `"ignore"`, common to the four parts: while the part's own run is in flight (in-flight
-counter, never the rendered `pending`, 5.2), a click / Enter / Space starts nothing and is
-`preventDefault()`ed; the part renders `aria-disabled="true"` for exactly the renders where
-`data-pending` is set; `data-disabled` and `state.disabled` stay the consumer's `disabled`;
+Under `"ignore"`, common to the four parts: while a promise of the part's own action is
+unsettled (the counter, never the rendered `pending`, 5.2), a click / Enter / Space starts
+nothing and is `preventDefault()`ed; the part renders `aria-disabled="true"` for that time (5.3). A part that closes ignores until its close has ended as well; `data-disabled` and `state.disabled` stay the consumer's `disabled`;
 every other listener keeps working. `aria-disabled` is among each part's owned keys. Under
 `"run"` every activation runs and the part's close is requested once, when the last run in
 flight settles and only if the latest run resolved (conventions 2.5.1).
 
 - **`Dialog.Close`** (dialog.md "Pending, in order"). The click is already always cancelled in
   library mode; with `action`, `run` returning `false` makes the handler return before
-  `close()`. Pending spans the action **and** the close commit (entanglement), so the button is
-  `aria-disabled` until the dialog is closed; harmless, it is leaving. Without `action` nothing
+  `close()`. Pending and `aria-disabled` span the action **and** the close it requested (conventions
+  2.5.1). Without `action` nothing
   changes (no run, no pending). The open-generation guard is unchanged. JS-free mode with
   `action`: same guard before `dialog.close()`.
 - **`Popover.Close`** (popover.md 3.4): identical shape; pending spans the action and the hide.
 - **`Menu.Item`** (menu.md 2.3, 12). The activation path (`useMenuItem`'s `activate`) calls
   `run`; when it returns `false` the keydown / click is `preventDefault()`ed and nothing else
-  happens. The item renders `aria-disabled="true"` while pending **and `menu-dom.ts` must stop
+  happens. The item renders `aria-disabled="true"` while ignoring **and `menu-dom.ts` must stop
   reading `aria-disabled`**: `isDisabledItem(item)` keys on **`data-disabled`** (present exactly
   when the item's `disabled` prop is set). Its only reader is `edgeItem` (the open focus, and
   the Trigger's ArrowDown / ArrowUp while the menu is open); the in-menu arrows, Home / End and
@@ -891,7 +895,7 @@ flight settles and only if the latest run resolved (conventions 2.5.1).
   `CheckboxItem` / `RadioItem` are state owners (`useControllableAction`), not pure triggers:
   unchanged, latest intent wins.
 - **`Toast.Action`** (toast.md 4.2, walkthrough 5). `run` returning `false` returns from the
-  handler. `aria-disabled` while pending is an owned key (`disabled` on the Toast parts: toast.md). The
+  handler. `aria-disabled` while ignoring is an owned key (`disabled` on the Toast parts: toast.md). The
   Root's `actionPending` pauses the timer. "Undo clicked twice": the second click is ignored;
   one dispatch, one close.
 
@@ -1018,7 +1022,7 @@ export interface ButtonProps /* … */ {
 <Button action={save}>Save</Button>                                       // one save at a time
 <Button action={() => setCount(count + 1)}>+1</Button>                    // synchronous: every click runs
 <Button action={enqueueJob} whilePending="run">Add job</Button>           // async, every click runs
-<Button formAction={publish}>Publish</Button>                             // one submission at a time
+<Button formAction={publish}>Publish</Button>                             // a double click submits once
 ```
 
 Why the default is `"ignore"` (#329): a double click on a Save must not save twice, and nobody
@@ -1029,19 +1033,19 @@ action is never ignored (conventions 2.5.1).
 
 | | `"run"` | `"ignore"` (default) |
 | --- | --- | --- |
-| Second click, Enter, Space while pending | runs `action` again, in the same transition hook | starts nothing |
+| Second click, Enter, Space while a promise of the action is unsettled | runs `action` again, in the same transition hook | starts nothing |
 | The click's default action (link navigation, `command`, the `formAction` submission) | not touched by the Button | `preventDefault()`ed |
 | `data-pending`, `state.pending` | from the first run until the last has settled and committed | while the one run is pending |
-| `aria-disabled="true"` from pending | **never** | exactly while `data-pending`, unless natively disabled (native `disabled` wins) |
+| `aria-disabled="true"` from pending | **never** | while a promise of the action is unsettled, or while `formPending`; not while natively disabled (native `disabled` wins) |
 | `data-disabled`, `state.disabled` | the `disabled` prop only | the `disabled` prop only |
 | Two runs in flight | yes | never |
 | An older run rejects | reported, once (conventions 2.4) | unreachable |
 | The latest run rejects | reported (conventions 2.4) | reported |
-| Guard source | none | the in-flight counter (5.2), or `formPending` for a function `formAction` |
+| Guard source | none | the counter of unsettled promises (5.2), or `formPending` for a function `formAction` |
 
 The click handler is 5.1; `aria-disabled` is
-`pendingAriaDisabled(disabledProps, pending && ignoring)` (17.2): `true` when
-`disabled && focusable`, absent while natively disabled, else `pending && ignoring`. Under `"ignore"` the
+`pendingAriaDisabled(disabledProps, (awaiting || formPending) && ignoring)` (17.2): `true` when
+`disabled && focusable`, absent while natively disabled, else the second argument. Under `"ignore"` the
 counter-only guard and the settled-but-held window (5.2) and `aria-disabled`, never native
 `disabled` (5.3), apply.
 
@@ -1064,10 +1068,9 @@ submission): Enter in a field submits again under `"run"`, is cancelled under `"
 ### 18.4 The other pure triggers
 
 Conventions 2.5.1 has the table. `Dialog.Close`, `Popover.Close` (`useOverlayClose`),
-`Menu.Item` and `Toast.Action` each have `whilePending?: WhilePending` and pass it with their
-default to `usePureTrigger` (16.2), which renders `aria-disabled` from `pending && ignoring`.
-Defaults: Close parts `"ignore"`; `Menu.Item` and `Toast.Action`
-`closeOnActivate ? "ignore" : "run"`. Slider and NumberField have no prop: every
+`Menu.Item` and `Toast.Action` each have `whilePending?: WhilePending` and pass it to
+`usePureTrigger` (16.2), which holds the one default, `"ignore"`, and renders `aria-disabled`
+from `awaiting && ignoring`. Slider and NumberField have no prop: every
 step runs.
 
 ### 18.5 Tests

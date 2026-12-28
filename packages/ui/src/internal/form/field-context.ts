@@ -138,6 +138,13 @@ export interface FormFieldRegistration {
   readonly refresh: () => void;
 }
 
+/** A submission as `Dialog.Form` needs it: one object for its whole life. */
+export interface FormSubmission {
+  readonly event: Event;
+  /** The submitter's `value` when it submitted, `""` without one: the dialog's `returnValue`. */
+  readonly value: string;
+}
+
 export interface FormContextValue {
   readonly errors: FormErrors | undefined;
   /** `Form.Root error`, normalised: the form-level messages, `[]` for none (design 3.7). */
@@ -146,8 +153,8 @@ export interface FormContextValue {
   readonly registerFormError: () => () => void;
   readonly registerField: (registration: FormFieldRegistration) => () => void;
   /**
-   * The `FormData` of the submission in flight when the Form ran it itself (the intercepted path),
-   * else `null`: the stale-value suppression of design 3.2 item 2 is computed against it.
+   * The `FormData` of the newest submission when the Form ran it itself (the intercepted path),
+   * else `null`; read while one is in flight: the stale-value suppression of design 3.2 item 2 is computed against it.
    */
   readonly submittedData: () => FormData | null;
   /** Refreshes every registered Field except `source` (a change no DOM event carried). */
@@ -157,6 +164,11 @@ export interface FormContextValue {
    * its settle brings no result, so nothing is shown, focused, reset or closed for it.
    */
   readonly failed: boolean;
+  /**
+   * The newest submission, also after it settled; `null` before the first one the Form saw. Not a
+   * submit that was ignored or that the consumer's `onSubmit` vetoed.
+   */
+  readonly newestSubmission: () => FormSubmission | null;
 }
 
 export const FormContext = createContext<FormContextValue | null>(null);

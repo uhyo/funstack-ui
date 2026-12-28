@@ -418,7 +418,7 @@ export function AlertDialogPage() {
           [
             "`aria-disabled`",
             "Cancel, Action",
-            '`"true"` while the part\'s `action` is pending, unless `whilePending="run"`.',
+            '`"true"` until the part\'s `action` and the close after it have settled, unless `whilePending="run"`.',
           ],
           ["`data-disabled`", "Trigger, Cancel, Action", "The `disabled` prop."],
         ]}

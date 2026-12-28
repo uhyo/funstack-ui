@@ -473,7 +473,7 @@ export function DialogPage() {
           [
             "`aria-disabled`",
             "Close",
-            '`"true"` while the part\'s `action` is pending, unless `whilePending="run"`.',
+            '`"true"` until the part\'s `action` and the close after it have settled, unless `whilePending="run"`.',
           ],
           ["`data-disabled`", "Trigger, Close", "The `disabled` prop (both modes)."],
         ]}

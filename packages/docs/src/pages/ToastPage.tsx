@@ -144,8 +144,8 @@ toast({ title: "Link copied" });`}</CodeBlock>
         second click does nothing. When the action resolves, the toast closes.
       </p>
       <p>
-        With <code>{"closeOnActivate={false}"}</code>, the toast stays, and every click runs the
-        action. For a Retry that must not overlap, add <code>{'whilePending="ignore"'}</code>.
+        With <code>{"closeOnActivate={false}"}</code>, the toast stays when the action has resolved,
+        and the button can be used again.
       </p>
       <p>
         If the action rejects, the toast stays with its button, so the user can try again. The error
@@ -475,9 +475,9 @@ toast({ title: "Link copied" });`}</CodeBlock>
           {
             name: "whilePending",
             type: '"run" | "ignore"',
-            default: '"ignore", or "run" with closeOnActivate={false}',
+            default: '"ignore"',
             description:
-              'What a second click does while this part\'s action is pending. With `"ignore"`, nothing: the click is cancelled, and the button has `aria-disabled="true"`. With `"run"`, the action runs again, and the toast closes when the last run has settled, if the latest run resolved. Set it on the part, because `toast({ action })` has no such option. See [A second click while pending](/concepts/pending-and-optimistic#second-click).',
+              'What a second click does while the promise of this part\'s action has not settled. With `"ignore"`, nothing: the click is cancelled, and the button has `aria-disabled="true"`. With `"run"`, the action runs again, and the toast closes when the last run has settled, if the latest run resolved. Set it on the part, because `toast({ action })` has no such option. See [A second click while pending](/concepts/pending-and-optimistic#second-click).',
           },
           {
             name: "disabled",

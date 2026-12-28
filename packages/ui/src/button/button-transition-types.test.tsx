@@ -29,9 +29,19 @@ describe("Button transition types", () => {
     expect(recordedTransitionTypes()).toEqual(["fsui-button", "fsui-button"]);
   });
 
+  it("a synchronous action: the same, its run ends in a commit too", async () => {
+    render(<Button action={() => {}}>Save</Button>);
+    await setupUser().click(screen.getByRole("button"));
+    expect(recordedTransitionTypes()).toEqual(["fsui-button", "fsui-button"]);
+  });
+
   it("each run adds it (whilePending='run' overlaps two runs)", async () => {
     const user = setupUser();
-    render(<Button action={async () => {}}>Save</Button>);
+    render(
+      <Button action={async () => {}} whilePending="run">
+        Save
+      </Button>,
+    );
     await user.click(screen.getByRole("button"));
     await user.click(screen.getByRole("button"));
     expect(recordedTransitionTypes().filter((t) => t === "fsui-button").length).toBe(4);

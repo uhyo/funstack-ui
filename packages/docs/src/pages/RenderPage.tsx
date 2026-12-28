@@ -106,7 +106,8 @@ export function RenderPage() {
           of its <code>render</code> element.
         </li>
         <li>
-          It has <code>{'whilePending="ignore"'}</code> and its action is pending.
+          It ignores clicks because the promise of its action has not settled (
+          <a href="/concepts/pending-and-optimistic#second-click">A second click while pending</a>).
         </li>
       </ul>
       <p>
