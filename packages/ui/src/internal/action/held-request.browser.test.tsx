@@ -175,7 +175,7 @@ describe("a controlled owner in the URL, during a save", () => {
     const asked = vi.fn();
     await open(function Page() {
       const [dialog, setDialog] = useParam("dialog");
-      const [menu, setMenu] = useState(true);
+      const [menu, setMenu] = useState(false);
       return (
         <>
           <Save />
@@ -207,6 +207,10 @@ describe("a controlled owner in the URL, during a save", () => {
         </>
       );
     });
+    $("actions").click();
+    await vi.waitFor(() => expect($("menu").matches(":popover-open")).toBe(true));
+    await sleep(50);
+    asked.mockClear();
     $("item").click();
     await vi.waitFor(() => expect($("menu").matches(":popover-open")).toBe(false));
     expect(asked.mock.calls).toEqual([[false]]);

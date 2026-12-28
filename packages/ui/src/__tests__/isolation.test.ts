@@ -6,7 +6,8 @@ import { isolatedTestFiles } from "./isolated-files.js";
 
 /**
  * Guards the split of vitest.config.ts (#107): the `jsdom` project runs its files without
- * isolation, so a file that mocks a module (`vi.mock` is hoisted per file) or streams a server
+ * isolation, so a file that mocks a module (`vi.mock` is hoisted per file), resets the module graph
+ * (later files would load the shims a second time) or streams a server
  * render (Fizz marks the contexts it provided) must be listed in isolated-files.ts.
  */
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -26,7 +27,7 @@ const isolated = (path: string) => isolatedTestFiles.some((glob) => matchesGlob(
 it("every jsdom file that mocks a module or streams a server render runs isolated", () => {
   const files = jsdomFiles(join(root, "src"));
   const leaking = files.filter((path) =>
-    /\bvi\.(?:do)?[m]ock\(|\brenderTo(?:ReadableStream|PipeableStream)\b|react-dom\/static/.test(
+    /\bvi\.(?:do)?[m]ock\(|\bvi\.[r]esetModules\(\)|\brenderTo(?:ReadableStream|PipeableStream)\b|react-dom\/static/.test(
       readFileSync(join(root, path), "utf8"),
     ),
   );

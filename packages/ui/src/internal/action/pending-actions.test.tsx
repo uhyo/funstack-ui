@@ -43,8 +43,10 @@ describe("the count", () => {
   // Two copies of the library on a page, and a module that hot reloading replaced.
   it("is shared by two copies of the module, and a release of the old copy still counts", async () => {
     const release = countPending();
-    vi.resetModules();
-    const copy = await import("./pending-actions.js");
+    // A query makes it another module. Do not reset the module graph: the files of a worker share
+    // it, and every later file would get a second copy of the test shims.
+    const path = "./pending-actions.js?copy";
+    const copy = (await import(path)) as typeof import("./pending-actions.js");
     expect(copy.countPending).not.toBe(countPending);
     expect(copy.isActionPending()).toBe(true);
     const other = copy.countPending();
