@@ -316,7 +316,7 @@ export function PopoverPage() {
             name: "openChangeAction",
             type: "ChangeAction<boolean, PopoverOpenChangeDetails>",
             description:
-              'Called with `true` for the Trigger, and with `false` for the Trigger or a Close. Runs in the Root\'s transition, and the popover opens or closes when it has resolved and the content is ready. A rejection reaches the nearest Error Boundary above the Root. Never called for a dismissal, which `onOpenChange` reports. `details.reason` is `"activate"`. It is `"platform"` for a popover that a script opens or that was already open at hydration, and `"dismiss"` if the pointer leaves an `interestfor` button before the popover has opened. May be a Server Function. Selects library mode. ' +
+              'Called with `true` for the Trigger, and with `false` for the Trigger or a Close. Runs in the Root\'s transition, and the popover opens or closes when it has resolved and the content is ready. If it rejects, the error goes to the [ActionErrorProvider](/concepts/action-errors). Never called for a dismissal, which `onOpenChange` reports. `details.reason` is `"activate"`. It is `"platform"` for a popover that a script opens or that was already open at hydration, and `"dismiss"` if the pointer leaves an `interestfor` button before the popover has opened. May be a Server Function. Selects library mode. ' +
               ACTION_WAITS,
           },
           {
@@ -438,7 +438,7 @@ export function PopoverPage() {
             type: "boolean",
             default: "false",
             description:
-              "Library mode only. With `false`, the children are mounted only while the popover is open, so an open waits for content that suspends. With `true`, they stay mounted in a hidden `<Activity>`: their state is kept, and they are not in the server HTML. An action inside that rejects while the popover is closed goes to `reportError`, not to an Error Boundary.",
+              "Library mode only. With `false`, the children are mounted only while the popover is open, so an open waits for content that suspends. With `true`, they stay mounted in a hidden `<Activity>`: their state is kept, and they are not in the server HTML.",
           },
           {
             name: "initialFocus",
@@ -477,7 +477,7 @@ export function PopoverPage() {
             name: "action",
             type: "Action<[details: PopoverCloseActionDetails & Rejectable]>",
             description:
-              'Runs in a transition, with `data-pending` on the button, and then the popover closes. If the action rejects, the popover stays open and the error reaches the nearest Error Boundary above the button. A second click meanwhile is ignored, unless `whilePending` is `"run"`. A click before hydration does nothing. Without this prop, the button only closes the popover.',
+              'Runs in a transition, with `data-pending` on the button, and then the popover closes. If the action rejects, the popover stays open and the error goes to the [ActionErrorProvider](/concepts/action-errors). A second click meanwhile is ignored, unless `whilePending` is `"run"`. A click before hydration does nothing. Without this prop, the button only closes the popover.',
           },
           {
             name: "whilePending",

@@ -9,7 +9,7 @@ import { fakeSave } from "./fake-api.js";
 // settles, and returns a promise that settles with it, so the item stays pending exactly as long
 // and the menu closes when it is done. The success toast's Undo is an action prop: pending while
 // it runs, then the toast closes. With `error` given, a failure is the toast's to show: the
-// returned promise resolves and nothing reaches an Error Boundary.
+// returned promise resolves and the ActionErrorProvider is not called.
 export function ToastArchive() {
   const [fail, setFail] = useState(false);
   return (

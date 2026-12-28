@@ -127,7 +127,7 @@ toast({ title: "Link copied" });`}</CodeBlock>
           [
             "rejects, no `error`",
             "dismissed",
-            "rejects with the reason, which reaches the Error Boundary of the action",
+            "rejects with the reason. In an action, it goes to the [ActionErrorProvider](/concepts/action-errors)",
           ],
           [
             "a `success` / `error` function throws",
@@ -148,9 +148,9 @@ toast({ title: "Link copied" });`}</CodeBlock>
         action. For a Retry that must not overlap, add <code>{'whilePending="ignore"'}</code>.
       </p>
       <p>
-        If the action rejects, the toast stays, and the error reaches the nearest Error Boundary{" "}
-        <strong>above the Action part</strong>. If the toast has been closed in the meantime, the
-        error goes to <code>reportError</code> instead.
+        If the action rejects, the toast stays with its button, so the user can try again. The error
+        goes to the <a href="/concepts/action-errors">ActionErrorProvider</a>, also if the toast has
+        been closed in the meantime.
       </p>
       <p>
         To show the failure in the toast, catch the error in the action, update the toast, and call{" "}
@@ -177,39 +177,9 @@ toast({ title: "Link copied" });`}</CodeBlock>
         <p>
           An action that catches its error resolves, and the toast then closes. A message that you
           set with <code>toast.update</code> in the <code>catch</code> is therefore never seen,
-          unless you also call <code>details.reject()</code>. Throwing the error again does not
-          help, because the Error Boundary then replaces the toast.
+          unless you also call <code>details.reject()</code>.
         </p>
       </Callout>
-      <p>
-        If the action does not catch its error, the place of the Error Boundary decides what the
-        user loses:
-      </p>
-      <Table
-        head={["Boundary", "A failed Undo shows"]}
-        rows={[
-          [
-            "around `Toast.Action`, inside the Root",
-            "the fallback instead of the button. The rest of the toast stays. **The recommended place.**",
-          ],
-          [
-            "around one `Toast.Root` (one per toast, in the Viewport's `children` function)",
-            "the fallback instead of that toast; the others stay",
-          ],
-          ["around the list inside the Viewport", "one fallback instead of every toast"],
-          [
-            "around `Toast.Viewport`, or none nearer than the app's",
-            "the region is gone, or the page is",
-          ],
-        ]}
-      />
-      <CodeBlock>{`<Toast.Root toast={t}>
-  <Toast.Title />
-  <ErrorBoundary fallback={<span>Could not undo</span>}>
-    <Toast.Action />
-  </ErrorBoundary>
-  <Toast.Close aria-label="Close">×</Toast.Close>
-</Toast.Root>`}</CodeBlock>
       <p>
         <code>onClose</code> is called once, when the toast closes. Its <code>reason</code> is{" "}
         <code>{'"activate"'}</code> if the Action has run, <code>{'"timeout"'}</code> if the time is

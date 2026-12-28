@@ -13,7 +13,7 @@ export function TextFieldPage() {
   return (
     <DocPage
       title="TextField"
-      description="A text field that saves itself: one input (or textarea) whose typed text is a draft, committed on blur, Enter (an input) or Ctrl+Enter / Cmd+Enter (a textarea) through valueCommitAction with data-pending, rolled back when the save is refused, and put back by Escape."
+      description="A text field that saves itself: one input (or textarea) whose typed text is a draft, committed on blur, Enter (an input) or Ctrl+Enter / Cmd+Enter (a textarea) through valueCommitAction with data-pending, kept as an unsaved draft when the save fails, and put back by Escape."
     >
       <p className="page-intro">
         A TextField is a text field that <strong>saves itself</strong>. The user types freely, and
@@ -22,8 +22,9 @@ export function TextFieldPage() {
       </p>
       <p>
         To save, the field calls <code>valueCommitAction</code> with the new text, and has{" "}
-        <code>data-pending</code> while the action runs. If the save is refused, the field can go
-        back to the saved text or keep the new one. Escape puts the saved text back.
+        <code>data-pending</code> while the action runs. If the save fails, the field keeps the new
+        text as an unsaved draft, or goes back to the saved one if you choose so. Escape puts the
+        saved text back.
       </p>
       <p>
         For a text input that does not save itself, use the native element, or{" "}
@@ -41,14 +42,14 @@ export function TextFieldPage() {
         <p>Decide what the user sees when a save fails:</p>
         <ul>
           <li>
-            <strong>Keep the text</strong>, with <code>details.keepDraft()</code>. This is usually
-            the better choice, because the user does not lose what they wrote. The text stays on
-            screen, marked with <code>data-unsaved</code>. The commit key tries again, and Escape
-            gives up.
+            <strong>Keep the text</strong>, with <code>details.keepDraft()</code>. A throw keeps it
+            too. This is usually the better choice, because the user does not lose what they wrote.
+            The text stays on screen, marked with <code>data-unsaved</code>. The commit key tries
+            again, and Escape gives up.
           </li>
           <li>
-            <strong>Roll it back</strong>, with <code>details.reject()</code> or a throw. The field
-            shows the saved text again. Use this for text that must not stay.
+            <strong>Roll it back</strong>, with <code>details.reject()</code>. The field shows the
+            saved text again. Use this for text that must not stay.
           </li>
         </ul>
         <p>
@@ -69,7 +70,7 @@ export function TextFieldPage() {
       <h3 id="anatomy">Anatomy</h3>
       <CodeBlock>{`import { TextField } from "@funstack/ui/text-field";
 
-// A document title: saved on blur or Enter, back to the saved title if the save throws.
+// A document title: saved on blur or Enter. If the save throws, the text stays, unsaved.
 <TextField aria-label="Title" defaultValue={doc.title} valueCommitAction={renameDocument} />
 
 // Notes, several lines: saved when the user leaves the field, or presses Ctrl+Enter / Cmd+Enter.
@@ -146,8 +147,8 @@ export function TextFieldPage() {
           screen with the Field's error and <code>data-unsaved</code>, and the saved text does not
           change. A second blur or Enter without an edit does nothing. When the user corrects the
           text and commits, it is saved as usual. Escape, a form reset, <code>disabled</code> and{" "}
-          <code>readOnly</code> drop the draft. If the action throws or calls{" "}
-          <code>details.reject()</code> for the invalid text, the field shows the saved text.
+          <code>readOnly</code> drop the draft. If the action calls <code>details.reject()</code>{" "}
+          for the invalid text, the field shows the saved text.
         </li>
         <li>
           <strong>In a controlled field, invalid text does not stay by itself.</strong> If your code
@@ -178,25 +179,27 @@ export function TextFieldPage() {
       </p>
       <p>A failed save never changes the saved text. The action chooses what the field shows:</p>
       <Table
-        head={["The action", "The field shows", "data-unsaved", "Error Boundary"]}
+        head={["The action", "The field shows", "data-unsaved", "ActionErrorProvider"]}
         rows={[
-          ["calls `details.keepDraft()`", "the text the user typed, as a kept draft", "yes", "no"],
-          ["calls `details.reject()`", "the saved text", "no", "no"],
+          [
+            "calls `details.keepDraft()`",
+            "the text the user typed, as a kept draft",
+            "yes",
+            "not called",
+          ],
+          ["calls `details.reject()`", "the saved text", "no", "not called"],
           [
             "throws or rejects",
-            "the saved text (the boundary replaces the field)",
-            "no",
-            "yes, for the latest commit",
+            "the text the user typed, as a kept draft",
+            "yes",
+            "called with the error",
           ],
         ]}
       />
       <ul>
         <li>
-          <strong>
-            After <code>details.keepDraft()</code>
-          </strong>
-          , the text on screen does not change, and the caret stays where it was.{" "}
-          <code>data-pending</code> is replaced by <code>data-unsaved</code>.{" "}
+          <strong>When the text is kept</strong>, the text on screen does not change, and the caret
+          stays where it was. <code>data-pending</code> is replaced by <code>data-unsaved</code>.{" "}
           <code>state.value</code> is the saved text, <code>state.text</code> the kept one, and{" "}
           <code>state.unsaved</code> is <code>true</code>. In a controlled field, do not adopt the
           text.
@@ -267,7 +270,7 @@ export function TextFieldPage() {
             name: "valueCommitAction",
             type: "ChangeAction<string, TextFieldValueCommitDetails>",
             description:
-              "Saves the text. Called when the user leaves the field or presses the commit key after an edit. Also called for a form reset and for a text typed before hydration. Runs in the field's transition, with `data-pending`. `details.keepDraft(message?)` keeps the text on screen, not saved, and `details.reject()` shows the saved text ([A save that fails](#a-save-that-fails)). May be a Server Function. " +
+              "Saves the text. Called when the user leaves the field or presses the commit key after an edit. Also called for a form reset and for a text typed before hydration. Runs in the field's transition, with `data-pending`. If it throws, the text stays on screen, not saved, and the error goes to the [ActionErrorProvider](/concepts/action-errors). `details.keepDraft(message?)` does the same without a report, and `details.reject()` shows the saved text ([A save that fails](#a-save-that-fails)). May be a Server Function. " +
               ACTION_WAITS +
               " The event log has an entry for each commit, [without the text](/concepts/event-log#privacy).",
           },

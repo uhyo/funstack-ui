@@ -137,9 +137,9 @@ export function FavoriteButton({ postId, initial }: { postId: string; initial: b
         <code>pressedChangeAction</code> is an <a href="/concepts/action-props#action">action</a>.
         While its promise is pending, the button already shows the new state, which is the{" "}
         <a href="/concepts/pending-and-optimistic#optimistic">optimistic</a> value, and carries{" "}
-        <code>data-pending</code>. If the promise rejects, the state rolls back and the error goes
-        to the nearest Error Boundary. See <a href="/concepts/action-props">Action props</a> for the
-        details.
+        <code>data-pending</code>. If the promise rejects, the state rolls back, and the error goes
+        to the <a href="/concepts/action-errors">ActionErrorProvider</a>, where your app shows a
+        message. See <a href="/concepts/action-props">Action props</a> for the details.
       </p>
 
       <h3 id="styling">Styling: data attributes and CSS</h3>

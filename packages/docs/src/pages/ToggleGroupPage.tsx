@@ -27,7 +27,7 @@ export function ToggleGroupPage() {
       <p>
         Each Item changes at once when the user clicks it. The Item and the group carry{" "}
         <code>data-pending</code> until the save has settled. If the save fails, the Item changes
-        back, and the error reaches the Error Boundary around the group.
+        back, and the error goes to the <a href="/concepts/action-errors">ActionErrorProvider</a>.
       </p>
       <p>
         Name the group with <code>aria-label</code> or <code>aria-labelledby</code>, so that screen
@@ -112,7 +112,7 @@ export function ToggleGroupPage() {
             name: "valueChangeAction",
             type: "ChangeAction<V[] | (exclusive) V | null, ToggleGroupValueChangeDetails<V>>",
             description:
-              'Runs in the Root\'s transition when the user presses an Item. May be a Server Function. If it rejects, the change is undone, and the error reaches the nearest Error Boundary. `next` is an array in document order. In an exclusive group, it is one value or `null`. `details` is `{ reason, added, removed, event }`, and `reason` is always `"activate"`. In an exclusive group, `removed` has the Item that was pressed before. ' +
+              'Runs in the Root\'s transition when the user presses an Item. May be a Server Function. If it rejects, the change is undone, and the error goes to the [ActionErrorProvider](/concepts/action-errors). `next` is an array in document order. In an exclusive group, it is one value or `null`. `details` is `{ reason, added, removed, event }`, and `reason` is always `"activate"`. In an exclusive group, `removed` has the Item that was pressed before. ' +
               ACTION_WAITS,
           },
           {

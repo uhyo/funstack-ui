@@ -195,7 +195,7 @@ export function HoverCardPage() {
             name: "openChangeAction",
             type: "ChangeAction<boolean, HoverCardOpenChangeDetails>",
             description:
-              "Called with `true` when the user hovers or focuses the link. Runs in the Root's transition, and the card appears when the action has resolved and the content is ready. Called with `false` only if the user leaves before the card has appeared, never when a shown card closes. A rejection reaches the nearest Error Boundary **above the Root**, which then replaces the link too. To avoid that, catch the error in the action, or load the data in the content, with an Error Boundary inside the Popup. May be a Server Function. " +
+              "Called with `true` when the user hovers or focuses the link. Runs in the Root's transition, and the card appears when the action has resolved and the content is ready. Called with `false` only if the user leaves before the card has appeared, never when a shown card closes. If it rejects, no card appears, the link stays, and the error goes to the [ActionErrorProvider](/concepts/action-errors). To show the failure in the card, load the data in the content, with an Error Boundary inside the Popup. May be a Server Function. " +
               ACTION_WAITS,
           },
           {
@@ -471,8 +471,8 @@ export function HoverCardPage() {
         <ul>
           <li>
             <strong>Put an Error Boundary inside the Popup.</strong> An error in the content then
-            replaces only the content of the card. If <code>openChangeAction</code> rejects, the
-            error reaches the boundary above the Root, which replaces the link too.
+            replaces only the content of the card, and the link stays. If you load the data in{" "}
+            <code>openChangeAction</code> instead and it fails, no card appears.
           </li>
           <li>
             <strong>Start loading during the delay</strong> with your own{" "}

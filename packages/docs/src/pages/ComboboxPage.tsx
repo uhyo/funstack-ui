@@ -707,7 +707,7 @@ if (shownLocale !== locale) {
             type: "boolean",
             default: "false",
             description:
-              "With `false`, the children are mounted only while the listbox is open. With `true`, they stay mounted in a hidden `<Activity>`. An action inside that rejects while the listbox is closed then goes to `reportError`, not to an Error Boundary.",
+              "With `false`, the children are mounted only while the listbox is open. With `true`, they stay mounted in a hidden `<Activity>`.",
           },
           {
             name: "transition",
@@ -1252,10 +1252,10 @@ if (shownLocale !== locale) {
         </li>
       </ul>
       <p>
-        Nothing awaits the command. It shows no pending state, and an error reaches no Error
-        Boundary, so catch it yourself. If the palette must show the result, await the command in
-        the action and close with <code>{"startTransition(() => setOpen(false))"}</code> after it.
-        The palette then waits for every other pending action too.
+        Nothing awaits the command. It shows no pending state, and an error is not reported, so
+        catch it yourself. If the palette must show the result, await the command in the action and
+        close with <code>{"startTransition(() => setOpen(false))"}</code> after it. The palette then
+        waits for every other pending action too.
       </p>
       <p>
         Do not use a click handler on the option instead. Enter picks an option without a click, but{" "}

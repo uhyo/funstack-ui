@@ -1,7 +1,7 @@
 "use client";
 import { startTransition, useState } from "react";
 import { Combobox } from "@funstack/ui/combobox";
-import { DemoErrorBoundary } from "./DemoErrorBoundary.js";
+import { DemoActionErrors } from "./DemoActionErrors.js";
 import { fakeSave } from "./fake-api.js";
 
 // The values are ids, as they usually are in an app. The chip text comes from this list, not from
@@ -31,7 +31,7 @@ export function ComboboxTags() {
   const [fail, setFail] = useState(false);
   return (
     <div className="demo-stack">
-      <DemoErrorBoundary>
+      <DemoActionErrors>
         <Combobox.Root
           selectionMode="multiple"
           name="languages"
@@ -94,7 +94,7 @@ export function ComboboxTags() {
             </Combobox.Popup>
           </div>
         </Combobox.Root>
-      </DemoErrorBoundary>
+      </DemoActionErrors>
       <label>
         <input type="checkbox" checked={fail} onChange={(e) => setFail(e.target.checked)} /> Make
         the save fail

@@ -1,12 +1,12 @@
 "use client";
 import { useState } from "react";
 import { ToggleGroup } from "@funstack/ui/toggle-group";
-import { DemoErrorBoundary } from "./DemoErrorBoundary.js";
+import { DemoActionErrors } from "./DemoActionErrors.js";
 import { fakeSave } from "./fake-api.js";
 
 // Multiple mode, uncontrolled, with an async save. Each Item flips at once and shows a spinner
 // (data-pending) until its save settles. With "fail" on, the save rejects: the Item flips back
-// and the error reaches the boundary.
+// and the message shows below the group.
 export function ToggleGroupStyles() {
   const [fail, setFail] = useState(false);
   return (
@@ -15,7 +15,7 @@ export function ToggleGroupStyles() {
         <input type="checkbox" checked={fail} onChange={(e) => setFail(e.target.checked)} /> Make
         the save fail
       </label>
-      <DemoErrorBoundary>
+      <DemoActionErrors>
         <ToggleGroup.Root
           aria-label="Text style"
           className="demo-toggle-group"
@@ -35,7 +35,7 @@ export function ToggleGroupStyles() {
             </ToggleGroup.Item>
           ))}
         </ToggleGroup.Root>
-      </DemoErrorBoundary>
+      </DemoActionErrors>
     </div>
   );
 }

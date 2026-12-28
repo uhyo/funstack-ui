@@ -391,7 +391,7 @@ function MessageList({ messages }: { messages: readonly Message[] }) {
     });
     if (!response.ok) {
       toast({ title: "Not archived", type: "error" });
-      details.reject(); // roll back, no Error Boundary
+      details.reject(); // roll back; the toast is the message
       return;
     }
     // After the await: wrapped, so it commits together with the end of the action.

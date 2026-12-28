@@ -1,7 +1,7 @@
 "use client";
 import { Suspense, startTransition, use, useState } from "react";
 import { MultiSelect } from "@funstack/ui/multi-select";
-import { DemoErrorBoundary } from "./DemoErrorBoundary.js";
+import { DemoActionErrors } from "./DemoActionErrors.js";
 import { fakeSave, sleep } from "./fake-api.js";
 
 interface Topping {
@@ -64,7 +64,7 @@ export function MultiSelectToppings() {
   const [fail, setFail] = useState(false);
   return (
     <div className="demo-stack">
-      <DemoErrorBoundary>
+      <DemoActionErrors>
         <MultiSelect.Root
           name="toppings"
           defaultValue={["ham", "olive"]}
@@ -102,7 +102,7 @@ export function MultiSelectToppings() {
             </MultiSelect.List>
           </MultiSelect.Popup>
         </MultiSelect.Root>
-      </DemoErrorBoundary>
+      </DemoActionErrors>
       <label>
         <input type="checkbox" checked={fail} onChange={(e) => setFail(e.target.checked)} /> Make
         the save fail

@@ -201,7 +201,7 @@ export function GridPage() {
             name: "sortChangeAction",
             type: "ChangeAction<GridSort | null, GridSortChangeDetails>",
             description:
-              'Runs in the Root\'s transition when the user presses a SortTrigger. May be a Server Function. The library does not sort: read the sort to order or load your rows. If the action rejects, the sort is undone, and the error reaches the nearest Error Boundary. `details` is `{ reason, column, previous, event }`, and `reason` is always `"activate"` today. ' +
+              'Runs in the Root\'s transition when the user presses a SortTrigger. May be a Server Function. The library does not sort: read the sort to order or load your rows. If the action rejects, the sort is undone, and the error goes to the [ActionErrorProvider](/concepts/action-errors). `details` is `{ reason, column, previous, event }`, and `reason` is always `"activate"` today. ' +
               ACTION_WAITS,
           },
           {
@@ -227,7 +227,7 @@ export function GridPage() {
             name: "valueChangeAction",
             type: 'ChangeAction<V | null, GridValueChangeDetails> ("single"), or ChangeAction<V[], GridMultipleValueChangeDetails<V>> ("multiple")',
             description:
-              'Runs in the Root\'s transition when the selection changes. If it rejects, that change is undone, and the error reaches the nearest Error Boundary. `details` is `{ reason, event }`, with `added` and `removed` in multiple mode. `reason` is `"activate"` for the user and `"platform"` for a form reset. ' +
+              'Runs in the Root\'s transition when the selection changes. If it rejects, that change is undone, and the error goes to the [ActionErrorProvider](/concepts/action-errors). `details` is `{ reason, event }`, with `added` and `removed` in multiple mode. `reason` is `"activate"` for the user and `"platform"` for a form reset. ' +
               ACTION_WAITS,
           },
           {

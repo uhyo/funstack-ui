@@ -240,10 +240,8 @@ export function PendingOptimisticPage() {
         <CodeBlock>{`<Button action={async () => { await incrementOnServer(); }}>+1</Button>  // every click runs
 <Button action={save} whilePending="ignore">Save</Button>                // one save at a time`}</CodeBlock>
         <p>
-          With <code>{'"run"'}</code>, the runs overlap, and their errors follow{" "}
-          <a href="/concepts/action-props#overlapping-actions">the usual rule</a>. If the latest run
-          rejects, its error reaches the Error Boundary. The error of an older run goes to{" "}
-          <code>reportError</code>.
+          With <code>{'"run"'}</code>, the runs overlap. Each run that rejects reports its error to
+          the <a href="/concepts/action-errors">ActionErrorProvider</a>.
         </p>
         <p>
           If the runs must happen one after another, each with the result of the one before, use{" "}

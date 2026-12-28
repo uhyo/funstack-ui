@@ -2,7 +2,7 @@
 import { Component } from "react";
 import type { ReactNode } from "react";
 
-/** A minimal Error Boundary with a reset button, used by the examples that reject. */
+/** A minimal Error Boundary with a reset button, used by the examples whose content can fail to load. */
 export class DemoErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   state = { error: null as Error | null };
 

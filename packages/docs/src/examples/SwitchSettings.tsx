@@ -1,12 +1,12 @@
 "use client";
 import { Switch } from "@funstack/ui/switch";
-import { DemoErrorBoundary } from "./DemoErrorBoundary.js";
+import { DemoActionErrors } from "./DemoActionErrors.js";
 import { fakeSave } from "./fake-api.js";
 
 // Autosave on change. Each Switch is uncontrolled with an async action: the input flips at once
 // (its DOM `checked` is the optimistic value), carries data-pending for the 800 ms the save
 // takes, then keeps the value. The second save always fails: the switch flips back and the
-// error reaches the Error Boundary around it.
+// message shows below it.
 export function SwitchSettings() {
   return (
     <div className="demo-stack">
@@ -18,7 +18,7 @@ export function SwitchSettings() {
         />
         Email notifications
       </label>
-      <DemoErrorBoundary>
+      <DemoActionErrors>
         <label className="demo-field">
           <Switch
             className="demo-switch"
@@ -26,7 +26,7 @@ export function SwitchSettings() {
           />
           Beta features (the save always fails)
         </label>
-      </DemoErrorBoundary>
+      </DemoActionErrors>
     </div>
   );
 }

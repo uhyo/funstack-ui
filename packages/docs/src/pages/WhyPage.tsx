@@ -11,7 +11,7 @@ const chores = [
   },
   {
     title: "No onChange + useTransition + useOptimistic",
-    body: "Pass an async function as an action prop. The component runs it in a transition, shows the new value at once, and rolls it back if the action fails. Errors go to your Error Boundary.",
+    body: "Pass an async function as an action prop. The component runs it in a transition, shows the new value at once, and rolls it back if the action fails. Your UI stays on screen, and one provider shows the error.",
     href: "/concepts/action-props",
   },
   {

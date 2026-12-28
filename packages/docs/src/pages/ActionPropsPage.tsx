@@ -12,7 +12,7 @@ export function ActionPropsPage() {
     <DocPage
       title="Action props"
       description={
-        "FUNSTACK UI components take action props instead of event handlers. The component runs an action inside its own transition, awaits it, shows pending state, and sends its errors to Error Boundaries."
+        "FUNSTACK UI components take action props instead of event handlers. The component runs an action inside its own transition, awaits it, shows pending state, and rolls the change back if it fails."
       }
     >
       <p className="page-intro">
@@ -388,7 +388,8 @@ const rows = items.map((item) => ({ ...item, selected: selected.has(item.id) }))
         <li>
           It <strong>may return a promise</strong>, so an <code>async</code> function or a Server
           Function works. If the promise rejects or the handler throws, the error goes to{" "}
-          <code>reportError</code>, never to an Error Boundary. The component still updates.
+          <code>reportError</code>, not to the{" "}
+          <a href="/concepts/action-errors">ActionErrorProvider</a>. The component still updates.
         </li>
       </ul>
       <CodeBlock language="typescript">{`/** Called synchronously, outside any Transition, and not awaited. */
@@ -896,8 +897,9 @@ function select(id: string, checked: boolean) {
       <p>
         Background work gives up both of those: there is no <code>data-pending</code> while the save
         runs, and no <a href="/concepts/pending-and-optimistic#rollback">rollback</a>. A rejection
-        does not reach an Error Boundary either, because the library never sees the promise. Handle
-        it yourself with <code>.catch</code>, or it becomes an unhandled rejection.
+        does not reach the <a href="/concepts/action-errors">ActionErrorProvider</a> either, because
+        the library never sees the promise. Handle it yourself with <code>.catch</code>, or it
+        becomes an unhandled rejection.
       </p>
       <ConceptExample component="Tabs" href="/components/tabs">
         <CodeBlock>{`// The panel switches immediately; the save runs in the background.
@@ -1114,29 +1116,16 @@ useEffect(() => {
     </Tabs.Tab>`}</CodeBlock>
       </ConceptExample>
 
-      <h3>Errors go to Error Boundaries</h3>
+      <h3 id="errors">A failed action is rolled back and reported</h3>
       <p>
-        An action that throws or rejects reaches the nearest Error Boundary above the{" "}
-        <a href="/concepts/pending-and-optimistic#state-owner">state owner</a>. The state owner is
-        usually the <code>Root</code>, or the component itself if it is a single element, such as a
-        Toggle. The optimistic value is rolled back. An uncontrolled value is written only after
-        success, so a failed action leaves it unchanged.
+        An action that throws or rejects never removes your UI. The optimistic value is rolled back,
+        and the component stays on screen. An uncontrolled value is written only after success, so a
+        failed action leaves it unchanged. The error goes to the nearest{" "}
+        <a href="/concepts/action-errors">
+          <code>ActionErrorProvider</code>
+        </a>
+        , where your app tells the user, for example with a toast.
       </p>
-      <p>
-        Some rejections cannot reach an Error Boundary, because there is no render to show the error
-        in. The library passes these to the global <code>reportError</code>, so no error is lost:
-      </p>
-      <ul>
-        <li>
-          The action was <a href="#overlapping-actions">superseded by a newer one</a>.
-        </li>
-        <li>The component has unmounted. For example, a toast closed while its action ran.</li>
-        <li>
-          The component is hidden: inside an <code>{"<Activity>"}</code>, in a closed overlay with{" "}
-          <code>keepMounted</code>, or in a Suspense boundary that shows its fallback. The Error
-          Boundary does not appear later either, when the component is shown again.
-        </li>
-      </ul>
       <p>
         To show the error next to the component instead, catch it in the action and call{" "}
         <a href="#reject">
@@ -1147,19 +1136,20 @@ useEffect(() => {
       </p>
       <ConceptExample component="Toggle" href="/components/toggle">
         <p>
-          The first Toggle catches its errors and shows them inline. It is controlled, and vetoes
-          the change by not adopting the value. The second lets its errors reach a boundary.
+          The first Toggle catches its errors, shows them inline and calls{" "}
+          <code>details.reject()</code>. The second does not handle them, and an{" "}
+          <code>ActionErrorProvider</code> around it shows the message.
         </p>
         <Example file="ToggleErrors.tsx">
           <ToggleErrors />
         </Example>
       </ConceptExample>
 
-      <h3 id="reject">Handling a failed save without an Error Boundary</h3>
+      <h3 id="reject">Showing your own message: details.reject()</h3>
       <p>
         To handle an error yourself, catch it in the action, show your own message and call{" "}
         <code>details.reject()</code>. The component then behaves as if the action had rejected, but
-        nothing is thrown or reported:
+        nothing is reported:
       </p>
       <ul>
         <li>The optimistic value is rolled back. An uncontrolled component commits nothing.</li>
@@ -1173,8 +1163,8 @@ useEffect(() => {
           open or closed.
         </li>
         <li>
-          No Error Boundary appears, <code>reportError</code> is not called and{" "}
-          <code>data-rejected</code> is not set. The message is yours to render.
+          The <a href="/concepts/action-errors">ActionErrorProvider</a> is not called. The message
+          is yours to render.
         </li>
       </ul>
       <ConceptExample component="Checkbox" href="/components/checkbox">
@@ -1201,8 +1191,7 @@ useEffect(() => {
         </li>
         <li>
           <strong>It cannot be taken back.</strong> A second call changes nothing. If the action
-          calls it and then throws, that is an ordinary rejection, and the error reaches the Error
-          Boundary.
+          calls it and then throws, that is an ordinary rejection, and the error is reported.
         </li>
         <li>
           <strong>It belongs to its own dispatch.</strong> If a newer action has superseded this
@@ -1342,10 +1331,9 @@ useEffect(() => {
         nearest Error Boundary above the component that called <code>useActionState</code>.
       </p>
       <p>
-        If an older action rejects after a newer one has started, the error does not reach an Error
-        Boundary, because the UI already shows the newer change. The library passes the error to the
-        global <code>reportError</code>, which fires the window's <code>error</code> event. Your
-        error monitoring sees it, and a test runner reports it as an uncaught error.
+        If an older action rejects after a newer one has started, nothing changes on screen, because
+        the UI already shows the newer change. The error goes to the{" "}
+        <a href="/concepts/action-errors">ActionErrorProvider</a> all the same.
       </p>
 
       <h3>Server Functions work directly</h3>

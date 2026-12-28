@@ -284,7 +284,7 @@ export function CollapsiblePage() {
           </li>
           <li>
             If it rejects, <code>data-open</code> goes back, the content never opens, and the error
-            reaches the nearest Error Boundary.
+            goes to the <a href="/concepts/action-errors">ActionErrorProvider</a>.
           </li>
         </ol>
         <Callout title="Find-in-page in library mode">
