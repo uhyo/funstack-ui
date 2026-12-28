@@ -189,17 +189,18 @@ Real focus (17.4), with the **cell** as the active item: every `Cell`, `RowHeade
   | F2 | focus moves into the cell (its first focusable element); nothing if there is none |
   | Tab / Shift+Tab | leave the grid |
 
-- **Inside a cell** (focus is on the cell's content, by F2, Enter or a click): the Grid takes
-  no key except **Escape** and **F2**, which return focus to the cell. Arrow keys belong to the content. Tab moves natively, so it
-  can walk into the next cell's content; that cell is then the one focus is inside.
+- **Inside a cell** (focus is on the cell's content, by F2, Enter or a click): the Grid takes no
+  key except **Escape** and **F2**, which return focus to the cell. Arrow keys belong to the
+  content. Tab moves natively, so it can walk into the next cell's content; that cell is then the
+  one focus is inside.
 - **In a popup opened from a cell** the Grid takes no key at all (17.12).
 - **Escape closes or leaves one thing at a time.** The Table records it in capture and decides
-  last (conventions 15 rule 4), so it comes after what is inside the cell and before what
-  encloses the Grid. It does nothing when something inside handled the Escape, when a popup
-  opened from the cell is shown (in the cell, the picker of a `<select>` included, or a popover elsewhere that an element of the cell
-  names with `popovertarget`, `commandfor` or `aria-controls`: a portalled Combobox list), or when
-  a handler moved focus out of the cell. So with focus on a Combobox in a cell the first Escape
-  closes the list and the second returns to the cell.
+  last (conventions 15 rule 4), so it comes after what is inside the cell and before what encloses
+  the Grid. It does nothing when something inside handled the Escape, when a popup opened from the
+  cell is shown (in the cell, the picker of a `<select>` included, or a popover elsewhere that an
+  element of the cell names with `popovertarget`, `commandfor` or `aria-controls`: a portalled
+  Combobox list), or when a handler moved focus out of the cell. So with focus on a Combobox in a
+  cell the first Escape closes the list and the second returns to the cell.
 - **One Tab stop from both sides.** Cell content stays in the tab order (the library does not
   rewrite the consumer's elements). Instead:
   - Tab on a cell: the library moves focus to a **focus guard** (an empty `span` the Table

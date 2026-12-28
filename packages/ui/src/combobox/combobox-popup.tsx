@@ -11,6 +11,7 @@ import { dataAttr } from "../internal/data-attr.js";
 import { listenInvokerPresses } from "../internal/overlay/invokers.js";
 import { useTwoStepMount } from "../internal/overlay/overlay-popup.js";
 import { useTransitionBoundary } from "../internal/transition-boundary.js";
+import { keepFocusOnPress } from "../internal/popup-boundary.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useElementCheck } from "../internal/use-element-check.js";
 import { usePopupFocusLeave } from "../internal/use-listbox-popup.js";
@@ -102,13 +103,12 @@ export interface ComboboxPopupProps extends Omit<
   render?: RenderProp<ComponentPropsWithRef<"div">, ComboboxPopupState>;
 }
 
-const preventDefault = (event: { preventDefault(): void }) => event.preventDefault();
-
 /**
  * The listbox's container: `<div popover="auto">`, opened by the library with
  * `showPopover({ source: input })` and placed below (or, flipped, above) the input with CSS
- * Anchor Positioning, at least as wide as the input. Focus never enters it: a press anywhere in
- * it is `preventDefault()`ed so the input keeps focus (design 7.1), and so is a press on a button
+ * Anchor Positioning, at least as wide as the input. A press in
+ * it is `preventDefault()`ed so the input keeps focus (design 7.1), except in a popup inside it
+ * (collection.md 17.12), and so is a press on a button
  * of the consumer's that names the popup (`popovertarget`, `commandfor`) while it is shown: its
  * click closes the listbox as `"activate"` with the text untouched. Holds the `List` and,
  * outside it, `Empty` and `Status`. Style it with `:popover-open`; it emits `data-stale` but no
@@ -175,8 +175,8 @@ export function ComboboxPopup({
     // (Chromium, Firefox), and Tab from the focus surface would land on it (#296). Focusable by
     // script only, which also satisfies axe's `scrollable-region-focusable`.
     tabIndex: -1,
-    onPointerDown: (event: PointerEvent<HTMLDivElement>) => preventDefault(event),
-    onMouseDown: (event: MouseEvent<HTMLDivElement>) => preventDefault(event),
+    onPointerDown: keepFocusOnPress,
+    onMouseDown: keepFocusOnPress,
     "data-stale": dataAttr(ctx.shownStale),
   };
 

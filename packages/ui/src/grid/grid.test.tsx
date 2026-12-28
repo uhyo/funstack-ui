@@ -745,6 +745,63 @@ describe("Grid: Enter, F2, Escape and the inside of a cell (grid.md 6)", () => {
     expect(active()).toBe(at("outer"));
   });
 
+  it.each(["open", "closed"] as const)("Escape leaves the content in a %s shadow root", (mode) => {
+    const host = document.createElement("div");
+    const outside = document.createElement("button");
+    document.body.append(host, outside);
+    const container = document.createElement("div");
+    const shadow = host.attachShadow({ mode });
+    shadow.append(container);
+    const view = render(<Cells onPress={() => {}} />, { container });
+    const note = view.getByTestId("note");
+    act(() => note.focus());
+    fireEvent.keyDown(note, { key: "Escape" });
+    expect(shadow.activeElement).toBe(view.getByTestId("input"));
+    // Focus moved out of the shadow root is still focus moved out of the cell.
+    act(() => note.focus());
+    note.addEventListener("keydown", () => outside.focus());
+    fireEvent.keyDown(note, { key: "Escape" });
+    expect(document.activeElement).toBe(outside);
+    view.unmount();
+    host.remove();
+    outside.remove();
+  });
+
+  it("a popover the cell names is found in the cell's own shadow root", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const container = document.createElement("div");
+    host.attachShadow({ mode: "open" }).append(container);
+    const view = render(
+      <>
+        <Grid.Root cellNavigation>
+          <Grid.Table aria-label="T">
+            <Grid.Body>
+              <Grid.Row value="a">
+                <Grid.Cell>
+                  <button type="button" aria-controls="elsewhere" data-testid="names">
+                    Open
+                  </button>
+                </Grid.Cell>
+              </Grid.Row>
+            </Grid.Body>
+          </Grid.Table>
+        </Grid.Root>
+        <div popover="auto" id="elsewhere" data-testid="popover">
+          List
+        </div>
+      </>,
+      { container },
+    );
+    act(() => view.getByTestId("popover").showPopover());
+    const names = view.getByTestId("names");
+    act(() => names.focus());
+    expect(fireEvent.keyDown(names, { key: "Escape" })).toBe(true);
+    expect(host.shadowRoot!.activeElement).toBe(names);
+    view.unmount();
+    host.remove();
+  });
+
   it("Escape whose handler moved focus out of the cell is not taken", () => {
     render(
       <>

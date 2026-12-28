@@ -18,7 +18,7 @@ import {
 } from "../internal/escape-key.js";
 import { containsOpenLayer } from "../internal/overlay/open-layer.js";
 import { isPopoverOpen } from "../internal/overlay/popover-open.js";
-import { isFromPopup } from "../internal/popup-boundary.js";
+import { isFromPopup, isInPopup } from "../internal/popup-boundary.js";
 import type { GridSelectionMode } from "./grid-context.js";
 
 export interface GridKeyDownOptions {
@@ -44,7 +44,7 @@ export function focusablesIn(cell: Element): HTMLElement[] {
     if ((element as HTMLButtonElement).disabled === true) continue;
     if (element.closest("[inert]") !== null) continue;
     // A closed popup may keep its content mounted; it is not the cell's (collection.md 17.12).
-    if (isFromPopup(cell, element)) continue;
+    if (isInPopup(cell, element)) continue;
     found.push(element);
   }
   return found;
@@ -116,7 +116,7 @@ export function createGridKeyDown({
     const table = focus.containerRef.current;
     if (table === null || isComposingKey(event)) return;
     const { key, target } = event;
-    if (isFromPopup(table, target)) return;
+    if (isFromPopup(table, event)) return;
 
     if (key === "Tab") {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -240,7 +240,8 @@ const NAMES_POPUP = ["popovertarget", "commandfor", "aria-controls"] as const;
  */
 function hasOpenPopup(cell: Element, event: Event): boolean {
   if (containsOpenLayer(cell, event) || hasOpenPicker(cell)) return true;
-  const root = cell.ownerDocument;
+  // A Document or a ShadowRoot: the ids are looked up where the cell is.
+  const root = cell.getRootNode() as Document | ShadowRoot;
   for (const name of NAMES_POPUP) {
     for (const element of cell.querySelectorAll(`[${name}]`)) {
       for (const id of element.getAttribute(name)!.split(/\s+/)) {
@@ -271,8 +272,11 @@ export function listenGridEscape(table: HTMLElement, focus: GridFocus): () => vo
       if (!cell.isConnected) return;
       // A handler inside moved focus out of the cell itself. On `<body>` the content that had
       // focus is gone (an editor that closed on this Escape): the cell takes it.
-      const { activeElement, body } = cell.ownerDocument;
-      if (activeElement !== null && activeElement !== body && !cell.contains(activeElement)) return;
+      // In a shadow root the document names the host only.
+      const { ownerDocument: doc } = cell;
+      const active =
+        (cell.getRootNode() as Document | ShadowRoot).activeElement ?? doc.activeElement;
+      if (active !== null && active !== doc.body && !cell.contains(active)) return;
       consumeEscape(event);
       focus.focusCell(cell);
     });

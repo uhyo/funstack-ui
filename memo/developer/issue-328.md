@@ -13,10 +13,8 @@
 - `Popover.Popup` is a `<dialog popover>`: its `open` stays false. Test it with `:popover-open`.
 - `consumeEscape` prevents the `keydown`, and a prevented one runs no close watcher. That is why the
   snapshot is needed, not only an order.
-- Seen, not changed: `tagText` and `itemText` read the text of closed popups that keep their content
-  mounted (Popover, Tooltip), so a TagGroup announcement or a typeahead text can include it. Click
-  and press handlers of `Combobox.Chips` still take presses from a popup inside a chip (they focus
-  the Input); its keys act on the chip element only and are right.
+- Playwright's `click` waits for an enabled element and `aria-disabled` counts for descendants, so
+  a press on the content of a disabled row needs `mouse.click`.
 - `<select>` with `appearance: base-select`: the picker is neither a popover nor a dialog, and in
   Chromium a prevented Escape leaves it open. Opened with Space in a test without the
   `::picker(select)` rule it hid the bug; the row now opens a real picker.

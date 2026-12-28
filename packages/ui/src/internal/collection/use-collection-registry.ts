@@ -2,6 +2,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { compareDocumentOrder } from "../dom-order.js";
+import { textOutsidePopups } from "../popup-boundary.js";
 import { useHydratedMount } from "../use-hydrated-mount.js";
 import { useRegisterCount } from "../use-register-count.js";
 
@@ -330,9 +331,10 @@ export function optionId(prefix: string, value: string): string {
 /**
  * An item's text (17.2 rule 4): its `label` prop, else the trimmed `textContent` of its element
  * now. `textContent`, not `innerText`: no layout, and it reads content `content-visibility` skips.
+ * The text of a popup inside the item is left out (17.12).
  */
 export function itemText(item: Pick<CollectionItem, "element" | "label">): string {
-  return item.label ?? (item.element.textContent ?? "").trim();
+  return item.label ?? textOutsidePopups(item.element).trim();
 }
 
 /**

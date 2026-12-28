@@ -3,7 +3,7 @@
 // interactive Grid, and a popup (in place, and portalled: React events still bubble to the item)
 // in a Tree Row, a Tree Item, a Listbox Option and a TagGroup Tag. The Escape rows need real close
 // watchers, which jsdom does not have.
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -34,6 +34,13 @@ const shown = (id: string) => {
   return element.matches(":popover-open") || (element as HTMLDialogElement).open === true;
 };
 const focus = (id: string) => byId(id).focus();
+
+/** A press at the element: Playwright's own click waits, as `aria-disabled` is inherited. */
+const press = async (id: string) => {
+  const { x, y } = centre(byId(id));
+  await mouse.click(x, y);
+  await flushFor();
+};
 
 beforeEach(() => {
   // The pointer over a Trigger would open the hover popups of the next row.
@@ -699,29 +706,310 @@ describe.each([
   });
 });
 
-describe("a popup in an option of a popup's list", () => {
-  it.each(PLACES)("Combobox: a press inside it does not pick (%s)", async (_place, portal) => {
+describe("a click whose handler replaces its target", () => {
+  /** A native handler that swaps the icon before React hears the click. */
+  const swap = (element: HTMLElement | null) => {
+    element?.addEventListener("click", () => element.replaceChildren(document.createElement("i")));
+  };
+  const icon = (id: string) => (
+    <span ref={swap}>
+      <b data-testid={id} style={{ display: "inline-block", width: 20, height: 20 }} />
+    </span>
+  );
+
+  it.each([
+    ["Listbox Option", ListboxBox],
+    ["Tree Row", treeBox(true)],
+    ["Grid Row", GridBox as ItemBox],
+  ] as const)("picks the %s", async (_name, Box) => {
+    const picked = vi.fn();
+    render(<Box picked={picked}>{icon("icon")}</Box>);
+    await user.click(byId("icon"));
+    expect(screen.queryByTestId("icon")).toBeNull();
+    expect(picked).toHaveBeenCalled();
+    expect(picked.mock.calls[0]![0]).toEqual(["b"]);
+  });
+
+  it("in a button does not pick the row", async () => {
     const picked = vi.fn();
     render(
-      <Combobox.Root valueChangeAction={picked}>
-        <Combobox.Input aria-label="Fruit" data-testid="combobox" />
-        <Combobox.Popup data-testid="list">
-          <Combobox.List aria-label="Fruits">
-            <Combobox.Option value="apple">
-              Apple
-              <HoverCardBox portal={portal} />
-            </Combobox.Option>
-          </Combobox.List>
-        </Combobox.Popup>
-      </Combobox.Root>,
+      <GridBox picked={picked}>
+        <button type="button">{icon("icon")}</button>
+      </GridBox>,
     );
-    focus("combobox");
+    await user.click(byId("icon"));
+    expect(screen.queryByTestId("icon")).toBeNull();
+    expect(picked).not.toHaveBeenCalled();
+  });
+});
+
+describe("a popup in a disabled item", () => {
+  const Content = ({ portal }: { portal: boolean }) => (
+    <Place portal={portal}>
+      {/* The consumer's own popover, opened by something outside the item. */}
+      <div popover="manual" data-testid="popup" ref={(element) => element?.showPopover()}>
+        <input type="checkbox" aria-label="Check" data-testid="check" />
+      </div>
+    </Place>
+  );
+  const BOXES: readonly (readonly [string, (portal: boolean) => ReactNode])[] = [
+    [
+      "Grid Row",
+      (portal) => (
+        <Grid.Root selectionMode="multiple">
+          <Grid.Table aria-label="Rows">
+            <Grid.Body>
+              <Grid.Row value="a" disabled>
+                <Grid.Cell>
+                  <input type="checkbox" aria-label="Own" data-testid="own" />
+                  <Content portal={portal} />
+                </Grid.Cell>
+              </Grid.Row>
+            </Grid.Body>
+          </Grid.Table>
+        </Grid.Root>
+      ),
+    ],
+    [
+      "Listbox Option",
+      (portal) => (
+        <Listbox.Root>
+          <Listbox.List aria-label="Rows">
+            <Listbox.Option value="a" disabled>
+              <input type="checkbox" aria-label="Own" data-testid="own" />
+              <Content portal={portal} />
+            </Listbox.Option>
+          </Listbox.List>
+        </Listbox.Root>
+      ),
+    ],
+    [
+      "Tree Row",
+      (portal) => (
+        <Tree.Root>
+          <Tree.List aria-label="Rows">
+            <Tree.Item value="a" disabled>
+              <Tree.Row>
+                <input type="checkbox" aria-label="Own" data-testid="own" />
+                <Content portal={portal} />
+              </Tree.Row>
+            </Tree.Item>
+          </Tree.List>
+        </Tree.Root>
+      ),
+    ],
+  ];
+  describe.each(PLACES)("%s", (_place, portal) => {
+    it.each(BOXES)(
+      "%s: a checkbox in the popup works, one in the item does not",
+      async (_n, box) => {
+        render(box(portal));
+        act(() => byId("own").click());
+        expect(byId("own")).not.toBeChecked();
+        await press("check");
+        expect(byId("check")).toBeChecked();
+      },
+    );
+  });
+});
+
+describe("a popup in an option of a popup's list", () => {
+  /** A card with a field in it, in the first option. */
+  const Card = ({ portal }: { portal: boolean }) => (
+    <HoverCard.Root delay={0}>
+      <HoverCard.Trigger href="#user" data-testid="trigger">
+        About
+      </HoverCard.Trigger>
+      <Place portal={portal}>
+        <HoverCard.Popup data-testid="popup">
+          <p data-testid="text">About it</p>
+          <input aria-label="Note" data-testid="note" />
+          <input type="checkbox" aria-label="Check" data-testid="check" />
+        </HoverCard.Popup>
+      </Place>
+    </HoverCard.Root>
+  );
+  interface ListProps {
+    readonly portal: boolean;
+    readonly picked?: () => void;
+    readonly disabled?: boolean;
+  }
+  const InCombobox = ({ portal, picked, disabled }: ListProps) => (
+    <Combobox.Root valueChangeAction={picked}>
+      <Combobox.Input aria-label="Fruit" data-testid="surface" />
+      <Combobox.Popup data-testid="list">
+        <Combobox.List aria-label="Fruits">
+          <Combobox.Option value="fig">Fig</Combobox.Option>
+          <Combobox.Option value="apple" disabled={disabled}>
+            Apple
+            <Card portal={portal} />
+          </Combobox.Option>
+        </Combobox.List>
+      </Combobox.Popup>
+    </Combobox.Root>
+  );
+  const InMultiSelect = ({ portal, picked, disabled }: ListProps) => (
+    <MultiSelect.Root valueChangeAction={picked}>
+      <MultiSelect.Trigger aria-label="Fruit" data-testid="surface">
+        <MultiSelect.Value placeholder="Choose" />
+      </MultiSelect.Trigger>
+      <MultiSelect.Popup data-testid="list">
+        <MultiSelect.List aria-label="Fruits">
+          <MultiSelect.Option value="fig">Fig</MultiSelect.Option>
+          <MultiSelect.Option value="apple" disabled={disabled}>
+            Apple
+            <Card portal={portal} />
+          </MultiSelect.Option>
+        </MultiSelect.List>
+      </MultiSelect.Popup>
+    </MultiSelect.Root>
+  );
+  const open = async () => {
+    focus("surface");
     await user.keyboard("{ArrowDown}");
     await settle(() => expect(shown("list")).toBe(true));
     await user.hover(byId("trigger"));
     await settle(() => expect(shown("popup")).toBe(true));
+  };
+
+  describe.each([
+    ["Combobox", InCombobox],
+    ["MultiSelect", InMultiSelect],
+  ] as const)("%s", (_name, List) => {
+    it.each(PLACES)("a press inside it does not pick (%s)", async (_place, portal) => {
+      const picked = vi.fn();
+      render(<List portal={portal} picked={picked} />);
+      await open();
+      await user.click(byId("text"));
+      await flushFor();
+      expect(picked).not.toHaveBeenCalled();
+    });
+
+    it("a field in it takes focus and text, and the list stays open", async () => {
+      render(<List portal={false} />);
+      await open();
+      await user.click(byId("note"));
+      await flushFor();
+      expect(active()).toBe(byId("note"));
+      await user.keyboard("a b");
+      expect(byId("note")).toHaveValue("a b");
+      expect(shown("list")).toBe(true);
+      expect(shown("popup")).toBe(true);
+    });
+
+    it("a checkbox in it works when the option is disabled", async () => {
+      render(<List portal={false} disabled />);
+      await open();
+      await press("check");
+      expect(byId("check")).toBeChecked();
+    });
+  });
+
+  it("Combobox.Chips: a press in a popup in a chip is the popup's", async () => {
+    render(
+      <Combobox.Root selectionMode="multiple" defaultValue={["apple"]}>
+        <Combobox.Chips aria-label="Chosen">
+          <Combobox.Chip value="apple" data-testid="chip">
+            Apple
+            <Card portal={false} />
+          </Combobox.Chip>
+        </Combobox.Chips>
+        <Combobox.Input aria-label="Fruit" data-testid="surface" />
+        <Combobox.Popup>
+          <Combobox.List aria-label="Fruits">
+            <Combobox.Option value="apple">Apple</Combobox.Option>
+          </Combobox.List>
+        </Combobox.Popup>
+      </Combobox.Root>,
+    );
+    await user.hover(byId("trigger"));
+    await settle(() => expect(shown("popup")).toBe(true));
     await user.click(byId("text"));
-    await flushFor();
-    expect(picked).not.toHaveBeenCalled();
+    expect(active()).not.toBe(byId("surface"));
+    await user.click(byId("note"));
+    expect(active()).toBe(byId("note"));
+  });
+});
+
+describe("the text of an item leaves out the popups in it (collection.md 17.2 rule 4)", () => {
+  // A closed Tooltip keeps its text in the DOM, here before the item's own.
+  const tip = (
+    <Tooltip.Root>
+      <Tooltip.Popup>Zebra tip</Tooltip.Popup>
+      <Tooltip.Trigger render={<span />} data-testid="tip" />
+    </Tooltip.Root>
+  );
+
+  it("TagGroup: the removal announcement", async () => {
+    const announced = vi.fn((): null => null);
+    render(
+      <TagGroup.Root removeAction={() => {}} announceRemoved={announced}>
+        <TagGroup.List aria-label="Tags">
+          <TagGroup.Tag value="bug">
+            {tip}bug
+            <TagGroup.Remove aria-label="Remove bug">x</TagGroup.Remove>
+          </TagGroup.Tag>
+        </TagGroup.List>
+      </TagGroup.Root>,
+    );
+    expect(screen.getByRole("listitem")).toHaveTextContent("Zebra tip");
+    await user.click(screen.getByRole("button", { name: "Remove bug" }));
+    expect(announced).toHaveBeenCalledWith(["bug"], expect.anything());
+  });
+
+  it("Listbox and Tree: typeahead", async () => {
+    render(
+      <>
+        <Listbox.Root>
+          <Listbox.List aria-label="L">
+            <Listbox.Option value="1" data-testid="l1">
+              One
+            </Listbox.Option>
+            <Listbox.Option value="2" data-testid="l2">
+              {tip}Two
+            </Listbox.Option>
+          </Listbox.List>
+        </Listbox.Root>
+        <Tree.Root>
+          <Tree.List aria-label="T">
+            <Tree.Item value="1">
+              <Tree.Row data-testid="t1">One</Tree.Row>
+            </Tree.Item>
+            <Tree.Item value="2">
+              <Tree.Row data-testid="t2">{tip}Two</Tree.Row>
+            </Tree.Item>
+          </Tree.List>
+        </Tree.Root>
+      </>,
+    );
+    for (const [first, second] of [
+      ["l1", "l2"],
+      ["t1", "t2"],
+    ] as const) {
+      focus(first);
+      await user.keyboard("t");
+      expect(active()).toBe(byId(second));
+    }
+  });
+
+  it("Grid: the column label of announceSort", async () => {
+    const announced = vi.fn((): null => null);
+    render(
+      <Grid.Root sortChangeAction={() => {}} announceSort={announced}>
+        <Grid.Table aria-label="T">
+          <Grid.Head>
+            <Grid.Row>
+              <Grid.ColumnHeader column="name">
+                {tip}
+                <Grid.SortTrigger data-testid="sort">Name</Grid.SortTrigger>
+              </Grid.ColumnHeader>
+            </Grid.Row>
+          </Grid.Head>
+        </Grid.Table>
+      </Grid.Root>,
+    );
+    await user.click(byId("sort"));
+    await settle(() => expect(announced).toHaveBeenCalled());
+    expect(announced).toHaveBeenCalledWith(expect.anything(), "Name", expect.anything());
   });
 });

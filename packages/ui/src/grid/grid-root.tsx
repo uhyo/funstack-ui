@@ -18,6 +18,7 @@ import {
 import { useMultipleSelection } from "../internal/action/use-multiple-selection.js";
 import { announce } from "../internal/announce.js";
 import { anchorAt, rangeGesture, selectAllPatch } from "../internal/collection/range-selection.js";
+import { elementsWithin, textOutsidePopups } from "../internal/popup-boundary.js";
 import type { RangeAnchor } from "../internal/collection/range-selection.js";
 import {
   STATUS_ROW_ATTRIBUTE,
@@ -305,13 +306,19 @@ function useSortProp(sort: GridSort | null | undefined): GridSort | null | undef
 const INTERACTIVE =
   'a[href], area[href], button, input, select, textarea, label, summary, [contenteditable]:not([contenteditable="false"]), [role="button"], [role="link"], [role="checkbox"]';
 
+/** What names a column for `announceSort`: its header's text, a popup's in it left out. */
+function columnLabel(header: HTMLElement | undefined): string {
+  return header === undefined ? "" : textOutsidePopups(header).trim();
+}
+
+/** `event` started on interactive content inside `row`. */
+function isOnInteractive(event: MouseEvent, row: HTMLElement): boolean {
+  return elementsWithin(row, event)?.some((element) => element.matches(INTERACTIVE)) === true;
+}
+
 /** The click started on interactive content inside `row`, or ends a text selection there. */
 function clickIsForContent(event: MouseEvent, row: HTMLElement): boolean {
-  const target = event.target;
-  if (target instanceof Element) {
-    const interactive = target.closest(INTERACTIVE);
-    if (interactive !== null && row.contains(interactive)) return true;
-  }
+  if (isOnInteractive(event, row)) return true;
   const selection = row.ownerDocument.getSelection();
   return selection !== null && !selection.isCollapsed && selection.containsNode(row, true);
 }
@@ -538,15 +545,11 @@ export function GridRoot(publicProps: GridRootProps) {
   const rowMouseDown = (_value: string, event: MouseEvent, row: HTMLElement): void => {
     pressFocus.current = null;
     if (!event.shiftKey || event.button !== 0 || selectionMode === "none") return;
-    const target = event.target;
-    if (target instanceof Element) {
-      const interactive = target.closest(INTERACTIVE);
-      if (interactive !== null && row.contains(interactive)) return;
-    }
+    if (isOnInteractive(event, row)) return;
     if (multiple) pressFocus.current = focusedRow(event);
     // No text selection from the focused cell to here; focus moves as a plain press would.
     event.preventDefault();
-    const cell = focus.cellOf(target);
+    const cell = focus.cellOf(event.target);
     if (interactive && cell !== null) cell.focus({ preventScroll: true });
   };
   const selectRow = (value: string, event: Event): void => {
@@ -619,7 +622,7 @@ export function GridRoot(publicProps: GridRootProps) {
     const { announceSort, state: current } = latestAnnounce.current;
     const table = tableRef.current;
     if (announceSort === undefined || table === null) return;
-    const label = (columns.get(requested.column)?.textContent ?? "").trim();
+    const label = columnLabel(columns.get(requested.column));
     const message = announceSort(sortShown, label, current);
     if (message !== null) announce(table, message);
   }, [sortShown, sortState.pending, latestAnnounce, columns]);

@@ -25949,7 +25949,7 @@ items 1 and 4; `testing.md` 10.1.
 
 ## 2026-12-28, #328: a popup inside an item keeps its events
 
-A bug, with a clarification of the design. Amended: `collection.md` 17.7, new 17.12; `grid.md` 4
+A bug, with a clarification of the design. Amended: `collection.md` 17.2 rule 4, 17.7, new 17.12; `grid.md` 4
 and 6.
 
 - **The cause was in the Grid's `keydown`, not in the popups.** `grid.md` 6 said "Escape only when
@@ -25967,3 +25967,11 @@ and 6.
   and needs no part to register. The picker of a customizable `<select>` is neither, but its keys
   come from inside the `<select>`, so the Grid's Escape asks for `select:open` too.
   An in-place popup of any other kind is content of the item.
+- **Behaviour change for apps**: a consumer's `onKeyDown` around the Grid now sees an Escape from
+  inside a cell before the Grid prevents it (`defaultPrevented` is still `false` there), and can
+  keep it from the Grid with `preventDefault()`.
+- **Review (`dev/328`)**: the boundary is read from the event's path, not from the target's place
+  in the DOM: a target replaced by its own handler looked portalled. A disabled item no longer
+  cancels a click in a popup inside it, a field in a popup in an option takes focus, a press in a
+  popup in a chip does not focus the Input, and the text of a popup is not part of its item's.
+  In a shadow root the Grid reads focus and ids from that root.

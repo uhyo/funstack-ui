@@ -3,7 +3,7 @@ import { memo, use, useCallback, useLayoutEffect, useMemo, useRef } from "react"
 import type { ComponentPropsWithRef, CSSProperties, MouseEvent, ReactNode } from "react";
 import type { CollectionItemEntry } from "../internal/collection/use-collection-registry.js";
 import { dataAttr } from "../internal/data-attr.js";
-import { isFromPopup } from "../internal/popup-boundary.js";
+import { cancelItemClick, isFromPopup } from "../internal/popup-boundary.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
 import { availability, useRender } from "../internal/use-render.js";
@@ -244,11 +244,11 @@ const RowView = memo(function RowView({
     "aria-disabled": interactive && disabled ? true : undefined,
     ...(selectable && {
       onClick: (event: MouseEvent<HTMLTableRowElement>) => {
-        if (event.defaultPrevented || isFromPopup(event.currentTarget, event.target)) return;
+        if (event.defaultPrevented || isFromPopup(event.currentTarget, event.nativeEvent)) return;
         events.rowClick(value!, event.nativeEvent, event.currentTarget);
       },
       onMouseDown: (event: MouseEvent<HTMLTableRowElement>) => {
-        if (isFromPopup(event.currentTarget, event.target)) return;
+        if (isFromPopup(event.currentTarget, event.nativeEvent)) return;
         events.rowMouseDown(value!, event.nativeEvent, event.currentTarget);
       },
     }),
@@ -267,7 +267,7 @@ const RowView = memo(function RowView({
     props: rest,
     libraryProps,
     ref,
-    unavailable: avail.unavailable || rootDisabled,
+    unavailable: (avail.unavailable || rootDisabled) && cancelItemClick,
   });
   return <GridRowContext value={rowContext}>{element}</GridRowContext>;
 });

@@ -2490,7 +2490,8 @@ and 3.6, and an ignoring one `aria-disabled="true"` (3.6). The rules below hold 
      …,
      // `true`: the element's only `onClick` is `cancelClick`.
      // A function: that function is the only `onClick` (the two `<summary>` Triggers, whose
-     // cancel leaves a click on a nested control alone).
+     // cancel leaves a click on a nested control alone; a collection's items, whose
+     // `cancelItemClick` leaves a click in a popup inside them alone, collection.md 17.12).
      unavailable: availability.unavailable,
    });
    ```

@@ -54,7 +54,7 @@ export function createListboxKeyDown({
     const { key } = event;
     const list = focus.containerRef.current;
     // A key pressed in a popup inside an item is the popup's (collection.md 17.12).
-    if (list === null || isFromPopup(list, event.target)) return;
+    if (list === null || isFromPopup(list, event)) return;
 
     // Ctrl+A / Meta+A: the one modified key a collection takes, in multiple mode only (17.7).
     if (
