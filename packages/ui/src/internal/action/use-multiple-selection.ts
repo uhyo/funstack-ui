@@ -38,6 +38,11 @@ export interface MultipleSelectionOptions<Extra extends object> {
   readonly value: readonly string[] | undefined;
   readonly defaultValue: readonly string[] | undefined;
   readonly valueChangeAction: ChangeAction<string[], MultipleSelectionDetails<Extra>> | undefined;
+  /**
+   * The consumer's own prop when `valueChangeAction` is a library function around it
+   * (`settleAfter`); see `UseControllableActionOptions.consumer`.
+   */
+  readonly consumerAction?: { readonly given: unknown } | undefined;
   /** The component's own fields of a form reset's details (Combobox: `{ custom: false }`). */
   readonly resetFields: Extra;
   /**
@@ -92,6 +97,7 @@ export function useMultipleSelection<Extra extends object>({
   value,
   defaultValue,
   valueChangeAction,
+  consumerAction,
   resetFields,
   validOf,
 }: MultipleSelectionOptions<Extra>): MultipleSelection<Extra> {
@@ -110,6 +116,14 @@ export function useMultipleSelection<Extra extends object>({
       enabled && valueChangeAction
         ? (next, details) => valueChangeAction([...next], details)
         : undefined,
+    consumer: {
+      prop: "valueChangeAction",
+      action: enabled
+        ? consumerAction === undefined
+          ? valueChangeAction
+          : consumerAction.given
+        : undefined,
+    },
     transitionTypes: (_next, _prev, details) => [
       ...transitionTypes(component),
       ...(details.added.length > 0 ? [`fsui-${component}-select`] : []),

@@ -158,6 +158,7 @@ export function TabsRoot({
       valueChangeAction === undefined
         ? undefined
         : (next, details) => valueChangeAction(next as string, details),
+    consumer: { prop: "valueChangeAction", action: valueChangeAction },
     transitionTypes: (next, prev) => {
       if (next === prev) return transitionTypes("tabs");
       // A switch also names this Tabs (conventions 5.1, "The instance type"): the key of a

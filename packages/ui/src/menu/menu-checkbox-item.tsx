@@ -2,7 +2,7 @@
 import { useRef } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
 import { createActionDetails } from "../internal/action/action-details.js";
-import { callAction } from "../internal/action/call-action.js";
+import { callAction, chainAction } from "../internal/action/call-action.js";
 import { dataAttr } from "../internal/data-attr.js";
 import { transitionTypes } from "../internal/transition-types.js";
 import type {
@@ -115,15 +115,18 @@ export function MenuCheckboxItem({
     defaultValue: defaultChecked,
     initialValue: false,
     action: wraps
-      ? async (next, details) => {
-          // Through `callAction`: a `details.reject()` must skip the close too (conventions
-          // 2.4.1).
-          await (checkedChangeAction === undefined
-            ? undefined
-            : callAction("Menu.CheckboxItem", details, (d) => checkedChangeAction(next, d)));
-          after.current.get(details)?.();
-        }
+      ? (next, details) =>
+          chainAction(
+            // Through `callAction`: a `details.reject()` must skip the close too (conventions
+            // 2.4.1).
+            () =>
+              checkedChangeAction === undefined
+                ? undefined
+                : callAction("Menu.CheckboxItem", details, (d) => checkedChangeAction(next, d)),
+            () => after.current.get(details)?.(),
+          )
       : undefined,
+    consumer: { prop: "checkedChangeAction", action: checkedChangeAction },
     transitionTypes: (next) => transitionTypes("menu", next ? "check" : "uncheck"),
     warn: { component: "Menu.CheckboxItem", prop: "checked" },
     log: { component: "Menu", state: "checked" },

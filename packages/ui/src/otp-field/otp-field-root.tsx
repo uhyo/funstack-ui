@@ -352,7 +352,10 @@ export function OTPFieldRoot(props: OTPFieldRootProps) {
   /** `submitOnComplete` was held back by an open composition. */
   const submitAfterComposition = useRef(false);
 
-  const { pending, run } = useActionTrigger({ part: "OTPField.Root" });
+  const { pending, run } = useActionTrigger({
+    part: "OTPField.Root",
+    consumer: { prop: "completeAction", action: props.completeAction },
+  });
   const nextValidity = useNextValidity();
 
   // The latest committed props and `run`, for the stable callbacks below. Named `*Ref` so that
@@ -429,10 +432,13 @@ export function OTPFieldRoot(props: OTPFieldRootProps) {
         // browser's text before the filter's write-back).
         const valid = validityOf(true, setEntries(fieldName, [code], off));
         const details = createActionDetails(event, { reason, valid });
-        runAction(() => {
-          for (const type of COMPLETE_TYPES) addTransitionType(type);
-          return callAction("OTPField.Root", details, (d) => action(code, d));
-        });
+        runAction(
+          () => callAction("OTPField.Root", details, (d) => action(code, d)),
+          undefined,
+          () => {
+            for (const type of COMPLETE_TYPES) addTransitionType(type);
+          },
+        );
       }
       if (!submitting) return;
       // The IME has not committed the text yet: submit at `compositionend` (design 4.1).

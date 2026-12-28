@@ -1,6 +1,5 @@
 "use client";
 import {
-  startTransition,
   use,
   useCallback,
   useEffect,
@@ -10,6 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { commitWithAction } from "../internal/action/action-scope.js";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode, RefObject } from "react";
 import { announce as speak } from "../internal/announce.js";
 import { dataAttr } from "../internal/data-attr.js";
@@ -630,7 +630,7 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
     keptRef.current = token;
     unsavedRef.current = true;
     refusalRef.current = message;
-    startTransition(() => {
+    commitWithAction(() => {
       setDraft(text);
       setKept(token);
       setUnsavedMark(true);
@@ -689,13 +689,13 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
             // lands with the end of the dispatch's pending state.
             onKept: (message) => {
               if (keptRef.current !== token) return;
-              startTransition(() => {
+              commitWithAction(() => {
                 markUnsaved(true);
                 showRefusal(message);
               });
             },
             onResolve: () => {
-              if (keptRef.current === token) startTransition(() => markUnsaved(true));
+              if (keptRef.current === token) commitWithAction(() => markUnsaved(true));
             },
           });
           return;

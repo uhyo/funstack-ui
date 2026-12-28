@@ -1,5 +1,13 @@
 "use client";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
+import {
+  useCallback,
+  useInsertionEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import type { ComponentPropsWithRef, CSSProperties, FormEvent, ReactNode } from "react";
 import { dataAttr } from "../internal/data-attr.js";
 import { sortByDocumentOrder } from "../internal/dom-order.js";
@@ -11,8 +19,10 @@ import type {
 } from "../internal/form/field-context.js";
 import { announce } from "../internal/announce.js";
 import { FormStatusWatcher } from "../internal/form/form-status-watcher.js";
-import { outsideScope, useActionErrorReport } from "../internal/action/action-error.js";
+import { useActionErrorReport } from "../internal/action/action-error.js";
+import { afterScope, startInScope } from "../internal/action/action-scope.js";
 import { isThenable } from "../internal/action/is-thenable.js";
+import { countPending } from "../internal/action/pending-actions.js";
 import { useConnected } from "../internal/action/use-connected.js";
 import type { RenderProp, StateValue, WhilePending } from "../internal/types.js";
 import { useElementCheck } from "../internal/use-element-check.js";
@@ -225,6 +235,23 @@ export function FormRoot({
   useLayoutEffect(() => {
     if (committedRun > 0) release(committedRun);
   }, [committedRun]);
+  // Every submission counts as a pending action (conventions 2.3.1): one with a promise until that
+  // settles (`onSubmit`), one without, by its id here, until its transition has committed: the
+  // only end that React shows of a `useActionState` dispatch. Insertion effects, because they also
+  // run in a form that `<Activity>` hides, and their cleanup only at the unmount.
+  const [counts] = useState(() => new Map<number, () => void>());
+  const uncount = useCallback(
+    (upTo: number): void => {
+      for (const [id, release] of counts) {
+        if (id > upTo) continue;
+        counts.delete(id);
+        release();
+      }
+    },
+    [counts],
+  );
+  useInsertionEffect(() => uncount(committedRun), [uncount, committedRun]);
+  useInsertionEffect(() => () => uncount(Infinity), [uncount]);
   // `Form.Error` parts mounted (design 3.7 rule 3): the form-level announcement is theirs.
   const formErrorCount = useRef(0);
 
@@ -299,26 +326,34 @@ export function FormRoot({
     current.formData = formData;
     const id = ++latestRun.current;
     begin({ id, data: formData });
-    const run = async (later: (run: () => void) => void): Promise<void> => {
+    // Always in the Form's transition, also while something is pending (conventions 2.3.1): a
+    // `useActionState` dispatch must be called in one, and the Form cannot know that it has one.
+    const run = async (): Promise<void> => {
       try {
         const result = action(formData);
         if (isThenable(result)) {
-          await result;
+          const uncountRun = countPending();
+          try {
+            await result;
+          } finally {
+            uncountRun();
+          }
           release(id);
         } else {
           // A `useActionState` dispatch returns nothing: its work is this transition's.
+          counts.set(id, countPending());
           setCommittedRun(id);
         }
       } catch (error) {
         // Reported, whichever submission it was, and not rethrown (conventions 2.4, 2.7).
-        later(() => {
+        afterScope(() => {
           release(id);
           if (id === latestRun.current) setFailed(true);
           report(error);
         });
       }
     };
-    outsideScope((later) => startTransition(() => run(later)));
+    startInScope(() => startTransition(run));
   };
 
   const registerField = useCallback((registration: FormFieldRegistration) => {
@@ -371,10 +406,17 @@ export function FormRoot({
 
   // A status that no submit event of this Form began: React replays a submission made before
   // hydration without one. Its promise is React's, so it is over when the status ends.
-  const onPendingChange = useCallback((next: boolean, data: FormData | null) => {
-    setStatusPending(next);
-    if (next && submission.current === null) begin({ id: REPLAYED, data });
-  }, []);
+  const onPendingChange = useCallback(
+    (next: boolean, data: FormData | null) => {
+      setStatusPending(next);
+      if (!next) uncount(REPLAYED);
+      else if (submission.current === null) {
+        begin({ id: REPLAYED, data });
+        counts.set(REPLAYED, countPending());
+      }
+    },
+    [counts, uncount],
+  );
 
   const submittedData = useCallback(() => submission.current?.formData ?? null, []);
 

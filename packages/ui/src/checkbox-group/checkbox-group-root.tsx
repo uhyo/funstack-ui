@@ -290,28 +290,27 @@ export function CheckboxGroupRoot({
       readItems(fieldsetRef.current, name).map((item) => item.value),
     );
 
-  const { optimistic, committed, pending, dispatch, latestInFlight } = useControllableAction<
-    ValueSet,
-    CheckboxGroupValueChangeDetails
-  >({
-    controlled: controlledSet,
-    defaultValue: defaultSet,
-    initialValue: EMPTY_SET,
-    action:
-      valueChangeAction && ((next, details) => valueChangeAction(sortByDocument(next), details)),
-    transitionTypes: (_next, _prev, details) => [
-      ...transitionTypes("checkbox-group"),
-      ...(details.added.length > 0 ? ["fsui-checkbox-group-check"] : []),
-      ...(details.removed.length > 0 ? ["fsui-checkbox-group-uncheck"] : []),
-    ],
-    // A patch, re-based on the committed set; it is also how the uncontrolled commit is folded
-    // over the resolved dispatches (conventions 3.3). A form reset is absolute: `dispatchPatch`
-    // dispatches it with `whole`, so it bypasses this reducer and a change rejected after it cannot
-    // survive the reset.
-    reducer: (prev, _next, details) => applyPatch(prev, details),
-    warn: { component: "CheckboxGroup.Root", prop: "value" },
-    log: { component: "CheckboxGroup", state: "value", value: sortByDocument },
-  });
+  const { optimistic, committed, pending, dispatch, latestInFlight, writes } =
+    useControllableAction<ValueSet, CheckboxGroupValueChangeDetails>({
+      controlled: controlledSet,
+      defaultValue: defaultSet,
+      initialValue: EMPTY_SET,
+      action:
+        valueChangeAction && ((next, details) => valueChangeAction(sortByDocument(next), details)),
+      consumer: { prop: "valueChangeAction", action: valueChangeAction },
+      transitionTypes: (_next, _prev, details) => [
+        ...transitionTypes("checkbox-group"),
+        ...(details.added.length > 0 ? ["fsui-checkbox-group-check"] : []),
+        ...(details.removed.length > 0 ? ["fsui-checkbox-group-uncheck"] : []),
+      ],
+      // A patch, re-based on the committed set; it is also how the uncontrolled commit is folded
+      // over the resolved dispatches (conventions 3.3). A form reset is absolute: `dispatchPatch`
+      // dispatches it with `whole`, so it bypasses this reducer and a change rejected after it cannot
+      // survive the reset.
+      reducer: (prev, _next, details) => applyPatch(prev, details),
+      warn: { component: "CheckboxGroup.Root", prop: "value" },
+      log: { component: "CheckboxGroup", state: "value", value: sortByDocument },
+    });
   // Deliberately no warning when neither `value` nor `defaultValue` is given: an empty group is
   // the HTML default (design 3.1).
 
@@ -540,6 +539,7 @@ export function CheckboxGroupRoot({
       optimistic,
       committed,
       state,
+      writes,
       defaultValue: contextDefault,
       ...callbacks,
     }),
@@ -553,6 +553,7 @@ export function CheckboxGroupRoot({
       optimistic,
       committed,
       state,
+      writes,
       contextDefault,
       callbacks,
     ],

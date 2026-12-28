@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type {
   ChangeEvent,
   ComponentPropsWithRef,
@@ -9,6 +9,7 @@ import type {
   RefObject,
 } from "react";
 import { createActionDetails } from "../internal/action/action-details.js";
+import { commitWithAction } from "../internal/action/action-scope.js";
 import {
   intendedValue,
   useControllableAction,
@@ -229,6 +230,7 @@ export function TextField(props: TextFieldProps) {
     defaultValue,
     initialValue: "",
     action: valueCommitAction,
+    consumer: { prop: "valueCommitAction", action: valueCommitAction },
     transitionTypes: commitTypes,
     warn: { component: "TextField", prop: "value" },
     log: { component: "TextField", state: "value", typed: () => elementRef.current },
@@ -325,7 +327,7 @@ export function TextField(props: TextFieldProps) {
       keptRef.current = kept;
       unsavedRef.current = true;
       refusalRef.current = message;
-      startTransition(() => {
+      commitWithAction(() => {
         setDraft(kept.text);
         setUnsavedMark(true);
         reportRefusal(message);
@@ -409,7 +411,7 @@ export function TextField(props: TextFieldProps) {
           // The mark (and a message) lands with the end of the dispatch's pending state, as for
           // a refused writing commit (`keepDraft` above).
           onResolve: () => {
-            if (keptRef.current === token) startTransition(() => markUnsaved(true));
+            if (keptRef.current === token) commitWithAction(() => markUnsaved(true));
           },
           onReject: (refusal) => {
             // Settles act on the draft they were dispatched for, not a newer one.
@@ -419,7 +421,7 @@ export function TextField(props: TextFieldProps) {
             if (refusal.keptDraft) {
               // The owner left (unmounted, hidden): no effect, and no message for the Field.
               if (!refusal.connected) return;
-              startTransition(() => {
+              commitWithAction(() => {
                 markUnsaved(true);
                 showRefusal(refusal.message);
               });

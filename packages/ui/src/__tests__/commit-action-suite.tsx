@@ -30,6 +30,8 @@ import type { ErrorProbe } from "./helpers.js";
 import { ActionErrorProvider } from "../action-error/index.js";
 import type { Rejectable } from "../internal/types.js";
 import { unrelatedAction } from "./unrelated-action.js";
+import { describeOnBothPaths } from "./dispatch-path.js";
+import type { DispatchPath } from "./dispatch-path.js";
 
 /** The details fields the suite reads from both channels. */
 export interface ChannelDetails {
@@ -208,6 +210,13 @@ export function CommitFixture<V, C extends ChannelDetails, M extends ChannelDeta
 
 export function describeCommitAction<V, C extends ChannelDetails, M extends ChannelDetails, P>(
   driver: CommitActionDriver<V, C, M, P>,
+): void {
+  describeOnBothPaths((path) => describeCommitActionRows(driver, path));
+}
+
+function describeCommitActionRows<V, C extends ChannelDetails, M extends ChannelDetails, P>(
+  driver: CommitActionDriver<V, C, M, P>,
+  path: DispatchPath,
 ): void {
   type ChangeFn = (next: V, details: C) => unknown;
   type CommitFn = (next: V, details: M) => unknown;
@@ -487,7 +496,12 @@ export function describeCommitAction<V, C extends ChannelDetails, M extends Chan
           driver.expectDraftKept(values[2]);
           return;
         }
-        expect(order).toEqual(["activate", "commit", "event done", "dismiss"]);
+        // On the event path the commit ends in the event, and so does what follows it.
+        expect(order).toEqual(
+          path === "transition"
+            ? ["activate", "commit", "event done", "dismiss"]
+            : ["activate", "commit", "dismiss", "event done"],
+        );
         driver.expectShown(values[1]);
         const [next, details] = onChange.mock.calls[1]!;
         expect(next).toEqual(values[1]);
@@ -535,7 +549,24 @@ export function describeCommitAction<V, C extends ChannelDetails, M extends Chan
       });
     });
 
-    describe("no snap", () => {
+    describe.runIf(path === "event")(
+      "content that loads from what a synchronous action set",
+      () => {
+        it("shows its fallback at once; the control has the new value and nothing is pending", async () => {
+          const { below, resolve } = suspendingBelow();
+          render(<Fixture mode="adopt" initial={values[1]} onCommit={() => {}} below={below} />);
+          await act(async () => resolve(String(values[1])));
+          await gesture(1);
+          expect(screen.getByTestId("fallback")).toBeInTheDocument();
+          driver.expectShown(values[2]);
+          expectNotPending(root());
+          await act(async () => resolve(String(values[2])));
+          expect(screen.getByTestId("suspender")).toHaveTextContent(String(values[2]));
+        });
+      },
+    );
+
+    describe.runIf(path === "transition")("no snap", () => {
       it("shows the gesture value until an adopting parent's suspended content resolves", async () => {
         const { below, resolve } = suspendingBelow();
         render(<Fixture mode="adopt" initial={values[0]} below={below} />);
@@ -674,7 +705,7 @@ export function describeCommitAction<V, C extends ChannelDetails, M extends Chan
       });
     });
 
-    describe("suspending content", () => {
+    describe.runIf(path === "transition")("suspending content", () => {
       it("an adopting parent's content keyed on the value keeps the old content while it loads", async () => {
         const suspender = createSuspender();
         suspender.resolve(String(values[1]));
@@ -955,26 +986,29 @@ export function describeCommitAction<V, C extends ChannelDetails, M extends Chan
       for (const element of driver.pendingOn(0)) expectNotPending(element);
     });
 
-    it("uncontrolled with a synchronous valueCommitAction: optimistic, pending until the unrelated action settles", async () => {
-      const unrelated = unrelatedAction();
-      const user = setupUser();
-      const onCommit = vi.fn<CommitFn>();
-      render(
-        <>
-          <unrelated.Unrelated />
-          <Fixture mode="uncontrolled" initial={values[0]} onCommit={onCommit} />
-        </>,
-      );
-      await unrelated.start(user);
-      await gesture(0);
-      expect(onCommit).toHaveBeenCalledTimes(1);
-      driver.expectShown(values[1]);
-      expectPending(root());
-      await unrelated.settle();
-      await flushMicrotasks();
-      driver.expectShown(values[1]);
-      expectNotPending(root());
-    });
+    it.runIf(path === "transition")(
+      "uncontrolled with a synchronous valueCommitAction: optimistic, pending until the unrelated action settles",
+      async () => {
+        const unrelated = unrelatedAction();
+        const user = setupUser();
+        const onCommit = vi.fn<CommitFn>();
+        render(
+          <>
+            <unrelated.Unrelated />
+            <Fixture mode="uncontrolled" initial={values[0]} onCommit={onCommit} />
+          </>,
+        );
+        await unrelated.start(user);
+        await gesture(0);
+        expect(onCommit).toHaveBeenCalledTimes(1);
+        driver.expectShown(values[1]);
+        expectPending(root());
+        await unrelated.settle();
+        await flushMicrotasks();
+        driver.expectShown(values[1]);
+        expectNotPending(root());
+      },
+    );
 
     it("controlled: pending until the unrelated action settles", async () => {
       const unrelated = unrelatedAction();

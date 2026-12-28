@@ -89,6 +89,7 @@ export function useOverlayClose<Details extends ActionDetails>(
   // Without `action` there is no run of its own to guard: `"run"` (conventions 2.5.1).
   const trigger = usePureTrigger({
     part,
+    action,
     whilePending: action === undefined ? "run" : options.whilePending,
     openGeneration: options.openGeneration,
   });

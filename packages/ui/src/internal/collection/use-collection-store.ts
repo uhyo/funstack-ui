@@ -10,6 +10,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { ReactNode } from "react";
+import { endedInEvent } from "../action/action-scope.js";
 import { isThenable } from "../action/is-thenable.js";
 import { resolveStateValue } from "../render-element.js";
 import type { StateValue } from "../types.js";
@@ -114,7 +115,8 @@ export interface Settling {
   /**
    * Wraps the consumer's action so that its end (resolved, rejected, thrown) moves `epoch` inside
    * the action's own transition: everything that settles there (a rollback, `data-pending`
-   * clearing, a tag that comes back) is rendered in that commit, inside its view transition.
+   * clearing, a tag that comes back) is rendered in that commit, inside its view transition. (An
+   * action that ended in the event itself, conventions 2.3, has no transition and moves nothing.)
    * With no action, `controlled` decides (the paths of conventions 2.3): a controlled owner's
    * dispatch is still awaited in a transition, so it gets an action that does nothing and moves
    * the epoch (the optimistic value reverting to the parent's, `data-pending` clearing); an
@@ -136,8 +138,12 @@ export function useSettling(): Settling {
     ): F | undefined => {
       if (given === undefined && !controlled) return undefined;
       const action = given ?? (() => undefined);
-      // Inside the action's transition: after an `await`, a `startTransition` joins it.
-      const settle = () => startTransition(() => setEpoch((e) => e + 1));
+      // Inside the action's transition: after an `await`, a `startTransition` joins it. An action
+      // that was called in the event and returned no promise has none and held nothing: what it
+      // changed is the Root's urgent render, and `facts` move the snapshot after it (`useSettled`).
+      const settle = () => {
+        if (!endedInEvent()) startTransition(() => setEpoch((e) => e + 1));
+      };
       return ((...args: never[]) => {
         let result: unknown;
         try {

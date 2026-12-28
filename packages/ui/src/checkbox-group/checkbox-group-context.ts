@@ -29,6 +29,11 @@ export interface CheckboxGroupContextValue {
    */
   readonly state: CheckboxGroupRootState;
   /**
+   * `ControllableAction.writes`: the members re-render, and put `checked` back into the DOM, after
+   * a dispatch the parent refused without anything having been pending.
+   */
+  readonly writes: number;
+  /**
    * Uncontrolled mode: the latest `defaultValue` as a set, mirrored by each Item into
    * `el.defaultChecked` (and by each Parent, derived) so that a form reset returns to it.
    * `undefined` in controlled mode, where React's mount-time value stays the reset target
