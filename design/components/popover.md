@@ -936,8 +936,8 @@ runs in the part's own transition and the request is made after the action's `aw
 `action` the part opens no transition and the request is made synchronously in the click,
 outside any transition scope, so a Root on the urgent path closes in that event. Either way
 `state.pending` and `data-pending` last from the click until the close the part asked for has
-committed: one deferred render on the urgent path; on the awaited path through the Root's
-awaited `openChangeAction(false)` and any pending action the close is entangled with. Without
+committed: one deferred render on the urgent path; otherwise through the Root's
+awaited `openChangeAction(false)`. Without
 `action` there is no `aria-disabled` from pending.
 
 **`whilePending`** (conventions 2.5.1). `Popover.Close` is a part whose activation the library
@@ -960,12 +960,11 @@ click (`openGeneration()`, a counter bumped by every `requestOpen` and by the Po
 `beforetoggle(open)`, so foreign and pre-hydration opens count too) and, after the `await`,
 returns without closing when it changed. The action's
 result stands; only the close is dropped. Menu's item activation and `Dialog.Close` use the same
-guard through `useActionTrigger` (dialog.md 3.4). One React behaviour to know, for a Root on the
-awaited path only (controlled, or an `openChangeAction`; a Root on the
-urgent path of conventions 2.3 re-opens at once): a
-re-open dispatched while the Close's action is still pending is entangled with that action and
-commits only when it settles, so the Trigger shows `data-open` / `data-pending` (and
-`aria-expanded="false"` on a non-button render) and no popover until then (Menu 12, walkthrough 11).
+guard through `useActionTrigger` (dialog.md 3.4). A
+re-open dispatched while the Close's action is still pending shows at once (conventions 2.3),
+unless `openChangeAction(true)` returns a promise: then it commits when both have settled, and the
+Trigger shows `data-open` / `data-pending` (and `aria-expanded="false"` on a non-button render)
+until then (menu.md 10.11).
 
 ### 3.5 `Popover.Title`, `Popover.Description`
 

@@ -26284,3 +26284,45 @@ Tests: written first. `form-repeat-submit.browser.test.tsx` has the lost-work ca
 input. In `form-double-submit.test.tsx`, the rows that expected changed data to be dropped now
 expect it to run. The row "shows data-pending while the Root's close is awaited, without
 aria-disabled" of `while-pending.test.tsx` is reversed.
+
+## 2026-12-29, #329 step 3: an action never waits for another action, implemented
+
+`dev/329-3`. Step 3 of the plan; steps 4 and 5 are not in it. The rules are conventions 2.3 and
+2.3.1, the mechanics internal-hooks.md 3.4. combobox.md, menu.md, menubar.md, popover.md, dialog.md,
+alert-dialog.md, slider.md and toggle.md still told the old wait of a controlled or awaited owner
+and were corrected.
+
+Clarified or amended while implementing (the smallest reading):
+
+1. **Set-valued changes are applied in dispatch order** (conventions 3.3). The text said that the
+   order between an urgent and an awaited change does not matter. For the same item it does: X
+   added by a pending save and then removed at once ended checked. The hook now keeps the value
+   from before the burst and applies the written and the resolved changes to it together. The
+   optimistic value is computed the same way, in render, from a list of patches.
+2. **A dispatch inside another dispatch's transition callback stays on the transition path** (2.3).
+   There is no event to call its action in.
+3. **`Form.Root` always submits in its own transition**, a second submission included, and each
+   submission counts for itself (2.3.1, field-form.md 3.6). Without a promise it counts until its
+   commit, not until the form's status ends: a hidden form may never see its status.
+4. **`useOptimistic` with an updater in a synchronous action shows the change twice** on the event
+   path until the other action settles (2.3, "What differs"). React keeps the optimistic update
+   while any action is pending, and the state is applied already. The final value is right. The
+   library cannot prevent it; an absolute value has no such problem.
+5. **`writes`** (internal-hooks.md 3.4): a controlled CheckboxGroup or RadioGroup that refused a form
+   reset on the event path kept the browser's reset state, because nothing re-rendered the members.
+6. A controlled owner whose consumer passed no action stays on the transition path also when the
+   library's own function wraps the prop (the `consumer` option). So a controlled Slider without
+   `valueCommitAction` shows `data-pending` for its commit until the other action has settled.
+
+Known limits, not changed:
+
+- An action that starts later in the same event is not counted yet. An awaited `Button action` on a
+  `Dialog.Trigger` with a controlled Root therefore still holds the open (button.md 2.3).
+- A controlled Menu opened by `ContextTrigger` whose parent adopts the open late (its own
+  `startTransition` under a pending save, or a timer) is placed at the trigger, not at the point.
+- Content that loads from the state of a synchronous action shows its fallback on the event path.
+  That is the rule. A control inside that content is gone meanwhile: in the trial app a checkbox
+  tick right after a sort, during a save, finds no row.
+
+React's undocumented behaviour is pinned by `react-event-path.browser.test.tsx`, which says what to
+do when a row fails. The shared suites run on both paths (`describeOnBothPaths`).

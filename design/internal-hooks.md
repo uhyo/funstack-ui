@@ -21,15 +21,16 @@ All of section 3 lives in one internal hook, `useControllableAction`
 and its comments are the reference for the algorithm; what the hook guarantees:
 
 ```ts
-const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adopt, adoptFact, epoch } =
-  useControllableAction({ controlled, defaultValue, initialValue, action, transitionTypes, reducer, warn });
+const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adopt, adoptFact, epoch, writes } =
+  useControllableAction({ controlled, defaultValue, initialValue, action, consumer, transitionTypes, reducer, warn, log });
 ```
 
 - `committed` is `controlled` when it is not `undefined`, else the internal state (never `??`:
   a controlled `null` is a value); `deferred` is `useDeferredValue(committed)` and is what
-  every content region reads (3.2); `optimistic` is `useOptimistic(committed, …)`,
-  always in its reducer form so that stacked optimistic updates are re-based onto a changed
-  `committed`; `pending` is the hook's own `useTransition`, or `!Object.is(committed, deferred)`.
+  every content region reads (3.2); `optimistic` is computed in render
+  from the patches of the dispatches in flight, which a `useOptimistic` list collects, so that
+  they are re-based onto a changed `committed` and applied in dispatch order together with the
+  changes already written (conventions 3.3); `pending` is the hook's own `useTransition`, or `!Object.is(committed, deferred)`.
   A part that reads `committed` needs a reason a reviewer can check: it shows nothing that may
   suspend (a no-op check, an id lookup for transition types).
 - `dispatch(next, details)` is the execution contract of 2.3. It decides the path per call, in
@@ -57,20 +58,27 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   `closeOnActivate`) the part then does directly in the event, after the dispatch. **A wrapper
   must stay synchronous when the consumer's action is**: an `async` wrapper would return a
   promise for every call and put a synchronous action on the awaited branch of the event
-  path. A wrapper returns a promise only when the inner call did.
+  path. A wrapper returns a promise only when the inner call did: `chainAction` (`call-action.ts`)
+  does this. A wrapper names the consumer's own prop in the `consumer` option, for the development
+  messages and for the table of conventions 2.3 (a controlled owner whose consumer passed no
+  action stays on the transition path).
   The urgent path is: advance the latest-dispatch counters (and the in-flight intent, if any
   dispatch is in flight); record the write as the urgent intent; for single-valued state
   (or `{ whole: true }`) advance the **drop epoch**, which drops the optimistic patches of
   dispatches in flight as `adoptFact` does, and `setInternal(next)`; with a `reducer`,
-  `setInternal((value) => reducer(value, next, details))`; then the companion transition
-  below. The write is a plain `setState`: the caller must not be inside a transition scope
-  (3.3), and library code never calls `dispatch` from the synchronous part of a
-  `startTransition` callback.
+  the change is added to the written changes and applied to the value from before the burst, in
+  dispatch order (conventions 3.3); then the companion transition below. The write is a plain `setState`: the caller must not be inside a transition scope
+  (3.3). An app's action may make a dispatch of another component inside such a scope; it then
+  takes the transition path (`takesEventPath`), and a write of the urgent path that must be an
+  ordinary update waits until the callback has returned (`afterScope`).
+- `writes` counts the dispatches written at once. It is in the contexts of CheckboxGroup and
+  RadioGroup: when a controlled parent refuses a request on the event path nothing else changes,
+  and the members must still render to put `checked` back (a form reset).
 - **The pending count** (conventions 2.3.1) is kept where every action prop is called
   (`callAction`): when the consumer's function returned a thenable, the count is incremented
   and a reaction that decrements it is registered on the promise that is handed to the hook,
-  before the hook can react to it. `Form.Root` counts its submissions the same way, or by its
-  pending status when its action returned no promise. The count lives on `globalThis` under a
+  before the hook can react to it. `Form.Root` counts its submissions the same way, or until the
+  submission's commit when its action returned no promise. The count lives on `globalThis` under a
   registered symbol, so every copy of the library on the page shares it. An action called as
   a fact (3.9.1) does not go through the counting branch.
 - The **drop epoch** and the fact count (`epoch`) are two counters. Both drop optimistic
@@ -223,7 +231,7 @@ if (!started) event.preventDefault();                        // ignored while pe
   hook's synchronous counter of such promises alone, not by a render value (2.5.1). A `work`
   that returned no promise is never counted, whatever its transition is still loading. The
   hook also returns `awaiting`, an urgent state that is true while that counter is not zero
-  (written in the event, after the transition callback returned (`outsideScope`), where a
+  (written in the event, after the transition callback returned (`afterScope`), where a
   `setState` is an ordinary update, and when the last promise settles); `aria-disabled` reads it. The option is internal; the
   public surface is the part's `whilePending` prop. The four kinds of part that have the prop
   go through `usePureTrigger({ whilePending, openGeneration? })`
@@ -442,8 +450,11 @@ packages/ui/src/internal/
     use-action-trigger.ts # section 3.4: pure triggers
     use-pure-trigger.ts   # usePureTrigger: the whilePending wiring of the four pure triggers with the prop (2.5.1, 3.6)
     use-step-commit.ts    # the step / commit core of the continuous controls, Slider and NumberField (2.3; slider.md 2.4)
-    action-error.ts       # section 2.4.3: ActionErrorContext, useActionErrorReport(part, connected) (the one report of a failed action: provider, or reportDropped and the advice; the rethrow of a throwing onError; isNextControlFlow and isCancellation, which never reach it), outsideScope
-    call-action.ts        # callAction: runs an action, settles its `details`, and tells a refusal (`reject()`, `keepDraft()`, a rejection kept as a draft) from a failure; ActionRefusal, failureOf; directive-free
+    action-error.ts       # section 2.4.3: ActionErrorContext, useActionErrorReport(part, connected) (the one report of a failed action: provider, or reportDropped and the advice; the rethrow of a throwing onError; isNextControlFlow and isCancellation, which never reach it)
+    action-scope.ts       # section 3.4: which path a dispatch takes (takesEventPath), React's action scope for the event path (openActionScope), and writes outside or with an action (afterScope, commitWithAction)
+    pending-actions.ts    # conventions 2.3.1: the count of awaited actions on globalThis; directive-free
+    use-dispatch-check.ts # conventions 2.3.1: the development error for a useActionState dispatch passed as an action prop
+    call-action.ts        # callAction: runs an action, settles its `details`, counts it while pending, and tells a refusal (`reject()`, `keepDraft()`, a rejection kept as a draft) from a failure; chainAction, a follow-up that stays synchronous after a synchronous action; ActionRefusal, failureOf; directive-free
     is-thenable.ts        # isThenable; directive-free
     report-dropped.ts     # section 2.4: reportDropped(error) -> global reportError, console.error fallback: `on*` handler errors, and action errors without a provider; directive-free
     use-connected.ts      # section 2.4: useConnected(), whether the owner's effects are connected; both hooks and Form.Root call it

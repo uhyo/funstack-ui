@@ -104,7 +104,8 @@ const [muted, setMuted] = useState(false);
 ```
 
 The `setMuted` call runs in the synchronous prefix of the library's transition, so it is a
-Transition update and commits together with the end of the action.
+Transition update and commits together with the end of the action. While another action is
+pending it runs in the event and applies at once (conventions 2.3).
 
 ### 2.4 Controlled, server-backed ("update on success")
 
@@ -494,7 +495,7 @@ The Toggle stays enabled and clickable while an action is in flight. Reasons:
    model solved.
 2. A natively disabled button drops keyboard focus (focus moves to `body` in all three engines).
    Disabling on press would throw a keyboard user out of the control they are operating.
-3. Pending can be long and is entangled with every other transition in the app (conventions 2.3
+3. Pending can be long: it ends only when every overlapping action has settled (conventions 2.3
    #5); freezing the control for that duration is worse than letting the user change their mind.
 
 Consumers who want it anyway have two supported spellings:

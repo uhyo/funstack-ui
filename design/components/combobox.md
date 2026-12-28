@@ -727,17 +727,16 @@ input in a Combobox". This is that design, kept as small as possible:
    (a transition, 5.1) and the selection (a transition) all leave the urgent lane immediately.
    This is the whole point: the keystroke commits now, everything it causes is interruptible.
 
-Entanglement caveat, documented on the component page: while any async action is pending in the
-app (a slow `valueChangeAction` of this combobox included), transitions are held (conventions
-2.3 item 5). Typing is urgent and unaffected, and a **deferred render is not a transition**:
+While any async action is pending in the app (a slow `valueChangeAction` of this combobox
+included), React holds transitions (conventions 2.3 item 5). Typing is urgent and unaffected, and a **deferred render is not a transition**:
 React still re-renders the results for the new `query` while a save is pending. **Verified**
 during implementation (jsdom, Chromium 156, Firefox 157, browser row "typing while a save is
 pending"; React 19.3.1's `requestDeferredLane` claims a deferred lane directly, not through
 `requestTransitionLane`, which is where async-action entanglement happens). The listbox
 *opening* while a save is pending does not wait for it either when `open` is uncontrolled and
-has no `openChangeAction`: the urgent path of conventions
-2.3. A controlled `open`, or an `openChangeAction`, is a transition and waits;
-walkthrough 10.6.
+has no `openChangeAction` (the urgent path of conventions
+2.3), nor with a controlled `open` or an `openChangeAction` (the event path); only a promise that
+`openChangeAction` itself returns holds the open. Walkthrough 10.6.
 
 ---
 
@@ -805,16 +804,14 @@ holds one state"):
 3. **The listbox** is asked to close: `openChangeAction(false, { reason: "activate" })`.
    Uncontrolled `open` with no `openChangeAction` (the usual Combobox): the urgent path, the
    popup hides in the deferred commit of the same event, with the `<ViewTransition>` exit if
-   `transition` is set. A controlled `open` with `openChangeAction`, or **any
-   `openChangeAction`, a synchronous one included**: the awaited path (conventions 2.3: an
-   action prop makes the change a request), which the value's own pending action also holds
-   (item 5), so there the listbox closes when the save has settled. The pick's close is not
-   exempt: it is a request like every other, `openChangeAction(false)` is called for it in a
-   transition, and calling it any other way would break what the `Action` suffix promises. A
+   `transition` is set. A controlled `open` or an `openChangeAction`: a request like every other. While the value's
+   action is pending it is on the event path (conventions 2.3), so a synchronous
+   `openChangeAction` closes the listbox at once; one that returns a promise closes it when the
+   promise and the save have settled. A
    controlled `open` with `onOpenChange` alone closes at once (conventions 3.9.14).
 
-   So an `openChangeAction` is the wrong place to load the options: it turns every pick's
-   close into a wait for the save. Loading belongs to the List, which suspends on its data
+   So an `openChangeAction` is the wrong place to load the options: its promise would hold every
+   pick's close. Loading belongs to the List, which suspends on its data
    under the consumer's `<Suspense>` (6.1) and needs no action on `open`.
 
 ```tsx
@@ -980,8 +977,7 @@ dismisses; conventions 3.9).
 - What a close *also does* stays on its own channel: the text revert or the custom-value commit
   after focus leaves (`valueChangeAction`, 5.3), the `Clear` dispatch of `null`.
 - **An accepted option's `valueChangeAction` is pending and the listbox is open** (the pick's
-  close is itself held: a controlled `open` or an `openChangeAction`; or the user opened the
-  listbox again). Escape is a fact and closes it at once. The value action is a different
+  close awaits a promise of `openChangeAction`; or the user opened the listbox again). Escape is a fact and closes it at once. The value action is a different
   state: it is not superseded, keeps `data-pending` and commits or rolls back. Nothing of the
   value's ever closes or opens the listbox afterwards.
 - `aria-expanded` on the Input is the `shown` mirror; `data-open` on Input and Trigger is
@@ -1385,10 +1381,9 @@ optimistic value, `A` = active value, `P` = Root pending. Uncontrolled, `default
    at once (urgent; an edit, so the search is the text again); `A=null`; the open dispatch is
    on the urgent path (conventions 2.3) and the listbox opens with the keystroke, showing the
    results for "Jamaicax" from a deferred render that the save does not hold. When `save`
-   resolves the value commits and `data-selected` is on Jamaica; nothing closes. Only with a
-   controlled `open` or an `openChangeAction` is the open a transition held until `save`
-   settles: the input shows `data-open` / `data-pending` (`aria-expanded="false"`) and no popup
-   until then (React entanglement; Menu walkthrough 11; documented).
+   resolves the value commits and `data-selected` is on Jamaica; nothing closes. With a
+   controlled `open` or an `openChangeAction` the open is on the event path and also shows at
+   once, unless `openChangeAction` returns a promise, which it waits for.
 7. **Escape, then Tab.** Escape → the close watcher hides the popup, and its closing
    `beforetoggle` → `onOpenChange(false, { reason: "dismiss" })`; focus stays in the input; `A=null`; `T` unchanged
    ("Jamaicax"). Tab → `focusout` with `relatedTarget` the next field → the popup is already

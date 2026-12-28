@@ -611,8 +611,8 @@ acted on the whole form).
   fires no `input`), a reset to the current value: nothing.
 - A gesture whose last step equals its start value dispatches no commit (a drag out and back).
   The steps it dispatched remain; the preview saw them.
-- A new gesture while a commit is pending: `live` moves at once (urgent); its steps' transitions
-  are entangled with the pending save (held until it settles; the thumb still follows); its
+- A new gesture while a commit is pending: `live` moves at once (urgent); its steps
+  run in the event (conventions 2.3, the event path), so a parent that adopts them does so at once; its
   commit supersedes the earlier one (latest wins); the earlier commit's rejection is reported
   and rolls nothing back (conventions 2.4).
 - A controlled parent that does not adopt steps sees the thumb follow the pointer anyway
@@ -1169,8 +1169,7 @@ Notation: `L` = `live`, `O` = optimistic, `C` = committed, `S` = shown (2.2), `P
    wins; `data-pending` stays; both saves run; the first's result is ignored (its rejection
    surfaced); settle: `C=[42]`.
 6. **Drag while a save is pending.** As 1 before `save` resolves, press and drag to 80: `L`
-   moves at once (urgent); the step transitions are entangled with the save (held until it
-   settles; nothing visible since `valueChangeAction` is absent); release: `commit([80])`
+   moves at once (urgent); the steps have no `valueChangeAction` to call; release: `commit([80])`
    supersedes; `save(70)`'s resolution does not write `C`; `save(80)` does.
 7. **Two thumbs, press between them.** `[100, 300]`, press at 180: nearest is thumb 0
    (distance 80 vs 120) → `step([180, 300])`; drag past 300: thumb 0 clamps to `[290, 300]`
