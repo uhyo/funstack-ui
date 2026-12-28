@@ -44,7 +44,7 @@
   outline: none;
   background: #e0e7ff;
 }
-/* Not while pending: an ignoring item (whilePending="ignore") is aria-disabled while it runs. */
+/* Not while pending: an item that ignores activation while it runs is aria-disabled. */
 .menu [aria-disabled="true"]:not([data-pending]) {
   opacity: 0.4;
 }
