@@ -68,6 +68,9 @@ export interface UseControllableActionOptions<T, Details extends ActionDetails> 
    * dispatch order, and a rejected one leaves no trace (conventions 3.3). Without one, the latest
    * dispatch's `next` is committed when it resolves (the latest-dispatch guard). A dispatch made
    * with `{ whole: true }` bypasses the reducer: its `next` replaces the value in both places.
+   *
+   * It is the library's own function, never a consumer's: it must be pure, and it runs again
+   * against another base. It need not be idempotent: each change is applied once per value.
    */
   reducer?: (prev: T, next: T, details: Details) => T;
   /**

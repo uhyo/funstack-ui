@@ -2041,6 +2041,9 @@ itself, with an urgent `setState`, outside any transition.
 
 The event path writes the same way after an action that returned no promise.
 
+  Controlled, the order is the parent's: one that adopts an awaited change when it arrives gets it
+  after the change that was adopted at once. Until then the triggers show the later change.
+
 - Nothing is rolled back: there is no action to reject.
 - **The write must not be made inside a transition scope**, or React makes it a transition
   update and a pending action holds it. A part that makes a request from inside its own

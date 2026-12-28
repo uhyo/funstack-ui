@@ -847,6 +847,9 @@ Select behaves the same way: its picker closes with the pick and the Root is pen
 
 (Chromium and Firefox, `memo/architect/probes-251/combobox.output.txt`.)
 
+A synchronous `openChangeAction`, `open` controlled through it included, changes nothing in this
+table: the listbox closes, opens again and rolls back at the same moments, also when the save fails.
+
 **A rejection** (a throw, or `details.reject()`) rolls the text and `data-selected` back (2.2;
 the rollback write leaves the transition first) and takes its route of conventions 2.4. The
 listbox stays closed: the user sees the previous value in the input and whatever the consumer

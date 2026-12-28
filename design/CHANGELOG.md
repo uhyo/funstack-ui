@@ -26326,3 +26326,28 @@ Known limits, not changed:
 
 React's undocumented behaviour is pinned by `react-event-path.browser.test.tsx`, which says what to
 do when a row fails. The shared suites run on both paths (`describeOnBothPaths`).
+
+## 2026-12-29, #329 step 3: the rows that pinned the old hold
+
+`dev/329-3`. Approved by the team lead. It corrects step 3 of the plan in the entry "#329: good by
+default", which said that no existing row should change: that was judged from a prototype run whose
+failing rows were not all read. Seven rows asserted the hold that step 3 removes:
+
+- `latest-intent.browser.test.tsx`, "`<kind>`, with openChangeAction={setOpen} (contrast): not closed
+  before the save settles", for Dialog, AlertDialog, Popover and Drawer. Reversed: closed at once,
+  still closed after the save settles and, in a second row, after it fails.
+- The same file, "#256: a held open, then the parent's urgent open={true} and open={false}". The hold
+  now comes from the app's own `startTransition(async)`, so the row also pins what the library
+  cannot see (conventions 2.3.1). The assertions on the Dialog are the same.
+- `combobox-label.test.tsx`, "a synchronous openChangeAction: the listbox closes when the save settles
+  (the documented wait)", and `combobox.browser.test.tsx`, "an option: ... with an openChangeAction it
+  is held by the value action, then closes". Reversed: the listbox closes with the pick.
+
+This replaces the ruling of #253 S2 for a synchronous `openChangeAction`. With one, a Combobox now
+looks the same at every step as without: at the pick, during the save, when opened again
+meanwhile, and after the save resolves, throws or is refused.
+
+What did not change has rows now: a part's own awaited action still comes before its close
+(`Dialog.Close`, `AlertDialog.Action`, `Menu.Item`), and the popup stays open when that action fails,
+with and without a save pending elsewhere. `dispatch-order.test.tsx` asserts every commit of the
+named overlaps of conventions 3.3, on the event path, the urgent path and for controlled owners.

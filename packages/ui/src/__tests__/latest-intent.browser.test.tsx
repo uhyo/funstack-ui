@@ -9,7 +9,7 @@
 // view transition land on their own schedule, which is what is measured. "At once" is asserted as
 // "before the save settled" (the discriminator) and within a frame budget far below the save.
 import { render, screen } from "@testing-library/react";
-import { useState } from "react";
+import { startTransition, useState } from "react";
 import type { ReactNode } from "react";
 import { userEvent } from "vitest/browser";
 import { describe, expect, it, vi } from "vitest";
@@ -54,6 +54,8 @@ const savePending = () => $("save")?.hasAttribute("data-pending") ?? false;
 
 /** Settles the running save's action (a no-op when none runs). */
 let releaseSave: () => void = () => {};
+/** Fails the running save's action. */
+let failSave: () => void = () => {};
 
 /**
  * Starts the unrelated save and waits until it shows pending. It stays pending until
@@ -114,8 +116,9 @@ function SaveButton() {
     <Button
       data-testid="save"
       action={() =>
-        new Promise<void>((resolve) => {
+        new Promise<void>((resolve, reject) => {
           releaseSave = resolve;
+          failSave = () => reject(new Error("the save failed"));
         })
       }
     >
@@ -235,14 +238,33 @@ describe("#253: a pick closes the listbox in its own event", () => {
 });
 
 // Review S1 of dev/251 (conventions 3.9.15 amended): the parent's own urgent values are intents.
-// With a request held behind a pending save, the parent opens and then closes the Dialog urgently;
-// each step is applied at once with real `showModal()` / `close()`.
+// With a request held behind the app's own async transition, the parent opens and then closes the
+// Dialog urgently; each step is applied at once with real `showModal()` / `close()`. The hold also
+// pins the blind spot of conventions 2.3.1: the library cannot see an async transition of the app,
+// so a dispatch made during one is a transition, and waits.
 describe("#256: a held open, then the parent's urgent open={true} and open={false}", () => {
+  let releaseApp: () => void = () => {};
+  let appPending = false;
+
   function HeldScene() {
     const [open, setOpen] = useState(false);
     return (
       <div>
-        <SaveButton />
+        <button
+          type="button"
+          data-testid="app-work"
+          onClick={() =>
+            startTransition(async () => {
+              appPending = true;
+              await new Promise<void>((resolve) => {
+                releaseApp = resolve;
+              });
+              appPending = false;
+            })
+          }
+        >
+          Work
+        </button>
         <Dialog.Root open={open} openChangeAction={setOpen} onOpenChange={setOpen}>
           <Dialog.Trigger data-testid="trigger">Edit</Dialog.Trigger>
           <Dialog.Popup data-testid="popup">
@@ -259,20 +281,22 @@ describe("#256: a held open, then the parent's urgent open={true} and open={fals
     );
   }
 
-  it("Dialog: shown at once at the urgent true, closed at once at the urgent false, while the save is pending", async () => {
+  it("Dialog: shown at once at the urgent true, closed at once at the urgent false, while the app's own async transition is pending", async () => {
     leaveActEnvironment();
     const view = render(<HeldScene />);
     await sleep(50);
-    await startSave();
-    // The Trigger's open request is a transition, held by the save.
+    onCleanup(() => releaseApp());
+    $("app-work")!.click();
+    // The Trigger's open request is a transition, held by the app's.
     $("trigger")!.click();
     expect(await holds(() => !dialogOpen("popup"), 200)).toBe(true);
     $("app-open")!.click();
     expect(await within(() => dialogOpen("popup"), AT_ONCE_MS)).not.toBeNull();
     $("app-close")!.click();
     expect(await within(() => !dialogOpen("popup"), AT_ONCE_MS)).not.toBeNull();
-    expect(savePending()).toBe(true);
-    await settleSave();
+    expect(appPending).toBe(true);
+    releaseApp();
+    expect(await within(() => !appPending, 1000)).not.toBeNull();
     expect(await holds(() => !dialogOpen("popup"), 300)).toBe(true);
     view.unmount();
   });
@@ -413,17 +437,25 @@ describe("#256: a controlled overlay's Close part while a save is pending elsewh
       view.unmount();
     });
 
-    it(`${kind}, with openChangeAction={setOpen} (contrast): not closed before the save settles`, async () => {
-      leaveActEnvironment();
-      const { facts, view } = await setup(true, false);
-      $("close")!.click();
-      expect(await holds(isOpen, 600)).toBe(true);
-      expect(savePending()).toBe(true);
-      await settleSave();
-      expect(await within(() => !isOpen(), 1000)).not.toBeNull();
-      expect(facts).toEqual([]);
-      view.unmount();
-    });
+    // #329: the request is made in the event while the save is pending, so it is not held.
+    for (const outcome of ["settles", "fails"] as const) {
+      it(`${kind}, with openChangeAction={setOpen}: closed at once, and still closed after the save ${outcome}`, async () => {
+        leaveActEnvironment();
+        const reported = vi.spyOn(globalThis, "reportError").mockImplementation(() => {});
+        const { facts, view } = await setup(true, false);
+        $("close")!.click();
+        expect(await within(() => !isOpen(), AT_ONCE_MS)).not.toBeNull();
+        expect(savePending()).toBe(true);
+        if (outcome === "fails") failSave();
+        await settleSave();
+        expect(savePending()).toBe(false);
+        expect(reported).toHaveBeenCalledTimes(outcome === "fails" ? 1 : 0);
+        expect(await holds(() => !isOpen(), 300)).toBe(true);
+        // A request, not a fact.
+        expect(facts).toEqual([]);
+        view.unmount();
+      });
+    }
 
     it(`${kind}, with openChangeAction={setOpen} and an urgent setOpen(false) on the Close's render element: closed at once (R4)`, async () => {
       leaveActEnvironment();
@@ -438,6 +470,94 @@ describe("#256: a controlled overlay's Close part while a save is pending elsewh
     });
   }
 });
+
+// #329: only an unrelated action does not hold a close. The part's own awaited action still comes
+// first: the popup stays open until it succeeds, and stays open when it fails.
+describe("#329: a part's own action comes before its close, with openChangeAction={setOpen}", () => {
+  type Part = "Dialog.Close" | "AlertDialog.Action" | "Menu.Item";
+  let own: { resolve: () => void; reject: (error: Error) => void };
+
+  function OwnActionScene({ part }: { part: Part }) {
+    const [open, setOpen] = useState(false);
+    const root = { open, openChangeAction: setOpen, onOpenChange: setOpen };
+    const button = {
+      "data-testid": "close",
+      action: () =>
+        new Promise<void>((resolve, reject) => {
+          own = { resolve, reject };
+        }),
+    };
+    return (
+      <div>
+        <SaveButton />
+        <button type="button" data-testid="opener" onClick={() => setOpen(true)}>
+          Open
+        </button>
+        {part === "Dialog.Close" && (
+          <Dialog.Root {...root}>
+            <Dialog.Popup data-testid="popup">
+              <Dialog.Title>Edit</Dialog.Title>
+              <Dialog.Close {...button}>Save and close</Dialog.Close>
+            </Dialog.Popup>
+          </Dialog.Root>
+        )}
+        {part === "AlertDialog.Action" && (
+          <AlertDialog.Root {...root}>
+            <AlertDialog.Popup data-testid="popup">
+              <AlertDialog.Title>Delete?</AlertDialog.Title>
+              <AlertDialog.Description>Gone for good.</AlertDialog.Description>
+              <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+              <AlertDialog.Action {...button}>Delete</AlertDialog.Action>
+            </AlertDialog.Popup>
+          </AlertDialog.Root>
+        )}
+        {part === "Menu.Item" && (
+          <Menu.Root {...root}>
+            <Menu.Popup data-testid="popup" aria-label="Actions">
+              <Menu.Item {...button}>Archive</Menu.Item>
+            </Menu.Popup>
+          </Menu.Root>
+        )}
+      </div>
+    );
+  }
+
+  for (const part of ["Dialog.Close", "AlertDialog.Action", "Menu.Item"] as const) {
+    const isOpen = () => (part === "Menu.Item" ? popoverOpen("popup") : dialogOpen("popup"));
+    for (const elsewhere of ["nothing else pending", "a save pending elsewhere"] as const) {
+      const saving = elsewhere === "a save pending elsewhere";
+      for (const outcome of ["succeeds", "fails"] as const) {
+        it(`${part}, ${elsewhere}: open while its action runs, ${outcome === "succeeds" ? "closed" : "still open"} when it ${outcome}`, async () => {
+          leaveActEnvironment();
+          const reported = vi.spyOn(globalThis, "reportError").mockImplementation(() => {});
+          const view = render(<OwnActionScene part={part} />);
+          await sleep(50);
+          if (saving) await startSave();
+          $("opener")!.click();
+          expect(await within(isOpen, AT_ONCE_MS + 300)).not.toBeNull();
+          await sleep(50);
+          $("close")!.click();
+          onCleanup(() => own.resolve());
+          expect(await holds(isOpen, 400)).toBe(true);
+          expect($("close")).toHaveAttribute("data-pending", "");
+          if (outcome === "succeeds") {
+            own.resolve();
+            expect(await within(() => !isOpen(), AT_ONCE_MS)).not.toBeNull();
+          } else {
+            own.reject(new Error("the action failed"));
+            expect(await holds(isOpen, 300)).toBe(true);
+            expect(reported).toHaveBeenCalledTimes(1);
+          }
+          expect(savePending()).toBe(saving);
+          if (saving) await settleSave();
+          expect(await holds(() => isOpen() === (outcome === "fails"), 200)).toBe(true);
+          view.unmount();
+        });
+      }
+    }
+  }
+});
+
 // #256: on a Root with `open` + `onOpenChange` alone, a part's close is a fact (the platform's
 // hide, no apply effect), so focus return is the platform's and the fact path's. Pinned for a
 // modal and a non-modal Dialog, a Popover and a Menu, opened from the app's own button.
