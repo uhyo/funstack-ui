@@ -2,6 +2,7 @@
 import { useCallback, useLayoutEffect, useRef } from "react";
 import type { ComponentPropsWithRef, MouseEvent, PointerEvent, RefCallback } from "react";
 import { dataAttr } from "../data-attr.js";
+import { isFromPopup } from "../popup-boundary.js";
 import { useDevWarning } from "../use-dev-warning.js";
 import { availability } from "../use-render.js";
 import type { DataAttributes } from "../use-render.js";
@@ -111,6 +112,7 @@ export function useVirtualOption({
     "aria-disabled": disabled ? true : undefined,
     // Replaced by `cancelClick` while unavailable (conventions 3.6.2).
     onClick: (event: MouseEvent<HTMLDivElement>) => {
+      if (isFromPopup(event.currentTarget, event.target)) return;
       root.pick(value, event.nativeEvent);
     },
     // The surface keeps focus, also for an Option rendered outside a Popup.

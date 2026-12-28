@@ -3,6 +3,7 @@ import { memo, use, useCallback, useLayoutEffect, useMemo, useRef } from "react"
 import type { ComponentPropsWithRef, CSSProperties, MouseEvent, ReactNode } from "react";
 import { optionId } from "../internal/collection/use-collection-registry.js";
 import { dataAttr } from "../internal/data-attr.js";
+import { isFromPopup } from "../internal/popup-boundary.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
 import { useElementCheck } from "../internal/use-element-check.js";
@@ -359,10 +360,11 @@ const RowView = memo(function RowView({
     "aria-selected": selectionMode === "none" ? undefined : selected,
     "aria-disabled": disabled ? true : undefined,
     onClick: (event: MouseEvent<HTMLDivElement>) => {
-      if (event.defaultPrevented) return;
+      if (event.defaultPrevented || isFromPopup(event.currentTarget, event.target)) return;
       events.rowClick(value, event.nativeEvent, event.currentTarget);
     },
     onMouseDown: (event: MouseEvent<HTMLDivElement>) => {
+      if (isFromPopup(event.currentTarget, event.target)) return;
       events.rowMouseDown(value, event.nativeEvent, event.currentTarget);
     },
     "data-open": dataAttr(open),

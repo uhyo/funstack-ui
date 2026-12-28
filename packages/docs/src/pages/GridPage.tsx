@@ -526,7 +526,10 @@ export function GridPage() {
             "If the cell has exactly one button, link or checkbox, presses it. Otherwise, moves the focus into the cell. Never selects the row.",
           ],
           ["F2", "Focus moves into the cell (its first focusable element)."],
-          ["Escape, F2 inside a cell", "Moves the focus back to the cell."],
+          [
+            "Escape, F2 inside a cell",
+            "Moves the focus back to the cell. If a popup opened from the cell is shown, Escape closes the popup first.",
+          ],
           ["Space", "Pick the row."],
           [
             "Shift+ArrowUp / ArrowDown, Shift+PageUp / PageDown, Shift+Space",

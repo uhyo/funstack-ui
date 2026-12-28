@@ -1,0 +1,698 @@
+// A popup rendered inside an item of a collection keeps its own keys, Escapes and presses (#328,
+// design/collection.md 17.12), in the three engines: every popup of the library in a cell of an
+// interactive Grid, and a popup (in place, and portalled: React events still bubble to the item)
+// in a Tree Row, a Tree Item, a Listbox Option and a TagGroup Tag. The Escape rows need real close
+// watchers, which jsdom does not have.
+import { render, screen } from "@testing-library/react";
+import { useState } from "react";
+import type { ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { centre, mouse } from "../../__tests__/browser-commands.js";
+import { flushFor, onCleanup, settle } from "../../__tests__/browser-helpers.js";
+import { user } from "../../__tests__/browser-user.js";
+import { supportsBaseSelect } from "../../__tests__/engine.js";
+import { Combobox } from "../../combobox/index.js";
+import { Dialog } from "../../dialog/index.js";
+import { Grid } from "../../grid/index.js";
+import { HoverCard } from "../../hover-card/index.js";
+import { Listbox } from "../../listbox/index.js";
+import { Menu } from "../../menu/index.js";
+import { MultiSelect } from "../../multi-select/index.js";
+import { Popover } from "../../popover/index.js";
+import { Select } from "../../select/index.js";
+import { TagGroup } from "../../tag-group/index.js";
+import { Tooltip } from "../../tooltip/index.js";
+import { Tree } from "../../tree/index.js";
+
+const byId = (id: string) => screen.getByTestId(id);
+const active = () => document.activeElement;
+const shown = (id: string) => {
+  const element = screen.queryByTestId(id);
+  if (element === null) return false;
+  // `Popover.Popup` is a `<dialog popover>`: shown as a popover, never `open`.
+  return element.matches(":popover-open") || (element as HTMLDialogElement).open === true;
+};
+const focus = (id: string) => byId(id).focus();
+
+beforeEach(() => {
+  // The pointer over a Trigger would open the hover popups of the next row.
+  return mouse.move(1, 1);
+});
+afterEach(async () => {
+  await mouse.releaseHeld();
+});
+
+/** In place, or in `<body>` through a portal, where the DOM no longer says whose popup it is. */
+function Place({ portal, children }: { portal: boolean; children: ReactNode }): ReactNode {
+  return portal ? createPortal(children, document.body) : children;
+}
+
+interface PopupProps {
+  readonly portal?: boolean;
+}
+
+function MenuBox({ portal = false }: PopupProps) {
+  return (
+    <Menu.Root>
+      <Menu.Trigger data-testid="trigger">Actions</Menu.Trigger>
+      <Place portal={portal}>
+        <Menu.Popup data-testid="popup">
+          <Menu.Item data-testid="one">One</Menu.Item>
+          <Menu.Root>
+            <Menu.SubmenuTrigger data-testid="more">More</Menu.SubmenuTrigger>
+            <Menu.Popup data-testid="submenu">
+              <Menu.Item data-testid="sub">Sub one</Menu.Item>
+            </Menu.Popup>
+          </Menu.Root>
+        </Menu.Popup>
+      </Place>
+    </Menu.Root>
+  );
+}
+
+function PopoverBox({ portal = false }: PopupProps) {
+  return (
+    <Popover.Root>
+      <Popover.Trigger data-testid="trigger">Details</Popover.Trigger>
+      <Place portal={portal}>
+        <Popover.Popup data-testid="popup" aria-label="Details" style={{ padding: 20 }}>
+          <p data-testid="text">Some text</p>
+          <button type="button" data-testid="inside">
+            Inside
+          </button>
+          <input aria-label="Note" data-testid="input" />
+        </Popover.Popup>
+      </Place>
+    </Popover.Root>
+  );
+}
+
+function DialogBox({ portal = false, modal = true }: PopupProps & { modal?: boolean }) {
+  return (
+    <Dialog.Root modal={modal}>
+      <Dialog.Trigger data-testid="trigger">Edit</Dialog.Trigger>
+      <Place portal={portal}>
+        <Dialog.Popup data-testid="popup" aria-label="Edit">
+          <p data-testid="text">Some text</p>
+          <button type="button" data-testid="inside">
+            Inside
+          </button>
+        </Dialog.Popup>
+      </Place>
+    </Dialog.Root>
+  );
+}
+
+function ComboboxBox({ portal = false }: PopupProps) {
+  return (
+    <Combobox.Root>
+      <Combobox.Input aria-label="Fruit" data-testid="trigger" />
+      <Place portal={portal}>
+        <Combobox.Popup data-testid="popup">
+          <Combobox.List aria-label="Fruits">
+            <Combobox.Option value="apple" data-testid="option">
+              Apple
+            </Combobox.Option>
+            <Combobox.Option value="fig">Fig</Combobox.Option>
+          </Combobox.List>
+        </Combobox.Popup>
+      </Place>
+    </Combobox.Root>
+  );
+}
+
+function MultiSelectBox({ portal = false }: PopupProps) {
+  return (
+    <MultiSelect.Root>
+      <MultiSelect.Trigger aria-label="Toppings" data-testid="trigger">
+        <MultiSelect.Value placeholder="Choose" />
+      </MultiSelect.Trigger>
+      <Place portal={portal}>
+        <MultiSelect.Popup data-testid="popup">
+          <MultiSelect.List aria-label="Toppings">
+            <MultiSelect.Option value="ham" data-testid="option">
+              Ham
+            </MultiSelect.Option>
+            <MultiSelect.Option value="corn">Corn</MultiSelect.Option>
+          </MultiSelect.List>
+        </MultiSelect.Popup>
+      </Place>
+    </MultiSelect.Root>
+  );
+}
+
+function HoverCardBox({ portal = false }: PopupProps) {
+  return (
+    <HoverCard.Root delay={0}>
+      <HoverCard.Trigger href="#user" data-testid="trigger">
+        User
+      </HoverCard.Trigger>
+      <Place portal={portal}>
+        <HoverCard.Popup data-testid="popup">
+          <p data-testid="text">About the user</p>
+        </HoverCard.Popup>
+      </Place>
+    </HoverCard.Root>
+  );
+}
+
+function TooltipBox({ portal = false }: PopupProps) {
+  return (
+    <Tooltip.Root delay={0}>
+      <Tooltip.Trigger data-testid="trigger">Save</Tooltip.Trigger>
+      <Place portal={portal}>
+        <Tooltip.Popup data-testid="popup">Save the row</Tooltip.Popup>
+      </Place>
+    </Tooltip.Root>
+  );
+}
+
+const ROWS = ["a", "b", "c"] as const;
+
+/** A Grid whose middle row holds `children` in its second cell. */
+function GridBox({
+  picked,
+  children,
+}: {
+  picked?: (next: readonly string[]) => void;
+  children: ReactNode;
+}) {
+  return (
+    <Grid.Root selectionMode="multiple" valueChangeAction={(next) => picked?.(next)}>
+      <Grid.Table aria-label="Rows" data-testid="table">
+        <Grid.Body>
+          {ROWS.map((id) => (
+            <Grid.Row key={id} value={id} data-testid={`row-${id}`}>
+              <Grid.RowHeader data-testid={`header-${id}`}>{id}</Grid.RowHeader>
+              <Grid.Cell data-testid={`cell-${id}`} style={{ width: 200, height: 40 }}>
+                {id === "b" ? children : null}
+              </Grid.Cell>
+            </Grid.Row>
+          ))}
+        </Grid.Body>
+      </Grid.Table>
+    </Grid.Root>
+  );
+}
+
+/** The keys a collection listens to, as `userEvent.keyboard` writes them. */
+const KEYS = [
+  "{ArrowDown}",
+  "{ArrowUp}",
+  "{ArrowLeft}",
+  "{ArrowRight}",
+  "{Home}",
+  "{End}",
+  "{Control>}{Home}{/Control}",
+  "{Control>}{End}{/Control}",
+  "{PageDown}",
+  "{PageUp}",
+  "{Shift>}{ArrowDown}{/Shift}",
+  "{Shift>} {/Shift}",
+  "{Control>}a{/Control}",
+  "{F2}",
+  "{Enter}",
+  " ",
+  "*",
+  "b",
+] as const;
+
+/** The `keydown`s that reached the window prevented: the popup's plain content prevents none. */
+function watchPrevented(): string[] {
+  const prevented: string[] = [];
+  const listener = (event: KeyboardEvent) => {
+    if (event.defaultPrevented) prevented.push(event.key);
+  };
+  window.addEventListener("keydown", listener);
+  onCleanup(() => window.removeEventListener("keydown", listener));
+  return prevented;
+}
+
+const PLACES = [
+  ["in place", false],
+  ["portalled", true],
+] as const;
+
+describe("a popup in a cell of an interactive Grid", () => {
+  const POPUPS: readonly (readonly [
+    name: string,
+    Popup: (props: PopupProps) => ReactNode,
+    /** Opens it from the focused Trigger; `null`: focus on the Trigger opens it. */
+    open: string | null,
+  ])[] = [
+    ["Popover", PopoverBox, "{Enter}"],
+    ["Dialog", DialogBox, "{Enter}"],
+    ["non-modal Dialog", (props) => <DialogBox {...props} modal={false} />, "{Enter}"],
+    ["Combobox", ComboboxBox, "{ArrowDown}"],
+    ["MultiSelect", MultiSelectBox, "{ArrowDown}"],
+    ["HoverCard", HoverCardBox, null],
+    ["Tooltip", TooltipBox, null],
+  ];
+
+  describe.each(PLACES)("%s", (_place, portal) => {
+    it("Menu: each Escape closes one level, then leaves the cell's content", async () => {
+      render(
+        <GridBox>
+          <MenuBox portal={portal} />
+        </GridBox>,
+      );
+      focus("trigger");
+      await user.keyboard("{Enter}");
+      await settle(() => expect(active()).toBe(byId("one")));
+      await user.keyboard("{ArrowDown}{ArrowRight}");
+      await settle(() => expect(active()).toBe(byId("sub")));
+
+      await user.keyboard("{Escape}");
+      await settle(() => expect(shown("submenu")).toBe(false));
+      await flushFor();
+      expect(shown("popup")).toBe(true);
+      expect(active()).toBe(byId("more"));
+
+      await user.keyboard("{Escape}");
+      await settle(() => expect(shown("popup")).toBe(false));
+      await flushFor();
+      expect(active()).toBe(byId("trigger"));
+
+      await user.keyboard("{Escape}");
+      expect(active()).toBe(byId("cell-b"));
+    });
+
+    it.each(POPUPS)(
+      "%s: Escape closes it with focus on the Trigger; the next one leaves the cell's content",
+      async (_name, Popup, open) => {
+        render(
+          <GridBox>
+            <Popup portal={portal} />
+          </GridBox>,
+        );
+        // A keyboard step first, so the Trigger's focus is a visible one (Tooltip, HoverCard).
+        focus("cell-b");
+        await user.keyboard("{F2}");
+        expect(active()).toBe(byId("trigger"));
+        if (open !== null) await user.keyboard(open);
+        await settle(() => expect(shown("popup")).toBe(true));
+
+        await user.keyboard("{Escape}");
+        await settle(() => expect(shown("popup")).toBe(false));
+        await flushFor();
+        expect(active()).toBe(byId("trigger"));
+
+        await user.keyboard("{Escape}");
+        expect(active()).toBe(byId("cell-b"));
+      },
+    );
+
+    it("a Menu's own keys work and the Grid takes none of them", async () => {
+      const picked = vi.fn();
+      const ran = vi.fn();
+      render(
+        <GridBox picked={picked}>
+          <Menu.Root>
+            <Menu.Trigger data-testid="trigger">Actions</Menu.Trigger>
+            <Place portal={portal}>
+              <Menu.Popup data-testid="popup">
+                <Menu.Item data-testid="one">One</Menu.Item>
+                <Menu.Item data-testid="two" action={ran}>
+                  Two
+                </Menu.Item>
+              </Menu.Popup>
+            </Place>
+          </Menu.Root>
+        </GridBox>,
+      );
+      focus("trigger");
+      await user.keyboard("{Enter}");
+      await settle(() => expect(active()).toBe(byId("one")));
+      await user.keyboard("{End}");
+      expect(active()).toBe(byId("two"));
+      await user.keyboard("{F2}{Control>}a{/Control}");
+      expect(active()).toBe(byId("two"));
+      expect(shown("popup")).toBe(true);
+      await user.keyboard("{Enter}");
+      await settle(() => expect(shown("popup")).toBe(false));
+      expect(ran).toHaveBeenCalledTimes(1);
+      expect(active()).toBe(byId("trigger"));
+      expect(picked).not.toHaveBeenCalled();
+    });
+
+    it("takes no key from a Popover's content", async () => {
+      const picked = vi.fn();
+      render(
+        <GridBox picked={picked}>
+          <PopoverBox portal={portal} />
+        </GridBox>,
+      );
+      const prevented = watchPrevented();
+      await user.click(byId("trigger"));
+      await settle(() => expect(shown("popup")).toBe(true));
+      focus("inside");
+      for (const key of KEYS) {
+        await user.keyboard(key);
+        expect(active(), key).toBe(byId("inside"));
+      }
+      expect(prevented).toEqual([]);
+      expect(shown("popup")).toBe(true);
+      expect(picked).not.toHaveBeenCalled();
+    });
+
+    it("a press inside a popup does not pick the row", async () => {
+      const picked = vi.fn();
+      render(
+        <GridBox picked={picked}>
+          <PopoverBox portal={portal} />
+        </GridBox>,
+      );
+      await user.click(byId("trigger"));
+      await settle(() => expect(shown("popup")).toBe(true));
+      const text = centre(byId("text"));
+      await mouse.click(text.x, text.y);
+      await user.click(byId("inside"));
+      // With Shift, a press on the row would move focus to the cell and extend the selection.
+      await user.keyboard("{Shift>}");
+      await mouse.click(text.x, text.y);
+      await user.keyboard("{/Shift}");
+      await flushFor();
+      expect(picked).not.toHaveBeenCalled();
+      expect(shown("popup")).toBe(true);
+      expect(active()).not.toBe(byId("cell-b"));
+    });
+
+    it.each([
+      ["Menu", MenuBox, "one"],
+      ["Combobox", ComboboxBox, "option"],
+      ["MultiSelect", MultiSelectBox, "option"],
+      ["Dialog", DialogBox, "text"],
+      ["HoverCard", HoverCardBox, "text"],
+    ] as const)("a click on a %s's content does not pick the row", async (_name, Popup, id) => {
+      const picked = vi.fn();
+      render(
+        <GridBox picked={picked}>
+          <Popup portal={portal} />
+        </GridBox>,
+      );
+      if (_name === "HoverCard") await user.hover(byId("trigger"));
+      else if (_name === "Combobox") {
+        focus("trigger");
+        await user.keyboard("{ArrowDown}");
+      } else await user.click(byId("trigger"));
+      await settle(() => expect(shown("popup")).toBe(true));
+      await user.click(byId(id));
+      await flushFor();
+      expect(picked).not.toHaveBeenCalled();
+    });
+  });
+
+  it.runIf(supportsBaseSelect).each([
+    ["native", "auto"],
+    ["base-select", "base-select"],
+  ])("Select (%s): Escape closes the picker, the next one leaves the content", async (_n, look) => {
+    render(
+      <GridBox>
+        <Select.Root
+          aria-label="Fruit"
+          data-testid="trigger"
+          style={{ appearance: look as "auto" }}
+        >
+          <Select.Option value="a">Apple</Select.Option>
+          <Select.Option value="b">Fig</Select.Option>
+        </Select.Root>
+      </GridBox>,
+    );
+    const select = byId("trigger");
+    select.focus();
+    await user.keyboard(" ");
+    await flushFor(100);
+    expect(select.matches(":open")).toBe(true);
+    await user.keyboard("{Escape}");
+    await settle(() => expect(select.matches(":open")).toBe(false));
+    await flushFor();
+    expect(active()).toBe(select);
+    await user.keyboard("{Escape}");
+    expect(active()).toBe(byId("cell-b"));
+  });
+
+  it("closes an enclosing Dialog last: popup, then the cell, then the Dialog", async () => {
+    render(
+      <Dialog.Root defaultOpen modal={false}>
+        <Dialog.Popup data-testid="outer" aria-label="Outer">
+          <GridBox>
+            <PopoverBox />
+          </GridBox>
+        </Dialog.Popup>
+      </Dialog.Root>,
+    );
+    focus("trigger");
+    await user.keyboard("{Enter}");
+    await settle(() => expect(shown("popup")).toBe(true));
+    await user.keyboard("{Escape}");
+    await settle(() => expect(shown("popup")).toBe(false));
+    expect(active()).toBe(byId("trigger"));
+    await user.keyboard("{Escape}");
+    expect(active()).toBe(byId("cell-b"));
+    expect(shown("outer")).toBe(true);
+    await user.keyboard("{Escape}");
+    await settle(() => expect(shown("outer")).toBe(false));
+  });
+
+  it("a Grid in a popup in a cell: the inner Grid's keys are its own", async () => {
+    const picked = vi.fn();
+    render(
+      <GridBox picked={picked}>
+        <Popover.Root>
+          <Popover.Trigger data-testid="trigger">Rows</Popover.Trigger>
+          <Popover.Popup data-testid="popup" aria-label="Rows">
+            <Grid.Root cellNavigation>
+              <Grid.Table aria-label="Inner">
+                <Grid.Body>
+                  <Grid.Row value="x">
+                    <Grid.Cell data-testid="x1">
+                      <button type="button" data-testid="x-button">
+                        X
+                      </button>
+                    </Grid.Cell>
+                    <Grid.Cell data-testid="x2">x2</Grid.Cell>
+                  </Grid.Row>
+                </Grid.Body>
+              </Grid.Table>
+            </Grid.Root>
+          </Popover.Popup>
+        </Popover.Root>
+      </GridBox>,
+    );
+    await user.click(byId("trigger"));
+    await settle(() => expect(shown("popup")).toBe(true));
+    focus("x-button");
+    await user.keyboard("{Escape}");
+    expect(active()).toBe(byId("x1"));
+    expect(shown("popup")).toBe(true);
+    await user.keyboard("{ArrowRight} ");
+    expect(active()).toBe(byId("x2"));
+    expect(picked).not.toHaveBeenCalled();
+    await user.keyboard("{Escape}");
+    await settle(() => expect(shown("popup")).toBe(false));
+    expect(active()).toBe(byId("trigger"));
+  });
+
+  it("an editor that unmounts on Escape hands focus to its cell", async () => {
+    function Editor() {
+      const [editing, setEditing] = useState(true);
+      if (!editing) return <span data-testid="read">text</span>;
+      return (
+        <input
+          aria-label="Edit"
+          data-testid="editor"
+          onKeyDown={(event) => {
+            if (event.key === "Escape") setEditing(false);
+          }}
+        />
+      );
+    }
+    render(
+      <GridBox>
+        <Editor />
+      </GridBox>,
+    );
+    focus("editor");
+    await user.keyboard("{Escape}");
+    await settle(() => expect(screen.queryByTestId("read")).not.toBeNull());
+    expect(active()).toBe(byId("cell-b"));
+  });
+});
+
+// The collections whose items are one Tab stop with keys of their own, and a popup in an item.
+type ItemBox = (props: {
+  readonly picked: (next: unknown) => void;
+  readonly children: ReactNode;
+}) => ReactNode;
+
+const ListboxBox: ItemBox = ({ picked, children }) => (
+  <Listbox.Root selectionMode="multiple" valueChangeAction={picked}>
+    <Listbox.List aria-label="Rows">
+      {ROWS.map((id) => (
+        <Listbox.Option key={id} value={id} data-testid={`item-${id}`}>
+          {id}
+          {id === "b" && children}
+        </Listbox.Option>
+      ))}
+    </Listbox.List>
+  </Listbox.Root>
+);
+
+const treeBox =
+  (inRow: boolean): ItemBox =>
+  ({ picked, children }) => (
+    <Tree.Root selectionMode="multiple" valueChangeAction={picked} openChangeAction={picked}>
+      <Tree.List aria-label="Rows">
+        {ROWS.map((id) => (
+          <Tree.Item key={id} value={id} branch>
+            <Tree.Row data-testid={`item-${id}`}>
+              {id}
+              {id === "b" && inRow && children}
+            </Tree.Row>
+            {id === "b" && !inRow && children}
+            <Tree.Group>
+              <Tree.Item value={`${id}1`}>
+                <Tree.Row>{id}1</Tree.Row>
+              </Tree.Item>
+            </Tree.Group>
+          </Tree.Item>
+        ))}
+      </Tree.List>
+    </Tree.Root>
+  );
+
+const TagGroupBox: ItemBox = ({ picked, children }) => (
+  <TagGroup.Root removeAction={picked}>
+    <TagGroup.List aria-label="Rows">
+      {ROWS.map((id) => (
+        <TagGroup.Tag key={id} value={id} data-testid={`item-${id}`}>
+          {id}
+          {id === "b" && children}
+          <TagGroup.Remove aria-label={`Remove ${id}`}>x</TagGroup.Remove>
+        </TagGroup.Tag>
+      ))}
+    </TagGroup.List>
+  </TagGroup.Root>
+);
+
+describe.each([
+  ["Listbox Option", ListboxBox],
+  ["Tree Row", treeBox(true)],
+  ["Tree Item, next to its Row", treeBox(false)],
+  ["TagGroup Tag", TagGroupBox],
+] as const)("a popup in a %s", (_name, Box) => {
+  describe.each(PLACES)("%s", (_place, portal) => {
+    it("takes no key from a Popover's content, and typing works", async () => {
+      const picked = vi.fn();
+      render(
+        <Box picked={picked}>
+          <PopoverBox portal={portal} />
+        </Box>,
+      );
+      await user.click(byId("trigger"));
+      await settle(() => expect(shown("popup")).toBe(true));
+      picked.mockClear();
+      const prevented = watchPrevented();
+      focus("inside");
+      for (const key of KEYS) {
+        await user.keyboard(key);
+        expect(active(), key).toBe(byId("inside"));
+      }
+      focus("input");
+      await user.keyboard("a b*");
+      expect(byId("input")).toHaveValue("a b*");
+      expect(prevented).toEqual([]);
+      expect(picked).not.toHaveBeenCalled();
+    });
+
+    it("a press inside a popup does not pick the item", async () => {
+      const picked = vi.fn();
+      render(
+        <Box picked={picked}>
+          <PopoverBox portal={portal} />
+        </Box>,
+      );
+      await user.click(byId("trigger"));
+      await settle(() => expect(shown("popup")).toBe(true));
+      picked.mockClear();
+      const text = centre(byId("text"));
+      await mouse.click(text.x, text.y);
+      await user.keyboard("{Shift>}");
+      await mouse.click(text.x, text.y);
+      await user.keyboard("{/Shift}");
+      await flushFor();
+      expect(picked).not.toHaveBeenCalled();
+      expect(shown("popup")).toBe(true);
+      expect(active()).not.toBe(byId("item-b"));
+    });
+
+    it("Menu: Enter runs the item's action, Escape closes one level", async () => {
+      const picked = vi.fn();
+      const ran = vi.fn();
+      render(
+        <Box picked={picked}>
+          <Menu.Root>
+            <Menu.Trigger data-testid="trigger">Actions</Menu.Trigger>
+            <Place portal={portal}>
+              <Menu.Popup data-testid="popup">
+                <Menu.Item data-testid="one" action={ran}>
+                  One
+                </Menu.Item>
+                <Menu.Root>
+                  <Menu.SubmenuTrigger data-testid="more">More</Menu.SubmenuTrigger>
+                  <Menu.Popup data-testid="submenu">
+                    <Menu.Item data-testid="sub">Sub one</Menu.Item>
+                  </Menu.Popup>
+                </Menu.Root>
+              </Menu.Popup>
+            </Place>
+          </Menu.Root>
+        </Box>,
+      );
+      await user.click(byId("trigger"));
+      await settle(() => expect(shown("popup")).toBe(true));
+      picked.mockClear();
+      focus("more");
+      await user.keyboard("{ArrowRight}");
+      await settle(() => expect(active()).toBe(byId("sub")));
+      await user.keyboard("{Escape}");
+      await settle(() => expect(shown("submenu")).toBe(false));
+      await flushFor();
+      expect(shown("popup")).toBe(true);
+      expect(active()).toBe(byId("more"));
+      focus("one");
+      await user.keyboard("{Enter}");
+      await settle(() => expect(shown("popup")).toBe(false));
+      expect(ran).toHaveBeenCalledTimes(1);
+      expect(picked).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe("a popup in an option of a popup's list", () => {
+  it.each(PLACES)("Combobox: a press inside it does not pick (%s)", async (_place, portal) => {
+    const picked = vi.fn();
+    render(
+      <Combobox.Root valueChangeAction={picked}>
+        <Combobox.Input aria-label="Fruit" data-testid="combobox" />
+        <Combobox.Popup data-testid="list">
+          <Combobox.List aria-label="Fruits">
+            <Combobox.Option value="apple">
+              Apple
+              <HoverCardBox portal={portal} />
+            </Combobox.Option>
+          </Combobox.List>
+        </Combobox.Popup>
+      </Combobox.Root>,
+    );
+    focus("combobox");
+    await user.keyboard("{ArrowDown}");
+    await settle(() => expect(shown("list")).toBe(true));
+    await user.hover(byId("trigger"));
+    await settle(() => expect(shown("popup")).toBe(true));
+    await user.click(byId("text"));
+    await flushFor();
+    expect(picked).not.toHaveBeenCalled();
+  });
+});

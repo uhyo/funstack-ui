@@ -25946,3 +25946,22 @@ items 1 and 4; `testing.md` 10.1.
   the page until now, also counts checked boxes, pressed Toggles and opened Collapsibles.
 - The inventory test reads every spelling of an action or default prop, and lists the calls with
   `log: undefined`.
+
+## 2026-12-28, #328: a popup inside an item keeps its events
+
+A bug, with a clarification of the design. Amended: `collection.md` 17.7, new 17.12; `grid.md` 4
+and 6.
+
+- **The cause was in the Grid's `keydown`, not in the popups.** `grid.md` 6 said "Escape only when
+  nothing inside has handled it", and the code read that as `defaultPrevented`. A popup with a
+  close watcher (Menu, Popover, modal Dialog, Combobox, MultiSelect) acts after the dispatch and
+  prevents nothing, and a Tooltip, a HoverCard and a non-modal Dialog decide last (conventions 15).
+  So the Grid took the Escape first, prevented it, and moved focus to the cell; a Menu then closed
+  every level because focus had left it, and a Popover stayed open.
+- **The Grid is now a layer of conventions 15** (record in capture, decide last, stand down by
+  snapshot), as Toast and the non-modal Dialog.
+- **The boundary is one rule for all collections.** Tree and Listbox prevented Enter, Space, the
+  arrows and every printable key of a popup in an item, so its menu items did not run and nothing
+  could be typed in it. A click in a popup picked the item, for a portalled one also on a button.
+- **Read from the DOM, not from a context.** It covers a consumer's own `popover` or `<dialog>`,
+  and needs no part to register. An in-place popup that is neither is content of the item.

@@ -10,7 +10,15 @@ import {
   spansOfRow,
 } from "../internal/collection/use-grid-focus.js";
 import type { GridFocus } from "../internal/collection/use-grid-focus.js";
-import { consumeEscape, isComposingKey, isEscapeRequest } from "../internal/escape-key.js";
+import {
+  consumeEscape,
+  createEscapeRecord,
+  isComposingKey,
+  isEscapeRequest,
+} from "../internal/escape-key.js";
+import { containsOpenLayer } from "../internal/overlay/open-layer.js";
+import { isPopoverOpen } from "../internal/overlay/popover-open.js";
+import { isFromPopup } from "../internal/popup-boundary.js";
 import type { GridSelectionMode } from "./grid-context.js";
 
 export interface GridKeyDownOptions {
@@ -24,7 +32,7 @@ export interface GridKeyDownOptions {
   readonly selectAll: (event: Event) => void;
 }
 
-/** What can take focus inside a cell (F2, Enter). Disabled and hidden controls are left out. */
+/** What can take focus inside a cell (F2, Enter). Disabled controls and popup content are left out. */
 const FOCUSABLE =
   'a[href], area[href], button, input:not([type="hidden"]), select, textarea, summary, ' +
   'iframe, [contenteditable]:not([contenteditable="false"]), [tabindex]';
@@ -35,6 +43,8 @@ export function focusablesIn(cell: Element): HTMLElement[] {
   for (const element of cell.querySelectorAll<HTMLElement>(FOCUSABLE)) {
     if ((element as HTMLButtonElement).disabled === true) continue;
     if (element.closest("[inert]") !== null) continue;
+    // A closed popup may keep its content mounted; it is not the cell's (collection.md 17.12).
+    if (isFromPopup(cell, element)) continue;
     found.push(element);
   }
   return found;
@@ -90,7 +100,8 @@ const VERTICAL: ReadonlySet<GridMove> = new Set([
 /**
  * The Table's `keydown`. Keys reach it from the focused cell, from content inside a cell, or from
  * the Table itself. A consumer's `onKeyDown` inside runs first and opts a key out with
- * `preventDefault()` (conventions 3.10 rule 2).
+ * `preventDefault()` (conventions 3.10 rule 2). A key pressed in a popup inside a cell is the
+ * popup's (collection.md 17.12). Escape is `listenGridEscape`'s.
  */
 export function createGridKeyDown({
   selectionMode,
@@ -105,6 +116,7 @@ export function createGridKeyDown({
     const table = focus.containerRef.current;
     if (table === null || isComposingKey(event)) return;
     const { key, target } = event;
+    if (isFromPopup(table, target)) return;
 
     if (key === "Tab") {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -122,15 +134,10 @@ export function createGridKeyDown({
     const cell = focus.cellOf(target);
     if (cell === null) return;
 
-    // Inside a cell: the Grid takes Escape and F2 only (grid.md 6).
+    // Inside a cell: the Grid takes F2 only, and Escape in `listenGridEscape` (grid.md 6).
     if (cell !== target) {
       if (key === "F2" && !event.defaultPrevented) {
         event.preventDefault();
-        focus.focusCell(cell);
-        return;
-      }
-      if (isEscapeRequest(event)) {
-        consumeEscape(event);
         focus.focusCell(cell);
       }
       return;
@@ -210,5 +217,59 @@ export function createGridKeyDown({
       }
       pick(rowValue, event);
     }
+  };
+}
+
+/** The attributes by which an element names a popup that may be rendered anywhere. */
+const NAMES_POPUP = ["popovertarget", "commandfor", "aria-controls"] as const;
+
+/**
+ * A popup opened from `cell` is shown, so an Escape is not the Grid's: one rendered in the cell, or
+ * a popover that something in the cell names (rendered elsewhere, through a portal). The second
+ * is for a popup that leaves focus in the cell: a Combobox, a MultiSelect.
+ */
+function hasOpenPopup(cell: Element, event: Event): boolean {
+  if (containsOpenLayer(cell, event)) return true;
+  const root = cell.ownerDocument;
+  for (const name of NAMES_POPUP) {
+    for (const element of cell.querySelectorAll(`[${name}]`)) {
+      for (const id of element.getAttribute(name)!.split(/\s+/)) {
+        const popup = root.getElementById(id)?.closest("[popover]") ?? null;
+        // Not a popup the Grid itself is in (a Close button in a cell names it).
+        if (popup !== null && !popup.contains(cell) && isPopoverOpen(popup)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Escape inside a cell (grid.md 6): focus returns from the content to the cell. Recorded on the
+ * Table in capture and decided last (conventions 15 rule 4), as a layer's: whatever is inside the
+ * cell acts first (a field that reverts its text, a popup, a Tooltip or a HoverCard), then the
+ * Grid, then what encloses it. An open popup's close watcher acts after the dispatch, so the Grid
+ * stands down for it by a snapshot. Returns the listener's removal.
+ */
+export function listenGridEscape(table: HTMLElement, focus: GridFocus): () => void {
+  const escape = createEscapeRecord();
+  const onKeyDown = (event: KeyboardEvent): void => {
+    const { target } = event;
+    if (!isEscapeRequest(event) || isFromPopup(table, target)) return;
+    const cell = focus.cellOf(target);
+    if (cell === null || cell === target || hasOpenPopup(cell, event)) return;
+    escape.record(event, () => {
+      if (!cell.isConnected) return;
+      // A handler inside moved focus out of the cell itself. On `<body>` the content that had
+      // focus is gone (an editor that closed on this Escape): the cell takes it.
+      const { activeElement, body } = cell.ownerDocument;
+      if (activeElement !== null && activeElement !== body && !cell.contains(activeElement)) return;
+      consumeEscape(event);
+      focus.focusCell(cell);
+    });
+  };
+  table.addEventListener("keydown", onKeyDown, true);
+  return () => {
+    table.removeEventListener("keydown", onKeyDown, true);
+    escape.cancel();
   };
 }

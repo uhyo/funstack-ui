@@ -4,6 +4,7 @@ import type { ComponentPropsWithRef, CSSProperties, MouseEvent, ReactNode } from
 import { optionId } from "../internal/collection/use-collection-registry.js";
 import type { CollectionItemEntry } from "../internal/collection/use-collection-registry.js";
 import { dataAttr } from "../internal/data-attr.js";
+import { isFromPopup } from "../internal/popup-boundary.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
 import { availability, useRender } from "../internal/use-render.js";
@@ -204,10 +205,11 @@ const OptionView = memo(function OptionView({
     "aria-selected": selected,
     "aria-disabled": disabled ? true : undefined,
     onClick: (event: MouseEvent<HTMLDivElement>) => {
-      if (event.defaultPrevented) return;
+      if (event.defaultPrevented || isFromPopup(event.currentTarget, event.target)) return;
       events.click(value, event.nativeEvent);
     },
     onMouseDown: (event: MouseEvent<HTMLDivElement>) => {
+      if (isFromPopup(event.currentTarget, event.target)) return;
       events.mouseDown(value, event.nativeEvent);
     },
     "data-selected": dataAttr(selected),
