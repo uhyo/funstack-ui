@@ -6,8 +6,12 @@ What is not obvious from the code, for step 5 and later work.
   hears Escape. Re-opening at once, as for `onOpenChange`, would flash the popup for the length of
   the save. `factUnanswered` (`use-overlay-root.ts`) keeps it hidden with its content mounted.
   Reporting the fact as adopted instead would have unmounted the content of a parent that refuses.
-- **The end of that wait is a transition.** Released urgently, it commits before the parent's own
-  `startTransition(() => setOpen(false))`, and the popup is shown for one frame.
+- **Two transitions have no order.** React 19.3 renders the lanes of transition updates one at a time,
+  lowest first, and hands ten out in turn: on the wrap, the later update commits first. A
+  `startTransition` that must not overtake the app's own needs a deferred value (a lower lane), as
+  the end of that wait has. The bug showed in one run of CI and never locally, because the lane
+  depends on how many transitions ran before. The rows move the lane on purpose; do that for any
+  rule about the order of two transitions.
 - **`told` counts as in flight.** With `onOpenChange` alone nothing is dispatched, so without it a popup
   found open at hydration was told twice under StrictMode, and hidden before the parent answered.
 - **`wouldAsk` needs `isActionPending()`.** Without it, a request that React holds for a reason that

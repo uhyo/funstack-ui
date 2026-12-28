@@ -3,6 +3,8 @@ import {
   startTransition,
   use,
   useCallback,
+  useDeferredValue,
+  useEffect,
   useId,
   useInsertionEffect,
   useMemo,
@@ -306,6 +308,11 @@ function clearLater<Popup extends HTMLElement>(
   }, 0);
 }
 
+/** The end of the wait for a parent's answer to a fact; compared by identity. */
+interface UnansweredFact {
+  readonly step: "waiting" | "settled" | "released";
+}
+
 /** What the popup is called in the controlled-without-a-callback warning. */
 const nouns: Record<string, string> = {
   combobox: "listbox",
@@ -393,12 +400,24 @@ export function useOverlayRoot<
   });
   const { deferred, pending, dispatch, adoptFact, report } = state;
 
-  // A fact told to `openChangeAction` whose promise is unsettled (conventions 3.9.4): its number,
-  // `null` for none. Over once the parent has changed `open`.
-  const [unanswered, setUnanswered] = useState<number | null>(null);
+  // A fact told to `openChangeAction` whose promise is unsettled (conventions 3.9.4), `null` for
+  // none. Over once the parent has changed `open`.
+  const [unanswered, setUnanswered] = useState<UnansweredFact | null>(null);
   if (unanswered !== null && open !== true) setUnanswered(null);
-  const factUnanswered = unanswered !== null && open === true;
-  const facts = useRef(0);
+  // Once the promise has settled, the parent's own `startTransition(() => setOpen(false))` must
+  // commit first, or the popup flashes. Two steps, because React may order the two either way:
+  // "settled" is set in a transition, which commits together with the parent's while another action
+  // holds both; "released" then counts in a deferred render, which comes after every transition
+  // that is ready (React renders the transition lanes one at a time, in no useful order).
+  useEffect(() => {
+    if (unanswered?.step !== "settled") return;
+    setUnanswered((latest) => (latest === unanswered ? { step: "released" } : latest));
+  }, [unanswered]);
+  const deferredUnanswered = useDeferredValue(unanswered);
+  const factUnanswered =
+    open === true &&
+    unanswered !== null &&
+    !(unanswered.step === "released" && deferredUnanswered === unanswered);
   const optimistic = state.optimistic && !factUnanswered;
 
   // What was told to `onOpenChange` as the only callback without a hide of the popup (conventions
@@ -583,12 +602,13 @@ export function useOverlayRoot<
         return;
       }
       // Conventions 3.9.4: `await save(); setOpen(false)`. The parent answers when the promise
-      // settles; until then the popup is not shown again. A transition, so that the answer of a
-      // parent that sets its state in one is in the same commit.
-      const fact = ++facts.current;
+      // settles; until then the popup is not shown again.
+      const fact: UnansweredFact = { step: "waiting" };
       setUnanswered(fact);
       const settle = (): void =>
-        startTransition(() => setUnanswered((latest) => (latest === fact ? null : latest)));
+        startTransition(() =>
+          setUnanswered((latest) => (latest === fact ? { step: "settled" } : latest)),
+        );
       result.then(settle, (error: unknown) => {
         settle();
         report(error);

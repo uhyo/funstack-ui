@@ -188,6 +188,49 @@ describe("one callback (#329)", () => {
     });
   }
 
+  // React hands out ten transition lanes in turn and renders the lowest first, so a later update
+  // may commit earlier. A round takes a fixed but unknown number of lanes; with 0 to 3 more per
+  // round, one of the four blocks of ten rounds puts the answer on every lane in turn.
+  it("Popover: many dismissals in a row, each answered in a transition: never shown again", async () => {
+    let answer = () => {};
+    let takeLane = () => {};
+    function Lanes() {
+      const [count, setCount] = useState(0);
+      takeLane = () => startTransition(() => setCount((latest) => latest + 1));
+      return <output data-testid="lanes">{count}</output>;
+    }
+    render(
+      <>
+        <Lanes />
+        <Page
+          scene={scenes["Popover"]!.ui}
+          change={(setOpen) => async (open) => {
+            if (!open) await new Promise<void>((resolve) => (answer = resolve));
+            startTransition(() => setOpen(open));
+          }}
+        />
+      </>,
+    );
+    const show = vi.spyOn(HTMLElement.prototype, "showPopover");
+    onCleanup(() => show.mockRestore());
+    for (let round = 1; round <= 40; round++) {
+      await userEvent.click(trigger());
+      await expect.poll(isOpen).toBe(true);
+      await userEvent.keyboard("{Escape}");
+      await expect.poll(isOpen).toBe(false);
+      await quietPeriod(10, "the hide has ended");
+      const taken = Number(screen.getByTestId("lanes").textContent);
+      for (let i = 1; i <= Math.floor((round - 1) / 10); i++) {
+        takeLane();
+        await expect.poll(() => screen.getByTestId("lanes").textContent).toBe(`${taken + i}`);
+      }
+      answer();
+      await expect.poll(() => popup()?.querySelector("input") ?? null).toBeNull();
+      await quietPeriod(20, "the popup must not come back");
+      expect(show, `round ${round}`).toHaveBeenCalledTimes(round);
+    }
+  }, 60_000);
+
   it("Popover: opened by its Trigger while a dismissal is unanswered, it takes focus as any open", async () => {
     render(
       <Page

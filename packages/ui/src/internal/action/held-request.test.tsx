@@ -604,6 +604,43 @@ describe("a refused request of an overlay, during a save", () => {
     expect(dialog().open).toBe(true);
   });
 
+  it("a dismissal answered in the parent's transition, which the save holds: never shown again", async () => {
+    const save = deferred();
+    const told = deferred();
+    const show = vi.spyOn(HTMLDialogElement.prototype, "show");
+    function Scene() {
+      const [open, setOpen] = useState(true);
+      return (
+        <>
+          <Button action={() => save.promise}>Save</Button>
+          <Dialog.Root
+            open={open}
+            openChangeAction={async (next) => {
+              await told.promise;
+              startTransition(() => setOpen(next));
+            }}
+            modal={false}
+          >
+            <Dialog.Popup data-testid="held-popup" aria-label="Edit" />
+          </Dialog.Root>
+        </>
+      );
+    }
+    render(<Scene />);
+    const dialog = screen.getByTestId<HTMLDialogElement>("held-popup");
+    click("Save");
+    await act(async () => dialog.requestClose());
+    show.mockClear();
+    await act(async () => told.resolve());
+    await act(async () => {});
+    expect(dialog.open).toBe(false);
+    await act(async () => save.resolve());
+    await act(async () => {});
+    expect(dialog.open).toBe(false);
+    expect(show).not.toHaveBeenCalled();
+    show.mockRestore();
+  });
+
   it("not while the action asked is still unsettled; again once it has refused", async () => {
     const confirm = deferred();
     const { asked, save, dialog } = scene(true, () => confirm.promise);

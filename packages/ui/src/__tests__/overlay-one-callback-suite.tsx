@@ -3,7 +3,7 @@
 // `openChangeAction` hears the facts too; `open` + `onOpenChange` is told a part's open too.
 // HoverCard, which does not run the shared suite, has its rows in hover-card.test.tsx.
 import { act, render, screen } from "@testing-library/react";
-import { StrictMode, startTransition, useOptimistic } from "react";
+import { StrictMode, startTransition, useOptimistic, useState } from "react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { MockInstance } from "vitest";
@@ -189,6 +189,42 @@ export function describeOverlayOneCallback<D extends OverlayDetailsLike>(
         await flushTasks(3);
         expect(isOpen()).toBe(true);
       });
+
+    // React renders one transition lane at a time, the lowest first, and hands the ten lanes out in
+    // turn: what is scheduled later may commit earlier. Every position in turn.
+    it("the parent's startTransition after its await is never overtaken by the end of the wait", async () => {
+      let save = deferred();
+      const only = vi.fn<Only>(async (next, _details, setOpen) => {
+        if (!next) await save.promise;
+        startTransition(() => setOpen(next));
+      });
+      function Lane() {
+        const [, setCount] = useState(0);
+        return (
+          <button
+            data-testid="lane"
+            onClick={() => startTransition(() => setCount((count) => count + 1))}
+          />
+        );
+      }
+      await shown(only, { outside: () => <Lane /> });
+      for (let position = 0; position < 10; position++) {
+        const open = spyOpen();
+        save = deferred();
+        await act(async () => dismiss());
+        await flushTasks(2);
+        for (let i = 0; i < position; i++)
+          await act(async () => screen.getByTestId("lane").click());
+        await act(async () => save.resolve());
+        await flushTasks(2);
+        expect(isOpen(), `lane ${position}`).toBe(false);
+        expect(open, `lane ${position}`).not.toHaveBeenCalled();
+        await act(async () => trigger().click());
+        await flushTasks(2);
+        expect(isOpen()).toBe(true);
+        open.mockRestore();
+      }
+    });
 
     for (const outcome of ["keeps `open`", "fails"] as const)
       it(`an async parent that ${outcome}: shown again once it has answered, with its content`, async () => {

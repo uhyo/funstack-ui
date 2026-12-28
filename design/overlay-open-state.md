@@ -510,10 +510,14 @@ hidden popup, and the apply effect shows it again (`showPopover({ source })` / `
   `true`), the Trigger has neither `data-open` nor `data-pending`, and a Trigger click is a new
   open request, which ends the wait. When the promise settles, a parent that kept `open={true}`
   gets the popup shown again, with its content's state; so does one whose promise rejected, and
-  the error is reported. The end of the wait is a transition, so it commits together with a
-  `startTransition(() => setOpen(false))` made after the `await`, and the popup does not flash. The
-  cost: while another action is pending, the popup of a parent that refused is shown again only
-  when that action has settled. A promise returned from `onOpenChange` has no such effect.
+  the error is reported. The end of the wait must not commit before a
+  `startTransition(() => setOpen(false))` that the parent made after its `await`, or the popup
+  flashes. React promises no order between two transitions (it renders their lanes one at a time,
+  and a later one can come first), so the wait ends in two steps: a transition, which commits
+  with the parent's when another action holds both, and then a deferred value, which React
+  renders after every transition that is ready. The cost: while another action is pending, the
+  popup of a parent that refused is shown again only when that action has settled. A parent's
+  transition that suspends on its own is not waited for. A promise returned from `onOpenChange` has no such effect.
 
 This is **not a veto**: the user sees the popup go and come back. A popup that must not be
 dismissed is configured on the platform side (Dialog without `lightDismiss`,

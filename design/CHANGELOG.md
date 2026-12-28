@@ -26425,3 +26425,14 @@ Existing rows that changed, by reason: the warning needs both callbacks missing 
 controlled Root with `onOpenChange` alone is told an open instead of dropping it (five rows, the #256 and
 #325 rows about dropped opens); `openChangeAction` alone hears the dismissal (seven rows in HoverCard,
 Menu, Dialog and the layer gate).
+
+## 2026-12-29, #329 step 4: the end of the wait for a parent's answer has two steps
+
+`dev/329-4`. Corrects point 1 of the entry above (3.9.4). The wait ended in one transition, on the
+assumption that it commits with, or after, the parent's own `startTransition(() => setOpen(false))`.
+CI found that it does not always: two updates in separate microtasks get separate lanes, React
+renders the lowest lane first, and the ten lanes are handed out in turn, so on one lane in ten the
+later update commits first and the popup was shown again for a moment (measured in Chromium and
+Firefox). The wait now ends in a deferred value after that transition. Rows: every lane in turn, for
+every owner in jsdom and for Popover in the browsers, and one with a real held save, which is what
+the transition step is for.
