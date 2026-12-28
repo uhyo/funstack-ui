@@ -305,9 +305,9 @@ describe("a form reset while a save is pending", () => {
     expect(checked()).toEqual([false, true]);
   });
 
-  // The browser has already reset the inputs. Nothing is ever pending, so no commit of the parent
-  // or of `pending` puts the value back: the group has to re-render its members itself.
-  it("a controlled group whose parent refuses the reset shows its value again", async () => {
+  // The library cannot tell a refusal from an update that React holds, so the request shows until
+  // the save ends (conventions 2.3). Then the group puts its value back into the inputs.
+  it("a controlled group whose parent refuses the reset shows its value again when the save ends", async () => {
     const save = deferred();
     render(
       <>
@@ -331,9 +331,11 @@ describe("a form reset while a save is pending", () => {
     screen.getByRole<HTMLInputElement>("radio", { name: "S" }).defaultChecked = true;
     act(() => screen.getByRole("button", { name: "Save" }).click());
     await reset();
+    expect(box.checked).toBe(false);
+    expect(radio.checked).toBe(false);
+    await act(async () => save.resolve());
     expect(box.checked).toBe(true);
     expect(radio.checked).toBe(true);
-    await act(async () => save.resolve());
   });
 });
 

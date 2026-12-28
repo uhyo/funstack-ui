@@ -27,7 +27,7 @@ import type { ActionPropRow, RowAction } from "./action-prop-rows.js";
 import { onCleanup } from "./cleanups.js";
 import { deferred, flushTasks, silenceErrors } from "./helpers.js";
 
-const EVENT_NOTE = "while another action was pending";
+const EVENT_NOTE = "while another action or form submission was pending";
 const text = (testId: string) => screen.getByTestId(testId).textContent;
 
 /** Renders with one toast in the queue, and lets overlays that are open at mount show. */

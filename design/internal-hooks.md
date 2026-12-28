@@ -45,8 +45,7 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
      The scope is what lets the action set its own `useOptimistic` state there (without it
      React logs "An optimistic state update occurred outside a transition or action"). A throw
      closes the scope and is a rejection. **No promise returned**: the scope is closed, and
-     the value is written as on the urgent path, in both modes (a controlled parent has adopted
-     it or not, in the same batch); nothing is pending. **A promise returned**: the scope is
+     an uncontrolled value is written as on the urgent path and nothing is pending. A controlled owner keeps the request as a patch in a standalone `startTransition` until it is answered (conventions 2.3, "A request that is not answered yet"; `showControlled` decides in render, and an insertion effect records the answer in the patch, so that an answered request never comes back). **A promise returned**: the scope is
      closed when it settles, and the own transition is entered with the types and the
      optimistic update and awaits that promise; the commit and the rollback are those of the
      transition path.
@@ -71,9 +70,7 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   (3.3). An app's action may make a dispatch of another component inside such a scope; it then
   takes the transition path (`takesEventPath`), and a write of the urgent path that must be an
   ordinary update waits until the callback has returned (`afterScope`).
-- `writes` counts the dispatches written at once. It is in the contexts of CheckboxGroup and
-  RadioGroup: when a controlled parent refuses a request on the event path nothing else changes,
-  and the members must still render to put `checked` back (a form reset).
+- `writes` counts the dispatches written at once. It is in the contexts of CheckboxGroup and RadioGroup, whose members must render after every dispatch to put `checked` back (a form reset).
 - **The pending count** (conventions 2.3.1) is kept where every action prop is called
   (`callAction`): when the consumer's function returned a thenable, the count is incremented
   and a reaction that decrements it is registered on the promise that is handed to the hook,

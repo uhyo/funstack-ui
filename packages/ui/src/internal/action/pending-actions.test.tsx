@@ -19,6 +19,7 @@ import { Popover } from "../../popover/index.js";
 import { Toggle } from "../../toggle/index.js";
 import { createToastManager } from "../../toast/index.js";
 import type { ActionDetails, Rejectable } from "../types.js";
+import { callAction } from "./call-action.js";
 import { countPending, isActionPending } from "./pending-actions.js";
 
 const KEY = Symbol.for("@funstack/ui/pending-actions");
@@ -328,4 +329,17 @@ describe("Form.Root", () => {
     await act(async () => work.resolve());
     expect(form.state()).toHaveTextContent("1|false");
   });
+});
+
+it("a promise that throws when it is wrapped leaves the count at zero", () => {
+  const broken = Promise.resolve();
+  Object.defineProperty(broken, "constructor", {
+    get() {
+      throw new Error("no constructor");
+    },
+  });
+  expect(() => callAction("Part", { reason: "activate", event: undefined }, () => broken)).toThrow(
+    "no constructor",
+  );
+  expect(isActionPending()).toBe(false);
 });

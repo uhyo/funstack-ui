@@ -26351,3 +26351,34 @@ What did not change has rows now: a part's own awaited action still comes before
 (`Dialog.Close`, `AlertDialog.Action`, `Menu.Item`), and the popup stays open when that action fails,
 with and without a save pending elsewhere. `dispatch-order.test.tsx` asserts every commit of the
 named overlaps of conventions 3.3, on the event path, the urgent path and for controlled owners.
+
+## 2026-12-29, #329 step 3: review, a request that is not answered yet
+
+`dev/329-3`. Findings of the review; decided by the team lead.
+
+1. **A controlled owner keeps its request on the event path** (conventions 2.3, internal-hooks.md 3.4).
+   A synchronous action was taken as finished. When it had only started a transition (a router,
+   `startTransition`, a `useActionState` dispatch), React held the parent's update, the control showed
+   the old value without `data-pending`, and a second click on a Toggle asked for `true` again. The
+   request now stays until the controlled value answers it or the held transition commits. An
+   ordinary `setState` looks as before: the answer is in the same commit. The cost is that a refused
+   request shows until the pending action settles, as before step 3. This replaces the reason of
+   point 5 of the entry "an action never waits for another action, implemented": a refused form
+   reset is put back when the pending action settles, not at once.
+   Pure triggers keep nothing: they have no value that could answer, so a synchronous `action`
+   would show `data-pending` until the unrelated action settles, also after an ordinary `setState`.
+2. **`addTransitionType` in an action on the event path has an effect** (conventions 2.3). The table
+   said it had none. Measured in Chromium and Firefox: the type is on the content's deferred commit,
+   and on the commit of the pending action only if another transition started in between or nothing
+   was committed before.
+3. **A synchronous action of `Form.Root` counts while its content loads** (2.3.1). The Form cannot
+   tell it from a `useActionState` dispatch in production, so this is a stated limit. The development
+   note now says "another action or form submission".
+4. Listed what the library cannot see: a form that unmounts during a submission without a promise.
+5. A refused change of a set shows over an older pending one (3.3): the rule of point 1.
+6. The count is raised after the promise is wrapped, so a promise that throws there cannot leave it up.
+
+Tests: `held-request.test.tsx` and `held-request.browser.test.tsx` use a real pending save, never a raised
+count, because only then does React hold anything: FUNSTACK Router, `startTransition`, a wrapped
+dispatch and an ordinary `setState`, on Toggle, Tabs, CheckboxGroup, Dialog, Popover and a Menu item,
+and 400 random sequences with parents that adopt, wait or refuse.

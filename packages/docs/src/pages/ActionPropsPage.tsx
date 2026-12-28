@@ -745,7 +745,16 @@ type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: De
           <a href="https://react.dev/reference/react/useDeferredValue">
             <code>useDeferredValue</code>
           </a>{" "}
-          where the content loads.
+          where the content loads. If the user's focus is inside content that falls back, for
+          example on a sort button of a table, it goes to <code>{"<body>"}</code> and does not come
+          back. Keep such a control outside the Suspense boundary, or use{" "}
+          <code>useDeferredValue</code>.
+        </li>
+        <li>
+          <strong>A state that you set in a transition of your own still waits</strong>, such as a
+          tab that a router keeps in the URL. The control shows what the user asked for, with{" "}
+          <code>data-pending</code>, until the update arrives. If you do not adopt a change, the
+          control also shows it until the pending action has settled.
         </li>
       </ul>
       <p>
@@ -1353,10 +1362,8 @@ useEffect(() => {
       </ConceptExample>
       <p>
         The component stays pending and shows the latest optimistic value until the queue is empty.
-        The exception is a click while an action of another component is pending: the component then
-        shows the old value until its call has run. If one call throws, React skips the calls behind
-        it in the queue. The error goes to the nearest Error Boundary above the component that
-        called <code>useActionState</code>.
+        If one call throws, React skips the calls behind it in the queue. The error goes to the
+        nearest Error Boundary above the component that called <code>useActionState</code>.
       </p>
       <p>
         If an older action rejects after a newer one has started, nothing changes on screen, because

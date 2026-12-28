@@ -32,12 +32,17 @@ With nothing pending the times did not change. The cost: the sort shows the fall
 load, so a tick on a row or a press on Next right after it finds no control. That is no lost
 update: the browser fired no `change` event.
 
-Size, minified and gzip, React external: Button 6015 to 6388 bytes, Grid 19865 to 20644 bytes.
+Size, minified and gzip, React external: Button 6015 to 6391 bytes, Grid 19865 to 21048 bytes. The
+kept request (review, finding 1) is 391 of Grid's and 434 of Toggle's 7937.
 
 Seen, not changed:
 
 - An awaited `Button action` on a `Dialog.Trigger` with a controlled Root holds the open: the open is
   dispatched first, when nothing is counted yet.
 - A controlled Menu opened by `ContextTrigger` whose parent adopts late is placed at the trigger.
-- The dispatch of `useActionState` inside an action, during an overlap, shows the old value until the
-  queue has run. The docs now wrap it in `startTransition`, which only avoids React's error.
+- A Button whose synchronous `action` starts a navigation during a save shows no `data-pending`: the
+  library cannot tell it from an action that is done.
+
+A test that raises the count by hand (`describeOnBothPaths`) cannot show anything that React holds.
+That is how the review found that a parent with a router got no feedback. Use a real pending save
+(`held-request.test.tsx`) for everything about time.

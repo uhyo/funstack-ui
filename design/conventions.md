@@ -895,12 +895,32 @@ rollback and the error route (2.4) are the same.
 | --- | --- | --- |
 | `setState` in the action before its first `await` | a transition update: old content stays while new content loads, and it commits with the action (with its promise, if it returns one) | an ordinary update: applied at once; content that loads from it may show its fallback |
 | The app's own `useOptimistic` set in the action | works | works: the library opens React's action scope before the call (3.4). Set it to a value, not with an updater: in a synchronous action the state is applied at once while React keeps the optimistic update until the other action ends, so `setCount((n) => n + 1)` next to the same `setState` shows one too many until then |
-| `addTransitionType` in the action | applies | no effect |
-| `pending` of a synchronous action | until what it set has committed, a load included | never |
+| `addTransitionType` in the action | applies to the action's commit | applies to the next commit with a view transition, usually the content's deferred one; React queues it again at the end of each later transition until the pending action settles (5.1, "The string is live for one commit"), so it can also be on that action's commit |
+| `pending` of a synchronous action | until what it set has committed, a load included | never, except for a controlled owner's request that is not answered yet (below) |
 | The library's own `<ViewTransition>` (5) | runs | runs: the content regions follow in a deferred render |
 | The app's own `<ViewTransition>` around state the action sets | runs | does not run |
 
 `setState` after an `await` is the same on both: an ordinary update (item 4).
+
+**A request that is not answered yet.** A synchronous action on the event path need not have set
+the state: a router, a `startTransition` in the action and a `useActionState` dispatch update it in
+a transition of their own, which React holds. In the event the library cannot tell this from an
+action that did nothing. So a **controlled** owner keeps the request, as its optimistic value with
+`pending`, in a transition of its own, which React holds as long. The request ends:
+
+- in the first commit that contains it, if the controlled value changed there. This is the
+  ordinary `setState`: the request is never seen, and another value than the requested one wins.
+  Of several requests made in one task, the change answers those it contains, or all if it
+  contains none;
+- later, when the controlled value changes (single-valued), or has the change (set-valued: the
+  requests that are still open re-base onto the parent's new value);
+- when that transition commits, which is when the parent's held update does.
+
+The next request builds on the kept one. **A request the parent refuses** also shows until the
+pending action settles, as it does on the transition path. An uncontrolled owner writes its own
+value and keeps nothing. A pure trigger has no value to show or to build on: a synchronous `action`
+on the event path is not pending, also when it started a navigation; the close that a Close part or
+a `Menu.Item` asks for is a request of the Root and follows this rule.
 
 **"Action prop" means the consumer's.** What the library wraps around it does not count. A
 part that passes its own function to the shared hook, to add a follow-up or a rollback of
@@ -1042,6 +1062,8 @@ transition path and waits, as it did before this rule:
 - the app's own `startTransition(async …)` and a `useActionState` action dispatched outside the
   library;
 - a plain `<form action>`, and a `Button` with a function `formAction` (React's form channel);
+- the submission of a `Form.Root` that unmounted, if its action returned no promise (a
+  `useActionState` dispatch whose hook lives above the form): nothing tells when it ends;
 - a router's form action.
 
 `navigation.transition` is not read. It is set during every intercepted navigation, also when
@@ -1051,7 +1073,10 @@ intercept handler but starts an async transition only for a route's `action`.
 
 **A library transition that is still loading does not count** (a synchronous action whose
 content has not arrived). Counting it would put the second of two quick sorts on the event
-path, with a fallback.
+path, with a fallback. The exception is a `Form.Root` whose action is synchronous and not a
+`useActionState` dispatch (a search form that sets a query): the Form cannot tell the two apart,
+so it counts until its content has loaded, and a dispatch meanwhile is on the event path. An
+`async` action is counted by its promise and has no such time.
 
 **The count** (3.4):
 
@@ -1090,10 +1115,10 @@ that a dispatch takes the event path because the count is not zero, the library 
 `console.info`:
 
 ```
-@funstack/ui: Grid.Root called sortChangeAction while another action was pending, so the
-state it set was applied at once and not in a transition (a transition would have waited for
-that action). Content that loads from that state may have shown its Suspense fallback. To see
-this again, start a slow save and use the page meanwhile.
+@funstack/ui: Grid.Root called sortChangeAction while another action or form submission was
+pending, so the state it set was applied at once and not in a transition (a transition could
+have waited for it). Content that loads from that state may have shown its Suspense fallback. To
+see this again, start a slow save and use the page meanwhile.
 ```
 
 It names the path, which the library knows exactly. It does not claim that a fallback was
@@ -2040,6 +2065,9 @@ itself, with an urgent `setState`, outside any transition.
   dispatch order. The optimistic value is computed in the same way.
 
 The event path writes the same way after an action that returned no promise.
+
+  Controlled, a synchronous change that the parent refuses shows over an older pending change of the
+  same set until the pending actions settle (2.3, "A request that is not answered yet").
 
   Controlled, the order is the parent's: one that adopts an awaited change when it arrives gets it
   after the change that was adopted at once. Until then the triggers show the later change.

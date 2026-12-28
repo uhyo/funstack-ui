@@ -5,6 +5,7 @@ import {
   use,
   useCallback,
   useDeferredValue,
+  useInsertionEffect,
   useMemo,
   useOptimistic,
   useRef,
@@ -29,6 +30,7 @@ import type { KeepDraftRecord } from "./call-action.js";
 import { useConnected } from "./use-connected.js";
 import { useDispatchCheck } from "./use-dispatch-check.js";
 import { useModeWarnings } from "../use-dev-warning.js";
+import { arraysEqual, setsEqual } from "../value-set.js";
 
 export interface UseControllableActionOptions<T, Details extends ActionDetails> {
   /** The controlled prop (`x`). `undefined` means uncontrolled. */
@@ -227,7 +229,7 @@ interface BurstEntry<T, Details> extends Change<T, Details> {
  * The uncontrolled value. With a reducer, a change may be written at once (the urgent path, or an
  * action that returned no promise on the event path) while older dispatches are in flight. Their
  * changes come first when they resolve, so the written ones are kept with the value they started
- * from: `value` is `changes` applied to `base`. Controlled, only `changes` is used.
+ * from: `value` is `changes` applied to `base`.
  */
 interface Internal<T, Details> {
   readonly value: T;
@@ -235,9 +237,87 @@ interface Internal<T, Details> {
   readonly changes: readonly Change<T, Details>[];
 }
 
-/** The optimistic step of an awaited dispatch, with the drop epoch it was made in. */
+/** The optimistic step of a dispatch, with the drop epoch it was made in. */
 interface Patch<T, Details> extends Change<T, Details> {
   readonly epoch: number;
+  /** A controlled owner's action was called in the event and returned no promise. */
+  readonly request?: Request<T> | undefined;
+}
+
+/**
+ * What a controlled owner asked for on the event path without getting a promise. The parent has
+ * adopted it already (an ordinary `setState`), or its update is a transition (a router), which
+ * React holds for the pending action. The two look alike in the event, so the request is kept in a
+ * transition of the owner, which React holds as long, and ends early in the commit that answers it.
+ */
+interface Request<T> {
+  /** The controlled value the user acted on, then that of the last commit that did not answer. */
+  from: T;
+  /**
+   * `new` until a commit contains the request, then `open`, and `answered` for good. Written in
+   * the commit (an insertion effect), read by later renders.
+   */
+  state: "new" | "open" | "answered";
+}
+
+/** The same value by content: `next` is built by the component, the prop by the parent. */
+function sameValue(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (a instanceof Set && b instanceof Set) return setsEqual(a, b);
+  return Array.isArray(a) && Array.isArray(b) && arraysEqual(a, b);
+}
+
+/**
+ * What a controlled owner shows: the parent's value with the patches that are not in it. A request
+ * is answered by a commit that changes the value: the first one that contains it, or, for a single
+ * value, any. Of several requests made in one task, it answers those the value contains, or all if
+ * it contains none. The answer replaces a single value; in a set it is that change only, and the
+ * older patches re-base. `waiting`: a request is unanswered. `answered`: the requests this render found
+ * answered.
+ */
+function showControlled<T, Details>(
+  controlled: T,
+  patches: readonly Patch<T, Details>[],
+  reducer: ((prev: T, next: T, details: Details) => T) | undefined,
+): { readonly value: T; readonly waiting: boolean; readonly answered: readonly Request<T>[] } {
+  let value = controlled;
+  let waiting = false;
+  let rebased = false;
+  const answered: Request<T>[] = [];
+  const contained = patches.filter(
+    (patch) =>
+      patch.request?.state === "new" &&
+      sameValue(applyChanges(controlled, [patch], reducer), controlled),
+  );
+  for (const patch of [...patches].sort((a, b) => a.id - b.id)) {
+    const { request } = patch;
+    if (
+      request !== undefined &&
+      (request.state === "answered" ||
+        ((request.state === "new"
+          ? contained.length === 0 || contained.includes(patch)
+          : reducer === undefined) &&
+          !sameValue(request.from, controlled)))
+    ) {
+      answered.push(request);
+      if (reducer === undefined) {
+        value = controlled;
+        waiting = false;
+      }
+      // In a set the answer is in the value; over an older patch it is applied again.
+      if (!rebased) continue;
+    }
+    const next = applyChanges(value, [patch], reducer);
+    if (request !== undefined && sameValue(next, value)) {
+      // The parent has the value (it adopted a slider's steps, or another update brought it).
+      answered.push(request);
+      continue;
+    }
+    if (request !== undefined && !answered.includes(request)) waiting = true;
+    value = next;
+    if (reducer !== undefined) rebased = true;
+  }
+  return { value, waiting, answered };
 }
 
 const NOTHING: readonly never[] = [];
@@ -332,19 +412,25 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
     (prev, patch: Patch<T, Details>) => [...prev, patch],
   );
   const shown = patches.filter((patch) => patch.epoch >= dropEpoch);
+  const requests =
+    isControlled && shown.length > 0 ? showControlled(committed, shown, reducer) : null;
   const optimistic =
-    shown.length === 0
-      ? committed
-      : isControlled
-        ? // `committed` has what the parent adopted; only what is newer than a patch goes over it.
-          applyChanges(
-            committed,
-            [...shown, ...internal.changes.filter((change) => change.id > shown[0]!.id)],
-            reducer,
-          )
+    requests !== null
+      ? requests.value
+      : shown.length === 0
+        ? committed
         : applyChanges(internal.base, [...shown, ...internal.changes], reducer);
+  useInsertionEffect(() => {
+    if (requests === null) return;
+    for (const { request } of shown) {
+      if (request === undefined || request.state === "answered") continue;
+      request.state = requests.answered.includes(request) ? "answered" : "open";
+      request.from = committed;
+    }
+  });
   const [transitionPending, startOwnTransition] = useTransition();
-  const pending = transitionPending || !Object.is(committed, deferred);
+  const pending =
+    transitionPending || requests?.waiting === true || !Object.is(committed, deferred);
   // The companion transition's state update (`internal-hooks.md` 3.4): no visible effect, it
   // gives the transition types of an urgent-path dispatch a transition to ride on.
   const [, setTypeTick] = useState(0);
@@ -453,12 +539,23 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       /**
        * Writes the value now, outside any transition: the urgent path, and an action that returned
        * no promise on the event path. Single-valued state then belongs to this dispatch alone;
-       * set-valued state keeps the dispatches in flight.
+       * set-valued state keeps the dispatches in flight. Controlled, the value is the parent's and
+       * the request is kept until it is answered (`Request`).
        */
       const writeNow = (): void => {
         urgentSerial.current += 1;
         urgentIntent.current = { next, serial: urgentSerial.current };
         setWritten(urgentSerial.current);
+        const types = transitionTypes?.(next, prev, details) ?? [];
+        if (isControlled) {
+          startTransition(() => {
+            for (const type of types) addTransitionType(type);
+            if (types.length > 0) setTypeTick((tick) => tick + 1);
+            const request: Request<T> = { from: prev, state: "new" };
+            addPatch({ id, next, details, epoch: dropEpochRef.current, whole, request });
+          });
+          return;
+        }
         // Set, when the action dispatched on this owner itself: that dispatch is the newer one.
         const superseded = writeId !== latestWrite.current;
         if (reducer && (!whole || superseded)) {
@@ -466,13 +563,9 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
           const idle =
             !superseded && inFlight.current.count === 0 && !props.current.transitionPending;
           setInternal(({ value, base, changes }) => {
-            if (idle) return settled(isControlled ? value : applyChanges(value, [change], reducer));
+            if (idle) return settled(applyChanges(value, [change], reducer));
             const all = [...changes, change];
-            return {
-              value: isControlled ? value : applyChanges(base, all, reducer),
-              base,
-              changes: all,
-            };
+            return { value: applyChanges(base, all, reducer), base, changes: all };
           });
         } else {
           // Single-valued, or a whole dispatch: the optimistic values of the dispatches in
@@ -480,12 +573,11 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
           burst.current = [];
           dropEpochRef.current += 1;
           setDropEpoch(dropEpochRef.current);
-          if (!isControlled) setInternal(settled(next));
+          setInternal(settled(next));
         }
         // The companion transition (conventions 5.1): the dispatch's types on the deferred
         // commit. Started whenever there are types: it starts no view transition of its own,
         // idle or held, a consumer's boundary nearby included (internal-hooks.md 3.4).
-        const types = transitionTypes?.(next, prev, details) ?? [];
         if (types.length > 0) {
           startTransition(() => {
             for (const type of types) addTransitionType(type);

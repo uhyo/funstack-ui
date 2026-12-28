@@ -106,9 +106,9 @@ export function noteEventPath(part: string, prop: string): void {
   if (!isDev) return;
   noteOnce(
     "event-path",
-    `@funstack/ui: ${part} called ${prop} while another action was pending, so the state it set ` +
-      "was applied at once and not in a transition (a transition would have waited for that " +
-      "action). Content that loads from that state may have shown its Suspense fallback. To see " +
+    `@funstack/ui: ${part} called ${prop} while another action or form submission was pending, ` +
+      "so the state it set was applied at once and not in a transition (a transition could have " +
+      "waited for it). Content that loads from that state may have shown its Suspense fallback. To see " +
       "this again, start a slow save and use the page meanwhile.",
   );
 }

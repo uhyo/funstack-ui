@@ -159,8 +159,10 @@ export function callAction<D extends ActionDetails>(
     outcome();
     return undefined;
   }
+  // First: it can throw (a promise with a throwing `constructor`), and nothing would release a count.
+  const promise = Promise.resolve(result);
   const release = counted.has(result) ? () => {} : countPending();
-  return Promise.resolve(result).then(
+  return promise.then(
     () => {
       release();
       outcome();
