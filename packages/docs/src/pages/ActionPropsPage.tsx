@@ -630,9 +630,8 @@ type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: De
           state takes every click, and the latest one wins. For a{" "}
           <a href="/concepts/pending-and-optimistic#pure-trigger">pure trigger</a>, the{" "}
           <code>whilePending</code> prop decides{" "}
-          <a href="/concepts/pending-and-optimistic#second-click">what a second click does</a>. For
-          example, set <code>{'whilePending="ignore"'}</code> on a Save button that must not run
-          twice.
+          <a href="/concepts/pending-and-optimistic#second-click">what a second click does</a>. By
+          default, it is ignored, so a Save button saves once.
         </li>
       </ul>
       <h4 id="no-action">Without an action prop</h4>

@@ -3,24 +3,34 @@ import { startTransition, useState } from "react";
 import { Button } from "@funstack/ui/button";
 import { fakeSave } from "./fake-api.js";
 
-// A "+1" Button with the default whilePending="run": every click runs the action, also while an
-// earlier one is still pending. The Button shows data-pending until the last run has settled and
-// is never aria-disabled meanwhile. Each run awaits a 1 s fake request, then counts.
+// Two Buttons where every click counts. The first action is synchronous, so there is nothing to
+// wait for and every click runs. The second awaits a 1 s fake request, during which a Button
+// ignores clicks by default: whilePending="run" makes every click run the action.
 export function ButtonCounter() {
   const [count, setCount] = useState(0);
+  const [jobs, setJobs] = useState(0);
 
   return (
-    <div className="demo-row">
-      <Button
-        className="demo-btn"
-        action={async () => {
-          await fakeSave("the increment", { ms: 1000 });
-          startTransition(() => setCount((c) => c + 1));
-        }}
-      >
-        +1
-      </Button>
-      <output className="demo-readout">Count: {count}</output>
+    <div className="demo-stack">
+      <div className="demo-row">
+        <Button className="demo-btn" action={() => setCount((c) => c + 1)}>
+          +1
+        </Button>
+        <output className="demo-readout">Count: {count}</output>
+      </div>
+      <div className="demo-row">
+        <Button
+          className="demo-btn"
+          whilePending="run"
+          action={async () => {
+            await fakeSave("the job", { ms: 1000 });
+            startTransition(() => setJobs((j) => j + 1));
+          }}
+        >
+          Add job
+        </Button>
+        <output className="demo-readout">Jobs: {jobs}</output>
+      </div>
     </div>
   );
 }

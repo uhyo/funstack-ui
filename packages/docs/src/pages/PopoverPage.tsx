@@ -566,7 +566,7 @@ export function PopoverPage() {
           [
             "`aria-disabled`",
             "Close",
-            '`"true"` while the part\'s `action` is pending, unless `whilePending="run"`.',
+            '`"true"` while the promise of the part\'s `action` has not settled, unless `whilePending="run"`.',
           ],
           [
             "`data-open`, `data-pending`",

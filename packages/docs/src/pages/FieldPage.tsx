@@ -310,10 +310,21 @@ import { Form } from "@funstack/ui/form";
           <a href="/concepts/action-errors">ActionErrorProvider</a>. For a failure that you expect,
           return an error instead, so that the form can show it.
         </li>
+        <li id="form-root-while-pending">
+          <strong>A second submit during the first</strong> is ignored, whether it comes from a
+          click, from Enter in a field or from <code>requestSubmit()</code>. Every{" "}
+          <code>Form.Submit</code> of the form has <code>{'aria-disabled="true"'}</code> meanwhile,
+          and keeps the focus. To let submissions overlap, set <code>{'whilePending="run"'}</code>:{" "}
+          <code>useActionState</code> then runs them one after the other, and a plain function runs
+          them at the same time.
+        </li>
         <li>
-          <strong>A second submit during the first</strong> is not blocked, and the button is never
-          disabled. <code>useActionState</code> runs the two one after the other. To prevent
-          repeated clicks, use CSS on <code>Form.Submit[data-pending]</code>.
+          <strong>
+            A submit button with its own <code>formAction</code>
+          </strong>{" "}
+          is not part of this, because React runs its submission. Use a{" "}
+          <a href="/components/button#forms">Button</a>, which ignores a second click itself. Before
+          hydration, a second click is not ignored either.
         </li>
       </ul>
       <h5 id="form-level-errors">
@@ -667,6 +678,13 @@ function NewTaskForm() {
               "Resets the form after a submission without errors, which means that `errors` and `error` are empty. With `false`, the form is never reset.",
           },
           {
+            name: "whilePending",
+            type: '"run" | "ignore"',
+            default: '"ignore"',
+            description:
+              'What a submit does while a submission of the form is pending. With `"ignore"`, nothing: the event is cancelled, and `Form.Submit` has `aria-disabled="true"`. With `"run"`, the form is submitted again. The submission is pending until the promise of the `action` has settled. If the `action` returns no promise, as the dispatch function of `useActionState`, it is pending until the result is on screen. In a `Dialog.Form`, pass the prop with `render={<Form.Root whilePending="run" />}`.',
+          },
+          {
             name: "method",
             type: "string",
             description: "Only with a string `action`.",
@@ -754,7 +772,7 @@ function NewTaskForm() {
           [
             "`aria-disabled`",
             "Form.Submit",
-            "A `disabled` button that is rendered as another element, such as `<a>`.",
+            "The `Form.Root` around it ignores a submit now, because a submission is pending. Also a `disabled` button that is rendered as another element, such as `<a>`.",
           ],
           [
             "`data-pending`",
@@ -788,7 +806,7 @@ function NewTaskForm() {
       <BehaviourSection
         id="optimistic-and-pending"
         summary={
-          "A `Form.Root` runs its action in a transition. The form, `Form.Submit` and every part of its Fields have `data-pending` during the submission.\n\nAn error at a field appears and disappears at once, not in a transition."
+          "A `Form.Root` runs its action in a transition. The form, `Form.Submit` and every part of its Fields have `data-pending` during the submission. A second submit during that time [is ignored](#form-root-while-pending).\n\nAn error at a field appears and disappears at once, not in a transition."
         }
       />
 
@@ -858,8 +876,7 @@ export function Subscribe() {
 textarea.control { field-sizing: content; min-height: 3lh; max-height: 12lh; }
 select.control   { field-sizing: content; }
 
-form[data-pending]           { cursor: progress; }
-.submit[data-pending]        { pointer-events: none; }   /* your "no double submit" */`}</CodeBlock>
+form[data-pending]           { cursor: progress; }`}</CodeBlock>
       <p>
         With <code>field-sizing: content</code> (Chrome 123, Safari 26.2, Firefox 152), a textarea
         or a text input is as large as its content. In Tailwind, use{" "}

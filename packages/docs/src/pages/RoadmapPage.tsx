@@ -51,6 +51,18 @@ export function RoadmapPage() {
       </p>
       <ul>
         <li>
+          <strong>A button or a form does not run its action twice at once</strong> (
+          <a href={issue(329)}>#329</a>). <code>whilePending</code> is now <code>{'"ignore"'}</code>{" "}
+          by default on every part that has it: also on a <code>Button</code>, and on a{" "}
+          <code>Menu.Item</code> and a <code>Toast.Action</code> with{" "}
+          <code>{"closeOnActivate={false}"}</code>. <code>Form.Root</code> has the prop too, so a
+          second submit during a submission is ignored, also in a <code>Dialog.Form</code>, an{" "}
+          <code>AlertDialog.Form</code> and a <code>Drawer.Form</code>. If every click of an async
+          action, or every submit, must run, set <code>{'whilePending="run"'}</code>. Synchronous
+          actions still run on every click. <code>aria-disabled</code> now follows the promise of
+          the action, and no longer <code>data-pending</code>.
+        </li>
+        <li>
           <strong>A failed action never removes your UI</strong> (<a href={issue(329)}>#329</a>).
           The error of an action that throws or rejects goes to the{" "}
           <a href="/concepts/action-errors">ActionErrorProvider</a>, and no longer to an Error

@@ -16,7 +16,7 @@ export function ButtonPage() {
   return (
     <DocPage
       title="Button"
-      description="A button whose click is a transition: action in its own transition, data-pending, whilePending to run or ignore a click while pending, formAction with per-submitter pending."
+      description="A button whose click is a transition: action in its own transition, data-pending, a second click ignored while the action is pending, formAction with per-submitter pending."
     >
       <p className="page-intro">
         A Button runs its <code>action</code> in a transition of its own when the user clicks it.
@@ -27,8 +27,8 @@ export function ButtonPage() {
           It shows <code>data-pending</code> until the action has settled.
         </li>
         <li>
-          Its <code>whilePending</code> prop decides whether a click during that time runs the
-          action again or is ignored.
+          It ignores a second click while the promise of the action has not settled, so a double
+          click saves once. The <code>whilePending</code> prop changes this.
         </li>
         <li>
           If the action rejects, the Button stays, and the error goes to the{" "}
@@ -46,8 +46,7 @@ export function ButtonPage() {
         <ButtonSave />
       </Example>
       <p>
-        Click Save several times quickly: the action runs once, because Save has{" "}
-        <code>{'whilePending="ignore"'}</code>. While it runs, the button carries{" "}
+        Click Save several times quickly: the action runs once. While it runs, the button carries{" "}
         <code>data-pending</code> and <code>{'aria-disabled="true"'}</code>, and keeps focus.
       </p>
       <p>
@@ -59,10 +58,10 @@ export function ButtonPage() {
         <ButtonCounter />
       </Example>
       <p>
-        By default, every click runs. Click +1 several times quickly, and each click counts. The
-        button shows <code>data-pending</code> until the last run has settled, and React commits the
-        updates of all runs together. If the user holds Enter, the browser repeats the click, and
-        each repeat is a run.
+        Every click counts here. The action of +1 is synchronous, so there is nothing to wait for,
+        and no click is ignored. The action of "Add job" waits for a request, so the button has{" "}
+        <code>{'whilePending="run"'}</code>. It then shows <code>data-pending</code> until the last
+        run has settled, and React commits the updates of all runs together.
       </p>
 
       <BehaviourIndex />
@@ -85,7 +84,7 @@ export function ButtonPage() {
             name: "action",
             type: "Action<[details: ButtonActionDetails & Rejectable]>",
             description:
-              'Runs in the Button\'s transition on a click, Enter or Space. May be a Server Function. If it rejects, the error goes to the [ActionErrorProvider](/concepts/action-errors). A click while it is pending runs it again, unless `whilePending` is `"ignore"`. Do not combine it with `formAction`, which logs an error in development.',
+              'Runs in the Button\'s transition on a click, Enter or Space. May be a Server Function. If it rejects, the error goes to the [ActionErrorProvider](/concepts/action-errors). A click while its promise is unsettled is ignored, unless `whilePending` is `"run"`. Do not combine it with `formAction`, which logs an error in development.',
           },
           {
             name: "formAction",
@@ -96,9 +95,9 @@ export function ButtonPage() {
           {
             name: "whilePending",
             type: '"run" | "ignore"',
-            default: '"run"',
+            default: '"ignore"',
             description:
-              'What a click does while this Button is pending. With `"run"`, the action runs again, and the Button is pending until every run has settled. With `"ignore"`, the click does nothing, and the Button has `aria-disabled="true"` meanwhile. Use `"ignore"` for an action that must not run twice, such as a payment. It has no effect without an `action` or a function `formAction`. The type is `WhilePending`.',
+              'What a click does while the promise of the action has not settled, or while the submission of its own `formAction` is pending. With `"ignore"`, the click does nothing, and the Button has `aria-disabled="true"` meanwhile. With `"run"`, the action runs again, and the Button is pending until every run has settled. Use `"run"` for an async action that every click must run, such as adding a job to a queue. A synchronous action runs on every click in both cases. The prop has no effect without an `action` or a function `formAction`. The type is `WhilePending`.',
           },
           {
             name: "type",
@@ -154,7 +153,7 @@ export function ButtonPage() {
           [
             "`aria-disabled`",
             "Button",
-            '`"true"` while pending with `whilePending="ignore"`, and while disabled without native `disabled` (see the `disabled` prop). With the default `"run"`, pending never sets it.',
+            '`"true"` while the Button ignores clicks because the promise of its action has not settled, and while disabled without native `disabled` (see the `disabled` prop). With `whilePending="run"`, a pending action never sets it.',
           ],
         ]}
       />
@@ -169,8 +168,8 @@ export function ButtonPage() {
         rows={[
           [
             "Enter",
-            'A click: runs `action` (unless disabled, or pending with `whilePending="ignore"`).',
-            'A click: `action` and navigation; while pending with `whilePending="ignore"`, neither.',
+            "A click: runs `action` (unless disabled, or ignored while the action is pending).",
+            "A click: `action` and navigation; while a click is ignored, neither.",
           ],
           [
             "Space",
@@ -203,33 +202,29 @@ export function ButtonPage() {
       <BehaviourSection
         id="optimistic-and-pending"
         summary={
-          "A Button is a [pure trigger](/concepts/pending-and-optimistic#pure-trigger), so it has no optimistic state. It has `data-pending` while its own action runs, or while a submission that its own `formAction` started has not finished. By default, a second click during that time runs the action again."
+          "A Button is a [pure trigger](/concepts/pending-and-optimistic#pure-trigger), so it has no optimistic state. It has `data-pending` while its own action runs, or while a submission that its own `formAction` started has not finished. A second click is ignored until the promise of the action has settled."
         }
       >
         <h4 id="pending-and-re-entry">A click while pending</h4>
         <p>
-          By default, every click, Enter or Space runs the action, also while an earlier run is
-          pending. The Button shows <code>data-pending</code> until the last run has settled, and
-          does not get <code>aria-disabled</code>, because it still acts. A double click on a
-          default Save therefore saves twice: give it <code>{'whilePending="ignore"'}</code>.
+          A click, Enter or Space while the promise of the action has not settled starts no second
+          run, so a double click on Save saves once. The Button also cancels the click, so a link
+          does not navigate, a form does not submit and a <code>command</code> does not run. No{" "}
+          <code>onClick</code> runs for it either (
+          <a href="/concepts/render#unavailable">unavailable parts</a>). Focus, hover and your other
+          event handlers work as usual.
         </p>
         <p>
-          When runs overlap, each run that rejects reports its error to the{" "}
-          <a href="/concepts/action-errors">ActionErrorProvider</a>. See{" "}
-          <a href="/concepts/action-props#overlapping-actions">Overlapping actions</a>.
-        </p>
-        <p>
-          With <code>{'whilePending="ignore"'}</code>, a click while the action is pending starts no
-          second run. The Button also cancels the click, so a link does not navigate, a form does
-          not submit and a <code>command</code> does not run. No <code>onClick</code> runs for it
-          either (<a href="/concepts/render#unavailable">unavailable parts</a>). Focus, hover and
-          your other event handlers work as usual.
+          Only a promise makes the Button wait. A synchronous action runs on every click, also while
+          the content that it changed is still loading. The Button then has{" "}
+          <code>data-pending</code>, but not <code>aria-disabled</code>.
         </p>
         <ul>
           <li>
-            The Button has <code>{'aria-disabled="true"'}</code> during that time, so a screen
-            reader announces that it is unavailable. It never has native <code>disabled</code> while
-            pending, because Chromium and Firefox would move the focus away from it.
+            The Button has <code>{'aria-disabled="true"'}</code> while it ignores clicks, so a
+            screen reader announces that it is unavailable. It never has native{" "}
+            <code>disabled</code> while pending, because Chromium and Firefox would move the focus
+            away from it.
           </li>
           <li>
             The Button takes clicks again when its own action has settled. It may still look pending
@@ -244,6 +239,13 @@ export function ButtonPage() {
             call it from the action.
           </li>
         </ul>
+        <p>
+          With <code>{'whilePending="run"'}</code>, every click runs the action, also while an
+          earlier run is pending. The Button shows <code>data-pending</code> until the last run has
+          settled, and does not get <code>aria-disabled</code>, because it still acts. Each run that
+          rejects reports its error to the <a href="/concepts/action-errors">ActionErrorProvider</a>
+          .
+        </p>
       </BehaviourSection>
 
       <BehaviourSection
@@ -311,17 +313,16 @@ import { archive } from "./actions"; // "use server"
       </p>
       <Callout title="Overlapping submissions">
         <p>
-          By default, a second click on a pending <code>Button formAction</code> submits the form
-          again, as React's own <code>{"<button formAction>"}</code> does. If an older submission
-          then rejects, React drops the error, and the library cannot see it. To prevent an overlap,
-          use <code>{'whilePending="ignore"'}</code>, as in the example above. You can also pass the
-          dispatch function of <code>useActionState</code>, which React runs in order.
+          A second click on a pending <code>Button formAction</code> is ignored. With{" "}
+          <code>{'whilePending="run"'}</code>, it submits the form again, as React's own{" "}
+          <code>{"<button formAction>"}</code> does. If an older submission then rejects, React
+          drops the error, and the library cannot see it. The dispatch function of{" "}
+          <code>useActionState</code> avoids this, because React runs its calls in order.
         </p>
         <p>
           If another button submits the form while this one's submission runs, this Button stays
-          pending until every submission has finished. React keeps the form's status until then. A
-          Button with <code>{'whilePending="ignore"'}</code> also ignores clicks for all of that
-          time.
+          pending until every submission has finished. React keeps the form's status until then. The
+          Button ignores clicks for all of that time.
         </p>
       </Callout>
       <Table
@@ -341,8 +342,8 @@ import { archive } from "./actions"; // "use server"
           ],
           [
             "A click while pending",
-            "not blocked (a `useActionState` dispatch queues it, in order)",
-            'submits again; ignored with `whilePending="ignore"`',
+            "ignored by the `Form.Root` around it, see [Form.Root](/components/field#form-root-while-pending)",
+            'ignored; submits again with `whilePending="run"`',
             "none",
           ],
           [
@@ -362,8 +363,7 @@ import { archive } from "./actions"; // "use server"
       </p>
       <p>
         If the user presses Enter in a text field, the browser clicks the form's first submit
-        button. If that is a pending <code>Button formAction</code>, it submits again, or ignores
-        the click with <code>{'whilePending="ignore"'}</code>.
+        button. If that is a pending <code>Button formAction</code>, it ignores the click.
       </p>
 
       <Callout title="Which button?">
@@ -441,9 +441,8 @@ import { archive } from "./actions"; // "use server"
         still opens on hover and focus while the Button is pending.
       </p>
       <p>
-        A second click on the Trigger runs <code>a</code> again. With{" "}
-        <code>{'whilePending="ignore"'}</code>, that click does not reach the Trigger either, so it
-        does not toggle a Popover.
+        A second click while <code>a</code> is pending is ignored. It does not reach the Trigger
+        either, so it does not toggle a Popover.
       </p>
       <p>
         You can put <code>disabled</code> on either part. If one of them is disabled, a click
@@ -481,7 +480,6 @@ function Upload({ file }: { file: File }) {
   return (
     <>
       <Button
-        whilePending="ignore"
         action={async () => {
           showPreparing(null); // shown at once
           const upload = await startUpload(file);
