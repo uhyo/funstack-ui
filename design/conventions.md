@@ -877,7 +877,10 @@ that could be made to wait.
 
 The path is decided per dispatch, in the event, from the props of the render the user acted
 on: an owner whose action prop comes and goes changes path with it (3.3 covers a burst that
-mixes paths). Where this document or another says **"the awaited path"**, it means the
+mixes paths). A dispatch made synchronously inside another library dispatch's transition (an
+action that clicks another component, or calls its action) takes the transition path even while
+something is pending: every update it makes is a transition update there. `Form.Root` always
+submits in its own transition, also a second submission (2.7). Where this document or another says **"the awaited path"**, it means the
 transition path and the event path together: the dispatch has something to await. What such
 a passage says about being held applies to the transition path only.
 
@@ -891,13 +894,33 @@ rollback and the error route (2.4) are the same.
 | | Transition path | Event path |
 | --- | --- | --- |
 | `setState` in the action before its first `await` | a transition update: old content stays while new content loads, and it commits with the action (with its promise, if it returns one) | an ordinary update: applied at once; content that loads from it may show its fallback |
-| The app's own `useOptimistic` set in the action | works | works: the library opens React's action scope before the call (3.4) |
-| `addTransitionType` in the action | applies | no effect |
-| `pending` of a synchronous action | until what it set has committed, a load included | never |
+| The app's own `useOptimistic` set in the action | works | works: the library opens React's action scope before the call (3.4). Set it to a value, not with an updater: in a synchronous action the state is applied at once while React keeps the optimistic update until the other action ends, so `setCount((n) => n + 1)` next to the same `setState` shows one too many until then |
+| `addTransitionType` in the action | applies to the action's commit | applies to the next commit with a view transition, usually the content's deferred one; React queues it again at the end of each later transition until the pending action settles (5.1, "The string is live for one commit"), so it can also be on that action's commit |
+| `pending` of a synchronous action | until what it set has committed, a load included | never, except for a controlled owner's request that is not answered yet (below) |
 | The library's own `<ViewTransition>` (5) | runs | runs: the content regions follow in a deferred render |
 | The app's own `<ViewTransition>` around state the action sets | runs | does not run |
 
 `setState` after an `await` is the same on both: an ordinary update (item 4).
+
+**A request that is not answered yet.** A synchronous action on the event path need not have set
+the state: a router, a `startTransition` in the action and a `useActionState` dispatch update it in
+a transition of their own, which React holds. In the event the library cannot tell this from an
+action that did nothing. So a **controlled** owner keeps the request, as its optimistic value with
+`pending`, in a transition of its own, which React holds as long. The request ends:
+
+- in the first commit that contains it, if the controlled value changed there. This is the
+  ordinary `setState`: the request is never seen, and another value than the requested one wins.
+  Of several requests made in one task, the change answers those it contains, or all if it
+  contains none;
+- later, when the controlled value changes (single-valued), or has the change (set-valued: the
+  requests that are still open re-base onto the parent's new value);
+- when that transition commits, which is when the parent's held update does.
+
+The next request builds on the kept one. **A request the parent refuses** also shows until the
+pending action settles, as it does on the transition path. An uncontrolled owner writes its own
+value and keeps nothing. A pure trigger has no value to show or to build on: a synchronous `action`
+on the event path is not pending, also when it started a navigation; the close that a Close part or
+a `Menu.Item` asks for is a request of the Root and follows this rule.
 
 **"Action prop" means the consumer's.** What the library wraps around it does not count. A
 part that passes its own function to the shared hook, to add a follow-up or a rollback of
@@ -1023,8 +1046,8 @@ call until it settles.
   `AlertDialog.Action`, `Toast.Action`), `completeAction`.
 - Removals: `removeAction`.
 - A `Form.Root` submission (2.7): the promise its `action` returned. When the action returned
-  none (a `useActionState` dispatch returns nothing), from the submit until the form's pending
-  status ends.
+  none (a `useActionState` dispatch returns nothing), from the submit until the submission's
+  transition has committed. A second submission counts for itself.
 
 These are two places in the code: `callAction` (`internal/action/call-action.ts`), through
 which every action prop is called, and `Form.Root`.
@@ -1039,6 +1062,8 @@ transition path and waits, as it did before this rule:
 - the app's own `startTransition(async …)` and a `useActionState` action dispatched outside the
   library;
 - a plain `<form action>`, and a `Button` with a function `formAction` (React's form channel);
+- the submission of a `Form.Root` that unmounted, if its action returned no promise (a
+  `useActionState` dispatch whose hook lives above the form): nothing tells when it ends;
 - a router's form action.
 
 `navigation.transition` is not read. It is set during every intercepted navigation, also when
@@ -1048,7 +1073,10 @@ intercept handler but starts an async transition only for a route's `action`.
 
 **A library transition that is still loading does not count** (a synchronous action whose
 content has not arrived). Counting it would put the second of two quick sorts on the event
-path, with a fallback.
+path, with a fallback. The exception is a `Form.Root` whose action is synchronous and not a
+`useActionState` dispatch (a search form that sets a query): the Form cannot tell the two apart,
+so it counts until its content has loaded, and a dispatch meanwhile is on the event path. An
+`async` action is counted by its promise and has no such time.
 
 **The count** (3.4):
 
@@ -1077,18 +1105,20 @@ path, with a fallback.
 4. **Read only in an event or a promise reaction**, never during render: the path is not
    render state. No action is called during a server render, so a server never creates or
    writes the object and nothing can leak between requests.
-5. The form case that follows the pending status (above) decrements in the effect that sees
-   the status end, and at unmount.
+5. The form case without a promise (above) decrements in the insertion effect of the commit that
+   ends the submission, which also runs in a hidden `<Activity>`, and at unmount. A submission
+   that React replays after hydration has no `submit` event and is counted until the form's
+   status ends.
 
 **Seeing it in development.** The overlap is hard to produce by hand. The first time on a page
 that a dispatch takes the event path because the count is not zero, the library logs once with
 `console.info`:
 
 ```
-@funstack/ui: Grid.Root called sortChangeAction while another action was pending, so the
-state it set was applied at once and not in a transition (a transition would have waited for
-that action). Content that loads from that state may have shown its Suspense fallback. To see
-this again, start a slow save and use the page meanwhile.
+@funstack/ui: Grid.Root called sortChangeAction while another action or form submission was
+pending, so the state it set was applied at once and not in a transition (a transition could
+have waited for it). Content that loads from that state may have shown its Suspense fallback. To
+see this again, start a slow save and use the page meanwhile.
 ```
 
 It names the path, which the library knows exactly. It does not claim that a fallback was
@@ -1530,7 +1560,7 @@ React neither cancels nor orders overlapping actions. The library's stance:
 - Consumers who need abort semantics implement them in the action (`AbortController` captured in
   a ref); the library passes no signal in v0.
 - **Overlap never includes user input.** An action that awaits a promise another user action is
-  supposed to resolve cannot overlap with it: the second action's transition is held by the
+  supposed to resolve cannot overlap with it: the second action's commit can be held by the
   first (section 2.3 item 6). Design flows as independent dispatches.
 
 #### 2.5.1 `whilePending` on pure triggers
@@ -2011,8 +2041,8 @@ for the Accordion, the popover's own state for a `<button>` overlay Trigger (a `
 invoker with no `aria-expanded`, ARIA in HTML #514), and the Root's `shown` mirror of the
 popup's `toggle` (the urgent row above) where an attribute is
 still rendered (a non-button Trigger render, the Combobox Input). The mirror, not `deferred`,
-because a transition entangled with an unrelated action can hold an awaited dispatch for that
-action's whole duration (an open, a part's close), and content that suspends holds `deferred`
+because a dispatch whose action returned a promise is held until it settles, and with it every
+other pending action (an open, a part's close), and content that suspends holds `deferred`
 on either path, while the attribute must equal `:popover-open` within a
 task in every phase. (A dismissal is a fact and commits `false` urgently in its own
 event, so the two agree there; they differ during a request and for a refused fact's
@@ -2027,10 +2057,21 @@ itself, with an urgent `setState`, outside any transition.
   later awaited dispatch would (they no longer commit, and a later rejection of one is
   reported, 2.4), and it drops their optimistic values in its own commit, so the trigger shows
   `next` and not an older in-flight intent. (The mechanism is the epoch of `adoptFact`, 3.4.)
-- Set-valued state: the reducer applied to the current value in a functional update. Dispatches
-  in flight keep their own entries of the burst and are replayed onto the new value when they
-  settle (below); the changes are independent, so the order between an urgent change and an
-  awaited one does not matter.
+- Set-valued state: the change is applied at once and **keeps its place in dispatch order**.
+  Changes of different items are independent, but two of the same item are not: an item added by
+  a pending save and then removed at once must stay removed when the save resolves. So the state
+  keeps the value from before the burst and the changes written since, and when the dispatches in
+  flight settle, the resolved ones and the written ones are applied to that value together, in
+  dispatch order. The optimistic value is computed in the same way.
+
+The event path writes the same way after an action that returned no promise.
+
+  Controlled, a synchronous change that the parent refuses shows over an older pending change of the
+  same set until the pending actions settle (2.3, "A request that is not answered yet").
+
+  Controlled, the order is the parent's: one that adopts an awaited change when it arrives gets it
+  after the change that was adopted at once. Until then the triggers show the later change.
+
 - Nothing is rolled back: there is no action to reject.
 - **The write must not be made inside a transition scope**, or React makes it a transition
   update and a pending action holds it. A part that makes a request from inside its own
@@ -2908,8 +2949,8 @@ alternative.
   (under a modal dialog's backdrop). Mechanism, with an `action`: the activation runs in the
   part's own transition (`useActionTrigger`, 3.4) and the Root's request is made after the
   action resolved, so the part's `pending` covers its `action`, the Root's awaited
-  `openChangeAction(false)`, and any pending async action an awaited close is entangled with
-  (2.3 item 5: a Cancel clicked while a confirm runs). A Close part without `action`, and a
+  `openChangeAction(false)`, and any pending async action the commit of that awaited close is
+  entangled with (2.3 item 5). A Close part without `action`, and a
   closing `Menu.Item` without `action`, opens **no transition of its own**: it makes
   the request synchronously in the click, outside any transition scope, so
   `openChangeAction`'s synchronous prefix still runs during the event dispatch (2.3 item 3)

@@ -216,7 +216,7 @@ export function RadioGroupRoot({
       readOnly: readOnlyProp,
     });
 
-  const { optimistic, pending, dispatch, latestInFlight } = useControllableAction<
+  const { optimistic, pending, dispatch, latestInFlight, writes } = useControllableAction<
     string | null,
     RadioGroupValueChangeDetails
   >({
@@ -321,6 +321,7 @@ export function RadioGroupRoot({
       form,
       required,
       state,
+      writes,
       defaultValue: contextDefault,
       onItemMounted: onItemMountedWithCheck,
       select: (next, event) => {
@@ -334,6 +335,7 @@ export function RadioGroupRoot({
       form,
       required,
       state,
+      writes,
       optimistic,
       contextDefault,
       onItemMountedWithCheck,

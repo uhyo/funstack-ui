@@ -1,5 +1,7 @@
 import { attachReject } from "./action-details.js";
+import { afterScope } from "./action-scope.js";
 import { isThenable } from "./is-thenable.js";
+import { countPending } from "./pending-actions.js";
 import type { ActionDetails, DraftKeepable, Rejectable } from "../types.js";
 
 /**
@@ -53,6 +55,13 @@ export interface KeepDraftRecord {
 }
 
 /**
+ * The promises `chainAction` returned: their action is counted already, by the call inside. A wrapper of the library around the consumer's action is itself called
+ * through `callAction`; counting its promise too would keep the count up while the wrapper goes on
+ * with a request of its own (the close after a checkable Menu item).
+ */
+const counted = new WeakSet<object>();
+
+/**
  * Calls a consumer's action with `details` given a `reject` (conventions 2.4.1), and turns a
  * `reject()` the action made before it settled into a throw of the internal sentinel
  * (`ActionRefusal`), so the caller's existing rejection path runs: optimistic state reverts,
@@ -73,9 +82,12 @@ export interface KeepDraftRecord {
  *   after the action settled does nothing, and warns in development (once per dispatch and
  *   function), with `part` as the prefix.
  *
+ * A returned promise counts as pending until it settles (conventions 2.3.1): the count drops in the
+ * first reaction, before anything the caller does with the outcome.
+ *
  * Returns `undefined` for a synchronous action (or throws the sentinel synchronously), else a
  * promise to await. Callers call it where they called the action, so the action's synchronous
- * prefix still runs in the caller's transition scope. Directive-free: no client-only API.
+ * prefix still runs in the caller's transition scope.
  */
 export function callAction<D extends ActionDetails>(
   part: string,
@@ -147,7 +159,50 @@ export function callAction<D extends ActionDetails>(
     outcome();
     return undefined;
   }
-  return Promise.resolve(result).then(outcome, (error: unknown) => {
-    throw failure(error);
+  // First: it can throw (a promise with a throwing `constructor`), and nothing would release a count.
+  const promise = Promise.resolve(result);
+  const release = counted.has(result) ? () => {} : countPending();
+  return promise.then(
+    () => {
+      release();
+      outcome();
+    },
+    (error: unknown) => {
+      release();
+      throw failure(error);
+    },
+  );
+}
+
+/**
+ * For a library wrapper around a consumer's action: `run` (which calls it through `callAction`),
+ * then `then` when it resolved or `failed` when it did not, whose error always goes on to the
+ * caller. Synchronous when the action is: a wrapper that returned a promise for a synchronous
+ * action would make every action one to wait for (conventions 2.3).
+ *
+ * `then` and `failed` run outside the transition scope (`afterScope`): they make requests of their
+ * own and write urgent state.
+ */
+export function chainAction(
+  run: () => Promise<void> | undefined,
+  then: () => void,
+  failed?: (error: unknown) => void,
+): Promise<void> | undefined {
+  let result: Promise<void> | undefined;
+  try {
+    result = run();
+  } catch (error) {
+    if (failed !== undefined) afterScope(() => failed(error));
+    throw error;
+  }
+  if (result === undefined) {
+    afterScope(then);
+    return undefined;
+  }
+  const chained = result.then(then, (error: unknown) => {
+    failed?.(error);
+    throw error;
   });
+  counted.add(chained);
+  return chained;
 }

@@ -31,6 +31,8 @@ import type {
   OverlayDetailsLike,
   OverlaySuiteHarnessProps,
 } from "./overlay-open-state-suite.js";
+import { describeOnBothPaths } from "./dispatch-path.js";
+import type { DispatchPath } from "./dispatch-path.js";
 
 /** The props the suite renders the Close part with. */
 export interface ClosePartProps {
@@ -69,6 +71,13 @@ type User = ReturnType<typeof setupUser>;
 
 export function describeOverlayClosePart<D extends OverlayDetailsLike>(
   config: OverlayClosePartConfig<D>,
+): void {
+  describeOnBothPaths((path) => describeOverlayClosePartRows(config, path));
+}
+
+function describeOverlayClosePartRows<D extends OverlayDetailsLike>(
+  config: OverlayClosePartConfig<D>,
+  path: DispatchPath,
 ): void {
   const { Harness, isOpen, Close, spyClose } = config;
   type Action = OpenChangeFn<D>;

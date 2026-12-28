@@ -142,14 +142,13 @@ export function ComboboxPage() {
           <strong>Typing and the results</strong> never wait.
         </li>
         <li>
-          <strong>Opening</strong> does not wait if the Root is uncontrolled and has no{" "}
-          <code>openChangeAction</code>. Otherwise it waits, and the Input has{" "}
-          <code>data-open</code> and <code>data-pending</code> meanwhile.
+          <strong>Opening</strong> waits only for a promise that your <code>openChangeAction</code>{" "}
+          returns. The Input has <code>data-open</code> and <code>data-pending</code> meanwhile.
         </li>
         <li>
-          <strong>The value</strong> does not wait if the Root is uncontrolled and has no{" "}
-          <code>valueChangeAction</code>. Otherwise it waits, and the Input has{" "}
-          <code>data-pending</code>. The text in the Input changes at once in either case.
+          <strong>The value</strong> waits only for a promise that your{" "}
+          <code>valueChangeAction</code> returns. The Input has <code>data-pending</code> meanwhile.
+          The text in the Input changes at once in either case.
         </li>
       </ul>
 
@@ -182,11 +181,11 @@ export function ComboboxPage() {
       </p>
       <p>
         <strong>
-          With an <code>openChangeAction</code>, the listbox stays open until the save has settled.
+          With an <code>openChangeAction</code> that returns a promise, the listbox stays open until
+          that promise and the save have settled.{" "}
         </strong>{" "}
-        The close is then a request in a transition, and waits for the pending save like every
-        transition. This also applies to a synchronous one, such as{" "}
-        <code>{"openChangeAction={setOpen}"}</code>.
+        A synchronous one, such as <code>{"openChangeAction={setOpen}"}</code>, closes the listbox
+        at once.
       </p>
       <p>
         Use this only if you want the listbox to stay open. To load the options, do not use an{" "}
@@ -1229,14 +1228,15 @@ if (shownLocale !== locale) {
         ).
       </p>
       <p>
-        A <code>setOpen(false)</code> in <code>valueChangeAction</code> is a transition update. The
-        palette would therefore stay open until every pending action in the app has settled.
+        A <code>setOpen(false)</code> in a <code>valueChangeAction</code> that also awaits the
+        command is a transition update. The palette would therefore stay open until the command has
+        finished.
       </p>
       <p>
         To close it at once, call <code>setOpen(false)</code> and run the command in a{" "}
         <code>queueMicrotask</code>. The callback runs outside the transition of the action, so the
         update there is an <a href="/concepts/action-props#urgent-update">urgent update</a>. Two
-        things still wait for a pending save:
+        things can still wait for a pending save:
       </p>
       <ul>
         <li>

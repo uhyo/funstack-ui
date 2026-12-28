@@ -160,9 +160,9 @@ export function loadVersionText(id: string): Promise<string> {
         <a href="/concepts/action-props#pending-actions-hold-transitions">held transitions</a> wait
         longer, because React holds them while any action is pending. For example, a user clicks
         several Items of a ToggleGroup quickly. Each Item shows its new state at once, but the group
-        is pending until Next.js has run all the saves in turn. A menu with an{" "}
-        <code>openChangeAction</code> does not open until then. An uncontrolled menu without one
-        opens at once.
+        is pending until Next.js has run all the saves in turn. A menu opens at once meanwhile,
+        unless its <code>openChangeAction</code> returns a promise: then it does not open until the
+        saves have ended.
       </p>
 
       <p>Choose for each control:</p>

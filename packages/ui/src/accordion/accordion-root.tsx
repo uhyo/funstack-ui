@@ -360,6 +360,7 @@ export function AccordionRoot(props: AccordionRootProps) {
     defaultValue: defaultSet,
     initialValue: EMPTY_SET,
     action: action && ((next, details) => action(valueOf(next), details)),
+    consumer: { prop: "valueChangeAction", action },
     // One kind per non-empty side of the diff: an exclusive switch carries both (conventions 5.3).
     transitionTypes: (_next, _prev, details) => [
       ...transitionTypes("accordion"),

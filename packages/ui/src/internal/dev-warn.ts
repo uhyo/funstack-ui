@@ -25,6 +25,16 @@ export function adviseOnce(key: string, message: string): void {
   console.warn(message);
 }
 
+/**
+ * `warnOnce` for a note about what the library did, where nothing is wrong (conventions 2.3.1, the
+ * event path): logs through `console.info`. Shares its keys.
+ */
+export function noteOnce(key: string, message: string): void {
+  if (!isDev || seen.has(key)) return;
+  seen.add(key);
+  console.info(message);
+}
+
 /** Tests only: forget every key, so the next `warnOnce` warns again. */
 export function resetWarnOnce(): void {
   seen.clear();

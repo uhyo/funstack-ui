@@ -1693,10 +1693,9 @@ describe("Combobox (browser)", () => {
         atPress: () => ({ open: isOpen(), focus: document.activeElement }),
       });
 
-    // #253: the close is requested in the pick's own event. With an `openChangeAction` it is a
-    // transition, which the value's pending action holds (conventions 2.3 item 5), so the listbox
-    // stays shown, focused, until the save settles; then the library-owned close.
-    it("an option: the close is requested in the pick ('activate'); with an openChangeAction it is held by the value action, then closes", async () => {
+    // #253, #329: the close is requested in the pick's own event. The value's pending action does
+    // not hold it, also with an `openChangeAction` (conventions 2.3, the event path).
+    it("an option: the close is requested in the pick ('activate'); with an openChangeAction too it closes while the value action is pending", async () => {
       const save = deferred();
       const valueAction = vi.fn<ValueAction>(() => save.promise);
       const openAction = vi.fn<OpenAction>();
@@ -1713,15 +1712,15 @@ describe("Combobox (browser)", () => {
       expect(openAction.mock.calls.map(([n, d]) => [n, d.reason, d.event?.type])).toEqual([
         [false, "activate", "click"],
       ]);
-      // Held: still shown, the picked option pending; the optimistic open is already false.
-      expect(isOpen()).toBe(true);
-      expect(option("jm")).toHaveAttribute("data-pending", "");
-      expect(input()).toHaveAttribute("aria-expanded", "true");
-      expect(input()).not.toHaveAttribute("data-open");
-      await quietPeriod(50, "the held close must wait for the value action");
-      expect(isOpen()).toBe(true);
-      save.resolve();
       await expect.poll(() => isOpen()).toBe(false);
+      // The save still runs, and the Input shows it.
+      expect(input()).toHaveAttribute("data-pending", "");
+      expect(input()).not.toHaveAttribute("data-open");
+      expect(document.activeElement).toBe(input());
+      save.resolve();
+      await expect.poll(() => input().hasAttribute("data-pending")).toBe(false);
+      await quietPeriod(50, "the settled save must not open the listbox again");
+      expect(isOpen()).toBe(false);
       expect(document.activeElement).toBe(input());
       expect(input()).toHaveAttribute("aria-expanded", "false");
       expect(openAction).toHaveBeenCalledTimes(1);

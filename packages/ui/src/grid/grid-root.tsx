@@ -381,6 +381,7 @@ export function GridRoot(publicProps: GridRootProps) {
     defaultValue: defaultSort,
     initialValue: null,
     action: settleAfter(props.sortChangeAction, controlledSort !== undefined),
+    consumer: { prop: "sortChangeAction", action: props.sortChangeAction },
     transitionTypes: (next) => [
       ...transitionTypes("grid"),
       "fsui-grid-sort",
@@ -403,6 +404,7 @@ export function GridRoot(publicProps: GridRootProps) {
           props.value !== undefined,
         )
       : undefined,
+    consumer: { prop: "valueChangeAction", action: single ? props.valueChangeAction : undefined },
     transitionTypes: () => SINGLE_TYPES,
     warn: { component: "Grid.Root", prop: "value" },
     log: { component: "Grid", state: "value" },
@@ -422,6 +424,7 @@ export function GridRoot(publicProps: GridRootProps) {
           props.value !== undefined,
         )
       : undefined,
+    consumerAction: { given: props.valueChangeAction },
     resetFields: {},
     // Not a Field control: no `details.valid`.
     validOf: undefined,

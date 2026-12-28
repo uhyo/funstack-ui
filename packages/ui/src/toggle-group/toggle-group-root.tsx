@@ -339,6 +339,7 @@ export function ToggleGroupRoot(props: ToggleGroupRootProps) {
     defaultValue: defaultSet,
     initialValue: EMPTY_SET,
     action: valueChangeAction && ((next, details) => valueChangeAction(valueOf(next), details)),
+    consumer: { prop: "valueChangeAction", action: valueChangeAction },
     transitionTypes: (_next, _prev, details) => [
       ...transitionTypes("toggle-group"),
       ...(details.added.length > 0 ? ["fsui-toggle-group-press"] : []),

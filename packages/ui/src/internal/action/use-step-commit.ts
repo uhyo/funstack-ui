@@ -1,15 +1,20 @@
 "use client";
-import { addTransitionType, startTransition, useCallback, useMemo, useRef, useState } from "react";
+import { addTransitionType, useCallback, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { createActionDetails } from "./action-details.js";
 import type { EventLogOptions } from "./event-log.js";
-import { callAction, isKeptDraft } from "./call-action.js";
+import { commitWithAction, endedInEvent } from "./action-scope.js";
+import { callAction, chainAction, isKeptDraft } from "./call-action.js";
 import type { KeepDraftRecord } from "./call-action.js";
 import type { ActionDetails, ChangeAction, ChangeReason } from "../types.js";
 import { useActionTrigger } from "./use-action-trigger.js";
 import { useConnected } from "./use-connected.js";
 import { useControllableAction } from "./use-controllable-action.js";
 import { useLatest } from "../use-latest.js";
+
+const addTypes = (types: readonly string[]): void => {
+  for (const type of types) addTransitionType(type);
+};
 
 /** A value in a box: `null` is a value for some controls, so "none" is the box's absence. */
 interface Boxed<V> {
@@ -25,6 +30,8 @@ export interface StepCommitOptions<T, V, S, F extends object> {
   readonly stepAction: ChangeAction<T, F & ActionDetails> | undefined;
   /** `valueCommitAction`: the action of `useControllableAction`, once per gesture. */
   readonly commitAction: ChangeAction<T, F & ActionDetails> | undefined;
+  /** What the consumer passed, when the two above are functions around it (Slider). */
+  readonly consumerActions?: { readonly step: unknown; readonly commit: unknown } | undefined;
   /** The step transition's types (`transitionTypes(component, "change")`). */
   readonly stepTypes: readonly string[];
   /** The commit transition's types (`transitionTypes(component, "commit")`). */
@@ -212,74 +219,79 @@ export function useStepCommit<T, V, S, F extends object>(
    */
   const dismissDeferred = useRef(false);
 
-  const runCommit = async (next: T, details: F & ActionDetails): Promise<void> => {
+  /** The library's wrapper around the consumer's `commitAction`; synchronous when that is. */
+  const runCommit = (next: T, details: F & ActionDetails): Promise<void> | undefined => {
     // `keepDraft` (conventions 2.4.2) is offered by this wrapper's own call: the consumer's
     // details are the ones it attaches last.
     const keep: KeepDraftRecord | undefined =
       options.onKeptDraft === undefined ? undefined : { message: undefined };
+    // Through `callAction` here, not only in `useControllableAction`: a `details.reject()`
+    // (conventions 2.4.1) must take the reverts below too.
+    const call = (): Promise<void> | undefined =>
+      commitAction === undefined
+        ? undefined
+        : callAction(warn.component, details, (d) => commitAction(next, d), keep);
     const stateless = statelessCommits.current.get(details);
     if (stateless !== undefined) {
-      try {
-        await (commitAction === undefined
-          ? undefined
-          : callAction(warn.component, details, (d) => commitAction(next, d), keep));
-      } catch (error) {
-        // `keepDraft()` or a failure on an invalid draft that is already kept: it stays.
-        if (isKeptDraft(error)) {
-          // No effect once the owner left (conventions 2.4.2 items 2 and 12).
-          if (connected.current) stateless.handlers.onKept(keep?.message);
-          throw error;
-        }
-        // Yield once to leave the commit's transition, as the writing path below does
-        // (conventions 2.6): `onReject` writes urgent state (the draft).
-        await undefined;
-        // `notifyDismiss` and `commitState` are declared below; this runs long after the render.
-        if (stateless.handlers.onReject() && stateless.seq === commitSeq.current) {
-          // A writing commit still in flight reports the end itself: its own `"dismiss"` if it
-          // rejects, the deferred notice below if it resolves. One notice either way.
-          if (commitState.latestInFlight() === null) notifyDismiss();
-          else dismissDeferred.current = true;
-        }
-        throw error;
-      }
-      stateless.handlers.onResolve();
-      return;
+      return chainAction(
+        call,
+        () => stateless.handlers.onResolve(),
+        (error) => {
+          // `keepDraft()` or a failure on an invalid draft that is already kept: it stays.
+          if (isKeptDraft(error)) {
+            // No effect once the owner left (conventions 2.4.2 items 2 and 12).
+            if (connected.current) stateless.handlers.onKept(keep?.message);
+            return;
+          }
+          // `onReject` writes urgent state (the draft): outside the commit's transition, as every
+          // function `chainAction` runs. `notifyDismiss` and `commitState` are declared below; this
+          // runs long after the render.
+          if (stateless.handlers.onReject() && stateless.seq === commitSeq.current) {
+            // A writing commit still in flight reports the end itself: its own `"dismiss"` if it
+            // rejects, the deferred notice below if it resolves. One notice either way.
+            if (commitState.latestInFlight() === null) notifyDismiss();
+            else dismissDeferred.current = true;
+          }
+        },
+      );
     }
     const seq = ++commitSeq.current;
     const source = dispatchSource.current;
-    try {
-      // Through `callAction` here, not only in `useControllableAction`: a `details.reject()`
-      // (conventions 2.4.1) must take the revert below too.
-      await (commitAction === undefined
-        ? undefined
-        : callAction(warn.component, details, (d) => commitAction(next, d), keep));
-      if (dismissDeferred.current && seq === commitSeq.current) {
-        dismissDeferred.current = false;
-        notifyDismiss();
-      }
-    } catch (error) {
-      if (seq === commitSeq.current) dismissDeferred.current = false;
-      // `keepDraft()` or a failure (2.4.2): the latest commit's text is put back, in both modes, and the
-      // preview channel stays on its number (no `"dismiss"`). A superseded one changes nothing.
-      if (isKeptDraft(error)) {
-        if (seq === commitSeq.current && connected.current) {
-          // The value the gesture reached is the control's draft now, not `live`: a later
-          // pending step (the `"dismiss"` notice at the draft's end) must show the saved value.
-          liveRef.current = null;
-          startTransition(() => setLive(null));
-          options.onKeptDraft?.(toShown(next), source, keep?.message);
+    return chainAction(
+      call,
+      () => {
+        if (dismissDeferred.current && seq === commitSeq.current) {
+          dismissDeferred.current = false;
+          notifyDismiss();
         }
-        throw error;
-      }
-      // In uncontrolled mode, tell the preview channel about the rollback, for the latest commit
-      // only. Yield once to leave the commit's transition (conventions 2.6).
-      if (controlled === undefined && seq === commitSeq.current) {
-        await undefined;
+      },
+      (error) => {
+        if (seq === commitSeq.current) dismissDeferred.current = false;
+        // `keepDraft()` or a failure (2.4.2): the latest commit's text is put back, in both modes,
+        // and the preview channel stays on its number (no `"dismiss"`). A superseded one changes
+        // nothing.
+        if (isKeptDraft(error)) {
+          if (seq === commitSeq.current && connected.current) {
+            // The value the gesture reached is the control's draft now, not `live`: a later
+            // pending step (the `"dismiss"` notice at the draft's end) must show the saved value.
+            liveRef.current = null;
+            commitWithAction(() => setLive(null));
+            options.onKeptDraft?.(toShown(next), source, keep?.message);
+          }
+          return;
+        }
+        // In uncontrolled mode, tell the preview channel about the rollback, for the latest commit
+        // only, after the event that committed; when the commit ended in that event itself (2.3),
+        // before React shows the saved value again, or the step would find nothing to change.
         // `step` and `committedRef` are declared below; this runs long after the render.
-        step(toShown(committedRef.current), null, "dismiss", undefined);
-      }
-      throw error;
-    }
+        if (controlled === undefined && seq === commitSeq.current) {
+          const revert = (): boolean =>
+            step(toShown(committedRef.current), null, "dismiss", undefined);
+          if (endedInEvent()) revert();
+          else queueMicrotask(revert);
+        }
+      },
+    );
   };
 
   // Conventions 2.3, "Action prop means the consumer's": `runCommit` is the library's wrapper (the
@@ -293,6 +305,10 @@ export function useStepCommit<T, V, S, F extends object>(
     defaultValue,
     initialValue,
     action: wraps ? runCommit : undefined,
+    consumer: {
+      prop: "valueCommitAction",
+      action: options.consumerActions?.commit ?? commitAction,
+    },
     transitionTypes: () => commitTypes,
     warn,
     log: options.log,
@@ -304,6 +320,10 @@ export function useStepCommit<T, V, S, F extends object>(
   // move and every step must run (design/components/button.md 16.1), so no in-flight guard.
   const { pending: stepPending, run: runStep } = useActionTrigger({
     part: warn.component,
+    consumer: {
+      prop: "valueChangeAction",
+      action: options.consumerActions?.step ?? options.stepAction,
+    },
     ignoreWhilePending: false,
   });
 
@@ -356,12 +376,14 @@ export function useStepCommit<T, V, S, F extends object>(
       if (action === undefined) return true;
       // Built in the event, not in the transition callback: `details.valid` reads the DOM.
       const fields = details(reason, source, next);
-      run(() => {
-        for (const type of stepTypes) addTransitionType(type);
-        return callAction(warnName, createActionDetails(event, fields), (d) =>
-          action(fromShown(next), d),
-        );
-      });
+      run(
+        () =>
+          callAction(warnName, createActionDetails(event, fields), (d) =>
+            action(fromShown(next), d),
+          ),
+        undefined,
+        () => addTypes(stepTypes),
+      );
       return true;
     },
     [latest, shownRef],
@@ -414,12 +436,14 @@ export function useStepCommit<T, V, S, F extends object>(
       liveRef.current = current;
       setLive(current);
       if (action !== undefined) {
-        run(() => {
-          for (const type of stepTypes) addTransitionType(type);
-          return callAction(warnName, createActionDetails(event, fields), (d) =>
-            action(fromShown(next), d),
-          );
-        });
+        run(
+          () =>
+            callAction(warnName, createActionDetails(event, fields), (d) =>
+              action(fromShown(next), d),
+            ),
+          undefined,
+          () => addTypes(stepTypes),
+        );
       }
       const commitDetails = createActionDetails(event, fields);
       statelessCommits.current.set(commitDetails, { seq: commitSeq.current, handlers });
@@ -442,12 +466,14 @@ export function useStepCommit<T, V, S, F extends object>(
     lastReason.current = "dismiss";
     if (action === undefined) return;
     const fields = details("dismiss", null, value);
-    run(() => {
-      for (const type of stepTypes) addTransitionType(type);
-      return callAction(warnName, createActionDetails(undefined, fields), (d) =>
-        action(fromShown(value), d),
-      );
-    });
+    run(
+      () =>
+        callAction(warnName, createActionDetails(undefined, fields), (d) =>
+          action(fromShown(value), d),
+        ),
+      undefined,
+      () => addTypes(stepTypes),
+    );
   }, [latest, shownRef]);
 
   const openGesture = useCallback(() => {

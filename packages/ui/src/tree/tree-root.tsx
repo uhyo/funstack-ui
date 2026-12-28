@@ -295,6 +295,7 @@ export function TreeRoot(publicProps: TreeRootProps) {
       openAction && ((next, details) => openAction([...next], details)),
       controlledOpen !== undefined,
     ),
+    consumer: { prop: "openChangeAction", action: openAction },
     // One kind per non-empty side; the branches' instance types for a Group's string
     // `transition` (conventions 5.1, tree.md 9).
     transitionTypes: (_next, _prev, details) => [
@@ -326,6 +327,7 @@ export function TreeRoot(publicProps: TreeRootProps) {
           props.value !== undefined,
         )
       : undefined,
+    consumer: { prop: "valueChangeAction", action: single ? props.valueChangeAction : undefined },
     transitionTypes: () => SINGLE_TYPES,
     warn: { component: "Tree.Root", prop: "value" },
     log: { component: "Tree", state: "value" },
@@ -345,6 +347,7 @@ export function TreeRoot(publicProps: TreeRootProps) {
           props.value !== undefined,
         )
       : undefined,
+    consumerAction: { given: props.valueChangeAction },
     resetFields: {},
     // Not a form control (tree.md 8): no `details.valid`.
     validOf: undefined,

@@ -873,7 +873,7 @@ export function PopoverPage() {
       </p>
       <p>
         Open it with a plain <code>setOpen(true)</code> in an event handler, not in the action of
-        another part, which would wait for every pending action in the app (
+        another part, where it would wait for the promise that the action returns (
         <a href="/concepts/action-props#urgent-open">Open your own controlled overlay urgently</a>).
       </p>
       <p>
@@ -895,8 +895,8 @@ export function PopoverPage() {
       </ul>
       <p>
         If you add <code>{"openChangeAction={setOpen}"}</code>, <code>Popover.Close</code> asks
-        first, and also waits for every action that is pending in the app. Escape and a click
-        outside still close at once, and so does your own urgent <code>setOpen(false)</code>.
+        first, and waits if the action returns a promise. Escape and a click outside still close at
+        once, and so does your own urgent <code>setOpen(false)</code>.
       </p>
       <h4>Nested popovers</h4>
       <CodeBlock>{`<Popover.Root defaultOpen={false}>

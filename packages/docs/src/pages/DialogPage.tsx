@@ -704,9 +704,8 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
           </p>
         </Callout>
         <p>
-          With <code>open</code> or an <code>openChangeAction</code>, an open waits for every other
-          pending action in the app. An uncontrolled Root without an <code>openChangeAction</code>{" "}
-          does not wait, and neither does a JS-free dialog. If your own code opens a controlled
+          An open does not wait for other pending actions in the app, unless your{" "}
+          <code>openChangeAction</code> returns a promise. If your own code opens a controlled
           dialog, for example from a keyboard shortcut, set <code>open</code> in an urgent update.
           See{" "}
           <a href="/concepts/action-props#urgent-open">Open your own controlled overlay urgently</a>
@@ -850,9 +849,9 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
       </p>
       <p>
         Open it with a plain <code>setOpen(true)</code> in an event handler, not in the action of
-        another part. State that you set in an action waits for every pending action in the app (
-        <a href="/concepts/action-props#urgent-open">Open your own controlled overlay urgently</a>).
-        For a menu, see{" "}
+        another part. State that you set in an action waits for the promise that the action returns
+        (<a href="/concepts/action-props#urgent-open">Open your own controlled overlay urgently</a>
+        ). For a menu, see{" "}
         <a href="/components/menu#open-from-item">Open a dialog or navigate from an item</a>.
       </p>
       <p>
@@ -875,9 +874,9 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
       </ul>
       <p>
         For a dialog with a Trigger, or a close that you want to be asked about, add{" "}
-        <code>{"openChangeAction={setOpen}"}</code>. A Close part then asks first, and also waits
-        for every action that is pending in the app. Escape still closes at once, and so does your
-        own urgent <code>setOpen(false)</code>.
+        <code>{"openChangeAction={setOpen}"}</code>. A Close part then asks first, and waits if the
+        action returns a promise. Escape still closes at once, and so does your own urgent{" "}
+        <code>setOpen(false)</code>.
       </p>
       <h4 id="reopen-focus">Closing and reopening at once does not move the focus</h4>
       <p>

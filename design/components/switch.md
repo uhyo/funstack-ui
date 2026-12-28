@@ -744,8 +744,9 @@ section 5):
 | Reset | n/a | React resets the form after success; the Switch follows (6.6) |
 
 Both at once is allowed and does not couple them: a Switch with an action inside a form posts
-with the form **and** autosaves on change; while the form action is pending the Switch's
-transition is entangled with it (conventions 2.3 #5), and vice versa. The Switch never reads
+with the form **and** autosaves on change; while the action of a `Form.Root` is pending the
+Switch's action runs on the event path (conventions 2.3), and its `data-pending` ends when both
+have settled (2.3 #5). The Switch never reads
 `useFormStatus` into its own `pending`: that would mark every control pending during a submit.
 Consumers who want that styling use `form:has(…)` or `useFormStatus` in their own `className`
 function. "Submit on change" is `checkedChangeAction={() => formRef.current?.requestSubmit()}`.

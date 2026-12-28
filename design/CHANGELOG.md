@@ -26284,3 +26284,101 @@ Tests: written first. `form-repeat-submit.browser.test.tsx` has the lost-work ca
 input. In `form-double-submit.test.tsx`, the rows that expected changed data to be dropped now
 expect it to run. The row "shows data-pending while the Root's close is awaited, without
 aria-disabled" of `while-pending.test.tsx` is reversed.
+
+## 2026-12-29, #329 step 3: an action never waits for another action, implemented
+
+`dev/329-3`. Step 3 of the plan; steps 4 and 5 are not in it. The rules are conventions 2.3 and
+2.3.1, the mechanics internal-hooks.md 3.4. combobox.md, menu.md, menubar.md, popover.md, dialog.md,
+alert-dialog.md, slider.md and toggle.md still told the old wait of a controlled or awaited owner
+and were corrected.
+
+Clarified or amended while implementing (the smallest reading):
+
+1. **Set-valued changes are applied in dispatch order** (conventions 3.3). The text said that the
+   order between an urgent and an awaited change does not matter. For the same item it does: X
+   added by a pending save and then removed at once ended checked. The hook now keeps the value
+   from before the burst and applies the written and the resolved changes to it together. The
+   optimistic value is computed the same way, in render, from a list of patches.
+2. **A dispatch inside another dispatch's transition callback stays on the transition path** (2.3).
+   There is no event to call its action in.
+3. **`Form.Root` always submits in its own transition**, a second submission included, and each
+   submission counts for itself (2.3.1, field-form.md 3.6). Without a promise it counts until its
+   commit, not until the form's status ends: a hidden form may never see its status.
+4. **`useOptimistic` with an updater in a synchronous action shows the change twice** on the event
+   path until the other action settles (2.3, "What differs"). React keeps the optimistic update
+   while any action is pending, and the state is applied already. The final value is right. The
+   library cannot prevent it; an absolute value has no such problem.
+5. **`writes`** (internal-hooks.md 3.4): a controlled CheckboxGroup or RadioGroup that refused a form
+   reset on the event path kept the browser's reset state, because nothing re-rendered the members.
+6. A controlled owner whose consumer passed no action stays on the transition path also when the
+   library's own function wraps the prop (the `consumer` option). So a controlled Slider without
+   `valueCommitAction` shows `data-pending` for its commit until the other action has settled.
+
+Known limits, not changed:
+
+- An action that starts later in the same event is not counted yet. An awaited `Button action` on a
+  `Dialog.Trigger` with a controlled Root therefore still holds the open (button.md 2.3).
+- A controlled Menu opened by `ContextTrigger` whose parent adopts the open late (its own
+  `startTransition` under a pending save, or a timer) is placed at the trigger, not at the point.
+- Content that loads from the state of a synchronous action shows its fallback on the event path.
+  That is the rule. A control inside that content is gone meanwhile: in the trial app a checkbox
+  tick right after a sort, during a save, finds no row.
+
+React's undocumented behaviour is pinned by `react-event-path.browser.test.tsx`, which says what to
+do when a row fails. The shared suites run on both paths (`describeOnBothPaths`).
+
+## 2026-12-29, #329 step 3: the rows that pinned the old hold
+
+`dev/329-3`. Approved by the team lead. It corrects step 3 of the plan in the entry "#329: good by
+default", which said that no existing row should change: that was judged from a prototype run whose
+failing rows were not all read. Seven rows asserted the hold that step 3 removes:
+
+- `latest-intent.browser.test.tsx`, "`<kind>`, with openChangeAction={setOpen} (contrast): not closed
+  before the save settles", for Dialog, AlertDialog, Popover and Drawer. Reversed: closed at once,
+  still closed after the save settles and, in a second row, after it fails.
+- The same file, "#256: a held open, then the parent's urgent open={true} and open={false}". The hold
+  now comes from the app's own `startTransition(async)`, so the row also pins what the library
+  cannot see (conventions 2.3.1). The assertions on the Dialog are the same.
+- `combobox-label.test.tsx`, "a synchronous openChangeAction: the listbox closes when the save settles
+  (the documented wait)", and `combobox.browser.test.tsx`, "an option: ... with an openChangeAction it
+  is held by the value action, then closes". Reversed: the listbox closes with the pick.
+
+This replaces the ruling of #253 S2 for a synchronous `openChangeAction`. With one, a Combobox now
+looks the same at every step as without: at the pick, during the save, when opened again
+meanwhile, and after the save resolves, throws or is refused.
+
+What did not change has rows now: a part's own awaited action still comes before its close
+(`Dialog.Close`, `AlertDialog.Action`, `Menu.Item`), and the popup stays open when that action fails,
+with and without a save pending elsewhere. `dispatch-order.test.tsx` asserts every commit of the
+named overlaps of conventions 3.3, on the event path, the urgent path and for controlled owners.
+
+## 2026-12-29, #329 step 3: review, a request that is not answered yet
+
+`dev/329-3`. Findings of the review; decided by the team lead.
+
+1. **A controlled owner keeps its request on the event path** (conventions 2.3, internal-hooks.md 3.4).
+   A synchronous action was taken as finished. When it had only started a transition (a router,
+   `startTransition`, a `useActionState` dispatch), React held the parent's update, the control showed
+   the old value without `data-pending`, and a second click on a Toggle asked for `true` again. The
+   request now stays until the controlled value answers it or the held transition commits. An
+   ordinary `setState` looks as before: the answer is in the same commit. The cost is that a refused
+   request shows until the pending action settles, as before step 3. This replaces the reason of
+   point 5 of the entry "an action never waits for another action, implemented": a refused form
+   reset is put back when the pending action settles, not at once.
+   Pure triggers keep nothing: they have no value that could answer, so a synchronous `action`
+   would show `data-pending` until the unrelated action settles, also after an ordinary `setState`.
+2. **`addTransitionType` in an action on the event path has an effect** (conventions 2.3). The table
+   said it had none. Measured in Chromium and Firefox: the type is on the content's deferred commit,
+   and on the commit of the pending action only if another transition started in between or nothing
+   was committed before.
+3. **A synchronous action of `Form.Root` counts while its content loads** (2.3.1). The Form cannot
+   tell it from a `useActionState` dispatch in production, so this is a stated limit. The development
+   note now says "another action or form submission".
+4. Listed what the library cannot see: a form that unmounts during a submission without a promise.
+5. A refused change of a set shows over an older pending one (3.3): the rule of point 1.
+6. The count is raised after the promise is wrapped, so a promise that throws there cannot leave it up.
+
+Tests: `held-request.test.tsx` and `held-request.browser.test.tsx` use a real pending save, never a raised
+count, because only then does React hold anything: FUNSTACK Router, `startTransition`, a wrapped
+dispatch and an ordinary `setState`, on Toggle, Tabs, CheckboxGroup, Dialog, Popover and a Menu item,
+and 400 random sequences with parents that adopt, wait or refuse.

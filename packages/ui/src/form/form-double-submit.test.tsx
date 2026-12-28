@@ -21,6 +21,7 @@ import {
   setupUser,
   silenceErrors,
 } from "../__tests__/helpers.js";
+import { isActionPending } from "../internal/action/pending-actions.js";
 import { AlertDialog } from "../alert-dialog/index.js";
 import { Button } from "../button/index.js";
 import { Dialog } from "../dialog/index.js";
@@ -673,11 +674,14 @@ describe("Form.Root: a submission before hydration", () => {
     });
     expect(action).toHaveBeenCalledTimes(1);
     expectPending(form());
+    // It counts as a pending action, like the Form's own (conventions 2.3.1).
+    expect(isActionPending()).toBe(true);
     const user = setupUser();
     await user.click(save());
     expect(action).toHaveBeenCalledTimes(1);
     await act(async () => runs[0]!.resolve());
     await flushTasks(2);
+    expect(isActionPending()).toBe(false);
     await user.click(save());
     expect(action).toHaveBeenCalledTimes(2);
     await act(async () => runs[1]!.resolve());

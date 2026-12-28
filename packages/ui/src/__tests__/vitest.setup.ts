@@ -4,6 +4,7 @@ import "./dialog-shim.js";
 import "./pointer-capture-shim.js";
 import { cleanup } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
+import { resetPendingActions } from "../internal/action/pending-actions.js";
 import { resetWarnOnce } from "../internal/dev-warn.js";
 import { resetFocusVisibleOption } from "../internal/overlay/focus-visible.js";
 import { resetInvalidBatch } from "../internal/form/focus-first-invalid.js";
@@ -54,6 +55,7 @@ afterEach(async () => {
   else closeOpenTopLayer();
   runCleanups();
   await settleOpenDeferreds();
+  resetPendingActions();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   capturedPointers.clear();

@@ -15,6 +15,8 @@ export interface PureTriggerOptions {
    * `action` it had a moment ago must not hold back.
    */
   readonly whilePending: WhilePending | undefined;
+  /** The part's `action` prop (or the function that stands for it), for the development check. */
+  readonly action: unknown;
   /** The overlay's open generation, for a `then` that closes it (`useActionTrigger`). */
   readonly openGeneration?: (() => number) | undefined;
 }
@@ -30,6 +32,7 @@ export interface PureTrigger extends ActionTrigger {
     event: { preventDefault(): void },
     work: () => unknown,
     then?: () => void,
+    own?: () => void,
   ) => void;
   /**
    * The owned pending keys (conventions 3.6): `aria-disabled` from the part's disabled branch
@@ -55,6 +58,7 @@ export function usePureTrigger(options: PureTriggerOptions): PureTrigger {
   const ignoring = (options.whilePending ?? "ignore") === "ignore";
   const { pending, awaiting, run, ignoresNow } = useActionTrigger({
     part: options.part,
+    consumer: { prop: "action", action: options.action },
     openGeneration: options.openGeneration,
     ignoreWhilePending: ignoring,
   });
@@ -64,8 +68,8 @@ export function usePureTrigger(options: PureTriggerOptions): PureTrigger {
     run,
     ignoresNow,
     ignoring,
-    runActivation: (event, work, then) => {
-      if (!run(work, then)) event.preventDefault();
+    runActivation: (event, work, then, own) => {
+      if (!run(work, then, own)) event.preventDefault();
     },
     pendingProps: (disabledProps, shown = pending, waiting = awaiting) => ({
       "aria-disabled": pendingAriaDisabled(disabledProps, waiting && ignoring),

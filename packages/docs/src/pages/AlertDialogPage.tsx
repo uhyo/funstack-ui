@@ -602,12 +602,7 @@ export function AlertDialogPage() {
         Open the dialog from a click handler on the item's <code>render</code> element, and give the
         item no <code>action</code>. The handler is an{" "}
         <a href="/concepts/action-props#urgent-update">urgent update</a>, so the dialog opens at
-        once. State that you set in an item's <code>action</code> waits for every pending action in
-        the app (
-        <a href="/concepts/action-props#pending-actions-hold-transitions">
-          Pending actions hold other transitions
-        </a>
-        ). See also the <a href="/components/menu#open-from-item">Menu recipe</a>.
+        once. See also the <a href="/components/menu#open-from-item">Menu recipe</a>.
       </p>
       <CodeBlock>{`const [confirming, setConfirming] = useState(false);
 
@@ -651,8 +646,7 @@ export function AlertDialogPage() {
         </li>
       </ul>
       <p>
-        If you add <code>{"openChangeAction={setConfirming}"}</code>, you can refuse a Cancel. It
-        then also waits for every action that is pending in the app.
+        If you add <code>{"openChangeAction={setConfirming}"}</code>, you can refuse a Cancel.
       </p>
       <h4>Confirm before closing an editor</h4>
       <p>

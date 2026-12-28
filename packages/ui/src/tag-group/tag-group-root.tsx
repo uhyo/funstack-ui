@@ -127,7 +127,10 @@ export function TagGroupRoot(props: TagGroupRootProps) {
   const [removing, addRemoving] = useOptimistic(NO_VALUES, (prev, value: string) =>
     prev.includes(value) ? prev : [...prev, value],
   );
-  const trigger = useActionTrigger({ part: "TagGroup.Root" });
+  const trigger = useActionTrigger({
+    part: "TagGroup.Root",
+    consumer: { prop: "removeAction", action: props.removeAction },
+  });
   // The end of a removal moves the settled snapshot in its transition (collection.md 17.11).
   const { epoch, settleAfter } = useSettling();
   const pending = trigger.pending;
@@ -215,14 +218,21 @@ export function TagGroupRoot(props: TagGroupRootProps) {
         if (message !== null) announce(list, message);
       }
 
-      // 2. The dispatch: hidden at once, the action awaited in the Root's transition.
+      // 2. The dispatch: hidden at once while the action is awaited, in the Root's transition. An
+      // action called in the event that returns no promise (conventions 2.3) hides nothing: what
+      // it did to the consumer's list is on screen already.
       const details = createActionDetails(event, {}) as TagGroupRemoveDetails;
-      latest.current.trigger.run(() => {
-        for (const type of TYPES) addTransitionType(type);
-        addRemoving(value);
-        const settling = latest.current.settleAfter(action, false)!;
-        return callAction("TagGroup.Root", details, (d) => settling(value, d));
-      });
+      latest.current.trigger.run(
+        () => {
+          const settling = latest.current.settleAfter(action, false)!;
+          return callAction("TagGroup.Root", details, (d) => settling(value, d));
+        },
+        undefined,
+        () => {
+          for (const type of TYPES) addTransitionType(type);
+          addRemoving(value);
+        },
+      );
     },
     [latest, registry.items, removes, addRemoving],
   );

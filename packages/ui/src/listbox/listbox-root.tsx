@@ -326,6 +326,10 @@ export function ListboxRoot(publicProps: ListboxRootProps) {
           props.valueChangeAction as ChangeAction<string | null, ListboxValueChangeDetails>,
           singleValue !== undefined,
         ),
+    consumer: {
+      prop: "valueChangeAction",
+      action: multiple ? undefined : props.valueChangeAction,
+    },
     transitionTypes: () => SINGLE_TYPES,
     warn: { component: "Listbox.Root", prop: "value" },
     log: { component: "Listbox", state: "value" },
@@ -346,6 +350,7 @@ export function ListboxRoot(publicProps: ListboxRootProps) {
           props.value !== undefined,
         )
       : undefined,
+    consumerAction: { given: props.valueChangeAction },
     resetFields: {},
     validOf: (next) => validOf([...next]),
   });

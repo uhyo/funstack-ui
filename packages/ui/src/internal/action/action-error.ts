@@ -83,7 +83,7 @@ function isCancellation(error: unknown): boolean {
  * `reportError` otherwise. A navigation of Next.js takes that last route directly, and a
  * cancellation is not reported.
  *
- * Call it outside any transition scope (`outsideScope`), and never for `details.reject()` or
+ * Call it outside any transition scope (`afterScope`), and never for `details.reject()` or
  * `details.keepDraft()`. `part` is the public part name (`"Menu.Item"`).
  */
 export function useActionErrorReport(
@@ -135,21 +135,4 @@ export function useActionErrorReport(
     },
     [latest, connected],
   );
-}
-
-/**
- * Runs `start`, which starts a transition with an async callback, and hands it a `later`: in the
- * callback's synchronous part it queues a function until `start` has returned, afterwards it
- * calls it at once. An action that throws synchronously is reported through it, so that `onError`
- * runs outside the transition scope, where a plain `setState` is urgent (conventions 2.4.3).
- */
-export function outsideScope(start: (later: (run: () => void) => void) => void): void {
-  let inScope = true;
-  const queue: (() => void)[] = [];
-  start((run) => {
-    if (inScope) queue.push(run);
-    else run();
-  });
-  inScope = false;
-  for (const run of queue) run();
 }

@@ -112,10 +112,10 @@ export function ToastAction({
   ...rest
 }: ToastActionProps) {
   const root = useToastRootContext("Toast.Action");
-  const trigger = usePureTrigger({ part: "Toast.Action", whilePending });
+  const effective = action ?? root.toast.action?.action;
+  const trigger = usePureTrigger({ part: "Toast.Action", action: effective, whilePending });
   const { pending } = trigger;
   const [token] = useState(() => ({}));
-  const effective = action ?? root.toast.action?.action;
   const { setActionPending } = root;
 
   // The Root (and through it the Viewport's timer) sees this part's pending state.

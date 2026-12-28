@@ -5,6 +5,7 @@ import { act, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { deferred, setupUser } from "../__tests__/helpers.js";
 import { addTransitionTypeSpy, recordedTransitionTypes } from "../__tests__/transition-type-spy.js";
+import { countPending } from "../internal/action/pending-actions.js";
 import { Button } from "./index.js";
 
 vi.mock("react", async (importOriginal) => {
@@ -33,6 +34,16 @@ describe("Button transition types", () => {
     render(<Button action={() => {}}>Save</Button>);
     await setupUser().click(screen.getByRole("button"));
     expect(recordedTransitionTypes()).toEqual(["fsui-button", "fsui-button"]);
+  });
+
+  // Conventions 2.3: called in the event, it ends in no commit of its own. A type named anyway would
+  // wait and land on the commit of the action that is pending.
+  it("a synchronous action while another action is pending adds none", async () => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    countPending();
+    render(<Button action={() => {}}>Save</Button>);
+    await setupUser().click(screen.getByRole("button"));
+    expect(recordedTransitionTypes()).toEqual([]);
   });
 
   it("each run adds it (whilePending='run' overlaps two runs)", async () => {

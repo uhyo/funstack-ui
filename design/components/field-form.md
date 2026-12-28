@@ -590,7 +590,9 @@ is announced instead (3.7).
     twice). Give the control a `name`, or set `whilePending="run"`.
   - *How long it is pending.* Until the promise of the `action` settles. An `action` that returns
     no promise (the dispatch of `useActionState`) is pending until the submission's transition
-    commits, which is when the form's status ends. A throw, a rejection and a framework's
+    commits, which is when the form's status ends, or until the form unmounts. The same moments
+    end its count as a pending action (conventions 2.3.1); every overlapping submission counts
+    for itself. The submission itself always runs in the Form's transition, never in the event. A throw, a rejection and a framework's
     navigation error end it too. The record is a ref, so two submits in one task are one.
   - *Before hydration* the browser submits, and nothing is ignored. A submission that React replays
     after hydration has no submit event for the Form to see: the Form takes its data from the
@@ -1347,8 +1349,8 @@ one "inside a Field" row each (section 13).
 
 A `Checkbox checkedChangeAction={saveSetting}` inside a Field inside a `Form.Root`: the
 Checkbox's `data-pending` is its own action; the Field's and the Form's `data-pending` are the
-form's submission; the two never mix (conventions 2.7), and while either is pending the other's
-transition is entangled with it (conventions 2.3 item 5), as everywhere. "Submit on change" is
+form's submission; the two never mix (conventions 2.7), and while both are pending React
+commits their ends together (conventions 2.3 item 5), as everywhere. "Submit on change" is
 `checkedChangeAction={() => formRef.current?.requestSubmit()}`, which runs through the Form's
 intercept like a click (`requestSubmit()` fires `submit`; `submit()` never does and must not be
 used, research §1).

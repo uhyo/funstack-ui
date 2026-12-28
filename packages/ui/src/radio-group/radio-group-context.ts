@@ -13,6 +13,11 @@ export interface RadioGroupContextValue {
    */
   readonly state: RadioGroupRootState;
   /**
+   * `ControllableAction.writes`: the members re-render, and put `checked` back into the DOM, after
+   * a dispatch the parent refused without anything having been pending.
+   */
+  readonly writes: number;
+  /**
    * Uncontrolled mode: the latest `defaultValue` (`null` when omitted), mirrored by each Item into
    * `el.defaultChecked` so that a form reset returns to it. `undefined` in controlled mode, where
    * React's mount-time value stays the reset target (conventions 3.8 rule 6).

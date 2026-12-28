@@ -17,6 +17,7 @@ import type {
 } from "react";
 import { useFormStatus } from "react-dom";
 import { createActionDetails } from "../internal/action/action-details.js";
+import { endedInEvent } from "../internal/action/action-scope.js";
 import { callAction } from "../internal/action/call-action.js";
 import { dataAttr } from "../internal/data-attr.js";
 import { useToolbarContext } from "../internal/toolbar-context.js";
@@ -197,7 +198,7 @@ export function Button({
       : resolvedType;
   const browserRun =
     clickType !== "button" || rest.commandfor !== undefined || rest.popoverTarget !== undefined;
-  const trigger = usePureTrigger({ part: "Button", whilePending });
+  const trigger = usePureTrigger({ part: "Button", action, whilePending });
   // The key of a string `transition` (conventions 5.1, "The instance type").
   const id = useId();
   const instanceType = useMemo(() => instanceTransitionType(id), [id]);
@@ -280,10 +281,7 @@ export function Button({
         }
         const details: ButtonActionDetails = createActionDetails(event.nativeEvent, {});
         // Ignored while pending (`"ignore"` only): do not navigate, submit or run a command either.
-        trigger.runActivation(event, () => {
-          // `fsui-button` (conventions 5.3) and this Button's instance type, the key of a string
-          // `transition` (5.1), in the sync prefix like every other emission.
-          addTransitionTypes(instanceType);
+        const work = (): Promise<void> | undefined => {
           const settled = callAction("Button", details, action);
           // react-dom 19.3 queues a transition's types on a root only while that root has a
           // transition-lane update pending (`queueTransitionTypes`); at the end of the sync
@@ -294,9 +292,13 @@ export function Button({
           const nameAgain = () => startTransition(() => addTransitionTypes(instanceType));
           // No promise for a synchronous action: the Button would ignore clicks for it (2.5.1).
           if (settled !== undefined) return settled.then(nameAgain);
-          queueMicrotask(nameAgain);
+          // One called in the event (2.3) ran in no transition: there is no commit to name.
+          if (!endedInEvent()) queueMicrotask(nameAgain);
           return undefined;
-        });
+        };
+        // `fsui-button` (conventions 5.3) and this Button's instance type, the key of a string
+        // `transition` (5.1), in the sync prefix like every other emission.
+        trigger.runActivation(event, work, undefined, () => addTransitionTypes(instanceType));
       },
     },
     unavailable: avail.unavailable,

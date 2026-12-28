@@ -27,6 +27,8 @@ import {
 import type { ControlMode, Deferred, ErrorProbe } from "./helpers.js";
 import type { Rejectable } from "../internal/types.js";
 import { addTransitionTypeSpy, recordedTransitionTypes } from "./transition-type-spy.js";
+import { describeOnBothPaths } from "./dispatch-path.js";
+import type { DispatchPath } from "./dispatch-path.js";
 
 type UserEvent = ReturnType<typeof setupUser>;
 
@@ -256,6 +258,13 @@ export function ValueHarness<V, D extends { readonly event: Event | undefined }>
 
 export function describeValueAction<V, D extends { readonly event: Event | undefined }>(
   driver: AnyDriver<V, D>,
+): void {
+  describeOnBothPaths((path) => describeValueActionRows(driver, path));
+}
+
+function describeValueActionRows<V, D extends { readonly event: Event | undefined }>(
+  driver: AnyDriver<V, D>,
+  path: DispatchPath,
 ): void {
   const { values } = driver;
   const format = driver.format ?? JSON.stringify;

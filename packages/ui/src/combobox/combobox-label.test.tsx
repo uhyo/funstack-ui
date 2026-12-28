@@ -871,11 +871,10 @@ describe("Combobox multiple: the text is always the search (#253, design 6.2)", 
   });
 });
 
-// #253 S2 ruling (combobox.md 5.2): any `openChangeAction`, even a synchronous one, makes the
-// pick's close a request that waits for the value's pending action; `open` + `onOpenChange`
-// alone closes in the pick's event.
+// #329 (combobox.md 5.2): the pick's close does not wait for the value's pending action, with an
+// `openChangeAction` or without one; `open` + `onOpenChange` alone closes in the pick's event.
 describe("Combobox: the pick's close and openChangeAction (#253, S2)", () => {
-  it("a synchronous openChangeAction: the listbox closes when the save settles (the documented wait)", async () => {
+  it("a synchronous openChangeAction: the listbox closes with the pick, while the save is pending", async () => {
     const save = deferred();
     const user = setupUser();
     render(
@@ -884,12 +883,104 @@ describe("Combobox: the pick's close and openChangeAction (#253, S2)", () => {
     await typeText(user, "ja");
     await user.click(option("jm"));
     await flushTasks(2);
-    expect(isOpen()).toBe(true);
+    expect(isOpen()).toBe(false);
     expectPending(input());
     await act(async () => save.resolve());
     await flushTasks(2);
     expect(isOpen()).toBe(false);
+    expectNotPending(input());
   });
+
+  /** What the user can see of the Combobox. */
+  const look = () => ({
+    open: isOpen(),
+    text: input().value,
+    pending: input().hasAttribute("data-pending"),
+    dataOpen: input().hasAttribute("data-open"),
+    expanded: input().getAttribute("aria-expanded"),
+    value: hidden()?.value,
+    options: isOpen()
+      ? screen
+          .getAllByRole("option")
+          .map((o) => `${o.textContent}${o.hasAttribute("data-selected") ? "*" : ""}`)
+      : [],
+  });
+
+  /** A pick with a slow save, a second look at the listbox if `reopen`, the save's end. */
+  async function story(
+    root: "no openChangeAction" | "openChangeAction={() => {}}" | "controlled",
+    outcome: "resolves" | "throws" | "reject()",
+    reopen: boolean,
+  ) {
+    const save = deferred();
+    const user = setupUser();
+    vi.stubGlobal("reportError", () => {});
+    function Parent() {
+      const [open, setOpen] = useState(false);
+      return (
+        <Harness
+          root={{
+            name: "country",
+            defaultValue: "fr",
+            defaultInputValue: "France",
+            valueChangeAction: async (_next, details) => {
+              await save.promise;
+              if (outcome === "reject()") details.reject();
+            },
+            ...(root === "openChangeAction={() => {}}" && { openChangeAction: () => {} }),
+            ...(root === "controlled" && {
+              open,
+              openChangeAction: setOpen,
+              onOpenChange: setOpen,
+            }),
+          }}
+        />
+      );
+    }
+    const view = render(<Parent />);
+    const looks = [look()];
+    const next = () => looks.push(look());
+    await user.clear(input());
+    await typeText(user, "ja");
+    next();
+    await user.click(option("jm"));
+    // Right after the click, without `aria-expanded`: it follows the popup's `toggle` event, a task
+    // that may or may not have run by now.
+    looks.push({ ...look(), expanded: null });
+    await flushTasks(2);
+    next();
+    if (reopen) {
+      await user.keyboard("{ArrowDown}");
+      await flushTasks(2);
+      next();
+    }
+    await act(async () => {
+      if (outcome === "throws") save.reject(new Error("offline"));
+      else save.resolve();
+    });
+    await flushTasks(2);
+    next();
+    view.unmount();
+    return looks;
+  }
+
+  for (const outcome of ["resolves", "throws", "reject()"] as const) {
+    for (const reopen of [false, true]) {
+      it(`the save ${outcome}${reopen ? ", the listbox opened again meanwhile" : ""}: every step looks as without an openChangeAction`, async () => {
+        const plain = await story("no openChangeAction", outcome, reopen);
+        const done = outcome === "resolves";
+        expect(plain[2]).toMatchObject({ open: false, text: "Jamaica", pending: true });
+        expect(plain.at(-1)).toMatchObject({
+          open: reopen,
+          text: done ? "Jamaica" : "France",
+          value: done ? "jm" : "fr",
+          pending: false,
+        });
+        expect(await story("openChangeAction={() => {}}", outcome, reopen)).toEqual(plain);
+        expect(await story("controlled", outcome, reopen)).toEqual(plain);
+      });
+    }
+  }
 
   it("open + onOpenChange alone: the pick closes the listbox in its event, told as a fact", async () => {
     const save = deferred();

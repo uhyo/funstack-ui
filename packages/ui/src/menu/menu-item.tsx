@@ -127,6 +127,7 @@ export function MenuItem({
   // `data-pending` while the close waits but no `aria-disabled` (conventions 2.5.1, 4.3).
   const trigger = usePureTrigger({
     part: "Menu.Item",
+    action,
     whilePending: action === undefined ? "run" : whilePending,
     openGeneration: menu.root.popover.openGeneration,
   });

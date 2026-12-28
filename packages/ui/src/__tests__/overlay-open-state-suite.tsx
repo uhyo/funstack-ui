@@ -48,6 +48,8 @@ import type { EventLogEntry } from "../event-log/index.js";
 import { spyHide, spyShow } from "./overlay-helpers.js";
 import { describeOverlayEventLog } from "./overlay-event-log-suite.js";
 import { describeOverlayForeignOpen } from "./overlay-foreign-open-suite.js";
+import { describeOnBothPaths } from "./dispatch-path.js";
+import type { DispatchPath } from "./dispatch-path.js";
 
 /**
  * `"static"`: no open-state props, JS-free mode (Dialog, Popover). `"urgent"`: `defaultOpen` and
@@ -446,6 +448,13 @@ export function popoverLikeDriver<D extends OverlayDetailsLike>(): Omit<
 
 export function describeOverlayOpenState<D extends OverlayDetailsLike>(
   config: OverlayOpenStateConfig<D>,
+): void {
+  describeOnBothPaths((path) => describeOverlayOpenStateRows(config, path));
+}
+
+function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
+  config: OverlayOpenStateConfig<D>,
+  path: DispatchPath,
 ): void {
   const { Harness, isOpen, spyOpen, spyClose, dismiss, partCloses } = config;
   /** The row-name suffix of a part close, where the component has more than one. */

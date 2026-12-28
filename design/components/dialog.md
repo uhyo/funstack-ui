@@ -945,9 +945,8 @@ continuation, after its `await`: `run(() => action(details), () => requestClose(
 
 **Pending (conventions 4.3).** `state.pending` and `data-pending` last from the click until
 the close the part asked for has committed, with or without `action`: they cover the part's
-`action`, the Root's awaited `openChangeAction(false)`, and a pending async action elsewhere
-that React entangles the close with (a Cancel clicked while an `AlertDialog.Action` runs,
-`alert-dialog.md` 7.4). A modal dialog's Trigger is under the backdrop, so the Close is where
+`action` and the Root's awaited `openChangeAction(false)` (a Cancel clicked while an
+`AlertDialog.Action` runs: `alert-dialog.md` 7.4). A modal dialog's Trigger is under the backdrop, so the Close is where
 the user sees that the click was taken. Without `action` the part resolves `whilePending` to
 `"run"`: no `aria-disabled` from pending, and a repeated click is a no-op because `false` is
 already intended. A close that does not happen (a controlled veto, a dismissal that
@@ -1007,7 +1006,7 @@ was the one part without the guard.
 
 With the library-owned close (2.3) the guard matters in **both** modes, and the two guards it
 sits behind are worth telling apart. In library mode a re-open dispatched while the Close's
-action runs is entangled with it and commits when the action settles; the continuation then
+action runs commits at once (conventions 2.3); the continuation then
 runs with `intended()` back to `true` (the re-open is the latest intent), so without the
 generation guard `requestClose` would dispatch a second `false` against the open the user just
 asked for. The guard drops it. In JS-free mode the browser re-opens the dialog at once and the
@@ -1575,9 +1574,9 @@ P8; an older version of this text suggested it).
 event and remembers whether the dialog closed after the last `submit`; the settle close is
 skipped while that flag is set (and, trivially, while the dialog is not open). The case it
 guards is the review's variant of walkthrough 8: the user presses Escape during a slow save,
-then re-opens the dialog with the Trigger; the dialog is open again when the save settles (at
-once on the urgent path of conventions 2.3; on the awaited path the re-open is entangled with
-the form's action and commits when the save settles), and the watcher's edge arrives with
+then re-opens the dialog with the Trigger; the dialog is open again when the save settles (it
+re-opened at once, conventions 2.3; if `openChangeAction(true)` returned a promise, the re-open
+commits when the save settles), and the watcher's edge arrives with
 the dialog open again. Without the flag the Form would close the dialog the user just
 re-opened. The flag is reset by the next `submit`. In every case the action still ran to
 completion; `closeOnSettle` and the flag only decide whether the Form closes afterwards.
@@ -1932,7 +1931,7 @@ uncontrolled, `defaultOpen={false}`, modal, `keepMounted={false}`.
     (as natively). Valid → the listener cancels the native submission and `requestClose(submit,
     "activate", submitter.value)` → as 11 with the `SubmitEvent` as `details.event`.
 16. **Close action pending, controlled parent closes meanwhile.** `setOpen(false)` from
-    elsewhere while a Close `action` runs: the commit is entangled with the action and lands
+    elsewhere, in a transition, while a Close `action` runs: the commit is entangled with the action and lands
     when it settles; the continuation runs first, `intended()` still reads `true` (the commit
     has not landed) → `requestClose` dispatches `false` and the parent receives one
     `openChangeAction(false)` for a close it already decided; it adopts it idempotently

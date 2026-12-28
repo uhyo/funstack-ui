@@ -484,11 +484,12 @@ Library mode, uncontrolled, unless stated. `C` committed open, `O` optimistic op
      so when it settles its close is a no-op; a rejection is reported all the same (conventions
      2.4). The Cancel's `data-pending` lasts one deferred render. A dialog that must keep the
      user until the work ends makes the Cancel unavailable meanwhile (section 9.3).
-   - **Awaited path** (controlled, or an `openChangeAction`): React entangles the close with the
-     Action's pending transition (conventions 2.3 item 5), so the dialog stays open, the Trigger
-     pending, until the **action** settles; then the close commits and the Action's own close is
-     a no-op. A rejection is reported, and the dialog closes. **The Cancel shows that its click
-     was taken**: it shows the Root's `data-pending` from the click until the close commits
+   - **Event path** (controlled, or an `openChangeAction`; the Action's promise is counted,
+     conventions 2.3.1): `openChangeAction(false)` is called in the click. Without a promise the
+     dialog closes at once, as on the urgent path. With one it stays open until that promise
+     settles, and React commits the close when the **action** has settled too. Then the Action's
+     own close is a no-op. A rejection of the action is reported, and the dialog closes. **The
+     Cancel shows that its click was taken**: it shows the Root's `data-pending` from the click until the close commits
      (conventions 4.3), without `aria-disabled`, so a stylesheet can show a spinner on it or dim
      the dialog (`.alert:has([data-pending])`); the Trigger's `data-pending` is under the modal
      backdrop and shows nothing here.
