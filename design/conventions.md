@@ -36,7 +36,7 @@ Ark UI, Headless UI), and a handful of React 19.3.1 behaviour probes recorded in
 | # | Topic | Decision |
 | --- | --- | --- |
 | 1 | Composition | Compound parts under a namespace (`Tabs.Root`, `Tabs.Tab`); single-element components are plain (`Toggle`). Element polymorphism via a `render` prop (element or `(props, state) => node`), never `asChild` or `as`. `ref` is a normal prop. `className`, `style`, `children` accept a value or a function of the part's state. |
-| 2 | Action props | `<state>ChangeAction` for state changes (`pressedChangeAction`, `valueChangeAction`), bare `action` for pure triggers. Signature `(next, details)`; sync or async; the library `await`s it inside the state owner's `useTransition`. An uncontrolled owner whose dispatch has nothing to await (no action prop) writes its value urgently, and its content regions follow in a deferred render (2.3, 3.3). Errors go to the nearest Error Boundary; an action that handled its own failure calls `details.reject()` instead, which has every effect of a rejection except the boundary (2.4.1). What a pure trigger does with an activation that arrives while its own action is pending is the prop `whilePending` (`"run"` | `"ignore"`); the default follows who owns the action: `"run"` for a user-owned trigger (`Button`), `"ignore"` for a part whose activation the library owns (a Close part); an ignoring part renders `aria-disabled="true"` while pending (2.5.1). **`fooAction` always means a handler the component runs in a transition**, and a **request**: a change the library can still roll back. A change the library cannot hold is reported to an `on*` handler instead (row 11): `on<State>Change` or `on<Event>`, never an action. A continuous control adds `<state>CommitAction` once per gesture (Slider). A component whose input is a command rather than an interaction (Toast) exports a function next to its namespace (`toast`), not an event prop. |
+| 2 | Action props | `<state>ChangeAction` for state changes (`pressedChangeAction`, `valueChangeAction`), bare `action` for pure triggers. Signature `(next, details)`; sync or async; the library `await`s it in the state owner's `useTransition`. An uncontrolled owner whose dispatch has nothing to await (no action prop) writes its value urgently, and its content regions follow in a deferred render (2.3, 3.3). While something the library awaits is pending, a dispatch with an action is called in the event instead, so that it does not wait for unrelated work (2.3, 2.3.1). A failed action never removes the app: it is rolled back, what is around it stays (the open menu or dialog, the typed text), and the error goes to the nearest `ActionErrorProvider`, or to `reportError` without one (2.4, 2.4.3); an action that handled its own failure calls `details.reject()`, which rolls back and reports nothing (2.4.1). What a pure trigger or a `Form.Root` does with an activation that arrives while a promise of its own action is unsettled is the prop `whilePending` (`"run"` | `"ignore"`), default `"ignore"`; an ignoring part renders `aria-disabled="true"` meanwhile (2.5.1). **`fooAction` always means a function the component awaits, in a transition unless one would be held**, and a **request**: a change the library can still roll back. A change the library cannot hold is reported to an `on*` handler instead (row 11): `on<State>Change` or `on<Event>`, never an action. A continuous control adds `<state>CommitAction` once per gesture (Slider). A component whose input is a command rather than an interaction (Toast) exports a function next to its namespace (`toast`), not an event prop. |
 | 3 | State model | `x` / `defaultX` / `xChangeAction`. The state owner holds committed state, optimistic state (`useOptimistic`, reducer form) and the transition. **Trigger parts render optimistic state; content regions render the deferred committed state** (`useDeferredValue`, 3.2). Uncontrolled state is committed after the action resolves, or urgently in the dispatch when there is no action prop (3.3); the latest dispatched action wins, and set-valued state without `exclusive` commits the changes whose actions resolved (3.3). "Transition by default" applies to library-owned state; browser-owned state (top layer, `<details open>`) is observed, not driven. An overlay's `open` has both: requests through `openChangeAction`, and facts (a dismissal) adopted urgently and reported to `onOpenChange`, which supersede every request in flight (3.4 `adoptFact`, 3.9). |
 | 4 | Exposure | One vocabulary in three forms: `data-pending` / `state.pending` / docs. Every data attribute a part emits has a same-named member in that part's state (4.1). Booleans by attribute presence. Hover/focus/active come from CSS pseudo-classes, not attributes. |
 | 5 | ViewTransition | An animatable part renders `<ViewTransition default={transition}>` as its outermost node **only when `transition` is given**; with the prop absent it renders no boundary, because react-dom starts a document view transition for any boundary that mounts or is revealed in a transition commit, whatever `"none"` says. `transition` forwards React's own `default` shape and is static. For a top-layer part the boundary wraps **the top-layer element itself**, so a library-driven `showPopover()` / `hidePopover()` in a layout effect animates enter and exit in every engine. Library adds `fsui-<component>[-<change>]` transition types. Reduced motion handled in CSS. |
@@ -598,7 +598,8 @@ still hide). A popup the user dismissed, a keystroke and a toast that left fail 
 2. is **not awaited** and has **no pending or optimistic state**;
 3. **may return a promise** (an `async` function, a Server Function): a returned promise's
    rejection is passed to `reportError`, and so is a synchronous throw (the library catches it
-   so that its own bookkeeping after the call still runs). Nothing reaches an Error Boundary;
+   so that its own bookkeeping after the call still runs). It is not an action's error and does
+   not go to the `ActionErrorProvider` (2.4);
 4. gets **no development warning for a returned promise**.
 
 The complete list of such handlers (anything else named `on*` on a part is a DOM pass-through
@@ -833,10 +834,11 @@ create an own enumerable property that would then be serialised.
 
 ### 2.3 Execution contract
 
-The library runs a dispatch like this (shared hook, section 3.4):
+The library runs a dispatch on one of three paths (shared hook, section 3.4):
 
 ```ts
-// An action prop, or a controlled owner: the awaited path.
+// 1. The transition path: there is an action to call (or the owner is controlled), and
+//    nothing is pending (2.3.1).
 startTransition(async () => {
   addTransitionType("fsui-toggle");   // section 5
   setOptimistic(next);                 // immediate feedback
@@ -844,25 +846,57 @@ startTransition(async () => {
   // commit uncontrolled state (section 3)
 });
 
-// Uncontrolled with no action prop, nothing to await: the urgent path.
+// 2. The event path: the same dispatch while something is pending (2.3.1).
+const result = pressedChangeAction(next, details);  // in the event, outside any transition
+if (isThenable(result)) {
+  startTransition(async () => { setOptimistic(next); await result; /* commit */ });
+} else {
+  setInternal(next);                   // nothing to await: written now
+}
+
+// 3. The urgent path: uncontrolled with no action prop. Nothing to call, nothing to await.
 setInternal(next);                     // an urgent write, outside any transition (3.3)
 ```
 
-**The awaited path** is the contract of items 1 to 9. **The urgent path** exists because of
-item 5: a transition with nothing of its own to wait for would still wait for every async action
-pending elsewhere in the app. On the urgent path the owner starts no transition of its own for
-the write, the trigger parts show the new value in the same event, and the content regions
-follow in a deferred render (3.2), which keeps old content while new content suspends exactly as
-a transition does and is not held by a pending action. What decides the path:
+**Why not always a transition.** A transition keeps the old content on screen while the new
+content loads, and that is what the state an action sets should get (vision principle 2). But
+React holds every transition for as long as an async action is pending anywhere in the app
+(item 5). So the library starts a transition for a dispatch only when it knows of nothing that
+would hold it. When it knows of something, the action is called in the event and its state
+updates are ordinary ones: applied at once, and content that loads from them may show its
+Suspense fallback. A fallback is preferred to a stall of unknown length. The urgent path is the
+same idea for a dispatch with no action: there is nothing to wait for, so nothing is started
+that could be made to wait.
 
-| Owner | Action prop | Path |
+| Owner | Action prop | Nothing pending | Something pending (2.3.1) |
+| --- | --- | --- | --- |
+| uncontrolled | absent | urgent | urgent |
+| uncontrolled or controlled | present | transition | event |
+| controlled | absent | transition (nothing is called; the value is the parent's) | the same |
+
+The path is decided per dispatch, in the event, from the props of the render the user acted
+on: an owner whose action prop comes and goes changes path with it (3.3 covers a burst that
+mixes paths). Where this document or another says **"the awaited path"**, it means the
+transition path and the event path together: the dispatch has something to await. What such
+a passage says about being held applies to the transition path only.
+
+**What is the same on the transition path and the event path**, and is the contract of items 1
+to 9: the action is called once, during the DOM event, with the same arguments; a promise it
+returns is awaited, with the optimistic value and `pending` until it settles; the commit, the
+rollback and the error route (2.4) are the same.
+
+**What differs:**
+
+| | Transition path | Event path |
 | --- | --- | --- |
-| uncontrolled | absent | urgent |
-| uncontrolled | present, synchronous or async | awaited: the action's own `setState` calls are transition updates, which a pending action holds; on the urgent path they would commit after the library's value, and content they drive would show the new value with stale consumer state for as long as the other action runs (measured, CHANGELOG #206 spike S3(f)) |
-| controlled | any | awaited: the value is the parent's state, and the parent's `setState` in the action is a transition update either way |
+| `setState` in the action before its first `await` | a transition update: old content stays while new content loads, and it commits with the action (with its promise, if it returns one) | an ordinary update: applied at once; content that loads from it may show its fallback |
+| The app's own `useOptimistic` set in the action | works | works: the library opens React's action scope before the call (3.4) |
+| `addTransitionType` in the action | applies | no effect |
+| `pending` of a synchronous action | until what it set has committed, a load included | never |
+| The library's own `<ViewTransition>` (5) | runs | runs: the content regions follow in a deferred render |
+| The app's own `<ViewTransition>` around state the action sets | runs | does not run |
 
-The path is decided per dispatch, from the props of the render the user acted on: an owner
-whose action prop comes and goes changes path with it (3.3 covers a burst that mixes both).
+`setState` after an `await` is the same on both: an ordinary update (item 4).
 
 **"Action prop" means the consumer's.** What the library wraps around it does not count. A
 part that passes its own function to the shared hook, to add a follow-up or a rollback of
@@ -884,14 +918,14 @@ shows the optimistic value and `data-pending` there, and the popup closes at onc
 
 What a consumer can rely on:
 
-1. **The action runs inside the component's own `useTransition`.** Never the standalone
-   `startTransition` import: that would route errors to `reportError` and bypass boundaries.
+1. **The action's promise is awaited in the component's own `useTransition`**, on both paths
+   that call an action; on the transition path the call itself is inside it too.
 2. **The action is awaited**, so it may be sync or async. Pending state lasts until the returned
    promise settles *and* the resulting render has committed (including any Suspense wait on
    already-visible content). On the urgent path there is no action to await: `pending` is true
    only while the content regions have not caught up with the value (4.3).
-3. **The synchronous prefix runs during the DOM event dispatch.** `details.event.preventDefault()`
-   works there, and any `setState` in the prefix is a Transition update. It is **not a veto**: the
+3. **The synchronous prefix runs during the DOM event dispatch**, on every path.
+   `details.event.preventDefault()` works there. It is **not a veto**: the
    action still runs and still commits. On a checkable native input (`Checkbox`, `Switch`,
    `RadioGroup.Item`) it is **unsupported**: cancelling the `click` makes the browser restore the
    DOM `checked` *after* React has restored it to the optimistic value, and suppresses `input` and
@@ -919,36 +953,23 @@ What a consumer can rely on:
    This rule is repeated in every component's docs. The library cannot paper over it.
 5. **Await only what the UI must wait for.** Transition-lane updates inside an async action are
    held until the action settles, and (verified on React 19.3.1) *every* transition started
-   anywhere in the app while an async action is pending is entangled with it. A two-second awaited
-   save in one Toggle delays an unrelated router navigation. React documents this as a
-   limitation ("If there are multiple ongoing Transitions, React currently batches them
-   together"); the urgent path above is the library's answer for its own updates, and it is
-   written so that it can be removed without an API change when React lifts the limitation.
+   anywhere in the app while an async action is pending is entangled with it. React documents
+   this as a limitation ("If there are multiple ongoing Transitions, React currently batches
+   them together"). The event path and the urgent path are the library's answer for its own
+   dispatches, and they are written so that they can be removed without an API change when
+   React lifts the limitation.
 
-   **Not held by a pending action:** an uncontrolled owner's dispatch with nothing to await
-   (the urgent path: a Menu, Tabs, Combobox listbox, Collapsible or library-mode overlay with
-   no action prop; a Combobox pick, a Slider or NumberField commit and a checkable Menu item
-   with no action prop of their own), a Close part or closing `Menu.Item` without `action`
-   closing such an owner (4.3), the close of a Combobox listbox after a pick when its `open`
-   is on the urgent path, a part's close of a controlled overlay that has no
-   `openChangeAction` (a fact, 3.9.14), every other fact (3.9), every urgent state (2.6),
-   every optimistic value, and every deferred render (the content regions, Combobox's
-   results). A controlled value written urgently by the parent is applied to the DOM at once
-   even while a request of the same owner is still held (3.9.15).
+   **Not held:** every dispatch of the library while something the library knows of is pending
+   (2.3.1 says what it knows of), every fact (3.9), every urgent state (2.6), every optimistic
+   value and every deferred render (the content regions, Combobox's results). A controlled
+   value written urgently by the parent is applied to the DOM at once even while a request of
+   the same owner is still held (3.9.15).
 
-   **Still held:** a dispatch with an action prop, synchronous or async (it waits for its own
-   action, and with it for every other pending one; the table above says why a synchronous one
-   is not urgent); a controlled owner whose parent writes its state in the action
-   (`openChangeAction={setOpen}`), a Close part's request on it included; every `setState`
-   the consumer makes inside an action, whatever the part (closing a controlled dialog and
-   navigating from a Combobox's `valueChangeAction`, opening a dialog from a `Menu.Item`'s
-   `action`); the consumer's own transitions (a router navigation); and the commit that clears
-   `data-pending` of an awaited dispatch. The library cannot lift these: the update is the
-   consumer's, and inside an action it is a transition update. The consumer leaves the
-   action's scope for an update that must not wait (`queueMicrotask`, or a DOM handler on the
-   `render` element), and the docs recipes show it. A controlled overlay the app must open while a save may be pending is
-   opened with a plain `setState` from the app's own handler; the content regions read the
-   deferred value, so that urgent open shows no fallback either.
+   **Still held**, as every transition is: a dispatch made while something the library cannot
+   see is pending (2.3.1: the app's own async transition, a plain `<form action>`); the state
+   an action sets in its synchronous part on the transition path, which commits with that
+   action; the app's own transitions (a router navigation); and the commit that clears
+   `data-pending` of an awaited dispatch.
 
    Background work that the UI need not wait for should not be awaited:
    ```tsx
@@ -986,110 +1007,162 @@ What a consumer can rely on:
    pending and says so with `aria-disabled="true"`; one whose `whilePending` is `"run"` runs
    every activation and renders `data-pending` only (sections 2.5.1 and 3.6).
 
-### 2.4 Errors
+#### 2.3.1 "Something is pending"
 
-An action that throws or rejects reaches the **nearest Error Boundary above the library
-component that owns the transition** (the `Root`, or the component itself), with two exceptions,
-both rejections React itself would drop, which are passed to the global `reportError` instead:
-the rejection of a **superseded** action (an older one, when a newer action of the same owner was
-dispatched before it settled), and the rejection of the latest action when its **owner is gone**
-(unmounted, or hidden) by the time it arrives. The library never swallows an error. There is no
-`errorAction` prop in v0.
+At each dispatch that has an action to call, the library asks: would a transition started now
+be held? React has no way to ask, so the library counts what it awaits itself.
 
-Why the exceptions: `useTransition` keeps one thenable per `startTransition` call and only the
-newest is ever unwrapped, and it routes a rejection only through a render of the component that
-owns it; an older action's rejection, or one whose owner no longer renders, reaches no
-boundary, no `reportError` and no `unhandledrejection`. Throwing a superseded rejection from
-render instead would replace the whole UI because of an intent the user had already replaced.
-So the library does what React's standalone `startTransition` does with a rejection it has no
-boundary for: it reports it. The UI stays up and shows the latest intent; the failure reaches
-`window.onerror`, monitoring tools and test runners.
+**What counts**: every promise that an action prop returned and the library awaits, from the
+call until it settles.
 
-Contract (implemented per instance by `useControllableAction`, `useActionTrigger` and
-`Form.Root` for the submissions it runs in its own transition):
+- State owners: `<state>ChangeAction`, an overlay's `openChangeAction` request included.
+- Commit actions and steps: `<state>CommitAction`, the `valueChangeAction` of Slider and
+  NumberField.
+- Pure triggers and event actions: `action` (`Button`, `Menu.Item`, a Close part,
+  `AlertDialog.Action`, `Toast.Action`), `completeAction`.
+- Removals: `removeAction`.
+- A `Form.Root` submission (2.7): the promise its `action` returned. When the action returned
+  none (a `useActionState` dispatch returns nothing), from the submit until the form's pending
+  status ends.
 
-- The **latest** dispatch's rejection propagates through React's own path while its owner is
-  mounted and visible: the hook rethrows it inside the transition. It reaches the boundary only
-  **after every older overlapping dispatch has settled**, because React holds the boundary's
-  commit while the entangled action lane is still pending (2.3 item 5); a test that rejects
-  the newest of two dispatches must not expect the fallback before the older one resolves.
-- "Latest" is judged **when the rejection arrives**: a dispatch is superseded when another
-  dispatch of the same hook instance was made after it, whether that one is still pending or has
-  already settled.
-- A **superseded** dispatch's rejection is caught by the hook and passed to `reportDropped`
-  (`internal/action/report-dropped.ts`): the global `reportError` (a window `error` event), or
-  `console.error` in an environment without it. Nothing is thrown, no state is written, no
-  boundary is involved, and the newer dispatch's outcome is unaffected. **Every** superseded
-  rejection of a burst is reported, each once, in the order they arrive, also **after
-  unmount**. When the latest dispatch rejects as well, it still goes to the boundary; the two
-  routes are independent.
-- **The latest rejection once the owner is gone is reported too.** The hook rethrows a latest
-  rejection only while its component's effects are connected (`useConnected` in
-  `internal/action/use-connected.ts`); otherwise it passes it to `reportDropped`. Effects are
-  disconnected when the component is unmounted and when it is **hidden**: by an
-  `<Activity mode="hidden">` (the consumer's, or the library's own for a closed overlay with
-  `keepMounted`), or by a shown Suspense boundary that re-suspends and shows its fallback
-  (Toast's Suspense guard is one). A rejection that arrives while hidden does **not** reach the
-  boundary when the component is shown again, where React would deliver it: a deliberate
-  deviation from React. Each rejection goes one route, exactly once. Reachable: a
-  `Toast.Action` whose toast is closed while its action runs (toast.md walkthrough 6) or whose
-  content an urgent `toast.update` made suspend; a `Menu.Item`, menu checkable item or Close
-  part whose overlay is dismissed meanwhile (menu.md walkthrough 4); any state owner removed
-  while its action is pending. Not handled (React behaviour): a latest rejection that arrives
-  while the owner is connected is rethrown, and if the owner unmounts in that same commit React
-  still drops it.
-- **A request superseded by a fact**: a fact on an overlay Root (`adoptFact`, 3.4) makes every
-  dispatch in flight superseded at once, so a later rejection of one of them is passed to
-  `reportDropped` and its resolution commits nothing.
-- **A fact handler's errors are not action errors**: an `on*` handler's synchronous throw and
-  its returned promise's rejection go to `reportError` (the handler rule of 2.1,
-  `internal/action/call-urgent-handler.ts`); nothing reaches an Error Boundary, and the library's own
-  bookkeeping around the call (the committed `false` of a fact, a toast's queue write, a
-  Combobox text write) stands.
-- A component with **two transition channels** (Slider and NumberField: steps through
-  `useActionTrigger`, commits through `useControllableAction`; `internal/action/use-step-commit.ts`)
-  needs nothing extra: each channel judges "latest" among its own runs and reports its own
-  superseded rejections, also while the other channel's action is pending. There is no
-  hook-order constraint and no shared capture.
-- For a **pure trigger** the superseded path is reachable exactly when its `whilePending` is
-  `"run"` (2.5.1; the default of `Button`). With `"ignore"` it never has two runs in flight, so
-  every rejection is a latest one.
+These are two places in the code: `callAction` (`internal/action/call-action.ts`), through
+which every action prop is called, and `Form.Root`.
 
-Consequence for tests: in a real browser `reportError` dispatches a window `error` event, which
-vitest browser mode counts as an unhandled error, and vitest's jsdom environment has no
-`reportError` (the `console.error` fallback runs). A test that makes an older action reject stubs
-the global (`vi.stubGlobal("reportError", vi.fn())`) and asserts on it (section 10.1).
+**What does not count**, because the library does not await it and it holds nothing: a promise
+returned by an `on*` handler, or by an action that is told a fact (3.9.1); work an action
+starts and does not return (`void save()`).
 
-Optimistic state reverts automatically. Uncontrolled committed state is written only after the
-action resolves, so a rejected action leaves it untouched (section 3.3). A controlled parent gets
-the same by updating its state on success only.
+**What the library cannot see.** A dispatch made while one of these is pending takes the
+transition path and waits, as it did before this rule:
 
-A consumer who wants inline error UI instead of a boundary catches inside the action **and calls
-`details.reject()`** (2.4.1). Without that call a caught error makes the action *resolve*, which
-the library treats as success:
+- the app's own `startTransition(async …)` and a `useActionState` action dispatched outside the
+  library;
+- a plain `<form action>`, and a `Button` with a function `formAction` (React's form channel);
+- a router's form action.
 
-```tsx
-<Toggle
-  pressed={favorite}
-  pressedChangeAction={async (next) => {
-    try {
-      await api.setFavorite(id, next);
-      startTransition(() => setFavorite(next));
-    } catch (e) {
-      startTransition(() => setError(e)); // `favorite` unchanged, optimistic reverts
-    }
-  }}
-/>
+`navigation.transition` is not read. It is set during every intercepted navigation, also when
+React holds nothing: measured in Chromium and Firefox, a transition started during a plain
+intercepted navigation commits in 12 ms; and FUNSTACK Router awaits its loaders in the
+intercept handler but starts an async transition only for a route's `action`.
+
+**A library transition that is still loading does not count** (a synchronous action whose
+content has not arrived). Counting it would put the second of two quick sorts on the event
+path, with a fallback.
+
+**The count** (3.4):
+
+1. **One number per page**, not per copy of the library and not per React root. It is the
+   `count` of an object stored on `globalThis` under
+   `Symbol.for("@funstack/ui/pending-actions")`, created at the first increment. Two copies of
+   the library on a page (a development server that loads the package twice), a module
+   replaced by hot reloading, and two React roots all read and write the same number. React's
+   own hold is per copy of react-dom, so with two copies of react-dom the count can be high
+   where nothing would be held: the dispatch then takes the event path for no reason, which
+   costs a fallback at most. The shape `{ count: number }` under that key never changes; a
+   later need takes a new key.
+2. **It follows the promise, not the component.** Incremented in the event, when the action
+   has returned the promise. Decremented once, when the promise settles, fulfilled or rejected.
+   Unmounting or hiding the owner, a later dispatch that supersedes this one, and
+   `details.reject()` change nothing. A promise that never settles keeps the count up for the
+   life of the page, which is right: React holds every transition for as long.
+3. **It drops before anything else reacts to the settle.** The decrement is the first reaction
+   registered on the promise, so it runs before the hook's continuation (the commit, the
+   rollback, the close a trigger asks for) and before React's action scope ends, which is
+   when the hook's own async callback returns, later in the same microtask checkpoint. A
+   dispatch the continuation makes therefore does not see its own action as pending, and the
+   transition it starts joins a scope that ends before any event or frame. No task runs
+   between the drop and the end of the scope, so no user action can start a transition that
+   the settled action still holds.
+4. **Read only in an event or a promise reaction**, never during render: the path is not
+   render state. No action is called during a server render, so a server never creates or
+   writes the object and nothing can leak between requests.
+5. The form case that follows the pending status (above) decrements in the effect that sees
+   the status end, and at unmount.
+
+**Seeing it in development.** The overlap is hard to produce by hand. The first time on a page
+that a dispatch takes the event path because the count is not zero, the library logs once with
+`console.info`:
+
+```
+@funstack/ui: Grid.Root called sortChangeAction while another action was pending, so the
+state it set was applied at once and not in a transition (a transition would have waited for
+that action). Content that loads from that state may have shown its Suspense fallback. To see
+this again, start a slow save and use the page meanwhile.
 ```
 
-In uncontrolled mode a swallowed error therefore commits the new value. `details.reject()` is
-how an action refuses in either mode.
+It names the path, which the library knows exactly. It does not claim that a fallback was
+shown: the library cannot see the app's Suspense boundaries. The docs have the recipe for the
+slow save (a `Button` whose `action` awaits a five second timer).
 
-**Text is the exception to "roll back".** A switch or a select that returns to its saved state
-costs the user one gesture. A text field that does costs them what they typed. The commit
-action of TextField and NumberField therefore has a second refusal, `details.keepDraft()`
-(2.4.2): nothing is saved, and the text stays in the field, marked unsaved. It is what the docs
-show first for those two components; `reject()` there is for text that must not stay.
+**A `useActionState` dispatch passed directly** (`valueChangeAction={dispatch}`) must be called
+inside a transition, and the event path does not do that: the action still runs and its result
+arrives, but nothing is pending meanwhile. So that this is not found only under load, every
+action prop except `Form.Root action` is checked at render in development: a function named
+`bound dispatchActionState` (React's name for it in development builds) is a `console.error`
+once per component, on either path:
+
+```
+Switch: `checkedChangeAction` was given the dispatch function of `useActionState`. React
+requires it to be called inside a transition, which this prop does not always do (it is called
+in the event while another action is pending). Pass an async function that awaits the work, or
+give the dispatch to `Form.Root action`.
+```
+
+A wrapper (`(next) => dispatch(next)`) is not recognised; React's own development error then
+appears on the event path only. The docs say so where `useActionState` is shown.
+
+### 2.4 Errors
+
+**An action that throws or rejects never removes the app.** The component rolls the change
+back, keeps what is around it, and reports the error to the nearest `ActionErrorProvider`
+(2.4.3). Nothing is thrown into render, so no Error Boundary is involved unless the app asks
+for that. There is no `errorAction` prop.
+
+"Rolled back" is one list, for every component:
+
+- the optimistic value reverts, uncontrolled state is not written (3.3), and a controlled
+  parent that updates on success never adopted the value;
+- a pure trigger's continuation does not run: the menu, the dialog or the toast it would have
+  closed stays open, with its content and focus as they were;
+- a draft control keeps the text the user typed (2.4.2);
+- a form keeps its values, is not reset, moves no focus, and a dialog around it stays open
+  (2.7).
+
+Contract (implemented per instance by `useControllableAction`, `useActionTrigger` and
+`Form.Root`):
+
+- **A synchronous throw is a rejection.**
+- **Every rejection is reported, once, when it arrives**: the latest dispatch's, a superseded
+  one's (an older dispatch, when a newer one of the same owner was made before it settled, or
+  a request superseded by a fact, 3.9.5), and one whose owner is unmounted or hidden by then.
+  Only the latest dispatch of an owner has something to roll back; a superseded rejection
+  changes nothing on screen. The report does not wait for other pending actions.
+- **`details.reject()` and `details.keepDraft()` report nothing** (2.4.1, 2.4.2): the action
+  handled its failure.
+- **A fact handler's errors are not action errors**: an `on*` handler's synchronous throw and
+  its returned promise's rejection go to `reportError` (the handler rule of 2.1,
+  `internal/action/call-urgent-handler.ts`), and the library's own bookkeeping around the
+  call stands.
+- A component with two channels (Slider and NumberField: steps and commits) reports each
+  channel's rejections by itself.
+- A `Button` with a function `formAction` and a plain `<form action>` are React's form channel:
+  their errors take React's route (an Error Boundary), and React drops the rejection of an
+  older overlapping submission. `Form.Root` is the library's form (2.7).
+
+A consumer who shows its own message catches inside the action **and calls `details.reject()`**
+(2.4.1). Without that call a caught error makes the action *resolve*, which the library treats
+as success: in uncontrolled mode the new value is committed.
+
+**Text.** A switch or a select that returns to its saved state costs the user one gesture. A
+text field that does costs them what they typed. So on TextField and NumberField a failed
+commit keeps the text in the field, marked unsaved (2.4.2). `details.reject()` there is for
+text that must not stay.
+
+Consequence for tests: a test that makes an action reject renders an `ActionErrorProvider`
+and asserts on its `onError`, or stubs the global (`vi.stubGlobal("reportError", vi.fn())`) for
+the case without a provider (section 10.1). In a real browser `reportError` dispatches a window
+`error` event, which vitest browser mode counts as an unhandled error; vitest's jsdom
+environment has no `reportError` (the `console.error` fallback of `reportDropped` runs).
 
 #### 2.4.1 `details.reject()`: a rejection the action handled
 
@@ -1101,7 +1174,7 @@ show first for those two components; `reject()` there is for text that must not 
       await setTaskDone(task.id, next);
     } catch (e) {
       toast({ title: "Could not update the task", type: "error" });
-      details.reject();          // roll back; no Error Boundary
+      details.reject();          // roll back; nothing is reported
     }
   }}
 />
@@ -1120,9 +1193,8 @@ show first for those two components; `reject()` there is for text that must not 
 ```
 
 **One rule: an action that called `details.reject()` before it settled is treated as if it had
-rejected, except that nothing is thrown and nothing is reported.** Everything this document and
-the component documents say about "a rejection" applies, minus the Error Boundary and
-`reportError`:
+rejected, except that nothing is reported.** Everything this document and the component
+documents say about "a rejection" applies, minus the report (2.4):
 
 - the optimistic state reverts when the transition ends;
 - uncontrolled state is not written (3.3); in a set-valued component the dispatch leaves no
@@ -1158,11 +1230,11 @@ The contract:
    the others are kept. A pure trigger with `whilePending="run"`: the continuation runs once,
    when the last run settles, and only if the **latest** run resolved without `reject()`; an
    older run's `reject()` does not stop it (2.5.1).
-6. **Owner gone** (unmounted or hidden when the action settles): no effect. Unlike a thrown
-   rejection (2.4) nothing goes to `reportError`: the action handled its failure.
+6. **Owner gone** (unmounted or hidden when the action settles): no effect, and no report.
 7. **Controlled mode.** The parent's prop is the truth, as always. `reject()` there equals
    "resolve without adopting" for the state, and it is still what keeps a trigger's container
-   open. A parent that adopts the value and also calls `reject()` gets the value it adopted.
+   open. When `openChangeAction` is told a fact (3.9.1) there is nothing to refuse: `reject()`
+   does nothing there and warns in development. A parent that adopts the value and also calls `reject()` gets the value it adopted.
 8. **Not on handlers.** An `on*` handler reports a fact (2.1) and its `details` has no
    `reject`: the type is `Details`, not `Details & Rejectable`, and the property is `undefined`
    at run time.
@@ -1174,7 +1246,7 @@ The contract:
    action and has `reject()`.
 10. **Server Functions.** `reject` is a virtual, non-own property of `details`, like `event`
     (2.2): it is not serialised, so a Server Function passed directly receives no `reject`.
-    It refuses by throwing (the boundary), or the consumer wraps it on the client:
+    It refuses by throwing (rolled back and reported, 2.4), or the consumer wraps it on the client:
 
     ```tsx
     checkedChangeAction={async (next, details) => {
@@ -1204,8 +1276,9 @@ function apart from the JSX annotates `details: SwitchCheckedChangeDetails & Rej
 
 Why a method on `details` and not the alternatives: a return value is never interpreted (2.2:
 Server Functions return data); a thrown sentinel would look like an error to everything between
-the action and the library; an `onActionError` prop would put the handling away from the
-`await` that failed and add a prop to every part. Why `reject` and not `cancel` or `fail`: the
+the action and the library; a per-part `onActionError` prop would add a prop to every part
+(the app-level provider of 2.4.3 is where an unhandled failure goes; `reject()` is for the one
+the action handled). Why `reject` and not `cancel` or `fail`: the
 effect is defined as "a rejection", the word this document already uses for it everywhere, and
 `cancel` suggests stopping work that has in fact already run.
 
@@ -1226,17 +1299,19 @@ effect is defined as "a rejection", the word this document already uses for it e
 />
 ```
 
-| The action | The value | The field shows | Error Boundary |
+| The action | The value | The field shows | Reported (2.4) |
 | --- | --- | --- | --- |
 | resolves | `next` | `next` | no |
-| calls `details.keepDraft()` | unchanged | `next`, as an unsaved draft (`data-unsaved`) | no |
+| throws or rejects | unchanged | `next`, as an unsaved draft (`data-unsaved`) | yes |
+| calls `details.keepDraft(message?)` | unchanged | the same, and `message` is the Field's error | no |
 | calls `details.reject()` | unchanged | the saved value | no |
-| throws or rejects | unchanged | the saved value | yes (2.4) |
 
-**One rule: an action that called `details.keepDraft()` before it settled has refused the
-request exactly as with `details.reject()` (2.4.1), and what it was asked to save is put back
-in the field as a kept draft (3.3.1).** Nothing is written, the optimistic value reverts,
-nothing is thrown and nothing is reported. The saved value stays the saved value: it is what
+**One rule: an action that threw, rejected or called `details.keepDraft()` before it settled
+has refused the request, and what it was asked to save is put back in the field as a kept
+draft (3.3.1).** Nothing is written and the optimistic value reverts. A throw or a rejection is
+reported (2.4); `keepDraft()` is the same refusal by an action that handled its failure, so it
+reports nothing, and it can carry the message for the Field (below). "`keepDraft()`" in the
+contract below covers all three unless it says otherwise. The saved value stays the saved value: it is what
 `state.value` is, and what Escape and a later rollback return to.
 
 The contract:
@@ -1249,12 +1324,12 @@ The contract:
    (`valueChangeAction`) does not have it: a step writes no state.
 2. **The mechanics are `reject()`'s** (2.4.1 items 1 to 4, 6 and 10): read once, when the action
    settles; calling it twice is calling it once, with the message of the last call; called after the action settled it has no
-   effect and warns in development; a throw or a rejection after it wins and takes the route of
-   2.4; no effect once the owner is gone; a virtual, non-own property, so a Server Function
+   effect and warns in development; a throw or a rejection after it is reported (2.4) and the
+   text is kept either way, with the message of the call; no effect once the owner is gone; a virtual, non-own property, so a Server Function
    passed directly has none and keeps the text through a client wrapper.
 3. **With `reject()` in the same action: `keepDraft()` wins**, in either order, with a
    development warning. Of two contradicting calls the library takes the one that loses
-   nothing.
+   nothing. A throw or a rejection after `reject()` alone is a rejection: the text is kept.
 4. **What is put back** is what the user saw when the request was made: for TextField the text
    `next`; for NumberField the formatted value (`format(next)`), for typed text as for a step (a
    key, a button, the wheel): a typed commit already shows `format(next)` while it is pending
@@ -1340,10 +1415,59 @@ object. The optional `message` is the application's text for "this is not saved"
 
 Why a second call and not the alternatives: an option on `reject()` (`reject({ keepDraft:
 true })`) would put a parameter on a function every action shares and that means "roll back";
-a prop on the field (`keepDraftOnReject`) decides per field and not per failure (a save that
-failed is kept, a document that was deleted is not), and gives `reject()` two meanings; making
-`reject()` itself keep the text on these two components would break the one rule of 2.4.1 and
-take away the documented way to discard a draft (3.3.1 rule 6).
+making `reject()` itself keep the text on these two components would break the one rule of
+2.4.1 and take away the documented way to discard a draft (3.3.1 rule 6).
+
+#### 2.4.3 `ActionErrorProvider`: where a failed action goes
+
+```tsx
+import { ActionErrorProvider } from "@funstack/ui/action-error";
+
+<ActionErrorProvider onError={(error) => toast({ type: "error", title: messageOf(error) })}>
+  <App />
+</ActionErrorProvider>
+```
+
+```ts
+export interface ActionErrorInfo {
+  /** The component whose action failed, as the event log names it (16.2): "Menu", "Form". */
+  readonly component: string;
+  /** The `id`s of the `EventLogProvider`s above it (16.3); empty without one. */
+  readonly scope: readonly string[];
+}
+export type ActionErrorHandler = (error: unknown, info: ActionErrorInfo) => void;
+```
+
+1. **Called once for every action that threw or rejected** (2.4), with what was thrown. Never
+   for `details.reject()` or `details.keepDraft()`, never for an `on*` handler.
+2. **When and where**: in the reaction to the rejection (for a synchronous throw, in the
+   event), outside render and outside any transition. `toast()` and a plain `setState` work
+   there. The rollback is already scheduled; the report does not wait for its commit.
+3. **The nearest provider above the component that owns the action**, as of that component's
+   last committed render. Providers do not chain: an inner provider replaces the outer one for
+   its subtree, which is how a region gets its own message, or its own Error Boundary (item 6).
+4. **`info` is identity only.** It carries no value, no `details` and no text: what the user
+   typed must not reach a reporting tool by default (16.7). An app that needs more catches in
+   the action, where it has everything, and calls `details.reject()`.
+5. **Superseded and gone owners are reported the same way**, to the provider the owner last
+   rendered under.
+6. **A handler that throws opts in to the Error Boundary.** A synchronous throw from `onError`
+   is rethrown from the render of the owning component, so the nearest Error Boundary above
+   that component shows its fallback: `onError={(error) => { throw error; }}` is the behaviour
+   the library had before this rule. If the owner is unmounted or hidden by then, the throw
+   goes to `reportError`. A promise returned by `onError` is not awaited; its rejection goes to
+   `reportError`.
+7. **No provider**: the error goes to the global `reportError` (a window `error` event, so the
+   console, monitoring tools and test runners see it; `console.error` where it does not
+   exist), through `reportDropped` (`internal/action/report-dropped.ts`). In development the
+   library warns once per page that no `ActionErrorProvider` is rendered and that the user saw
+   no message. The app stays either way.
+8. **`onError` need not be stable**: the latest function is read when an error arrives.
+9. **It is a client component with no markup.** `onError` is a function, so the provider is
+   rendered from a client module.
+10. **Separate from `EventLogProvider`** (16). One decides what the user sees and may throw;
+    the other observes and may never change or delay a component. The log has no entry for an
+    outcome (16.2 item 4), and this rule adds none.
 
 ### 2.5 Overlapping actions
 
@@ -1354,7 +1478,7 @@ React neither cancels nor orders overlapping actions. The library's stance:
   most recent dispatch; the library commits uncontrolled state only for the most recently
   dispatched action, ignoring earlier ones that resolve later. (Verified: without this guard the
   slowest promise wins.) An earlier action's *rejection* changes nothing on screen; it is
-  reported through `reportError` (section 2.4).
+  reported (section 2.4).
 - **Set-valued state (CheckboxGroup; ToggleGroup and Accordion without `exclusive`; Combobox
   in multiple mode; MultiSelect): every resolved change is kept**. Each dispatch is one change to the set (a patch: `added` /
   `removed`, or one item opened or closed), and the changes are independent intents, so "latest
@@ -1381,9 +1505,9 @@ React neither cancels nor orders overlapping actions. The library's stance:
 - **Pure triggers: `whilePending` decides.** A part with a bare `action` and no value has nothing for
   "latest intent wins" to protect. Whether an activation that arrives while the part's own
   action is pending **runs** (React's behaviour for `useTransition` and `<button formAction>`)
-  or is **ignored** (what a Save button wants) is the part's `whilePending` prop, and the
-  default follows who owns the action: section 2.5.1. `Form.Submit` is not a pure trigger (its
-  pending is the form's, 2.7): it has no guard and no prop. A state owner (Toggle, Tabs, the
+  or is **ignored** (what a Save button wants) is the part's `whilePending` prop, default
+  `"ignore"`: section 2.5.1. `Form.Submit` is not a pure trigger (its pending is the form's,
+  2.7): the guard and the prop are `Form.Root`'s. A state owner (Toggle, Tabs, the
   Menu checkbox / radio items) is not a pure trigger either: latest intent wins there, no prop.
   The *steps* of a continuous control (`Slider.Root`, `NumberField.Root`, which run them through
   `useActionTrigger`) always run: a step is not a re-entry, no prop.
@@ -1401,10 +1525,11 @@ export type WhilePending = "run" | "ignore";
 ```
 
 ```tsx
-<Button action={async () => { await incrementOnServer(); }}>+1</Button>    // every click runs
-<Button action={save} whilePending="ignore">Save</Button>                  // one save at a time
+<Button action={save}>Save</Button>                                        // one save at a time
+<Button action={() => setCount(count + 1)}>+1</Button>                     // synchronous: never pending, every click runs
+<Button action={enqueueJob} whilePending="run">Add job</Button>            // async, and every click runs
 <Dialog.Close action={deleteItem}>Delete</Dialog.Close>                    // one run, then the close
-<Dialog.Close action={log} whilePending="run">Close</Dialog.Close>         // every click runs
+<Form.Root action={save}>…</Form.Root>                                     // one submission at a time
 ```
 
 This section is the library-wide rule: the prop, the default of every part and what each value
@@ -1421,19 +1546,12 @@ Ordered, result-threaded runs are `useActionState`, passed as `formAction` or ca
 action (also the answer for a set-valued action whose `next` may contain still-pending
 changes, 2.5).
 
-**The default follows who owns the action:**
-
-- **The user owns it**: the library does nothing on activation but run the consumer's function.
-  Default **`"run"`**. Whether two overlapping runs are a bug (Save) or the point (a counter) is
-  a fact about that function, which only its author knows; the library adds no policy, as React
-  does not.
-- **The library owns it**: activation does something of the library's own, with no user code
-  needed (a Close part closes its dialog). Default **`"ignore"`**: the activation consumes the
-  part, there is nothing to count, and a second run can only repeat a side effect.
-- **Mixed** (the consumer's `action`, then a library-owned step): `"ignore"` exactly when a
-  resolved run makes the library act on the part's container (close it), `"run"` when the
-  library-owned step is switched off (`closeOnActivate={false}`), because the part is then a
-  user-owned trigger that happens to live in a menu or a toast.
+**The default is `"ignore"` on every part that has the prop.** A second run of the same save,
+delete or submission is almost never wanted, and nobody should have to know a prop to prevent
+it. The cases that do want every activation are mostly synchronous (a counter, a zoom step),
+and those are not affected: **a part ignores only while a promise its action returned is
+unsettled** (below), and a synchronous action returns none. An async action that must run on
+every activation (a queue) says so: `whilePending="run"`.
 
 **One prop name for "activating this part closes its container": `closeOnActivate`.** It is the
 prop of every button-like part whose activation the library follows with a close of the
@@ -1446,38 +1564,31 @@ form has no activation of a part, and "settled" there means more than "the actio
 (the submission did not throw **and** no `Form.Root` field error came back,
 `design/components/dialog.md` 8.1). No other part takes `closeOnSettle`, and no part takes both.
 
-| Part | What one activation does | Owner | Default |
-| --- | --- | --- | --- |
-| `Button` with `action` | runs the consumer's `action` | user | `"run"` |
-| `Button` with a function `formAction` | React submits the form with the consumer's function | user (React runs it) | `"run"` |
-| `Button` with neither (plain, URL `formAction`, `command`, link) | the native default action | – | nothing is ever pending: the prop has no effect |
-| `Dialog.Close`, `Popover.Close`, `Drawer.Close`, `AlertDialog.Cancel`, `AlertDialog.Action` without `action` | the library closes the overlay | library | the prop has no effect: there is no run of the part's own to guard, and a repeated click is a no-op (2.3 item 8). The part still shows `data-pending` while the close it asked for waits (4.3), without `aria-disabled` |
-| `Dialog.Close`, `Popover.Close`, `Drawer.Close`, `AlertDialog.Cancel`, `AlertDialog.Action` with `action` | the consumer's `action`, then the library's close | mixed | `"ignore"` |
-| `Menu.Item` with `action`, `closeOnActivate` (default `true`) | the consumer's `action`, then the library closes the menu | mixed | `"ignore"` |
-| `Menu.Item` with `action`, `closeOnActivate={false}` | the consumer's `action`; the menu stays | user | `"run"` |
-| `Menu.Item` without `action` | the library closes the menu | library | no effect, as a Close part without `action`: `data-pending` while the close waits, no `aria-disabled` |
-| `Toast.Action`, `closeOnActivate` (default `true`) | the consumer's `action` (the part's or the toast's), then the library closes the toast; the timer is paused meanwhile | mixed | `"ignore"` |
-| `Toast.Action`, `closeOnActivate={false}` | the consumer's `action`; the toast stays | user | `"run"` |
-| `Menu.CheckboxItem`, `Menu.RadioItem` | a state change (`useControllableAction`) | state owner | no prop: latest intent wins |
-| `Slider.Root`, `NumberField.Root` steps (`valueChangeAction`; `NumberField.Increment` / `Decrement` request them) | a state change, one step of a gesture | state owner's second channel | no prop: every step runs |
-| `Form.Submit`, `Dialog.Form`, `AlertDialog.Form` | the form channel (2.7) | React's form | no prop, never guarded |
-| a toast's `onClose` | a handler, not an action (2.1): runs once when the toast leaves, by construction | – | no prop |
-| `OTPField.Root` `completeAction` | a pure trigger that carries a value (2.1): each edit that leaves the code complete | user | no prop: every completion runs. A second completion while one is pending is a different code (or the same code entered again to retry); `"ignore"` would drop what the user typed |
+| Part | What one activation does | `whilePending` |
+| --- | --- | --- |
+| `Button` with `action` | runs the consumer's `action` | `"ignore"` |
+| `Button` with a function `formAction` | React submits the form with the consumer's function | `"ignore"` |
+| `Button` with neither (plain, URL `formAction`, `command`, link) | the native default action | nothing is ever pending: the prop has no effect |
+| `Dialog.Close`, `Popover.Close`, `Drawer.Close`, `AlertDialog.Cancel`, `AlertDialog.Action`, `Menu.Item` without `action` | the library closes the overlay | the prop has no effect: there is no run of the part's own to guard, and a repeated click is a no-op (2.3 item 8). The part still shows `data-pending` while the close it asked for waits (4.3), without `aria-disabled` |
+| the same parts with `action`, and `Toast.Action` | the consumer's `action`, then the library's close (with `closeOnActivate`) | `"ignore"` |
+| `Form.Root`, and `Dialog.Form`, `Drawer.Form`, `AlertDialog.Form`, which render it (2.7) | a submission | `"ignore"`: a submit while a submission is pending is cancelled |
+| `Form.Submit` | submits its form | no prop: the form's |
+| `Menu.CheckboxItem`, `Menu.RadioItem` | a state change (`useControllableAction`) | no prop: latest intent wins |
+| `Slider.Root`, `NumberField.Root` steps (`valueChangeAction`; `NumberField.Increment` / `Decrement` request them) | a state change, one step of a gesture | no prop: every step runs |
+| a toast's `onClose` | a handler, not an action (2.1): runs once when the toast leaves, by construction | no prop |
+| `OTPField.Root` `completeAction` | a pure trigger that carries a value (2.1): each edit that leaves the code complete | no prop: every completion runs. A second completion while one is pending is a different code (or the same code entered again to retry); `"ignore"` would drop what the user typed |
 
-A default that depends on another prop (`closeOnActivate`) is a cost each
-page's props table has to spell out; it was chosen over a fixed `"ignore"` for every part of an
-overlay, which would leave the counter case (a "Zoom in" item that stays open) needing the
-prop. `toast({ action: { label, action } })` (`ToastActionOptions`) carries no `whilePending`:
-the behaviour props live on the part, so the consumer sets it on `<Toast.Action>`.
+`toast({ action: { label, action } })` (`ToastActionOptions`) carries no `whilePending`: the
+behaviour props live on the part, so the consumer sets it on `<Toast.Action>`.
 
 **The effective value** is `whilePending ?? <the part's default>`, read when the activation
 arrives (a change while a run is in flight applies to the next activation; the rendered
 `aria-disabled` follows the current render). At runtime only the string `"ignore"` ignores; any
 other value runs. No development warning for a part on which the prop has no effect. A closing
-part without an `action` of its own resolves to `"run"` whatever the prop says: nothing of its
-own is in flight to ignore, so it never renders the pending `aria-disabled`.
+part without an `action` of its own has nothing of its own in flight to ignore, so it never
+renders the pending `aria-disabled`.
 
-**`"ignore"`.** While the part's own run is in flight, a click, Enter or Space:
+**`"ignore"`.** While a promise the part's action returned is unsettled, a click, Enter or Space:
 
 - starts nothing: no second run, no continuation;
 - is `preventDefault()`ed, which cancels the click's **default action**: a `render`ed link does
@@ -1485,15 +1596,19 @@ own is in flight to ignore, so it never renders the pending `aria-disabled`.
   implicit-submission click on the default button included), a `command` / `popoverTarget`
   does not run again. It is not `stopPropagation()`ed, and other listeners (focus, hover, the
   consumer's pass-through handlers) are untouched;
-- finds the part rendering **`aria-disabled="true"`** for as long as it renders `data-pending`
-  (3.6).
+- finds the part rendering **`aria-disabled="true"`** (3.6).
 
-The guard reads **only** the synchronous in-flight counter of `useActionTrigger` (so two
-activations in one task are caught), never the last render's `pending`: after the action
-settled React may hold the commit that clears `pending` (entanglement, 2.3 item 5; a suspended
-render), and a click in that window starts a new run rather than being dropped. So
-`aria-disabled` may outlast the guard by the held window (`button.md` 5.2). The one exception
-is `Button`'s function `formAction`, whose only source is React's form status, a render value.
+**Only an unsettled promise ignores.** A synchronous action is over when it returns, whatever
+it started: on the transition path the part still renders `data-pending` while the content its
+action changed is loading, and a click in that time runs (Next, Next, Next on a pager). So
+`data-pending` and `aria-disabled` are two things: `data-pending` is the part's transition,
+`aria-disabled` is "a promise of mine is unsettled".
+
+The guard reads **only** the synchronous counter of unsettled promises in `useActionTrigger`
+(so two activations in one task are caught), never a render value. `aria-disabled` is an
+urgent state written when a promise is seen and when the last one settles, so it does not wait
+for a held commit. The one exception is `Button`'s function `formAction`, whose only source is
+React's form status, a render value.
 
 **`"run"`.** Every activation starts a run in the part's own transition:
 
@@ -1509,24 +1624,21 @@ is `Button`'s function `formAction`, whose only source is React's form status, a
   toast open" holds in both modes, and the part stays (pending) until its last run is done. An
   older run that resolves runs nothing; an older run that rejects after the latest resolved is
   reported and the close still runs when it settles;
-- errors follow 2.4 as for any owner: the **latest** run's rejection reaches the Error Boundary
-  above the part, after every older run has settled; an **older** run's rejection is passed to
-  `reportError`, each once. The owner-gone route is reached only when something else removes
-  the part meanwhile (a dismissal, `toast.dismiss`), as in `"ignore"` mode. An ignored
+- errors follow 2.4 as for any owner: every run's rejection is reported, each once. An ignored
   activation is not a run and reports nothing;
 - a `Button` with a function `formAction` is React's form channel, not the library's
   transition: overlapping submissions behave as React's own submitter does, which includes
   React **dropping** the rejection of an older overlapping submission. The library cannot
   observe that rejection and does not report it; the Button page says so and points to
-  `whilePending="ignore"` and to `useActionState`.
+  `useActionState`.
 
 "Await nothing" (`action={() => { void inc(); }}`) stays valid for "the UI must not wait" (2.3
-item 5); it is not needed to make every click count.
+item 5), and such an action is never ignored.
 
 ### 2.6 The "no handlers" rule and urgent updates
 
-The library offers **action props**, which always run in a transition (an uncontrolled owner
-with no action prop writes its value urgently, 2.3). There is no `onClick`, no
+The library offers **action props**, which run in a transition unless one would be held
+(2.3). There is no `onClick`, no
 `onPress`, no `onChange`; the only handler-shaped props are the fact handlers of 2.1
 (`on<State>Change`, `on<Event>`), and they are handlers *because* they are not transitions.
 
@@ -1651,14 +1763,27 @@ are independent and the library does not couple them:
   `useFormStatus` readers are unaffected, and the reset becomes `autoReset` (a settle with no
   errors). A submitter with its own `formaction` and a string `action` stay on React's / the
   browser's path.
+- **`Form.Root` runs one submission at a time by default** (`whilePending`, default `"ignore"`,
+  2.5.1): a submit event that arrives while a submission is pending (a second click, Enter in
+  a field, `requestSubmit()`) is cancelled before anything starts. `whilePending="run"` lets
+  submissions overlap, as React's form does. A submitter with its own `formaction` is React's
+  path and is not guarded by the form.
+- **A submission that throws or rejects is rolled back and reported** (2.4): no reset, the
+  values stay, no focus moves, a dialog around the form stays open. An expected failure is
+  still better returned than thrown (`error`, `errors`), because then the form can show it
+  where it belongs.
+- **`Dialog.Form`, `Drawer.Form` and `AlertDialog.Form` render a `Form.Root` when `action` is a
+  function**, so the smallest dialog form has the guard, the error rule and `errors` without a
+  `render` prop. With a string `action` or `method="dialog"` they render a plain `<form>`.
 - Field errors an action returns reach fields through `Form.Root errors`, keyed by field `name`
   (`useActionState`'s result in the common case). The library never interprets an action's
   return value, so a result is visible to Fields only through that prop.
 - "Autosave on change" is `checkedChangeAction={saveSetting}` (a Server Function may be passed
   directly, section 2.2); "submit on change" is
   `checkedChangeAction={() => formRef.current?.requestSubmit()}`.
-- Entanglement (item 5 above) applies across the channels: while a form action is pending a
-  control's transition is entangled with it, and the reverse.
+- Entanglement (2.3 item 5) applies across the channels. A `Form.Root` submission counts as
+  pending (2.3.1), so a control's dispatch during it takes the event path; a plain
+  `<form action>` cannot be seen, and a control's transition waits for it.
 - React's reset after a successful form action is a residual browser path for controlled native
   inputs (section 3.5).
 
@@ -1932,8 +2057,8 @@ Details of the replay:
   the optimistic value is `next` and the latest dispatch commits it, exactly like Tabs. (A patch
   reducer there would bring a replaced item back: a rejected press followed by a resolved
   release replays to the old item.)
-- **When the latest dispatch rejects**, the earlier resolved changes are still committed, and
-  the rejection then reaches the boundary (section 2.4).
+- **When the latest dispatch rejects**, the earlier resolved changes are still committed; the
+  rejection is reported (section 2.4).
 - **Controlled mode writes nothing**, with or without a reducer; the reducer is then only the
   optimistic re-base.
 - **An absolute reset joins a burst even with an empty diff**. A CheckboxGroup form reset
@@ -1994,15 +2119,14 @@ leave the draft stage in uncontrolled mode:
    request. If it has become valid meanwhile (another field changed, a prop changed) it is a
    normal commit. (A draft kept by `keepDraft()` has its own rule for unchanged text: the
    commit key tries again, a blur does not, 2.4.2.)
-6. **Rejection** (a throw, or `details.reject()`, 2.4.1) of the invalid dispatch: the draft is
-   dropped, if it is still the text that was dispatched, and the control shows the saved value.
-   That keeps item 11 of 2.4.1: a bare `return` keeps the user's text, `return
-   details.reject()` discards it. A throw also takes its route of 2.4.
+6. **`details.reject()`** (2.4.1) of the invalid dispatch: the draft is dropped, if it is still
+   the text that was dispatched, and the control shows the saved value. That keeps item 11 of
+   2.4.1: a bare `return` keeps the user's text, `return details.reject()` discards it. A
+   throw keeps the draft, as for any failed commit (2.4.2), and is reported (2.4).
 7. **Overlap.** An invalid dispatch is not a state request, so for the *value* it supersedes
    nothing: a valid commit still in flight when it is made commits when it resolves (it is the
    latest request for the value), and its rejection rolls back to the saved value. For
-   *errors* it is a dispatch like any other: the latest dispatch's rejection goes to the
-   boundary, an older one's to `reportError` (2.4).
+   *errors* it is a dispatch like any other: every rejection is reported (2.4).
 8. **Only a typed draft, only `"activate"`.** A `"platform"` dispatch (a form reset, text
    adopted at mount) is a fact the browser performed and is committed as before, valid or not:
    a reset to an empty `required` field makes the empty text the value. NumberField's steps
@@ -2739,9 +2863,9 @@ alternative.
   dispatch, 2.3), or while its content regions have not caught up with its value (`committed`
   and `deferred` differ, 3.2: the deferred render after an urgent write is still running, or
   the new content suspends). The second half is what keeps `.root[data-pending] .panel` working
-  on the urgent path. An owner on the urgent path does **not** show `data-pending` for an
-  unrelated action that is pending elsewhere; an owner on the awaited path still does, for as
-  long as React holds its commit. When the
+  on the urgent path. An owner does **not** show `data-pending` for an unrelated action that
+  is pending elsewhere, except on the transition path when something the library cannot see
+  holds its commit (2.3.1). When the
   owner renders no element (Dialog's Root), `pending` is exposed through its `children` function
   and on the trigger part only. An owner that is not a Root follows the same rule:
   `NavigationMenu.Item` renders `data-open` (optimistic) and `data-pending` on its `li` in
@@ -4185,7 +4309,11 @@ and applies it to every value-bearing Root rather than some.
   mode, a missing `key`, an unknown DOM prop), and keeps `console.warn` for a deprecated name
   that still works (the renamed `componentWill*` lifecycles). The library agrees with React on
   misuse and on deprecations, and is deliberately wider with `console.warn` for the rest of its
-  advice, so that a test suite that fails on `console.error` fails only on misuse.
+  advice, so that a test suite that fails on `console.error` fails only on misuse. The
+  messages of 2.3.1 and 2.4.3 follow it: a `useActionState` dispatch passed as an action prop
+  is an error, a failed action without an `ActionErrorProvider` and a `details.reject()` on a
+  fact are advice, and the note that a dispatch took the event path is a `console.info`, the
+  only one in the library, because nothing is wrong.
   A test spies on the matching method (`silenceErrors` / `silenceWarnings`, testing.md 10.2).
 - **A missing owner throws; a misplaced part warns.** A part rendered outside its Root throws,
   in every build, one sentence: `` `<Component>.<Part> must be rendered inside a

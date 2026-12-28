@@ -92,8 +92,8 @@ import { ToggleGroup } from "@funstack/ui/toggle-group";
 ```
 
 Each Item flips the instant it is clicked (`aria-pressed`, `data-pressed`), carries `data-pending`
-until the save settles, and keeps the value afterwards. A rejection flips it back and reaches the
-Error Boundary around the group. The group is one Tab stop; Left / Right move between the Items.
+until the save settles, and keeps the value afterwards. A rejection flips it back and is
+reported (conventions 2.4). The group is one Tab stop; Left / Right move between the Items.
 
 ### 2.2 An exclusive group: one value or none
 
@@ -302,7 +302,7 @@ export interface ToggleGroupRootMultipleProps<V extends string = string> extends
   defaultValue?: readonly V[];
   /**
    * Runs inside the Root's transition whenever the set of pressed Items changes. Sync or async (a
-   * Server Function may be passed directly); rejections reach the nearest Error Boundary and roll
+   * Server Function may be passed directly); rejections are reported (conventions 2.4) and roll
    * the change back. `next` is the whole set as a fresh array in document order;
    * `details.added` / `details.removed` say what changed. A `setState` after your own `await` is
    * not a Transition update; wrap it in `startTransition`. Prefer a functional update keyed by
@@ -945,8 +945,8 @@ both resolve → committed [] (latest wins)
 
 ### 11.5 A toolbar `Button` with a slow action, clicked twice
 
-`Button`'s own rule (`button.md` 5 and 18): the default is `whilePending="run"`, so both runs
-execute and `data-pending` stays until both settle; with `whilePending="ignore"` the second click
+`Button`'s own rule (`button.md` 5 and 18): with `whilePending="run"` both runs
+execute and `data-pending` stays until both settle; with the default `"ignore"` the second click
 is dropped and the button renders `aria-disabled="true"` while pending. No optimistic state
 (nothing to show).
 

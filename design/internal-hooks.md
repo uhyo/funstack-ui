@@ -32,20 +32,32 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   `committed`; `pending` is the hook's own `useTransition`, or `!Object.is(committed, deferred)`.
   A part that reads `committed` needs a reason a reviewer can check: it shows nothing that may
   suspend (a no-op check, an id lookup for transition types).
-- `dispatch(next, details)` is the execution contract of 2.3. It decides the path per call,
-  from the props of the last committed render:
-  1. **Controlled, or an action prop** (and every stateless dispatch): the awaited path as it
-     always was. The own transition is entered first, with the transition types and the
-     optimistic update, and the action is called and awaited inside it. Nothing about these
-     owners changes. A component that wraps the consumer's action passes `undefined` when the
-     owner is uncontrolled and the consumer passed none (conventions 2.3, "Action prop means
-     the consumer's"): Combobox's value, the commit of Slider and NumberField
-     (`useStepCommit`), Menu's `CheckboxItem` and `RadioGroup`. What the wrapper did after the
-     action (the close of `closeOnActivate`) the part then does directly in the event, after
-     the dispatch; what it did on rejection has no case. A controlled owner keeps its wrapper:
-     it is on this path whatever is passed, and the wrapper is where a non-adopted value is
-     noticed (Combobox's text rollback).
-  2. **Uncontrolled, no action prop**: the urgent path. No transition, no optimistic update.
+- `dispatch(next, details)` is the execution contract of 2.3. It decides the path per call, in
+  the event, from the props of the last committed render and from the pending count
+  (conventions 2.3.1):
+  1. **Controlled, or an action prop** (and every stateless dispatch), **and nothing pending:
+     the transition path.** The own transition is entered first, with the transition types
+     and the optimistic update, and the action is called and awaited inside it.
+  2. **The same, and something pending: the event path.** The hook opens React's action scope
+     (a standalone `startTransition` whose async callback awaits a gate; it schedules no update,
+     so nothing renders for it), then calls the action in the event, outside any transition.
+     The scope is what lets the action set its own `useOptimistic` state there (without it
+     React logs "An optimistic state update occurred outside a transition or action"). A throw
+     closes the scope and is a rejection. **No promise returned**: the scope is closed, and
+     the value is written as on the urgent path, in both modes (a controlled parent has adopted
+     it or not, in the same batch); nothing is pending. **A promise returned**: the scope is
+     closed when it settles, and the own transition is entered with the types and the
+     optimistic update and awaits that promise; the commit and the rollback are those of the
+     transition path.
+  3. **Uncontrolled, no action prop**: the urgent path. No transition, no optimistic update.
+  A component that wraps the consumer's action passes `undefined` when the owner is
+  uncontrolled and the consumer passed none (conventions 2.3, "Action prop means the
+  consumer's"): Combobox's value, the commit of Slider and NumberField (`useStepCommit`),
+  Menu's `CheckboxItem` and `RadioGroup`. What the wrapper did after the action (the close of
+  `closeOnActivate`) the part then does directly in the event, after the dispatch. **A wrapper
+  must stay synchronous when the consumer's action is**: an `async` wrapper would return a
+  promise for every call and put a synchronous action on the awaited branch of the event
+  path. A wrapper returns a promise only when the inner call did.
   The urgent path is: advance the latest-dispatch counters (and the in-flight intent, if any
   dispatch is in flight); record the write as the urgent intent; for single-valued state
   (or `{ whole: true }`) advance the **drop epoch**, which drops the optimistic patches of
@@ -54,6 +66,13 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   below. The write is a plain `setState`: the caller must not be inside a transition scope
   (3.3), and library code never calls `dispatch` from the synchronous part of a
   `startTransition` callback.
+- **The pending count** (conventions 2.3.1) is kept where every action prop is called
+  (`callAction`): when the consumer's function returned a thenable, the count is incremented
+  and a reaction that decrements it is registered on the promise that is handed to the hook,
+  before the hook can react to it. `Form.Root` counts its submissions the same way, or by its
+  pending status when its action returned no promise. The count lives on `globalThis` under a
+  registered symbol, so every copy of the library on the page shares it. An action called as
+  a fact (3.9.1) does not go through the counting branch.
 - The **drop epoch** and the fact count (`epoch`) are two counters. Both drop optimistic
   patches, but only a fact makes `deferred` jump to `committed` (below): an urgent-path write
   that advanced the fact count would skip its own deferred render.
@@ -72,10 +91,14 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   awaited dispatch in one event changes that for that event only (measured), so no part
   relies on an order, and `useTransitionBoundary`'s `value` gate is what keeps a string
   `transition` to one view transition.
-- Errors follow 2.4: the latest dispatch's rejection is rethrown inside the transition while the
-  owner is connected (`useConnected`); a superseded one, or the latest once the owner is gone,
-  goes to `reportDropped` (`internal/action/report-dropped.ts`). The hook holds no error state, so it
-  has no ordering constraint against `useTransition` and takes no capture option.
+- Errors follow 2.4: every rejection is caught by the hook and reported, after `onReject` ran
+  for it. The report goes to the nearest `ActionErrorProvider` (conventions 2.4.3), read from
+  context at render and kept in a ref, or to `reportDropped`
+  (`internal/action/report-dropped.ts`) without one. Nothing is rethrown inside the
+  transition. The one error state the hook holds is a throw from the app's `onError`: it is
+  set with a plain `setState` and rethrown from the hook's render, while the owner is
+  connected (`useConnected`); otherwise it goes to `reportDropped`. `useActionTrigger` and
+  `Form.Root` report through the same function.
 - **The event log** (conventions 16).
   `dispatch` is the one place a request of a non-overlay state is logged: right after it has
   read its props, so that an `onEvent` that renders cannot change what this dispatch sees, and
@@ -101,22 +124,22 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   `adopt(next)` takes a browser default without a dispatch (uncontrolled Select, 3.8).
 - `dispatch(next, details, { stateless: true, onReject })` runs the action and writes no
   state (conventions 3.3.1, an invalid typed draft): no transition types, no optimistic value,
-  no uncontrolled write, not the in-flight intent, no burst entry. It counts for `pending` and,
-  as the latest dispatch, for the error routing of 2.4, but a writing dispatch still in flight
+  no uncontrolled write, not the in-flight intent, no burst entry. It counts for `pending`, but a writing dispatch still in flight
   still commits when it resolves (the uncontrolled write has its own latest-dispatch guard,
   which only writing dispatches and `adoptFact` advance). **With no action it does nothing at
   all** and returns before starting a transition (conventions 3.3.1 rule 10), controlled or
   not: a caller need not check. `onReject` (any dispatch) runs when
-  the action rejects, before the error takes its route. TextField dispatches through it
+  the action rejects, before the error is reported. TextField dispatches through it
   directly; NumberField through `useStepCommit`'s `commitStateless`, which also runs the step
   action and sends the `"dismiss"` notice of number-field.md 4.1.
 - `dispatch(next, details, { keepDraft: true, onReject, onResolve })` (conventions 2.4.2, #300):
   the action's `details` gets `keepDraft`, a third virtual property next to `event` and
   `reject`, served only with the opt-in, so every other action's `details.keepDraft` is
   `undefined`. `callAction` reads it at the settle with `reject()`: called, the action throws a
-  second frozen sentinel (`isKeptDraft`; `isHandledRejection` is true for it too, so the hook
-  swallows it as a `reject()`), and the message of the last call is in the dispatch's own
-  record (the sentinel is shared). `onReject` is told `{ keptDraft, message, latest,
+  refusal (`isKeptDraft`; `isHandledRejection` is true for it too, so the hook reports nothing),
+  and the message of the last call is in the dispatch's own record. **With the opt-in a real
+  throw or rejection becomes a kept-draft refusal that carries the error** (conventions 2.4.2:
+  a failed commit keeps the text); the hook reads the error back and reports it. `onReject` is told `{ keptDraft, message, latest,
   connected }`: `latest` is whether no later dispatch or fact superseded this one (only the
   latest one's `keepDraft()` acts, 2.4.2 item 5), `connected` whether the owner's effects are
   connected at the settle (`useConnected`): a `keepDraft()` that settles after the control
@@ -184,7 +207,10 @@ const started = run(() => action(details), () => close());   // `then` runs once
 if (!started) event.preventDefault();                        // ignored while pending (2.5.1)
 ```
 
-- `pending` is the part's own transition (`data-pending` on the button or item).
+- `pending` is the part's own transition (`data-pending` on the button or item). `run` takes
+  the same two paths as `dispatch`: inside the transition when nothing is pending, in the
+  event (inside an opened action scope) when something is. On the event path a `work` that
+  returns no promise starts no transition, and `then` runs in the event.
 - **A part without an `action` of its own does not call `run`** (4.3: a Close part, a closing
   `Menu.Item`): it calls the owner's request directly from the event, outside any transition
   scope, so an owner on the urgent path writes urgently. It shows the owner's `pending` for
@@ -192,28 +218,30 @@ if (!started) event.preventDefault();                        // ignored while pe
   the first render where the owner is not pending). `then` of a part with an `action` runs after `work`'s `await`, where
   React's transition scope has ended, so the same holds for its request.
 - `ignoreWhilePending` (default `false`: the hook's baseline is React's): `run` returns
-  `false` and starts nothing while a run is in flight, judged by the hook's synchronous
-  in-flight counter alone, not the last render's `pending` (2.5.1). The option is internal; the
+  `false` and starts nothing while a promise that `work` returned is unsettled, judged by the
+  hook's synchronous counter of such promises alone, not by a render value (2.5.1). A `work`
+  that returned no promise is never counted, whatever its transition is still loading. The
+  hook also returns `awaiting`, an urgent state that is true while that counter is not zero
+  (written after the first `await` of the transition callback, where a `setState` is an
+  ordinary update, and when the last promise settles); `aria-disabled` reads it. The option is internal; the
   public surface is the part's `whilePending` prop. The four kinds of part that have the prop
   go through `usePureTrigger({ whilePending, defaultWhilePending, openGeneration? })`
   (`internal/action/use-pure-trigger.ts`), which resolves `(whilePending ?? default) === "ignore"`
   per render, cancels an ignored activation (`runActivation`) and returns the owned pending
-  keys (`pendingProps`: `aria-disabled` and `data-pending`, 3.6). The continuous controls
+  keys (`pendingProps`: `data-pending` from `pending`, `aria-disabled` from `awaiting`, 3.6). The continuous controls
   reach `useActionTrigger` without `usePureTrigger` (through `useStepCommit`) and run every
   step.
 - `then` runs once per burst of overlapping runs: when the last run in flight settles, and only
   if the latest run resolved (it is the latest run's `then`). With one run at a time this is
-  the run's own `then` when it resolves. A rejection skips `then`; where it goes is 2.4.
+  the run's own `then` when it resolves. A rejection skips `then` and is reported (2.4).
 - `then` still runs when the part unmounted meanwhile (an overlay's close must happen even though
   the part left with the content), so the only thing that cancels it is the **open-generation
   guard**: with `openGeneration` given, the hook reads the counter when `run` is called and skips
   `then` when it has changed by the time `work` resolved, which means the user dismissed and
   re-opened the overlay while the action ran and the close belongs to the earlier open (Popover
   3.4). `Popover.Root`, `Dialog.Root` and `Menu.Root` all carry the counter.
-- React entangles transitions with a pending async action: a re-open dispatched while a run is
-  still pending commits only when the run settles **if the re-open is on the awaited path** (a
-  controlled Root, or one with an `openChangeAction`). A Root on the urgent path re-opens at
-  once (2.3 item 5). Documented per component (Popover 3.4, Menu 12).
+- A re-open dispatched while a run is still pending is not held by it: the run's promise is
+  counted (conventions 2.3.1), so the re-open takes the event path or the urgent path.
 
 ## 3.8 Native checkable inputs: the shared machinery
 

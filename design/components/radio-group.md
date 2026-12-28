@@ -162,7 +162,7 @@ export interface RadioGroupRootProps<V extends string = string>
   defaultValue?: V | null;
   /**
    * Runs inside the Root's transition whenever the checked radio changes. May be sync or async;
-   * rejections reach the nearest Error Boundary and roll the selection back.
+   * rejections are reported (conventions 2.4) and roll the selection back.
    *
    * `next` is a string for every user interaction. It is `null` only with
    * `details.reason === "platform"`, when a form reset returned the group to "nothing checked".
@@ -602,7 +602,7 @@ and must not suspend.
 Uncontrolled, `defaultValue="free"`, `valueChangeAction={async (next) => { await save(next); }}`.
 
 1. Click "Pro": `O="pro"`, DOM `"pro"`, "Pro" and Root `data-pending`, focus on "Pro".
-2. `save` rejects. The error reaches the nearest Error Boundary above `RadioGroup.Root`. The
+2. `save` rejects. The error is reported (conventions 2.4). The
    post-await `setInternal` is skipped, so `C="free"`; `O` reverts.
 3. The settle commit re-renders every Item with `checked` from `C`: react-dom writes `checked`
    from the props, so **the DOM rolls back to "Free"**. `data-pending` leaves. Focus is still on
@@ -760,7 +760,7 @@ export function ThemePicker({ theme }: { theme: string }) {
 ```
 
 The clicked radio checks at once and shows `data-pending` until the server responds; a failure
-rolls it back and reaches the Error Boundary. Function-valued props cannot be passed from a Server
+rolls it back and is reported (conventions 2.4). Function-valued props cannot be passed from a Server
 Component (not serialisable); plain values are fine.
 
 ### 11.2 Form submission with native `name`, no change action

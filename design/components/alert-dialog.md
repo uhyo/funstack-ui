@@ -219,7 +219,7 @@ export interface AlertDialogActionProps
    * The confirmed work. Runs inside this part's own transition (`data-pending` on the button),
    * then closes the dialog with `value` as `returnValue`: in library mode through the Root
    * (`openChangeAction(false)` awaited, view transition if set), in JS-free mode with
-   * `close(value)`. A rejection reaches the nearest Error Boundary above this part and leaves
+   * `close(value)`. A rejection is reported (conventions 2.4) and leaves
    * the dialog open. If the dialog was dismissed and opened again while the action ran, the
    * close is dropped. Without `action` the button only closes the dialog (read `returnValue`
    * in `openChangeAction`).
@@ -251,8 +251,8 @@ This is `Dialog.Close` with an `action`, rule for rule (`dialog.md` 3.4; convent
 | Pending | `data-pending` and `state.pending` on the Action from the click until the close commits; then also on the Trigger and Root (`dialog.md` 4.2) |
 | `whilePending` | default `"ignore"`: a second click, Enter or Space is cancelled and the button is `aria-disabled="true"` while pending. `"run"`: every click runs the action; one close, after the last run, if the latest resolved |
 | Resolves | library mode: `requestClose(event, "activate", value ?? "")`; JS-free mode: `dialog.close(value ?? "")` |
-| Rejects | nothing is dispatched; the dialog stays open, focus stays on the Action; the error goes to the nearest Error Boundary above the part |
-| `openChangeAction(false)` rejects, or a controlled parent keeps `open` | as `dialog.md` 4.3: Error Boundary above the Root; snap-back (a real veto) |
+| Rejects | nothing is dispatched; the dialog stays open, focus stays on the Action; the error is reported (conventions 2.4)|
+| `openChangeAction(false)` rejects, or a controlled parent keeps `open` | as `dialog.md` 4.3: reported (conventions 2.4), the dialog stays open; snap-back (a real veto) |
 | Stale close | dropped by the open-generation guard |
 
 **An Action with `action` renders no `commandfor` / `command`.** A native command would close
@@ -438,7 +438,7 @@ The confirm has two shapes, the two Dialog already has:
 | Before hydration | the form posts to the Server Function (React's progressive enhancement); the page is rendered again | the button does nothing (3.2) |
 | After hydration | React runs the action; the Form's watcher closes the dialog when its transition settles | the action runs in the part's transition; then the close |
 | Pending | `useFormStatus()` in the submit button, `AlertDialogFormState.pending` | `data-pending` / `state.pending` on the Action |
-| Rejection | Error Boundary; the dialog stays open | Error Boundary above the Action; the dialog stays open |
+| Rejection | reported (conventions 2.4); the dialog stays open | reported; the dialog stays open |
 | Arguments | `FormData` (hidden inputs) | a closure |
 
 Shape (a) uses a plain submit button, not `AlertDialog.Action`: the form is React's own channel
@@ -601,20 +601,10 @@ an action that catches its error and does not call it **resolves**, and a resolv
 the dialog (conventions 2.4). The message is the consumer's own markup; inside an alert dialog
 give it `role="alert"` or move focus to it if it must be announced.
 
-With an Error Boundary instead (the action lets the error through), put the boundary around the
-**Action only**:
-
-```tsx
-<AlertDialog.Cancel className="btn">Cancel</AlertDialog.Cancel>
-<ErrorBoundary fallback={<span className="dialog-error">Could not delete.</span>}>
-  <AlertDialog.Action className="btn danger" action={() => deleteProject(project.id)}>Delete</AlertDialog.Action>
-</ErrorBoundary>
-```
-
-A boundary that also wraps the Cancel replaces it with the fallback on failure, and Escape is
-then the only way out. A confirm that needs field-level or inline errors next to live buttons is
-shape (a) of section 6 with the `Form.Root` composition (`dialog.md` 8.1), whose settle close
-waits for a result without errors.
+An action that lets its error through needs nothing: the dialog stays open, the Action is
+pressable again, and the error goes to the app's `ActionErrorProvider` (conventions 2.4). A
+confirm that needs field-level or inline errors next to live buttons is shape (a) of section 6
+(`dialog.md` 8.1), whose settle close waits for a result without errors.
 
 ### 9.2 Server Component, no client code
 

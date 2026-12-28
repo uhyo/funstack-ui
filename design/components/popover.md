@@ -706,7 +706,7 @@ export interface PopoverRootProps {
    * Requests only. Awaited for `true` (the popover opens when it resolves and the content has
    * rendered) and for a `false` the user asked a part for (Trigger, Close: the popover hides
    * when it resolves, with a view transition if `transition` is set). Never called for a
-   * dismissal. May be a Server Function. Rejections reach the nearest Error Boundary above Root.
+   * dismissal. May be a Server Function. Rejections are reported (conventions 2.4).
    *
    * A `setState` placed after your own `await` is not a Transition update; wrap it in
    * `startTransition` (React limitation).
@@ -892,8 +892,8 @@ export interface PopoverCloseProps
   /**
    * Runs inside this part's own transition (`data-pending` on the button), then closes the
    * popover: in library mode through the Root (`openChangeAction(false)` awaited, view
-   * transition if set), in JS-free mode with `hidePopover()`. A rejection reaches the nearest
-   * Error Boundary above the Close part and leaves the popover open. If the popover was
+   * transition if set), in JS-free mode with `hidePopover()`. A rejection is reported
+   * (conventions 2.4) and leaves the popover open. If the popover was
    * dismissed and opened again while the action ran, the close is dropped: it belonged to the
    * earlier open. With `action` the button is no native close invoker (no `commandfor` /
    * `command`, conventions 7.3): a click before hydration does nothing. Without `action` in

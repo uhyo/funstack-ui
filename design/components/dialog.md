@@ -706,7 +706,7 @@ export interface DialogRootProps {
    * submit or settled action, a foreign close command: the dialog closes with
    * `details.returnValue` when it resolves, with a view transition if `transition` is set; a
    * controlled parent that keeps `open` vetoes it). Never called for a dismissal. May be a
-   * Server Function. Rejections reach the nearest Error Boundary above Root.
+   * Server Function. Rejections are reported (conventions 2.4).
    *
    * A `setState` placed after your own `await` is not a Transition update; wrap it in
    * `startTransition` (React limitation).
@@ -899,7 +899,7 @@ export interface DialogCloseProps
    * Runs inside this part's own transition (`data-pending` on the button), then closes the
    * dialog with `value` as `returnValue`: in library mode through the Root
    * (`openChangeAction(false)` awaited, view transition if set), in JS-free mode with
-   * `close(value)`. A rejection reaches the nearest Error Boundary above the Close part and
+   * `close(value)`. A rejection is reported (conventions 2.4) and
    * leaves the dialog open. If the dialog was dismissed and opened again while the action ran,
    * the close is dropped: it belonged to the earlier open. With `action` the button is no native
    * close invoker (no `commandfor` / `command`, conventions 7.3): a click before hydration does
@@ -1157,7 +1157,7 @@ The Popup never carries `data-pending` (it is a content region, conventions 4.3)
 
 ### 4.3 Error, rollback, veto
 
-- **`openChangeAction(true)` rejects.** The error reaches the Error Boundary nearest the Root;
+- **`openChangeAction(true)` rejects.** The error is reported (conventions 2.4);
   optimistic reverts; uncontrolled committed state was never written; the dialog never opened,
   nothing in the DOM to roll back. Caught-inside variant: resolves, commits, opens.
 - **Part-initiated `openChangeAction(false)` rejects.** The dialog is still open (nothing was
@@ -1549,7 +1549,7 @@ the form has no error at the settle commit (no non-empty entry in `errors`, hidd
 included, and an empty form-level `error`: the one predicate of field-form.md 3.7, which
 `autoReset` uses too), so "reset" and "close" never disagree; a settle with errors keeps the
 dialog open while `Form.Root` focuses the first errored field. Three outcomes: the action throws
-(the dialog stays open, the Error Boundary shows the error), returns errors (open, values kept,
+(the dialog stays open with its values, the error is reported, conventions 2.4), returns errors (open, values kept,
 first errored field focused, nothing reset), or settles clean (`Form.Root` resets, then the
 settle close through the Root with `reason: "activate"` and the submitter's `value`). The reset
 runs in the settle effect and the close commits later, so an exit animation shows the fields at
@@ -1580,12 +1580,8 @@ the dialog open again. Without the flag the Form would close the dialog the user
 re-opened. The flag is reset by the next `submit`. In every case the action still ran to
 completion; `closeOnSettle` and the flag only decide whether the Form closes afterwards.
 
-An action that throws rejects the form's transition and reaches the nearest Error Boundary; the
-watcher never sees `false` with a submitted form, so the dialog stays open. A boundary inside
-the Popup shows the error inside the dialog; a boundary above the Root replaces the dialog
-subtree, which removes the `<dialog>` from the DOM and therefore closes it (platform). React's
-automatic form reset after a successful action runs before the close; it is invisible because
-the dialog closes.
+An action that throws is caught by the `Form.Root` the part renders (conventions 2.7): the
+dialog stays open with its values and the error is reported (conventions 2.4).
 
 What this is not: an `action` prop in the conventions' sense. It is React's own form action, with
 React's own pending channel (`useFormStatus`), and the Form part only observes it. The dialog's

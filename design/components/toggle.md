@@ -24,7 +24,7 @@ called out.
 | 3 | What the element shows | Optimistic `pressed` (Toggle is both owner and trigger). `pending` from the component's own `useTransition`. No committed value is exposed on the element. |
 | 4 | Next value | `next = !optimistic`, not `!committed`, so a second click while pending reverses the first (verified). |
 | 5 | Disabled while pending | **No.** The button stays enabled; repeated clicks are latest-wins. Consumers who want it use `render` or CSS (section 6.6). |
-| 6 | Errors | Reach the nearest Error Boundary above the `Toggle`; a superseded (non-latest) dispatch's rejection is passed to `reportError` by the shared hook instead, because React would drop it (conventions 2.4, #145). Optimistic state reverts; uncontrolled committed state untouched. |
+| 6 | Errors | Rolled back and reported to the app's `ActionErrorProvider`; a superseded (non-latest) dispatch's rejection is reported too (conventions 2.4, #329). Optimistic state reverts; uncontrolled committed state untouched. |
 | 7 | ViewTransition | **No `transition` prop and no boundary**: a Toggle is a value control whose attributes are all optimistic (conventions 5.1). The flip animates with CSS on `[data-pressed]`. Every dispatch still adds the types `fsui-toggle` plus `fsui-toggle-press` / `fsui-toggle-release`, for a consumer's own `<ViewTransition>` (section 7). |
 | 8 | ARIA | `aria-pressed="true" \| "false"` only; never `"mixed"`. Native Space/Enter. Accessible name must stay stable across states. |
 | 9 | Forms | `type="button"` always; no `name`/`value` submission in v0. |
@@ -71,7 +71,7 @@ import { Toggle } from "@funstack/ui/toggle";
 
 The button flips the instant it is clicked (`aria-pressed`, `data-pressed`), shows `data-pending`
 until the save resolves, and then keeps the new value. If the save rejects, the button flips back
-and the error reaches the Error Boundary around it.
+and the error is reported (conventions 2.4).
 
 ### 2.2 Uncontrolled with a Server Function (from a Client Component)
 
@@ -257,7 +257,7 @@ export interface ToggleProps
   defaultPressed?: boolean;
   /**
    * Called with the next pressed state on every user-initiated change. Runs inside the Toggle's
-   * transition; may be sync or async. Rejections reach the nearest Error Boundary.
+   * transition; may be sync or async. Rejections are reported (conventions 2.4).
    */
   pressedChangeAction?: ChangeAction<boolean, TogglePressedChangeDetails>;
   /**
@@ -434,7 +434,7 @@ click
   └─ reject
      ├─ optimistic reverts (nothing was committed in uncontrolled mode; in controlled mode the
      │  parent did not update), so the Toggle would render aria-pressed=false
-     └─ the error propagates to the nearest Error Boundary above <Toggle>
+     └─ the error is reported (conventions 2.4)
 ```
 
 What the user sees depends on where the boundary is. A boundary that wraps only the Toggle

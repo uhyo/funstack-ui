@@ -687,7 +687,7 @@ feature and is not designed. Product-owner item 9.
 - A hold while a step transition from a slow `valueChangeAction` is pending: ticks keep
   dispatching steps (each its own run); the input follows `live`; `data-pending` stays on.
 - Two commits resolved out of order: the latest dispatched wins the uncontrolled write; the
-  older one's rejection is passed to `reportError`, not to the boundary, and causes no rollback
+  older one's rejection is reported and causes no rollback
   (conventions 2.4).
 
 ---

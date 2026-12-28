@@ -219,12 +219,8 @@ Rules:
 - parts are never *natively* disabled while pending (conventions 3.6).
 
 **`whilePending`** (conventions 2.5.1) says what a second click does while the Action's own run
-is pending. The Action is of **mixed ownership**: the `action` is the consumer's (the part's
-prop or the toast's `action.action`), the close on settle and the paused timer are the
-library's. So the default follows `closeOnActivate`: `"ignore"` while the toast closes on settle
-(the default: one Undo, one Retry, then the toast leaves), `"run"` with `closeOnActivate={false}`
-(the toast stays and the button is a user-owned trigger; add `whilePending="ignore"` for a
-Retry that must not overlap). Under `"ignore"` the second click is `preventDefault()`ed and the
+is pending. The default is `"ignore"` (#329), whatever `closeOnActivate` says: one Undo, one
+Retry at a time. Under `"ignore"` the second click is `preventDefault()`ed and the
 Action renders `aria-disabled="true"` while it shows `data-pending` (not while natively
 disabled: native `disabled` wins, conventions 1.2). Under `"run"`:
 `data-pending` on the Action and the Root and the paused timer last until every run has
@@ -242,8 +238,7 @@ has on `Menu.Item`, because it is the same contract (conventions 2.5.1): activat
 closes its container, after the part's `action` and only if the latest run resolved.
 `closeOnSettle` is `Dialog.Form`'s prop and means something else (a form submission settled
 without an error). When it rejects, the toast
-stays and the error reaches the **nearest Error Boundary above the `Toast.Action` part**, the
-part that owns the transition (conventions 2.4). A consumer who wants
+stays and the error is reported (conventions 2.4). A consumer who wants
 the failure *in the toast* catches inside the action, updates the toast and calls
 `details.reject()`:
 
@@ -261,23 +256,10 @@ action: {
 }
 ```
 
-`details.reject()` is the rejection without the boundary (conventions 2.4.1): the toast stays,
+`details.reject()` is the rejection without the report (conventions 2.4.1): the toast stays,
 `data-pending` leaves, the timer resumes, and the Action can be pressed again (a Retry). A
 caught error without it **resolves** the action, so the toast closes on settle and the "Could
 not undo" is never seen; that trap is named in the Action's docs.
-
-**Where an Error Boundary goes, for an action that lets its error through.** A boundary replaces
-everything inside it, so its place decides what the user loses:
-
-| Boundary | A failed Undo shows |
-| --- | --- |
-| around `Toast.Action`, inside the Root | the fallback instead of the button; the toast, its Title and its Close stay. **The recommended place.** |
-| around one `Toast.Root` (one per toast, in the Viewport's `children` function) | the fallback instead of that toast; the others stay |
-| around the list inside the Viewport | one fallback instead of every toast |
-| around `Toast.Viewport`, or none nearer than the app's | the region is gone, or the page is |
-
-Rethrowing after a `toast.update` is not a way to keep an updated toast: with any boundary that
-contains the toast, the fallback replaces the toast that was just updated.
 
 `details` for the Action's action is `ToastActionDetails`: `{ id }` plus the virtual `event`
 (conventions 2.2). `id` is there so an action declared inline in `toast({ … })` can update or
@@ -857,7 +839,7 @@ export interface ToastActionState { readonly pending: boolean; readonly disabled
 export interface ToastActionProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children" | "className" | "style" | "onClick"> {
   readonly action?: Action<[ToastActionDetails]>;  // default toast.action?.action
   readonly closeOnActivate?: boolean;                 // default true
-  readonly whilePending?: WhilePending;             // section 3.2: default closeOnActivate ? "ignore" : "run"
+  readonly whilePending?: WhilePending;             // section 3.2: default "ignore"
   readonly disabled?: boolean;                      // default false; the library disabled rule (below)
   readonly children?: StateValue<ReactNode, ToastActionState>; // default toast.action?.label
   // className / style / render / ref as above

@@ -418,7 +418,7 @@ fires, so an invalid form never reaches the handler on either path.
 | Who runs the action | the Form, inside its `useTransition` | react-dom's host transition | navigation |
 | `useFormStatus` | pending with `data`, `method`, `action` | pending | n/a |
 | Automatic reset | **never**; the Form resets on a settle with no errors (`autoReset`) | after every successful action (React) | n/a |
-| Errors thrown by the action | the Form's transition rejects: nearest Error Boundary above `Form.Root` | the host transition rejects: same boundary | n/a |
+| Errors thrown by the action | caught by `Form.Root`: no reset, values kept, reported (conventions 2.4) | the same | n/a |
 | `errors` and the settle edge (re-arm, focus) | yes | yes (the watcher and every Field see the edge) | n/a |
 | A `render` element's own `onSubmit` calling `preventDefault()` | cancels the submission (the Form runs nothing; React's plugin skips a prevented submit too) | same | the browser's |
 
@@ -563,7 +563,10 @@ is announced instead (3.7).
 
 ### 3.6 Repeat submissions, resets in flight, errors thrown
 
-- **A second submit while pending is not dropped.** A `useActionState` dispatch queues it after
+- **A second submit while pending is cancelled by default** (`whilePending`, default
+  `"ignore"`, conventions 2.5.1 and 2.7; #329): the submit event is `preventDefault()`ed before
+  anything starts, whether it comes from a second click, Enter in a field or `requestSubmit()`.
+  The rest of this item is `whilePending="run"`. A `useActionState` dispatch queues it after
   the first (React's action queue; conventions 2.5 names forms as the component class that uses
   it); a plain function runs concurrently and the consumer orders or guards it. The Form's
   `pending` stays true until the last settles; one settle per status edge, which for
@@ -576,14 +579,10 @@ is announced instead (3.7).
   When the result arrives, its errors are about values that changed → hidden (`suppressNext`
   promoted at the settle, 3.4), which is the right answer for a form the user just emptied, and
   they stay hidden through the next flight.
-- **The action throws** (a network failure, a thrown redirect): the Form's transition rejects
-  and the error reaches the nearest Error Boundary above `Form.Root`. Nothing is reset, no
-  settle effect runs, `pending` ends with the boundary's commit. A boundary inside the page
-  shell replaces the form; a consumer who wants the form to survive catches inside the action and
-  returns errors, which is what `useActionState` is for. This is the **latest** submission's
-  rejection while the Form is mounted and visible; a superseded submission's (a plain function
-  action run twice), or one that settles after the Form unmounted or was hidden, goes to
-  `reportError` (`reportDropped` / `useConnected`, conventions 2.4).
+- **The action throws** (a network failure): `Form.Root` catches it. Nothing is reset, no
+  settle effect runs, no focus moves, the values stay, and the error is reported (conventions
+  2.4), whichever submission it was. A consumer who wants the message in the form returns
+  errors instead, which is what `useActionState` is for.
 - **The action redirects** (a framework `redirect()` throws a special error): same as above from
   the Form's point of view; the framework's boundary handles it.
 - **Children suspend after the settle** (the result re-renders a suspending list): the settle
@@ -649,8 +648,9 @@ Rules:
 8. No `transition` prop (section 9). The part appears in the settle's commit and animates with
    CSS `@starting-style`.
 
-An action that **throws** is still the Error Boundary's (3.6). `error` is for a failure the
-action caught and returned.
+An action that **throws** is reported to the app (3.6, conventions 2.4), which can only show
+it as a generic message. `error` is for a failure the action caught and returned, shown in
+the form.
 
 ## 4. Props and types
 

@@ -414,11 +414,11 @@ The value is written when `valueCommitAction` resolves, and only for the latest 
 one a valid commit resolved for. A save that fails never changes it. What the field shows
 afterwards is the action's choice (conventions 2.4, 2.4.1, 2.4.2):
 
-| The action | The field shows | `data-unsaved` | Error Boundary |
+| The action | The field shows | `data-unsaved` | Reported (conventions 2.4) |
 | --- | --- | --- | --- |
 | calls `details.keepDraft()` | the text the user typed, as a kept draft | yes | no |
 | calls `details.reject()` | the saved text | no | no |
-| throws or rejects | the saved text (the boundary replaces the field) | no | yes: the latest commit, while the field is mounted and visible; a superseded one goes to `reportError` |
+| throws or rejects | the text the user typed, as a kept draft | yes | yes |
 
 Rolling a number back costs the user a few digits. Rolling text back can cost a paragraph, so
 **the docs show `keepDraft()` first**, next to the first example, and `reject()` as the choice

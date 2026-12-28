@@ -32,7 +32,7 @@ is a request**, `completeAction`, run in a transition with `data-pending`.
 | 1 | One input | `OTPField.Input` is a single `<input type="text" autocomplete="one-time-code">` that covers the whole field with transparent text. The boxes are `OTPField.Slot` spans drawn from the input's text, `aria-hidden`. Not N inputs (section 2). |
 | 2 | Anatomy | `OTPField.Root` (`div`, owns state), `OTPField.Input` (`input`), `OTPField.Slot` (`span`, explicit `index`). No `Label` part: a `<label for>`, `Field.Label` or `aria-label` names the one input. No hidden input. |
 | 3 | The text is a fact | `value` / `defaultValue` / `onValueChange` (`UrgentChangeHandler`): the urgent lane of conventions 2.6, as Combobox's `inputValue`. No `valueChangeAction`: a keystroke cannot be held or rolled back. |
-| 4 | Completion is a request | `completeAction(value, details)` runs in the Root's transition each time an edit leaves the value complete: awaited, `data-pending` on Root and Input, a rejection goes to the Error Boundary. Nothing is rolled back (the code stays typed), and the field is never disabled while pending. |
+| 4 | Completion is a request | `completeAction(value, details)` runs in the Root's transition each time an edit leaves the value complete: awaited, `data-pending` on Root and Input, a rejection is reported (conventions 2.4). Nothing is rolled back (the code stays typed), and the field is never disabled while pending. |
 | 5 | The filter | Every `input` event is normalised: characters outside `charset` are dropped (so a pasted `123 456` or `123-456` is `123456`), the text is cut to `length`, and typing over a filled position **replaces** it. The browser performs the edit; the library rewrites the result. No `maxlength` (it would cut a paste before the filter sees it). |
 | 6 | Forms | The input is the form control: `name`, `form`, `required` and a derived `pattern` on the one element, so `FormData`, reset and constraint validation are native. `submitOnComplete` calls `form.requestSubmit()` on completion. |
 | 7 | In a Field | The Input registers itself through `useFieldControl` exactly as `Field.Control` does: labelable, its own validity element. **Not a NumberField-like two-input model**: the visible text is the form value (section 7). |
@@ -305,7 +305,7 @@ The contract is conventions 2.3 with these particulars:
   always runs: there is no `whilePending` prop, because `"ignore"` would drop what the user
   typed. Runs are concurrent; an action that must not act on a stale code compares it with
   the current one after its `await`.
-- **Errors.** A rejection reaches the nearest Error Boundary (conventions 2.4). A wrong code is
+- **Errors.** A rejection is reported (conventions 2.4). A wrong code is
   not an error: the action resolves and the consumer shows the message.
 - **`submitOnComplete`** calls `requestSubmit()` on the Input's form right after dispatching
   `completeAction` (which it does not await), in the same event. Inside a Field it first asks

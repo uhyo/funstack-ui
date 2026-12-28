@@ -565,9 +565,8 @@ Worth one browser check during implementation (`memo/architect/accordion-notes.m
 
 ### 4.3 Error, rollback, veto
 
-Unchanged from the conventions: a rejected action reaches the Error Boundary nearest the Root
-(a superseded one, an older action when a newer dispatch exists, is passed to `reportError`
-instead, conventions 2.4);
+Unchanged from the conventions: a rejected action is rolled back and reported (a superseded one is reported too and rolls
+nothing back, conventions 2.4);
 optimistic state reverts; uncontrolled committed state was never written for it. In both cases the
 `open` attribute never changed, so there is nothing to revert in the DOM. The one DOM-side
 rollback is the platform path (2.3): a find-in-page open that the parent refuses is closed by the
@@ -850,8 +849,8 @@ Setup: exclusive, uncontrolled, `defaultValue={null}`, `valueChangeAction={async
    on the Item, this transition-lane commit is the one the ViewTransition animates), `data-pending`
    gone, Panel `state.open` true. The earlier `data-open` flip on the Trigger was a sync-lane
    commit: CSS only.
-2. **Action rejects.** Same as 1 until the rejection. The error propagates to the Error Boundary
-   nearest the Root; optimistic `{a}` reverts; `setInternal` never ran; the `<details>` never
+2. **Action rejects.** Same as 1 until the rejection. The error is reported (conventions 2.4);
+   optimistic `{a}` reverts; `setInternal` never ran; the `<details>` never
    opened, so there is no DOM to roll back. Caught-inside variant: resolves, commits `"a"`.
 3. **Overlapping clicks on two items, exclusive.** A open (committed). Click B: `next = "b"`,
    optimistic `{b}`; A and B both `data-pending`, A loses `data-open`, B gains it. Before B's

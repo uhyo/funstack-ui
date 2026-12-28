@@ -712,7 +712,7 @@ No announcement is built in. Toggling changes `aria-selected` on the element
    listbox was open throughout.
 3. **A save rejects.** As 2, but Ham's save rejects after Olive's resolved: `V=["olive"]`; Ham
    loses `data-selected`, the Trigger reads "Olive". Ham's rejection was superseded and goes to
-   `reportError`; had it been the only dispatch, it would reach the Error Boundary above the
+   `reportError`; had it been the only dispatch, it would be reported the same way; nothing reaches the Error Boundary above the
    Root. Focus and the active option do not move.
 4. **Toggle off and Escape while pending.** Space on a selected option: `removed: [value]`,
    `aria-selected="false"`, `data-pending`. Escape: the listbox closes at once (a fact); the

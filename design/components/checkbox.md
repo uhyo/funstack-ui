@@ -384,7 +384,7 @@ click (browser: checked=true, indeterminate=false) → onChange → dispatch(tru
   optimistic reverts → checked=false; pending false → indeterminate && !pending → true
   settle commit:         checked={false} written by React; data-indeterminate; layout effect:
                          el.indeterminate = true → :indeterminate matches again
-  error → nearest Error Boundary (or, caught inside, the box stays mounted and shows mixed)
+  error → reported (conventions 2.4); the box stays mounted and shows mixed
 ```
 
 **Parent recomputes in the sync prefix (local state):** `indeterminate` becomes `false` in the

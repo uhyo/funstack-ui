@@ -416,7 +416,7 @@ export interface HoverCardRootProps {
    * Requests only. Awaited for `true` when the user shows interest: the card appears when it
    * resolves and the content has rendered. Called with `false` only to cancel an open that has
    * not appeared yet (the user moved on). Never called for the close of a shown card. May be a
-   * Server Function. Rejections reach the nearest Error Boundary above Root.
+   * Server Function. Rejections are reported (conventions 2.4).
    */
   openChangeAction?: ChangeAction<boolean, HoverCardOpenChangeDetails>;
   /**
@@ -580,10 +580,8 @@ designs will leave it unstyled.
 - **A fact while a request is in flight** cannot happen for the open (nothing is shown; the
   cancel is a superseding request). A superseded action that later rejects goes to
   `reportError` (conventions 2.4).
-- **`openChangeAction(true)` rejects**: the Error Boundary above Root, which takes the link
-  with it. A preview that fails must not remove the link, so the docs show the two safer
-  shapes: catch inside the action, or load in the content and put an Error Boundary **inside**
-  the Popup (section 5).
+- **`openChangeAction(true)` rejects**: reported (conventions 2.4); nothing is shown and the
+  link stays.
 - **`onOpenChange` throws or rejects**: `reportError`.
 - **Controlled veto of an open**: snap-back of the Trigger's `data-open`; nothing appears.
 - **Controlled refusal of a close**: the card is re-shown at once without moving focus

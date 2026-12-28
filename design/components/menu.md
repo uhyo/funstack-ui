@@ -316,11 +316,11 @@ wins.
 the action runs with `data-pending` and the menu stays.
 
 **`whilePending`** (conventions 2.5.1) says what a second activation (click, Enter, Space)
-does while the item's own action is pending. An Item is of **mixed ownership**: the `action` is
-the consumer's, the close after it is the library's, so the default follows `closeOnActivate`:
-`"ignore"` when the menu closes after the action, `"run"` for a keep-open item. Under
+does while the item's own action is pending. The default is `"ignore"` (#329), whatever
+`closeOnActivate` says; it applies only while a promise the action returned is unsettled, so a
+synchronous keep-open item (a zoom step) runs on every activation. Under
 `"ignore"` the activation is dropped (the event is `preventDefault()`ed) and the item renders
-`aria-disabled="true"` while it shows `data-pending`; `data-disabled` and `state.disabled` are
+`aria-disabled="true"` meanwhile; `data-disabled` and `state.disabled` are
 unaffected, and the part is never natively disabled while pending. Navigation is unaffected
 too: the arrows, Home / End and typeahead never skip disabled items (APG: disabled items are
 focusable; 5 and 5.3), so a pending item is an ordinary item for them; the one place that reads
@@ -360,8 +360,6 @@ still an enabled item for the open focus.
   own is in flight to ignore, and a second activation is a no-op (conventions 2.3 item 8).
 - `CheckboxItem` and `RadioItem` get **no** `whilePending`: state owners, latest intent wins.
 
-The alternative, a fixed `"ignore"` whatever `closeOnActivate` says, is one line simpler in the
-props table and makes the keep-open counter item need `whilePending="run"`.
 
 ### 2.4 Requests and facts: which cause goes where
 
@@ -562,7 +560,7 @@ export interface MenuItemProps
   /**
    * Runs inside this item's own transition (`data-pending` on the item). May be a Server
    * Function (`details.event` is virtual, conventions 2.2). A rejection leaves the menu open and
-   * reaches the nearest Error Boundary above the item. With no `action`, activation only closes.
+   * is reported (conventions 2.4). With no `action`, activation only closes.
    */
   action?: Action<[details: MenuItemActionDetails]>;
   /** Close the whole menu once `action` settles. Default `true`. */

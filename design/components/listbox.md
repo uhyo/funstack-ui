@@ -306,7 +306,7 @@ As MultiSelect (multi-select.md B.10), with the List in the place of the Trigger
 1. **A toggle with a slow action.** Click "Bo": `aria-selected="true"` at once, `data-pending`
    on Bo and on the List. Click "Cy" before it resolves: a second dispatch on top; both pending.
    Bo's action rejects: Bo rolls back, Cy stays (the patch reducer replays), the error goes to
-   the nearest error boundary unless `details.reject()` handled it (conventions 2.4).
+   the app's `ActionErrorProvider` unless `details.reject()` handled it (conventions 2.4).
 2. **Options that load.** The List mounts with a `Status` as the Suspense fallback:
    `aria-busy`, the List is the Tab stop. The user Tabs in: focus stays on the List. The
    options arrive: focus moves to the entry option in that commit (17.4 rule 4).

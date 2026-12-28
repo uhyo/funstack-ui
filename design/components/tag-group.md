@@ -161,7 +161,7 @@ While a value is in the removing set its `Tag` renders nothing. So:
   parent that does not adopt a value (conventions 3.1).
 - **The action rejects.** The tag shows again, in its place, with its content remounted. The
   error is routed as every action's (conventions 2.4): the latest removal's error goes to the
-  nearest error boundary, that of a removal superseded by a later one to `reportError`, and
+  app's `ActionErrorProvider` (conventions 2.4), that of a removal superseded by a later one too, and
   `details.reject()` routes nothing. Focus does not move back to it (17.5 rule 3).
 - **Overlapping removals** are independent dispatches (conventions 2.5): each hides its own tag,
   and one rejection brings back only its own. React entangles the overlapping actions, so the

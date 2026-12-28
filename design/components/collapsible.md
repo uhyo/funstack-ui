@@ -189,8 +189,7 @@ fragment matching closed content, a click before hydration, and a consumer's DOM
 - Once the Root is no longer pending, a layout effect re-applies the committed value to
   `details.open` (a recorded write). So the content the browser revealed stays visible while the action runs; a
   controlled parent that does not adopt it closes it again when the transition ends. A rejection
-  of the latest dispatch goes to the Error Boundary (which replaces the Root); a superseded
-  rejection goes to `reportError` and the DOM follows the later dispatch.
+  is reported (conventions 2.4); after a superseded one the DOM follows the later dispatch.
 
 These are requests, not facts: the DOM is the optimistic state and restoring it is cheap
 (conventions 2.1, 3.5 "residual browser paths"). The Collapsible therefore has **no
@@ -314,8 +313,7 @@ harmless make the action idempotent (conventions 2.5).
 
 ### 4.2 Error, rollback, veto
 
-As the conventions say (2.4): the latest dispatch's rejection reaches the Error Boundary nearest
-the Root, a superseded one goes to `reportError`; optimistic state reverts; uncontrolled
+As the conventions say (2.4): every rejection is reported; optimistic state reverts; uncontrolled
 committed state was never written. The `open` attribute never changed for a click, so there is
 no DOM to roll back. The one DOM-side rollback is the platform path (2.2). A controlled parent
 that does not adopt is the same snap-back without an error.

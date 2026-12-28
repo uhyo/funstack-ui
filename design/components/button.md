@@ -26,9 +26,9 @@ Moved to `design/CHANGELOG.md` (part "button.md"). Not part of the contract: the
 | --- | --- | --- |
 | 1 | Anatomy | One plain component, `Button` (`@funstack/ui/button`), a `<button type="button">` by default; `render` allowed (`<a href>` included). No parts, no `.Root`. |
 | 2 | Action | Bare `action(details)` in the Button's own transition through `useActionTrigger` (conventions 3.4). `data-pending` / `state.pending` while it runs. Without `action` the Button is a plain native button (a `formAction` submitter, an Invoker Command, a link). |
-| 3 | Re-entry | The prop **`whilePending`** (`"run"` \| `"ignore"`, section 18). Default **`"run"`**: every activation runs, nothing is cancelled. With `"ignore"`, a click, Enter or Space while the Button's own `action` (or its own `formAction` submission) is in flight starts nothing and is `preventDefault()`ed, so a link does not navigate, a form does not submit and a command does not run twice. The guard is the Button's **own synchronous in-flight counter only** (section 5.2; the rendered `pending` is not a guard source). |
-| 4 | AT state while pending | Under `whilePending="ignore"`: `aria-disabled="true"` (owned), `data-disabled` **not** set, `state.disabled` unchanged. Under `"run"`: nothing. Never native `disabled`, never `inert`, no `aria-busy`, no announcement. |
-| 5 | Library-wide rule | Every pure trigger has `whilePending`; the default follows who owns the action (conventions 2.5.1): `"run"` for `Button`, `"ignore"` for `Dialog.Close` / `Popover.Close`, `closeOnActivate ? "ignore" : "run"` for `Menu.Item` and `Toast.Action` (sections 16 and 18.4). `Form.Submit` has no guard (section 6.4). |
+| 3 | Re-entry | The prop **`whilePending`** (`"run"` \| `"ignore"`, section 18). Default **`"ignore"`** (#329): a click, Enter or Space while a promise the Button's own `action` returned (or its own `formAction` submission) is unsettled starts nothing and is `preventDefault()`ed, so a link does not navigate, a form does not submit and a command does not run twice. The guard is the Button's **own synchronous in-flight counter only** (section 5.2; the rendered `pending` is not a guard source). |
+| 4 | AT state while pending | Under `whilePending="ignore"`, while a promise of the action is unsettled (not while a synchronous action's content loads, conventions 2.5.1): `aria-disabled="true"` (owned), `data-disabled` **not** set, `state.disabled` unchanged. Under `"run"`: nothing. Never native `disabled`, never `inert`, no `aria-busy`, no announcement. |
+| 5 | Library-wide rule | Every pure trigger has `whilePending`, default `"ignore"` (conventions 2.5.1; sections 16 and 18.4). `Form.Submit` has no guard of its own: the form's is `Form.Root whilePending` (section 6.4). |
 | 6 | `type` | Default `"button"`; `"submit"` when `formAction` is given. The Button's own `type` prop wins (`"submit"` / `"reset"` allowed); the computed value is owned on a `<button>` and on a **component** `render` element (assumed to render a `<button>`; library-wide in `rendersButton`), and omitted only for a host element of another tag (`<a href>`). `action` with a submitting `type` warns in development. |
 | 7 | `formAction` | First-class pass-through with **per-submitter pending**: latched once `useFormStatus().pending && status.action === <the function this Button submitted with>` has rendered, held until the form status is idle (6.2, #154). `action` and `formAction` together is a development error. Progressive enhancement is React's (a Server Function submits before hydration). |
 | 8 | `disabled` | Native `disabled` (owned) plus `data-disabled`, like `Dialog.Close` / `Form.Submit`. `focusableWhenDisabled` renders `aria-disabled="true"` instead (Base UI's name); it is implied `true` inside a `Toolbar.Root` (APG Toolbar). A host element of another tag (`<a href>`) and a component `render` whose click only the Button's handler acts on take the same `aria-disabled` branch (native `disabled` means nothing on a link and would expose an enabled link to AT). A component or host `<input>` `render` whose click the browser also acts on (a submit or reset `type`, the `formAction` default, `commandfor` / `popoverTarget`; with or without `action`) keeps native `disabled`, the only thing that stops it before hydration (conventions 1.2). Never dispatches either way; a disabled link does not navigate. Native `disabled` wins over the pending `aria-disabled`. |
@@ -80,7 +80,7 @@ export function SaveButton({ draft }: { draft: Draft }) {
 
 While `api.save` runs the button has `data-pending=""` and `aria-disabled="true"`, keeps focus,
 and a second click, Enter or Space does nothing. When the promise settles the attributes go,
-and a rejection reaches the nearest Error Boundary above the Button. A consumer who wants an
+and a rejection is reported (conventions 2.4). A consumer who wants an
 inline error catches inside the action (conventions 2.4), which the library counts as success:
 
 ```tsx
@@ -236,12 +236,12 @@ export interface ButtonProps extends Omit<
 > {
   /**
    * Runs inside this Button's own transition on click, Enter or Space (`data-pending` meanwhile).
-   * Sync or async; may be a Server Function. A rejection reaches the nearest Error Boundary above
-   * the Button. A further activation while it is pending runs as well, unless
-   * `whilePending="ignore"` (section 18). Not combinable with `formAction` (development error).
+   * Sync or async; may be a Server Function. A rejection is reported (conventions 2.4).
+   * A further activation while its promise is unsettled is ignored, unless
+   * `whilePending="run"` (section 18). Not combinable with `formAction` (development error).
    */
   action?: Action<[details: ButtonActionDetails]>;
-  /** `"run"` (default) or `"ignore"`: section 18.1, conventions 2.5.1 (#146). */
+  /** `"ignore"` (default) or `"run"`: section 18.1, conventions 2.5.1 (#146, #329). */
   whilePending?: WhilePending;
   /**
    * React's `formAction`: a function (a Server Function, a `useActionState` dispatch, a client
@@ -376,8 +376,8 @@ CSS hooks next to the attributes: `:focus-visible`, `:hover`, `:active` (platfor
 ## 5. Pending and re-entry
 
 Which activations run while the Button is pending is the prop `whilePending` (section 18). The
-default is `"run"`: every activation runs, nothing is cancelled, no `aria-disabled` while
-pending. 5.2 and 5.3 describe `whilePending="ignore"`.
+default is `"ignore"`, and it applies only while a promise the action returned is unsettled: a
+synchronous action is never ignored (conventions 2.5.1). 5.2 and 5.3 describe it.
 
 ### 5.1 The click handler
 
@@ -464,8 +464,8 @@ hears "unavailable" rather than nothing.
 
 ### 5.4 Counting every click
 
-With the default `whilePending="run"` every click runs the action, also while an earlier run is
-pending (section 18.2). An action that does not await its work
+A synchronous action runs on every click. An async one does with `whilePending="run"`, also
+while an earlier run is pending (section 18.2). An action that does not await its work
 (`action={() => { void increment(); }}`) is still the spelling for "the UI must not wait"
 (conventions 2.3 item 5): pending ends at once. An ordered, result-threaded sequence is
 `useActionState` (React's queue), passed as `formAction` or called from the action.
@@ -839,11 +839,11 @@ defaults are in 18.4 and conventions 2.5.1.
 
 | User | What `run` wraps | Pure trigger? | `whilePending` |
 | --- | --- | --- | --- |
-| `Button` | its `action` | yes | prop, default `"run"` |
+| `Button` | its `action` | yes | prop, default `"ignore"` |
 | `Dialog.Close` | `action`, then the close | yes | prop, default `"ignore"` |
 | `Popover.Close` | `action`, then the hide | yes | prop, default `"ignore"` |
-| `Menu.Item` | `action`, then the menu close | yes | prop, default `closeOnActivate ? "ignore" : "run"` |
-| `Toast.Action` | `action`, then the toast close | yes: an Undo / Retry / View run twice is a duplicate side effect | prop, default `closeOnActivate ? "ignore" : "run"` |
+| `Menu.Item` | `action`, then the menu close | yes | prop, default `"ignore"` |
+| `Toast.Action` | `action`, then the toast close | yes: an Undo / Retry / View run twice is a duplicate side effect | prop, default `"ignore"` |
 | `Slider.Root` (`runStep`) | each step's `valueChangeAction` | **no**: a continuous control dispatches one step per pointer move or key press and every step must run (conventions 2.1, 10.1 "Continuous control"); the hook is used for per-step `pending` and superseded-rejection reporting (`reportError`, conventions 2.4) only | none: every step runs |
 | `NumberField.Root` (`runStep`) | each step's `valueChangeAction` (press-and-hold) | **no**, as Slider | none: every step runs |
 
@@ -1006,28 +1006,29 @@ export interface ButtonProps /* … */ {
    * submission) is pending. `"run"`: it runs as well; the Button shows `data-pending` until
    * every run has settled. `"ignore"`: it starts nothing, its default action is cancelled (no
    * second submit, navigation or command), and the Button renders `aria-disabled="true"` while
-   * pending. Use `"ignore"` for an action that must not run twice (Save, Pay, Delete).
+   * a promise of the action is unsettled. Use `"run"` for an async action that must run on
+   * every activation (a queue). A synchronous action is never pending in this sense.
    *
-   * @defaultValue `"run"`
+   * @defaultValue `"ignore"`
    */
   whilePending?: WhilePending;   // "run" | "ignore", conventions 2.5.1 and 9.4
 }
 ```
 
 ```tsx
-<Button action={async () => { await incrementOnServer(); }}>+1</Button>   // counts every click
-<Button action={save} whilePending="ignore">Save</Button>                 // one save at a time
-<Button formAction={publish} whilePending="ignore">Publish</Button>       // one submission at a time
+<Button action={save}>Save</Button>                                       // one save at a time
+<Button action={() => setCount(count + 1)}>+1</Button>                    // synchronous: every click runs
+<Button action={enqueueJob} whilePending="run">Add job</Button>           // async, every click runs
+<Button formAction={publish}>Publish</Button>                             // one submission at a time
 ```
 
-Why Button's default is `"run"`: Button is the fully user-owned trigger; the library does
-nothing on a click but run the consumer's function, so it has no ground for a policy on how
-often (conventions 2.5.1). It is also what React's `useTransition` and `<button formAction>` do.
-The cost is stated plainly: **a double click on an unguarded Save runs the save twice**. The docs lead the Save example with `whilePending="ignore"`.
+Why the default is `"ignore"` (#329): a double click on a Save must not save twice, and nobody
+should need a prop for that. What wants every click is mostly synchronous, and a synchronous
+action is never ignored (conventions 2.5.1).
 
 ### 18.2 Behaviour by value
 
-| | `"run"` (default) | `"ignore"` |
+| | `"run"` | `"ignore"` (default) |
 | --- | --- | --- |
 | Second click, Enter, Space while pending | runs `action` again, in the same transition hook | starts nothing |
 | The click's default action (link navigation, `command`, the `formAction` submission) | not touched by the Button | `preventDefault()`ed |
@@ -1035,8 +1036,8 @@ The cost is stated plainly: **a double click on an unguarded Save runs the save 
 | `aria-disabled="true"` from pending | **never** | exactly while `data-pending`, unless natively disabled (native `disabled` wins) |
 | `data-disabled`, `state.disabled` | the `disabled` prop only | the `disabled` prop only |
 | Two runs in flight | yes | never |
-| An older run rejects | `reportError`, once (conventions 2.4) | unreachable |
-| The latest run rejects | Error Boundary above the Button, after older runs settled | Error Boundary above the Button |
+| An older run rejects | reported, once (conventions 2.4) | unreachable |
+| The latest run rejects | reported (conventions 2.4) | reported |
 | Guard source | none | the in-flight counter (5.2), or `formPending` for a function `formAction` |
 
 The click handler is 5.1; `aria-disabled` is

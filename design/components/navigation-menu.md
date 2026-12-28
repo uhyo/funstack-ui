@@ -425,7 +425,7 @@ Library mode follows Popover 4 and 5 unchanged:
      `fsui-navigation-menu-close` is unaffected by the extra type.
 
    In JS-free mode the Link hides the panel in the click itself.
-4. **`openChangeAction` rejects**: the error reaches the nearest Error Boundary above the Item;
+4. **`openChangeAction` rejects**: the error is reported (conventions 2.4);
    the panel keeps its previous state (conventions 2.4).
 
 In JS-free mode nothing suspends on open: the content is part of the page and streams with it.

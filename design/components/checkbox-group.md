@@ -152,7 +152,7 @@ export function Toppings({ order, all }: { order: string[]; all: { id: string; n
 ```
 
 Each click checks the box at once, marks it and the Root `data-pending` until the server
-responds, and rolls it back on failure (the error reaches the nearest Error Boundary). `details`
+responds, and rolls it back on failure (the error is reported, conventions 2.4). `details`
 is serialisable (`{ reason, added, removed }`; `event` is virtual, conventions 2.2), so the Server
 Function is passed directly.
 
@@ -335,7 +335,7 @@ export interface CheckboxGroupRootProps<V extends string = string>
   defaultValue?: readonly V[];
   /**
    * Runs inside the Root's transition whenever the set of checked boxes changes. May be sync or
-   * async (also a Server Function); rejections reach the nearest Error Boundary and roll the
+   * async (also a Server Function); rejections are reported (conventions 2.4) and roll the
    * change back. `next` is the whole set as a fresh array in document order; `details.added` /
    * `details.removed` say what changed. A `setState` after your own `await` is not a Transition
    * update; wrap it in `startTransition`. Prefer a functional update keyed by `added` / `removed`
@@ -604,7 +604,7 @@ renders committed state in the DOM, but Items and the Parent compare against it.
   History: until #150 the latest dispatch's `next` was committed and this section called that
   "correct by construction". It was not: `next` is computed from the intended set, so it
   contains earlier in-flight clicks even when their actions later reject (B's action is called
-  with `[a, b]`). The Error Boundary that a superseded rejection reached until #145 hid the
+  with `[a, b]`). The Error Boundary that a rejection reached until #329 hid the
   wrong value.
 - The action's `next` therefore can be ahead of what the group commits. Persist the patch (2.6).
 - A **form reset** inside a burst replaces the value whole (5.2), then later resolved patches
@@ -901,7 +901,7 @@ Notation: `C` committed set, `O` optimistic set, `P` Root pending, DOM = checked
 
 ### 10.2 Rejection (DOM rolls back, Parent returns to mixed)
 
-Same, `save` rejects: the error reaches the nearest Error Boundary above the Root; `C` unchanged;
+Same, `save` rejects: the error is reported (conventions 2.4); `C` unchanged;
 `O` reverts; every Item re-renders with `checked` from `C`, react-dom writes the DOM back; the
 Parent re-renders mixed and the hook re-applies `el.indeterminate = true`. Focus stays on "Ham".
 Controlled "update on success" is identical; a consumer who catches inside gets a resolved action

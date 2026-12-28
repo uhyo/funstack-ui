@@ -218,7 +218,7 @@ export interface SelectRootProps<V extends string = string>
   defaultValue?: V;
   /**
    * Runs inside the Root's transition whenever the selected option changes. May be sync or
-   * async; rejections reach the nearest Error Boundary and roll the selection back.
+   * async; rejections are reported (conventions 2.4) and roll the selection back.
    * In engines whose closed select changes the value on every arrow press (Firefox, Safari with
    * native appearance), every press dispatches; the latest dispatch wins (section 9.4).
    * A `setState` after your own `await` is not a Transition update; wrap it in `startTransition`.
@@ -735,7 +735,7 @@ value and must not suspend.
 
 Uncontrolled, `defaultValue="apple"`, `valueChangeAction={async (next) => { await save(next); }}`.
 Pick "Banana": `O="banana"`, DOM `"banana"`, button shows Banana, `data-pending`. `save` rejects:
-the error reaches the nearest Error Boundary above `Select.Root`; `C` stays `"apple"`; `O`
+the error is reported (conventions 2.4); `C` stays `"apple"`; `O`
 reverts; the settle commit renders `value="apple"` and react-dom's `updateOptions` selects Apple:
 **the DOM and the button roll back**. Nothing is announced (no focus move); consumers with slow,
 failure-prone saves add an `aria-live` region.

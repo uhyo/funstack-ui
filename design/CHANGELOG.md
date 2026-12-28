@@ -25975,3 +25975,156 @@ and 6.
   cancels a click in a popup inside it, a field in a popup in an option takes focus, a press in a
   popup in a chip does not focus the Input, and the text of a popup is not part of its item's.
   In a shadow root the Grid reads focus and ids from that root.
+
+## 2026-12-28, #329: good by default (accepted; not implemented yet)
+
+Decided by the user after two rounds of prototypes (branch `proto/329`; the measurements, the
+options not taken and the trial tables are in `memo/architect/329-notes.md`). The design is
+accepted. Amended: `docs/vision.md` principles 2 and 3; conventions Decisions row 2, 2.3 (the
+opening, items 1 to 3 and 5), new 2.3.1, 2.4 (rewritten), 2.4.1, 2.4.2, new 2.4.3, 2.5, 2.5.1,
+2.6, 2.7, 3.3.1 rules 6 and 7, 4.3; `internal-hooks.md` 3.4; `overlay-open-state.md` 3.9.1,
+3.9.4, 3.9.5, 3.9.9, 3.9.10, 3.9.12, 3.9.13, 3.9.14, 3.9.18; `testing.md` 10.1; and the
+contract statements of 23 component documents (the rejection route, the `whilePending`
+default). The walkthroughs of the component documents that describe the old routes step by
+step are amended with the step that changes the code (plan below); until then the conventions
+win, as always.
+
+### Decisions
+
+- **(d): a transition unless something would hold it.** A dispatch with an action runs in the
+  component's transition while nothing the library awaits is pending, and in the event (its
+  state updates ordinary, a returned promise awaited) while something is. Chosen over (b),
+  always in the event: (b) made the most common interactions fall back until the app learned
+  `useDeferredValue` (5 of the 25 interactions that were good in trial app 12 got worse; none
+  under (d)). Chosen over (a), an `onXChange` handler next to every action: about 20 props and
+  a rule for choosing between them. (d) fixes less than (b) plus its rule: a label that must
+  change before content loads still needs the app's `useOptimistic` when nothing is pending.
+- **"d2" not taken**: counting a library transition that is still loading puts the second of
+  two quick sorts on the event path, with a fallback.
+- **The pending count is the library's own, one number per page** (conventions 2.3.1).
+  `navigation.transition` is not read: measured in Chromium and Firefox, it is set during a
+  plain intercepted navigation while a React transition commits in 12 ms, and FUNSTACK Router
+  1.6.0 awaits loaders in its intercept handler but starts an async transition only for a
+  route action (read from its source). Not taken either: a probe transition (its `isPending`
+  is known only after a render, and Enter or Space leave no time between the probe and the
+  dispatch), and React's internal hook for finished transitions (private).
+- **A failed action never removes the app.** Rolled back, reported to `ActionErrorProvider`;
+  without one, `reportError` and a development warning; a throwing `onError` is the opt-in to
+  an Error Boundary. The three routes of the old 2.4 (latest to the boundary, superseded and
+  gone owners to `reportError`) are one route. Separate from `EventLogProvider`.
+- **A failed commit of TextField or NumberField keeps the typed text.** `keepDraft(message)`
+  stays for the Field message, `reject()` for text that must not stay.
+- **`whilePending` defaults to `"ignore"` on every part that has it, and `Form.Root` gets
+  it.** "Ignore" applies only while a promise the action returned is unsettled, so a
+  synchronous action is never ignored, and `aria-disabled` no longer follows `data-pending`.
+- **One callback is enough for an overlay.** `openChangeAction` alone is told facts; a
+  controlled Root with `onOpenChange` alone is told a part's open. `onOpenChange` stays;
+  whether to deprecate it is decided after the next trial.
+- **`Dialog.Form`, `Drawer.Form`, `AlertDialog.Form` render a `Form.Root`** when `action` is a
+  function.
+
+Where the written design goes beyond what was prototyped or approved (for the team lead):
+
+1. `whilePending` is `"ignore"` also for `Menu.Item` and `Toast.Action` with
+   `closeOnActivate={false}` (they were `"run"`). One default, and the "default follows who
+   owns the action" rule is deleted.
+2. `ActionErrorInfo` is `{ component, scope }`; the prototype had `component` only.
+3. A fact told to `openChangeAction` is reported to the `ActionErrorProvider` when it throws
+   (it is an action prop), and its `details.reject()` warns in development. The prototype
+   called it through `callAction`, which also counted its promise; the design does not count
+   it.
+4. `aria-disabled` under `"ignore"` is an urgent state of its own, not `data-pending`.
+5. The development message for the event path, and the development error for a
+   `useActionState` dispatch, are new (not prototyped).
+6. An uncontrolled Root with `onOpenChange` alone still hears closes only. Telling it opens
+   too would be the simpler rule ("the only callback hears everything") and changes what
+   existing handlers receive; left for the decision about `onOpenChange` after the next trial.
+
+### Implementation plan
+
+Each step merges alone, with its tests, the component documents it touches and the docs pages
+of the props it changes.
+
+1. **Errors** (large; medium risk). New `internal/action/action-error.ts` (context, the report
+   function, the rethrow state) and the public `action-error/` entry (`ActionErrorProvider`,
+   `@funstack/ui/action-error`, also from the root entry). `useControllableAction`,
+   `useActionTrigger`, `Form.Root`: catch, roll back, report; nothing rethrown in a
+   transition. `callAction`: with the `keepDraft` opt-in a real rejection becomes a kept-draft
+   refusal that carries the error. `Dialog.Form` and aliases render `Form.Root` for a function
+   `action`; a failed submission does not reset. Tests: about 310 existing rows assert the
+   boundary or the three routes and are rewritten (228 "reaches the boundary", about 80 other
+   rejection rows); the shared conformance suites carry most of them. Risk: the rethrow from
+   render for a throwing `onError` (owner connected or not), and rejections that arrive after
+   unmount.
+2. **Double submit** (small; low risk). `defaultWhilePending: "ignore"` in `usePureTrigger`
+   for every part; the unsettled-promise counter and the urgent `awaiting` state in
+   `useActionTrigger`; `Form.Root whilePending` with the guard in `onSubmit`, held until the
+   returned promise settles, or until the form's status ends when the action returned none.
+   About 25 existing rows change (Button rows 5b, 5c, 21, 22, 24; the form overlap rows).
+3. **(d)** (medium; the highest risk). New `internal/action/pending-actions.ts` (the global
+   count) and `internal/action/action-scope.ts`; the count in `callAction` and `Form.Root`;
+   the event path in `useControllableAction` and `useActionTrigger`; every wrapper that is
+   `async` for convenience becomes synchronous for a synchronous action (`useStepCommit`,
+   Combobox's value, Menu's checkable items, the collection store's `settleAfter`,
+   `useMultipleSelection`), with a guard test that a synchronous action through each wrapper
+   is never pending on the event path. The two development messages. No existing row should
+   change: under the prototype no failing test was about this step. Risk: React's behaviour
+   for "open a scope, call outside it" is measured on 19.3.1, not documented; the probes of
+   `proto/329` (`zz-probe.browser.test.tsx`) become permanent tests, so a React release that
+   changes it fails CI.
+4. **The single overlay callback** (medium; medium risk). `useOverlayRoot`: `notifyClosed`
+   tells `openChangeAction` when there is no `onOpenChange`; `requestOpen` on a controlled
+   Root with `onOpenChange` alone tells the handler; the warning of 3.9.13. About 20 existing
+   rows change (the #256 and #325 rows about dropped opens and warnings; HoverCard's
+   focus-return rows, where the action was heard twice in the prototype and must be heard
+   once).
+5. **Docs and the agent skill** (large; low risk). Rewritten around the six rules of
+   `memo/architect/329-notes.md` 13.5: the Actions guide, the recipes that exist only for the
+   old behaviour (the `useOptimistic` mirror for held state, `render` + `onClick` for an item
+   that opens something, `queueMicrotask`, "never give an app-opened overlay an
+   `openChangeAction`", the boundary placement tables) are deleted, the 16 examples with an
+   Error Boundary and the 4 with `reject()` / `keepDraft()` are reduced to the cases that
+   still need them, and the root layout of every example app gets the provider. Then trial
+   app 13 with the phase 1 code of app 12.
+
+### Test plan
+
+Shared suites first (the two hooks, the overlay suite, the form suite), then one row per
+component family (`testing.md` 10.1, rows "Rejection", "Paths", "Superseded rejection",
+"Re-entry").
+
+- **Errors.** Rejection and synchronous throw: reported once to the nearest provider, no
+  boundary, component mounted, rolled back; nested providers (the inner only); no provider
+  (`reportError` once, one development warning per page); `onError` throws (boundary above
+  the owner; `reportError` when the owner is unmounted or hidden); `onError` returns a
+  rejecting promise (`reportError`); `reject()` and `keepDraft()` report nothing; a burst of
+  three rejections reports three; `info.component` and `info.scope` equal the event log's for
+  the same dispatch; a fact handler's throw still goes to `reportError`. TextField and
+  NumberField: a rejection keeps the draft with `data-unsaved`, the commit key retries.
+  `Form.Root`: a rejected submission keeps values, resets nothing, moves no focus, keeps a
+  `Dialog.Form` open.
+- **Double submit.** The existing re-entry rows with the default swapped; a synchronous action
+  whose content suspends shows `data-pending`, no `aria-disabled`, and a second click runs;
+  `Form.Root`: double click, Enter in a field and `requestSubmit()` during a submission start
+  nothing; with a `useActionState` dispatch as the action the guard holds until the status
+  ends; `whilePending="run"` overlaps.
+- **(d).** The "Paths" row. The count: two bundled copies of the module share it (a test that
+  imports the built file twice through a query string); two React roots; an owner unmounted
+  while its action is pending still releases; a rejected, a superseded and a `reject()`ed
+  action release; a promise that never settles keeps the event path; after hot replacement of
+  the module (a fresh import) a release from the old module still decrements. Order: the
+  continuation of a resolved action (a Close part's close of a controlled dialog) runs with
+  the count at zero and commits without waiting for a frame. Server: rendering every
+  component to a string leaves `globalThis` without the count object. The development
+  messages: once per page; the `useActionState` error on both paths, not for `Form.Root`.
+  Browser rows: with a deferred save pending, a Grid sort, a Menu item that opens a Drawer and
+  a controlled Dialog's Close each commit within a frame; with nothing pending, a sort keeps
+  the old rows while the new ones suspend and its view transition runs.
+- **Overlay.** `open` + `openChangeAction={setOpen}`: Escape, a press outside, a Close part
+  and a Trigger each reach the setter once, the dismissal urgently; `details.reject()` on a
+  fact warns and changes nothing; a promise returned for a fact is not counted. `open` +
+  `onOpenChange={setOpen}`: a Trigger opens; a refusing parent shows nothing. Neither: the
+  warning of 3.9.13. Both: unchanged rows.
+- **Trial.** The scripts of `memo/architect/329-proto/` on trial app 12's phase 1 code, in
+  Chromium and Firefox: the table of `memo/architect/329-notes.md` 13.3 is the expected
+  result.

@@ -610,8 +610,8 @@ immediately (conventions section 6). Then step 3 commits at once with the skelet
 Controlled, `value={tab}`, `valueChangeAction={async (next) => { await save(next); startTransition(() => setTab(next)); }}`.
 
 1. Click "Billing": `O="billing"`, `P=true`, Tab and Root `data-pending`.
-2. `save` rejects. The transition ends; the error propagates to the nearest Error Boundary above
-   `Tabs.Root`. The consumer's `setTab` never ran, so `C="general"`; `O` reverts to `"general"`.
+2. `save` rejects. The transition ends; the error is reported (conventions 2.4).
+   The consumer's `setTab` never ran, so `C="general"`; `O` reverts to `"general"`.
 3. Final render: "General" Tab selected again, Indicator slides back, no `data-pending`. The
    general panel was never replaced, so nothing in the content region changed.
 
@@ -849,7 +849,7 @@ export function AccountTabs({ initialTab, children }) {
 ```
 
 To make the switch wait for the save (the tab shows `data-pending` until the server responds, and
-a failure rolls the selection back and reaches the Error Boundary), await it and prefer manual
+a failure rolls the selection back and is reported (conventions 2.4)), await it and prefer manual
 activation so arrow keys do not each start a round trip:
 
 ```tsx

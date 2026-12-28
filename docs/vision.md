@@ -27,6 +27,11 @@ through the library are transitions unless there is a specific reason for urgenc
 An update with no action to await is written urgently and its content follows in a deferred
 render, so it still never blocks and never shows a fallback over visible content.
 
+In React a transition waits for every action that is pending anywhere in the app. So when the
+library knows that something is pending, it applies the change at once instead of starting a
+transition: a user's action never waits for an unrelated save. The content may then show its
+fallback; that is preferred to a stall.
+
 (Urgency is otherwise used only where the change is a fact the library cannot hold, such as the
 text of a controlled text input or a popup the user dismissed; see `on*` handlers in principle 3.)
 
@@ -34,15 +39,18 @@ text of a controlled text input or a popup the user dismissed; see `on*` handler
 
 Following the "action props" pattern from the React docs, interactive props are named `action` or
 `fooAction` (e.g. `clickAction`, `changeAction`). They behave like event handlers, but the component
-wraps them in a transition. Actions may be async (return a promise). The library's preferred API
+wraps them in a transition (or calls them in the event when a transition would be held, principle
+2). Actions may be async (return a promise). The library's preferred API
 offers action props, **not** traditional `onClick`-style handlers.
 
 The name is a contract, and it separates requests from facts:
 
 - A prop named `action` or `fooAction` is a **request**: a change the library can still roll back.
-  The component calls it before the change is committed, inside a transition, and awaits it. A
-  rejection, or a controlled parent that does not adopt the value, rolls the UI back, so the change
-  has pending and optimistic state. Native form controls fit here even when the browser changes the
+  The component calls it before the change is committed and awaits it. A rejection, or a
+  controlled parent that does not adopt the value, rolls the UI back, so the change has pending and
+  optimistic state. A failed action never removes the app: the change is rolled back, what is
+  around it stays (the open menu or dialog, the typed text), and the error is reported to the app's
+  `<ActionErrorProvider onError>`; it reaches an Error Boundary only if the app asks for that. Native form controls fit here even when the browser changes the
   DOM first (a click on a checkbox, a form reset): the DOM is the optimistic state and is restored
   on failure.
 - A prop named `onFoo` reports a **fact**: a change that had already happened when the library heard
@@ -53,7 +61,8 @@ The name is a contract, and it separates requests from facts:
   to `reportError`.
 
 Most state has only an action. Where both kinds of change exist (an overlay's `open`), a component
-offers both props, `openChangeAction` and `onOpenChange`.
+offers both props, `openChangeAction` and `onOpenChange`, and one of them is enough for a controlled
+overlay: the only callback is told every change.
 
 Observing is neither: an app that logs or measures what the components do listens on one app-level
 channel (`<EventLogProvider onEvent>`), which never decides and never delays a component.
@@ -63,6 +72,7 @@ Consequences:
 - Components expose **pending state** (e.g. a `data-pending` attribute or render-prop value) while an
   action is in flight.
 - Components use **`useOptimistic`** so the UI responds immediately while the action is pending.
+- A trigger or a form does not run its action again while it is pending, unless asked to.
 
 ### 4. `<ViewTransition>` built in
 

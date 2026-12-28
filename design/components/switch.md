@@ -106,7 +106,7 @@ import { Switch } from "@funstack/ui/switch";
 
 The switch flips the instant it is clicked (`:checked`, `data-checked`), shows `data-pending`
 until the save resolves, then keeps the new value. If the save rejects, the switch flips back and
-the error reaches the Error Boundary around it.
+the error is reported (conventions 2.4).
 
 ### 2.2 Uncontrolled with a Server Function (from a Server Component)
 
@@ -304,7 +304,7 @@ export interface SwitchProps
   defaultChecked?: boolean;
   /**
    * Called with the next checked state on every change. Runs inside the Switch's transition; may
-   * be sync or async (also a Server Function). Rejections reach the nearest Error Boundary.
+   * be sync or async (also a Server Function). Rejections are reported (conventions 2.4).
    * Also called with `details.reason === "platform"` for a form reset or a pre-hydration click.
    *
    * A `setState` placed after your own `await` is not a Transition update; wrap it in
@@ -477,7 +477,7 @@ click → DOM checked=true → onChange → dispatch
   └─ reject
      ├─ optimistic reverts to committed (false); the next render passes checked={false}
      │  and react-dom writes el.checked = false: the DOM rolls back with the state
-     └─ the error propagates to the nearest Error Boundary above <Switch>
+     └─ the error is reported (conventions 2.4)
 ```
 
 A boundary that wraps only the Switch replaces it with the fallback, so the rolled-back switch
@@ -512,7 +512,7 @@ single transition-lane commit:   checked=false, pending gone
 
 Same properties as Toggle 6.5: the action is called once per click in click order; `data-pending`
 lasts until all in-flight actions settle; both dispatches' types land on the final commit; a
-superseded rejection is passed to `reportError` by the shared hook, not to the Error Boundary
+superseded rejection is reported by the shared hook as any other (conventions 2.4)
 (conventions 2.4, #145).
 
 ### 6.6 Sequence: form reset (residual browser path)
