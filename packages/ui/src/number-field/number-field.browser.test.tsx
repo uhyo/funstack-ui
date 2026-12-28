@@ -13,7 +13,7 @@ import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { cdp, userEvent } from "vitest/browser";
-import { silenceErrors, flushMicrotasks, errorProbe, ErrorWatch } from "../__tests__/helpers.js";
+import { flushMicrotasks, errorProbe, ErrorWatch, expectReported } from "../__tests__/helpers.js";
 import { user } from "../__tests__/browser-user.js";
 import { browserName, supportsAriaNotify } from "../__tests__/engine.js";
 import { Field } from "../field/index.js";
@@ -699,23 +699,28 @@ describe("NumberField (browser)", () => {
     expect(vt.calls()).toBe(0);
   });
 
-  it("a rejected commit starts no document view transition either (boundary and rollback)", async () => {
+  it.each([
+    { how: "that throws (the number stays)", refuse: false, text: "2" },
+    { how: "refused with reject() (rollback)", refuse: true, text: "1" },
+  ])("a commit $how starts no document view transition either", async ({ refuse, text }) => {
     // "None started" also holds on an engine without the API (as before #101): opt in.
     const vt = spyViewTransitions(undefined, { allowMissing: true });
-    silenceErrors();
     const errors = errorProbe();
-    let reject!: (error: Error) => void;
+    const error = new Error("save failed");
+    let settleSave!: () => void;
     const onChange = vi.fn<Fn>();
     render(
       <ErrorWatch probe={errors}>
         <Fixture
           defaultValue={1}
           valueChangeAction={onChange}
-          valueCommitAction={() =>
-            new Promise<void>((_resolve, rejectSave) => {
-              reject = rejectSave;
-            })
-          }
+          valueCommitAction={async (_next, details) => {
+            await new Promise<void>((resolve) => {
+              settleSave = resolve;
+            });
+            if (refuse) details.reject();
+            else throw error;
+          }}
         />
       </ErrorWatch>,
     );
@@ -724,11 +729,15 @@ describe("NumberField (browser)", () => {
     await flushMicrotasks();
     expect(input().value).toBe("2");
     expect(screen.getByTestId("root")).toHaveAttribute("data-pending");
-    await act(async () => reject(new Error("save failed")));
-    await vi.waitFor(() => expect(errors.reported).toHaveBeenCalledTimes(1));
-    // Uncontrolled: the rollback step ("dismiss") ran, and the boundary replaced the field.
-    expect(onChange.mock.calls.at(-1)?.[1].reason).toBe("dismiss");
-    expect(screen.queryByTestId("root")).toBeNull();
+    await act(async () => settleSave());
+    await vi.waitFor(() => expect(screen.getByTestId("root")).not.toHaveAttribute("data-pending"));
+    expectReported(errors, ...(refuse ? [] : [error]));
+    expect(input().value).toBe(text);
+    // Only the rollback tells the step channel.
+    expect(onChange.mock.calls.filter(([, d]) => d.reason === "dismiss")).toHaveLength(
+      refuse ? 1 : 0,
+    );
+    expect(document.activeElement).toBe(input());
     expect(vt.calls()).toBe(0);
   });
 });
