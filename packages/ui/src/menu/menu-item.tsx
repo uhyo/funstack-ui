@@ -130,8 +130,8 @@ export function MenuItem({
     whilePending: action === undefined ? "run" : whilePending,
     openGeneration: menu.root.popover.openGeneration,
   });
-  // A closing item without `action` opens no transition (conventions 4.3): it shows the Root's
-  // `pending` for the close it requested.
+  // The close it requested, at once or after its `action`: the item shows the Root's `pending` for
+  // it (conventions 4.3), and does not run its action again meanwhile (2.5.1).
   const request = useOwnerRequest(menu.root.popover.pending);
   const pending = trigger.pending || request.pending;
   // Disabled by its prop, its `render` element's `disabled` or an outer part (conventions 3.6.2).
@@ -161,7 +161,12 @@ export function MenuItem({
       trigger.runActivation(
         event,
         () => (action === undefined ? undefined : callAction("Menu.Item", details, action)),
-        closeOnActivate ? () => menu.root.popover.requestClose(event, "activate") : undefined,
+        closeOnActivate
+          ? () => {
+              request.requested();
+              menu.root.popover.requestClose(event, "activate");
+            }
+          : undefined,
       );
     },
   });
@@ -179,16 +184,17 @@ export function MenuItem({
     libraryProps: {
       ...(rendersButton(render) && { type: "button" as const }),
       ...libraryProps,
-      // Also while its promise is unsettled when ignoring: an item that will not act is unavailable to AT. The
+      // Also when ignoring, while its promise or the close after it is unsettled: an item that will
+      // not act is unavailable to AT. The
       // item is never natively disabled (`useMenuItem`'s focusable branch). Navigation keys on
       // `data-disabled` (the `disabled` prop), so a pending item is still an enabled item.
       // `libraryProps` stands in for a `disabledButton` result: its `disabled` (always
       // `undefined`) and `aria-disabled` (the `disabled` prop) are the item's disabled branch.
-      ...trigger.pendingProps(libraryProps, pending),
+      ...trigger.pendingProps(libraryProps, pending, trigger.awaiting || request.pending),
     },
     unavailable: avail.unavailable,
-    // Ignoring while its own promise is unsettled (conventions 2.5.1, 3.6.2).
-    ignoresNow: trigger.ignoring ? trigger.ignoresNow : undefined,
+    // Ignoring while its own promise or the close after it is unsettled (conventions 2.5.1, 3.6.2).
+    ignoresNow: trigger.ignoring ? () => trigger.ignoresNow() || request.isPending() : undefined,
   });
 }
 

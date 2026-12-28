@@ -3,7 +3,8 @@ import { useEffect, useRef } from "react";
 import { useFormStatus } from "react-dom";
 
 export interface FormStatusWatcherProps {
-  readonly onPendingChange: (pending: boolean) => void;
+  /** With the data of the submission that began. */
+  readonly onPendingChange: (pending: boolean, data: FormData | null) => void;
   readonly onSettled: () => void;
 }
 
@@ -17,14 +18,14 @@ export interface FormStatusWatcherProps {
  * Used by `Dialog.Form` and `Form.Root`.
  */
 export function FormStatusWatcher({ onPendingChange, onSettled }: FormStatusWatcherProps) {
-  const { pending } = useFormStatus();
+  const { pending, data } = useFormStatus();
   const previous = useRef(false);
   useEffect(() => {
     const was = previous.current;
     previous.current = pending;
     if (was === pending) return;
-    onPendingChange(pending);
+    onPendingChange(pending, data);
     if (was && !pending) onSettled();
-  }, [pending, onPendingChange, onSettled]);
+  }, [pending, data, onPendingChange, onSettled]);
   return null;
 }

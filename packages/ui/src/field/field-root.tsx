@@ -531,10 +531,9 @@ export function FieldRoot({
   useFormOwnerEvent(ownerRef, "input", onOwnerEdit);
   useFormOwnerEvent(ownerRef, "change", onOwnerEdit);
   // A new submission sends the current values: nothing differs from it yet (a queued second
-  // submit arrives while the status stays pending, so the pending edge alone would miss it). One
-  // that the Form ignored is no submission.
-  useFormOwnerEvent(ownerRef, "submit", (event) => {
-    if (!event.defaultPrevented) setSuppressNext(false);
+  // submit arrives while the status stays pending, so the pending edge alone would miss it).
+  useFormOwnerEvent(ownerRef, "submit", () => {
+    setSuppressNext(false);
   });
   // After every listener and the reset algorithm, unless cancelled (conventions 3.8 rules 5, 7).
   useFormReset(ownerRef, () => refresh({ reset: true }));

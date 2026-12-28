@@ -1,8 +1,15 @@
 "use client";
-import { isValidElement, use, useCallback, useRef, useState } from "react";
-import type { ComponentPropsWithRef, CSSProperties, ReactElement, ReactNode } from "react";
+import { isValidElement, use, useCallback, useLayoutEffect, useRef, useState } from "react";
+import type {
+  ComponentPropsWithRef,
+  CSSProperties,
+  ReactElement,
+  ReactNode,
+  RefObject,
+} from "react";
 import { FormRoot } from "../form/form-root.js";
 import { FormActionContext, FormContext } from "../internal/form/field-context.js";
+import type { FormSubmission } from "../internal/form/field-context.js";
 import { FormStatusWatcher } from "../internal/form/form-status-watcher.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
@@ -131,53 +138,58 @@ export function useDialogForm(
   const { popupRef, recordCloseIntent, requestClose } = ctx;
   const isLibrary = ctx.mode === "library";
   const [pending, setPending] = useState(false);
-  const submission = useRef<{ event: Event; returnValue: string } | null>(null);
-  // The dialog closed after the last submit (Escape, a Close part): the settle must not close it
-  // again, also when the user re-opened it meanwhile.
-  const closedSinceSubmit = useRef(false);
+  // The newest submission, as the `Form.Root` has it: it knows which submits it ignored and which
+  // the consumer vetoed. Without one, the last submit event (`ownSubmission`).
+  const formNewest = useRef<(() => FormSubmission | null) | null>(null);
+  const ownSubmission = useRef<FormSubmission | null>(null);
+  const newest = useCallback(
+    () => (formNewest.current === null ? ownSubmission.current : formNewest.current()),
+    [],
+  );
+  // The newest submission when the dialog last closed (Escape, a Close part): its settle must not
+  // close the dialog again, also when the user re-opened it meanwhile.
+  const closedDuring = useRef<FormSubmission | null | undefined>(undefined);
   const watches = typeof action === "function";
   // Already the element of a `Form.Root` (`<Form.Root render={<Dialog.Form />}>`), which passed it
   // its own action: that one runs the submission.
   const isFormElement = use(FormActionContext) === action;
 
-  // The submitter's `value` comes from the native `submit` event (on the form, before React's
-  // handler runs the action). A cancelled one is no submission: the Form.Root ignored it, in the
-  // capture phase, because one is pending (conventions 2.5.1), whose value and close stay.
-  const libraryRef = useCallback((form: HTMLFormElement) => {
-    const onSubmit = (event: Event) => {
-      if (event.target !== form || event.defaultPrevented) return;
-      const submitter = (event as SubmitEvent).submitter as
-        | HTMLButtonElement
-        | HTMLInputElement
-        | null;
-      submission.current = { event, returnValue: submitter?.value ?? "" };
-      closedSinceSubmit.current = false;
-    };
-    const dialog = form.closest("dialog");
-    const onClose = (event: Event) => {
-      if (event.target === dialog) closedSinceSubmit.current = true;
-    };
-    form.addEventListener("submit", onSubmit);
-    dialog?.addEventListener("close", onClose);
-    return () => {
-      form.removeEventListener("submit", onSubmit);
-      dialog?.removeEventListener("close", onClose);
-    };
-  }, []);
+  const libraryRef = useCallback(
+    (form: HTMLFormElement) => {
+      const onSubmit = (event: Event) => {
+        if (event.target !== form) return;
+        const submitter = (event as SubmitEvent).submitter as
+          | HTMLButtonElement
+          | HTMLInputElement
+          | null;
+        ownSubmission.current = { event, value: submitter?.value ?? "" };
+      };
+      const dialog = form.closest("dialog");
+      const onClose = (event: Event) => {
+        if (event.target === dialog) closedDuring.current = newest();
+      };
+      form.addEventListener("submit", onSubmit, true);
+      dialog?.addEventListener("close", onClose);
+      return () => {
+        form.removeEventListener("submit", onSubmit, true);
+        dialog?.removeEventListener("close", onClose);
+      };
+    },
+    [newest],
+  );
 
   // `clean`: the action did not fail and its result has no error (always `true` without a
   // `Form.Root`, a component or function `render`).
   const onSettled = useCallback(
     (clean: boolean) => {
       const dialog = popupRef.current;
-      const submitted = submission.current;
-      submission.current = null;
-      if (!closeOnSettle || closedSinceSubmit.current) return;
+      const submitted = newest();
+      if (!closeOnSettle || closedDuring.current === submitted) return;
       // A result with field errors keeps the dialog open; the Form.Root focuses the first errored
       // field (design/components/dialog.md, "Dialog.Form and Form.Root").
       if (!clean) return;
       if (dialog === null || !dialog.open) return;
-      const returnValue = submitted?.returnValue ?? "";
+      const returnValue = submitted?.value ?? "";
       if (isLibrary) {
         // A library-owned close (design 2.3): `openChangeAction(false)` awaited, then
         // `close(returnValue)` in the commit, inside the view transition if set.
@@ -187,7 +199,7 @@ export function useDialogForm(
       recordCloseIntent({ reason: "activate", event: submitted?.event });
       dialog.close(returnValue);
     },
-    [closeOnSettle, popupRef, isLibrary, recordCloseIntent, requestClose],
+    [newest, closeOnSettle, popupRef, isLibrary, recordCloseIntent, requestClose],
   );
 
   const state: DialogFormState = { pending };
@@ -205,6 +217,7 @@ export function useDialogForm(
           namespace={namespace}
           watches={watches}
           missingAction={action === undefined}
+          formNewest={formNewest}
           onPendingChange={setPending}
           onSettled={onSettled}
         />
@@ -245,12 +258,14 @@ function DialogFormSettle({
   namespace,
   watches,
   missingAction,
+  formNewest,
   onPendingChange,
   onSettled,
 }: {
   readonly namespace: DialogNamespace;
   readonly watches: boolean;
   readonly missingAction: boolean;
+  readonly formNewest: RefObject<(() => FormSubmission | null) | null>;
   readonly onPendingChange: (pending: boolean) => void;
   readonly onSettled: (clean: boolean) => void;
 }) {
@@ -270,6 +285,10 @@ function DialogFormSettle({
         "reported to the `ActionErrorProvider`: it reaches the nearest Error Boundary, which " +
         "replaces the dialog. Render `<Form.Root {...props}>` instead of `<form {...props}>`.",
   );
+  const newestSubmission = form?.newestSubmission ?? null;
+  useLayoutEffect(() => {
+    formNewest.current = newestSubmission;
+  }, [formNewest, newestSubmission]);
   const isForm = form !== null;
   const errors = form?.errors;
   const error = form?.error;

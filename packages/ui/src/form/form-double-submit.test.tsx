@@ -1,10 +1,11 @@
-// A form runs one submission at a time by default (#329 step 2; conventions 2.5.1 and 2.7,
-// design/components/field-form.md 3.6): every way to submit, every kind of action, every way a
-// submission ends, and the dialog forms. `whilePending="run"` is in form.test.tsx (overlap).
+// A form ignores a duplicate of its pending submission by default, and runs a submit with other
+// data (#329 step 2; conventions 2.5.1 and 2.7, design/components/field-form.md 3.6): every way to
+// submit, every kind of action, every way a submission ends, and the dialog forms. `whilePending="run"` is in form.test.tsx (overlap).
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { Activity, Component, startTransition, Suspense, use, useActionState } from "react";
+import { Activity, Component, Suspense, use, useActionState } from "react";
 import { useState, useTransition } from "react";
 import type { ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   deferred,
@@ -24,9 +25,8 @@ import { AlertDialog } from "../alert-dialog/index.js";
 import { Button } from "../button/index.js";
 import { Dialog } from "../dialog/index.js";
 import { Drawer } from "../drawer/index.js";
-import { Field } from "../field/index.js";
 import { Form } from "./index.js";
-import type { FormErrors, FormRootProps } from "./index.js";
+import type { FormRootProps } from "./index.js";
 
 const button = (name: string) => screen.getByRole("button", { name });
 const save = () => button("Save");
@@ -50,7 +50,7 @@ function recordSubmits(): boolean[] {
   return submits;
 }
 
-describe("Form.Root: a submit while a submission is pending", () => {
+describe("Form.Root: a duplicate of the pending submission", () => {
   it.each([
     ["default", undefined],
     ['"ignore"', "ignore"],
@@ -66,12 +66,13 @@ describe("Form.Root: a submit while a submission is pending", () => {
       await user.click(save());
       expect(save()).toHaveFocus();
       await user.click(save());
-      // The ignored press: the button keeps focus and says that it is unavailable.
+      // Not unavailable: with other data it would submit.
       expect(save()).toHaveFocus();
-      expect(save()).toHaveAttribute("aria-disabled", "true");
+      expect(save()).not.toHaveAttribute("aria-disabled");
+      expectPending(save());
       expect(save()).not.toBeDisabled();
       expect(save()).not.toHaveAttribute("data-disabled");
-      await user.type(title(), " two{Enter}");
+      await user.type(title(), "{Enter}");
       act(() => form().requestSubmit());
       expect(submits).toEqual([false, true, true, true]);
       expect(action).toHaveBeenCalledTimes(1);
@@ -81,10 +82,9 @@ describe("Form.Root: a submit while a submission is pending", () => {
       await act(async () => runs[0]!.resolve());
       await flushMicrotasks();
       expectNotPending(form());
-      expect(save()).not.toHaveAttribute("aria-disabled");
       await user.click(save());
       expect(action).toHaveBeenCalledTimes(2);
-      expect(action.mock.calls[1]![0].get("title")).toBe("one two");
+      expect(action.mock.calls[1]![0].get("title")).toBe("one");
       await act(async () => runs[1]!.resolve());
     },
   );
@@ -99,31 +99,6 @@ describe("Form.Root: a submit while a submission is pending", () => {
     });
     expect(action).toHaveBeenCalledTimes(1);
     await act(async () => d.resolve());
-  });
-
-  it("a second submitter with another name and value is ignored too; the first one's data is sent", async () => {
-    const d = deferred();
-    const action = vi.fn<(formData: FormData) => Promise<void>>(() => d.promise);
-    render(
-      <Form.Root action={action}>
-        <Form.Submit name="then" value="stay">
-          Save
-        </Form.Submit>
-        <Form.Submit name="then" value="close">
-          Save and close
-        </Form.Submit>
-      </Form.Root>,
-    );
-    const user = setupUser();
-    await user.click(save());
-    expect(button("Save and close")).toHaveAttribute("aria-disabled", "true");
-    await user.click(button("Save and close"));
-    expect(action).toHaveBeenCalledTimes(1);
-    expect(action.mock.calls[0]![0].getAll("then")).toEqual(["stay"]);
-    await act(async () => d.resolve());
-    await user.click(button("Save and close"));
-    expect(action).toHaveBeenCalledTimes(2);
-    expect(action.mock.calls[1]![0].getAll("then")).toEqual(["close"]);
   });
 
   it("a useActionState dispatch holds the guard until the form's status ends", async () => {
@@ -148,14 +123,12 @@ describe("Form.Root: a submit while a submission is pending", () => {
     });
     await user.click(save());
     await user.type(title(), "{Enter}");
-    expect(save()).toHaveAttribute("aria-disabled", "true");
     await act(async () => runs[0]!.resolve());
     await flushMicrotasks();
     // Nothing was queued behind it either.
     expect(work).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("count")).toHaveTextContent("1");
     expectNotPending(form());
-    expect(save()).not.toHaveAttribute("aria-disabled");
     await user.click(save());
     expect(work).toHaveBeenCalledTimes(2);
     await act(async () => runs[1]!.resolve());
@@ -170,7 +143,6 @@ describe("Form.Root: a submit while a submission is pending", () => {
     await user.click(save());
     await user.click(save());
     expect(action).toHaveBeenCalledTimes(3);
-    expect(save()).not.toHaveAttribute("aria-disabled");
   });
 
   it("the promise is what holds it: a commit held by an unrelated action does not", async () => {
@@ -196,7 +168,6 @@ describe("Form.Root: a submit while a submission is pending", () => {
     await user.click(save());
     await act(async () => runs[0]!.resolve());
     expectPending(form());
-    expect(save()).not.toHaveAttribute("aria-disabled");
     await user.click(save());
     expect(action).toHaveBeenCalledTimes(2);
     await act(async () => {
@@ -206,19 +177,16 @@ describe("Form.Root: a submit while a submission is pending", () => {
     expectNotPending(form());
   });
 
-  it("a change of the prop applies to the next submit and to the button at once", async () => {
+  it("a change of the prop applies to the next submit", async () => {
     const runs = sequencedDeferreds(2);
     const action = vi.fn(() => runs.next());
     const { rerender } = render(<SaveForm action={action} whilePending="run" />);
     const user = setupUser();
     await user.click(save());
-    expect(save()).not.toHaveAttribute("aria-disabled");
     rerender(<SaveForm action={action} whilePending="ignore" />);
-    expect(save()).toHaveAttribute("aria-disabled", "true");
     await user.click(save());
     expect(action).toHaveBeenCalledTimes(1);
     rerender(<SaveForm action={action} whilePending="run" />);
-    expect(save()).not.toHaveAttribute("aria-disabled");
     await user.click(save());
     expect(action).toHaveBeenCalledTimes(2);
     await act(async () => {
@@ -241,11 +209,8 @@ describe("Form.Root: a submit while a submission is pending", () => {
     const user = setupUser();
     await user.click(button("Save draft"));
     expect(draft).toHaveBeenCalledTimes(1);
-    expect(save()).not.toHaveAttribute("aria-disabled");
     await user.click(save());
     expect(action).toHaveBeenCalledTimes(1);
-    expect(save()).toHaveAttribute("aria-disabled", "true");
-    expect(button("Draft too")).not.toHaveAttribute("aria-disabled");
     await user.click(button("Draft too"));
     expect(draft).toHaveBeenCalledTimes(2);
     await act(async () => {
@@ -253,24 +218,243 @@ describe("Form.Root: a submit while a submission is pending", () => {
       drafts.resolve();
     });
   });
+});
 
-  it("Form.Submit: native disabled wins over the pending aria-disabled", async () => {
-    const d = deferred();
-    const ui = (disabled: boolean) => (
-      <Form.Root action={() => d.promise}>
-        <Form.Submit disabled={disabled}>Save</Form.Submit>
+describe("Form.Root: a submit with other data than the pending one", () => {
+  const sent = (action: { mock: { calls: [FormData][] } }) =>
+    action.mock.calls.map(([data]) => [...data].map(([name, value]) => [name, value]));
+
+  it("runs at once; going back to the first data is no duplicate of the newest", async () => {
+    const runs = sequencedDeferreds(3);
+    const action = vi.fn<(formData: FormData) => Promise<void>>(() => runs.next());
+    render(<SaveForm action={action} autoReset={false} />);
+    const user = setupUser();
+    await user.type(title(), "a{Enter}");
+    await user.type(title(), "b{Enter}");
+    await user.type(title(), "{Enter}"); // a duplicate of "ab"
+    await user.type(title(), "{Backspace}{Enter}");
+    expect(sent(action)).toEqual([[["title", "a"]], [["title", "ab"]], [["title", "a"]]]);
+    await act(async () => runs.forEach((run) => run.resolve()));
+    expectNotPending(form());
+  });
+
+  it("is judged against the newest submission alone: one that has settled is not a duplicate", async () => {
+    const runs = sequencedDeferreds(3);
+    const action = vi.fn<(formData: FormData) => Promise<void>>(() => runs.next());
+    render(<SaveForm action={action} autoReset={false} />);
+    const user = setupUser();
+    await user.type(title(), "a{Enter}");
+    await user.type(title(), "b{Enter}");
+    await act(async () => runs[1]!.resolve());
+    await user.type(title(), "{Backspace}{Enter}"); // "a" is still pending, but older
+    expect(action).toHaveBeenCalledTimes(3);
+    await act(async () => runs.forEach((run) => run.resolve()));
+  });
+
+  it("another submitter's name and value are other data", async () => {
+    const runs = sequencedDeferreds(2);
+    const action = vi.fn<(formData: FormData) => Promise<void>>(() => runs.next());
+    render(
+      <Form.Root action={action}>
+        <Form.Submit name="then" value="stay">
+          Save
+        </Form.Submit>
+        <Form.Submit name="then" value="close">
+          Save and close
+        </Form.Submit>
+      </Form.Root>,
+    );
+    const user = setupUser();
+    await user.click(save());
+    await user.click(button("Save and close"));
+    await user.click(button("Save and close"));
+    expect(sent(action)).toEqual([[["then", "stay"]], [["then", "close"]]]);
+    await act(async () => runs.forEach((run) => run.resolve()));
+  });
+
+  it("an entry more or less, its name and the order are other data", async () => {
+    const runs = sequencedDeferreds(5);
+    const action = vi.fn<(formData: FormData) => Promise<void>>(() => runs.next());
+    const ui = (names: string[]) => (
+      <Form.Root action={action} autoReset={false}>
+        {names.map((name) => (
+          <input key={name} type="hidden" name={name} value="1" />
+        ))}
+        <Form.Submit>Save</Form.Submit>
       </Form.Root>
     );
-    const { rerender } = render(ui(false));
-    await setupUser().click(save());
-    rerender(ui(true));
-    expect(save()).toBeDisabled();
-    expect(save()).not.toHaveAttribute("aria-disabled");
+    const { rerender } = render(ui([]));
+    const user = setupUser();
+    let calls = 0;
+    for (const names of [["a", "b"], ["a"], ["b"], ["b", "a"], ["a", "b"]]) {
+      rerender(ui(names));
+      await user.click(save());
+      await user.click(save());
+      expect(action).toHaveBeenCalledTimes(++calls);
+    }
+    await act(async () => runs.forEach((run) => run.resolve()));
+  });
+
+  it("an empty file input is the same each time, though its data has a new date", async () => {
+    const d = deferred();
+    const action = vi.fn(() => d.promise);
+    render(
+      <SaveForm action={action}>
+        <input type="file" name="file" />
+      </SaveForm>,
+    );
+    fireEvent.click(save());
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    fireEvent.click(save());
+    expect(action).toHaveBeenCalledTimes(1);
     await act(async () => d.resolve());
+  });
+
+  it("an edit of a control without a name is a change that the data does not show", async () => {
+    const runs = sequencedDeferreds(3);
+    const saved: string[] = [];
+    function App() {
+      const [text, setText] = useState("");
+      return (
+        <SaveForm
+          autoReset={false}
+          action={() => {
+            saved.push(text);
+            return runs.next();
+          }}
+        >
+          <input aria-label="Note" value={text} onChange={(e) => setText(e.target.value)} />
+        </SaveForm>
+      );
+    }
+    render(<App />);
+    const user = setupUser();
+    const note = screen.getByLabelText("Note");
+    await user.type(note, "one{Enter}");
+    await user.click(save()); // the field loses focus: no edit
+    expect(saved).toEqual(["one"]);
+    await user.type(note, " two{Enter}{Enter}");
+    expect(saved).toEqual(["one", "one two"]);
+    await act(async () => runs.forEach((run) => run.resolve()));
+  });
+
+  it("an edit of a named control that was undone is none", async () => {
+    const d = deferred();
+    const action = vi.fn(() => d.promise);
+    render(<SaveForm action={action} />);
+    const user = setupUser();
+    await user.type(title(), "a{Enter}b{Backspace}{Enter}");
+    expect(action).toHaveBeenCalledTimes(1);
+    await act(async () => d.resolve());
+  });
+
+  it("a useActionState dispatch queues it", async () => {
+    const runs = sequencedDeferreds(2);
+    const seen: unknown[] = [];
+    const work = async (_: null, formData: FormData) => {
+      seen.push(formData.get("title"));
+      await runs.next();
+      return null;
+    };
+    function App() {
+      const [, dispatch] = useActionState(work, null);
+      return <SaveForm action={dispatch} />;
+    }
+    render(<App />);
+    const user = setupUser();
+    await user.type(title(), "a{Enter}");
+    await user.type(title(), "b{Enter}{Enter}");
+    await act(async () => runs[0]!.resolve());
+    await flushMicrotasks();
+    expect(seen).toEqual(["a", "ab"]);
+    await act(async () => runs[1]!.resolve());
+    await flushMicrotasks();
+    expect(seen).toEqual(["a", "ab"]);
+    expectNotPending(form());
+  });
+
+  it("the older one's settle resets nothing; the newest one's does", async () => {
+    const runs = sequencedDeferreds(2);
+    const action = vi.fn(() => runs.next());
+    render(<SaveForm action={action} />);
+    const user = setupUser();
+    await user.type(title(), "one{Enter}");
+    await user.clear(title());
+    await user.type(title(), "two{Enter}");
+    await act(async () => runs[0]!.resolve());
+    await flushTasks(2);
+    expect(title()).toHaveValue("two");
+    expectPending(form());
+    await user.click(save()); // still a duplicate of the newest
+    expect(action).toHaveBeenCalledTimes(2);
+    await act(async () => runs[1]!.resolve());
+    await flushTasks(2);
+    expect(title()).toHaveValue("");
+  });
+
+  it("the newest one fails: the form keeps its values, whichever settles last", async () => {
+    const errors = errorProbe();
+    const runs = sequencedDeferreds(2);
+    render(
+      <ErrorWatch probe={errors}>
+        <SaveForm action={() => runs.next()} />
+      </ErrorWatch>,
+    );
+    const user = setupUser();
+    await user.type(title(), "one{Enter}");
+    await user.type(title(), " two{Enter}");
+    const error = new Error("offline");
+    await act(async () => runs[1]!.reject(error));
+    await act(async () => runs[0]!.resolve());
+    await flushTasks(2);
+    expect(title()).toHaveValue("one two");
+    expectReported(errors, error);
   });
 });
 
-describe("Form.Root: what an ignored submit leaves alone", () => {
+describe("Form.Root: a form portalled out of it", () => {
+  it.each([
+    ["idle", false],
+    ["with a submission pending", true],
+  ] as const)("%s: the inner form's submit is its own", async (_label, pending) => {
+    const d = deferred();
+    const outer = vi.fn(() => d.promise);
+    const inner = vi.fn();
+    render(
+      <SaveForm action={outer}>
+        {createPortal(
+          <form action={inner}>
+            <Form.Submit>Search</Form.Submit>
+          </form>,
+          document.body,
+        )}
+        <Dialog.Root defaultOpen>
+          <Dialog.Popup data-testid="popup" aria-label="Pick">
+            <Dialog.Form>
+              <button type="submit" value="ok">
+                OK
+              </button>
+            </Dialog.Form>
+          </Dialog.Popup>
+        </Dialog.Root>
+      </SaveForm>,
+    );
+    await flushTasks(2);
+    if (pending) fireEvent.click(save());
+    await act(async () => void fireEvent.click(button("Search")));
+    expect(inner).toHaveBeenCalledTimes(1);
+    const popup = screen.getByTestId("popup") as HTMLDialogElement;
+    await act(async () => void fireEvent.click(button("OK")));
+    await flushTasks(2);
+    await act(async () => d.resolve());
+    await flushTasks(2);
+    expect(popup.open).toBe(false);
+    expect(popup.returnValue).toBe("ok");
+    expect(outer).toHaveBeenCalledTimes(pending ? 1 : 0);
+  });
+});
+
+describe("Form.Root: what a submit that does not run leaves alone", () => {
   it("the submission in flight still resets the form when it settles", async () => {
     const d = deferred();
     render(<SaveForm action={() => d.promise} />);
@@ -310,39 +494,6 @@ describe("Form.Root: what an ignored submit leaves alone", () => {
     await flushMicrotasks();
     expect(title()).toHaveValue("");
   });
-
-  it("an error about a value the user replaced meanwhile stays hidden", async () => {
-    const d = deferred<{ errors: FormErrors }>();
-    function App() {
-      const [errors, setErrors] = useState<FormErrors>({});
-      return (
-        <Form.Root
-          errors={errors}
-          action={async () => {
-            const result = await d.promise;
-            startTransition(() => setErrors(result.errors));
-          }}
-        >
-          <Field.Root name="email">
-            <Field.Label>Email</Field.Label>
-            <Field.Control />
-            <Field.Error data-testid="error" />
-          </Field.Root>
-          <Form.Submit>Save</Form.Submit>
-        </Form.Root>
-      );
-    }
-    render(<App />);
-    const user = setupUser();
-    await user.type(screen.getByLabelText("Email"), "a@b.c");
-    await user.click(save());
-    await user.type(screen.getByLabelText("Email"), "x");
-    // Nothing was sent, so the error to come is still about the old value.
-    await user.click(save());
-    await act(async () => d.resolve({ errors: { email: "Taken" } }));
-    await flushMicrotasks();
-    expect(screen.queryByTestId("error")).toBeNull();
-  });
 });
 
 describe("Form.Root: every end of a submission lets the next one run", () => {
@@ -367,7 +518,6 @@ describe("Form.Root: every end of a submission lets the next one run", () => {
     if (reported) expectReported(errors, error);
     else expectReported(errors);
     expect(save()).toHaveFocus();
-    expect(save()).not.toHaveAttribute("aria-disabled");
     await user.click(save());
     expect(action).toHaveBeenCalledTimes(2);
     await act(async () => runs[1]!.resolve());
@@ -386,7 +536,6 @@ describe("Form.Root: every end of a submission lets the next one run", () => {
     );
     const user = setupUser();
     await user.click(save());
-    expect(save()).not.toHaveAttribute("aria-disabled");
     await user.click(save());
     expect(action).toHaveBeenCalledTimes(2);
     expectReported(errors, error, error);
@@ -454,7 +603,6 @@ describe("Form.Root: every end of a submission lets the next one run", () => {
     await flushTasks(2);
     rerender(<App mode="visible" />);
     await flushTasks(2);
-    expect(save()).not.toHaveAttribute("aria-disabled");
     await user.click(save());
     expect(work).toHaveBeenCalledTimes(2);
     await act(async () => runs[1]!.resolve());
@@ -525,13 +673,11 @@ describe("Form.Root: a submission before hydration", () => {
     });
     expect(action).toHaveBeenCalledTimes(1);
     expectPending(form());
-    expect(save()).toHaveAttribute("aria-disabled", "true");
     const user = setupUser();
     await user.click(save());
     expect(action).toHaveBeenCalledTimes(1);
     await act(async () => runs[0]!.resolve());
     await flushTasks(2);
-    expect(save()).not.toHaveAttribute("aria-disabled");
     await user.click(save());
     expect(action).toHaveBeenCalledTimes(2);
     await act(async () => runs[1]!.resolve());
@@ -562,7 +708,7 @@ describe.each([
   }
   const popup = () => screen.getByTestId("popup") as HTMLDialogElement;
 
-  it("a second submit is ignored; the dialog closes once, with the first submitter's value", async () => {
+  it("a duplicate is ignored; the dialog closes once", async () => {
     const d = deferred();
     const action = vi.fn<Save>(() => d.promise);
     render(<App action={action} />);
@@ -572,8 +718,7 @@ describe.each([
     const close = vi.fn();
     popup().addEventListener("close", close);
     await user.click(save());
-    expect(button("Publish")).toHaveAttribute("aria-disabled", "true");
-    await user.click(button("Publish"));
+    await user.click(save());
     await user.type(title(), "{Enter}");
     expect(action).toHaveBeenCalledTimes(1);
     expect(popup().open).toBe(true);
@@ -584,8 +729,75 @@ describe.each([
     expect(close).toHaveBeenCalledTimes(1);
   });
 
+  it("an edit saved again closes only after the newest, with its submitter's value", async () => {
+    const runs = sequencedDeferreds(2);
+    const action = vi.fn<Save>(() => runs.next());
+    render(<App action={action} />);
+    const user = setupUser();
+    await user.click(button("Open"));
+    await flushTasks(2);
+    await user.type(title(), "one");
+    await user.click(save());
+    await user.type(title(), " two");
+    await user.click(button("Publish"));
+    expect(action).toHaveBeenCalledTimes(2);
+    await act(async () => runs[0]!.resolve());
+    await flushTasks(3);
+    expect(popup().open).toBe(true);
+    expect(title()).toHaveValue("one two");
+    await act(async () => runs[1]!.resolve());
+    await flushTasks(3);
+    expect(popup().open).toBe(false);
+    expect(popup().returnValue).toBe("publish");
+  });
+
+  it.each([
+    ["the default", undefined, false],
+    ['"run"', "run", false],
+    ["a form element of its own", undefined, true],
+  ] as const)(
+    "a submit that onSubmit vetoes is not the dialog's (%s)",
+    async (_label, whilePending, element) => {
+      const d = deferred();
+      const action = vi.fn<Save>(() => d.promise);
+      const veto = (event: { nativeEvent: Event; preventDefault(): void }) => {
+        const { submitter } = event.nativeEvent as SubmitEvent;
+        if ((submitter as HTMLButtonElement | null)?.value === "publish") event.preventDefault();
+      };
+      render(
+        <Overlay.Root defaultOpen>
+          <Overlay.Popup data-testid="popup">
+            <Overlay.Title>Rename</Overlay.Title>
+            <Overlay.Form
+              action={action}
+              {...(element
+                ? { render: <form onSubmit={veto} /> }
+                : { onSubmit: veto, render: <Form.Root whilePending={whilePending} /> })}
+            >
+              <input aria-label="Title" name="title" />
+              <Form.Submit value="save">Save</Form.Submit>
+              <Form.Submit value="publish">Publish</Form.Submit>
+            </Overlay.Form>
+          </Overlay.Popup>
+        </Overlay.Root>,
+      );
+      const user = setupUser();
+      await flushTasks(2);
+      await user.type(title(), "one");
+      await user.click(save());
+      await user.type(title(), " two");
+      await user.click(button("Publish"));
+      expect(action).toHaveBeenCalledTimes(1);
+      const closed = popup();
+      await act(async () => d.resolve());
+      await flushTasks(3);
+      expect(closed.open).toBe(false);
+      expect(closed.returnValue).toBe("save");
+    },
+  );
+
   // JS-free: the form stays mounted and on screen, so the user can submit after a second open.
-  it("closed and opened again meanwhile: an ignored submit does not let the settle close it", async () => {
+  it("closed and opened again meanwhile: a duplicate does not let the settle close it", async () => {
     const d = deferred();
     const action = vi.fn<Save>(() => d.promise);
     render(<App action={action} jsFree />);

@@ -8,7 +8,7 @@ import { Suspense, startTransition, useActionState, useState } from "react";
 import type { ReactNode } from "react";
 import { createPortal, useFormStatus } from "react-dom";
 import { describe, expect, it, vi } from "vitest";
-import { axProperty, getAXNodes } from "../__tests__/ax-tree.js";
+import { getAXNodes } from "../__tests__/ax-tree.js";
 import { onCleanup } from "../__tests__/browser-helpers.js";
 import { user } from "../__tests__/browser-user.js";
 import { browserName, supportsAriaNotify } from "../__tests__/engine.js";
@@ -189,7 +189,7 @@ describe("Form: editing while the submission is in flight", () => {
   });
 });
 
-describe("Form: one submission at a time (field-form.md 3.6, #329)", () => {
+describe("Form: a duplicate submission (field-form.md 3.6, #329)", () => {
   function SaveForm({ action }: { action: (formData: FormData) => Promise<void> }) {
     return (
       <Form.Root action={action} autoReset={false} data-testid="form">
@@ -199,36 +199,6 @@ describe("Form: one submission at a time (field-form.md 3.6, #329)", () => {
     );
   }
   const save = () => screen.getByRole("button", { name: "Save" });
-
-  it("a second click and Enter save once; the button keeps focus and is unavailable meanwhile", async () => {
-    const runs = [deferred(), deferred()];
-    let call = 0;
-    const action = vi.fn<(formData: FormData) => Promise<void>>(() => runs[call++]!.promise);
-    render(<SaveForm action={action} />);
-    await user.click(save());
-    // `force`: Playwright's actionability check refuses an `aria-disabled` element.
-    await user.click(save(), { force: true });
-    expect(action).toHaveBeenCalledTimes(1);
-    expect(save()).toHaveAttribute("aria-disabled", "true");
-    expect(document.activeElement).toBe(save());
-    if (browserName === "chromium") {
-      const node = (await getAXNodes()).find(
-        (n) => n.role?.value === "button" && n.name?.value === "Save",
-      );
-      expect(axProperty(node, "disabled")).toBe(true);
-    }
-    await user.keyboard("{Enter} ");
-    await user.type(screen.getByLabelText("Title"), "x{Enter}");
-    await flushTasks(3);
-    expect(action).toHaveBeenCalledTimes(1);
-    await act(async () => runs[0]!.resolve());
-    await flushTasks(2);
-    expect(save()).not.toHaveAttribute("aria-disabled");
-    await user.click(save());
-    expect(action).toHaveBeenCalledTimes(2);
-    expect(action.mock.calls[1]![0].get("title")).toBe("x");
-    await act(async () => runs[1]!.resolve());
-  });
 
   it("clicked before hydration: React replays the submission, and a click meanwhile is ignored", async () => {
     const d = deferred();
@@ -249,12 +219,12 @@ describe("Form: one submission at a time (field-form.md 3.6, #329)", () => {
       },
     });
     await expect.poll(() => action.mock.calls.length).toBe(1);
-    await expect.poll(() => save().getAttribute("aria-disabled")).toBe("true");
-    await user.click(save(), { force: true });
+    await expect.poll(() => save().hasAttribute("data-pending")).toBe(true);
+    await user.click(save());
     await flushTasks(3);
     expect(action).toHaveBeenCalledTimes(1);
     await act(async () => d.resolve());
-    await expect.poll(() => save().getAttribute("aria-disabled")).toBeNull();
+    await expect.poll(() => save().hasAttribute("data-pending")).toBe(false);
     await user.click(save());
     expect(action).toHaveBeenCalledTimes(2);
   });

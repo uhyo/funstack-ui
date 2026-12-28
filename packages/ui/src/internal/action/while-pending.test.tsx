@@ -287,28 +287,124 @@ describe("a Close part whose action settled", () => {
     await act(async () => saving.resolve());
     expect((screen.getByTestId("popup") as HTMLDialogElement).open).toBe(false);
   });
+});
 
-  it("shows data-pending while the Root's close is awaited, without aria-disabled", async () => {
-    const saving = deferred();
-    const leaving = deferred();
-    render(
-      <Dialog.Root defaultOpen openChangeAction={() => leaving.promise}>
-        <Dialog.Popup aria-label="Edit" data-testid="popup">
-          <Dialog.Close data-testid="part" action={() => saving.promise}>
+type Close = () => Promise<void> | undefined;
+
+/** The parts whose close is a request of the Root, controlled: a close can be refused. */
+const awaitedCloses: readonly [string, (action: Work, close: Close) => ReactNode][] = [
+  [
+    "Dialog.Close",
+    (action, close) => (
+      <Dialog.Root open openChangeAction={close}>
+        <Dialog.Popup aria-label="Edit">
+          <Dialog.Close data-testid="part" action={action}>
             Go
           </Dialog.Close>
         </Dialog.Popup>
-      </Dialog.Root>,
-    );
+      </Dialog.Root>
+    ),
+  ],
+  [
+    "AlertDialog.Action",
+    (action, close) => (
+      <AlertDialog.Root open openChangeAction={close}>
+        <AlertDialog.Popup>
+          <AlertDialog.Title>Delete?</AlertDialog.Title>
+          <AlertDialog.Action data-testid="part" action={action}>
+            Go
+          </AlertDialog.Action>
+        </AlertDialog.Popup>
+      </AlertDialog.Root>
+    ),
+  ],
+  [
+    "Popover.Close",
+    (action, close) => (
+      <Popover.Root open openChangeAction={close}>
+        <Popover.Trigger>Share</Popover.Trigger>
+        <Popover.Popup aria-label="Share">
+          <Popover.Close data-testid="part" action={action}>
+            Go
+          </Popover.Close>
+        </Popover.Popup>
+      </Popover.Root>
+    ),
+  ],
+  [
+    "Menu.Item",
+    (action, close) => (
+      <Menu.Root open openChangeAction={close}>
+        <Menu.Trigger>Menu</Menu.Trigger>
+        <Menu.Popup>
+          <Menu.Item data-testid="part" action={action}>
+            Go
+          </Menu.Item>
+        </Menu.Popup>
+      </Menu.Root>
+    ),
+  ],
+];
+
+describe.each(awaitedCloses)("%s: the close after its action is awaited", (_name, ui) => {
+  it.each([
+    ["an async", Promise.resolve()],
+    ["a synchronous", undefined],
+  ] as const)("%s action runs once; a refused close releases the part", async (_label, result) => {
+    const leaving = deferred();
+    const action = vi.fn<Work>(() => result);
+    const errors = errorProbe();
+    const close = vi.fn<Close>((): Promise<void> => leaving.promise);
+    render(<ErrorWatch probe={errors}>{ui(action, close)}</ErrorWatch>);
     await flushTasks(2);
-    act(() => void fireEvent.click(part()));
-    expect(part()).toHaveAttribute("aria-disabled", "true");
-    await act(async () => saving.resolve());
+    await act(async () => void fireEvent.click(part()));
     await flushTasks(2);
+    expect(close).toHaveBeenCalledTimes(1);
     expectPending(part());
-    expect(part()).not.toHaveAttribute("aria-disabled");
+    expect(part()).toHaveAttribute("aria-disabled", "true");
+    await act(async () => void fireEvent.click(part()));
+    expect(action).toHaveBeenCalledTimes(1);
+    // The parent keeps it open.
     await act(async () => leaving.resolve());
     await flushTasks(2);
-    expect((screen.getByTestId("popup") as HTMLDialogElement).open).toBe(false);
+    expectNotPending(part());
+    expect(part()).not.toHaveAttribute("aria-disabled");
+    await act(async () => void fireEvent.click(part()));
+    await flushTasks(2);
+    expect(action).toHaveBeenCalledTimes(2);
+    expectReported(errors);
+  });
+
+  it("a failed close releases it, and so does one that asks nobody to wait", async () => {
+    const error = new Error("offline");
+    const action = vi.fn(async () => {});
+    const errors = errorProbe();
+    const close = vi.fn<Close>(() => undefined).mockImplementationOnce(() => Promise.reject(error));
+    render(<ErrorWatch probe={errors}>{ui(action, close)}</ErrorWatch>);
+    await flushTasks(2);
+    for (const calls of [1, 2, 3]) {
+      await act(async () => void fireEvent.click(part()));
+      await flushTasks(2);
+      expect(action).toHaveBeenCalledTimes(calls);
+      expect(part()).not.toHaveAttribute("aria-disabled");
+    }
+    expectReported(errors, error);
+  });
+
+  it("a click between the action's end and the next render is ignored", async () => {
+    const saving = deferred();
+    const leaving = deferred();
+    const action = vi.fn(() => saving.promise);
+    render(ui(action, () => leaving.promise));
+    await flushTasks(2);
+    act(() => void fireEvent.click(part()));
+    await act(async () => {
+      saving.resolve();
+      // Microtasks only: React has not rendered the request yet.
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+      fireEvent.click(part());
+    });
+    expect(action).toHaveBeenCalledTimes(1);
+    await act(async () => leaving.resolve());
   });
 });

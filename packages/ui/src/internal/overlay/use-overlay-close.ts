@@ -130,7 +130,10 @@ export function useOverlayClose<Details extends ActionDetails>(
     // An ignored run needs no extra cancel: the click is already cancelled above.
     trigger.run(
       () => callAction(part, details, action),
-      () => options.close(native),
+      () => {
+        request.requested();
+        options.close(native);
+      },
     );
   };
 
@@ -145,10 +148,11 @@ export function useOverlayClose<Details extends ActionDetails>(
     command: nativeCommand && disabledProps.invoker && rendersButton(render) ? command : undefined,
     ...options.ownProps,
     ...(installClick && { onClick }),
-    // `aria-disabled` while the own action's promise is unsettled when ignoring: a Close that
-    // will not act is unavailable to AT; one that runs again, or whose close alone is waiting, is
-    // not; native `disabled` wins. Owned, so an idle Close removes a render element's own.
-    ...trigger.pendingProps(disabledProps.props, pending),
+    // `aria-disabled` when ignoring, while the own action's promise is unsettled and while the
+    // close after it waits: a Close that will not act is unavailable to AT; one that runs again,
+    // or that has no `action`, is not; native `disabled` wins. Owned, so an idle Close removes a
+    // render element's own.
+    ...trigger.pendingProps(disabledProps.props, pending, trigger.awaiting || request.pending),
     "data-disabled": dataAttr(disabled),
   };
 
@@ -163,7 +167,7 @@ export function useOverlayClose<Details extends ActionDetails>(
     libraryProps,
     ref,
     unavailable: avail.unavailable,
-    // Ignoring while its own promise is unsettled (conventions 2.5.1, 3.6.2).
-    ignoresNow: trigger.ignoring ? trigger.ignoresNow : undefined,
+    // Ignoring while its own promise or the close after it is unsettled (conventions 2.5.1, 3.6.2).
+    ignoresNow: trigger.ignoring ? () => trigger.ignoresNow() || request.isPending() : undefined,
   });
 }
