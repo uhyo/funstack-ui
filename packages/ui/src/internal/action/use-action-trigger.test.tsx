@@ -51,7 +51,7 @@ describe('useActionTrigger: ignoreWhilePending: true (whilePending="ignore")', (
     let again!: boolean;
     act(() => {
       started = hook().run(work, then);
-      // Same task: React's `pending` is still the stale `false`, the in-flight counter is not.
+      // Same task: React's `pending` is still the stale `false`, the counter of unsettled promises is not.
       again = hook().run(work, then);
     });
     expect(started).toBe(true);

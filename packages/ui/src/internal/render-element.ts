@@ -440,7 +440,7 @@ export function renderElement<Props extends ElementLikeProps, State>(
       return merged.disabled !== true ? { ...merged, ...UNAVAILABLE_INVOKER_KEYS } : merged;
     }
     if (ignoresNow === undefined) return merged;
-    // A pure trigger ignoring a pending run: decided at the click (the in-flight counter).
+    // A pure trigger ignoring a pending run: decided at the click (the counter of unsettled promises).
     const onClick = merged.onClick as ((event: MouseEvent<HTMLElement>) => void) | undefined;
     return {
       ...merged,

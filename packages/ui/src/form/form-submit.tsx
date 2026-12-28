@@ -73,10 +73,9 @@ export function FormSubmit({
   ...rest
 }: FormSubmitProps) {
   const { pending } = useFormStatus();
-  // The press would do nothing: unavailable, as an ignoring Button (conventions 2.5.1, 3.6). Both
-  // conditions, because a plain form in a portal has the outer Form's context but its own status.
-  // A submitter with its own `formAction` is not the Form's.
-  const ignored = (use(FormContext)?.ignoring ?? false) && pending && rest.formAction === undefined;
+  // The press would do nothing: unavailable, as an ignoring Button (conventions 2.5.1, 3.6). A
+  // submitter with its own `formAction` is not the Form's.
+  const ignored = use(FormContext)?.ignoring === true && rest.formAction === undefined;
   const ref = useElementCheck(
     isDev &&
       ((el) => {

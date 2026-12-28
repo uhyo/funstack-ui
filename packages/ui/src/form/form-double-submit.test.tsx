@@ -495,6 +495,8 @@ describe("Form.Root: every end of a submission lets the next one run", () => {
     await flushTasks(2);
     await act(async () => content.resolve());
     await flushTasks(2);
+    // The second submit was ignored, not queued.
+    expect(work).toHaveBeenCalledTimes(1);
     await user.click(save());
     expect(work).toHaveBeenCalledTimes(2);
     await act(async () => runs[1]!.resolve());

@@ -206,6 +206,20 @@ function Late({
 }
 
 describe.each(staying)("%s with a synchronous action", (_name, ui) => {
+  it("two clicks in one task run it twice", async () => {
+    const action = vi.fn();
+    await show(<Late errors={errorProbe()} ui={ui} action={action} />);
+    let second = false;
+    act(() => {
+      fireEvent.click(part());
+      second = fireEvent.click(part());
+    });
+    expect(second).toBe(true); // not cancelled
+    expect(action).toHaveBeenCalledTimes(2);
+    expect(part()).not.toHaveAttribute("aria-disabled");
+    await flushTasks(1);
+  });
+
   it("whose content is loading: data-pending, not aria-disabled, and every click runs", async () => {
     const pages = [Promise.resolve("page 0"), deferred<string>(), deferred<string>()] as const;
     const promises = [pages[0], pages[1].promise, pages[2].promise];
@@ -252,6 +266,28 @@ describe.each(staying)("%s with a synchronous action", (_name, ui) => {
 });
 
 describe("a Close part whose action settled", () => {
+  it("an action taken away while it runs: the click is the close alone, and is not ignored", async () => {
+    const saving = deferred();
+    const ui = (action: Work | undefined) => (
+      <Dialog.Root defaultOpen>
+        <Dialog.Popup aria-label="Edit" data-testid="popup">
+          <Dialog.Close data-testid="part" action={action}>
+            Go
+          </Dialog.Close>
+        </Dialog.Popup>
+      </Dialog.Root>
+    );
+    const { rerender } = render(ui(() => saving.promise));
+    await flushTasks(2);
+    act(() => void fireEvent.click(part()));
+    rerender(ui(undefined));
+    expect(part()).not.toHaveAttribute("aria-disabled");
+    await act(async () => void fireEvent.click(part()));
+    await flushTasks(2);
+    await act(async () => saving.resolve());
+    expect((screen.getByTestId("popup") as HTMLDialogElement).open).toBe(false);
+  });
+
   it("shows data-pending while the Root's close is awaited, without aria-disabled", async () => {
     const saving = deferred();
     const leaving = deferred();

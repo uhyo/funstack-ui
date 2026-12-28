@@ -402,7 +402,7 @@ describe("Button", () => {
       expect(clicks.at(-1)).toBe(false);
     });
 
-    it("two clicks in one task call the action once (the in-flight counter)", () => {
+    it("two clicks in one task call the action once (the counter of unsettled promises)", () => {
       const d = deferred();
       const action = vi.fn(() => d.promise);
       render(
@@ -788,7 +788,7 @@ describe("Button", () => {
       expect(screen.getByTestId("suspender")).toHaveTextContent("a");
       expect(screen.queryByTestId("fallback")).toBeNull();
       expectPending(button("Go"));
-      // The action itself settled; only the render suspends, so the guard (the in-flight counter)
+      // The action itself settled; only the render suspends, so the guard (the counter of unsettled promises)
       // is clear and a click starts a new run (design walkthrough 7).
       let event!: MouseEvent;
       await act(async () => {
