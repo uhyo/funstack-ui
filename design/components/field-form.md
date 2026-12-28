@@ -49,7 +49,7 @@ reported no errors**, so a failed submission never wipes what the user typed.
 | 8 | Reset policy | `autoReset` (default `true`): the form is reset when a submission the Form ran **settles with no errors** (`errors` has no non-empty entry at the settle commit, hidden stale ones included). A submission that returns field errors leaves every value, `:user-invalid` and custom validity in place. `false`: never; the consumer resets. |
 | 9 | Server errors | `Form.Root errors` (keyed by field `name`, from `useActionState`'s result or anything else) reach each Field through context. Shown at once, `setCustomValidity`'d, cleared by the field's next edit; the Form focuses the first errored field after the settle. An error for a field whose value changed while the submission was in flight is not shown (it was about a value the user already replaced), and stays hidden until the next settle, also while the next submission is in flight (3.4). A **form-level** error (not about one field: "the server is unavailable") is a second prop, `Form.Root error`, shown by `Form.Error`: it keeps the form from resetting and a dialog from closing, as a field error does, but it is never written into a control's validity, so the same values can be submitted again (3.7). |
 | 10 | Pending | `Form.Root` and `Form.Submit`: `data-pending` while the submission's transition is pending (`useFormStatus`). `Field.Root`: `data-pending` from `useFormStatus().pending` of the enclosing form, the one deliberate exception to "a part never folds the form channel into its own `pending`", because a Field has no action of its own. Controls inside keep their own `data-pending` for their own actions. |
-| 11 | Repeat submits | One submission at a time by default (`Form.Root whilePending`, `"ignore"`; #329): a submit while one is pending is cancelled and `Form.Submit` is `aria-disabled` meanwhile (3.6). `"run"`: a `useActionState` dispatch queues it in order (React's own semantics), a plain action runs concurrently. |
+| 11 | Repeat submits | A **duplicate** of the pending submission (the same form data) is cancelled by default (`Form.Root whilePending`, `"ignore"`; #329). A submit with other data runs: a `useActionState` dispatch queues it in order (React's own semantics), a plain action runs concurrently (3.6). `"run"`: duplicates run too. |
 | 12 | Directives | Every part file is `"use client"` (context, `useId`, `useFormStatus`). Server Components may render all parts with serialisable props: `Form.Root action={serverFn} errors={…}`, `Field.Root name required`; `validate` is a function and needs a client component. |
 
 ---
@@ -388,7 +388,7 @@ onSubmit={(event) => {
   if (typeof action !== "function") return;                       // a navigating form: the browser's
   const submitter = event.nativeEvent.submitter;
   if (submitter?.hasAttribute("formaction")) return;              // a per-button action: React's own path
-  // A submit while one is pending was cancelled by the capture listener (3.6).
+  // A duplicate of the pending submission was cancelled by the capture listener (3.6).
   event.preventDefault();                                         // react-dom now skips its action run and its reset
   const formData = new FormData(event.currentTarget, submitter);
   submission.current = { formData, intercepted: true };
@@ -564,33 +564,48 @@ is announced instead (3.7).
 
 ### 3.6 Repeat submissions, resets in flight, errors thrown
 
-- **A second submit while pending is cancelled by default** (`whilePending`, default
-  `"ignore"`, conventions 2.5.1 and 2.7; #329), whether it comes from a second click, Enter in a
-  field or `requestSubmit()`:
-  - *How long.* The Form keeps a record of its submissions in flight in a ref, so two submits in
-    one task are one submission. A submission leaves it when the promise of the `action` settles.
-    An `action` that returns no promise (the dispatch of `useActionState`) holds it until the
-    submission's transition commits, which is when the form's status ends. A throw, a rejection
-    and a framework's navigation error release it too.
+- **A duplicate submit is cancelled by default** (`whilePending`, default `"ignore"`, conventions
+  2.5.1 and 2.7; #329), whether it comes from a second click, Enter in a field or
+  `requestSubmit()`:
+  - *What a duplicate is.* The form data equals that of the **newest** submission, while that one
+    is pending: the same entries (name and value) in the same order, with the submitter's own.
+    Files are compared by name, size, type and `lastModified`. On, off, on is three submissions:
+    each differs from the one before. A submission that is older than the newest is not compared
+    with, also when it is the only one still pending.
+  - *A submit with other data runs at once.* What the user changed is never dropped, and a screen
+    that shows the change must not disagree with the server. A `useActionState` dispatch queues it
+    after the first (React's action queue); a plain function runs concurrently and the consumer
+    orders or guards it. The Form's `pending` stays true until the last settles; one settle per
+    status edge, which is one edge for the whole overlap. **The newest submission decides** it:
+    an older one's result neither resets the form nor closes a dialog nor clears newer text. The
+    new `submit` event resets every Field's `suppressNext` (3.4), since it sends the values of that
+    moment.
+  - *What the data does not show.* A control without a `name` is not in the form data, and an
+    action may read it from React state. So an `input` event in the form, from a control that has
+    no `name` or does not belong to the form, counts as a change since the newest submission.
+    `input` alone: a `change` can come with the blur of a click on the submit button, for text
+    that Enter has already submitted. **Known gap:** a change without an `input` event inside the
+    form (a button that sets state, a nameless control in a popup) is not seen, and a repeat of
+    the same data is taken for a duplicate even if the user means it (the same chat message
+    twice). Give the control a `name`, or set `whilePending="run"`.
+  - *How long it is pending.* Until the promise of the `action` settles. An `action` that returns
+    no promise (the dispatch of `useActionState`) is pending until the submission's transition
+    commits, which is when the form's status ends. A throw, a rejection and a framework's
+    navigation error end it too. The record is a ref, so two submits in one task are one.
   - *Before hydration* the browser submits, and nothing is ignored. A submission that React replays
-    after hydration has no submit event for the Form to see: the Form learns of it from the form's
-    status, and it holds the guard until that status ends.
-  - *Cancelled early.* The Form's native capture listener `preventDefault()`s the event, so the
-    other listeners on the form (each Field's, `Dialog.Form`'s) see a cancelled submit and do
-    nothing. The submission in flight stays the form's submission: its settle resets the form and
-    moves the focus as if the second submit had not happened. The same holds for a submit that a
-    `render` element's `onSubmit` vetoes. While the form is hidden (`<Activity>`, a Suspense
-    fallback) the listener is detached and the Form's `onSubmit` does the same check.
-  - *What tells the user.* `Form.Submit` is `aria-disabled` for that time and keeps the focus
-    (4.5).
+    after hydration has no submit event for the Form to see: the Form takes its data from the
+    form's status, and it is pending until that status ends.
+  - *Cancelled early.* The Form's native capture listener `preventDefault()`s the event. While the
+    form is hidden (`<Activity>`, a Suspense fallback) the listener is detached and the Form's
+    `onSubmit` does the same check. A duplicate, and a submit that a consumer's `onSubmit` vetoes,
+    are no submissions: the one in flight stays the newest, for the Form and for a `Dialog.Form`
+    (`FormContextValue.newestSubmission`).
   - *Not covered*: a submitter with its own `formaction`. It is React's path (3.1): it is never
-    ignored and does not hold the guard. `Button formAction` has its own (button.md 5.2).
-- **With `whilePending="run"`** a second submit runs. A `useActionState` dispatch queues it after
-  the first (React's action queue); a plain function runs concurrently and the consumer orders or
-  guards it. The Form's `pending` stays true until the last settles; one settle per status edge,
-  which for queued actions is one edge for the whole run (the status does not flicker between
-  queued actions). The queued submit's `submit` event resets every Field's `suppressNext` (3.4),
-  since it sends the values of that moment.
+    ignored and nothing is compared with it. `Button formAction` has its own guard (button.md 5.2).
+- **With `whilePending="run"`** a duplicate runs as a submit with other data does.
+- **A form inside the form.** React bubbles the `submit` of a form that is portalled out of this
+  one (a dialog among the children). The Form's `onSubmit` ignores an event whose target is not
+  its own element.
 - **A user reset while pending** (`<button type="reset">`): the values go back to their defaults
   and `:user-invalid` clears; every control listening to `reset` dispatches its platform change.
   When the result arrives, its errors are about values that changed → hidden (`suppressNext`
@@ -940,8 +955,8 @@ export interface FormRootProps
    * or a client function), rendered on the form unwrapped so React's progressive enhancement is
    * kept, and run by the Form inside its own transition after hydration (no automatic reset; see
    * `autoReset`). A string is a navigating form. A submitter with its own `formAction` is left to
-   * React (automatic reset applies to it). A submit while the submission is pending is ignored
-   * (`whilePending`).
+   * React (automatic reset applies to it). A second submit with the same data is
+   * ignored while the first is pending (`whilePending`).
    */
   action?: string | ((formData: FormData) => unknown);
   /**
@@ -966,9 +981,9 @@ export interface FormRootProps
    */
   autoReset?: boolean;
   /**
-   * What a submit does while a submission of this form is pending (3.6; conventions 2.5.1).
-   * `"ignore"`: nothing, the event is cancelled and `Form.Submit` is `aria-disabled` meanwhile.
-   * `"run"`: it is submitted as well. Default `"ignore"`.
+   * What a submit does when it repeats the data of the newest submission while that one is
+   * pending (3.6; conventions 2.5.1). `"ignore"`: nothing, the event is cancelled. `"run"`: it is
+   * submitted again. A submit with other data always runs. Default `"ignore"`.
    */
   whilePending?: WhilePending;
   /** Only with a string `action`. Owned otherwise (React's own with a function action). */
@@ -1017,10 +1032,7 @@ props type in every state, conventions 1.5, as `aria-disabled` is: a submit is t
 on a submitter: no `render`, a host `<button>` or `<input>`, or a component (assumed to render a
 `<button>`, `rendersButton`; only native `disabled` stops a submitter before hydration). A host
 element of another tag (`<a>`) gets `aria-disabled="true"` and a cancelled click instead
-(conventions 1.2). While its `Form.Root` ignores submits (3.6), a `Form.Submit` without a
-`formAction` renders `aria-disabled="true"` (conventions 3.6; absent while natively disabled). It
-stays focusable, its click is not touched (the form cancels the submit), and `state.disabled` and
-`data-disabled` do not change. `name`, `value`, `formAction`, `formNoValidate` pass through;
+(conventions 1.2). Pending never makes it unavailable: `data-pending` alone (3.6). `name`, `value`, `formAction`, `formNoValidate` pass through;
 `formAction` as a function takes the submission out of the Form's hands (3.1). `Form.Submit` may
 be used in any React-rendered form (`Dialog.Form`, a plain `<form action>`): `useFormStatus`
 reads the nearest form, Form.Root or not.
@@ -1081,7 +1093,7 @@ rules are section 3.7.
 | `Field.Description` | `id` |
 | `Field.Error` | `id`; no role, no live region |
 | `Form.Root` | nothing beyond the form; `aria-busy` is the consumer's through pass-through |
-| `Form.Submit` | `type="submit"`; `aria-disabled="true"` while its `Form.Root` ignores submits (3.6) |
+| `Form.Submit` | nothing beyond `type="submit"` |
 
 Why `aria-describedby` for the error and not `aria-errormessage`: the research probed Chromium's
 `errormessage` relation and found VoiceOver on macOS still not announcing it (Ark UI #4150, 2026,
@@ -1144,7 +1156,6 @@ focuses (or activates) the labelable control. The library installs no key handle
 | `data-required` | every Field part | `Field.Root required` or the control's own `required` (the control reports its own through the registration) |
 | `data-readonly` | every Field part | `Field.Root readOnly` or the control's own `readOnly` (through the registration; conventions 3.6.1) |
 | `data-pending` | every Field part, `Form.Root`, `Form.Submit`, `Form.Error` | the form's submission is in flight |
-| `aria-disabled` | `Form.Submit` | its `Form.Root` ignores submits (3.6), or disabled by prop on an element of another tag |
 
 Platform pseudo-classes next to them (conventions 4.2): `:user-invalid` / `:user-valid` on the
 control and `:has(:user-invalid)` on the Root cover the native half of `data-invalid` with no JS

@@ -26250,3 +26250,37 @@ Tests: 24 jsdom rows and 7 browser rows asserted the old default; they keep thei
 `form-double-submit.test.tsx`, `while-pending.test.tsx` (every part, an async and a synchronous
 action), rows in `use-action-trigger.test.tsx`, `button-transition-types.test.tsx` and
 `form.browser.test.tsx`. 28 mutations of the central code are each caught by a row.
+
+## 2026-12-29, #329 step 2: review, a form drops no changed data
+
+`dev/329-2`. Findings of the review; decided by the team lead. It corrects points 1, 3, 7 and 10 of
+the entry above.
+
+1. **`Form.Root` ignores a duplicate only** (conventions 2.7, field-form.md 3.6). Ignoring every
+   submit lost work without a sign: a Switch that submits on change, set on and then off during
+   the save, showed off and had saved on; a second chat message was dropped and then cleared by
+   the first one's reset; a corrected OTP was never sent. A submit with other data now runs at
+   once, as before step 2 and as a state owner's change does. Rejected: sending the second
+   submission after the first settles. It needs rules for which values it sends, for a failed
+   first one and for a dialog that must wait, and overlapping is what the rest of the library does.
+2. **`Form.Submit` is not `aria-disabled` while pending** (replaces point 3): it does submit after
+   an edit. `FormContextValue.ignoring` is gone.
+3. Changes that the form data does not show are found through `input` events of controls without a
+   `name`. The rest is a documented gap.
+4. An empty file input is a nameless file dated at the moment the data is read. Its date is not
+   compared, or a form with one would have no duplicates.
+5. **A Close part and a closing `Menu.Item` also ignore while the close after their action is
+   pending** (conventions 2.5.1; replaces the second half of point 1). Before, a second click
+   deleted twice when `openChangeAction(false)` was awaited. `useOwnerRequest` got a synchronous
+   `isPending()`.
+6. **`Form.Root` ignores the `submit` of a form portalled out of it**, which React bubbles to it. A
+   `Dialog.Form` without `action` inside a `Form.Root` did not close.
+7. **`Dialog.Form` asks the `Form.Root` for the newest submission** instead of keeping its own from
+   the native event, which runs before a consumer's `onSubmit`: a vetoed submit no longer changes
+   the `returnValue` (replaces the listener change of point 7; the Fields' listener is as before
+   step 2).
+
+Tests: written first. `form-repeat-submit.browser.test.tsx` has the lost-work cases with real
+input. In `form-double-submit.test.tsx`, the rows that expected changed data to be dropped now
+expect it to run. The row "shows data-pending while the Root's close is awaited, without
+aria-disabled" of `while-pending.test.tsx` is reversed.

@@ -215,7 +215,8 @@ if (!started) event.preventDefault();                        // ignored while pe
   `Menu.Item`): it calls the owner's request directly from the event, outside any transition
   scope, so an owner on the urgent path writes urgently. It shows the owner's `pending` for
   the request it made (`internal/action/use-owner-request.ts`: set in the event, dropped in
-  the first render where the owner is not pending). `then` of a part with an `action` runs after `work`'s `await`, where
+  the first render where the owner is not pending). A part with an `action` makes the same request
+  in `then`, and ignores activation until it ends (`isPending()`, synchronous; 2.5.1). `then` of a part with an `action` runs after `work`'s `await`, where
   React's transition scope has ended, so the same holds for its request.
 - `ignoreWhilePending` (default `false`: the hook's baseline is React's): `run` returns
   `false` and starts nothing while a promise that `work` returned is unsettled, judged by the

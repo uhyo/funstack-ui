@@ -317,7 +317,7 @@ the action runs with `data-pending` and the menu stays.
 
 **`whilePending`** (conventions 2.5.1) says what a second activation (click, Enter, Space)
 does while the item's own action is pending. The default is `"ignore"` (#329), whatever
-`closeOnActivate` says; it applies only while a promise the action returned is unsettled, so a
+`closeOnActivate` says; it applies only while a promise the action returned, or the menu close after it, is unsettled, so a
 synchronous keep-open item (a zoom step) runs on every activation. Under
 `"ignore"` the activation is dropped (the event is `preventDefault()`ed) and the item renders
 `aria-disabled="true"` meanwhile; `data-disabled` and `state.disabled` are

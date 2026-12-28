@@ -28,7 +28,7 @@ Moved to `design/CHANGELOG.md` (part "button.md"). Not part of the contract: the
 | 2 | Action | Bare `action(details)` in the Button's own transition through `useActionTrigger` (conventions 3.4). `data-pending` / `state.pending` while it runs. Without `action` the Button is a plain native button (a `formAction` submitter, an Invoker Command, a link). |
 | 3 | Re-entry | The prop **`whilePending`** (`"run"` \| `"ignore"`, section 18). Default **`"ignore"`** (#329): a click, Enter or Space while a promise the Button's own `action` returned (or its own `formAction` submission) is unsettled starts nothing and is `preventDefault()`ed, so a link does not navigate, a form does not submit and a command does not run twice. The guard is the Button's **own synchronous counter of unsettled promises only** (section 5.2; the rendered `pending` is not a guard source). |
 | 4 | AT state while pending | Under `whilePending="ignore"`, while a promise of the action is unsettled (not while a synchronous action's content loads, conventions 2.5.1): `aria-disabled="true"` (owned), `data-disabled` **not** set, `state.disabled` unchanged. Under `"run"`: nothing. Never native `disabled`, never `inert`, no `aria-busy`, no announcement. |
-| 5 | Library-wide rule | Every pure trigger has `whilePending`, default `"ignore"` (conventions 2.5.1; sections 16 and 18.4). `Form.Submit` has no guard of its own: the form's is `Form.Root whilePending` (section 6.4). |
+| 5 | Library-wide rule | Every pure trigger has `whilePending`, default `"ignore"` (conventions 2.5.1; sections 16 and 18.4). `Form.Submit` has no guard of its own: `Form.Root whilePending` ignores duplicates (section 6.4). |
 | 6 | `type` | Default `"button"`; `"submit"` when `formAction` is given. The Button's own `type` prop wins (`"submit"` / `"reset"` allowed); the computed value is owned on a `<button>` and on a **component** `render` element (assumed to render a `<button>`; library-wide in `rendersButton`), and omitted only for a host element of another tag (`<a href>`). `action` with a submitting `type` warns in development. |
 | 7 | `formAction` | First-class pass-through with **per-submitter pending**: latched once `useFormStatus().pending && status.action === <the function this Button submitted with>` has rendered, held until the form status is idle (6.2, #154). `action` and `formAction` together is a development error. Progressive enhancement is React's (a Server Function submits before hydration). |
 | 8 | `disabled` | Native `disabled` (owned) plus `data-disabled`, like `Dialog.Close` / `Form.Submit`. `focusableWhenDisabled` renders `aria-disabled="true"` instead (Base UI's name); it is implied `true` inside a `Toolbar.Root` (APG Toolbar). A host element of another tag (`<a href>`) and a component `render` whose click only the Button's handler acts on take the same `aria-disabled` branch (native `disabled` means nothing on a link and would expose an enabled link to AT). A component or host `<input>` `render` whose click the browser also acts on (a submit or reset `type`, the `formAction` default, `commandfor` / `popoverTarget`; with or without `action`) keeps native `disabled`, the only thing that stops it before hydration (conventions 1.2). Never dispatches either way; a disabled link does not navigate. Native `disabled` wins over the pending `aria-disabled`. |
@@ -574,29 +574,29 @@ through the same `useActionState` and passes its dispatch as `formAction`). `Dia
 observes the channel the same way, so `closeOnSettle` closes after a `formAction` submission
 too. Test row 12 guards the first two facts.
 
-### 6.4 `Form.Submit` stays, and its form has the guard
+### 6.4 `Form.Submit` stays, and its form ignores duplicates
 
 | | `Form.Submit` | `Button formAction` | `Button type="submit"` |
 | --- | --- | --- | --- |
 | Submits | the form's own `action` | its own function instead | the form's own `action` |
 | `pending` | the form channel: any submitter | from its own submission until the form's submissions have all finished | none |
-| Re-entry while pending | cancelled by the `Form.Root` around it (its `whilePending`, field-form.md 3.6); none in a plain `<form>` | its own `whilePending`: cancelled (`"ignore"`, default) or submits again (`"run"`) | as `Form.Submit`, without `aria-disabled` |
+| Re-entry while pending | a duplicate is cancelled by the `Form.Root` around it (its `whilePending`, field-form.md 3.6), changed data submits; none in a plain `<form>` | its own `whilePending`: cancelled (`"ignore"`, default) or submits again (`"run"`) | as `Form.Submit` |
 | Use | the one primary submit button | secondary submitters | rarely; `Form.Submit` is the documented spelling |
 
-`Form.Submit` has no action of its own, so the guard is its form's: a `Form.Root` runs one
-submission at a time by default (field-form.md 3.6), and `Form.Submit` renders
-`aria-disabled="true"` meanwhile. The submission of a `Button formAction` does not count for it
-(3.1 there: React's path), so a pending "Save draft" does not make "Publish" unavailable
-(conventions 2.7). For the same reason a `Form.Submit formAction={fn}` has no guard: use
-`Button formAction`.
+`Form.Submit` has no action of its own, so the guard is its form's: a `Form.Root` ignores a
+duplicate of the pending submission and runs one with other data (field-form.md 3.6). A press of
+`Form.Submit` after an edit submits, so it is never `aria-disabled` because of pending;
+`data-pending` is its mark. A `Button formAction` is not compared with it (3.1 there: React's
+path), so a pending "Save draft" does not hold "Publish" (conventions 2.7). For the same reason a
+`Form.Submit formAction={fn}` has no guard: use `Button formAction`.
 
 ### 6.5 Implicit submission
 
 Enter in a text field clicks the form's default button (the first submit button in tree order).
 If that is a pending `Button formAction`, the click goes through the Button's guard and is
 cancelled: no second submission, the honest result for a user who pressed Enter twice. If the
-default button is `Form.Submit` or a plain `Button type="submit"`, the `Form.Root` cancels the
-submission (6.4).
+default button is `Form.Submit` or a plain `Button type="submit"`, the `Form.Root` cancels a
+duplicate (6.4).
 React Aria's trick of flipping a pending submit button to `type="button"` is not used: the probe
 shows a form with one text field then submits through implicit submission with **no** default
 button at all, running the form's action instead of the button's (research 3.2).
@@ -868,15 +868,15 @@ call `useActionTrigger` directly (no `whilePending`).
 
 Under `"ignore"`, common to the four parts: while a promise of the part's own action is
 unsettled (the counter, never the rendered `pending`, 5.2), a click / Enter / Space starts
-nothing and is `preventDefault()`ed; the part renders `aria-disabled="true"` for that time (5.3); `data-disabled` and `state.disabled` stay the consumer's `disabled`;
+nothing and is `preventDefault()`ed; the part renders `aria-disabled="true"` for that time (5.3). A part that closes ignores until its close has ended as well; `data-disabled` and `state.disabled` stay the consumer's `disabled`;
 every other listener keeps working. `aria-disabled` is among each part's owned keys. Under
 `"run"` every activation runs and the part's close is requested once, when the last run in
 flight settles and only if the latest run resolved (conventions 2.5.1).
 
 - **`Dialog.Close`** (dialog.md "Pending, in order"). The click is already always cancelled in
   library mode; with `action`, `run` returning `false` makes the handler return before
-  `close()`. Pending spans the action **and** the close commit (entanglement); `aria-disabled` ends
-  with the action. Without `action` nothing
+  `close()`. Pending and `aria-disabled` span the action **and** the close it requested (conventions
+  2.5.1). Without `action` nothing
   changes (no run, no pending). The open-generation guard is unchanged. JS-free mode with
   `action`: same guard before `dialog.close()`.
 - **`Popover.Close`** (popover.md 3.4): identical shape; pending spans the action and the hide.
@@ -1022,7 +1022,7 @@ export interface ButtonProps /* … */ {
 <Button action={save}>Save</Button>                                       // one save at a time
 <Button action={() => setCount(count + 1)}>+1</Button>                    // synchronous: every click runs
 <Button action={enqueueJob} whilePending="run">Add job</Button>           // async, every click runs
-<Button formAction={publish}>Publish</Button>                             // one submission at a time
+<Button formAction={publish}>Publish</Button>                             // a double click submits once
 ```
 
 Why the default is `"ignore"` (#329): a double click on a Save must not save twice, and nobody

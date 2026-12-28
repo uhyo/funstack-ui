@@ -973,11 +973,10 @@ Root's dispatch until that commit, as for every Root dispatch (4.2). Dim the dia
 **`whilePending`** (conventions 2.5.1). `Dialog.Close` is a part whose activation the library
 owns (it closes the dialog with no user code), so the default is `"ignore"`, also for a Close
 that is given an `action` (mixed ownership: the consumer's function, then the library's close):
-a repeated click, Enter or Space while the promise of the Close's own action is unsettled is
-ignored (the click is `preventDefault()`ed) and the button renders `aria-disabled="true"` for that
-time (not while natively disabled, conventions 1.2). `data-pending` lasts longer: it spans the
-action and the close commit. A click after the action has settled, while an awaited close is
-still pending, runs the action again. Without `action` the prop has no effect: a repeated click finds `false`
+a repeated click, Enter or Space is ignored (the click is `preventDefault()`ed) while the promise
+of the Close's own action is unsettled and while the close after it is pending, and the button
+renders `aria-disabled="true"` for that time (not while natively disabled, conventions 1.2). A
+close that is refused or fails ends it, and the next click runs the action again. Without `action` the prop has no effect: a repeated click finds `false`
 already intended and does nothing. With `whilePending="run"` every click runs the action again
 in the part's transition: `data-pending` until every run has settled, **no** `aria-disabled`
 from pending. The close is requested once, when the last run in flight settles, and only if the
@@ -1587,11 +1586,13 @@ An action that throws is caught by the `Form.Root` the part renders (conventions
 dialog stays open with its values and the error is reported (conventions 2.4). With overlapping
 submissions (`whilePending="run"`) the newest one decides.
 
-The form runs one submission at a time (`Form.Root`'s `whilePending`, field-form.md 3.6), with no
-prop here: pass `render={<Form.Root whilePending="run" />}` to change it. A submit that
-`Form.Root` ignored, or that the consumer's `onSubmit` cancelled, is not a submission for the
-part: the recorded `value` and the flag of the settle close stay those of the submission in
-flight. So the native `submit` listener is in the bubble phase and skips a cancelled event.
+The form ignores a duplicate submit (`Form.Root`'s `whilePending`, field-form.md 3.6), with no
+prop here: pass `render={<Form.Root whilePending="run" />}` to change it. A submit with other data
+overlaps, and the dialog closes after the newest one, with the `value` of its submitter. Which
+submission is the newest is the `Form.Root`'s to say (`newestSubmission` of its context): a
+duplicate it ignored and a submit that the consumer's `onSubmit` vetoed change neither the
+`returnValue` nor the "closed since the submit" test, which compares the submission at the
+dialog's last close with the one that settles.
 
 A component or function `render` draws its own form, so it
 must render a `Form.Root` for this (a development error says so if it does not); a `<form>`

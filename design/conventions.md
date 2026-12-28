@@ -1005,7 +1005,7 @@ What a consumer can rely on:
    pending is a real dispatch that replaces the in-flight intent (section 2.5).
 9. **Parts are never natively disabled while pending.** A pure trigger whose `whilePending` is
    `"ignore"` (by default or by prop, section 2.5.1) ignores activation while a promise of its own
-   action is unsettled and says so with `aria-disabled="true"`; one whose `whilePending` is `"run"` runs
+   action, or the close after it, is unsettled and says so with `aria-disabled="true"`; one whose `whilePending` is `"run"` runs
    every activation and renders `data-pending` only (sections 2.5.1 and 3.6).
 
 #### 2.3.1 "Something is pending"
@@ -1545,7 +1545,7 @@ export type WhilePending = "run" | "ignore";
 <Button action={() => setCount(count + 1)}>+1</Button>                     // synchronous: never pending, every click runs
 <Button action={enqueueJob} whilePending="run">Add job</Button>            // async, and every click runs
 <Dialog.Close action={deleteItem}>Delete</Dialog.Close>                    // one run, then the close
-<Form.Root action={save}>…</Form.Root>                                     // one submission at a time
+<Form.Root action={save}>…</Form.Root>                                     // a double click submits once
 ```
 
 This section is the library-wide rule: the prop, the default of every part and what each value
@@ -1565,8 +1565,8 @@ changes, 2.5).
 **The default is `"ignore"` on every part that has the prop.** A second run of the same save,
 delete or submission is almost never wanted, and nobody should have to know a prop to prevent
 it. The cases that do want every activation are mostly synchronous (a counter, a zoom step),
-and those are not affected: **a part ignores only while a promise its action returned is
-unsettled** (below), and a synchronous action returns none. An async action that must run on
+and those are not affected: **a part ignores only while a promise its action returned, or the
+close that follows the action, is unsettled** (below), and a synchronous action returns none. An async action that must run on
 every activation (a queue) says so: `whilePending="run"`.
 
 **One prop name for "activating this part closes its container": `closeOnActivate`.** It is the
@@ -1587,8 +1587,8 @@ form has no activation of a part, and "settled" there means more than "the actio
 | `Button` with neither (plain, URL `formAction`, `command`, link) | the native default action | nothing is ever pending: the prop has no effect |
 | `Dialog.Close`, `Popover.Close`, `Drawer.Close`, `AlertDialog.Cancel`, `AlertDialog.Action`, `Menu.Item` without `action` | the library closes the overlay | the prop has no effect: there is no run of the part's own to guard, and a repeated click is a no-op (2.3 item 8). The part still shows `data-pending` while the close it asked for waits (4.3), without `aria-disabled` |
 | the same parts with `action`, and `Toast.Action` | the consumer's `action`, then the library's close (with `closeOnActivate`) | `"ignore"` |
-| `Form.Root`, and `Dialog.Form`, `Drawer.Form`, `AlertDialog.Form`, which render it (2.7) | a submission | `"ignore"`: a submit while a submission is pending is cancelled |
-| `Form.Submit` | submits its form | no prop: the form's. It renders the `aria-disabled` of a form that ignores (3.6) |
+| `Form.Root`, and `Dialog.Form`, `Drawer.Form`, `AlertDialog.Form`, which render it (2.7) | a submission | `"ignore"`: a **duplicate** of the pending submission is cancelled; a submit with other data runs (2.7) |
+| `Form.Submit` | submits its form | no prop: the form's. Never `aria-disabled` from pending: with changed data it submits (3.6) |
 | `Menu.CheckboxItem`, `Menu.RadioItem` | a state change (`useControllableAction`) | no prop: latest intent wins |
 | `Slider.Root`, `NumberField.Root` steps (`valueChangeAction`; `NumberField.Increment` / `Decrement` request them) | a state change, one step of a gesture | no prop: every step runs |
 | a toast's `onClose` | a handler, not an action (2.1): runs once when the toast leaves, by construction | no prop |
@@ -1604,7 +1604,8 @@ other value runs. No development warning for a part on which the prop has no eff
 part without an `action` of its own has nothing of its own in flight to ignore, so it never
 renders the pending `aria-disabled`.
 
-**`"ignore"`.** While a promise the part's action returned is unsettled, a click, Enter or Space:
+**`"ignore"`.** While a promise the part's action returned is unsettled, and while the close that a
+Close part or a closing `Menu.Item` requested after its action is pending, a click, Enter or Space:
 
 - starts nothing: no second run, no continuation;
 - is `preventDefault()`ed, which cancels the click's **default action**: a `render`ed link does
@@ -1618,10 +1619,16 @@ renders the pending `aria-disabled`.
 it started: on the transition path the part still renders `data-pending` while the content its
 action changed is loading, and a click in that time runs (Next, Next, Next on a pager). So
 `data-pending` and `aria-disabled` are two things: `data-pending` is the part's transition,
-`aria-disabled` is "a promise of mine is unsettled".
+`aria-disabled` is "a promise of mine, or the close after it, is unsettled".
 
-The guard reads **only** the synchronous counter of unsettled promises in `useActionTrigger`
-(so two activations in one task are caught), never a render value. `aria-disabled` is an
+**The close after the action** is part of the run: the user pressed Delete once, and the dialog is
+still there only because `openChangeAction(false)` is awaited. The part is released when the
+Root's pending ends, however it ends: a refused close (the controlled parent keeps it open) and a
+failed one let the next press run the action again.
+
+The guard reads the synchronous counter of unsettled promises in `useActionTrigger` (so two
+activations in one task are caught) and, for the close, the part's own request
+(`useOwnerRequest`, written with the request), never the rendered pending. `aria-disabled` is an
 urgent state written when a promise is seen and when the last one settles, so it does not wait
 for a held commit. The one exception is `Button`'s function `formAction`, whose only source is
 React's form status, a render value.
@@ -1779,12 +1786,13 @@ are independent and the library does not couple them:
   `useFormStatus` readers are unaffected, and the reset becomes `autoReset` (a settle with no
   errors). A submitter with its own `formaction` and a string `action` stay on React's / the
   browser's path.
-- **`Form.Root` runs one submission at a time by default** (`whilePending`, default `"ignore"`,
-  2.5.1): a submit event that arrives while a submission is pending (a second click, Enter in
-  a field, `requestSubmit()`) is cancelled before anything starts. `whilePending="run"` lets
-  submissions overlap, as React's form does. A submitter with its own `formaction` is React's
-  path: the form neither ignores it nor waits for it. How long the guard lasts:
-  `design/components/field-form.md` 3.6.
+- **`Form.Root` ignores a duplicate submission by default** (`whilePending`, default `"ignore"`,
+  2.5.1): a submit whose form data equals that of the newest submission, while that one is
+  pending (a double click, Enter and a click), is cancelled before anything starts. **A submit
+  with other data runs at once and overlaps**, as a change of a state owner does: what the user
+  changed is never dropped. There is no queue. `whilePending="run"` runs duplicates too. A
+  submitter with its own `formaction` is React's path: the form neither ignores it nor compares
+  with it. The comparison and its limits: `design/components/field-form.md` 3.6.
 - **A submission that throws or rejects is rolled back and reported** (2.4): no reset, the
   values stay, no focus moves, nothing is announced, the errors shown before stay as they were,
   a dialog around the form stays open. When submissions overlap, the newest one decides whether
@@ -2368,14 +2376,14 @@ action is in flight: native `disabled` drops keyboard focus to `<body>` in Chrom
 and leaves it on a dead element in WebKit (`docs/research/button.md` 1.2), so the user's place is
 lost either way. A **pure trigger** whose `whilePending` is `"ignore"` (by default or by prop,
 section 2.5.1) renders
-`aria-disabled="true"` while a promise of its own action is unsettled, the honest state of a control that will
+`aria-disabled="true"` while a promise of its own action, or the close after it, is unsettled, the honest state of a control that will
 not act (React Aria does the same): focus stays, every listener keeps working (a Tooltip still
 opens), and a user who presses again or returns hears "unavailable" rather than nothing. A pure
 trigger whose `whilePending` is `"run"` renders **no** `aria-disabled` because of pending: it
 still acts on the next press, so "unavailable" would be false, and `data-pending` is its only
-pending mark. `Form.Submit`, which has no action of its own, renders it for its `Form.Root`.
-The rule in one line: `aria-disabled` from pending if and only if an activation now would be
-ignored; `data-pending` / `state.pending` always. A consumer who styles "pending and inert"
+pending mark. So is it for `Form.Submit` and a `Button type="submit"`: their form ignores only a
+duplicate (2.7), and a press after an edit submits. The rule in one line: `aria-disabled` from
+pending if and only if the part ignores every activation now; `data-pending` / `state.pending` always. A consumer who styles "pending and inert"
 selects `[data-pending][aria-disabled="true"]`; no extra attribute or state field is added.
 `data-disabled` and `state.disabled` stay the consumer's `disabled` only, so `[data-pending]` and
 `[data-disabled]` never need to look alike. A state owner (Toggle, Tabs, …) sets nothing: the

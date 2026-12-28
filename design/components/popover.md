@@ -943,9 +943,9 @@ awaited `openChangeAction(false)` and any pending action the close is entangled 
 **`whilePending`** (conventions 2.5.1). `Popover.Close` is a part whose activation the library
 owns (it hides the popover with no user code), so the default is `"ignore"`, also for a Close
 that is given an `action` (mixed ownership: the consumer's function, then the library's close):
-a repeated click while the promise of the Close's own action is unsettled is ignored (click
-`preventDefault()`ed) and the button renders `aria-disabled="true"` for that time (not while
-natively disabled, conventions 1.2). `data-pending` lasts longer: the action and the hide commit. With `whilePending="run"` every
+a repeated click is ignored (click `preventDefault()`ed) while the promise of the Close's own
+action is unsettled and while the close after it is pending, and the button renders
+`aria-disabled="true"` for that time (not while natively disabled, conventions 1.2). With `whilePending="run"` every
 click runs the action again in the part's transition: `data-pending` until every run has
 settled, **no** `aria-disabled` from pending. The close is requested once, when the last run in
 flight settles, and only if the latest run resolved, in library and JS-free mode alike, and
