@@ -318,7 +318,7 @@ describe("Menu.Item actions", () => {
       expect(isOpen()).toBe(false);
     });
 
-    it('closeOnActivate={false} whilePending="ignore", the second activation is ignored; after settle the next one runs', async () => {
+    it("closeOnActivate={false}: the second activation is ignored; after settle the next one runs", async () => {
       const user = setupUser();
       const runs = [deferred(), deferred()];
       let call = 0;
@@ -326,12 +326,7 @@ describe("Menu.Item actions", () => {
       render(
         <Harness
           content={
-            <Menu.Item
-              data-testid="refresh"
-              action={action}
-              closeOnActivate={false}
-              whilePending="ignore"
-            >
+            <Menu.Item data-testid="refresh" action={action} closeOnActivate={false}>
               Refresh
             </Menu.Item>
           }
@@ -430,9 +425,9 @@ describe("Menu.Item actions", () => {
     });
   });
 
-  // #146, conventions 2.5.1: the default follows closeOnActivate; "run" mode overlaps runs.
+  // #146, conventions 2.5.1: the default is "ignore" for every item (#329); "run" mode overlaps runs.
   describe("whilePending (#146)", () => {
-    it("closeOnActivate={false} runs every activation by default: no aria-disabled, pending until both settle", async () => {
+    it('closeOnActivate={false} with whilePending="run" runs every activation: no aria-disabled, pending until both settle', async () => {
       const user = setupUser();
       const runs = [deferred(), deferred()];
       let call = 0;
@@ -441,7 +436,12 @@ describe("Menu.Item actions", () => {
       render(
         <Harness
           content={
-            <Menu.Item data-testid="zoom" action={action} closeOnActivate={false}>
+            <Menu.Item
+              data-testid="zoom"
+              action={action}
+              closeOnActivate={false}
+              whilePending="run"
+            >
               Zoom in
             </Menu.Item>
           }
@@ -555,19 +555,14 @@ describe("Menu.Item actions", () => {
       expect(isOpen()).toBe(false);
     });
 
-    it("an explicit whilePending wins over the closeOnActivate default", async () => {
+    it("closeOnActivate={false} ignores a second activation by default, as a closing item", async () => {
       const user = setupUser();
       const work = deferred();
       const action = vi.fn(() => work.promise);
       render(
         <Harness
           content={
-            <Menu.Item
-              data-testid="keep"
-              action={action}
-              closeOnActivate={false}
-              whilePending="ignore"
-            >
+            <Menu.Item data-testid="keep" action={action} closeOnActivate={false}>
               Keep
             </Menu.Item>
           }
@@ -596,6 +591,7 @@ describe("Menu.Item actions", () => {
               <Menu.Item
                 data-testid="zoom"
                 closeOnActivate={false}
+                whilePending="run"
                 action={() => runs[call++]!.promise}
               >
                 Zoom in

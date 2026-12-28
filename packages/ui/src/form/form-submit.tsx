@@ -1,7 +1,10 @@
 "use client";
+import { use } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { dataAttr } from "../internal/data-attr.js";
+import { FormContext } from "../internal/form/field-context.js";
+import { pendingAriaDisabled } from "../internal/render-element.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useElementCheck } from "../internal/use-element-check.js";
 import { availability, disabledButton, rendersButton, useRender } from "../internal/use-render.js";
@@ -51,12 +54,13 @@ export interface FormSubmitProps extends Omit<
 /**
  * The form's submit button: `<button type="submit">` with `data-pending` while the enclosing
  * form's submission is in flight (`useFormStatus`). Works in any React-rendered form
- * (`Form.Root`, `Dialog.Form`, a plain `<form action>`). Never disabled while pending: block
- * repeat clicks with CSS on `[data-pending]` if you need to.
+ * (`Form.Root`, `Dialog.Form`, a plain `<form action>`). Never natively disabled while pending, so
+ * it keeps focus: a `Form.Root` ignores a second submit by itself (`whilePending`), and the button
+ * is `aria-disabled` meanwhile.
  *
  * Owned keys (conventions 1.5), omitted from the props type: `type` (on a `<button>`),
- * `aria-disabled` (a host element other than `<button>` / `<input>`), `onClick` (while
- * disabled). Also owned: `disabled`, `data-pending`, `data-disabled`.
+ * `aria-disabled` (while its `Form.Root` ignores submits; while disabled on a host element other
+ * than `<button>` / `<input>`), `onClick` (while disabled). Also owned: `disabled`, `data-pending`, `data-disabled`.
  *
  * @see https://ui.funstack.work/components/field
  */
@@ -69,6 +73,10 @@ export function FormSubmit({
   ...rest
 }: FormSubmitProps) {
   const { pending } = useFormStatus();
+  // The press would do nothing: unavailable, as an ignoring Button (conventions 2.5.1, 3.6). Both
+  // conditions, because a plain form in a portal has the outer Form's context but its own status.
+  // A submitter with its own `formAction` is not the Form's.
+  const ignored = (use(FormContext)?.ignoring ?? false) && pending && rest.formAction === undefined;
   const ref = useElementCheck(
     isDev &&
       ((el) => {
@@ -101,6 +109,7 @@ export function FormSubmit({
     libraryProps: {
       ...(rendersButton(render) && { type: "submit" as const }),
       ...disabledProps,
+      "aria-disabled": pendingAriaDisabled(disabledProps, ignored),
       "data-pending": dataAttr(pending),
       "data-disabled": dataAttr(disabled),
     },

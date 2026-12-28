@@ -157,6 +157,8 @@ export interface FormContextValue {
    * its settle brings no result, so nothing is shown, focused, reset or closed for it.
    */
   readonly failed: boolean;
+  /** A submit now would be ignored (`whilePending`, design 3.6), for `Form.Submit`. */
+  readonly ignoring: boolean;
 }
 
 export const FormContext = createContext<FormContextValue | null>(null);

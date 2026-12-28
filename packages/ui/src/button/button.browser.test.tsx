@@ -35,7 +35,7 @@ const frames = (n: number) =>
 describe("focus retention (row 21)", () => {
   it.each([
     ["default", undefined],
-    ['"ignore"', "ignore"],
+    ['"run"', "run"],
   ] as const)(
     "%s: the pending Button keeps focus, two frames later and after resolve",
     async (_label, whilePending) => {
@@ -50,10 +50,10 @@ describe("focus retention (row 21)", () => {
       await user.keyboard("{Enter}");
       expect(action).toHaveBeenCalledTimes(1);
       expectPending(button("Save"));
-      if (whilePending === "ignore") {
-        expect(button("Save")).toHaveAttribute("aria-disabled", "true");
-      } else {
+      if (whilePending === "run") {
         expect(button("Save")).not.toHaveAttribute("aria-disabled");
+      } else {
+        expect(button("Save")).toHaveAttribute("aria-disabled", "true");
       }
       await frames(2);
       expect(document.activeElement).toBe(button("Save"));
@@ -68,13 +68,13 @@ describe("focus retention (row 21)", () => {
 });
 
 describe("Invoker Command + action (row 22)", () => {
-  it("default: the second click while pending runs the action and the command again", async () => {
+  it('"run": the second click while pending runs the action and the command again', async () => {
     const runs = [deferred(), deferred()];
     let call = 0;
     const action = vi.fn(() => runs[call++]!.promise);
     render(
       <>
-        <Button commandfor="p" command="toggle-popover" action={action}>
+        <Button commandfor="p" command="toggle-popover" action={action} whilePending="run">
           Toggle
         </Button>
         <div id="p" popover="manual" data-testid="p">
@@ -97,12 +97,12 @@ describe("Invoker Command + action (row 22)", () => {
     expectNotPending(button("Toggle"));
   });
 
-  it('"ignore": the second click while pending runs neither the action nor the command', async () => {
+  it("default: the second click while pending runs neither the action nor the command", async () => {
     const d = deferred();
     const action = vi.fn(() => d.promise);
     render(
       <>
-        <Button commandfor="p" command="toggle-popover" action={action} whilePending="ignore">
+        <Button commandfor="p" command="toggle-popover" action={action}>
           Toggle
         </Button>
         <div id="p" popover="manual" data-testid="p">
@@ -185,14 +185,16 @@ describe("Tooltip on a pending Button (row 23)", () => {
 });
 
 describe("implicit submission (row 24)", () => {
-  it("default: Enter in a field while the submission pends submits again", async () => {
+  it('"run": Enter in a field while the submission pends submits again', async () => {
     const runs = [deferred(), deferred()];
     let call = 0;
     const draft = vi.fn<(formData: FormData) => Promise<void>>(() => runs[call++]!.promise);
     render(
       <form>
         <input aria-label="Title" name="title" />
-        <Button formAction={draft}>Draft</Button>
+        <Button formAction={draft} whilePending="run">
+          Draft
+        </Button>
       </form>,
     );
     const field = screen.getByRole("textbox", { name: "Title" });
@@ -209,15 +211,13 @@ describe("implicit submission (row 24)", () => {
     await expect.poll(() => button("Draft").hasAttribute("data-pending")).toBe(false);
   });
 
-  it('"ignore": Enter in a field submits once; again while pending submits nothing', async () => {
+  it("default: Enter in a field submits once; again while pending submits nothing", async () => {
     const d = deferred();
     const draft = vi.fn<(formData: FormData) => Promise<void>>(() => d.promise);
     render(
       <form>
         <input aria-label="Title" name="title" />
-        <Button formAction={draft} whilePending="ignore">
-          Draft
-        </Button>
+        <Button formAction={draft}>Draft</Button>
       </form>,
     );
     const field = screen.getByRole("textbox", { name: "Title" });
@@ -293,9 +293,13 @@ describe("ViewTransition (row 25)", () => {
 });
 
 describe.runIf(browserName === "chromium")("accessibility tree (row 26, Chromium CDP)", () => {
-  it("default: the pending Button is not reported disabled", async () => {
+  it('"run": the pending Button is not reported disabled', async () => {
     const d = deferred();
-    render(<Button action={() => d.promise}>Save changes</Button>);
+    render(
+      <Button action={() => d.promise} whilePending="run">
+        Save changes
+      </Button>,
+    );
     const node = async () =>
       (await getAXNodes()).find(
         (n) => n.role?.value === "button" && n.name?.value === "Save changes",
@@ -310,13 +314,9 @@ describe.runIf(browserName === "chromium")("accessibility tree (row 26, Chromium
     });
   });
 
-  it('"ignore": the pending Button keeps its name and is reported disabled; after settle it is not', async () => {
+  it("default: the pending Button keeps its name and is reported disabled; after settle it is not", async () => {
     const d = deferred();
-    render(
-      <Button action={() => d.promise} whilePending="ignore">
-        Save changes
-      </Button>,
-    );
+    render(<Button action={() => d.promise}>Save changes</Button>);
     const node = async () =>
       (await getAXNodes()).find(
         (n) => n.role?.value === "button" && n.name?.value === "Save changes",

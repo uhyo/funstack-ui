@@ -64,14 +64,14 @@ export interface MenuItemProps extends Omit<
    */
   closeOnActivate?: boolean;
   /**
-   * What a click, Enter or Space does while this item's `action` is pending. `"ignore"`:
-   * nothing (the event is cancelled, `aria-disabled="true"` meanwhile). `"run"`: the action runs
+   * What a click, Enter or Space does while a promise this item's `action` returned is unsettled
+   * (a synchronous action runs on every activation). `"ignore"`: nothing (the event is cancelled, `aria-disabled="true"` meanwhile). `"run"`: the action runs
    * again (`data-pending` until every run has settled); a closing item closes the menu once,
    * when the last run settles and only if the latest run resolved (a rejection keeps the menu
    * open, as in `"ignore"` mode). No effect without `action`: the item then shows
    * `data-pending` while the menu's close waits, without `aria-disabled`.
    *
-   * @defaultValue `"ignore"`, or `"run"` with `closeOnActivate={false}`
+   * @defaultValue `"ignore"`
    */
   whilePending?: WhilePending;
   /**
@@ -96,8 +96,7 @@ export interface MenuItemProps extends Omit<
 /**
  * A menu command: `<button type="button" role="menuitem" tabindex="-1">`. Click, Enter or Space
  * runs `action` in the item's own transition (`data-pending` on the item; a second activation
- * meanwhile is ignored and the item `aria-disabled`, unless `whilePending` is `"run"`, the
- * default of a `closeOnActivate={false}` item); once it resolves the whole menu stack closes
+ * meanwhile is ignored and the item `aria-disabled`, unless `whilePending` is `"run"`); once it resolves the whole menu stack closes
  * through the top-level Root (`openChangeAction(false, { reason: "activate" })` awaited, view
  * transition if set). Hovering the item focuses it.
  *
@@ -124,14 +123,11 @@ export function MenuItem({
 }: MenuItemProps) {
   const menu = useMenuContext("Menu.Item");
   // The close belongs to the top-level menu, so its open generation guards it.
-  // Mixed ownership (conventions 2.5.1): an item the library closes the menu after ignores by
-  // default; a keep-open item is a user-owned trigger and runs every activation.
   // Without `action` nothing of the item's own is in flight to ignore: `"run"`, so the item shows
   // `data-pending` while the close waits but no `aria-disabled` (conventions 2.5.1, 4.3).
   const trigger = usePureTrigger({
     part: "Menu.Item",
     whilePending: action === undefined ? "run" : whilePending,
-    defaultWhilePending: closeOnActivate ? "ignore" : "run",
     openGeneration: menu.root.popover.openGeneration,
   });
   // A closing item without `action` opens no transition (conventions 4.3): it shows the Root's
@@ -150,7 +146,7 @@ export function MenuItem({
     label,
     activate: (event) => {
       const details: MenuItemActionDetails = createActionDetails(event, {});
-      // When ignoring, a second activation while this item's own run is in flight starts
+      // When ignoring, a second activation while this item's own promise is unsettled starts
       // nothing and is cancelled (the hook's guard): a link does not navigate, a composed
       // command does not run. Enter / Space reach here through the element's click, their keydown is cancelled.
       if (action === undefined && closeOnActivate) {
@@ -183,7 +179,7 @@ export function MenuItem({
     libraryProps: {
       ...(rendersButton(render) && { type: "button" as const }),
       ...libraryProps,
-      // Also while pending when ignoring: an item that will not act is unavailable to AT. The
+      // Also while its promise is unsettled when ignoring: an item that will not act is unavailable to AT. The
       // item is never natively disabled (`useMenuItem`'s focusable branch). Navigation keys on
       // `data-disabled` (the `disabled` prop), so a pending item is still an enabled item.
       // `libraryProps` stands in for a `disabledButton` result: its `disabled` (always
@@ -191,7 +187,7 @@ export function MenuItem({
       ...trigger.pendingProps(libraryProps, pending),
     },
     unavailable: avail.unavailable,
-    // Ignoring while its own run is in flight (conventions 2.5.1, 3.6.2).
+    // Ignoring while its own promise is unsettled (conventions 2.5.1, 3.6.2).
     ignoresNow: trigger.ignoring ? trigger.ignoresNow : undefined,
   });
 }

@@ -31,6 +31,7 @@ import {
 } from "../__tests__/helpers.js";
 import { Checkbox } from "../checkbox/index.js";
 import { Dialog } from "../dialog/index.js";
+import type { WhilePending } from "../internal/types.js";
 import type { CheckboxCheckedChangeDetails } from "../checkbox/index.js";
 import type { DialogOpenChangeDetails } from "../dialog/index.js";
 import { Field } from "../field/index.js";
@@ -58,10 +59,12 @@ interface ActionResult {
 function ActionStateForm({
   run,
   autoReset,
+  whilePending,
   children,
 }: {
   run: (formData: FormData) => Promise<ActionResult>;
   autoReset?: boolean;
+  whilePending?: WhilePending;
   children?: ReactNode;
 }) {
   const [state, formAction] = useActionState(
@@ -69,7 +72,13 @@ function ActionStateForm({
     {},
   );
   return (
-    <Form.Root action={formAction} errors={state.errors} autoReset={autoReset} data-testid="form">
+    <Form.Root
+      action={formAction}
+      errors={state.errors}
+      autoReset={autoReset}
+      whilePending={whilePending}
+      data-testid="form"
+    >
       {children ?? (
         <>
           <EmailField />
@@ -560,7 +569,7 @@ describe("Form: rejection", () => {
     const action = vi.fn(() => deferreds.next());
     const view = render(
       <ErrorWatch probe={errors}>
-        <Form.Root action={action} data-testid="form">
+        <Form.Root action={action} whilePending="run" data-testid="form">
           <EmailField />
           <Form.Submit>Save</Form.Submit>
         </Form.Root>
@@ -702,7 +711,7 @@ describe("Form: rejection", () => {
   });
 });
 
-describe("Form: overlap", () => {
+describe('Form: overlap, whilePending="run"', () => {
   it("two submits with a useActionState action run in order; one settle; the last errors shown", async () => {
     const calls: { value: string; d: ReturnType<typeof deferred<ActionResult>> }[] = [];
     const run = (formData: FormData) => {
@@ -710,7 +719,7 @@ describe("Form: overlap", () => {
       calls.push({ value: String(formData.get("email")), d });
       return d.promise;
     };
-    render(<ActionStateForm run={run} />);
+    render(<ActionStateForm run={run} whilePending="run" />);
     const user = setupUser();
     await user.type(control(), "first");
     await user.click(submit());

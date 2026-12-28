@@ -57,13 +57,14 @@ export interface ToastActionProps extends Omit<
    */
   closeOnActivate?: boolean;
   /**
-   * What a click does while this part's action is pending. `"ignore"`: nothing (the click is
+   * What a click does while a promise this part's action returned is unsettled (a synchronous
+   * action runs on every click). `"ignore"`: nothing (the click is
    * cancelled, `aria-disabled="true"` meanwhile): one Undo, one Retry. `"run"`: the action runs
    * again; the Action and the Root stay `data-pending` and the timer paused until every run has
    * settled. With `closeOnActivate` the toast then closes once, if the latest run resolved; a
    * rejected latest run keeps it, as in `"ignore"` mode.
    *
-   * @defaultValue `"ignore"`, or `"run"` with `closeOnActivate={false}`
+   * @defaultValue `"ignore"`
    */
   whilePending?: WhilePending;
   /**
@@ -92,7 +93,7 @@ export interface ToastActionProps extends Omit<
  * The toast's action button (Undo, Retry, View): a `button type="button"` whose `action` runs as
  * a transition. Renders nothing when neither the part nor the toast has an action. Never natively
  * disabled while pending: a second click meanwhile is ignored and the Action is `aria-disabled`,
- * unless `whilePending` is `"run"` (the default with `closeOnActivate={false}`).
+ * unless `whilePending` is `"run"`.
  *
  * Owned keys (conventions 1.2), omitted from the props type: `type` (on a `<button>` only),
  * `onClick`, `aria-disabled`. Also owned: `disabled`, `data-pending`, `data-disabled`.
@@ -111,13 +112,7 @@ export function ToastAction({
   ...rest
 }: ToastActionProps) {
   const root = useToastRootContext("Toast.Action");
-  // Mixed ownership (conventions 2.5.1): ignore while the library closes the toast after the
-  // action; a toast that stays makes the Action a user-owned trigger.
-  const trigger = usePureTrigger({
-    part: "Toast.Action",
-    whilePending,
-    defaultWhilePending: closeOnActivate ? "ignore" : "run",
-  });
+  const trigger = usePureTrigger({ part: "Toast.Action", whilePending });
   const { pending } = trigger;
   const [token] = useState(() => ({}));
   const effective = action ?? root.toast.action?.action;
@@ -141,7 +136,7 @@ export function ToastAction({
     if (effective === undefined) return;
     const native = event.nativeEvent;
     const details = createActionDetails(native, { id: root.toast.id });
-    // When ignoring, a second click while this Action's own run is in flight starts nothing and
+    // When ignoring, a second click while this Action's own promise is unsettled starts nothing and
     // is cancelled (the hook's guard): one Undo, one Retry.
     trigger.runActivation(
       event,
@@ -157,7 +152,7 @@ export function ToastAction({
     ...(rendersButton(render) && { type: "button" as const }),
     disabled: disabledProps.disabled,
     onClick,
-    // While `data-pending` exactly when ignoring (conventions 3.6), and when disabled on a link
+    // While the action's promise is unsettled when ignoring (conventions 3.6), and when disabled on a link
     // or component `render`; native `disabled` wins. Owned, so an idle Action removes a render
     // element's own.
     ...trigger.pendingProps(disabledProps),
@@ -174,7 +169,7 @@ export function ToastAction({
     props: rest,
     libraryProps,
     unavailable: avail.unavailable,
-    // Ignoring while its own run is in flight (conventions 2.5.1, 3.6.2).
+    // Ignoring while its own promise is unsettled (conventions 2.5.1, 3.6.2).
     ignoresNow: trigger.ignoring ? trigger.ignoresNow : undefined,
   });
   return effective === undefined ? null : element;

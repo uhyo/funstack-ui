@@ -140,11 +140,12 @@ export function useDialogForm(
   // its own action: that one runs the submission.
   const isFormElement = use(FormActionContext) === action;
 
-  // The submitter's `value` comes from the native `submit` event (capture, before React's
-  // handler runs the action).
+  // The submitter's `value` comes from the native `submit` event (on the form, before React's
+  // handler runs the action). A cancelled one is no submission: the Form.Root ignored it, in the
+  // capture phase, because one is pending (conventions 2.5.1), whose value and close stay.
   const libraryRef = useCallback((form: HTMLFormElement) => {
     const onSubmit = (event: Event) => {
-      if (event.target !== form) return;
+      if (event.target !== form || event.defaultPrevented) return;
       const submitter = (event as SubmitEvent).submitter as
         | HTMLButtonElement
         | HTMLInputElement
@@ -156,10 +157,10 @@ export function useDialogForm(
     const onClose = (event: Event) => {
       if (event.target === dialog) closedSinceSubmit.current = true;
     };
-    form.addEventListener("submit", onSubmit, true);
+    form.addEventListener("submit", onSubmit);
     dialog?.addEventListener("close", onClose);
     return () => {
-      form.removeEventListener("submit", onSubmit, true);
+      form.removeEventListener("submit", onSubmit);
       dialog?.removeEventListener("close", onClose);
     };
   }, []);

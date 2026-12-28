@@ -1429,7 +1429,7 @@ describe("Toast", () => {
     });
   });
 
-  // #146, conventions 2.5.1: the default follows closeOnActivate; "run" mode overlaps runs.
+  // #146, conventions 2.5.1: the default is "ignore" for every Action (#329); "run" mode overlaps runs.
   describe("whilePending (#146)", () => {
     function KeepOpen({ errors }: { errors: ErrorProbe }) {
       return (
@@ -1439,7 +1439,7 @@ describe("Toast", () => {
             <ErrorWatch probe={errors}>
               {toasts.map((t) => (
                 <Toast.Root key={t.id} toast={t} data-testid={`toast-${t.id}`}>
-                  <Toast.Action data-testid="act" closeOnActivate={false} />
+                  <Toast.Action data-testid="act" closeOnActivate={false} whilePending="run" />
                 </Toast.Root>
               ))}
             </ErrorWatch>
@@ -1449,7 +1449,7 @@ describe("Toast", () => {
     }
 
     // W6 flips
-    it("closeOnActivate={false} runs every click by default; timer paused and Root pending until both settle", async () => {
+    it('closeOnActivate={false} with whilePending="run" runs every click; timer paused and Root pending until both settle', async () => {
       vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
       const runs = [deferred(), deferred()];
       let call_ = 0;

@@ -363,7 +363,7 @@ const UNAVAILABLE_INVOKER_KEYS = {
  * The owned `aria-disabled` of a pure trigger that also renders it while pending (conventions
  * 3.6): the focusable-disabled branch's `true`; nothing while natively disabled (native
  * `disabled` wins, a second unavailable state on the same element says nothing new); otherwise
- * `true` while pending exactly when the part ignores activations (`ignoringPending`).
+ * `true` exactly while the part ignores activations (`ignoringPending`).
  */
 export function pendingAriaDisabled(
   disabledProps: DisabledButton["props"],
