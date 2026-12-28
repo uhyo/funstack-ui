@@ -158,6 +158,10 @@ export default defineConfig({
           // what one file could leave behind for the next, and the files whose leftovers it
           // cannot reset run in `jsdom-isolated` (src/__tests__/isolated-files.ts).
           isolate: false,
+          // Only a hang should time out. A timeout inside an `await act()` leaves React's act scope
+          // open, and with the shared module graph every later file of the worker then fails; on a
+          // loaded machine the default of 5 s did that (#328).
+          testTimeout: 60_000,
           // No `typecheck` here: the type-level rows (`*.types.test.tsx`, `expectTypeOf`) fail
           // through `pnpm typecheck` (tsc over src, test files included). vitest's typecheck
           // matched no file (#101, audit T17).
