@@ -441,7 +441,7 @@ packages/ui/src/internal/
     use-action-trigger.ts # section 3.4: pure triggers
     use-pure-trigger.ts   # usePureTrigger: the whilePending wiring of the four pure triggers with the prop (2.5.1, 3.6)
     use-step-commit.ts    # the step / commit core of the continuous controls, Slider and NumberField (2.3; slider.md 2.4)
-    action-error.ts       # section 2.4.3: ActionErrorContext, useActionErrorReport(part, connected) (the one report of a failed action: provider, or reportDropped and the advice; the rethrow of a throwing onError), outsideScope
+    action-error.ts       # section 2.4.3: ActionErrorContext, useActionErrorReport(part, connected) (the one report of a failed action: provider, or reportDropped and the advice; the rethrow of a throwing onError; isNextControlFlow and isCancellation, which never reach it), outsideScope
     call-action.ts        # callAction: runs an action, settles its `details`, and tells a refusal (`reject()`, `keepDraft()`, a rejection kept as a draft) from a failure; ActionRefusal, failureOf; directive-free
     is-thenable.ts        # isThenable; directive-free
     report-dropped.ts     # section 2.4: reportDropped(error) -> global reportError, console.error fallback: `on*` handler errors, and action errors without a provider; directive-free

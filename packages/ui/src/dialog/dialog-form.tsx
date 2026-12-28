@@ -43,7 +43,8 @@ export interface DialogFormProps extends Omit<
    * and through the Root in library mode (a `preventDefault()` in your own `onSubmit` blocks
    * both; `stopPropagation()` there leaves the close to the browser, reported to `onOpenChange`
    * as a fact).
-   * A string `action` (a URL) is a plain navigating form.
+   * A string `action` (a URL) is a plain navigating form. Pass a function from the first render
+   * on: a change to or from a function `action` remounts the form, and typed text is lost.
    */
   action?: string | ((formData: FormData) => unknown);
   /**
@@ -82,7 +83,8 @@ export interface DialogFormProps extends Omit<
   /**
    * Replace the default `<form>` (element form) or take over rendering (function form). With a
    * function `action`, a component or a function renders its own form and must render a
-   * `Form.Root` to keep the dialog open when the action fails; a `<form>` element needs nothing.
+   * `Form.Root` to keep the dialog open when the action fails (a warning is logged in development
+   * otherwise); a `<form>` element needs nothing.
    */
   render?: RenderProp<ComponentPropsWithRef<"form">, DialogFormState>;
 }
@@ -258,6 +260,14 @@ function DialogFormSettle({
       `${namespace}.Form: rendered as a \`Form.Root\`, it needs a function \`action\`; without ` +
         "one the form navigates instead of closing the dialog. Render a plain " +
         `\`<${namespace}.Form>\` for a \`method="dialog"\` form.`,
+  );
+  useDevWarning(
+    form === null && watches,
+    isDev &&
+      `${namespace}.Form: with a function \`action\`, a component or function \`render\` must ` +
+        "render a `Form.Root`, and this one does not. If the action fails, the error is not " +
+        "reported to the `ActionErrorProvider`: it reaches the nearest Error Boundary, which " +
+        "replaces the dialog. Render `<Form.Root {...props}>` instead of `<form {...props}>`.",
   );
   const isForm = form !== null;
   const errors = form?.errors;

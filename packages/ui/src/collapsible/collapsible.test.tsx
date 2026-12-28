@@ -710,26 +710,6 @@ describe("Collapsible", () => {
     });
 
     renderBoth("rejected reveal", (mode) => {
-      it("reaches the Error Boundary and commits nothing", async () => {
-        silenceErrors();
-        const d = deferred();
-        const errors = errorProbe();
-        render(<Harness mode={mode} action={() => d.promise} errors={errors} />);
-        const details = root();
-        act(() => {
-          details.setAttribute("open", "");
-        });
-        await flushToggle();
-        expect(details.open).toBe(true);
-        await act(async () => {
-          d.reject(new Error("offline"));
-        });
-        expect(errors.reported).toHaveBeenCalledTimes(1);
-        expect(committed()).toBe("false");
-      });
-    });
-
-    renderBoth("rejected reveal", (mode) => {
       it("the <details> is closed again, and the error is reported", async () => {
         const d = deferred();
         const errors = errorProbe();

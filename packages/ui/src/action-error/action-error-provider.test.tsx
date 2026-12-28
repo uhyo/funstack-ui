@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   deferred,
   errorProbe,
+  ErrorCatcher,
   ErrorWatch,
   expectNotPending,
   expectReported,
@@ -25,6 +26,7 @@ import { Form } from "../form/index.js";
 import * as root from "../index.js";
 import { Menu } from "../menu/index.js";
 import { OTPField } from "../otp-field/index.js";
+import { TextField } from "../text-field/index.js";
 import { Toggle } from "../toggle/index.js";
 import { ActionErrorProvider } from "./index.js";
 import type { ActionErrorHandler, ActionErrorInfo } from "./index.js";
@@ -305,6 +307,136 @@ describe("ActionErrorProvider", () => {
       );
     });
 
+    describe("a navigation of Next.js is no failure: an Error Boundary gets it", () => {
+      const redirect = () =>
+        Object.assign(new Error("NEXT_REDIRECT"), { digest: "NEXT_REDIRECT;push;/dest;307;" });
+      const notFound = () =>
+        Object.assign(new Error("404"), { digest: "NEXT_HTTP_ERROR_FALLBACK;404" });
+
+      it.each<[string, () => Error, boolean]>([
+        ["redirect(), under a provider", redirect, true],
+        ["redirect(), without one", redirect, false],
+        ["notFound(), under a provider", notFound, true],
+        ["notFound(), without one", notFound, false],
+      ])("%s: never to onError, no message, no warning", async (_label, make, provider) => {
+        silenceErrors(); // React logs what a boundary catches
+        const warn = silenceWarnings();
+        const reportError = stubReportError();
+        const errors = errorProbe();
+        const error = make();
+        const run = () => Promise.reject(error);
+        render(
+          provider ? (
+            <ErrorWatch probe={errors}>{ui(run)}</ErrorWatch>
+          ) : (
+            <ErrorCatcher onError={errors.caught}>{ui(run)}</ErrorCatcher>
+          ),
+        );
+        await press();
+        expect(errors.caught).toHaveBeenCalledExactlyOnceWith(error);
+        expect(errors.reported).not.toHaveBeenCalled();
+        expect(reportError).not.toHaveBeenCalled();
+        expect(warn).not.toHaveBeenCalled();
+      });
+
+      it("thrown synchronously: the same", async () => {
+        silenceErrors();
+        const errors = errorProbe();
+        const error = redirect();
+        render(
+          <ErrorWatch probe={errors}>
+            {ui(() => {
+              throw error;
+            })}
+          </ErrorWatch>,
+        );
+        await press();
+        expect(errors.caught).toHaveBeenCalledExactlyOnceWith(error);
+        expect(errors.reported).not.toHaveBeenCalled();
+      });
+
+      it("the component is gone by then: reportError, not onError", async () => {
+        const reportError = stubReportError();
+        const errors = errorProbe();
+        const run = deferred();
+        const view = render(<ErrorWatch probe={errors}>{ui(() => run.promise)}</ErrorWatch>);
+        await press();
+        view.rerender(<ErrorWatch probe={errors}>{null}</ErrorWatch>);
+        const error = redirect();
+        await act(async () => run.reject(error));
+        expect(reportError).toHaveBeenCalledExactlyOnceWith(error);
+        expect(errors.reported).not.toHaveBeenCalled();
+        expect(errors.caught).not.toHaveBeenCalled();
+      });
+
+      it.each<[string, () => unknown]>([
+        ["the hash React gives a server error", () => ({ digest: "2338710347" })],
+        ["NEXT_ further in", () => ({ digest: "app;NEXT_REDIRECT" })],
+        ["not a string", () => ({ digest: 404 })],
+        ["a string thrown", () => "NEXT_REDIRECT"],
+        [
+          "a getter that throws",
+          () => ({
+            get digest() {
+              throw new Error("getter");
+            },
+          }),
+        ],
+      ])("another digest (%s) is a failure", async (_label, make) => {
+        const errors = errorProbe();
+        const error = make();
+        render(<ErrorWatch probe={errors}>{ui(() => Promise.reject(error))}</ErrorWatch>);
+        await press();
+        expect(errors.reported).toHaveBeenCalledOnce();
+        expect(errors.reported.mock.calls[0]![0]).toBe(error);
+        expect(errors.caught).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("a cancelled action (AbortError) is not reported", () => {
+      it.each<[string, () => unknown]>([
+        ["a DOMException", () => new DOMException("aborted", "AbortError")],
+        ["an Error with that name", () => Object.assign(new Error("x"), { name: "AbortError" })],
+      ])("%s: the component stays and is idle", async (_label, make) => {
+        const reportError = stubReportError();
+        const errors = errorProbe();
+        render(<ErrorWatch probe={errors}>{ui(() => Promise.reject(make()))}</ErrorWatch>);
+        await press();
+        expectReported(errors);
+        expect(reportError).not.toHaveBeenCalled();
+        expectNotPending(target());
+      });
+
+      it("without a provider: no reportError and no warning", async () => {
+        const warn = silenceWarnings();
+        const reportError = stubReportError();
+        render(ui(() => Promise.reject(new DOMException("aborted", "AbortError"))));
+        await press();
+        expect(reportError).not.toHaveBeenCalled();
+        expect(warn).not.toHaveBeenCalled();
+      });
+
+      it("the component is gone by then: the same", async () => {
+        const reportError = stubReportError();
+        const errors = errorProbe();
+        const run = deferred();
+        const view = render(<ErrorWatch probe={errors}>{ui(() => run.promise)}</ErrorWatch>);
+        await press();
+        view.unmount();
+        await act(async () => run.reject(new DOMException("aborted", "AbortError")));
+        expectReported(errors);
+        expect(reportError).not.toHaveBeenCalled();
+      });
+
+      it("a TimeoutError is a failure", async () => {
+        const errors = errorProbe();
+        const error = new DOMException("too slow", "TimeoutError");
+        render(<ErrorWatch probe={errors}>{ui(() => Promise.reject(error))}</ErrorWatch>);
+        await press();
+        expectReported(errors, error);
+      });
+    });
+
     it("a promise onError returns is not awaited; its rejection goes to reportError", async () => {
       const reportError = stubReportError();
       const report = deferred();
@@ -331,6 +463,56 @@ describe("ActionErrorProvider", () => {
       await act(async () => run.reject(error));
       expectReported(errors, error);
       expect(reportError).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a cancelled action (AbortError) is rolled back", () => {
+    const abort = () => new DOMException("aborted", "AbortError");
+
+    it("superseded: the newer intent stands", async () => {
+      const errors = errorProbe();
+      const runs = [deferred(), deferred()];
+      let n = 0;
+      render(
+        <ErrorWatch probe={errors}>
+          <Toggle data-testid="target" pressedChangeAction={() => runs[n++]!.promise}>
+            Bold
+          </Toggle>
+        </ErrorWatch>,
+      );
+      await press();
+      await press();
+      await act(async () => runs[0]!.reject(abort()));
+      await act(async () => runs[1]!.resolve());
+      expectReported(errors);
+      expect(target()).toHaveAttribute("aria-pressed", "false");
+      expectNotPending(target());
+    });
+
+    it("the only one: the old value shows; a TextField keeps the typed text", async () => {
+      const errors = errorProbe();
+      render(
+        <ErrorWatch probe={errors}>
+          <Toggle data-testid="target" pressedChangeAction={() => Promise.reject(abort())}>
+            Bold
+          </Toggle>
+          <TextField
+            aria-label="Title"
+            defaultValue="Draft"
+            valueCommitAction={() => Promise.reject(abort())}
+          />
+        </ErrorWatch>,
+      );
+      await press();
+      expect(target()).toHaveAttribute("aria-pressed", "false");
+      const field = screen.getByLabelText<HTMLInputElement>("Title");
+      act(() => field.focus());
+      fireEvent.change(field, { target: { value: "Report" } });
+      fireEvent.keyDown(field, { key: "Enter" });
+      await flushTasks(2);
+      expect(field.value).toBe("Report");
+      expect(field).toHaveAttribute("data-unsaved", "");
+      expectReported(errors);
     });
   });
 

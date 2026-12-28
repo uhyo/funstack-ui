@@ -2,7 +2,8 @@
 // the dialog stays open with its values and the error is reported once. Every alias, library and
 // JS-free mode, and every way to say what the form renders.
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import type { ReactNode } from "react";
+import type { ComponentPropsWithRef, ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { describe, expect, it, vi } from "vitest";
 import {
   deferred,
@@ -13,6 +14,7 @@ import {
   expectReported,
   flushTasks,
   setupUser,
+  silenceErrors,
 } from "../__tests__/helpers.js";
 import { AlertDialog } from "../alert-dialog/index.js";
 import { Drawer } from "../drawer/index.js";
@@ -168,6 +170,90 @@ describe.each([
     expectNotPending(form());
   });
 });
+
+describe("what `render` renders with a function `action`", () => {
+  const PlainForm = (props: ComponentPropsWithRef<"form">) => <form {...props} />;
+  const dialog = (ui: ReactNode) => (
+    <Dialog.Root defaultOpen>
+      <Dialog.Popup aria-label="Rename" data-testid="popup">
+        {ui}
+      </Dialog.Popup>
+    </Dialog.Root>
+  );
+
+  it.each<[string, ReactNode, string]>([
+    [
+      "a component",
+      dialog(<Dialog.Form action={vi.fn<Save>()} render={<PlainForm />} />),
+      "Dialog",
+    ],
+    [
+      "a function",
+      dialog(<Dialog.Form action={vi.fn<Save>()} render={(props) => <form {...props} />} />),
+      "Dialog",
+    ],
+    [
+      "a component, in a Drawer",
+      <Drawer.Root key="drawer" defaultOpen>
+        <Drawer.Popup aria-label="Rename">
+          <Drawer.Form action={vi.fn<Save>()} render={<PlainForm />} />
+        </Drawer.Popup>
+      </Drawer.Root>,
+      "Drawer",
+    ],
+  ])("%s without a Form.Root: one development error", async (_label, ui, namespace) => {
+    const consoleError = silenceErrors();
+    render(ui);
+    await flushTasks(2);
+    expect(consoleError).toHaveBeenCalledOnce();
+    expect(consoleError.mock.calls[0]![0]).toContain(`${namespace}.Form: with a function`);
+  });
+
+  it.each<[string, ReactNode]>([
+    ["no action", dialog(<Dialog.Form render={<PlainForm />} />)],
+    ["a string action", dialog(<Dialog.Form action="/save" render={<PlainForm />} />)],
+    ...forms.map(([label, ui]): [string, ReactNode] => [label, dialog(ui(vi.fn()))]),
+  ])("%s: no message", async (_label, ui) => {
+    const consoleError = silenceErrors();
+    render(ui);
+    await flushTasks(2);
+    expect(consoleError).not.toHaveBeenCalled();
+  });
+});
+
+it("a Dialog.Form inside a Form.Root with the same action is a form of its own", async () => {
+  const errors = errorProbe();
+  const error = new Error("offline");
+  const save = vi.fn<Save>(() => Promise.reject(error));
+  render(
+    <ErrorWatch probe={errors}>
+      <Form.Root action={save} data-testid="outer">
+        <Portal>
+          <Dialog.Root defaultOpen>
+            <Dialog.Popup aria-label="Rename" data-testid="popup">
+              <Dialog.Form action={save} data-testid="form">
+                {fields}
+              </Dialog.Form>
+            </Dialog.Popup>
+          </Dialog.Root>
+        </Portal>
+      </Form.Root>
+    </ErrorWatch>,
+  );
+  await flushTasks(2);
+  await setupUser().type(field(), "Ada");
+  fireEvent.click(submit());
+  await flushTasks(2);
+  expect(save).toHaveBeenCalledOnce();
+  expect(save.mock.calls[0]![0].get("name")).toBe("Ada");
+  expectReported(errors, error);
+  expect(popup().open).toBe(true);
+  expect(field().value).toBe("Ada");
+});
+
+function Portal({ children }: { children: ReactNode }) {
+  return createPortal(children, document.body);
+}
 
 describe("the aliases, and the consumer's own onSubmit", () => {
   it.each<[string, (action: Save) => ReactNode]>([

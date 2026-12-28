@@ -583,10 +583,9 @@ is announced instead (3.7).
   settle effect runs, no focus moves, the values stay, and the error is reported (conventions
   2.4), whichever submission it was. A consumer who wants the message in the form returns
   errors instead, which is what `useActionState` is for.
-- **The action redirects** (a framework `redirect()` throws a special error): same as above: the
-  Form cannot tell it from a failure, so it reaches the `ActionErrorProvider`. The app rethrows
-  it there (`if (isRedirectError(error)) throw error;`), and the rethrow from render
-  (conventions 2.4.3 item 6) takes it to the framework's boundary, which navigates.
+- **The action redirects** (`redirect()` of Next.js throws a special error): not a failure. The
+  Form rethrows it from render, so Next's own Error Boundary gets it and navigates (conventions
+  2.4.3 item 12). The provider is not called.
 - **Children suspend after the settle** (the result re-renders a suspending list): the settle
   commit waits, `pending` stays true, the errors appear together with the content (Suspense-native
   order, as Dialog 8.1).

@@ -162,9 +162,9 @@ export interface FormContextValue {
 export const FormContext = createContext<FormContextValue | null>(null);
 
 /**
- * The function `action` of the nearest `Form.Root`, `null` without one. A `Dialog.Form` given the
- * same function is that form's element (`<Form.Root render={<Dialog.Form />}>`) and renders no
- * second `Form.Root`. A context of its own: an inline `action` must not re-render the Fields.
+ * The function `action` of the `Form.Root` whose element is being rendered; `null` among its
+ * children and without one. A `Dialog.Form` given the same function is that element
+ * (`<Form.Root render={<Dialog.Form />}>`) and renders no second `Form.Root`. A context of its own: an inline `action` must not re-render the Fields.
  */
 export const FormActionContext = createContext<((formData: FormData) => unknown) | null>(null);
 

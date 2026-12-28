@@ -1139,7 +1139,9 @@ Contract (implemented per instance by `useControllableAction`, `useActionTrigger
   Only the latest dispatch of an owner has something to roll back; a superseded rejection
   changes nothing on screen. The report does not wait for other pending actions.
 - **`details.reject()` and `details.keepDraft()` report nothing** (2.4.1, 2.4.2): the action
-  handled its failure.
+  handled its failure. **A cancelled action, which is a rejection whose `name` is
+  `"AbortError"`, is rolled back like any other (typed text is kept) and is not reported**,
+  whether it is the latest, superseded or its owner is gone; a `"TimeoutError"` is reported.
 - **A fact handler's errors are not action errors**: an `on*` handler's synchronous throw and
   its returned promise's rejection go to `reportError` (the handler rule of 2.1,
   `internal/action/call-urgent-handler.ts`), and the library's own bookkeeping around the
@@ -1440,7 +1442,8 @@ export type ActionErrorHandler = (error: unknown, info: ActionErrorInfo) => void
 ```
 
 1. **Called once for every action that threw or rejected** (2.4), with what was thrown. Never
-   for `details.reject()` or `details.keepDraft()`, never for an `on*` handler.
+   for `details.reject()` or `details.keepDraft()`, never for a cancelled action (2.4) or a
+   navigation of Next.js (item 12), never for an `on*` handler.
 2. **When and where**: in the reaction to the rejection (for a synchronous throw, in the event,
    or a microtask later where the component wraps the action in an `async` function), outside
    render and outside any transition. `toast()` and a plain `setState` work there. The rollback
@@ -1472,8 +1475,15 @@ export type ActionErrorHandler = (error: unknown, info: ActionErrorInfo) => void
     outcome (16.2 item 4), and this rule adds none.
 11. **What the library cannot catch.** An action wrapped in `useActionState` never rejects: a
     throw inside it is React's, from the render of the component that called the hook, so it
-    reaches an Error Boundary. A framework's control-flow error (a client-side `redirect()`)
-    is a rejection like any other: `onError` rethrows it.
+    reaches an Error Boundary.
+12. **A navigation of Next.js is not a failure.** `redirect()`, `notFound()`, `forbidden()` and
+    `unauthorized()` throw, also through the promise of a Server Function, and an Error Boundary
+    of Next handles the error. An error whose `digest` is a string that starts with `NEXT_`
+    therefore never reaches `onError`, with or without a provider: it is rethrown from the
+    render of the owning component, or goes to `reportError` if the owner is unmounted or
+    hidden. The test is one function (`isNextControlFlow`, `internal/action/action-error.ts`),
+    because the format is Next's own and may change. An error that another framework navigates
+    with is a rejection like any other: `onError` rethrows it (item 6).
 
 ### 2.5 Overlapping actions
 

@@ -356,7 +356,7 @@ describe("Combobox", () => {
       await flushTasks(2);
       await user.keyboard("{ArrowDown}{Enter}");
       await flushTasks(2);
-      expect(errors.reported).toHaveBeenCalledTimes(1);
+      expectReported(errors, expect.objectContaining({ message: "invalid" }));
       expect(writes.at(-1)).toEqual({ next: "France", inTransition: false });
       expect(writes.every((w) => !w.inTransition)).toBe(true);
       if (mode === "controlled")

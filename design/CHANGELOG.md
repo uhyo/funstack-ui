@@ -26172,3 +26172,38 @@ still mounted, through `errorProbe`, `ErrorWatch` and `expectReported` (testing.
 draft and toast suites. 24 mutations of the central code (double report, a superseded or
 disconnected owner not reported, commit in spite of a failure, scope, a throwing `onError`, a
 kept draft, the form and dialog guards) are each caught by a row.
+
+## 2026-12-29, #329 step 1: review of the errors step
+
+`dev/329-1`. Findings of the review; it corrects points 5 and 10 of the entry above. Decided by
+the team lead: item 2.
+
+1. **A navigation of Next.js is not a failure** (new 2.4.3 item 12; field-form.md 3.6). Point 10
+   above left `redirect()` to `onError`. In a real Next 16.5.3 app that was wrong three ways: a
+   Server Function's `redirect()` navigates and also rejects, so the user saw an error toast on
+   the new page; a client `redirect()` and every `notFound()` stayed on the page unless the app
+   rethrew them; and without a provider there was no place to rethrow. The library now recognises
+   the `NEXT_` digest and rethrows from render. `digest` alone is no test: React gives every
+   redacted server error one. Importing `unstable_rethrow` is not possible in a library that must
+   not depend on Next. vinext uses the same digests. TanStack Start's `notFound()` has none and is
+   still the app's to rethrow.
+2. **A cancelled action is not reported** (2.4). An `AbortError` is the app's own doing, most
+   often because a newer action replaced the older one, so a message would report a success as a
+   failure. It is still a rejection: the change is rolled back, typed text is kept and a dialog
+   stays open. A `TimeoutError` is reported, because nobody asked for it.
+3. **`Dialog.Form` says when its `render` has no `Form.Root`** (dialog.md 8.1): a development
+   error (`console.error`, because a failure then removes the dialog), for a function `action`
+   with a component or function `render`.
+4. **`FormActionContext` ends at the form's children** (dialog.md 8.1). Without that, a
+   `Dialog.Form` portalled out of a `Form.Root` with the same `action` took itself for that
+   form's element and rendered no `Form.Root` of its own.
+5. **Documented, not changed** (dialog.md 8.1): an `action` that becomes a function after the first
+   render remounts the form. Keeping the element would mean a `Form.Root` for every
+   `Dialog.Form`, also the JS-free one, whose `method="dialog"` it would have to leave alone.
+6. The docs say that the `Toast.Viewport` belongs inside the provider: a `Toast.Action` reports to
+   the provider above the Viewport.
+
+Tests: rows for each item in `action-error-provider.test.tsx` and
+`dialog-form-failure.test.tsx`; 10 mutations are caught. The rejected reveal of Collapsible and
+the text rollback of Combobox assert again that no Error Boundary is reached. The five triggers of
+`memo/developer/issue-329-1.md` were run in a production build of Next.

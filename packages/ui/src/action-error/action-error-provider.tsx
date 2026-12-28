@@ -12,7 +12,8 @@ export interface ActionErrorProviderProps {
    * and which component it was. The component has rolled the change back and stays on screen;
    * show the user a message here (a toast). Called outside any Transition, so a plain `setState`
    * works. Not called for `details.reject()` and `details.keepDraft()` (the action handled its
-   * failure), nor for an `on*` handler.
+   * failure), for an `AbortError` (the action was cancelled), for `redirect()` and `notFound()` of
+   * Next.js, nor for an `on*` handler.
    *
    * Throw from it (`throw error`) to show the nearest Error Boundary above the component instead.
    * A returned promise is not awaited; its rejection goes to `reportError`. The function need

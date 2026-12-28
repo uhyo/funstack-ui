@@ -1585,9 +1585,14 @@ completion; `closeOnSettle` and the flag only decide whether the Form closes aft
 An action that throws is caught by the `Form.Root` the part renders (conventions 2.7): the
 dialog stays open with its values and the error is reported (conventions 2.4). With overlapping
 submissions the newest one decides. A component or function `render` draws its own form, so it
-must render a `Form.Root` for this; a `<form>` element is replaced by one. `<Form.Root
-render={<Dialog.Form />}>` with one `action` is one Form.Root, not two: the part finds the outer
-one through a context that holds its `action`. The form carries `Form.Root`'s `data-pending`.
+must render a `Form.Root` for this (a development error says so if it does not); a `<form>`
+element is replaced by one. `<Form.Root render={<Dialog.Form />}>` with one `action` is one
+Form.Root, not two: the part finds the outer one through a context that holds its `action`. That
+context is empty among the form's children, so a `Dialog.Form` portalled out of a form with the
+same `action` has its own `Form.Root`. The form carries `Form.Root`'s `data-pending`. An
+`action` that changes between a function and no function (or a string) changes what the part
+renders, so the form remounts and typed text is lost: pass the function from the first render
+on.
 
 What this is not: an `action` prop in the conventions' sense. It is React's own form action, with
 React's own pending channel (`useFormStatus`), and the Form part only observes it. The dialog's

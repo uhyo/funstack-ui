@@ -36,13 +36,52 @@ export const ActionErrorContext = createContext<ActionErrorNode | null>(null);
 
 const NO_SCOPE: readonly string[] = Object.freeze([]);
 
+/** A string property of something an action threw; `undefined` if the read fails or finds none. */
+function stringOf(thrown: unknown, key: "digest" | "name"): string | undefined {
+  try {
+    const value = (thrown as Partial<Record<typeof key, unknown>> | null | undefined)?.[key];
+    return typeof value === "string" ? value : undefined;
+  } catch {
+    return undefined; // a throwing getter, a revoked proxy
+  }
+}
+
+/**
+ * Next.js navigates by throwing: `redirect()`, `notFound()`, `forbidden()`, `unauthorized()`, also
+ * from a Server Function, whose promise then rejects. An Error Boundary of Next handles the error,
+ * so it is no failure and must reach that boundary (conventions 2.4).
+ *
+ * The test is Next's internal format, not a public contract: these errors have a `digest` that
+ * starts with `NEXT_` (`NEXT_REDIRECT;…`, `NEXT_HTTP_ERROR_FALLBACK;404`). `digest` alone says
+ * nothing: React gives every redacted server error one. If Next changes the format, these errors
+ * are reported as failures: a toast after a redirect, and no 404 page. An app can then rethrow
+ * them in `onError` (`unstable_rethrow` of `next/navigation`) until this function is updated.
+ *
+ * vinext throws the same digests. In the client code of React Router and Waku, no action's promise
+ * was found to reject for a navigation. TanStack Start's `notFound()` may, but it has no digest: the
+ * app rethrows it in `onError`.
+ */
+function isNextControlFlow(error: unknown): boolean {
+  return stringOf(error, "digest")?.startsWith("NEXT_") === true;
+}
+
+/**
+ * The app cancelled the work (an aborted `fetch`, a navigation replaced by a newer one): rolled
+ * back like a failure, and nothing to tell the user (conventions 2.4). A `TimeoutError` is a
+ * failure.
+ */
+function isCancellation(error: unknown): boolean {
+  return stringOf(error, "name") === "AbortError";
+}
+
 /**
  * The one route of a failed action (conventions 2.4), for the owners of a transition:
  * `useControllableAction`, `useActionTrigger`, `Form.Root`. The returned function (stable) passes
  * the error to the nearest provider's `onError`, or to `reportError` without a provider. An
  * `onError` that throws opts in to the Error Boundary: the throw is rethrown from this hook, so
  * from the owner's render, while the owner is `connected` (`useConnected`), and goes to
- * `reportError` otherwise.
+ * `reportError` otherwise. A navigation of Next.js takes that last route directly, and a
+ * cancellation is not reported.
  *
  * Call it outside any transition scope (`outsideScope`), and never for `details.reject()` or
  * `details.keepDraft()`. `part` is the public part name (`"Menu.Item"`).
@@ -62,6 +101,15 @@ export function useActionErrorReport(
 
   return useCallback(
     (error: unknown): void => {
+      const rethrow = (value: unknown): void => {
+        if (connected.current) setThrown({ error: value });
+        else reportDropped(value);
+      };
+      if (isNextControlFlow(error)) {
+        rethrow(error);
+        return;
+      }
+      if (isCancellation(error)) return;
       const { node, scope, part } = latest.current;
       if (node === null) {
         if (isDev) {
@@ -79,9 +127,8 @@ export function useActionErrorReport(
       let result: unknown;
       try {
         result = node.handler.current(error, { component: part.split(".")[0]!, scope });
-      } catch (rethrown) {
-        if (connected.current) setThrown({ error: rethrown });
-        else reportDropped(rethrown);
+      } catch (fromHandler) {
+        rethrow(fromHandler);
         return;
       }
       if (isThenable(result)) result.then(undefined, reportDropped);

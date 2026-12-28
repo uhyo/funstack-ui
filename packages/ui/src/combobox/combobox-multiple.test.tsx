@@ -461,7 +461,7 @@ describe("Combobox multiple (jsdom)", () => {
       expectPending(chipsEl());
       expectNotPending(chip("jp"));
       await act(async () => save.reject(new Error("no")));
-      expect(errors.reported).toHaveBeenCalledTimes(1);
+      expectReported(errors, expect.objectContaining({ message: "no" }));
       vi.unstubAllGlobals();
     });
 

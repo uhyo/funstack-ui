@@ -286,7 +286,9 @@ export function FormRoot({
     style,
     children: (s) => (
       <>
-        {resolveStateValue(children, s)}
+        {/* Only the form's own element reads the action: a Dialog.Form further down, portalled out
+            of this form with the same action, is a form of its own. */}
+        <FormActionContext value={null}>{resolveStateValue(children, s)}</FormActionContext>
         {isFunction && (
           <FormStatusWatcher onPendingChange={setStatusPending} onSettled={onSettled} />
         )}
