@@ -926,12 +926,7 @@ useEffect(() => {
         <a href="/concepts/action-props#await-only">
           Return the promise only when the UI must wait for it
         </a>
-        ). The menu then closes at once. If the Root is controlled or has an{" "}
-        <code>openChangeAction</code>, it still waits for other pending actions (
-        <a href="/concepts/action-props#pending-actions-hold-transitions">
-          Pending actions hold other transitions
-        </a>
-        ):
+        ). The menu then closes at once:
       </p>
       <CodeBlock>{`<Menu.Item
   action={() => {
@@ -989,8 +984,8 @@ useEffect(() => {
 
       <h4 id="open-from-item">Open a dialog or navigate from an item</h4>
       <p>
-        Do not open a dialog from an item's <code>action</code>. State that you set in an action
-        waits for every pending action in the app (
+        Do not open a dialog from an item's <code>action</code> that also awaits work. State that
+        you set in such an action waits for the work (
         <a href="/concepts/action-props#held-local-state">State that other UI reads at once</a>), so
         the dialog would open late.
       </p>

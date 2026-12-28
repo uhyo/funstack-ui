@@ -347,20 +347,21 @@ export function TabsPage() {
             promise: <code>{"(next) => { void save(next); }"}</code>.
           </p>
         </Callout>
-        <p>Whether a switch waits for other pending actions in the app depends on the props:</p>
+        <p>A switch does not wait for other pending actions in the app:</p>
         <ul>
           <li>
             <strong>
               Uncontrolled, without a <code>valueChangeAction</code>
             </strong>
-            : it does not wait.
+            : the Panel follows at once, and keeps its old content while the new content loads.
           </li>
           <li>
             <strong>
               Controlled, or with a <code>valueChangeAction</code>
             </strong>
-            : the Tab changes at once, but the Panel switches only when all pending actions have
-            settled. The Root has <code>data-pending</code> until then.
+            : the Panel also follows at once if the action returns no promise. If it returns one,
+            the Panel switches when that promise and the other pending actions have settled, and the
+            Root has <code>data-pending</code> until then.
           </li>
         </ul>
         <p>

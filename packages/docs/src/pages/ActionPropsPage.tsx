@@ -588,8 +588,8 @@ type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: De
       <p>A click on a component with an action prop runs in this order:</p>
       <ol>
         <li>
-          The component starts a transition and gives it the component's{" "}
-          <a href="/concepts/transitions#transition-types">transition types</a>.
+          If no other action is pending, the component starts a transition and gives it the
+          component's <a href="/concepts/transitions#transition-types">transition types</a>.
         </li>
         <li>
           The part that the user clicked shows the new value at once, as an{" "}
@@ -612,8 +612,9 @@ type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: De
         </li>
         <li>
           <strong>The synchronous part of an action runs during the event.</strong>{" "}
-          <code>details.event.preventDefault()</code> works there, and a <code>setState</code> there
-          is a transition update.
+          <code>details.event.preventDefault()</code> works there. A <code>setState</code> there is
+          a transition update, or an ordinary one{" "}
+          <a href="#pending-actions-hold-transitions">while another action is pending</a>.
         </li>
         <li>
           <strong>A disabled part never dispatches when the user interacts with it.</strong> The
@@ -650,8 +651,8 @@ type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: De
       <p>
         To the user, a content region changes just as it does in a transition, and the{" "}
         <code>transition</code> prop animates the change with the same types. The difference is that{" "}
-        <a href="#pending-actions-hold-transitions">a pending action elsewhere in the app</a> does
-        not hold the change.
+        <a href="#pending-actions-hold-transitions">a pending action elsewhere in the app</a> never
+        matters.
       </p>
       <p>
         Any action prop puts the change back in a transition, even a synchronous action. An{" "}
@@ -722,29 +723,51 @@ type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: De
         belongs to, so it puts all of them in one batch.
       </p>
       <p>
-        Some changes of the library's components are not transitions, so they are{" "}
-        <strong>not held</strong>:
+        The library's components avoid this wait. While an action that the library awaits is
+        pending, <strong>a component calls your action in the event, not in a transition</strong>.
+        The state that your action sets is then an ordinary update and applies at once:
       </p>
       <ul>
         <li>
+          <strong>A synchronous action has its effect at once.</strong> For example, while a save is
+          pending, a controlled menu with <code>{"openChangeAction={setOpen}"}</code> opens with the
+          click.
+        </li>
+        <li>
+          <strong>An action that returns a promise</strong> is awaited as always, with{" "}
+          <code>data-pending</code> and a rollback if it fails. React commits its end together with
+          the other pending actions.
+        </li>
+        <li>
+          <strong>Content that loads from the new state may show its Suspense fallback</strong>,
+          because the update is not a transition. To keep the old content instead, read the state
+          through{" "}
+          <a href="https://react.dev/reference/react/useDeferredValue">
+            <code>useDeferredValue</code>
+          </a>{" "}
+          where the content loads.
+        </li>
+      </ul>
+      <p>
+        In development, the console says once per page that this has happened. To see it yourself,
+        start a slow save, for example a <code>Button</code> whose <code>action</code> awaits a
+        timer of five seconds, and use the page meanwhile.
+      </p>
+      <p>These changes never use a transition, so they never wait:</p>
+      <ul>
+        <li>
           <strong>A change of an uncontrolled component with no action prop</strong>, as described{" "}
-          <a href="#no-action">above</a>. For example, while a save is pending elsewhere, a menu
-          still opens, Tabs still switch and a Combobox value can still be picked. A Close part or a
-          menu item that closes such a popup is not held either, if it has no <code>action</code> of
-          its own.
+          <a href="#no-action">above</a>.
         </li>
         <li>
           <strong>
             A Close part of a controlled popup that has no <code>openChangeAction</code>.
           </strong>{" "}
-          The library has no action to call, so it closes the popup in the click and calls{" "}
-          <code>{'onOpenChange(false, { reason: "activate" })'}</code>. See{" "}
-          <a href="#urgent-open">Open your own controlled overlay urgently</a>.
+          See <a href="#urgent-open">Open your own controlled overlay urgently</a>.
         </li>
         <li>
-          <strong>A value that you set with an urgent update.</strong> For example, your own{" "}
-          <code>setOpen(false)</code> closes a popup at once, even while a close request of the same
-          popup is still held.
+          <strong>A value that you set with an urgent update</strong>, such as your own{" "}
+          <code>setOpen(false)</code>.
         </li>
         <li>
           <strong>A change that the browser performs itself.</strong> These are the changes of a
@@ -753,25 +776,21 @@ type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: De
         </li>
       </ul>
       <p>
-        All other changes are transitions, so they are <strong>held</strong>:
+        Some changes are still <strong>held</strong>:
       </p>
       <ul>
         <li>
-          <strong>A change of a component with an action prop.</strong> A synchronous action is held
-          too, because the state it sets is a transition update. The{" "}
-          <a href="/concepts/pending-and-optimistic#trigger">trigger</a> still shows the{" "}
-          <a href="/concepts/pending-and-optimistic#optimistic">optimistic value</a> at once, with{" "}
-          <code>data-pending</code>. Only the{" "}
-          <a href="/concepts/pending-and-optimistic#content-region">content region</a> waits.
+          <strong>Your own transitions</strong>, such as a router navigation.
         </li>
         <li>
-          <strong>A change that a controlled component dispatches to your action.</strong> For
-          example, a popup with <code>{"openChangeAction={setOpen}"}</code> opens through its
-          Trigger, and closes through its Close parts, only when nothing is pending.
+          <strong>A change made while something is pending that the library cannot see.</strong>{" "}
+          Examples are your own <code>startTransition</code> with an async function, a plain{" "}
+          <code>{"<form action>"}</code> and a <code>Button</code> with a <code>formAction</code>.
         </li>
         <li>
-          <strong>Your own transitions</strong>, such as a router navigation, and{" "}
-          <a href="#held-local-state">state that you set inside an action</a>.
+          <strong>A change made just before another action starts.</strong> If nothing was pending
+          at the click, the change is a transition, and an action that starts before it has
+          committed holds it.
         </li>
       </ul>
 
@@ -787,7 +806,7 @@ type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: De
         <li>
           Every transition update. This includes a <code>setState</code> inside{" "}
           <code>startTransition</code> or <code>useTransition</code>, and one in the synchronous
-          part of an action.
+          part of an action that started when nothing else was pending.
         </li>
         <li>
           A transition that a pending action starts after its <code>await</code>. It joins the same
@@ -819,11 +838,11 @@ type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: De
 
       <h4 id="held-local-state">State that other UI reads at once</h4>
       <p>
-        State that you set in an action is held too, even when it is purely local and the action
-        awaits nothing. While another action is pending, the part that the user clicked shows its
-        optimistic value, but your state still has the old one. Other UI that reads your state, such
-        as a count or a button that acts on it, sees the old value until every pending action has
-        settled.
+        State that you set in an action that awaits nothing is up to date at once while another
+        action is pending. State that you set in an action that returns a promise is not, if nothing
+        else was pending when it started: until the promise settles, the part that the user clicked
+        shows its optimistic value, but your state still has the old one. Other UI that reads your
+        state, such as a count or a button that acts on it, sees the old value until then.
       </p>
       <p>
         If other UI must read the state at once, keep it in{" "}
@@ -832,24 +851,27 @@ type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: De
         </a>{" "}
         as well. In the action, set both the optimistic value and the state, and let the other UI
         read the optimistic value. It changes at once, and when the held updates commit, the state
-        has the same value.
+        has the same value. Set the optimistic value to a value, not with an updater such as{" "}
+        <code>{"(n) => n + 1"}</code>. While another action is pending, the state already has the
+        change, and the updater would add it a second time until that action has settled.
       </p>
       <ConceptExample component="Checkbox" href="/components/checkbox">
         <p>
-          A table has a checkbox for each row and a button that acts on the selected rows. With a
-          plain <code>useState</code>, a user who ticks two rows while a save is pending sees two
-          ticked boxes, but the button acts on the old selection. With <code>useOptimistic</code>,
-          the button reads the new selection:
+          A table has a checkbox for each row that saves the selection, and a button that acts on
+          the selected rows. With a plain <code>useState</code>, a user who ticks a row sees a
+          ticked box, but until the save has ended the button acts on the old selection. With{" "}
+          <code>useOptimistic</code>, the button reads the new selection:
         </p>
         <CodeBlock>{`const [committed, setCommitted] = useState<ReadonlySet<string>>(new Set());
 const [selected, setSelected] = useOptimistic(committed);
 
-function select(id: string, checked: boolean) {
+async function select(id: string, checked: boolean) {
   const next = new Set(selected);
   if (checked) next.add(id);
   else next.delete(id);
   setSelected(next); // shown and readable at once
-  setCommitted(next); // committed with the held updates
+  setCommitted(next); // committed when the save ends
+  await saveSelection([...next]);
 }
 
 <Checkbox
@@ -978,14 +1000,14 @@ checkedChangeAction={async (checked) => {
         <li>
           Trigger parts, and keys that open the popup, do nothing. In development, a warning says
           so. If you want a Trigger, add <code>{"openChangeAction={setOpen}"}</code>. The Close
-          parts are then requests again, and are held while a save is pending.
+          parts are then requests again.
         </li>
       </ul>
       <h4 id="urgent-from-part">Open, close or navigate from another part</h4>
       <p>
-        The same problem appears when a click on one part opens, closes or navigates something else.
-        State that you set inside that part's action is a transition update, so it waits. Set it
-        outside the action instead:
+        A click on one part may open, close or navigate something else. If the part's action also
+        awaits work, the state that it sets waits for that work. To change it at once, set it
+        outside the action:
       </p>
       <ul>
         <li>
@@ -1013,8 +1035,8 @@ checkedChangeAction={async (checked) => {
       <ul>
         <li>A navigation that your router renders in a transition of its own.</li>
         <li>
-          A close through the Close part of a popup that has an <code>openChangeAction</code>,
-          because that close is a request. While it is held, a{" "}
+          A close through the Close part of a popup that has an <code>openChangeAction</code>, if
+          that action returns a promise. While it is pending, a{" "}
           <a href="/concepts/browser-owned-state#dismissal">dismissal</a> or your own urgent{" "}
           <code>setOpen(false)</code> still closes the popup at once.
         </li>
@@ -1057,9 +1079,9 @@ useEffect(() => {
       <h4 id="logging">Logging without waiting</h4>
       <p>
         Do not add an action prop only to log a change. An action prop{" "}
-        <a href="#no-action">puts the change in a transition</a>, so the change then waits whenever
-        another action is pending in the app. Without the prop, the change of an uncontrolled
-        component is urgent and waits for nothing.
+        <a href="#no-action">puts the change in a transition</a>, and if the log returns a promise,
+        the change waits for it. Without the prop, the change of an uncontrolled component is urgent
+        and waits for nothing.
       </p>
       <p>Log in one of these places instead:</p>
 
@@ -1315,8 +1337,9 @@ useEffect(() => {
         </a>{" "}
         if your actions must run one after another, or if each needs the result of the one before.
         Call its dispatch function from the component's action, and control the component with its
-        state. React queues the calls, runs them in order, and passes each one the state that the
-        previous one returned:
+        state. React requires the dispatch function to be called in a transition, so wrap the call
+        in <code>startTransition</code>. React queues the calls, runs them in order, and passes each
+        one the state that the previous one returned:
       </p>
       <ConceptExample component="Toggle" href="/components/toggle">
         <CodeBlock>{`const [pressed, dispatch] = useActionState(async (_previous: boolean, next: boolean) => {
@@ -1324,12 +1347,16 @@ useEffect(() => {
   return next;
 }, initial);
 
-<Toggle pressed={pressed} pressedChangeAction={(next) => dispatch(next)}>Favorite</Toggle>`}</CodeBlock>
+<Toggle pressed={pressed} pressedChangeAction={(next) => startTransition(() => dispatch(next))}>
+  Favorite
+</Toggle>`}</CodeBlock>
       </ConceptExample>
       <p>
         The component stays pending and shows the latest optimistic value until the queue is empty.
-        If one call throws, React skips the calls behind it in the queue. The error goes to the
-        nearest Error Boundary above the component that called <code>useActionState</code>.
+        The exception is a click while an action of another component is pending: the component then
+        shows the old value until its call has run. If one call throws, React skips the calls behind
+        it in the queue. The error goes to the nearest Error Boundary above the component that
+        called <code>useActionState</code>.
       </p>
       <p>
         If an older action rejects after a newer one has started, nothing changes on screen, because

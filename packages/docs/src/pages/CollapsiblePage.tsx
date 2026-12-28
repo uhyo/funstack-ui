@@ -353,14 +353,8 @@ const [open, setOpen] = useState(false);
       </p>
       <p>
         Set the state in the button's <code>onClick</code>, which is an{" "}
-        <a href="/concepts/action-props#urgent-update">urgent update</a>. The panel then opens even
-        while a save is pending elsewhere in the app. A <code>Button</code> with{" "}
-        <code>{"action={() => setOpen(true)}"}</code> would wait for that save. The Trigger's own
-        toggle also waits, because the Root is controlled: see{" "}
-        <a href="/concepts/action-props#pending-actions-hold-transitions">
-          Pending actions hold other transitions
-        </a>
-        .
+        <a href="/concepts/action-props#urgent-update">urgent update</a>. The panel then opens at
+        once, also while a save is pending elsewhere in the app.
       </p>
       <h4>Animate the box with ViewTransition</h4>
       <CodeBlock>{`<Collapsible.Root defaultOpen={false} transition="grow">...</Collapsible.Root>`}</CodeBlock>
