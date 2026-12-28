@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { centre, mouse } from "../../__tests__/browser-commands.js";
 import { addStyle, flushFor, onCleanup, settle } from "../../__tests__/browser-helpers.js";
 import { user } from "../../__tests__/browser-user.js";
-import { browserName, supportsBaseSelect } from "../../__tests__/engine.js";
+import { browserName, supportsAriaNotify, supportsBaseSelect } from "../../__tests__/engine.js";
 import { Combobox } from "../../combobox/index.js";
 import { Dialog } from "../../dialog/index.js";
 import { Grid } from "../../grid/index.js";
@@ -954,7 +954,8 @@ describe("the text of an item leaves out the popups in it (collection.md 17.2 ru
     );
     expect(screen.getByRole("listitem")).toHaveTextContent("Zebra tip");
     await user.click(screen.getByRole("button", { name: "Remove bug" }));
-    expect(announced).toHaveBeenCalledWith(["bug"], expect.anything());
+    // Without `ariaNotify` (Playwright's WebKit) no announcement is composed.
+    expect(announced.mock.calls).toEqual(supportsAriaNotify ? [[["bug"], expect.anything()]] : []);
   });
 
   it("Listbox and Tree: typeahead", async () => {
