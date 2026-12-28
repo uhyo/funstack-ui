@@ -11,6 +11,7 @@ import type {
 } from "../internal/collection/use-collection-registry.js";
 import type { RealFocus } from "../internal/collection/use-real-focus.js";
 import { isComposingKey } from "../internal/escape-key.js";
+import { isFromPopup } from "../internal/popup-boundary.js";
 import { tagText } from "../internal/tag-removal.js";
 import { isTypingAhead, typeaheadMatch } from "../internal/typeahead.js";
 import type { TypeaheadBuffer } from "../internal/typeahead.js";
@@ -80,7 +81,8 @@ export function createTreeKeyDown({
     if (event.defaultPrevented || isComposingKey(event)) return;
     const { key } = event;
     const list = focus.containerRef.current;
-    if (list === null) return;
+    // A key pressed in a popup inside an item is the popup's (collection.md 17.12).
+    if (list === null || isFromPopup(list, event)) return;
 
     // Ctrl+A / Meta+A: the one modified key a collection takes, in multiple mode only (17.7).
     if (

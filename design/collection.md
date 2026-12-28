@@ -43,7 +43,7 @@ compound parts with JSX children, as everywhere else (section 1).
 3. **Only mounted items exist.** A value in the selection whose item is not mounted stays in
    the selection; the library never prunes a value because its item went away.
 4. **An item's text** is its `label` prop, else the trimmed `textContent` of its element at the
-   moment of use. Typeahead and built-in announcements read it. `textContent`, not `innerText`:
+   moment of use, without the text of the popups inside it (17.12). Typeahead and built-in announcements read it. `textContent`, not `innerText`:
    it does not force layout and reads content that `content-visibility` skips.
 5. **Hierarchy comes from context, not from the DOM.** An item that can have child items (a
    Tree item, a Grid row) provides its value to its descendants; an item reads its parent and
@@ -220,6 +220,7 @@ Section 3.10 rules 1, 2, 3 and 5 apply as written. In addition:
 - **Ctrl+A / Meta+A** is the one modified key a collection takes (an exception to 3.10 rule
   2), and only with multiple selection.
 - **Escape is not handled**: it reaches an enclosing Dialog or Popover.
+- **A key pressed in a popup inside an item is the popup's** (17.12).
 - **A Grid** moves in two dimensions (arrows, Home / End in the row, Ctrl+Home / Ctrl+End,
   PageUp / PageDown by ten rows), has no typeahead and no `loop`, takes Enter and F2 for the
   cell and Escape only while focus is inside a cell (`design/components/grid.md` 6).
@@ -396,3 +397,33 @@ Both keep the page correct: the boundary renders on the client when its content 
 `Combobox` and `MultiSelect` are not affected in what a user sees (their items are in a popup
 that is closed in the server HTML) and keep their contexts. They may adopt the store later for
 rule 4's cost alone.
+
+### 17.12 A popup inside an item
+
+An item may hold a popup: a row's Menu, a Popover in a cell, a HoverCard on a name. **An event
+that comes from a popup inside an item belongs to the popup, not to the collection.** This holds
+for every collection, Combobox's and MultiSelect's options included.
+
+1. **"From a popup"** is read from the event's path (`internal/popup-boundary.ts`): there is a
+   `[popover]` element or a `<dialog>` between the target and the item (or container), or the
+   path does not pass the item at all (the popup is portalled; React still bubbles its events
+   through the item). The path is fixed at the dispatch, so a target that its own handler
+   replaced is still the item's. A popup that contains the collection does not count.
+2. **Keys**: the container takes none of them and prevents none, so the popup's own keys,
+   typing in it and pressing its buttons work.
+3. **Presses**: a click in the popup does not pick the item, and a Shift+press neither moves
+   focus nor starts a range. A **disabled** item cancels the clicks on its own content only
+   (conventions 3.6.2): a checkbox, a link or a submit button in the popup works.
+   `Combobox.Chips` leaves the press to the popup too.
+4. **Escape** (Grid only: no other collection takes it): `design/components/grid.md` 6.
+5. **What moves into a cell** (Grid's Enter and F2) does not count the content of a popup, which
+   may stay mounted while the popup is closed. Nor do an item's text (17.2 rule 4), a tag's or a
+   chip's text in an announcement, and the column label of a Grid's `announceSort`.
+6. **A listbox popup keeps focus on its surface** by preventing presses (Combobox, MultiSelect,
+   `Combobox.Chips`), but not in a popup inside it: a field there takes focus and the list stays
+   open. In a **portalled** popup the press stays prevented, because focus there has left the
+   listbox, which closes it.
+
+Focus inside such a popup is still focus inside the item for 17.4 and 17.5 when the popup is in
+the item's DOM: the item is the last-focused one, and when it goes away with the popup, focus is
+repaired.

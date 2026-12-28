@@ -2,12 +2,14 @@
 //
 // What the removable tags of the library share (design/components/tag-group.md 6 and 10,
 // combobox.md 15.6 and 15.7): `TagGroup.Tag` and the chips of `Combobox.Root selectionMode="multiple"`.
+import { isPopupElement } from "./popup-boundary.js";
 
 /**
  * The text a tag shows, for the removal announcement (tag-group.md 6, combobox.md 15.7): its
  * text nodes, whitespace collapsed and trimmed, skipping every `[aria-hidden="true"]` subtree and
  * every element `skip` names (the tag's remove button), so a "×" in the button or in an
- * `aria-hidden` span is not read as part of the label. `textContent` would include both.
+ * `aria-hidden` span is not read as part of the label, and every popup in the tag, which may be
+ * closed (collection.md 17.12). `textContent` would include them all.
  */
 export function tagText(tag: Element, skip: (element: Element) => boolean): string {
   let text = "";
@@ -18,6 +20,7 @@ export function tagText(tag: Element, skip: (element: Element) => boolean): stri
       } else if (child.nodeType === 1) {
         const element = child as Element;
         if (element.getAttribute("aria-hidden") === "true" || skip(element)) continue;
+        if (isPopupElement(element)) continue;
         walk(element);
       }
     }

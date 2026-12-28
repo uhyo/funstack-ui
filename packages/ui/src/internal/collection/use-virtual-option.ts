@@ -2,6 +2,7 @@
 import { useCallback, useLayoutEffect, useRef } from "react";
 import type { ComponentPropsWithRef, MouseEvent, PointerEvent, RefCallback } from "react";
 import { dataAttr } from "../data-attr.js";
+import { cancelItemClick, isFromPopup, keepFocusOnPress } from "../popup-boundary.js";
 import { useDevWarning } from "../use-dev-warning.js";
 import { availability } from "../use-render.js";
 import type { DataAttributes } from "../use-render.js";
@@ -51,10 +52,8 @@ export interface VirtualOption {
   readonly state: VirtualOptionState;
   readonly libraryProps: ComponentPropsWithRef<"div"> & DataAttributes;
   readonly ref: RefCallback<HTMLElement>;
-  readonly unavailable: boolean;
+  readonly unavailable: false | typeof cancelItemClick;
 }
-
-const preventDefault = (event: { preventDefault(): void }) => event.preventDefault();
 
 /**
  * One option: registers with the Root's registry (in a layout effect, so the arrow keys, `Empty`,
@@ -109,13 +108,14 @@ export function useVirtualOption({
     role: "option",
     "aria-selected": selected,
     "aria-disabled": disabled ? true : undefined,
-    // Replaced by `cancelClick` while unavailable (conventions 3.6.2).
+    // Replaced by `cancelItemClick` while unavailable (conventions 3.6.2).
     onClick: (event: MouseEvent<HTMLDivElement>) => {
+      if (isFromPopup(event.currentTarget, event.nativeEvent)) return;
       root.pick(value, event.nativeEvent);
     },
     // The surface keeps focus, also for an Option rendered outside a Popup.
-    onPointerDown: (event: PointerEvent<HTMLDivElement>) => preventDefault(event),
-    onMouseDown: (event: MouseEvent<HTMLDivElement>) => preventDefault(event),
+    onPointerDown: keepFocusOnPress,
+    onMouseDown: keepFocusOnPress,
     onPointerMove: () => {
       if (!disabled && root.activeValue !== value) root.setActive(value);
     },
@@ -125,5 +125,5 @@ export function useVirtualOption({
     "data-disabled": dataAttr(disabled),
   };
 
-  return { state, libraryProps, ref, unavailable: avail.unavailable };
+  return { state, libraryProps, ref, unavailable: avail.unavailable && cancelItemClick };
 }

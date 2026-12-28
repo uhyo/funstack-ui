@@ -12,6 +12,7 @@ import { useDevWarning } from "../internal/use-dev-warning.js";
 import { useElementCheck } from "../internal/use-element-check.js";
 import { useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
+import { listenGridEscape } from "./grid-keyboard.js";
 import { GridSectionContext, useGridItemState, useGridStatic } from "./grid-context.js";
 import type { GridSection, GridSectionContextValue, GridSnapshot } from "./grid-context.js";
 
@@ -100,13 +101,15 @@ export function GridTable({ className, style, children, render, ...rest }: GridT
     (element: HTMLElement) => {
       checkName?.(element);
       const detach = interactive ? attachContainer(element) : undefined;
+      const unlisten = interactive ? listenGridEscape(element, focus) : undefined;
       const unobserve = observeServerContent(element);
       return () => {
         unobserve();
+        unlisten?.();
         detach?.();
       };
     },
-    [attachContainer, checkName, interactive, observeServerContent],
+    [attachContainer, checkName, focus, interactive, observeServerContent],
   );
 
   const state: GridTableState = { empty, pending, disabled };

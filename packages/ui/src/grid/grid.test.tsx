@@ -712,6 +712,144 @@ describe("Grid: Enter, F2, Escape and the inside of a cell (grid.md 6)", () => {
     expect(event.defaultPrevented).toBe(false);
   });
 
+  it("Escape stops at the inner of two nested Grids, wherever the content stops it", () => {
+    render(
+      <Grid.Root cellNavigation>
+        <Grid.Table aria-label="Outer">
+          <Grid.Body>
+            <Grid.Row value="o">
+              <Grid.Cell data-testid="outer">
+                <Grid.Root cellNavigation>
+                  <Grid.Table aria-label="Inner">
+                    <Grid.Body>
+                      <Grid.Row value="i">
+                        <Grid.Cell data-testid="inner">
+                          <button type="button" data-testid="deep">
+                            Deep
+                          </button>
+                        </Grid.Cell>
+                      </Grid.Row>
+                    </Grid.Body>
+                  </Grid.Table>
+                </Grid.Root>
+              </Grid.Cell>
+            </Grid.Row>
+          </Grid.Body>
+        </Grid.Table>
+      </Grid.Root>,
+    );
+    act(() => at("deep").focus());
+    key("Escape");
+    expect(active()).toBe(at("inner"));
+    key("Escape");
+    expect(active()).toBe(at("outer"));
+  });
+
+  it.each(["open", "closed"] as const)("Escape leaves the content in a %s shadow root", (mode) => {
+    const host = document.createElement("div");
+    const outside = document.createElement("button");
+    document.body.append(host, outside);
+    const container = document.createElement("div");
+    const shadow = host.attachShadow({ mode });
+    shadow.append(container);
+    const view = render(<Cells onPress={() => {}} />, { container });
+    const note = view.getByTestId("note");
+    act(() => note.focus());
+    fireEvent.keyDown(note, { key: "Escape" });
+    expect(shadow.activeElement).toBe(view.getByTestId("input"));
+    // Focus moved out of the shadow root is still focus moved out of the cell.
+    act(() => note.focus());
+    note.addEventListener("keydown", () => outside.focus());
+    fireEvent.keyDown(note, { key: "Escape" });
+    expect(document.activeElement).toBe(outside);
+    view.unmount();
+    host.remove();
+    outside.remove();
+  });
+
+  it("a popover the cell names is found in the cell's own shadow root", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const container = document.createElement("div");
+    host.attachShadow({ mode: "open" }).append(container);
+    const view = render(
+      <>
+        <Grid.Root cellNavigation>
+          <Grid.Table aria-label="T">
+            <Grid.Body>
+              <Grid.Row value="a">
+                <Grid.Cell>
+                  <button type="button" aria-controls="elsewhere" data-testid="names">
+                    Open
+                  </button>
+                </Grid.Cell>
+              </Grid.Row>
+            </Grid.Body>
+          </Grid.Table>
+        </Grid.Root>
+        <div popover="auto" id="elsewhere" data-testid="popover">
+          List
+        </div>
+      </>,
+      { container },
+    );
+    act(() => view.getByTestId("popover").showPopover());
+    const names = view.getByTestId("names");
+    act(() => names.focus());
+    expect(fireEvent.keyDown(names, { key: "Escape" })).toBe(true);
+    expect(host.shadowRoot!.activeElement).toBe(names);
+    view.unmount();
+    host.remove();
+  });
+
+  it("Escape whose handler moved focus out of the cell is not taken", () => {
+    render(
+      <>
+        <button type="button" data-testid="elsewhere">
+          elsewhere
+        </button>
+        <Cells onPress={() => {}} />
+      </>,
+    );
+    act(() => at("note").focus());
+    at("note").addEventListener("keydown", () => at("elsewhere").focus());
+    const event = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    act(() => void at("note").dispatchEvent(event));
+    expect(active()).toBe(at("elsewhere"));
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  it("the content of a closed popup is not the cell's: Enter presses the one button", () => {
+    const pressed = vi.fn();
+    const inPopup = vi.fn();
+    render(
+      <Grid.Root cellNavigation>
+        <Grid.Table aria-label="T">
+          <Grid.Body>
+            <Grid.Row value="a">
+              <Grid.Cell data-testid="closed">
+                <div popover="auto">
+                  <button type="button" onClick={inPopup}>
+                    In the popup
+                  </button>
+                </div>
+                <button type="button" onClick={pressed} data-testid="opener">
+                  Open
+                </button>
+              </Grid.Cell>
+            </Grid.Row>
+          </Grid.Body>
+        </Grid.Table>
+      </Grid.Root>,
+    );
+    act(() => at("closed").focus());
+    key("Enter");
+    expect(pressed).toHaveBeenCalledTimes(1);
+    expect(inPopup).not.toHaveBeenCalled();
+    key("F2");
+    expect(active()).toBe(at("opener"));
+  });
+
   it("inside a cell the arrow keys belong to the content", () => {
     render(<Cells onPress={() => {}} />);
     act(() => at("note").focus());

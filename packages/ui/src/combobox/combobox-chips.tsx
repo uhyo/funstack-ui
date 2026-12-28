@@ -10,6 +10,7 @@ import type {
   ReactNode,
 } from "react";
 import { dataAttr } from "../internal/data-attr.js";
+import { isFromPopup, keepFocusOnPress } from "../internal/popup-boundary.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
@@ -128,9 +129,12 @@ export function ComboboxChips({ className, style, children, render, ...rest }: C
         : ctx.fieldLabelId !== undefined && { "aria-labelledby": ctx.fieldLabelId }),
     onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => chips.keyDown(event.nativeEvent),
     // The Input keeps focus (a chip is focused by keys only, design 15.6).
-    onPointerDown: (event: PointerEvent<HTMLDivElement>) => preventDefault(event),
-    onMouseDown: (event: MouseEvent<HTMLDivElement>) => preventDefault(event),
-    onClick: (event: MouseEvent<HTMLDivElement>) => chips.click(event.nativeEvent),
+    onPointerDown: keepFocusOnPress,
+    onMouseDown: keepFocusOnPress,
+    onClick: (event: MouseEvent<HTMLDivElement>) => {
+      if (isFromPopup(event.currentTarget, event.nativeEvent)) return;
+      chips.click(event.nativeEvent);
+    },
     onFocus: (event: FocusEvent<HTMLDivElement>) => chips.focusIn(event.nativeEvent),
     onBlur: (event: FocusEvent<HTMLDivElement>) => chips.focusOut(event.nativeEvent),
     "data-empty": dataAttr(empty),

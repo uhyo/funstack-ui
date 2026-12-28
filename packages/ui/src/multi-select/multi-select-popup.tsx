@@ -11,6 +11,7 @@ import { listenInvokerPresses } from "../internal/overlay/invokers.js";
 import { useTwoStepMount } from "../internal/overlay/overlay-popup.js";
 import { usePopoverPopup } from "../internal/overlay/use-popover-popup.js";
 import { useTransitionBoundary } from "../internal/transition-boundary.js";
+import { keepFocusOnPress } from "../internal/popup-boundary.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useElementCheck } from "../internal/use-element-check.js";
 import { usePopupFocusLeave } from "../internal/use-listbox-popup.js";
@@ -95,14 +96,12 @@ export interface MultiSelectPopupProps extends Omit<
   render?: RenderProp<ComponentPropsWithRef<"div">, MultiSelectPopupState>;
 }
 
-const preventDefault = (event: { preventDefault(): void }) => event.preventDefault();
-
 /**
  * The listbox's container: `<div popover="auto">`, opened by the library with
  * `showPopover({ source: trigger })` and placed below (or, flipped, above) the Trigger with CSS
  * Anchor Positioning, at least as wide as the Trigger (design/components/multi-select.md B.12).
- * Focus never enters it: a press anywhere in it is `preventDefault()`ed so the Trigger keeps
- * focus (B.4). Holds the `List` and, outside it, `Empty` and `Status`. Style it with
+ * A press in it is `preventDefault()`ed so the Trigger keeps focus (B.4), except in a popup
+ * inside it (collection.md 17.12). Holds the `List` and, outside it, `Empty` and `Status`. Style it with
  * `:popover-open`; it emits no `data-open`.
  *
  * Owned keys (conventions 1.2): `id`, `popover`, `tabIndex` (`-1`), `onPointerDown`,
@@ -160,8 +159,8 @@ export function MultiSelectPopup({
     // (Chromium, Firefox), and Tab from the focus surface would land on it (#296). Focusable by
     // script only, which also satisfies axe's `scrollable-region-focusable`.
     tabIndex: -1,
-    onPointerDown: (event: PointerEvent<HTMLDivElement>) => preventDefault(event),
-    onMouseDown: (event: MouseEvent<HTMLDivElement>) => preventDefault(event),
+    onPointerDown: keepFocusOnPress,
+    onMouseDown: keepFocusOnPress,
   };
 
   const content = (s: MultiSelectPopupState): ReactNode => (
