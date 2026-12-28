@@ -481,7 +481,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
         }
       });
     },
-    [props, settle, setOptimistic, connected, report],
+    [props, settle, setOptimistic, connected, report, markTransitionBusy],
   );
 
   const latestInFlight = useCallback((): { readonly next: T } | null => {
